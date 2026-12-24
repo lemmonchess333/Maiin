@@ -43,6 +43,11 @@ import type { ClaimState, SavedRunLike } from "@/lib/scheduledRunCompletion";
 import type { RunWindow, SavedRun } from "@/lib/savedRuns";
 import { claimableRuns, claimMapFor, type SavedRunDoc } from "@/lib/runClaims";
 import { useSavedRuns } from "./useSavedRuns";
+import {
+  lateLongRunSince,
+  longRunOffer,
+  type LongRunOffer,
+} from "@/features/program/carriedRun";
 import { starterCreditStart } from "@/features/program/starterPlan";
 
 /**
@@ -84,6 +89,9 @@ interface UseClaimMapResult {
   /** The saved runs from `claimWindowStart` on, as read: the week's counts
    *  (`trainingWeek`) apply their own rule to them. */
   runs: readonly SavedRun[];
+  /** D4: Sunday's long run, as today can offer it on Monday; null while the
+   *  runs that say whether it was done are not read. */
+  longRunOffer: LongRunOffer | null;
   /** Local YYYY-MM-DD used to compute the claim map. Callers
    *  watching midnight rollover key off this. */
   today: string;
@@ -117,7 +125,10 @@ export function claimWindowStart(
   runPlan?: Pick<
     NonNullable<ProgramState["runPlan"]>,
     "mode" | "stageWeekKey" | "stageStartedWeek"
-  > | null
+  > | null,
+  /** D4: on a Monday after a Sunday long run left undone, the week it was
+   *  in (`lateLongRunSince`): its runs say whether it was done after all. */
+  lateLongRunWeek?: string | null
 ): string {
   let since = localWeekKey(parseLocalDate(today));
   for (const day of runDays) {
@@ -131,6 +142,7 @@ export function claimWindowStart(
     );
     if (credit < since) since = credit;
   }
+  if (lateLongRunWeek && lateLongRunWeek < since) since = lateLongRunWeek;
   // A day early for legacy completion-time reads: a run recorded east of
   // here may complete before this zone's midnight of the day it belongs to.
   return localDateString(addLocalDays(parseLocalDate(since), -1));
@@ -152,7 +164,12 @@ export function useClaimMapForProgram(
      fills its day on Home at once. */
   const today = dateAnchor ?? localDateString(new Date());
   const runDays = programState?.runDays ?? [];
-  const since = claimWindowStart(today, runDays, programState?.runPlan);
+  const since = claimWindowStart(
+    today,
+    runDays,
+    programState?.runPlan,
+    lateLongRunSince(programState, today)
+  );
   const window = useMemo<RunWindow>(() => ({ since }), [since]);
   const { runs, loading, failed, evidenceReady, refresh } =
     useSavedRuns(window);
@@ -201,10 +218,16 @@ export function useClaimMapForProgram(
     [claimMap, savedRuns]
   );
 
+  const offer = useMemo(
+    () => (loading || failed ? null : longRunOffer(programState, today, runs)),
+    [loading, failed, programState, today, runs]
+  );
+
   return {
     claimMap,
     unclaimedByDate,
     runs,
+    longRunOffer: offer,
     today,
     loading,
     failed,

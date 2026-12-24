@@ -51,6 +51,7 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
 import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
+import { longRunOffer } from "@/features/program/carriedRun";
 import type { SavedRun } from "@/lib/savedRuns";
 import {
   isRunDayComplete,
@@ -246,6 +247,11 @@ export interface PersonActions {
   /** They move each week's long run to this weekday (0 = Sunday) where the
    *  move sheet allows it (`moveRunDay`). */
   longRunOn?: number;
+  /** D4: in these weeks their Sunday goes, and the long run on it. They do
+   *  it on the Monday after where the app offers it, saying so on the
+   *  Sunday ("Tomorrow") and on the Monday by turns (`carryRunToMonday`);
+   *  or they miss it. */
+  sundaysOut?: { weeks: readonly number[]; onMonday: boolean };
   /** "Not now" on the fell-behind sheet (`dismissFellBehindPrompt`). */
   dismissesFellBehind?: boolean;
   /** Start on Train, on this share of the days Home's card offers no lift
@@ -1155,6 +1161,8 @@ export function simulateLiftSeason(
             "said not now to falling behind"
           );
 
+        if (actions?.sundaysOut?.onMonday) longRunOnMonday(actions, date);
+
         // Home's card, and the session it starts, from the week laid out
         // as Home lays it out (TrainWk1).
         const claimMap = runSide?.claims(state, date) ?? new Map();
@@ -1235,9 +1243,17 @@ export function simulateLiftSeason(
               : null;
           const planned = race ?? offeredRun ?? fromTrain;
           if (planned) {
+            // D4: a Sunday that went, and the long run they mean to do on
+            // the Monday after it.
+            const busy =
+              parseLocalDate(date).getDay() === 0 &&
+              !!persona.actions?.sundaysOut?.weeks.includes(week);
             const goes =
               able &&
-              (planned === race || runSide.runner.chance(running.runShare));
+              !busy &&
+              (planned === race ||
+                runSide.runner.chance(running.runShare) ||
+                !!planned.carried);
             if (planned === fromTrain && goes)
               season.events.push(
                 `${date}: started the ${planned.userOverride || planned.templateId} from Train`
@@ -1245,6 +1261,7 @@ export function simulateLiftSeason(
             if (!goes) {
               const skips = persona.actions?.skipsRuns;
               if (
+                !busy &&
                 planned === offeredRun &&
                 planned.id &&
                 skips !== undefined &&
@@ -1557,6 +1574,24 @@ export function simulateLiftSeason(
             `moved the long run from ${DAY_NAMES[long.dayIndex]} to ${DAY_NAMES[target]}`
           );
       }
+    }
+
+    /** D4: Sunday's long run, put on tomorrow or done today, where the app
+     *  offers it. */
+    function longRunOnMonday(actions: PersonActions, date: string): void {
+      const { weeks } = actions.sundaysOut!;
+      const today = parseLocalDate(date).getDay();
+      const at = weeks.indexOf(today === 0 ? week : week - 1);
+      if (!runSide || at < 0 || today !== at % 2) return;
+      const offer = longRunOffer(state, date, runSide.saved);
+      if (offer?.run.id)
+        send(
+          date,
+          { kind: "carryRunToMonday", runDayId: offer.run.id },
+          today === 0
+            ? "put the long run on tomorrow"
+            : "did Sunday’s long run on Monday"
+        );
     }
 
     /** A week only some of the runs fit in, told to the app or not. */

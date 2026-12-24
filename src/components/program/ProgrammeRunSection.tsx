@@ -247,7 +247,9 @@ import {
 } from "@/lib/plannedDaysOffer";
 import { nearRaceAfterBreak, raceIsInLine } from "@/features/program/nearRace";
 import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import { movedToTomorrow } from "@/features/program/carriedRun";
 import EasyRaceCard from "./EasyRaceCard";
+import LongRunNotice from "./LongRunNotice";
 import NearRaceSheet from "./NearRaceSheet";
 import { resolveTrainingWindow } from "@/lib/trainingResolver";
 import { Banner } from "@/components/ui/Banner";
@@ -296,6 +298,9 @@ interface ProgrammeRunSectionProps {
   /** D1: the runs that don't fit a crowded week, taken out in one command,
    *  and put back. */
   applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
+  /** D4: Sunday's long run on the Monday after, and back. */
+  carryRunToMonday: (runDayId: string) => Promise<ProgramOutcome>;
+  undoCarriedRun: (runDayId: string) => Promise<ProgramOutcome>;
   revertCrowdedWeek: () => Promise<ProgramOutcome>;
   /** D2: save that something hurts, that the person is ill, or that it is
    *  better, in one write. */
@@ -370,6 +375,8 @@ export default function ProgrammeRunSection({
   applyEaseWeek,
   revertEaseWeek,
   applyCrowdedWeek,
+  carryRunToMonday,
+  undoCarriedRun,
   revertCrowdedWeek,
   changeRunPause,
   skipRecoveryEarly,
@@ -463,8 +470,11 @@ export default function ProgrammeRunSection({
   // from the plan Train already holds: the old wrapper called
   // useProgram() again, which started a second engine, empty, beside
   // Train's. The extras a day's run did not claim are its page's.
-  const { claimMap, refresh: refreshClaimMap } =
-    useClaimMapForProgram(programState);
+  const {
+    claimMap,
+    longRunOffer,
+    refresh: refreshClaimMap,
+  } = useClaimMapForProgram(programState);
 
   useEffect(() => {
     if (!refreshRef) return;
@@ -1477,6 +1487,19 @@ export default function ProgrammeRunSection({
               {PAUSE_CHECK.question}
             </Button>
           }
+        />
+      )}
+
+      {/* D4: Sunday's long run, for today; on Sunday, the way back once it
+          is on tomorrow. Draws nothing on any other day, and offers nothing
+          on a plan that waits on Pro. */}
+      {hasRunPlan && (
+        <LongRunNotice
+          offer={planLocked ? null : longRunOffer}
+          moved={movedToTomorrow(programState, todayKeyDerivation)}
+          unit={unit}
+          onCarry={carryRunToMonday}
+          onUndo={undoCarriedRun}
         />
       )}
 

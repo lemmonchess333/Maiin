@@ -697,6 +697,31 @@ describe("_fellBehindRatio: a crowded week", () => {
     });
   });
 
+  /* D4: Sunday's long run put on Monday is this week's, still to do. */
+  it("without the long run it put on Monday, on either side of the rollover", () => {
+    const week = cut(null).map((rd) => ({ ...rd, status: "planned" }));
+    const carried = {
+      ...week[4],
+      date: "2026-10-05",
+      carried: { from: "2026-10-04" },
+    };
+    const before = { runDays: [...week.slice(0, 4), carried] };
+    expect(ratio(before, done(0, 1))).toMatchObject({
+      weeklyTarget: 4,
+      fellBehind: false,
+    });
+    const after = {
+      runDays: [{ ...carried, weekKey: "2026-10-05" }],
+      runWeekHistory: [{ weekKey: MONDAY, runDays: week.slice(0, 4) }],
+    };
+    expect(ratio(after, done(0, 1))).toMatchObject({ weeklyTarget: 4 });
+    // The week's only run: nothing left to be behind on.
+    expect(ratio({ runDays: [carried] }, [])).toBeNull();
+    expect(
+      ratio({ ...after, runWeekHistory: [{ weekKey: MONDAY, runDays: [] }] }, [])
+    ).toBeNull();
+  });
+
   it("not run at all is still behind", () => {
     expect(ratio({ runDays: cut("crowded") }, []).fellBehind).toBe(true);
   });

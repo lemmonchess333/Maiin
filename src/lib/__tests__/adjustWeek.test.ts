@@ -318,8 +318,8 @@ describe("a crowded week", () => {
     const move = moveFor(days, 2);
     expect(move?.run.date).toBe(SAT);
     expect(move?.beside.date).toBe(SUN);
-    // Monday holds the run just taken out; Tuesday is the first day free.
-    expect(move?.to).toBe(TUE);
+    // Monday held the run just taken out, so its day is free (D4).
+    expect(move?.to).toBe(MON);
     // Apart already, one run alone, and on Saturday with nowhere to go.
     expect(moveFor(FIVE, 2)).toBeNull();
     expect(moveFor(FIVE, 1)).toBeNull();

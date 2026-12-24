@@ -222,6 +222,7 @@ import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { carriedToMonday, carryUndone } from "./carriedRun";
 import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/adjustWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "./programTypes";
@@ -234,8 +235,8 @@ import {
 import { isScheduledRaceRunDay } from "@/lib/workoutTemplates";
 import {
   canRescheduleRun,
-  computeRunMove,
   resolveRunMoveOptions,
+  runDaysAfterMove,
   runMoveSourceSignature,
   type RunMovePrecondition,
 } from "@/lib/runReschedule";
@@ -2219,35 +2220,29 @@ export function useProgram() {
         );
       }
       if (targetDayIndex === target.dayIndex) return APPLIED; // same day
-      // Review callers get the exact same destination rules as the picker.
-      // Legacy callers already pass through that picker, and keep their
-      // existing signature/payload while the server enforces every date.
+      // The picker's own rules, which name the run a swap changes places
+      // with (D4), so two runs never share a day. A review is held to all of
+      // them; a plain move came through the picker, and the server judges
+      // its dates.
+      const option = resolveRunMoveOptions({
+        source: target,
+        runDays: programState.runDays,
+        weekSchedule: profile?.weekSchedule ?? [],
+        todayKey: expected?.todayKey ?? localDateString(new Date()),
+      }).find((o) => o.dayIndex === targetDayIndex);
+      const swapWith = option?.swapWith;
       if (
-        expected &&
-        !resolveRunMoveOptions({
-          source: target,
-          runDays: programState.runDays,
-          weekSchedule: profile?.weekSchedule ?? [],
-          todayKey: expected.todayKey,
-        }).some(
-          (option) => option.dayIndex === targetDayIndex && option.available
-        )
+        (expected
+          ? !option?.available
+          : option?.blockReason === "occupied" ||
+            option?.blockReason === "race") ||
+        (swapWith?.id && programState.manualCompletions?.[swapWith.id])
       ) {
         return declineStale(
-          "That day is no longer available. Review the latest week."
+          expected
+            ? "That day is no longer available. Review the latest week."
+            : "Couldn’t move that run."
         );
-      }
-      // Integrity guard: never double-book a day (the UI already blocks
-      // occupied days, but two runs sharing a dayIndex corrupts the week).
-      if (
-        programState.runDays.some(
-          (rd) => rd.id !== target.id && rd.dayIndex === targetDayIndex
-        )
-      ) {
-        logger.warn(
-          `[moveRunDay] dayIndex=${targetDayIndex} already occupied; skipping`
-        );
-        return declineStale("Couldn’t move that run.");
       }
       if (!target.id) {
         logger.warn(
@@ -2256,17 +2251,19 @@ export function useProgram() {
         return declineStale("Couldn’t move that run.");
       }
       // Computed here for the OPTIMISTIC paint only. The command sends just
-      // the run id and the target day: the date, the move markers and the
-      // clash flag are all re-derived server-side from the run's own week
-      // anchor, so a client cannot place a run outside its week — the one
-      // thing this feature is defined not to do. Same shared rule both
-      // sides, pinned by runReschedule.cross.test.ts.
-      const patch = computeRunMove(
-        target,
-        targetDayIndex,
-        profile?.weekSchedule ?? []
-      );
-      if (!patch) {
+      // the run ids and the target day: the dates, the move markers and the
+      // clash flags are all re-derived server-side from each run's own week
+      // anchor, so a client cannot place a run outside its week. Same shared
+      // rule both sides, pinned by runReschedule.cross.test.ts.
+      const moved = (runDays: ScheduledRunDay[]) =>
+        runDaysAfterMove(
+          runDays,
+          target,
+          targetDayIndex,
+          profile?.weekSchedule ?? [],
+          swapWith
+        );
+      if (!moved(programState.runDays)) {
         logger.warn(
           `[moveRunDay] could not resolve a date for dayIndex=${targetDayIndex}; skipping`
         );
@@ -2282,32 +2279,69 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId: targetId,
           targetDayIndex,
+          ...(swapWith?.id ? { swapWithId: swapWith.id } : {}),
           ...(timeZone ? { timeZone } : {}),
           ...(expected ? { expected } : {}),
         },
         (state) => ({
           ...state,
-          runDays: (state.runDays ?? []).map((rd) => {
-            if (rd.id !== targetId) return rd;
-            // Rebuild the day so a snap-back-to-origin can DROP the move
-            // markers (setting them undefined would leave stale values).
-            const next: ScheduledRunDay = {
-              ...rd,
-              date: patch.date,
-              dayIndex: patch.dayIndex,
-              clashesWithLift: patch.clashesWithLift,
-            };
-            if (patch.movedFromDate) next.movedFromDate = patch.movedFromDate;
-            else delete next.movedFromDate;
-            if (patch.movedToDate) next.movedToDate = patch.movedToDate;
-            else delete next.movedToDate;
-            return next;
-          }),
+          runDays: moved(state.runDays ?? []) ?? state.runDays,
         }),
         "Couldn’t move that run."
       );
     },
     [programState, user, profile?.weekSchedule, runProgramCommand, declineStale]
+  );
+
+  /**
+   * D4: Sunday's long run on the Monday after, or back on its Sunday
+   * (`carriedRun.ts`). The server works out both days from the run's own
+   * date and the person's today, by the same rule.
+   */
+  const changeCarriedRun = useCallback(
+    async (
+      kind: "carryRunToMonday" | "undoCarriedRun",
+      runDayId: string
+    ): Promise<ProgramOutcome> => {
+      if (!programState || !user) return FAILED;
+      const active = readStoredRunSummary(user.uid);
+      const activeId = active?.config.planMetadata?.scheduledRunId;
+      if (active && (!activeId || activeId === runDayId)) {
+        return declineStale(
+          "Finish or discard the active run before moving it."
+        );
+      }
+      const change =
+        kind === "carryRunToMonday" ? carriedToMonday : carryUndone;
+      const apply = (state: ProgramState) =>
+        change(
+          state,
+          runDayId,
+          localDateString(new Date()),
+          profile?.weekSchedule ?? []
+        );
+      if (!apply(programState)) return declineStale("Couldn’t move that run.");
+      const timeZone = getDeviceTimezone();
+      return runProgramCommand(
+        {
+          kind,
+          commandId: generateInstanceId(),
+          runDayId,
+          ...(timeZone ? { timeZone } : {}),
+        },
+        (state) => apply(state) ?? state,
+        "Couldn’t move that run."
+      );
+    },
+    [programState, user, profile?.weekSchedule, runProgramCommand, declineStale]
+  );
+  const carryRunToMonday = useCallback(
+    (runDayId: string) => changeCarriedRun("carryRunToMonday", runDayId),
+    [changeCarriedRun]
+  );
+  const undoCarriedRun = useCallback(
+    (runDayId: string) => changeCarriedRun("undoCarriedRun", runDayId),
+    [changeCarriedRun]
   );
 
   // Override a run day template. Refuses to write when the target
@@ -3957,6 +3991,8 @@ export function useProgram() {
     restoreRunDay,
     restoreWorkoutDay,
     moveRunDay,
+    carryRunToMonday,
+    undoCarriedRun,
     overrideRunDay,
     refreshRunSchedule,
     skipRecoveryEarly,

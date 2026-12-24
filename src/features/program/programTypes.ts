@@ -673,6 +673,18 @@ export interface ScheduledRunDay {
   movedFromDate?: string;
   movedToDate?: string;
 
+  /** D4: Sunday's long run, done on the Monday after instead
+   *  (`carriedRun.ts`). A run sits on the day the plan holds it on, so it is
+   *  planned and done in Monday's week, and last week no longer planned it.
+   *  Until the rollover its `weekKey` is still the week it came from. */
+  carried?: {
+    /** The day it was on, "yyyy-MM-dd": Sunday. */
+    from: string;
+    /** Monday's own run, which came out for it and goes back with Undo.
+     *  Absent when Monday had none, or the week isn't built yet. */
+    inPlaceOf?: ScheduledRunDay;
+  };
+
   /** Run9 phase-3 (Slice C): true when a HARD run (long / tempo / intervals /
    *  race) had to be placed on a "both" day (lift + run on the same day)
    *  because no run-only slot was available — the 6-day-lifter clash the

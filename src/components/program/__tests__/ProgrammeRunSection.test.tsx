@@ -42,6 +42,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { UserProfile } from "@/lib/auth";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { formatDayMonth } from "@/utils/formatters";
@@ -124,9 +125,11 @@ let mockClaimMap = new Map<
     legacyCompleted: boolean;
   }
 >();
+let mockLongRunOffer: LongRunOffer | null = null;
 vi.mock("@/hooks/useClaimMapForProgram", () => ({
   useClaimMapForProgram: () => ({
     claimMap: mockClaimMap,
+    longRunOffer: mockLongRunOffer,
     unclaimedByDate: new Map(),
     today: "2026-05-12",
     loading: false,
@@ -169,6 +172,7 @@ vi.mock("@/hooks/useRunningStats", () => ({
 // read as done.
 beforeEach(() => {
   mockClaimMap = new Map();
+  mockLongRunOffer = null;
   mockRecentRuns = [];
   mockWeeklyData = [];
   mockRunsLoading = false;
@@ -257,6 +261,8 @@ function commonProps() {
     // overrides. Resolves to how many runs the server actually changed.
     applyCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
     revertCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
+    carryRunToMonday: vi.fn(async () => APPLIED),
+    undoCarriedRun: vi.fn(async () => APPLIED),
     changeRunPause: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),
@@ -850,6 +856,25 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       />
     );
   }
+
+  it("offers Sunday's long run on Monday, but not on a plan waiting on Pro (D4)", () => {
+    mockLongRunOffer = {
+      run: makeRunDay({ id: "long", templateId: "long_12k", type: "long" }),
+      when: "today",
+      comesOut: makeRunDay(),
+      hardNext: null,
+      alreadyRun: false,
+    };
+    const name = "Do Sunday’s long run today";
+    const open = renderPlan("10k", 1);
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(
+      screen.getByText(/still to do\. Monday’s easy run comes out\./)
+    ).toBeInTheDocument();
+    open.unmount();
+    renderPlan("marathon", 1);
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  });
 
   it("an ultra plan offers Pro at week 2 exactly as a marathon does, and a 10K doesn't", () => {
     for (const distance of ["marathon", "50k", "50mi", "100k"]) {

@@ -33,6 +33,7 @@ import {
   addLocalDays,
   parseLocalDate,
   weekPosition,
+  dateForDayOfWeek,
 } from "@/lib/dateHelpers";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
 import { regenerateRacePlan } from "../weekRollover";
@@ -3820,13 +3821,44 @@ describe("RUN-RESCHEDULE-01 — moveRunDay", () => {
     expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
   });
 
-  it("refuses to double-book an occupied day", async () => {
-    await run(
-      [plannedToday(), plannedToday({ id: "other", dayIndex: target })],
-      (api) => api.moveRunDay("runday_move_1", target)
-    );
-    expect(setDocCalls().length).toBe(0);
-    expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+  describe("onto a day with a run on it (D4)", () => {
+    const week = localWeekKey();
+    // The week's Monday, so its Wednesday and Friday are both to come.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${week}T12:00:00`));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const on = (day: number, over: Partial<ScheduledRunDay> = {}) =>
+      plannedToday({
+        dayIndex: day,
+        date: dateForDayOfWeek(week, day),
+        ...over,
+      });
+
+    it("names the run it swaps with, never doubling a day", async () => {
+      await run([on(3), on(5, { id: "other" })], (api) =>
+        api.moveRunDay("runday_move_1", 5)
+      );
+      expect(sentCommands.find((c) => c.kind === "moveRunDay")).toMatchObject({
+        runDayId: "runday_move_1",
+        targetDayIndex: 5,
+        swapWithId: "other",
+      });
+    });
+
+    it("refuses a run already done there", async () => {
+      await run(
+        [
+          on(3),
+          on(5, { id: "other", completed: true, status: "completed_exact" }),
+        ],
+        (api) => api.moveRunDay("runday_move_1", 5)
+      );
+      expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+    });
   });
 
   it("sends the reviewed precondition without a client-authored run patch", async () => {

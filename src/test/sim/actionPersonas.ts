@@ -118,6 +118,25 @@ export const HALF_MOVES_LONG_RUN: LiftPersona = {
   actions: { longRunOn: 0, skipsRuns: 0.5, dismissesFellBehind: true },
 };
 
+/** D4: the same runner, whose Sunday goes four times in the build. They do
+ *  the long run on the Monday after, or miss it. */
+export const HALF_LONG_RUN_ON_MONDAY: LiftPersona = {
+  ...HALF_MOVES_LONG_RUN,
+  name: "half-long-run-on-monday",
+  actions: {
+    ...HALF_MOVES_LONG_RUN.actions,
+    sundaysOut: { weeks: [3, 5, 10, 12], onMonday: true },
+  },
+};
+export const HALF_MISSES_SUNDAYS: LiftPersona = {
+  ...HALF_LONG_RUN_ON_MONDAY,
+  name: "half-misses-sundays",
+  actions: {
+    ...HALF_MOVES_LONG_RUN.actions,
+    sundaysOut: { weeks: [3, 5, 10, 12], onMonday: false },
+  },
+};
+
 /** The half marathoner on five days, with a week in three, from the third,
  *  that only two runs fit in (D1). They say so, and run the two the week
  *  keeps. */
@@ -186,6 +205,7 @@ export const ACTION_PERSONAS: readonly {
   { persona: LIGHTER_AFTER_MISSES, weeks: 26 },
   { persona: HYBRID_LIGHTER_WEEK, weeks: 22 },
   { persona: HALF_MOVES_LONG_RUN, weeks: 20 },
+  { persona: HALF_LONG_RUN_ON_MONDAY, weeks: 20 },
   { persona: HALF_CROWDED_WEEKS, weeks: 20 },
   { persona: SORE_KNEE_HALF, weeks: 20 },
 ];

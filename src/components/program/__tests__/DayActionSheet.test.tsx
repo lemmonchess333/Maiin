@@ -26,15 +26,16 @@
  * queries the entire document) or `document.querySelector` for
  * raw element access.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  act,
   render,
   screen,
   fireEvent,
   cleanup,
   within,
 } from "@testing-library/react";
-import DayActionSheet from "../DayActionSheet";
+import DayActionSheet, { type DayActionSheetProps } from "../DayActionSheet";
 import type { UserProfile } from "@/lib/auth";
 import type {
   ProgramState,
@@ -174,6 +175,10 @@ function commonCallbacks() {
     restoreWorkoutDay: vi.fn(async () => APPLIED),
     // RUN-RESCHEDULE-01
     moveRunDay: vi.fn(async () => APPLIED),
+    // D4
+    carryRunToMonday: vi.fn(async () => APPLIED),
+    undoCarriedRun: vi.fn(async () => APPLIED),
+    longRunOffer: null as DayActionSheetProps["longRunOffer"],
   };
 }
 
@@ -822,6 +827,9 @@ describe("DayActionSheet — planned run", () => {
   });
 
   it("RUN-RESCHEDULE-01: a planned run offers Move to another day → 7-day picker; picking a day calls moveRunDay(id, dayIndex)", () => {
+    // A Wednesday: on a Sunday no day of the week is left to move to.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 4, 20, 12));
     const { profile, programState, callbacks } = setup();
     render(
       <DayActionSheet
@@ -859,6 +867,146 @@ describe("DayActionSheet — planned run", () => {
       ).mock.calls[0];
       expect(typeof targetIdx).toBe("number");
     }
+    vi.useRealTimers();
+  });
+
+  describe("swaps and Sunday's long run (D4)", () => {
+    // Mon 18 to Sun 24 May 2026.
+    const day = (date: number) => `2026-05-${String(date)}`;
+    const planned = (
+      id: string,
+      date: number,
+      over: Partial<ScheduledRunDay> = {}
+    ): ScheduledRunDay =>
+      makeRunDay({
+        id,
+        date: day(date),
+        weekKey: date < 25 ? day(18) : day(25),
+        dayIndex: new Date(2026, 4, date).getDay(),
+        ...over,
+      });
+    const long = planned("long", 24, { templateId: "long_12k", type: "long" });
+    const open = (
+      date: number,
+      runDays: ScheduledRunDay[],
+      over: Partial<ReturnType<typeof commonCallbacks>> &
+        Partial<Pick<DayActionSheetProps, "longRunOffer">> = {}
+    ) => {
+      vi.setSystemTime(new Date(2026, 4, date, 12));
+      const callbacks = { ...commonCallbacks(), ...over };
+      render(
+        <DayActionSheet
+          open
+          onClose={() => {}}
+          dateKey={day(date)}
+          profile={
+            {
+              ...setup().profile,
+              weekSchedule: [{ day: 1, type: "run" }],
+            } as UserProfile
+          }
+          programState={makeProgramState(runDays)}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      return callbacks;
+    };
+    const press = (name: string | RegExp) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("offers a taken day as a swap, in words, with its trade-off", async () => {
+      const callbacks = open(20, [
+        planned("wed", 20),
+        planned("thu", 21, { templateId: "tempo_20", type: "tempo" }),
+        planned("sat", 23, { templateId: "long_12k", type: "long" }),
+      ]);
+      await press("Move to another day");
+      expect(
+        within(
+          screen.getByRole("group", { name: /Move to which day/ })
+        ).getByRole("button", { name: "Thursday, unavailable" })
+      ).toBeDisabled();
+      await press("Swap with Thursday’s tempo");
+      expect(callbacks.moveRunDay).toHaveBeenCalledWith("wed", 4);
+      expect(
+        screen.getByRole("button", { name: "Swap with Saturday’s long run" })
+      ).toBeInTheDocument();
+    });
+
+    it("on Sunday, offers the long run tomorrow and no dead days", async () => {
+      const callbacks = open(24, [long], {
+        longRunOffer: {
+          run: long,
+          when: "tomorrow",
+          comesOut: null,
+          hardNext: null,
+          alreadyRun: false,
+        },
+      });
+      await press("Move to another day");
+      expect(screen.queryByRole("group", { name: /Move to/ })).toBeNull();
+      expect(
+        screen.getByText("Monday’s own run comes out.")
+      ).toBeInTheDocument();
+      await press("Tomorrow");
+      expect(callbacks.carryRunToMonday).toHaveBeenCalledWith("long");
+    });
+
+    it("says on Sunday's page that it is tomorrow, with the way back", async () => {
+      const callbacks = open(24, [
+        { ...long, date: day(25), dayIndex: 1, carried: { from: day(24) } },
+      ]);
+      expect(screen.getByText("Your long run is tomorrow")).toBeInTheDocument();
+      expect(screen.queryByText(/scheduled for this day/)).toBeNull();
+      await press("Move it back to today");
+      expect(callbacks.undoCarriedRun).toHaveBeenCalledWith("long");
+    });
+
+    it("on Monday, offers it over Monday's run", async () => {
+      const mon = planned("mon", 25);
+      const callbacks = open(25, [mon], {
+        longRunOffer: {
+          run: long,
+          when: "today",
+          comesOut: mon,
+          hardNext: null,
+          alreadyRun: false,
+        },
+      });
+      expect(
+        screen.getByText(/Monday’s easy run comes out\./)
+      ).toBeInTheDocument();
+      await press("Do Sunday’s long run today");
+      expect(callbacks.carryRunToMonday).toHaveBeenCalledWith("long");
+    });
+
+    it("once there, goes back or stays", async () => {
+      const callbacks = open(25, [
+        {
+          ...long,
+          date: day(25),
+          dayIndex: 1,
+          weekKey: day(25),
+          carried: { from: day(24), inPlaceOf: planned("mon", 25) },
+        },
+      ]);
+      expect(
+        screen.queryByRole("button", { name: "Move to another day" })
+      ).toBeNull();
+      await press("Put Monday’s easy run back");
+      expect(callbacks.undoCarriedRun).toHaveBeenCalledWith("long");
+    });
   });
 
   it("Skip this run calls skipRunDay with the runDay's id", () => {

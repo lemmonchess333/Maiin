@@ -17,6 +17,7 @@ import type {
 } from "@/features/program/planShapeLayout";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
+import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type {
   WorkspaceActivity,
@@ -369,6 +370,18 @@ export function buildMoveRunPreview(
   const otherRunDays = new Set(
     allRuns.filter((r) => r.id !== source?.id).map((r) => r.dayIndex)
   );
+  // D4: a run on the day it moves to takes the day it leaves.
+  if (
+    source &&
+    targetDayIndex !== null &&
+    allRuns.some(
+      (r) =>
+        r.id !== source.id &&
+        r.dayIndex === targetDayIndex &&
+        getScheduledRunStatus(r) === "planned"
+    )
+  )
+    otherRunDays.add(source.dayIndex);
   const effectiveTarget = targetDayIndex ?? source?.dayIndex ?? null;
 
   return ordered

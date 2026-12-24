@@ -88,6 +88,7 @@ import {
   runInProgress,
   storedRunName,
 } from "@/lib/sessionsInFlight";
+import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import {
@@ -130,6 +131,7 @@ export default function TrainingPlan() {
     readiness,
     refreshProgram,
     moveRunDay,
+    carryRunToMonday,
     refreshRunSchedule,
     regenerateProgram,
     recentLayoff,
@@ -284,6 +286,11 @@ export default function TrainingPlan() {
         (!runStrip || (!!activeRunId && item.runDay?.id !== activeRunId))
     )
     .flatMap((item) => (item.runDay ? [item.runDay] : []));
+  const doneRunIds = new Set(
+    [...claims.claimMap.keys()].filter((id) =>
+      isRunDayComplete(id, claims.claimMap)
+    )
+  );
   const firstDate = model.days[0]?.dateKey ?? model.weekKey;
   const lastDate = model.days[6]?.dateKey ?? firstDate;
 
@@ -377,7 +384,8 @@ export default function TrainingPlan() {
             waitingToSync
               ? `${visibleNotice.text}. This change will be confirmed when you reconnect.`
               : visibleNotice.queued
-                ? settledMove?.kind === "moveRunDay" &&
+                ? (settledMove?.kind === "moveRunDay" ||
+                    settledMove?.kind === "carryRunToMonday") &&
                   settledMove.result === "declined"
                   ? "A pending run change could not be applied. Review the current week."
                   : "Pending changes checked. Review the updated week."
@@ -1126,6 +1134,9 @@ export default function TrainingPlan() {
           goalDay={goalDayName(profile.raceGoal)}
           onClose={() => setMove(null)}
           onMove={moveRunDay}
+          doneIds={doneRunIds}
+          longRunOffer={claims.longRunOffer}
+          onCarry={carryRunToMonday}
           onResult={handleResult}
         />
       )}

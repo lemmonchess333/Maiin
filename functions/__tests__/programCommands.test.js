@@ -676,6 +676,9 @@ describe("every declared client kind round-trips", () => {
         // each way.
         "applyCrowdedWeek",
         "revertCrowdedWeek",
+        // D4: Sunday's long run on the Monday after, and back.
+        "carryRunToMonday",
+        "undoCarriedRun",
       ])
     );
   });
@@ -822,12 +825,12 @@ function undefinedPaths(value, path = "") {
   );
 }
 
-function apply(command, state, profile) {
+function apply(command, state, profile, now = NOW) {
   return applyProgramCommand({
     state: state || baseState(),
     profile: profile || {},
     command,
-    now: NOW,
+    now,
   });
 }
 
@@ -1341,6 +1344,77 @@ describe("training block start/release (Blk2)", () => {
   });
 });
 
+describe("carryRunToMonday and undoCarriedRun (D4)", () => {
+  const long = {
+    id: "long",
+    dayIndex: 0,
+    date: "2026-03-08",
+    weekKey: "2026-03-02",
+    templateId: "long_12k",
+    type: "long",
+    status: "planned",
+    completed: false,
+  };
+  const monday = { ...long, id: "mon", dayIndex: 1, date: "2026-03-09" };
+  Object.assign(monday, { weekKey: "2026-03-09", templateId: "easy_30", type: "easy" });
+  const rolled = () => ({
+    ...baseState(),
+    runDays: [monday],
+    runWeekHistory: [{ weekKey: "2026-03-02", runDays: [long] }],
+  });
+  const send = (kind, state, at) =>
+    apply(
+      { kind, commandId: CMD, runDayId: "long", timeZone: "Europe/London" },
+      state,
+      {},
+      Date.parse(at)
+    ).state;
+
+  it("puts the run on Monday from either day, and back", () => {
+    const waiting = { ...baseState(), runDays: [long] };
+    const tomorrow = send("carryRunToMonday", waiting, "2026-03-08T20:00:00Z");
+    expect(tomorrow.runDays[0]).toMatchObject({
+      date: "2026-03-09",
+      weekKey: "2026-03-02",
+      carried: { from: "2026-03-08" },
+    });
+    const today = send("carryRunToMonday", rolled(), "2026-03-09T08:00:00Z");
+    expect(today.runDays).toHaveLength(1);
+    expect(today.runDays[0]).toMatchObject({
+      id: "long",
+      weekKey: "2026-03-09",
+      carried: { inPlaceOf: { id: "mon" } },
+    });
+    const back = send("undoCarriedRun", today, "2026-03-09T09:00:00Z");
+    expect(back.runDays).toEqual([monday]);
+    expect(back.runWeekHistory[0].runDays[0].date).toBe("2026-03-08");
+  });
+
+  it("is Monday only: refused from Tuesday, and the run can't move on", () => {
+    expectHttps(
+      () => send("carryRunToMonday", rolled(), "2026-03-10T08:00:00Z"),
+      "failed-precondition"
+    );
+    const today = send("carryRunToMonday", rolled(), "2026-03-09T08:00:00Z");
+    expectHttps(
+      () =>
+        apply(
+          { kind: "moveRunDay", commandId: CMD, runDayId: "long", targetDayIndex: 3 },
+          today
+        ),
+      "failed-precondition"
+    );
+  });
+
+  it("carries only the run's id and the zone", () => {
+    for (const kind of ["carryRunToMonday", "undoCarriedRun"]) {
+      expectRejected({ kind, commandId: CMD_ID });
+      expectRejected({ kind, commandId: CMD_ID, runDayId: "long", date: "2026-03-09" });
+      expectRejected({ kind, commandId: CMD_ID, runDayId: "long", timeZone: "Mars" });
+    }
+  });
+});
+
 describe("moveRunDay (RUN-RESCHEDULE-01)", () => {
   const SCHEDULE = [
     { day: 0, type: "rest" },
@@ -1419,6 +1493,44 @@ describe("moveRunDay (RUN-RESCHEDULE-01)", () => {
     // run-2 already sits on day 4.
     expectHttps(
       () => apply(move(4), weekState(), { weekSchedule: SCHEDULE }),
+      "failed-precondition"
+    );
+  });
+
+  it("swaps with the run named on that day (D4)", () => {
+    const now = Date.parse("2026-03-02T12:00:00Z");
+    const swap = { ...move(4), swapWithId: "run-2" };
+    const profile = { weekSchedule: SCHEDULE };
+    const { state } = apply(swap, weekState(), profile, now);
+    expect(
+      state.runDays.map((rd) => [rd.id, rd.date, rd.movedFromDate, rd.status])
+    ).toEqual([
+      ["run-1", "2026-03-05", "2026-03-03", "planned"],
+      ["run-2", "2026-03-03", "2026-03-05", "planned"],
+    ]);
+    const refused = (command, s) =>
+      expectHttps(() => apply(command, s, profile, now), "failed-precondition");
+    // Another run has the day now, or none has.
+    refused({ ...swap, swapWithId: "run-9" }, weekState());
+    refused({ ...move(1), swapWithId: "run-2" }, weekState());
+    // Done, by its status or by hand, or a race.
+    for (const extra of [
+      { status: "completed_exact" },
+      { type: "race" },
+      { carried: { from: "2026-03-01" } },
+    ]) {
+      const s = weekState();
+      Object.assign(s.runDays[1], extra);
+      refused(swap, s);
+    }
+    refused(swap, {
+      ...weekState(),
+      manualCompletions: { "run-2": { completedAt: 1 } },
+    });
+    // The other run would land on a day gone by.
+    expectHttps(
+      () =>
+        apply(swap, weekState(), profile, Date.parse("2026-03-04T12:00:00Z")),
       "failed-precondition"
     );
   });

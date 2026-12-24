@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import MoveRunSheet from "../MoveRunSheet";
@@ -57,6 +63,7 @@ const layout: ScheduleDay[] = Array.from({ length: 7 }, (_, day) => ({
 }));
 function setup(overrides: Record<string, unknown> = {}) {
   const onMove = vi.fn().mockResolvedValue({ status: "applied" });
+  const onCarry = vi.fn().mockResolvedValue({ status: "applied" });
   const onClose = vi.fn();
   const onResult = vi.fn();
   const props = {
@@ -68,13 +75,16 @@ function setup(overrides: Record<string, unknown> = {}) {
     unit: "km" as const,
     nextLiftName: "Lower A",
     blocked: false,
+    doneIds: new Set<string>(),
+    longRunOffer: null,
+    onCarry,
     onMove,
     onClose,
     onResult,
     ...overrides,
   };
   const view = render(<MoveRunSheet {...props} />);
-  return { ...view, props, onMove, onClose, onResult };
+  return { ...view, props, onMove, onCarry, onClose, onResult };
 }
 function chooseSaturday() {
   fireEvent.click(screen.getByRole("radio", { name: /Sat 31 Oct/ }));
@@ -82,6 +92,72 @@ function chooseSaturday() {
 }
 
 describe("run move review", () => {
+  it("swaps with a run still to do, and says where that one goes (D4)", async () => {
+    const easy = {
+      ...run,
+      id: "easy",
+      dayIndex: 6,
+      date: "2026-10-31",
+      templateId: "easy_30",
+      type: "easy",
+    } as ScheduledRunDay;
+    const { onMove } = setup({ allRuns: [run, easy] });
+    expect(
+      screen.getByText("Swap with Saturday’s easy run")
+    ).toBeInTheDocument();
+    chooseSaturday();
+    expect(
+      screen.getByText("Saturday’s easy run moves to Thu 29 Oct.")
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
+    });
+    expect(onMove).toHaveBeenCalledWith("tempo", 6, expect.anything());
+  });
+
+  it("does not swap with a run already done", () => {
+    const done = { ...run, id: "done", dayIndex: 6, date: "2026-10-31" };
+    setup({ allRuns: [run, done], doneIds: new Set(["done"]) });
+    expect(screen.getByRole("radio", { name: /Sat 31 Oct/ })).toBeDisabled();
+    expect(screen.getByText("A run is already here")).toBeInTheDocument();
+  });
+
+  it("offers Sunday's long run tomorrow (D4)", async () => {
+    const long = {
+      ...run,
+      id: "long",
+      dayIndex: 0,
+      date: "2026-11-01",
+      templateId: "long_12k",
+      type: "long",
+    } as ScheduledRunDay;
+    const { onMove, onCarry, onResult } = setup({
+      runs: [long],
+      allRuns: [long],
+      todayKey: "2026-11-01",
+      weekSchedule: [{ day: 1, type: "run" }],
+      longRunOffer: {
+        run: long,
+        when: "tomorrow",
+        comesOut: null,
+        hardNext: null,
+        alreadyRun: false,
+      },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /Tomorrow, Mon 2 Nov/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
+    expect(screen.getByText("Monday’s own run comes out.")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
+    });
+    expect(onCarry).toHaveBeenCalledWith("long");
+    expect(onMove).not.toHaveBeenCalled();
+    expect(onResult).toHaveBeenCalledWith(
+      { status: "applied" },
+      "Long 12K moved to Mon 2 Nov"
+    );
+  });
+
   it("names the goal's own day for a goal run on your own (Run9)", () => {
     const race = {
       ...run,

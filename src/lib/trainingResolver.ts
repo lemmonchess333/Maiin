@@ -141,6 +141,8 @@ export function runsWrittenForWeek(
   if (runsOffInWeek(plan?.runPlan, weekKey)) return true;
   return (plan?.runDays ?? []).some(
     (rd) =>
+      // D4: Sunday's long run, put on tomorrow, is on a week not built yet.
+      !(rd.carried && rd.weekKey !== weekKey) &&
       (rd.date
         ? localWeekKey(parseLocalDate(rd.date))
         : (rd.weekKey ?? currentWeekKey)) === weekKey

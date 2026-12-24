@@ -145,6 +145,22 @@ function _plannedRunsInWeek(profile, programState, weekKey) {
     ? kept.find((week) => week && week.weekKey === weekKey)
     : null;
   const planned = live.length > 0 ? live : inWeek(ended && ended.runDays);
+  // D4: the week's one run was Sunday's, put on Monday. It is this week's
+  // now, still to do, and the week it left planned nothing to be behind on.
+  const carriedOut = (programState && programState.runDays) || [];
+  if (
+    planned.length === 0 &&
+    Array.isArray(carriedOut) &&
+    carriedOut.some(
+      (rd) =>
+        rd &&
+        rd.carried &&
+        rd.carried.from >= weekKey &&
+        rd.carried.from <= weekEnd
+    )
+  ) {
+    return 0;
+  }
   if (planned.length > 0) {
     return planned.filter((rd) => rd.date >= from && !_setAside(rd))
       .length;

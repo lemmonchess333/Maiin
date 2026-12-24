@@ -31,6 +31,12 @@ import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import {
+  asPlannedWithout,
+  carriedWeek,
+  notCarried,
+  splitCarried,
+} from "./carriedRun";
+import {
   recoveryHoldsWeek,
   recoveryRaceOf,
   waitsOnRecovery,
@@ -457,7 +463,9 @@ function heldToLastWeek(
   const lastWeek = localWeekKey(
     addLocalDays(parseLocalDate(next.weekStart), -7)
   );
-  const previous = (current.runDays ?? []).filter(
+  // As planned: a week that took the Sunday before's long run on its Monday
+  // (D4) held two, and its own is the reference.
+  const previous = asPlannedWithout(current.runDays ?? []).filter(
     (run) => run.weekKey === lastWeek
   );
   if (previous.length === 0) return week;
@@ -974,9 +982,19 @@ export function rollRunWeek(
   const advanced = liftsAhead
     ? { ...rolling }
     : advanceLiftWeek(rolling, profile, next.weekStart, runs);
-  const kept = runWeeksKept(rolling);
+  // D4: Sunday's long run, put off to tomorrow, goes on the new week's
+  // Monday, and the week it was planned in is kept without it.
+  const { runDays: weekLeft, carried } = splitCarried(rolling.runDays ?? []);
+  const withCarried = carried && carriedWeek(runs, carried, next.weekStart);
+  const kept = runWeeksKept({
+    ...rolling,
+    runDays:
+      carried && !withCarried
+        ? [...weekLeft, notCarried(carried, profile?.weekSchedule ?? [])]
+        : weekLeft,
+  });
   if (kept) advanced.runWeekHistory = kept;
-  advanced.runDays = runs.runDays;
+  advanced.runDays = withCarried ?? runs.runDays;
   advanced.runPlan = runs.runPlan;
   return {
     // The week left behind takes its easier week with it, and its lighter

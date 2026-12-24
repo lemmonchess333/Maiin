@@ -14,7 +14,7 @@ import { PAUSE_CHECK } from "@/lib/runPause";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { heroLead, type HeroLine, type LastSetsOf } from "@/lib/homeHero";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 const stagger = {
   hidden: {},
@@ -54,6 +54,7 @@ export default function StackedCTACards({
   runReadiness = null,
   lastSetsOf,
   isPro = false,
+  longRunNotice = null,
 }: {
   /** Today's session, as `todaySession` decided it. */
   session: TodaySession;
@@ -78,6 +79,9 @@ export default function StackedCTACards({
   lastSetsOf: LastSetsOf;
   /** Whether the user has Pro photo meal logging (FirstMealCard copy). */
   isPro?: boolean;
+  /** D4: Sunday's long run, offered on Monday, or the way back once it is
+   *  on tomorrow (`LongRunNotice`). */
+  longRunNotice?: ReactNode;
 }) {
   const { lift, run, rest, pause } = session;
   // On a day with both, the run leads when running is the person's aim,
@@ -247,6 +251,11 @@ export default function StackedCTACards({
               </Button>
             }
           />
+        </m.div>
+      )}
+      {longRunNotice && (
+        <m.div key="long-run" variants={fadeUp}>
+          {longRunNotice}
         </m.div>
       )}
     </m.div>

@@ -4,6 +4,8 @@ import {
   runOriginDate,
   resolveRunMoveOptions,
   computeRunMove,
+  runDaysAfterMove,
+  swapsPlannedRun,
 } from "../runReschedule";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
@@ -95,18 +97,138 @@ describe("resolveRunMoveOptions — blocks", () => {
     expect(opts[4].available).toBe(true);
   });
 
-  it("blocks a day occupied by another run", () => {
-    const source = run({ id: "s", dayIndex: 2 });
+  /* D4 (a deliberate change): a day with a run still to do was refused. */
+  it("offers a swap with a run still to do, and not with one done", () => {
+    const source = run({ id: "s", dayIndex: 3 });
     const other = run({ id: "o", dayIndex: 4 });
-    const opts = resolveRunMoveOptions({
+    const swap = (over: {
+      source?: ScheduledRunDay;
+      other?: ScheduledRunDay;
+      doneIds?: ReadonlySet<string>;
+    }) => {
+      const from = over.source ?? source;
+      return resolveRunMoveOptions({
+        source: from,
+        runDays: [from, over.other ?? other],
+        weekSchedule: ALL_REST,
+        todayKey,
+        doneIds: over.doneIds,
+      })[4];
+    };
+    expect(swap({})).toMatchObject({ available: true, swapWith: other });
+    expect(swapsPlannedRun(swap({}))).toBe(true);
+    const refused = { available: false, blockReason: "occupied" };
+    expect(swap({ doneIds: new Set(["o"]) })).toMatchObject(refused);
+    expect(
+      swap({ other: { ...other, status: "completed_exact" } })
+    ).toMatchObject(refused);
+    expect(
+      swap({ other: { ...other, carried: { from: WEEK } } })
+    ).toMatchObject(refused);
+    // The other run would land on a day already gone.
+    expect(swap({ source: run({ id: "s", dayIndex: 1 }) })).toMatchObject(
+      refused
+    );
+  });
+
+  it("frees a day whose run came out of the week, from any day", () => {
+    const source = run({ id: "s", dayIndex: 1 });
+    const out = run({
+      id: "o",
+      dayIndex: 4,
+      status: "skipped",
+      skipReason: "crowded",
+    });
+    const option = resolveRunMoveOptions({
       source,
-      runDays: [source, other],
+      runDays: [source, out],
       weekSchedule: ALL_REST,
       todayKey,
+    })[4];
+    expect(option).toMatchObject({ available: true, swapWith: out });
+    expect(swapsPlannedRun(option)).toBe(false);
+  });
+
+  it("warns when either run of a swap lands a hard day beside a hard day", () => {
+    const wed = run({ id: "w", dayIndex: 3 });
+    const fri = run({
+      id: "f",
+      dayIndex: 5,
+      type: "tempo",
+      templateId: "tempo_30",
     });
-    expect(opts[4]).toMatchObject({
-      available: false,
-      blockReason: "occupied",
+    const sat = run({
+      id: "l",
+      dayIndex: 6,
+      type: "long",
+      templateId: "long_12k",
+    });
+    const week = [wed, fri, sat];
+    const from = (source: ScheduledRunDay, to: number) =>
+      resolveRunMoveOptions({
+        source,
+        runDays: week,
+        weekSchedule: ALL_REST,
+        todayKey,
+      })[to];
+    // The easy run takes Saturday: the long run lands on Wednesday, clear.
+    expect(from(wed, 6).warning).toBeUndefined();
+    // The two hard runs change places, still side by side.
+    expect(from(fri, 6).warning).toBe("beside_hard");
+    // The tempo takes Wednesday and is clear of Saturday's long run.
+    expect(from(fri, 3).warning).toBeUndefined();
+    const lifts = ALL_REST.map((d) =>
+      d.day === 3 ? { ...d, type: "lift" as const } : d
+    );
+    // An easy run's move puts the tempo on the lift day.
+    expect(
+      resolveRunMoveOptions({
+        source: wed,
+        runDays: week,
+        weekSchedule: lifts,
+        todayKey,
+      })[5].warning
+    ).toBe("clashes_lift");
+  });
+
+  it("swaps two runs, keeping each one's id, status and first day", () => {
+    const wed = run({ id: "w", dayIndex: 3 });
+    const fri = run({
+      id: "f",
+      dayIndex: 5,
+      type: "tempo",
+      templateId: "tempo_30",
+      movedFromDate: dateFor(4),
+      movedToDate: dateFor(5),
+    });
+    const sun = run({ id: "x", dayIndex: 0 });
+    const swapped = runDaysAfterMove([wed, fri, sun], wed, 5, ALL_REST, fri)!;
+    expect(swapped).toEqual([
+      {
+        ...wed,
+        date: dateFor(5),
+        dayIndex: 5,
+        movedFromDate: dateFor(3),
+        movedToDate: dateFor(5),
+        clashesWithLift: false,
+      },
+      {
+        ...fri,
+        date: dateFor(3),
+        dayIndex: 3,
+        movedFromDate: dateFor(4),
+        movedToDate: dateFor(3),
+        clashesWithLift: false,
+      },
+      sun,
+    ]);
+    // Swapped back, the first is where it began and carries no markers.
+    const [w, f] = swapped;
+    const back = runDaysAfterMove(swapped, w, 3, ALL_REST, f)!;
+    expect(back[0]).toEqual({ ...wed, clashesWithLift: false });
+    expect(back[1]).toMatchObject({
+      date: dateFor(5),
+      movedFromDate: dateFor(4),
     });
   });
 

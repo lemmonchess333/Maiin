@@ -67,7 +67,14 @@ const {
 // pinned to the client copy by a cross-test.
 const { resolveRecoveryExit } = require("./runModeResolution");
 // One-off run move (RUN-RESCHEDULE-01), pinned by a parity cross-test.
-const { computeRunMove, dateForDay, runMoveSourceSignature } = require("./runReschedule");
+const {
+  computeRunMove,
+  dateForDay,
+  runDaysAfterMove,
+  runMoveSourceSignature,
+} = require("./runReschedule");
+// Sunday's long run on the Monday after (D4), pinned by a cross-test.
+const { carriedToMonday, carryUndone } = require("./carriedRun");
 // Goal-prescription engine (pinned by a parity cross-test). The transform a
 // training block applies at start and un-applies at release.
 const {
@@ -145,6 +152,8 @@ const CLIENT_COMMAND_KINDS = Object.freeze([
   "endTrainingBlockKeepingFocus",
   "skipRecoveryEarly",
   "moveRunDay",
+  "carryRunToMonday",
+  "undoCarriedRun",
   "startTrainingBlock",
   "releaseTrainingBlock",
 ]);
@@ -853,7 +862,7 @@ const KIND_VALIDATORS = {
       command,
       "moveRunDay",
       ["kind", "commandId", "runDayId", "targetDayIndex"],
-      ["expected", "timeZone"]
+      ["expected", "timeZone", "swapWithId"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
     out.targetDayIndex = assertBoundedInt(
@@ -862,14 +871,17 @@ const KIND_VALIDATORS = {
       0,
       6
     );
-    // The device's IANA zone when the move was asked for. The profile's is
-    // saved once a session, so it is stale for anyone who has travelled.
-    if (command.timeZone !== undefined) {
-      out.timeZone = assertString(command.timeZone, "timeZone", 64);
-      if (!isTimeZone(out.timeZone)) {
-        invalidCommand("timeZone must be an IANA time zone.");
-      }
+    // D4: the run on that day, which the person agreed to swap with. Named
+    // rather than inferred: a run that has since moved there is not theirs
+    // to have agreed to.
+    if (command.swapWithId !== undefined) {
+      out.swapWithId = assertString(
+        command.swapWithId,
+        "swapWithId",
+        MAX_ID_LEN
+      );
     }
+    validateTimeZone(command, out);
     if (command.expected !== undefined) {
       assertKeys(command.expected, "expected", ["sourceSignature", "todayKey", "completionEvidence"], []);
       const todayKey = assertString(command.expected.todayKey, "expected.todayKey", 10, 10);
@@ -882,6 +894,30 @@ const KIND_VALIDATORS = {
         completionEvidence: assertString(command.expected.completionEvidence, "expected.completionEvidence", 64000),
       };
     }
+  },
+
+  // D4 — Sunday's long run on the Monday after, and back. The two days are
+  // the server's to work out, so only the run's id crosses.
+  carryRunToMonday(command, out) {
+    assertKeys(
+      command,
+      "carryRunToMonday",
+      ["kind", "commandId", "runDayId"],
+      ["timeZone"]
+    );
+    out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    validateTimeZone(command, out);
+  },
+
+  undoCarriedRun(command, out) {
+    assertKeys(
+      command,
+      "undoCarriedRun",
+      ["kind", "commandId", "runDayId"],
+      ["timeZone"]
+    );
+    out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    validateTimeZone(command, out);
   },
 
   overrideRunDay(command, out) {
@@ -1054,6 +1090,16 @@ const KIND_VALIDATORS = {
     validateExpectedWeekKey(command, out);
   },
 };
+
+/** The device's IANA zone when a move was asked for. The profile's is saved
+ *  once a session, so it is stale for anyone who has travelled. */
+function validateTimeZone(command, out) {
+  if (command.timeZone === undefined) return;
+  out.timeZone = assertString(command.timeZone, "timeZone", 64);
+  if (!isTimeZone(out.timeZone)) {
+    invalidCommand("timeZone must be an IANA time zone.");
+  }
+}
 
 /**
  * Shape-check a client-computed run-swap list.
@@ -1745,6 +1791,10 @@ function moveRunDay(state, profile, command, now) {
   if (command.expected && command.expected.sourceSignature !== runMoveSourceSignature(target)) {
     failedPrecondition("Your plan changed. Review the latest week.");
   }
+  // Sunday's long run on Monday stays there or goes back (D4).
+  if (target.carried) {
+    failedPrecondition("Sunday's long run can only be done on Monday.");
+  }
   const today = runMoveToday(command, profile, now);
   if (target.dayIndex === command.targetDayIndex) {
     return state; // no-op: already there
@@ -1768,29 +1818,55 @@ function moveRunDay(state, profile, command, now) {
   }
   // Occupancy is a date claim. Carried rows from another week can share a
   // weekday without occupying the requested destination.
-  if (state.runDays.some((rd, i) => i !== idx && rd && (
+  const other = state.runDays.find((rd, i) => i !== idx && rd && (
     rd.date ? rd.date === patch.date :
       (!rd.weekKey || rd.weekKey === target.weekKey) && rd.dayIndex === command.targetDayIndex
-  ))) {
-    failedPrecondition("There is already a run on that day.");
+  ));
+  if (other ? !command.swapWithId || other.id !== command.swapWithId : !!command.swapWithId) {
+    failedPrecondition(
+      other
+        ? "There is already a run on that day."
+        : "Your plan changed. Review the latest week."
+    );
+  }
+  // D4: the two change places. One still to do has to land on a day that
+  // hasn't passed; one off the week only has to leave this one.
+  if (other) {
+    const status = getScheduledRunStatus(other);
+    if (
+      isRaceRunDay(other) ||
+      other.carried ||
+      (status !== "planned" && status !== "skipped") ||
+      state.manualCompletions?.[other.id] ||
+      (status === "planned" && !(target.date >= today))
+    ) {
+      failedPrecondition("Those two runs can't be swapped.");
+    }
   }
 
-  return mapRunDay(state, idx, (rd) => {
-    // Rebuilt rather than spread-with-undefined so a snap-back to the origin
-    // DELETES the move markers; Firestore rejects undefined, and a stale
-    // marker would read as "this run was moved" forever.
-    const next = {
-      ...rd,
-      date: patch.date,
-      dayIndex: patch.dayIndex,
-      clashesWithLift: patch.clashesWithLift,
-    };
-    if (patch.movedFromDate) next.movedFromDate = patch.movedFromDate;
-    else delete next.movedFromDate;
-    if (patch.movedToDate) next.movedToDate = patch.movedToDate;
-    else delete next.movedToDate;
-    return next;
-  });
+  const runDays = runDaysAfterMove(
+    state.runDays,
+    target,
+    command.targetDayIndex,
+    (profile && profile.weekSchedule) || [],
+    other
+  );
+  if (!runDays) {
+    failedPrecondition("That day isn't part of this run's week.");
+  }
+  return { ...state, runDays };
+}
+
+/** D4 — Sunday's long run on the Monday after, or back on its Sunday. */
+function changeCarriedRun(state, profile, command, now) {
+  const today = runMoveToday(command, profile, now);
+  const next = (
+    command.kind === "carryRunToMonday" ? carriedToMonday : carryUndone
+  )(state, command.runDayId, today, (profile && profile.weekSchedule) || []);
+  if (!next) {
+    failedPrecondition("Your plan changed. Review the latest week.");
+  }
+  return next;
 }
 
 function overrideRunDay(state, command) {
@@ -2749,6 +2825,10 @@ function applyProgramCommand({ state, profile, command, now }) {
       break;
     case "moveRunDay":
       next = moveRunDay(current, profile || {}, validated, now);
+      break;
+    case "carryRunToMonday":
+    case "undoCarriedRun":
+      next = changeCarriedRun(current, profile || {}, validated, now);
       break;
     case "startTrainingBlock":
       next = startTrainingBlock(current, profile || {}, validated, now);

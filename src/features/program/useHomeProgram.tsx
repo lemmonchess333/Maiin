@@ -29,6 +29,8 @@ type Actions = Pick<
   | "restoreRunDay"
   | "restoreWorkoutDay"
   | "moveRunDay"
+  | "carryRunToMonday"
+  | "undoCarriedRun"
   | "dismissFellBehindPrompt"
   | "realignRacePlan"
   | "setRaceEasy"
@@ -292,6 +294,8 @@ export function useHomeProgram() {
     restoreRunDay: action("restoreRunDay"),
     restoreWorkoutDay: action("restoreWorkoutDay"),
     moveRunDay: action("moveRunDay"),
+    carryRunToMonday: action("carryRunToMonday"),
+    undoCarriedRun: action("undoCarriedRun"),
     dismissFellBehindPrompt: action("dismissFellBehindPrompt"),
     realignRacePlan: action("realignRacePlan"),
     setRaceEasy: action("setRaceEasy"),

@@ -68,6 +68,8 @@ import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
 import { weekDays } from "@/lib/trainingWeek";
+import LongRunNotice from "@/components/program/LongRunNotice";
+import { movedToTomorrow } from "@/features/program/carriedRun";
 import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
@@ -228,6 +230,8 @@ export default function Home() {
     restoreRunDay,
     restoreWorkoutDay,
     moveRunDay,
+    carryRunToMonday,
+    undoCarriedRun,
     dismissFellBehindPrompt,
     realignRacePlan,
     setRaceEasy,
@@ -377,6 +381,7 @@ export default function Home() {
     claimMap,
     unclaimedByDate,
     runs: savedRuns,
+    longRunOffer,
     loading: savedRunsLoading,
     refresh: refreshClaimMap,
   } = useClaimMapForProgram(programState);
@@ -596,6 +601,12 @@ export default function Home() {
   // race itself still starts, and Train keeps the Pro offer.
   // The hook also records the account's free week as used, once.
   const runPlanLocked = useRacePlanLocked(programState?.runPlan);
+  // D4: Sunday's long run, offered on Monday. Not on a plan that waits on
+  // Pro, whose runs don't start.
+  const mondayOffer =
+    longRunOffer?.when === "today" && !runPlanLocked ? longRunOffer : null;
+  // On Sunday, the long run already put on tomorrow.
+  const longRunMoved = movedToTomorrow(programState, todayKey);
   const proStripOffersTrial =
     proStripTrialEligible && effectiveTargets.personalTarget != null;
   const showProStrip = shouldShowHomeProStrip({
@@ -1544,6 +1555,19 @@ export default function Home() {
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
                       isPro={isPro}
+                      longRunNotice={
+                        (mondayOffer || longRunMoved) && (
+                          <LongRunNotice
+                            offer={mondayOffer}
+                            moved={longRunMoved}
+                            unit={resolveDistanceUnit(
+                              profile?.preferredDistanceUnit
+                            )}
+                            onCarry={carryRunToMonday}
+                            onUndo={undoCarriedRun}
+                          />
+                        )
+                      }
                       navigate={function (p: string) {
                         closePeek();
                         navigate(p);
@@ -1839,6 +1863,9 @@ export default function Home() {
           restoreRunDay={restoreRunDay}
           restoreWorkoutDay={restoreWorkoutDay}
           moveRunDay={moveRunDay}
+          longRunOffer={longRunOffer}
+          carryRunToMonday={carryRunToMonday}
+          undoCarriedRun={undoCarriedRun}
           lift={manageLift}
           rollingContexts={rollingContexts}
         />

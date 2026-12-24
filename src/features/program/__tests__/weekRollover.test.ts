@@ -28,6 +28,7 @@ import {
 import type { UserProfile } from "@/lib/auth";
 import { normalizeProgramState, type ProgramState } from "../programTypes";
 import { migrateProgramState } from "../migrations";
+import { carriedToMonday } from "../carriedRun";
 import { advanceWeek } from "../programEngine";
 import type { LayoffClass } from "../layoffDetection";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
@@ -386,6 +387,68 @@ describe("the rollover functions", () => {
     expect(sixOn.state.runWeekHistory?.map((w) => w.weekKey)).toEqual(
       [2, 3, 4, 5].map((w) => shift(START, 7 * w))
     );
+  });
+
+  it("lay Sunday's long run on the new week's Monday (D4)", () => {
+    const { state, profile } = runner();
+    const sunday = shift(START, 6);
+    const monday = shift(START, 7);
+    // The week's own long run, wherever the schedule put it.
+    const long = state.runDays!.find((rd) => rd.type === "long")!;
+    const week = state.runDays!.map((rd) =>
+      rd === long ? { ...rd, date: sunday, dayIndex: 0 } : rd
+    );
+    const carried = carriedToMonday(
+      { ...state, runDays: week },
+      long.id!,
+      sunday,
+      profile.weekSchedule ?? []
+    )!;
+    const plain = onDay(monday, () =>
+      rollRunWeeks({ ...state, runDays: week }, profile, monday, "none", null)
+    ).state;
+    const moved = onDay(monday, () =>
+      rollRunWeeks(carried, profile, monday, "none", null)
+    ).state;
+    const own = plain.runDays!.filter((rd) => rd.date !== monday);
+    expect(moved.runDays!.map((rd) => rd.id)).toEqual([
+      long.id,
+      ...own.map((rd) => rd.id),
+    ]);
+    expect(moved.runDays![0]).toMatchObject({
+      date: monday,
+      weekKey: monday,
+      carried: { from: sunday },
+    });
+    expect(moved.runWeekHistory![0].runDays.map((rd) => rd.id)).toEqual(
+      week.filter((rd) => rd.id !== long.id).map((rd) => rd.id)
+    );
+    // Opened a week later still, it is where it was planned: no Monday of
+    // that run's was ever lived in the app.
+    const late = shift(START, 14);
+    const after = onDay(late, () =>
+      rollRunWeeks(moved, profile, late, "none", null)
+    ).state;
+    expect(after.runDays!.some((rd) => rd.carried)).toBe(false);
+    // Runs off that week: back on its Sunday, not lost.
+    const paused = onDay(monday, () =>
+      rollRunWeeks(
+        {
+          ...carried,
+          runPlan: {
+            ...carried.runPlan!,
+            pause: { kind: "ill", since: sunday, askedWeek: START },
+          } as ProgramState["runPlan"],
+        },
+        profile,
+        monday,
+        "none",
+        null
+      )
+    ).state;
+    expect(
+      paused.runWeekHistory![0].runDays.find((rd) => rd.id === long.id)
+    ).toMatchObject({ date: sunday, weekKey: START });
   });
 
   it("move a plan the same way every time, reading the clock only for updatedAt", () => {

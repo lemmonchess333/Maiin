@@ -40,6 +40,7 @@ import {
   Check,
   X,
   TriangleAlert,
+  ArrowLeftRight,
   RotateCcw,
   CalendarDays,
 } from "lucide-react";
@@ -76,7 +77,17 @@ import {
   formatWeekday,
 } from "@/utils/formatters";
 import { parseLocalDate, localWeekKey } from "@/lib/dateHelpers";
-import { resolveRunMoveOptions } from "@/lib/runReschedule";
+import {
+  resolveRunMoveOptions,
+  swapsPlannedRun,
+  type MoveWarning,
+} from "@/lib/runReschedule";
+import { runCalled } from "@/lib/adjustWeek";
+import {
+  movedToTomorrow,
+  type LongRunOffer,
+} from "@/features/program/carriedRun";
+import LongRunNotice from "@/components/program/LongRunNotice";
 import {
   resolveTrainingDayForDate,
   type ResolvedLift,
@@ -85,6 +96,7 @@ import { skippedRunLabel } from "@/lib/scheduledRunStatus";
 import { hasHybridInterference } from "@/lib/runProgrammeViewModel";
 import {
   getCompletionKind,
+  isRunDayComplete,
   type ClaimState,
 } from "@/lib/scheduledRunCompletion";
 import { earlierRunToPair, type SavedRunDoc } from "@/lib/runClaims";
@@ -146,6 +158,11 @@ export interface DayActionContentProps {
     idOrDayIndex: string | number,
     targetDayIndex: number
   ) => Promise<ProgramOutcome>;
+  /** D4: Sunday's long run, as today can offer it (`useClaimMapForProgram`),
+   *  the command that puts it on Monday, and the one that puts it back. */
+  longRunOffer: LongRunOffer | null;
+  carryRunToMonday: (runDayId: string) => Promise<ProgramOutcome>;
+  undoCarriedRun: (runDayId: string) => Promise<ProgramOutcome>;
   /** Which blocks to surface.
    *
    *  - "day" (default) — the whole-day manager: run + lift blocks. Used by
@@ -167,6 +184,12 @@ export interface DayActionContentProps {
    *  terms. Home and Train pass them; without them such a run has none. */
   rollingContexts?: ReadonlyMap<string, RollingSessionContext> | null;
 }
+
+/** What a swap trades off, in the picker's few words. */
+const SWAP_WARNING: Record<MoveWarning, string> = {
+  clashes_lift: "Puts a hard run on a lift day.",
+  beside_hard: "Puts two hard runs on days in a row.",
+};
 
 const NO_LIFT: ResolvedLift = {
   index: null,
@@ -191,6 +214,9 @@ export default function DayActionContent({
   restoreRunDay,
   restoreWorkoutDay,
   moveRunDay,
+  longRunOffer,
+  carryRunToMonday,
+  undoCarriedRun,
   scope = "day",
   lift = NO_LIFT,
   rollingContexts = null,
@@ -265,6 +291,33 @@ export default function DayActionContent({
       ? earlierRun
       : null;
   const hasRun = run.runDay !== null;
+  // The days this run can go to: free ones, and the ones whose own run
+  // would take its place (D4).
+  const moveOptions = run.runDay
+    ? resolveRunMoveOptions({
+        source: run.runDay,
+        runDays: programState?.runDays ?? [],
+        weekSchedule: profile?.weekSchedule ?? [],
+        todayKey,
+        doneIds: new Set(
+          [...claimMap.keys()].filter((id) => isRunDayComplete(id, claimMap))
+        ),
+      })
+    : [];
+  const swaps = moveOptions
+    .filter(swapsPlannedRun)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  // Moved from here to tomorrow: Sunday's page says so, with the way back.
+  const moved =
+    dateKey === todayKey ? movedToTomorrow(programState, todayKey) : null;
+  // Sunday's long run can wait for Monday, and once there goes back or
+  // stays: Tuesday is a new week's.
+  const tomorrow =
+    longRunOffer?.when === "tomorrow" && longRunOffer.run.id === run.runDay?.id
+      ? longRunOffer
+      : null;
+  const mondayType = profile?.weekSchedule?.find((d) => d.day === 1)?.type;
+  const carried = run.runDay?.carried;
   // Run-scoped invocations (Programme Run tab) never surface the lift block —
   // see the `scope` prop doc. Home keeps the full whole-day view.
   const showLift = scope === "day" && hasLift;
@@ -422,7 +475,7 @@ export default function DayActionContent({
       </div>
 
       {/* Empty state — nothing to manage in this scope. */}
-      {(scope === "run" ? !hasRun : !showLift && !hasRun) && (
+      {!moved && (scope === "run" ? !hasRun : !showLift && !hasRun) && (
         <p className="text-sm text-muted-foreground py-4 text-center">
           {scope === "run"
             ? "No run scheduled for this day."
@@ -443,6 +496,19 @@ export default function DayActionContent({
           A quality run and a lift share this day. If you’re tired, go easier on
           one.
         </p>
+      )}
+
+      {/* D4: Monday's page and Home's sheet offer Sunday's long run here,
+          above the run it would take the place of, and Sunday's page the way
+          back from tomorrow. */}
+      {dateKey === todayKey && (moved || longRunOffer?.when === "today") && (
+        <LongRunNotice
+          offer={longRunOffer}
+          moved={moved}
+          unit={unit}
+          onCarry={(id) => act(() => carryRunToMonday(id))}
+          onUndo={(id) => act(() => undoCarriedRun(id))}
+        />
       )}
 
       {/* Run section */}
@@ -741,80 +807,171 @@ export default function DayActionContent({
                       race) are disabled, days with a coaching trade-off
                       (hard run onto a lift day / beside another hard run)
                       are flagged but still selectable. */}
-                  {run.isStartable && !isRaceTemplate && run.runDay && (
-                    <>
+                  {run.isStartable &&
+                    !isRaceTemplate &&
+                    run.runDay &&
+                    !carried && (
+                      <>
+                        <Button
+                          variant="outline"
+                          fullWidth
+                          disabled={pending}
+                          onClick={() => setShowMovePicker((v) => !v)}
+                          aria-expanded={showMovePicker}
+                          leftIcon={<CalendarDays className="size-4" />}
+                        >
+                          Move to another day
+                        </Button>
+                        <Collapse open={showMovePicker}>
+                          {() => (
+                            <div className="space-y-2 pt-1">
+                              {tomorrow && (
+                                <div className="space-y-1">
+                                  <Button
+                                    variant="secondary"
+                                    fullWidth
+                                    disabled={pending}
+                                    onClick={() =>
+                                      void act(() =>
+                                        carryRunToMonday(tomorrow.run.id!)
+                                      )
+                                    }
+                                  >
+                                    Tomorrow
+                                  </Button>
+                                  {(mondayType === "run" ||
+                                    mondayType === "both") && (
+                                    <p className="text-xs text-muted-foreground">
+                                      Monday’s own run comes out.
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                              {moveOptions.some(
+                                (opt) => opt.available && !swapsPlannedRun(opt)
+                              ) && (
+                                <div
+                                  className="grid grid-cols-7 gap-1.5"
+                                  role="group"
+                                  aria-label="Move to which day"
+                                >
+                                  {moveOptions.map((opt) => {
+                                    // A swap is offered below, in words.
+                                    const free =
+                                      opt.available && !swapsPlannedRun(opt);
+                                    const label = [
+                                      "Sun",
+                                      "Mon",
+                                      "Tue",
+                                      "Wed",
+                                      "Thu",
+                                      "Fri",
+                                      "Sat",
+                                    ][opt.dayIndex].slice(0, 1);
+                                    return (
+                                      <button
+                                        key={opt.dayIndex}
+                                        type="button"
+                                        disabled={!free || pending}
+                                        aria-label={`${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][opt.dayIndex]}${!free ? ", unavailable" : opt.warning ? ", has a trade-off" : ""}`}
+                                        onClick={() =>
+                                          void act(() =>
+                                            moveRunDay(
+                                              run.runDay!.id ??
+                                                run.runDay!.dayIndex,
+                                              opt.dayIndex
+                                            )
+                                          )
+                                        }
+                                        className={cn(
+                                          "min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-transform",
+                                          free
+                                            ? "bg-background border border-border active:scale-[0.95]"
+                                            : "bg-muted/40 text-muted-foreground cursor-not-allowed"
+                                        )}
+                                        style={
+                                          free && opt.warning
+                                            ? { borderColor: THEME.warning }
+                                            : undefined
+                                        }
+                                      >
+                                        <span>{label}</span>
+                                        {free && opt.warning && (
+                                          <TriangleAlert
+                                            className="size-3"
+                                            style={{ color: THEME.warning }}
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {swaps.map((opt) => (
+                                <div key={opt.dayIndex} className="space-y-1">
+                                  <Button
+                                    variant="secondary"
+                                    fullWidth
+                                    disabled={pending}
+                                    leftIcon={
+                                      <ArrowLeftRight className="size-4" />
+                                    }
+                                    onClick={() =>
+                                      void act(() =>
+                                        moveRunDay(
+                                          run.runDay!.id ??
+                                            run.runDay!.dayIndex,
+                                          opt.dayIndex
+                                        )
+                                      )
+                                    }
+                                  >
+                                    Swap with{" "}
+                                    {formatWeekday(parseLocalDate(opt.date))}’s{" "}
+                                    {runCalled(opt.swapWith!)}
+                                  </Button>
+                                  {opt.warning && (
+                                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                      <TriangleAlert
+                                        className="mt-0.5 size-3 shrink-0 text-warning-strong"
+                                        aria-hidden="true"
+                                      />
+                                      {SWAP_WARNING[opt.warning]}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                              {!tomorrow &&
+                                !moveOptions.some((opt) => opt.available) && (
+                                  <p className="text-sm text-muted-foreground">
+                                    No day left this week can take it.
+                                  </p>
+                                )}
+                            </div>
+                          )}
+                        </Collapse>
+                      </>
+                    )}
+                  {run.isStartable && carried && run.runDay?.id && (
+                    <div className="space-y-1">
                       <Button
                         variant="outline"
                         fullWidth
                         disabled={pending}
-                        onClick={() => setShowMovePicker((v) => !v)}
-                        aria-expanded={showMovePicker}
-                        leftIcon={<CalendarDays className="size-4" />}
+                        leftIcon={<RotateCcw className="size-4" />}
+                        onClick={() =>
+                          void act(() => undoCarriedRun(run.runDay!.id!))
+                        }
                       >
-                        Move to another day
+                        {carried.inPlaceOf
+                          ? `Put Monday’s ${runCalled(carried.inPlaceOf)} back`
+                          : "Take it off Monday"}
                       </Button>
-                      <Collapse open={showMovePicker}>
-                        {() => (
-                          <div
-                            className="grid grid-cols-7 gap-1.5 pt-1"
-                            role="group"
-                            aria-label="Move to which day"
-                          >
-                            {resolveRunMoveOptions({
-                              source: run.runDay!,
-                              runDays: programState?.runDays ?? [],
-                              weekSchedule: profile?.weekSchedule ?? [],
-                              todayKey,
-                            }).map((opt) => {
-                              const label = [
-                                "Sun",
-                                "Mon",
-                                "Tue",
-                                "Wed",
-                                "Thu",
-                                "Fri",
-                                "Sat",
-                              ][opt.dayIndex].slice(0, 1);
-                              return (
-                                <button
-                                  key={opt.dayIndex}
-                                  type="button"
-                                  disabled={!opt.available || pending}
-                                  aria-label={`${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][opt.dayIndex]}${opt.warning ? ", has a trade-off" : opt.available ? "" : ", unavailable"}`}
-                                  onClick={() =>
-                                    void act(() =>
-                                      moveRunDay(
-                                        run.runDay!.id ?? run.runDay!.dayIndex,
-                                        opt.dayIndex
-                                      )
-                                    )
-                                  }
-                                  className={cn(
-                                    "min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-transform",
-                                    opt.available
-                                      ? "bg-background border border-border active:scale-[0.95]"
-                                      : "bg-muted/40 text-muted-foreground cursor-not-allowed"
-                                  )}
-                                  style={
-                                    opt.warning
-                                      ? { borderColor: THEME.warning }
-                                      : undefined
-                                  }
-                                >
-                                  <span>{label}</span>
-                                  {opt.warning && (
-                                    <TriangleAlert
-                                      className="size-3"
-                                      style={{ color: THEME.warning }}
-                                    />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </Collapse>
-                    </>
+                      <p className="text-xs text-muted-foreground">
+                        This is Sunday’s long run. It can only be done on
+                        Monday.
+                      </p>
+                    </div>
                   )}
                 </div>
               )}

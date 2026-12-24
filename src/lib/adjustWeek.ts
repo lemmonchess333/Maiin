@@ -37,7 +37,7 @@ import {
   type RunTemplate,
 } from "@/lib/workoutTemplates";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { resolveRunMoveOptions } from "@/lib/runReschedule";
+import { resolveRunMoveOptions, swapsPlannedRun } from "@/lib/runReschedule";
 import { adjacentDemandingRuns } from "@/lib/runSpacing";
 import {
   getScheduledRunStatus,
@@ -309,6 +309,9 @@ function crowdedWeekRuns(
 ): { left: CrowdedRun[]; missed: CrowdedRun[] } | null {
   if (context.returning || runDays.some(isScheduledRaceRunDay)) return null;
   const open = runDays
+    // D4: Sunday's long run, put on tomorrow, is next week's: its week's
+    // first day is the Monday it is on only once that week has begun.
+    .filter((rd) => !rd.carried || rd.weekKey === rd.date)
     .filter((rd) => isScheduledRunStartable(getScheduledRunStatus(rd)))
     .flatMap((rd) => crowdedRun(rd) ?? [])
     .filter((run) => !context.isDone(run.id))
@@ -461,7 +464,11 @@ export function crowdedWeekMove(
       weekSchedule,
       todayKey,
     })
-      .filter((option) => option.available && !option.warning)
+      // A day whose run came out of the week is free; one still to do isn't.
+      .filter(
+        (option) =>
+          option.available && !option.warning && !swapsPlannedRun(option)
+      )
       .map((option) => option.date)
       .sort()[0];
     if (free) return { run, beside, to: free };
@@ -483,6 +490,17 @@ const PART_NAMES: Record<string, readonly [one: string, more: string]> = {
   trial: ["time trial", "time trials"],
   easy: ["easy run", "easy runs"],
 };
+
+/** A planned run in a sentence: "long run", "tempo", "easy run". */
+export function runCalled(rd: ScheduledRunDay): string {
+  const template = RUN_TEMPLATES.find(
+    (t) => t.id === (rd.userOverride || rd.templateId)
+  );
+  const name = template?.config.timeTrial
+    ? "trial"
+    : (template?.type ?? rd.type);
+  return (PART_NAMES[name] ?? PART_NAMES.easy)[0];
+}
 
 function namedRuns(runs: readonly CrowdedRun[]): string {
   const counts = new Map<string, number>();

@@ -1,0 +1,235 @@
+"use strict";
+
+/**
+ * Sunday's long run, done on the Monday after (D4): the server's half, which
+ * decides what is stored. `src/features/program/carriedRun.ts` says what the
+ * feature is and holds the rules that need the runs and the templates; this
+ * one holds the run to its two days, its status and the race.
+ *
+ * On Sunday the row waits in its own week's run days, dated Monday, for the
+ * app's rollover. On Monday it comes out of the week the rollover kept
+ * (`runWeekHistory`) and takes the place of Monday's own run, which waits on
+ * it (`carried.inPlaceOf`) for Undo.
+ *
+ * Pinned to the app's copy by
+ * `src/features/program/__tests__/carriedRun.cross.test.ts`.
+ */
+
+const { DATE_KEY_RE, parseUtcDate, utcDateString } = require("./dateUtils");
+const { isRaceTemplateId } = require("./raceTemplateIds");
+const { runWeekKeyOf } = require("./reductionWeek");
+const { HARD_RUN_TYPES } = require("./runReschedule");
+const { FELL_BEHIND_THRESHOLD } = require("./fellBehindWeek");
+
+const isPlainObject = (value) =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const rows = (value) => (Array.isArray(value) ? value : []);
+
+function dayAfter(day, days = 1) {
+  const d = parseUtcDate(day);
+  d.setUTCDate(d.getUTCDate() + days);
+  return utcDateString(d);
+}
+const dayOfWeek = (day) => parseUtcDate(day).getUTCDay();
+const weekOf = (day) => dayAfter(day, -((dayOfWeek(day) + 6) % 7));
+const isDay = (value) => typeof value === "string" && DATE_KEY_RE.test(value);
+
+const statusOf = (rd) =>
+  rd.status || (rd.completed ? "completed_exact" : "planned");
+const isRace = (rd) => rd.type === "race" || isRaceTemplateId(rd.templateId);
+
+function byDate(a, b) {
+  const x = a.date || "";
+  const y = b.date || "";
+  return x < y ? -1 : x > y ? 1 : a.dayIndex - b.dayIndex;
+}
+
+/** Whether a row is still in the week it came from, before the rollover. */
+function awaitsRollover(rd) {
+  return isPlainObject(rd.carried) && rd.weekKey === weekOf(rd.carried.from);
+}
+
+/** Whether a run is a hard one on a lift day (`computeRunMove`). */
+function clashes(run, day, weekSchedule) {
+  const slot = rows(weekSchedule).find((d) => d && d.day === day);
+  const dayType = slot && slot.type;
+  return (
+    HARD_RUN_TYPES.includes(run.type) &&
+    (dayType === "lift" || dayType === "both")
+  );
+}
+
+function onMonday(run, weekSchedule) {
+  const from = run.date;
+  const monday = dayAfter(from);
+  return {
+    ...run,
+    date: monday,
+    dayIndex: 1,
+    movedFromDate: run.movedFromDate || from,
+    movedToDate: monday,
+    clashesWithLift: clashes(run, 1, weekSchedule),
+    carried: { from },
+  };
+}
+
+function backOnSunday(run, weekSchedule) {
+  const { carried, movedToDate: _to, movedFromDate, ...rest } = run;
+  const { from } = carried;
+  return {
+    ...rest,
+    date: from,
+    dayIndex: dayOfWeek(from),
+    weekKey: weekOf(from),
+    clashesWithLift: clashes(run, dayOfWeek(from), weekSchedule),
+    ...(movedFromDate && movedFromDate !== from
+      ? { movedFromDate, movedToDate: from }
+      : {}),
+  };
+}
+
+/** The live run on this week's Monday, if any. */
+function mondaysRun(runDays, monday) {
+  return runDays.find(
+    (rd) =>
+      isPlainObject(rd) &&
+      (rd.date
+        ? rd.date === monday
+        : (!rd.weekKey || rd.weekKey === monday) && rd.dayIndex === 1)
+  );
+}
+
+/** Last week's flag without the run that left it. */
+function withFlag(state, flag) {
+  const { pendingFellBehindPrompt: _flag, ...rest } = state;
+  return flag ? { ...rest, pendingFellBehindPrompt: flag } : rest;
+}
+
+function flagWithoutRun(flag, weekKey) {
+  if (!isPlainObject(flag) || flag.weekKey !== weekKey) return flag;
+  const weeklyTarget = flag.weeklyTarget - 1;
+  const completedRatio =
+    weeklyTarget < 1 ? 1 : flag.realRunCount / weeklyTarget;
+  return completedRatio < FELL_BEHIND_THRESHOLD
+    ? { ...flag, weeklyTarget, completedRatio }
+    : undefined;
+}
+
+/** The plan with a run of Sunday's on the Monday after, or null when it
+ *  can't be. */
+function carriedToMonday(state, runDayId, today, weekSchedule) {
+  const marks = isPlainObject(state.manualCompletions)
+    ? state.manualCompletions
+    : {};
+  const race =
+    state.runPlan && state.runPlan.raceGoal && state.runPlan.raceGoal.targetDate;
+  const movable = (run) =>
+    isPlainObject(run) &&
+    isDay(run.date) &&
+    !run.carried &&
+    dayOfWeek(run.date) === 0 &&
+    (today === run.date || today === dayAfter(run.date)) &&
+    !isRace(run) &&
+    statusOf(run) === "planned" &&
+    !marks[runDayId] &&
+    !(isDay(race) && weekOf(race) === dayAfter(run.date));
+
+  const live = rows(state.runDays);
+  if (live.some((rd) => isPlainObject(rd) && rd.carried)) return null;
+  const waiting = live.find((rd) => isPlainObject(rd) && rd.id === runDayId);
+  if (waiting) {
+    return movable(waiting)
+      ? {
+          ...state,
+          runDays: live.map((rd) =>
+            rd === waiting ? onMonday(waiting, weekSchedule) : rd
+          ),
+        }
+      : null;
+  }
+
+  const weeks = rows(state.runWeekHistory);
+  let ended;
+  let run;
+  for (const week of weeks) {
+    run = rows(week && week.runDays).find((rd) => rd && rd.id === runDayId);
+    if (run) {
+      ended = week;
+      break;
+    }
+  }
+  if (!ended || !movable(run)) return null;
+  if (ended.manualCompletions && ended.manualCompletions[runDayId]) return null;
+  const weekKey = weekOf(today);
+  if (today !== dayAfter(run.date) || runWeekKeyOf(state) !== weekKey)
+    return null;
+  const monday = mondaysRun(live, today);
+  if (
+    monday &&
+    (isRace(monday) ||
+      statusOf(monday).startsWith("completed") ||
+      (monday.id && marks[monday.id]))
+  )
+    return null;
+  const placed = onMonday(run, weekSchedule);
+  return withFlag(
+    {
+      ...state,
+      runDays: [
+        ...live.filter((rd) => rd !== monday),
+        {
+          ...placed,
+          weekKey,
+          carried: {
+            from: run.date,
+            ...(monday ? { inPlaceOf: monday } : {}),
+          },
+        },
+      ].sort(byDate),
+      runWeekHistory: weeks.map((week) =>
+        week === ended
+          ? { ...week, runDays: week.runDays.filter((rd) => rd !== run) }
+          : week
+      ),
+    },
+    flagWithoutRun(state.pendingFellBehindPrompt, ended.weekKey)
+  );
+}
+
+/** The plan with a carried run back on its Sunday, and Monday's own run back
+ *  on Monday; null when there is none, or its Monday has gone. */
+function carryUndone(state, runDayId, today, weekSchedule) {
+  const live = rows(state.runDays);
+  const run = live.find((rd) => isPlainObject(rd) && rd.id === runDayId);
+  if (
+    !run ||
+    !isPlainObject(run.carried) ||
+    statusOf(run) !== "planned" ||
+    (state.manualCompletions && state.manualCompletions[runDayId]) ||
+    today > run.date
+  )
+    return null;
+  const back = backOnSunday(run, weekSchedule);
+  if (awaitsRollover(run))
+    return { ...state, runDays: live.map((rd) => (rd === run ? back : rd)) };
+  const { inPlaceOf } = run.carried;
+  const weeks = rows(state.runWeekHistory);
+  return {
+    ...state,
+    runDays: [
+      ...live.filter((rd) => rd !== run),
+      ...(inPlaceOf ? [inPlaceOf] : []),
+    ].sort(byDate),
+    runWeekHistory: weeks.some((week) => week && week.weekKey === back.weekKey)
+      ? weeks.map((week) =>
+          week && week.weekKey === back.weekKey
+            ? { ...week, runDays: [...rows(week.runDays), back].sort(byDate) }
+            : week
+        )
+      : [...weeks, { weekKey: back.weekKey, runDays: [back] }].sort((a, b) =>
+          a.weekKey < b.weekKey ? -1 : 1
+        ),
+  };
+}
+
+module.exports = { carriedToMonday, carryUndone };
