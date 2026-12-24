@@ -94,7 +94,14 @@ export default function StreakSheet({
         if (!next) setBack(0);
         onOpenChange(next);
       }}
-      title={`${currentStreak}-day streak`}
+      title={
+        currentStreak > 0
+          ? `${currentStreak}-day streak`
+          : // 0 before the record has loaded is not this person's streak.
+            loading || loadFailed
+            ? "Your streak"
+            : "Start a streak"
+      }
     >
       <div className="overflow-y-auto px-4 pt-3 pb-4 space-y-4">
         {reassurance && (
