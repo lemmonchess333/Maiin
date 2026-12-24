@@ -64,6 +64,11 @@ import {
   ownWeekMinutes,
   type OwnWeekMinutes,
 } from "./ownWeekFill";
+import {
+  heldToKeepFit,
+  KEEP_FIT_LIGHTER,
+  keepFitTopMinutes,
+} from "./keepFitHold";
 import { onReturn, returnWeekOf, type RunSizing } from "./returnWeek";
 import {
   keptBeginnerQualityWeek,
@@ -4235,13 +4240,19 @@ function easeEasyRunsUnder(
  * A week with a time trial in it (Run24 (4)): the trial takes the week's
  * tempo, else its quality session, else, where `onStrides`, its strides run
  * when that has a day between it and the long run. A week with none of
- * those holds no trial.
+ * those holds no trial. `offers` (B7) is the trial an easy run is given in
+ * place of and says is there to take.
  */
 function withTimeTrial(
   week: ScheduledRunDay[],
   trialId: string,
-  onStrides: boolean
+  onStrides: boolean,
+  offers: { trialId: string; on: string } | null = null
 ): ScheduledRunDay[] {
+  const type =
+    RUN_TEMPLATES.find((t) => t.id === trialId)?.type === "easy"
+      ? "easy"
+      : "intervals";
   const tempo = week.findIndex((run) => run.type === "tempo");
   const quality =
     tempo >= 0 ? tempo : week.findIndex((run) => run.type === "intervals");
@@ -4264,11 +4275,20 @@ function withTimeTrial(
       ? {
           ...run,
           templateId: trialId,
-          type: "intervals",
+          type,
           id: generateScheduledRunId(
             { dayIndex: run.dayIndex, templateId: trialId },
             run.weekKey!
           ),
+          ...(offers
+            ? {
+                trainingBasis: {
+                  originalTemplateId: offers.trialId,
+                  confirmedAt: offers.on,
+                  reason: "trialOffer" as const,
+                },
+              }
+            : {}),
         }
       : run
   );
@@ -5077,16 +5097,20 @@ export function generateRollingPlan(
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
+    const trialId =
+      noBenchmark && k === 1 ? "time_trial_3k" : dose.sized("time_trial_5k");
+    // B7: Keep fit's trials after the one that sets the paces are easy runs
+    // that offer the trial, on the day (`RunPlanPurpose`).
+    const offersTrial = input.goal === "keep_fit" && !(noBenchmark && k === 1);
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place, as a race block's does.
     const planned =
       holdsTrial(k) && !trialWaits(comingBack, breaks, weekKeyOf(k))
         ? withTimeTrial(
             heldWeek(k),
-            noBenchmark && k === 1
-              ? "time_trial_3k"
-              : dose.sized("time_trial_5k"),
-            true
+            offersTrial ? easyInPlaceOf(trialId) : trialId,
+            true,
+            offersTrial ? { trialId, on: weekKeyOf(k) } : null
           )
         : heldWeek(k);
     const walked = planned.map((row) => {
@@ -5135,7 +5159,29 @@ export function generateRollingPlan(
         ? runningClimb(baseline, weekKey, climbOptions(from))
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
-    const climb = climbTo(lately && lately.week);
+    const climbed = climbTo(lately && lately.week);
+    const topMinutes = keepFitTopMinutes(input.goal, baseline);
+    // B7: a regular runner's Keep fit stops a fifth over their start.
+    const climb =
+      climbed && baseline && topMinutes !== null
+        ? heldToKeepFit(
+            climbed,
+            baseline,
+            topMinutes * (stepsBack(k) ? KEEP_FIT_LIGHTER : 1),
+            (longestMinutes) => {
+              const long = limited.find((row) => row.type === "long");
+              return plannedWeekMinutes(
+                fitWeekToRunningBaseline(
+                  long ? [long] : [],
+                  baseline,
+                  { longestMinutes, otherMinutes: Infinity },
+                  climbPace
+                ),
+                climbPace
+              );
+            }
+          )
+        : climbed;
     const fitted = fitWeekToRunningBaseline(
       limited,
       baseline,

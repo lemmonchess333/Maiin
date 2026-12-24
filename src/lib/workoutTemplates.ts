@@ -1,4 +1,6 @@
-import type { RepeatsAt } from "./runPaces";
+/** What a session's repeats are run at where it is not the interval band
+ *  (Run24 (5)): repetition pace, a 5K's or a 10K's race pace, or by feel. */
+export type RepeatsAt = "repetition" | "5k" | "10k" | "feel";
 
 export interface RunTemplate {
   id: string;

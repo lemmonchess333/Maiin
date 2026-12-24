@@ -12,13 +12,18 @@ import {
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import PlanCardRow from "./PlanCardRow";
 import { planRunDaysLine } from "@/lib/runDaysForNow";
+import { keepFitHeldMinutes } from "@/features/program/keepFitHold";
+import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import KeepFitHeld from "./KeepFitHeld";
 import RollingWeeksAhead from "./RollingWeeksAhead";
 
 /**
  * A plan with no race date on Train's Run tab (Run24 (3), deep dive D7),
  * opening on the chosen goal's editorial photograph just as `RaceCockpitCard`
  * opens on its race cover: the goal, what its weeks hold in a line, and the
- * weeks ahead (`RollingWeeksAhead`), and the way to change this one.
+ * weeks ahead (`RollingWeeksAhead`), and the way to change this one. A
+ * regular runner's Keep fit asks here, once they have held its top week for
+ * a month, whether to build (B7).
  */
 export default function RollingPlanCard({
   goal,
@@ -26,6 +31,7 @@ export default function RollingPlanCard({
   programState,
   recentLayoff,
   recentRuns,
+  monthRuns,
   today,
   onAdjustWeek,
 }: {
@@ -34,6 +40,8 @@ export default function RollingPlanCard({
   programState: ProgramState | null;
   recentLayoff: LayoffClass;
   recentRuns?: readonly DatedRun[] | null;
+  /** Every run of the last 30 days, or null until they are read. */
+  monthRuns?: readonly DatedRun[] | null;
   /** Local "YYYY-MM-DD". */
   today: string;
   /** Opens Adjust this week, as the race card's row does (D1). */
@@ -43,6 +51,13 @@ export default function RollingPlanCard({
     profile,
     programState,
     recentRuns,
+    today,
+  });
+  const heldMinutes = keepFitHeldMinutes({
+    goal,
+    runningBaseline: profile.runningBaseline,
+    runs: monthRuns,
+    runDays: getWeeklyRunTarget(profile) || 3,
     today,
   });
   const cover = resolveRunCoverPhoto({ rollingGoal: goal });
@@ -80,6 +95,16 @@ export default function RollingPlanCard({
       </p>
       {runDaysLine && (
         <p className="text-sm text-muted-foreground">{runDaysLine}</p>
+      )}
+      {heldMinutes !== null && monthRuns && programState && (
+        <KeepFitHeld
+          heldMinutes={heldMinutes}
+          runs={monthRuns}
+          profile={profile}
+          programState={programState}
+          recentLayoff={recentLayoff}
+          today={today}
+        />
       )}
       <RollingWeeksAhead
         profile={profile}

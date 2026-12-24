@@ -227,6 +227,97 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
   });
 });
 
+/* B7: a regular runner's Keep fit went from 105 minutes a week to 162 by
+   week 11, with an all-out 5 km every five weeks. */
+describe("Keep fit for someone who already runs", () => {
+  const keepFit = (
+    weeklyMinutes: number,
+    longestRunMinutes: number,
+    more: {
+      experience?: "regular" | "building" | "returning";
+      runDays?: number;
+      pace?: number | null;
+    } = {}
+  ) =>
+    generateRollingPlan({
+      goal: "keep_fit",
+      weekSchedule: generateSchedule(0, more.runDays ?? 4),
+      weeklyRunDays: more.runDays ?? 4,
+      currentDate: START,
+      weekStart: START,
+      planWeek: 0,
+      recentLayoff: "none",
+      easyPaceSPerKm: more.pace === undefined ? PACE : more.pace,
+      runningBaseline: {
+        version: 1,
+        experience: more.experience ?? "regular",
+        weeklyMinutes,
+        longestRunMinutes,
+        confirmedAt: START,
+        source: "self_reported",
+      },
+      weeks: 27,
+    });
+
+  it("105 minutes a week never passes 126 in 27 weeks", () => {
+    const weeks = keepFit(105, 40).map(minutes);
+    expect(Math.max(...weeks)).toBeLessThanOrEqual(126);
+    // It still climbs, and holds what it climbed to, a lighter week in four.
+    expect(Math.min(...weeks.slice(24))).toBeGreaterThan(110);
+    expect(weeks[23]).toBeLessThan(weeks[22]);
+  });
+
+  it("stops a fifth over the start for any regular runner", () => {
+    for (const own of [60, 90, 105, 160, 240, 320])
+      for (const runDays of [2, 3, 4, 5, 6])
+        for (const share of [0.35, 0.5]) {
+          const weeks = keepFit(own, Math.round(own * share), { runDays });
+          expect(
+            Math.max(...weeks.map(minutes)),
+            `${own} min, ${runDays} days, longest ${share}`
+          ).toBeLessThanOrEqual(own * 1.2 + 0.5);
+          expect(weeks.every((week) => week.length > 0)).toBe(true);
+        }
+  });
+
+  it("reaches the month that asks, and Build up climbs from there", () => {
+    const weeks = keepFit(105, 40).map(minutes);
+    const top = [...weeks.slice(8, 12)].sort((x, y) => y - x).slice(0, 3);
+    const held = Math.round(top.reduce((sum, n) => sum + n, 0) / 3);
+    // `keepFitHeldMinutes` counts nine tenths of the top week as held.
+    expect(held).toBeGreaterThanOrEqual(126 * 0.9);
+    const next = keepFit(held, 48).map(minutes);
+    expect(Math.max(...next)).toBeGreaterThan(126);
+    expect(Math.max(...next)).toBeLessThanOrEqual(held * 1.2);
+  });
+
+  it("still climbs for someone building the habit", () => {
+    const weeks = keepFit(90, 30, { experience: "building" }).map(minutes);
+    expect(Math.max(...weeks)).toBeGreaterThan(90 * 1.2);
+  });
+
+  it("offers its trials after the first, as easy runs", () => {
+    const weeks = keepFit(105, 40, { pace: null });
+    expect(weeks.flat().filter(isTrial)).toHaveLength(1);
+    expect(weeks[1].some((run) => run.templateId === "time_trial_3k")).toBe(
+      true
+    );
+    const offers = weeks.map((week) =>
+      week.filter((run) => run.trainingBasis?.reason === "trialOffer")
+    );
+    expect(offers.flatMap((week, w) => (week.length ? [w + 1] : []))).toEqual([
+      7, 11, 17, 22, 27,
+    ]);
+    for (const run of offers.flat()) {
+      expect(run.type).toBe("easy");
+      expect(run.trainingBasis?.originalTemplateId).toMatch(/^time_trial_/);
+    }
+    // Whoever they are, and with a benchmark there is no first one either.
+    expect(plan("keep_fit").flat().filter(isTrial)).toEqual([]);
+    expect(plan("build_10k").flat().filter(isTrial).length).toBeGreaterThan(0);
+  });
+});
+
 const runner = {
   tuning: { volume: "standard", difficulty: "standard" },
   easyPaceSPerKm: PACE,

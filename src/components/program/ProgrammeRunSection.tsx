@@ -973,6 +973,14 @@ export default function ProgrammeRunSection({
   );
   const coachingReady =
     !runsLoading && !runsFailed && runsEvidenceReady !== false;
+  // B7: every run of the month, by its own day, for Keep fit's question.
+  const monthRuns = useMemo(
+    () =>
+      coachingReady
+        ? runs.map((r) => ({ ...r, date: runEvidenceDate(r) }))
+        : null,
+    [runs, coachingReady]
+  );
   // Run20 (5): the day a new runner's first weeks end, for easing a week.
   const newRunnerUntil = planNewRunnerUntil(profile, programState?.runPlan);
   // Eng1 call 16: the highest long run the block has held, for an easier
@@ -2638,6 +2646,7 @@ export default function ProgrammeRunSection({
               programState={programState}
               recentLayoff={recentLayoff}
               recentRuns={recentRuns}
+              monthRuns={monthRuns}
               today={todayKeyDerivation}
               onAdjustWeek={openAdjustWeek}
             />

@@ -33,6 +33,12 @@ import {
   rollingWeeksFrom,
 } from "@/features/program/rollingWeek";
 
+// Keep fit's question reads the profile again once it has saved (B7).
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
+  useAuth: () => ({ refreshProfile: async () => undefined }),
+}));
+
 const TODAY = localDateString(new Date());
 const MONDAY = localWeekKey(parseLocalDate(TODAY));
 const weeksOn = (weeks: number) =>
@@ -206,6 +212,48 @@ describe("RollingWeeksAhead", () => {
 });
 
 describe("RollingPlanCard", () => {
+  /* B7: a month at the plan's top week, 126 minutes on a start of 105. */
+  it("asks a regular runner who has held Keep fit's top week whether to build", () => {
+    const made = rollingPlan("keep_fit");
+    const back = (days: number) =>
+      localDateString(addLocalDays(parseLocalDate(TODAY), -days));
+    const profile = {
+      ...made.profile,
+      runningBaseline: {
+        version: 1 as const,
+        experience: "regular" as const,
+        weeklyMinutes: 105,
+        longestRunMinutes: 40,
+        confirmedAt: back(70),
+        source: "self_reported" as const,
+      },
+    };
+    const runs = [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26].map((days) => ({
+      date: back(days),
+      distance: 7000,
+      duration: 42 * 60,
+    }));
+    const card = (monthRuns: typeof runs | null) => (
+      <RollingPlanCard
+        goal="keep_fit"
+        profile={profile}
+        programState={made.programState}
+        recentLayoff="none"
+        monthRuns={monthRuns}
+        today={TODAY}
+      />
+    );
+    const { rerender } = render(card(null));
+    expect(screen.queryByRole("button", { name: "Build up" })).toBeNull();
+    rerender(card(runs));
+    expect(screen.getByText(/You’ve held/)).toHaveTextContent(
+      "You’ve held 126 min a week for a month. Build from here?"
+    );
+    expect(screen.getByRole("button", { name: "Build up" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
+    expect(screen.queryByRole("button", { name: "Build up" })).toBeNull();
+  });
+
   it("names the goal and what its weeks hold, with the weeks ahead under them", () => {
     const plan = rollingPlan("build_10k");
     const onAdjustWeek = vi.fn();

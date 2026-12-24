@@ -304,6 +304,31 @@ export const BUILD_10K_NO_DATE: LiftPersona = {
   },
 };
 
+/** A regular runner who wants to keep what they have (B7): Keep fit, four
+ *  runs a week, on 105 minutes, for twenty-seven weeks. */
+export const KEEP_FIT_REGULAR: LiftPersona = {
+  name: "keep-fit-regular",
+  answers: {
+    ...RUNNING_ONLY,
+    runFrequency: "regular",
+    runMode: "freeform",
+    rollingGoal: "keep_fit",
+    weeklyRunDays: 4,
+    experience: "intermediate",
+  },
+  nutrition: "recomp",
+  ...NO_LIFTING,
+  running: {
+    runner: {
+      vdot: 38,
+      weeklyMinutes: 105,
+      runningWeeks: 80,
+      longestRunKm: 6.4,
+    },
+    runShare: 1,
+  },
+};
+
 /** A hybrid on three lifts and four runs, a half in sixteen weeks: with the
  *  leg trim, and without. */
 function hybrid34(trim: boolean): LiftPersona {
@@ -512,6 +537,7 @@ export const RUN_PERSONAS: readonly { persona: LiftPersona; weeks: number }[] =
     { persona: NEW_RUNNER_MARATHON, weeks: 27 },
     { persona: FREEFORM_RUNNER, weeks: 20 },
     { persona: BUILD_10K_NO_DATE, weeks: 20 },
+    { persona: KEEP_FIT_REGULAR, weeks: 27 },
     { persona: YEAR_OUT_MARATHON, weeks: 59 },
     { persona: HYBRID_3_4_TRIM, weeks: 22 },
     { persona: HYBRID_3_4_NO_TRIM, weeks: 22 },

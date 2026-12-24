@@ -605,7 +605,11 @@ export function fitWeekToRunningBaseline(
             originalTemplateId:
               row.trainingBasis?.originalTemplateId ?? row.templateId,
             confirmedAt: baseline.confirmedAt,
-            reason,
+            // B7: a trial on offer stays one, whatever its easy run is.
+            reason:
+              row.trainingBasis?.reason === "trialOffer"
+                ? "trialOffer"
+                : reason,
           },
         };
   const choices = (

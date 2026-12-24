@@ -942,7 +942,7 @@ export function readReturn(
 const shiftDays = (key: string, days: number) =>
   localDateString(addLocalDays(parseLocalDate(key), days));
 
-const eligibleRuns = (runs: readonly DatedRun[]) =>
+export const eligibleRuns = (runs: readonly DatedRun[]) =>
   runs.filter((run) => !!run?.date && isVolumeEligible(run));
 
 /**

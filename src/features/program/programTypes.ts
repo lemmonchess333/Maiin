@@ -638,7 +638,9 @@ export interface ScheduledRunDay {
    *  new runner's long run in the week back from a break, which starts from
    *  the longest run of the month, `minutes`; the run is the plan's own.
    *  "trial" (B2): an easy run in place of a time trial, for someone still
-   *  building, who may choose to run it. */
+   *  building, who may choose to run it. "trialOffer" (B7): the same in a
+   *  Keep fit plan, whose trials after the first are the runner's to take,
+   *  whoever they are. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
@@ -650,7 +652,8 @@ export interface ScheduledRunDay {
       | "runs"
       | "timed"
       | "build"
-      | "trial";
+      | "trial"
+      | "trialOffer";
     minutes?: number;
   };
 

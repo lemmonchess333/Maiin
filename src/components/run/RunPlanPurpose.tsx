@@ -5,7 +5,7 @@ import type { RacePaceWork } from "@/lib/racePace";
 import type { EasyRunAdvice } from "@/lib/runPaces";
 import { runSessionAbout } from "@/lib/runSessionAbout";
 import { adjacentDemandingRuns } from "@/lib/runSpacing";
-import type { RunTemplate } from "@/lib/workoutTemplates";
+import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import RunAbout from "./RunAbout";
 import RunPurpose from "./RunPurpose";
 
@@ -38,6 +38,10 @@ export default function RunPlanPurpose({
     trainingBasis.reason !== "build"
       ? trainingBasis.reason
       : null;
+  // B7: the trial this easy run stands in for, by name: "5K time trial".
+  const offeredTrial = RUN_TEMPLATES.find(
+    (t) => t.id === trainingBasis?.originalTemplateId
+  )?.name;
   const about = template
     ? runSessionAbout(template, {
         racePace,
@@ -57,16 +61,19 @@ export default function RunPlanPurpose({
       <RunAbout about={about} why={purpose} />
       {fittedTo && (
         <p className="text-sm text-muted-foreground leading-relaxed mt-2">
-          {fittedTo === "trial"
-            ? "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces: choose it under Template on this day."
-            : fittedTo === "experience"
-              ? "Easy running while your running builds towards the plan."
-              : fittedTo === "review"
-                ? "Easy running is in place until you review your current training."
-                : fittedTo === "runs"
-                  ? "Shorter for now: the long run builds a step after each week you run."
-                  : "Shorter for now: the plan builds a step a week from the running you gave."}
+          {fittedTo === "trialOffer"
+            ? `A ${offeredTrial ?? "time trial"}, or this easy run: you choose on the day. The trial shows what pace you’re in now. To run it, pick it under Template on this day.`
+            : fittedTo === "trial"
+              ? "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces: choose it under Template on this day."
+              : fittedTo === "experience"
+                ? "Easy running while your running builds towards the plan."
+                : fittedTo === "review"
+                  ? "Easy running is in place until you review your current training."
+                  : fittedTo === "runs"
+                    ? "Shorter for now: the long run builds a step after each week you run."
+                    : "Shorter for now: the plan builds a step a week from the running you gave."}
           {fittedTo !== "trial" &&
+            fittedTo !== "trialOffer" &&
             " You can review this in your run plan settings."}
         </p>
       )}

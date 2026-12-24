@@ -15,6 +15,7 @@
  */
 
 import type { RoadRaceDistance } from "@/features/program/programTypes";
+import type { RepeatsAt } from "./workoutTemplates";
 
 export type RunIntensity =
   "easy" | "marathon" | "threshold" | "interval" | "repetition";
@@ -728,10 +729,6 @@ export function vdotFromIntervalPace(paceSPerKm: number): number {
   const vo2 = vo2AtVelocity(60000 / paceSPerKm);
   return vo2 > 0 ? vo2 / INTERVAL_PCT : 0;
 }
-
-/** What a session's repeats are run at where it is not the interval band
- *  (Run24 (5)): repetition pace, a 5K's or a 10K's race pace, or by feel. */
-export type RepeatsAt = "repetition" | "5k" | "10k" | "feel";
 
 /**
  * Run24 (5), deep dive D5: the pace a session's repeats are run at, from
