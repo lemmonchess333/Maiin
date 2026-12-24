@@ -626,13 +626,19 @@ interface LatelyOnReturn {
   longRun: DoneLately;
 }
 
+/** How near the running they gave the month before a break is that same
+ *  running. A Tropos heuristic. */
+const NEAR_STATED = 0.9;
+
 /** What they were running before the break. A break in the plan's first
  *  weeks has only a run or two saved before it, so for as long as the month
  *  before the break reaches back past the plan, the running they gave when
  *  it was made counts too, up to the week the plan opened on: a marathoner
  *  on seven hours a week, ill on day 3, was given weeks of 20-minute runs
  *  and then nearly double. Their hard sessions are then the plan's to say:
- *  two days of it hold none. */
+ *  two days of it hold none. A month that held about as much as they gave
+ *  stands for itself: with B5 a week opens on all of it, and taking the
+ *  larger of the two gave ten minutes more for a day more off. */
 function ranBefore(
   { lastRun, before }: ComingBack,
   { baseline, sizing, openingRung, weekRuns }: PlanOnReturn
@@ -655,14 +661,15 @@ function ranBefore(
   const others = week
     .filter((run) => !isPlainLong(run))
     .reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
+  const statedOthers = Math.min(weeklyMinutes - longestRunMinutes, others);
   return {
     ...before,
     longestKm: Math.max(before.longestKm, stated.km),
     longestMinutes: Math.max(before.longestMinutes, stated.minutes),
-    otherMinutes: Math.max(
-      before.otherMinutes,
-      Math.min(weeklyMinutes - longestRunMinutes, others)
-    ),
+    otherMinutes:
+      before.otherMinutes >= statedOthers * NEAR_STATED
+        ? before.otherMinutes
+        : statedOthers,
     ranHard: before.ranHard || baseline.experience === "regular",
   };
 }

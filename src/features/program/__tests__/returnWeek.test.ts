@@ -471,7 +471,9 @@ describe("the first run back, and what a return may add", () => {
   ] as const;
   const minutesOf = (id: string) =>
     RUN_TEMPLATES.find((t) => t.id === id)!.estimatedDuration;
-  const isHard = (id: string) => ["tempo", "intervals"].includes(typeOf(id));
+  // B6: a long run with race pace in it is one of its week's hard days.
+  const isHard = (id: string) =>
+    ["tempo", "intervals"].includes(typeOf(id)) || /^long_\d+k_h?mp$/.test(id);
 
   it.each(RETURNS)(
     "%s: the first run back is an easy one of 50 minutes at most, whatever day it is",

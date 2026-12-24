@@ -241,6 +241,7 @@ describe("RollingPlanCard", () => {
         recentLayoff="none"
         monthRuns={monthRuns}
         today={TODAY}
+        onAdjustWeek={vi.fn()}
       />
     );
     const { rerender } = render(card(null));
