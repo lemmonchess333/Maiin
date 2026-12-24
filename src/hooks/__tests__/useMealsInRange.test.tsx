@@ -10,7 +10,7 @@
  * The window here is the WHOLE span the caller needs, comparison period
  * included: Analytics passes `rangeDays * 2`.
  */
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
@@ -18,7 +18,13 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
 import { useMealsInRange } from "../useMealsInRange";
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  resetFirestore,
+  seedFirestore,
+  setSnapshotMetadata,
+} from "@/test/firestoreHarness";
+import { CACHED_ANSWER_WAIT_MS } from "@/lib/sharedStreamRegistry";
+import { restoreRealTimers } from "@/test/fakeTimers";
 import { localDateString } from "@/lib/dateHelpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -178,4 +184,50 @@ describe("useMealsInRange account ownership", () => {
       );
     }
   );
+});
+
+/* A phone new to the account has some of its meals cached, and the first
+   answer is the cache's: Food said "19 of 30 days logged", then 20, then 26. */
+describe("useMealsInRange, with only part of the meals on this phone", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    seedFirestore({ "users/u1/meals/a": meal(dayKey(1)) });
+    setSnapshotMetadata("users/u1/meals", { fromCache: true });
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await restoreRealTimers();
+  });
+
+  it("waits for the server's answer, and draws that", async () => {
+    const { result } = renderHook(() => useMealsInRange("u1", 30));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(result.current.loading).toBe(true);
+
+    seedFirestore({
+      "users/u1/meals/a": meal(dayKey(1)),
+      "users/u1/meals/b": meal(dayKey(2)),
+    });
+    setSnapshotMetadata("users/u1/meals", { fromCache: false });
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.meals).toHaveLength(2);
+  });
+
+  it("draws the phone's own after four seconds with no server", async () => {
+    const { result } = renderHook(() => useMealsInRange("u1", 30));
+    await act(() => vi.advanceTimersByTimeAsync(CACHED_ANSWER_WAIT_MS - 100));
+    expect(result.current.loading).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.meals).toHaveLength(1);
+  });
+
+  it("draws it at once offline, where no other answer is coming", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const { result } = renderHook(() => useMealsInRange("u1", 30));
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.meals).toHaveLength(1);
+  });
 });

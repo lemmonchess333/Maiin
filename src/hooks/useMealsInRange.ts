@@ -31,7 +31,13 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import { activeMealDocs } from "@/lib/mealTotals";
-import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
+import {
+  CACHED_ANSWER_WAIT_MS,
+  answerIsFinal,
+  keepStream,
+  lingerStream,
+  registerSharedStreamReset,
+} from "@/lib/sharedStreamRegistry";
 import { parseMealDoc, type Meal } from "@/hooks/useMeals";
 import { useLocalDateKey } from "./useLocalDateKey";
 
@@ -99,12 +105,25 @@ function attachMealsRange(
     where("date", ">=", stream.sinceKey),
     orderBy("date", "desc")
   );
-  stream.unsubscribe = onSnapshot(
+  /* With the metadata changes, the server saying "the cache was right" is
+     an answer too, and arrives as one. */
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const stop = onSnapshot(
     q,
+    { includeMetadataChanges: true },
     (snapshot) => {
       if (stream.gen !== myGen) return;
+      const final =
+        stream.snapshot.answered || answerIsFinal(snapshot.metadata?.fromCache);
+      if (final) clearTimeout(wait);
+      else
+        wait ??= setTimeout(() => {
+          if (stream.gen !== myGen) return;
+          stream.snapshot = { ...stream.snapshot, answered: true };
+          emitMealsRange(stream);
+        }, CACHED_ANSWER_WAIT_MS);
       stream.snapshot = {
-        answered: true,
+        answered: final,
         meals: activeMealDocs(
           snapshot.docs.map((d) =>
             parseMealDoc(d.id, d.data() as Record<string, unknown>)
@@ -116,6 +135,7 @@ function attachMealsRange(
     },
     (err) => {
       if (stream.gen !== myGen) return;
+      clearTimeout(wait);
       // Settle EMPTY with failed: true so Progress shows an explicit error
       // + Retry rather than spinning forever or faking zero logged meals.
       logger.error("[useMealsInRange] subscription failed", err);
@@ -123,6 +143,10 @@ function attachMealsRange(
       emitMealsRange(stream);
     }
   );
+  stream.unsubscribe = () => {
+    clearTimeout(wait);
+    stop();
+  };
 }
 
 function subscribeMealsRange(
@@ -146,20 +170,26 @@ function subscribeMealsRange(
     sharedMealsRangeStreams.set(key, stream);
   }
   const bound = stream;
+  const returning = keepStream(bound);
   bound.listeners.add(listener);
-  if (!bound.unsubscribe) {
+  // One that failed while no screen was on it is asked again.
+  if (!bound.unsubscribe || (returning && bound.snapshot.failed)) {
     attachMealsRange(bound, false);
   }
   return () => {
     bound.listeners.delete(listener);
-    if (bound.listeners.size === 0) {
+    if (bound.listeners.size > 0 || sharedMealsRangeStreams.get(key) !== bound)
+      return;
+    const close = () => {
       bound.gen += 1;
       bound.unsubscribe?.();
       bound.unsubscribe = null;
       if (sharedMealsRangeStreams.get(key) === bound) {
         sharedMealsRangeStreams.delete(key);
       }
-    }
+    };
+    if (bound.snapshot.failed) close();
+    else lingerStream(bound, uid, close);
   };
 }
 

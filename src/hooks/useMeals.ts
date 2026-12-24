@@ -34,7 +34,11 @@ import {
   hardDeleteMealWithPhoto,
 } from "@/lib/mealEntry";
 import { ATHLETE_MICRO_KEYS, type AthleteMicroKey } from "@/lib/microTargets";
-import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
+import {
+  keepStream,
+  lingerStream,
+  registerSharedStreamReset,
+} from "@/lib/sharedStreamRegistry";
 
 export type MealMicros = Partial<Record<AthleteMicroKey, number>>;
 
@@ -369,13 +373,17 @@ function subscribeMealsStream(
     sharedMealsStreams.set(scope, stream);
   }
   const bound = stream;
+  const returning = keepStream(bound);
   bound.listeners.add(listener);
-  if (!bound.unsubscribe) {
+  // One that failed while no screen was on it is asked again.
+  if (!bound.unsubscribe || (returning && bound.snapshot.error)) {
     attachMealsStream(bound, false);
   }
   return () => {
     bound.listeners.delete(listener);
-    if (bound.listeners.size === 0) {
+    if (bound.listeners.size > 0 || sharedMealsStreams.get(scope) !== bound)
+      return;
+    const close = () => {
       bound.gen += 1;
       bound.unsubscribe?.();
       bound.unsubscribe = null;
@@ -383,7 +391,9 @@ function subscribeMealsStream(
       if (sharedMealsStreams.get(scope) === bound) {
         sharedMealsStreams.delete(scope);
       }
-    }
+    };
+    if (bound.snapshot.error) close();
+    else lingerStream(bound, uid, close);
   };
 }
 

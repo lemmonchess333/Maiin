@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useUid } from "@/lib/auth";
 import { fetchBodyweightLogs, type BodyweightLog } from "@/lib/api";
-import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
+import {
+  keepStream,
+  lingerStream,
+  registerSharedStreamReset,
+} from "@/lib/sharedStreamRegistry";
 import { calculateEMA } from "@/utils/weightTrend";
 
 export type WeightTrendPoint = { date: string; actual: number; trend: number };
@@ -22,6 +26,8 @@ interface SharedWeightStore {
   uid: string;
   gen: number;
   inFlight: boolean;
+  /** The last read threw: what is shown is older, or nothing. */
+  failed: boolean;
   snapshot: WeightStoreSnapshot;
   listeners: Set<() => void>;
   onWeightChanged: () => void;
@@ -55,12 +61,14 @@ function loadWeightStore(store: SharedWeightStore, force: boolean) {
     .then((entries) => {
       if (store.gen !== myGen) return;
       store.inFlight = false;
+      store.failed = false;
       store.snapshot = { loaded: true, entries };
       emitWeightStore(store);
     })
     .catch(() => {
       if (store.gen !== myGen) return;
       store.inFlight = false;
+      store.failed = true;
       store.snapshot = { loaded: true, entries: store.snapshot.entries };
       emitWeightStore(store);
     });
@@ -78,6 +86,7 @@ function subscribeWeightStore(
       uid,
       gen: 0,
       inFlight: false,
+      failed: false,
       snapshot: PENDING_WEIGHT,
       listeners: new Set(),
       onWeightChanged: () => loadWeightStore(created, true),
@@ -87,13 +96,19 @@ function subscribeWeightStore(
     store = created;
   }
   const bound = store;
+  /* These weigh-ins are read once, not listened to, so a screen that comes
+     back is shown the ones it left and reads them again behind that: one
+     added on another phone still arrives. */
+  const returning = keepStream(bound);
   bound.listeners.add(listener);
-  if (!bound.snapshot.loaded && !bound.inFlight) {
+  if (returning || (!bound.snapshot.loaded && !bound.inFlight)) {
     loadWeightStore(bound, false);
   }
   return () => {
     bound.listeners.delete(listener);
-    if (bound.listeners.size === 0) {
+    if (bound.listeners.size > 0 || sharedWeightStores.get(uid) !== bound)
+      return;
+    const close = () => {
       bound.gen += 1;
       window.removeEventListener(
         "tropos:weight-changed",
@@ -102,7 +117,9 @@ function subscribeWeightStore(
       if (sharedWeightStores.get(uid) === bound) {
         sharedWeightStores.delete(uid);
       }
-    }
+    };
+    if (bound.failed) close();
+    else lingerStream(bound, uid, close);
   };
 }
 

@@ -11,6 +11,9 @@ export interface SavedRunsResult {
   /** The current query has answered. A run waiting to sync is not an
    *  answer: a reader that saves what it derives waits for this. */
   answered: boolean;
+  /** The answer is one to draw a count or a sum from: the server's, or the
+   *  cache's when no other is coming. */
+  settled: boolean;
   /** The last read threw and there is nothing to show. */
   failed: boolean;
   /** Server-confirmed and complete: coaching may treat the window as the
