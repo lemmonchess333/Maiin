@@ -1,13 +1,14 @@
 import "./Hybrid.css";
+// The parts below come with their scripts later; their styles come now.
+import "@/website/parts/WeekRow.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import BothSports from "@/website/hybrid/BothSports";
-import EatForBoth from "@/website/hybrid/EatForBoth";
-import RealWeek from "@/website/hybrid/RealWeek";
-import Research from "@/website/hybrid/Research";
-import WhatMoves from "@/website/hybrid/WhatMoves";
+import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
+
+const Rest = later("the-rest", () => import("@/website/hybrid/Rest"));
 
 /**
  * troposfit.com/hybrid: one week with both sports in it, what the app does
@@ -19,10 +20,7 @@ export default function Hybrid() {
   return (
     <SiteLayout>
       <BothSports />
-      <RealWeek />
-      <WhatMoves />
-      <Research />
-      <EatForBoth />
+      <Rest />
       <GetTheApp
         badge
         next={{ to: sitePage("plan10k").path, label: "See the 10K plan" }}

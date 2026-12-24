@@ -1,18 +1,21 @@
 import "./Lifting.css";
+// The parts below come with their scripts later; their styles come now.
+import "@/website/parts/LiftFigure.css";
+import "@/website/parts/SetLogger.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { FACTS } from "@/website/data/facts";
-import Circuits from "@/website/lifting/Circuits";
-import ComesUp from "@/website/lifting/ComesUp";
-import FormGuide from "@/website/lifting/FormGuide";
-import MuscleWeek from "@/website/lifting/MuscleWeek";
 import SportOpening from "@/website/lifting/SportOpening";
-import TheBar from "@/website/lifting/TheBar";
-import TheSession from "@/website/lifting/TheSession";
-import YourWay from "@/website/lifting/YourWay";
 import SportPhoto from "@/website/parts/SportPhoto";
+import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
+
+const TheSession = later(
+  "the-session",
+  () => import("@/website/lifting/TheSession")
+);
+const Rest = later("the-rest", () => import("@/website/lifting/Rest"));
 
 /**
  * troposfit.com/lifting: a session to log, a bar to load, what the week did
@@ -39,12 +42,7 @@ export default function Lifting() {
         }
       />
       <TheSession />
-      <TheBar />
-      <MuscleWeek />
-      <ComesUp />
-      <FormGuide />
-      <Circuits />
-      <YourWay />
+      <Rest />
       <GetTheApp
         next={{ to: sitePage("running").path, label: "Next: running" }}
         badge

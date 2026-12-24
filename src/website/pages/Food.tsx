@@ -1,16 +1,17 @@
 import "./Food.css";
+// The parts below come with their scripts later; their styles come now.
+import "@/website/parts/FoodRing.css";
 import rigatoni from "@/assets/pro-demo/rigatoni.webp?no-inline";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import DailyTarget from "@/website/food/DailyTarget";
-import Recipes from "@/website/food/Recipes";
-import SayIt from "@/website/food/SayIt";
-import WeightTrend from "@/website/food/WeightTrend";
-import WhatFits from "@/website/food/WhatFits";
-import WithPro from "@/website/food/WithPro";
 import SportOpening from "@/website/lifting/SportOpening";
+import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
+
+const SayIt = later("say-it", () => import("@/website/food/SayIt"));
+const Rest = later("the-rest", () => import("@/website/food/Rest"));
 
 /**
  * troposfit.com/food: a meal typed as you'd say it, what fits the rest of
@@ -42,10 +43,7 @@ export default function Food() {
         }
       />
       <SayIt />
-      <WhatFits />
-      <Recipes />
-      <WeightTrend />
-      <WithPro />
+      <Rest />
       <GetTheApp
         next={{ to: sitePage("hybrid").path, label: "Next: lift and run" }}
         badge
