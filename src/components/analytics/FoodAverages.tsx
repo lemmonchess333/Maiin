@@ -104,7 +104,7 @@ export default function FoodAverages({
                 />
               )}
               <span className="ml-auto text-right">
-                <span className="text-base font-bold font-figure text-foreground">
+                <span className="text-base font-bold font-mono text-foreground">
                   {row.value}
                 </span>
                 <span className="text-sm text-muted-foreground">

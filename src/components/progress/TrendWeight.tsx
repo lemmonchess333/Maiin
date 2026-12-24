@@ -65,7 +65,7 @@ const AXIS_WIDTH = 36;
 function BigWeight({ kg, unit }: { kg: number; unit: BodyWeightUnit }) {
   return (
     <p
-      className="text-display font-bold font-figure text-foreground"
+      className="text-display font-extrabold font-figure text-foreground"
       data-testid="weight-figure"
     >
       {formatBodyWeightValue(kg, unit)}
@@ -144,7 +144,7 @@ export function TrendWeight({
     return (
       <div className="space-y-1">
         {hideNumber ? (
-          <p className="text-h2 font-bold text-foreground">
+          <p className="text-h2 font-extrabold text-foreground">
             {data.length === 1 ? "First weigh-in" : "2 weigh-ins logged"}
           </p>
         ) : (
@@ -297,7 +297,9 @@ export function TrendWeight({
     <div className="space-y-4">
       <div className="space-y-1">
         {hideNumber ? (
-          <p className="text-h2 font-bold text-foreground">{hiddenHeadline}</p>
+          <p className="text-h2 font-extrabold text-foreground">
+            {hiddenHeadline}
+          </p>
         ) : (
           <BigWeight kg={(activePoint ?? latestPoint).trend} unit={unit} />
         )}

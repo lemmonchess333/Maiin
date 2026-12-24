@@ -1,13 +1,8 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Flag,
-  MoreHorizontal,
-  Spline,
-} from "lucide-react";
+import { ChevronRight, Flag, MoreHorizontal, Spline } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Card } from "@/components/ui/Card";
@@ -123,17 +118,13 @@ export default function Segment() {
 
   return (
     <div className="space-y-4">
-      <Button
+      <BackButton
+        quiet
         onClick={() => {
           haptic("light");
           goBackOr(navigate, "/history");
         }}
-        variant="ghost"
-        leftIcon={<ChevronLeft className="size-4" />}
-        className="-ml-2 text-muted-foreground hover:text-foreground"
-      >
-        Back
-      </Button>
+      />
 
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

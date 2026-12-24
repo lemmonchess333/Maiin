@@ -753,7 +753,7 @@ export default function TrainingHistory() {
                               </div>
                               {session.figure && (
                                 <div className="flex shrink-0 flex-col items-end gap-0.5 @max-[16em]:flex-row @max-[16em]:items-baseline @max-[16em]:gap-2">
-                                  <span className="text-base font-bold font-figure text-foreground">
+                                  <span className="text-base font-bold font-mono text-foreground">
                                     {session.figure.value}{" "}
                                     <span className="font-sans text-xs font-medium text-muted-foreground">
                                       {session.figure.unit}

@@ -25,11 +25,11 @@
 import { useNavigate } from "react-router-dom";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Footprints } from "lucide-react";
-import { formatShortWeekdayDayMonth } from "@/utils/formatters";
+import { formatShortWeekdayDayMonth, formatClock } from "@/utils/formatters";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cn } from "@/lib/utils";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { paceLabel, durationLabel, distanceLabel } from "@/lib/runLabels";
+import { paceLabel, distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import type { SavedRunDoc } from "@/lib/runClaims";
 
@@ -140,7 +140,7 @@ function ExtraRunListItem({
       : null;
   const durationText =
     typeof extra.duration === "number" && extra.duration > 0
-      ? durationLabel(extra.duration)
+      ? formatClock(extra.duration)
       : null;
   const detailParts = [distanceText, bucketText];
   if (paceText) detailParts.push(paceText);

@@ -373,7 +373,7 @@ export default function CalorieBalanceChart({
           <p className="text-xs text-muted-foreground">
             Average logged-day gap
           </p>
-          <p className="text-sm font-bold font-figure text-foreground">
+          <p className="text-sm font-bold font-mono text-foreground">
             {average === null
               ? "Not enough data"
               : `${withSign(average, formatCalories(Math.abs(average)))} ${CALORIE_UNIT}`}
@@ -381,7 +381,7 @@ export default function CalorieBalanceChart({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Past days logged</p>
-          <p className="text-sm font-bold font-figure text-foreground">
+          <p className="text-sm font-bold font-mono text-foreground">
             {loggedDays.length} / {pastDays}
           </p>
         </div>

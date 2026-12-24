@@ -297,7 +297,7 @@ describe("nutrition evidence limits", () => {
  */
 describe("calorie balance footer", () => {
   const gap = () =>
-    screen.getByText(/kcal$/, { selector: "p.font-figure" }).textContent!;
+    screen.getByText(/kcal$/, { selector: "p.font-mono" }).textContent!;
 
   it("groups the thousands in the average gap", () => {
     // Default profile → maintenance ≈ 2,556, so one 1,000 kcal day is a

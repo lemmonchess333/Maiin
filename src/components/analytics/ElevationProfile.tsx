@@ -192,7 +192,7 @@ export default function ElevationProfile({
           starts and ends. It drew three dashed lines and named none of
           them. */}
         <div
-          className="relative h-[100px] shrink-0 pr-2 text-caption leading-none text-muted-foreground"
+          className="relative h-[100px] shrink-0 pr-2 font-mono text-caption leading-none text-muted-foreground"
           data-testid="elevation-scale"
         >
           {/* Holds the column's width: the names stand out of the flow. */}
@@ -285,7 +285,7 @@ export default function ElevationProfile({
               </div>
             )}
           </div>
-          <div className="mt-1.5 flex justify-between text-caption leading-none text-muted-foreground">
+          <div className="mt-1.5 flex justify-between font-mono text-caption leading-none text-muted-foreground">
             <span>0</span>
             <span>
               {distanceValue(data[data.length - 1].distM, unit)}{" "}

@@ -71,7 +71,7 @@ export function SeasonRail({
              week is one of twenty. */
           <div
             key={phase.label + starts[i]}
-            className="min-w-max space-y-1.5"
+            className="min-w-max space-y-2"
             style={{ flex: `${phase.weeks} 1 0px` }}
           >
             <div className="flex gap-[2px]">
