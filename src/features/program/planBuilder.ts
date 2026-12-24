@@ -759,7 +759,7 @@ function buildLiftProgram(
       : swapped;
   const firstPulls = pullUpsFromFive(
     stepped,
-    input.pullUps,
+    pullUps,
     (d, e) =>
       building || swappedHere(d, e) || input.previousPullUps !== input.pullUps
   );

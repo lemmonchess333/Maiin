@@ -805,12 +805,19 @@ describe("a step a person has kept", () => {
       "pull-up-negative",
       "pull-ups"
     );
-    const after = idsOf(
-      buildPlan({ ...answers(person), liftDays: 3, existingState: held })
-        .programState.workouts
-    );
+    const { workouts } = buildPlan({
+      ...answers(person),
+      liftDays: 3,
+      existingState: held,
+    }).programState;
+    const after = idsOf(workouts);
     expect(after).toContain("pull-ups");
     expect(after).not.toContain("pull-up-negative");
+    // From five, as for someone who answers "5 or more", and not the
+    // table's eight: they are new to the full one.
+    for (const ex of workouts.flatMap((day) => day.exercises)) {
+      if (ex.exerciseId === "pull-ups") expect(ex.reps).toBe(5);
+    }
   });
 
   it("gives the bench back when they join a gym", () => {
