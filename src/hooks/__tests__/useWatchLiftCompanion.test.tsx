@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type {
   WatchLiftCommand,
@@ -109,6 +117,12 @@ const BASE_STATE: WatchLiftState = {
   setsDone: 0,
 };
 
+// The hook loads this on first use. Loaded here, a slow machine cannot leave
+// one test's snapshot to land in the next, or run out a test's wait.
+beforeAll(async () => {
+  await import("@/lib/watchLiftBridge");
+});
+
 beforeEach(() => {
   H.native = true;
   H.released = true;
@@ -191,6 +205,8 @@ describe("useWatchLiftCompanion", () => {
     await vi.waitFor(() => {
       expect(H.setWatchRunEnabled).toHaveBeenCalledWith(true);
       expect(result.current.connected).toBe(true);
+      // Its snapshot has gone, so the next test does not count it.
+      expect(H.publish).toHaveBeenCalledTimes(1);
     });
 
     // Losing reachability flips connected off cleanly.
