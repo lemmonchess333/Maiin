@@ -23,6 +23,11 @@ mid-air, hands the wrong way round. So the whole library changed at once.
 - **No overlay.** The Man Maker's shoes are drawn into its frames, so
   `formArtComposites.ts` is gone.
 
+Later the same day the owner saw that the Dumbbell Fly's hand curled in and
+that the Donkey Calf Raise's machine was not one they had ever seen. Both are
+[redrawn](releases/2026-12-24-hands-and-machine/README.md), and so is the
+Decline Dumbbell Press, which had the fly's hand.
+
 All **152 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
 nobody has signed the eleven strict checks on the new files. A later strict

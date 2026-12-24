@@ -334,10 +334,10 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "db-flyes": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
-    width: 1536,
-    height: 1024,
+    folder: "2026-12-24-hands-and-machine",
+    version: "anatomy-v3-2026-12-24-hands-and-machine-v1",
+    width: 942,
+    height: 707,
     reference: 1,
   },
   "db-rdl": {
@@ -390,10 +390,10 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "decline-db-press": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
-    width: 1536,
-    height: 1024,
+    folder: "2026-12-24-hands-and-machine",
+    version: "anatomy-v3-2026-12-24-hands-and-machine-v1",
+    width: 1188,
+    height: 802,
     reference: 1,
   },
   "decline-sit-up": {
@@ -422,10 +422,10 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "donkey-calf-raise": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
-    width: 1536,
-    height: 1024,
+    folder: "2026-12-24-hands-and-machine",
+    version: "anatomy-v3-2026-12-24-hands-and-machine-v1",
+    width: 861,
+    height: 654,
     reference: 3,
   },
   "dragon-flag": {

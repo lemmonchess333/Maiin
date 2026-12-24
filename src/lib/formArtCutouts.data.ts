@@ -410,12 +410,12 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "db-flyes": {
     src: "form-art/db-flyes.webp",
     width: 480,
-    height: 312,
+    height: 311,
     keyed: true,
     source: "form-frames/db-flyes/3.webp",
     sourceSha256:
-      "23c05f8cf90a0033a79c196360b6c270b68d1b059751cf7f27062d810c603f52",
-    sha256: "f111236eb15841198fbebe40182ee64da213f968efa1ac85021a640449a800f5",
+      "e93d32951601d65bd165f3d7283a17ffe0f24723e7ebde7b23b0a2a345fabe40",
+    sha256: "ec88168db98cccafe12c5bc90363242a84ede2c8a0ff765f0e3d8914d4ccc2b3",
   },
   "db-rdl": {
     src: "form-art/db-rdl.webp",
@@ -480,12 +480,12 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "decline-db-press": {
     src: "form-art/decline-db-press.webp",
     width: 480,
-    height: 324,
+    height: 323,
     keyed: true,
     source: "form-frames/decline-db-press/1.webp",
     sourceSha256:
-      "4d02cdbe943c6cbd3a7fea9ce5de280a2a2a237bec887f42a99eda80f47eaa0a",
-    sha256: "4e2821e6b1f5d1d908cb4704f75c544f8b33be50340ba4b7746655a3797c8086",
+      "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0",
+    sha256: "b4da1f2023dfc8d9b2cb5faf860d6eaa763374e463e6dadb3ffe548cac6c4cb5",
   },
   "decline-sit-up": {
     src: "form-art/decline-sit-up.webp",
@@ -520,12 +520,12 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "donkey-calf-raise": {
     src: "form-art/donkey-calf-raise.webp",
     width: 480,
-    height: 342,
+    height: 365,
     keyed: true,
     source: "form-frames/donkey-calf-raise/3.webp",
     sourceSha256:
-      "17b87fc096a43b33912e646aeaceb911d35e502e5f1b384ee96dd4462555b1d6",
-    sha256: "32b3dfd75fc792841aebf3620dd2de584b73febedddf063525935929cc6e1806",
+      "553f586e1048eb32ad952ba56399e283a0b1a9a2d5e17d3107b8fd43dc3c4abd",
+    sha256: "9339db0a5d021db2414205d715831e4dd68ebb3a071710c2e9447c42eaeeebaa",
   },
   "dragon-flag": {
     src: "form-art/dragon-flag.webp",

@@ -1,0 +1,141 @@
+{
+  "exerciseId": "db-flyes",
+  "version": "anatomy-v3-2026-12-24-hands-and-machine-v1",
+  "width": 942,
+  "height": 707,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T18:00:00+00:00",
+  "reference": {
+    "path": "form-frames/db-flyes/1.webp",
+    "sha256": "4c6607149d9b059aa96956490f264c1b1883cdffc003ba9997fe4d0d7d62f479"
+  },
+  "cueSha256": "760df832fef93f1de23e75a2f61503cccd37c54dee3f2809616a4b363543d25c",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/db-flyes/1.webp",
+      "sha256": "4c6607149d9b059aa96956490f264c1b1883cdffc003ba9997fe4d0d7d62f479",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/db-flyes/2026-12-24-redraw/1.webp",
+        "sha256": "321b1755b845e5a046eb92475a77337a0e0bab57a4dca1546408ac8b7549ac30"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/2.webp",
+      "sha256": "b5e5618d350358c57cabf7f72207c1d11f03162834ed51673fb9f4914470de61",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/db-flyes/2026-12-24-redraw/2.webp",
+        "sha256": "949653f5264806d8cae071a9a85e05283d1e4169a483b5bb70ff344cdfb82cf6"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/3.webp",
+      "sha256": "e93d32951601d65bd165f3d7283a17ffe0f24723e7ebde7b23b0a2a345fabe40",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/db-flyes/2026-12-24-redraw/3.webp",
+        "sha256": "70c19ec3a5b90483a2ee631b724c7d299ae9508abcd65645e5eb16359f592376"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/4.webp",
+      "sha256": "e93d32951601d65bd165f3d7283a17ffe0f24723e7ebde7b23b0a2a345fabe40",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/db-flyes/2026-12-24-redraw/3.webp",
+        "sha256": "70c19ec3a5b90483a2ee631b724c7d299ae9508abcd65645e5eb16359f592376"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/5.webp",
+      "sha256": "b5e5618d350358c57cabf7f72207c1d11f03162834ed51673fb9f4914470de61",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/db-flyes/2026-12-24-redraw/2.webp",
+        "sha256": "949653f5264806d8cae071a9a85e05283d1e4169a483b5bb70ff344cdfb82cf6"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/6.webp",
+      "sha256": "4c6607149d9b059aa96956490f264c1b1883cdffc003ba9997fe4d0d7d62f479",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/db-flyes/2026-12-24-redraw/1.webp",
+        "sha256": "321b1755b845e5a046eb92475a77337a0e0bab57a4dca1546408ac8b7549ac30"
+      }
+    }
+  ],
+  "changes": [
+    "Both hands redrawn. The far hand showed its back where its palm should face us, and the near wrist bent inward. Now the palms face each other above the chest and both wrists are straight.",
+    "The arms, body, bench and dumbbells follow the earlier drawing."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "So if we make it with one of those machines [...] and then check the hand positioning for the dumbbell fly.",
+    "context": "24 December 2026. The owner reported the fly's hand and the donkey calf machine and asked for both to be redrawn; the decline press has the same hand fault and was found by the check that followed. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/db-flyes.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/db-flyes.json"
+  }
+}

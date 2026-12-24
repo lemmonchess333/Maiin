@@ -145,8 +145,8 @@
       "first": "form-frames/decline-db-press/1.webp",
       "last": "form-frames/decline-db-press/3.webp",
       "aspect": "16:9",
-      "down": "A person lying on a decline bench with a dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
-      "up": "A person lying on a decline bench with a dumbbell in each hand lowers both dumbbells to the sides of the chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "down": "A person lying on a decline bench with a dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. The palms face each other the whole time and the wrists stay straight. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a decline bench with a dumbbell in each hand lowers both dumbbells to the sides of the chest, stops exactly there as in the last picture and goes no further. The palms face each other the whole time and the wrists stay straight. The bench, head, hips and feet do not move.",
       "note": ""
     },
     {
@@ -175,8 +175,8 @@
       "first": "form-frames/db-flyes/3.webp",
       "last": "form-frames/db-flyes/1.webp",
       "aspect": "16:9",
-      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
-      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up in a wide arc and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The palms face up at the start and face each other at the end; the wrists stay straight. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide in an arc until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The palms face each other at the start and face up at the end; the wrists stay straight. The bench, head, hips and feet do not move.",
       "note": ""
     },
     {
@@ -207,7 +207,7 @@
       "aspect": "16:9",
       "down": "A person sitting in a pec deck with the forearms on the pads squeezes both pads together in front of the chest, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
       "up": "A person sitting in a pec deck with the forearms on the pads lets both pads open out to the sides, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
-      "note": "The machine looks narrower with the pads together, and the pads cover part of the face plate."
+      "note": "Not made yet: the machine itself is drawn narrower with the pads together, so it needs a redraw first."
     },
     {
       "id": "spider-db-curl",
@@ -325,8 +325,8 @@
       "first": "form-frames/donkey-calf-raise/3.webp",
       "last": "form-frames/donkey-calf-raise/1.webp",
       "aspect": "16:9",
-      "down": "A person bent forward on a donkey calf machine lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
-      "up": "A person bent forward on a donkey calf machine rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "down": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates sink a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
+      "up": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates rise a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
       "note": "A small movement: the model may overdo it."
     },
     {
