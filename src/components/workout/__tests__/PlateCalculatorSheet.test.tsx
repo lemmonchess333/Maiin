@@ -37,7 +37,7 @@ describe("PlateCalculatorSheet", () => {
     expect(screen.getByText("1 × 15")).toBeInTheDocument();
     expect(screen.getByText("1 × 2.5")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /15 kg bar/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /15 kg bar/i }));
     expect(screen.getByText(/15 kg bar · per side/)).toBeInTheDocument();
     expect(screen.getByText("1 × 20")).toBeInTheDocument();
     expect(screen.queryByText("1 × 2.5")).not.toBeInTheDocument();
@@ -56,7 +56,7 @@ describe("PlateCalculatorSheet", () => {
     expect(screen.getByText("1 × 45")).toBeInTheDocument();
     expect(screen.getByText("1 × 1.25")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /35 lb bar/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /35 lb bar/i }));
     expect(
       screen.getByText(/35 lb bar · per side · small plates/)
     ).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("PlateCalculatorSheet", () => {
     expect(screen.queryByText(/85 kg/)).not.toBeInTheDocument();
 
     // The bar changes the plates, never the session's weights.
-    fireEvent.click(screen.getByRole("button", { name: /15 kg bar/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /15 kg bar/i }));
     expect(
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
@@ -157,7 +157,7 @@ describe("PlateCalculatorSheet", () => {
     );
 
     // Switching to 15 kg bar leaves a single 20 kg plate per side.
-    fireEvent.click(screen.getByRole("button", { name: /15 kg bar/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /15 kg bar/i }));
     expect(getPlateRects(diagram)).toHaveLength(1);
 
     // Below bar weight hides the sleeve diagram.

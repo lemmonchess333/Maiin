@@ -851,14 +851,11 @@ for (const frameClass of FRAME_CLASSES) {
           .getByRole("button", { name: /^Set 3\. Change set type$/ })
       ).toBeVisible();
       // A set that beats last time's best is announced on the spot for a few
-      // seconds, and Undo sits beside Log set for a few more; the frame is
-      // the screen once both have gone.
+      // seconds; the frame is the screen once it has gone. Undo stays
+      // beside Log set for as long as the rest runs.
       await expect(page.getByTestId("new-best-moment")).toHaveCount(0, {
         timeout: 15_000,
       });
-      await expect(
-        page.getByRole("button", { name: "Undo last set" })
-      ).toHaveCount(0, { timeout: 15_000 });
       await page.clock.setFixedTime(startedAt + (14 * 60 + 20) * 1000);
       // The header's time figure.
       await expect(page.getByText(/^14:2\d$/)).toBeVisible();

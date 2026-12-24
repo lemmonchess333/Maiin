@@ -27,7 +27,7 @@
  * because layouts vary (lists, forms, full-bleed maps, etc.).
  */
 import { Drawer } from "vaul";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
@@ -113,6 +113,20 @@ export function BottomSheet({
    * running off the top.
    */
   const keyboardInset = useKeyboardInset(open);
+  /* A tab left for another page is kept, hidden, with its effects cleaned
+     up (Layout's <Activity>), but React does not hide what a portal drew.
+     A sheet whose choice both closes it and goes somewhere had its way out
+     cut short by that and stayed over the next page, taking its taps: Quick
+     start sat on the empty workout it had just opened. So a sheet whose
+     page is hidden is not drawn at all. */
+  const [onShow, setOnShow] = useState(true);
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the effect running at all is the only word a component gets that its hidden page is back
+    setOnShow(true);
+    return () => setOnShow(false);
+  }, []);
+  if (!onShow) return null;
+
   return (
     <Drawer.Root
       open={open}

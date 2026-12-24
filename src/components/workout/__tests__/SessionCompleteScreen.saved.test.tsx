@@ -365,13 +365,12 @@ describe("SessionCompleteScreen — saved (Pol1)", () => {
     expect(screen.queryByTestId("session-badge")).toBeNull();
   });
 
-  it("moves focus to Done when saving takes the focused Save away", () => {
+  it("moves focus to the title when saving takes the focused Save away", () => {
     const view = render(<SessionCompleteScreen {...screenProps()} />);
     screen.getByRole("button", { name: "Save workout" }).focus();
     view.rerender(<SessionCompleteScreen {...screenProps({ saved: true })} />);
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Done" })
-    );
+    // What was saved is read out, and Done wears no focus ring on arrival.
+    expect(document.activeElement).toBe(screen.getAllByRole("heading")[0]);
   });
 
   it("leaves focus where it is when something else on the screen holds it", () => {

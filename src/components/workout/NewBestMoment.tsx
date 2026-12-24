@@ -124,7 +124,7 @@ export default function NewBestMoment({
             <span className="truncate text-achievement-strong">
               New best · {moment.exerciseName}
             </span>
-            <span className="whitespace-nowrap font-mono tabular-nums text-foreground">
+            <span className="whitespace-nowrap text-foreground">
               {formatLoad(moment.result.weight, liftUnit)} ×{" "}
               {moment.result.reps}
             </span>
@@ -164,7 +164,7 @@ export default function NewBestMoment({
                     <span className="truncate text-sm font-semibold text-foreground">
                       {moment.exerciseName}
                     </span>
-                    <span className="whitespace-nowrap text-sm font-bold font-mono tabular-nums text-achievement-strong">
+                    <span className="whitespace-nowrap text-sm font-bold text-achievement-strong">
                       {formatLoad(moment.result.weight, liftUnit)} ×{" "}
                       {moment.result.reps}
                     </span>
@@ -172,7 +172,7 @@ export default function NewBestMoment({
                   {previous && (
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                       Was{" "}
-                      <span className="whitespace-nowrap font-mono tabular-nums">
+                      <span className="whitespace-nowrap">
                         {formatLoad(previous.weight, liftUnit)} ×{" "}
                         {previous.reps}
                       </span>
@@ -206,7 +206,7 @@ export default function NewBestMoment({
                   <p className="mt-1 truncate text-sm font-semibold text-foreground">
                     {moment.exerciseName}
                   </p>
-                  <p className="text-lg font-extrabold font-figure tabular-nums text-achievement-strong">
+                  <p className="text-h3 font-bold font-figure text-achievement-strong">
                     {formatLoad(moment.result.weight, liftUnit)} ×{" "}
                     {moment.result.reps}
                   </p>
@@ -215,7 +215,7 @@ export default function NewBestMoment({
                       {/* The finish screen's word for it, and short enough
                           to hold one line beside the Undo. */}
                       Was{" "}
-                      <span className="whitespace-nowrap font-mono tabular-nums">
+                      <span className="whitespace-nowrap">
                         {formatLoad(previous.weight, liftUnit)} ×{" "}
                         {previous.reps}
                       </span>

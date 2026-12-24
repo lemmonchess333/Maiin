@@ -124,11 +124,14 @@ describe("controls draw that boundary", () => {
     }
   });
 
-  it("the empty set check's box is the boundary in light, a filled square in dark", () => {
+  it("the empty set check is told by its glyph, on a plain grey tile", () => {
+    /* The tick itself is the 3:1 mark (muted-foreground, a text colour), so
+       the tile needs no line. The filled ink of `tokenContrast` holds it. */
     const src = read("src/components/workout/SetCheck.tsx");
-    expect(src).toContain("rounded-lg border-2 border-muted-foreground/80");
-    expect(src).toContain("dark:border dark:border-border dark:bg-muted");
-    expect(src).not.toContain("border-2 border-border");
+    expect(src).toMatch(
+      /data-testid="set-check-empty"\s+className="[^"]*bg-track text-muted-foreground/
+    );
+    expect(src).not.toMatch(/\bborder(-|\b)/);
   });
 
   it("the set row's fields take the shared edge, and its buttons none", () => {

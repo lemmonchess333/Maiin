@@ -29,6 +29,7 @@ import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { haptic } from "@/lib/haptic";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
+import { recentExercises } from "@/lib/recentExercises";
 import { useUidForStorageKey } from "@/lib/auth";
 import {
   isCustomExerciseId,
@@ -228,22 +229,12 @@ export default function ExercisePicker({
 
   /* Recently used — the modern-picker feature (Hevy/Strong): the six
      most recent distinct exercises from logged workouts lead the list
-     when browsing All. workouts arrive newest-first. */
+     when browsing All. */
   const { workouts } = useWorkouts();
-  const recentExercises = useMemo(() => {
-    const seen = new Set<string>();
-    const out: Exercise[] = [];
-    for (const w of workouts) {
-      for (const ex of w.exercises) {
-        if (seen.has(ex.exerciseId)) continue;
-        seen.add(ex.exerciseId);
-        const meta = allExercises.find((e) => e.id === ex.exerciseId);
-        if (meta) out.push(meta);
-        if (out.length >= 6) return out;
-      }
-    }
-    return out;
-  }, [workouts, allExercises]);
+  const recent = useMemo(
+    () => recentExercises(workouts, allExercises, 6),
+    [workouts, allExercises]
+  );
 
   const newlySelectedCount = useMemo(() => {
     return [...selectedIds].filter((id) => !preExistingIds.has(id)).length;
@@ -598,11 +589,11 @@ export default function ExercisePicker({
               {!normalizedSearchQuery &&
                 selectedCategory === "All" &&
                 selectedEquipment === "Any kit" &&
-                recentExercises.length > 0 && (
+                recent.length > 0 && (
                   <>
                     <SectionLabel className="pt-1 pb-2">Recent</SectionLabel>
                     <div className="space-y-2 mb-4">
-                      {recentExercises.map((exercise) => (
+                      {recent.map((exercise) => (
                         <ExerciseRow
                           key={`recent-${exercise.id}`}
                           exercise={exercise}

@@ -49,10 +49,10 @@ export function writeExerciseRestOverride(
   return next;
 }
 
-/** Compact human-readable rest label, e.g. "75 s", "2:00", "2:30". */
+/** Compact human-readable rest label, e.g. "45 s", "1:15", "2:30". */
 export function formatRestChipLabel(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
-  if (whole < 90) return `${whole} s`;
+  if (whole < 60) return `${whole} s`;
   const mins = Math.floor(whole / 60);
   const rem = whole % 60;
   return `${mins}:${rem.toString().padStart(2, "0")}`;

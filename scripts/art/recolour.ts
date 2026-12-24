@@ -22,7 +22,22 @@ export interface HighlightTarget {
   hue: number;
   /** Saturation multiplier. */
   saturation: number;
+  /** The most saturation a pixel is left with. */
+  maxSaturation?: number;
 }
+
+/**
+ * The app's own lifting purple, for the exercise cut-outs. The sets were
+ * drawn over months and came in two purples, one near the token's hue and
+ * one pink of it by 30 degrees (medians about 243 and 274), so a list of
+ * exercises changed colour row by row beside one purple interface. The
+ * deepest were also fully saturated, past any purple the app draws in.
+ */
+export const LIFTING_VIOLET: HighlightTarget = {
+  hue: 246,
+  saturation: 0.95,
+  maxSaturation: 0.8,
+};
 
 /** Running's coral, from the purple the poses were drawn in. The drawn
  *  purple's median saturation (0.56 on the run poses) is already coral's
@@ -79,7 +94,7 @@ export function recolourHighlight(
     if (s <= MIN_SATURATION || h < VIOLET[0] || h > VIOLET[1]) continue;
     const [r, g, b] = hslToRgb(
       target.hue,
-      Math.min(1, s * target.saturation),
+      Math.min(target.maxSaturation ?? 1, s * target.saturation),
       l
     );
     rgba[p] = Math.round(r * 255);

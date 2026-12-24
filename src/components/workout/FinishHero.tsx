@@ -1,12 +1,19 @@
 import { EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
-import { useEffect, useId, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { m } from "framer-motion";
-import { Flame, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
+import { StreakIcon } from "@/components/icons/TroposIcons";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import type { FinishTone, RewardLine } from "@/lib/finishMoment";
 
@@ -16,17 +23,18 @@ const STRONG: Record<FinishTone, string> = {
   running: "text-running-strong",
 };
 
-/** Closed-palette stroke colours for the kinetic finish pulse rings. */
+/** The finish pulse's rings, in the colour that reads on the page's theme:
+ *  they were the dark theme's hexes, washed out on a light page. */
 const RING_STROKE: Record<FinishTone, string> = {
   achievement: THEME.tier.gold,
-  lifting: THEME.lifting,
-  running: THEME.running,
+  lifting: dataColour("lifting"),
+  running: dataColour("running"),
 };
 
 const RING_STROKE_LIGHT: Record<FinishTone, string> = {
   achievement: THEME.amberLight,
-  lifting: THEME.liftingLight,
-  running: THEME.runningLight,
+  lifting: dataColour("lifting", 0.6),
+  running: dataColour("running", 0.6),
 };
 
 /**
@@ -105,7 +113,9 @@ function FinishPulseCeremony({ tone }: { tone: FinishTone }) {
 }
 
 export type FinishFigure =
-  { to: number; format: (n: number) => string } | { value: string };
+  | { to: number; format: (n: number) => string }
+  /** A figure as written, and its unit set small beside it: "8 min". */
+  | { value: string; unit?: string };
 
 /** The display register's step down for a figure longer than five
  *  characters (`--display-scale`, read by `.ds-display-figure`'s own
@@ -137,6 +147,7 @@ export default function FinishHero({
   band,
   title,
   titleLevel = 2,
+  titleRef,
   figure,
   caption,
   line,
@@ -158,6 +169,8 @@ export default function FinishHero({
   band?: ReactNode;
   title: string;
   titleLevel?: 1 | 2;
+  /** The heading, for a screen that moves focus to it as it arrives. */
+  titleRef?: Ref<HTMLHeadingElement>;
   figure: FinishFigure;
   caption: string;
   /** The reward's sentence, its figure drawn in the tone; or a plain line
@@ -194,9 +207,9 @@ export default function FinishHero({
   const figureText =
     "value" in figure ? figure.value : figure.format(figure.to);
   const Icon =
-    lineIcon === "trophy" ? Trophy : lineIcon === "flame" ? Flame : null;
+    lineIcon === "trophy" ? Trophy : lineIcon === "flame" ? StreakIcon : null;
   const headingClass =
-    "text-xl font-bold leading-tight tracking-tight text-foreground text-balance";
+    "relative text-xl font-bold text-foreground text-balance outline-none";
 
   return (
     <section
@@ -258,11 +271,21 @@ export default function FinishHero({
       <div className={cn("relative w-full", review ? "mt-2" : "mt-3")}>
         {!picture && celebrate && tone && <FinishPulseCeremony tone={tone} />}
         {titleLevel === 1 ? (
-          <h1 id={titleId} className={cn("relative", headingClass)}>
+          <h1
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+            id={titleId}
+            className={headingClass}
+          >
             <InlineNumerals>{title}</InlineNumerals>
           </h1>
         ) : (
-          <h2 id={titleId} className={cn("relative", headingClass)}>
+          <h2
+            ref={titleRef}
+            tabIndex={titleRef ? -1 : undefined}
+            id={titleId}
+            className={headingClass}
+          >
             <InlineNumerals>{title}</InlineNumerals>
           </h2>
         )}
@@ -278,7 +301,7 @@ export default function FinishHero({
           className={cn(
             "relative mt-1 text-foreground",
             review
-              ? "text-4xl font-extrabold font-figure leading-none tabular-nums tracking-tight"
+              ? "text-4xl font-extrabold font-figure leading-none tabular-nums"
               : "ds-display-figure ds-display-finish"
           )}
           style={
@@ -290,7 +313,15 @@ export default function FinishHero({
           }
         >
           {"value" in figure ? (
-            figure.value
+            <>
+              {figure.value}
+              {figure.unit && (
+                <span className="font-sans text-h3 font-semibold">
+                  {" "}
+                  {figure.unit}
+                </span>
+              )}
+            </>
           ) : (
             <AnimatedNumber
               value={figure.to}

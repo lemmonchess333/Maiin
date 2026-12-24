@@ -19,6 +19,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { joinFacts } from "@/utils/formatters";
 
 /** The switch over the list: the six circuits are three lengths, each in
  *  two kinds, so the kind is chosen once rather than read on every card. */
@@ -149,11 +150,11 @@ export default function CircuitPicker({
                           card shows its minutes, under the switch that
                           says the kind. */}
                       <span className="sr-only">{circuit.name} </span>
-                      <span className="block text-h3 font-bold leading-tight text-foreground">
+                      <span className="block text-h3 font-bold text-foreground">
                         <InlineNumerals>{minutes}</InlineNumerals>
                       </span>
                       <span className="mt-0.5 block text-sm text-muted-foreground">
-                        <InlineNumerals>{shape.join(" · ")}</InlineNumerals>
+                        <InlineNumerals>{joinFacts(shape)}</InlineNumerals>
                       </span>
                       {last && (
                         <span className="block text-sm text-muted-foreground">
@@ -206,12 +207,12 @@ export default function CircuitPicker({
                         cur === circuit.id ? null : circuit.id
                       );
                     }}
-                    className="min-h-[44px] justify-between rounded-none px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/30"
+                    className="min-h-[44px] justify-between rounded-none px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted/30"
                     rightIcon={
                       <ChevronDown
                         aria-hidden="true"
                         className={cn(
-                          "size-3.5 shrink-0 transition-transform",
+                          "size-4 shrink-0 transition-transform",
                           expanded && "rotate-180"
                         )}
                       />
@@ -220,13 +221,13 @@ export default function CircuitPicker({
                     {moveLabel}
                   </Button>
                   <Collapse open={expanded} id={`circuit-moves-${circuit.id}`}>
-                    <ol className="divide-y divide-border/30 border-t border-border/30 px-4 pb-1">
+                    <ol className="px-4 pb-1">
                       {circuit.moves.map((move, index) => (
                         <li
                           key={`${move.exerciseId}-${index}`}
-                          className="flex items-center gap-[10px] py-2"
+                          className="row-divider flex items-center gap-[10px] py-2 [--row-end:0px] [--row-start:26px]"
                         >
-                          <span className="w-4 shrink-0 text-xs font-semibold font-mono tabular-nums text-muted-foreground">
+                          <span className="w-4 shrink-0 text-sm font-mono tabular-nums text-muted-foreground">
                             {index + 1}
                           </span>
                           <ExerciseThumb
@@ -235,11 +236,11 @@ export default function CircuitPicker({
                             className="shrink-0 @max-[13rem]:hidden"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-foreground break-words">
+                            <p className="text-base text-foreground break-words">
                               {move.name}
                             </p>
                             {move.sided && (
-                              <p className="text-micro text-muted-foreground">
+                              <p className="text-sm text-muted-foreground">
                                 {CIRCUIT_SIDED_LINE}
                               </p>
                             )}

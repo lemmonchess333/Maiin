@@ -274,7 +274,7 @@ describe("a lift's own page", () => {
 
   it("goes back to Train on that day when it was opened from outside the app", () => {
     open("/program/lift/1");
-    fireEvent.click(screen.getByRole("link", { name: "Train" }));
+    fireEvent.click(screen.getByRole("link", { name: "Back to Train" }));
     expect(screen.getByTestId("address")).toHaveTextContent(
       "/program?tab=lift&day=1"
     );
@@ -326,7 +326,7 @@ describe("going back from a lift's page opened from Train", () => {
         </Routes>
       </MemoryRouter>
     );
-    const link = screen.getByRole("link", { name: "Train" });
+    const link = screen.getByRole("link", { name: "Back to Train" });
     fireEvent.click(link);
     fireEvent.click(link);
     await waitFor(() =>

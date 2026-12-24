@@ -49,7 +49,6 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { knownPostPhotos, type PostPhoto } from "@/lib/postPhotos";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
-import { THEME } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import {
   answerShareQuestion,
@@ -306,11 +305,7 @@ function ShareRow({
       >
         {live &&
           (live.outcome.status === "posted" ? (
-            <Check
-              className="size-4 shrink-0"
-              style={{ color: THEME.success }}
-              aria-hidden
-            />
+            <Check className="size-4 shrink-0 text-success" aria-hidden />
           ) : (
             <Clock
               className="size-4 shrink-0 text-muted-foreground"
@@ -363,11 +358,11 @@ function ShareRow({
           <div>
             <h3
               id={headingId}
-              className="text-sm font-semibold text-foreground"
+              className="text-base font-semibold text-foreground"
             >
               Share sessions automatically?
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-sm text-muted-foreground mt-0.5">
               Applies to {appliesTo} from now on. Change it any time in
               Settings, under Social & privacy.
             </p>
@@ -438,6 +433,7 @@ function FinishPostPhotos({
     <div className="space-y-2">
       <Button
         variant="secondary"
+        on="page"
         fullWidth
         leftIcon={<Camera className="size-4 shrink-0" aria-hidden />}
         disabled={!isOnline}
@@ -456,8 +452,7 @@ function FinishPostPhotos({
       ) : (
         count > 0 && (
           <p className="text-xs text-muted-foreground">
-            <span className="font-mono tabular-nums">{count}</span>{" "}
-            {count === 1 ? "photo" : "photos"} on the post
+            {count} {count === 1 ? "photo" : "photos"} on the post
           </p>
         )
       )}

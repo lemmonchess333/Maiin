@@ -9308,3 +9308,20 @@ flipbook. Captured in Chromium at 393 and 320 px; no phone has played one.
       Lifting. Passing: the man is sharp, his lines sit on the coloured
       muscles with no gap or fringe, and the light and dark purples can be
       told apart in both themes.
+
+## The workout in progress (24 December 2026)
+
+- [ ] **It rises and goes back down.** Start a planned lift, a routine and an
+      empty workout, and close each with the arrow. Passing: the workout comes
+      up over the page and goes back down over it without a stutter or a flash
+      of an empty page, and nothing on the page behind takes a tap meant for
+      it. With Reduce Motion on it fades.
+- [ ] **A hold from the bar.** Add a plank and press Start 30 s hold with the
+      phone on the floor. Passing: Stop is where Start was, the seconds land
+      on the row, and the same button then logs them.
+- [ ] **No signal.** Start a lift, wait ten seconds, turn on aeroplane mode,
+      then open an exercise's menu, the plate line and Add exercise. Passing:
+      each opens at once.
+- [ ] **The Lock Screen's drawings.** Start a lift whose picture used to be a
+      pinker purple (bench press). Passing: the Live Activity's figure is the
+      same purple as the workout screen's.
