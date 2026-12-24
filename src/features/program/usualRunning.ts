@@ -102,6 +102,9 @@ export interface UsualRunning {
   /** How much of it to start from now: all of it, or less where a half or
    *  longer has just been raced (`startShareOf`). */
   startShare: StartShare;
+  /** The usual week as it stood on the last run before the latest break of
+   *  `LAYOFF_DETRAINED_DAYS`; null with no such break on record. */
+  beforeBreak: UsualRunning | null;
 }
 
 /** The share of the longest run, and of the rest of the week. */
@@ -145,7 +148,8 @@ function startShareOf(spans: readonly RaceSpan[], asOfKey: string): StartShare {
  * week and recovery, and the longest run. Never a day before the first saved
  * run, so two weeks of runs are read as two weeks, and never past a break
  * of `LAYOFF_DETRAINED_DAYS`: the running before one is not the running a
- * person does now.
+ * person does now. That is kept apart, in `beforeBreak`, for the plan that
+ * climbs back to it.
  *
  * The longest run is the longest of the 30 days to today, as the plan reads
  * it everywhere (`LONGEST_RECENT_RUN_DAYS`), and with a race left out no
@@ -163,8 +167,12 @@ export function usualRunning(
     .sort((a, b) => b.date!.localeCompare(a.date!));
   // Back from today to the first run since a break.
   let first: string | null = null;
+  let lastBefore: string | null = null;
   for (const run of eligible) {
-    if (run.date! <= shift(first ?? asOfKey, -LAYOFF_DETRAINED_DAYS)) break;
+    if (run.date! <= shift(first ?? asOfKey, -LAYOFF_DETRAINED_DAYS)) {
+      lastBefore = run.date!;
+      break;
+    }
     first = run.date!;
   }
   const spans = planRaces(runs, plan).map(raceSpan);
@@ -232,5 +240,10 @@ export function usualRunning(
         .map(minutes)
     ),
     startShare,
+    beforeBreak:
+      lastBefore !== null &&
+      lastBefore > shift(asOfKey, -USUAL_RUNNING_DAYS + 7 * 2)
+        ? usualRunning(runs, lastBefore, plan)
+        : null,
   };
 }

@@ -164,6 +164,12 @@ function withLongestAtMost(
  * Within the four weeks it was given for, each figure is the larger of the
  * two: it is theirs, and recent, and the runs may not all be here.
  *
+ * Back from a break of three weeks or more, with under two weeks run since,
+ * it is the running before the break: the plan gives a share of its own week
+ * and climbs back to it (`returnWeek.ts`). From the numbers given at setup, a
+ * marathon runner who took three weeks off after the race opened the next
+ * plan on a longer week than one who took two.
+ *
  * The long run opens no longer than the longest a full plan for the new race
  * builds to (`peakLongKm`), or than the run they gave where that is longer:
  * a marathon runner's 24 km, held through a half's build, took its minutes
@@ -175,7 +181,11 @@ export function newBlockStart(input: {
   distance: RaceDistance;
   today: string;
 }): RunningBaseline | null {
-  const { usual, given, today } = input;
+  const { given, today } = input;
+  const usual =
+    input.usual.weeks < USUAL_WEEKS_NEEDED && input.usual.beforeBreak
+      ? input.usual.beforeBreak
+      : input.usual;
   const recorded = baselineFromRecentRunning(usual, today, given.experience);
   if (!recorded || usual.weeks < USUAL_WEEKS_NEEDED) return null;
   const peakKm = RACE_CONFIGS[input.distance].peakLongKm;
