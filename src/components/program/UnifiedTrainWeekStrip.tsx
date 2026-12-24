@@ -229,7 +229,7 @@ export default function UnifiedTrainWeekStrip({
 
       {overflowLifts.length > 0 && onSelectStillToDo && (
         <div
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          className="-mx-[16px] -my-1 flex items-center gap-1.5 overflow-x-auto px-[16px] py-1"
           aria-label="More sessions this week"
         >
           <span className="shrink-0 text-micro font-medium text-muted-foreground">

@@ -486,7 +486,9 @@ export default function DayActionContent({
                   size="xs"
                   className="mt-2"
                   items={[
-                    ...(selectedRunMeta ? [selectedRunMeta] : []),
+                    // Fact by fact: as one item the line could not break, and at
+                    // larger text the pace ran out of the card.
+                    ...(selectedRunMeta?.split(/\s*·\s*/) ?? []),
                     ...selectedRunHr,
                   ]}
                 />

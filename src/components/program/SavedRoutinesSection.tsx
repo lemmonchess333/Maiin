@@ -230,7 +230,7 @@ export default function SavedRoutinesSection({
                   <Play className="size-4 text-lifting-strong" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">
+                  <p className="line-clamp-2 text-balance text-sm font-semibold text-foreground">
                     {routine.name}
                   </p>
                   <p className="text-xs text-muted-foreground truncate">

@@ -23,7 +23,10 @@ function OptionMark({ picked, className }: OptionMarkProps) {
         "inline-flex size-[22px] shrink-0 items-center justify-center rounded-full",
         picked
           ? "bg-primary text-primary-foreground"
-          : "border-[1.5px] border-control-edge",
+          : // Dark's field edge is the faint line of a card, and the empty ring
+            // vanished on its tile: here the ring is the whole sign that this
+            // can be picked, so it holds 3:1.
+            "border-[1.5px] border-control-edge dark:border-muted-foreground/70",
         className
       )}
     >

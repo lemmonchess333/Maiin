@@ -51,7 +51,7 @@ export default function PlanShapeStrip({
       state={state}
       aria-label={planShapeLinkLabel(outline)}
       data-testid="plan-shape-strip"
-      className="block min-h-[44px] rounded-xl border border-border/50 bg-card p-3 space-y-2 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
+      className="block min-h-[44px] rounded-xl bg-card p-3 space-y-2 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
     >
       <div
         aria-hidden="true"
@@ -70,7 +70,7 @@ export default function PlanShapeStrip({
           />
           <span className="truncate">{planShapeCount(outline)}</span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-mono tabular-nums text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-muted-foreground">
           {totalMinutes > 0 && <span>{formatDuration(totalMinutes * 60)}</span>}
           <ChevronRight className="size-3.5" />
         </span>

@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+import { PRESS_ROUND } from "@/components/ui/buttonClasses";
 import {
   DURATION_BASE,
   DURATION_SLOW,
@@ -984,7 +986,10 @@ function ExerciseRow({
           type="button"
           aria-label={`${pickAction}: ${exercise.name}`}
           onClick={() => onPick(exercise)}
-          className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-[0.97] transition-transform"
+          className={cn(
+            "size-11 shrink-0 flex items-center justify-center rounded-full",
+            PRESS_ROUND
+          )}
         >
           <span className="size-8 rounded-full border-[1.5px] border-control-edge flex items-center justify-center">
             <ArrowLeftRight className="size-4 text-foreground" />
@@ -998,7 +1003,10 @@ function ExerciseRow({
           aria-label={exercise.name}
           onClick={() => onToggle(exercise.id)}
           disabled={isRemoving}
-          className="size-11 shrink-0 flex items-center justify-center rounded-full active:scale-[0.97] transition-transform"
+          className={cn(
+            "size-11 shrink-0 flex items-center justify-center rounded-full",
+            PRESS_ROUND
+          )}
         >
           {isSelected ? (
             <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground">

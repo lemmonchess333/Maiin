@@ -394,14 +394,14 @@ export default function GymProfileSheet({
                     key={`${swap.fromName}-${i}`}
                     className="flex items-center gap-1.5 text-foreground"
                   >
-                    <span className="truncate text-muted-foreground">
+                    <span className="min-w-0 text-balance text-muted-foreground">
                       {swap.fromName}
                     </span>
                     <ArrowRight
                       aria-hidden="true"
                       className="size-3 shrink-0 text-muted-foreground"
                     />
-                    <span className="truncate font-semibold">
+                    <span className="min-w-0 text-balance font-semibold">
                       {swap.toName}
                     </span>
                   </li>

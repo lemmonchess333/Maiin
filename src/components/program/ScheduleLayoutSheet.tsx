@@ -22,6 +22,7 @@
  * contract.
  */
 
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useState } from "react";
@@ -213,22 +214,22 @@ function ScheduleLayoutSheetBody({
                   className="grid grid-cols-2 gap-2"
                   aria-label="Before and after training days"
                 >
-                  <div className="rounded-xl border border-border bg-card p-3 surface-flat dark:border-transparent">
+                  <div className="rounded-xl bg-card p-3 surface-flat">
                     <SectionLabel>Lift days</SectionLabel>
-                    <p className="mt-1 text-base font-bold font-mono tabular-nums">
+                    <p className="mt-1 text-base font-bold font-mono">
                       {preview.before.lifts} → {preview.after.lifts}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-card p-3 surface-flat dark:border-transparent">
+                  <div className="rounded-xl bg-card p-3 surface-flat">
                     <SectionLabel>Run days</SectionLabel>
-                    <p className="mt-1 text-base font-bold font-mono tabular-nums">
+                    <p className="mt-1 text-base font-bold font-mono">
                       {preview.before.runs} → {preview.after.runs}
                     </p>
                   </div>
                 </div>
                 <div className="space-y-2">
                   <SectionLabel as="h3">Changed days</SectionLabel>
-                  <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-3 surface-flat dark:border-transparent">
+                  <ul className="rounded-2xl bg-card px-3 surface-flat *:row-divider *:[--row-end:0px]">
                     {preview.changes.map((change) => (
                       <li
                         key={change.day}
@@ -323,10 +324,10 @@ function ScheduleLayoutSheetBody({
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-2xl border border-border/50 bg-card px-3 py-2 text-center surface-flat dark:border-transparent"
+                  className="rounded-2xl bg-card px-3 py-2 text-center surface-flat"
                 >
                   <p
-                    className="text-lg font-extrabold leading-none font-figure tabular-nums"
+                    className="text-xl font-extrabold leading-none font-figure tabular-nums"
                     style={{ color: item.color }}
                   >
                     {item.value}
@@ -367,7 +368,8 @@ function ScheduleLayoutSheetBody({
                     disabled={saving || (guided && sourceChanged)}
                     aria-label={`${DAY_LABELS[s.day]}: ${label}. Tap to change.`}
                     className={cn(
-                      "min-h-[86px] flex flex-col items-center justify-between rounded-2xl px-1.5 py-2.5 text-center transition active:scale-[0.98]",
+                      "min-h-[86px] flex flex-col items-center justify-between rounded-2xl px-1.5 py-2.5 text-center",
+                      PRESS_CARD,
                       s.type !== "rest"
                         ? "bg-card surface-flat"
                         : "bg-muted text-muted-foreground"

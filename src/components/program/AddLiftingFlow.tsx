@@ -242,7 +242,7 @@ export default function AddLiftingFlow({
       <div className="space-y-2">
         <SectionLabel>
           Add lifting ·{" "}
-          <span className="font-mono tabular-nums">
+          <span className="font-mono">
             {index + 1} of {STEPS.length}
           </span>
         </SectionLabel>

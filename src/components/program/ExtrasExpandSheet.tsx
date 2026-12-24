@@ -22,6 +22,7 @@
  * doesn't need to know about overflow expansion).
  */
 
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { useNavigate } from "react-router-dom";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { RunIcon } from "@/components/icons/TroposIcons";
@@ -153,11 +154,10 @@ function ExtraRunListItem({
       aria-label={`Extra run: ${detailParts.join(", ")}. Tap to open.`}
       className={cn(
         "w-full text-left rounded-xl p-3",
-        "bg-card border border-border/60 surface-flat dark:border-transparent",
+        "bg-card surface-flat",
         "flex items-center gap-3",
         "min-h-[44px]",
-        "motion-safe:transition motion-safe:active:scale-[0.98]",
-        "hover:border-border"
+        PRESS_CARD
       )}
     >
       <RunIcon className="size-4 shrink-0 text-running" aria-hidden="true" />
@@ -168,7 +168,7 @@ function ExtraRunListItem({
           <span className="text-muted-foreground">{bucketText}</span>
         </p>
         {(paceText || durationText) && (
-          <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
+          <p className="text-xs text-muted-foreground font-mono truncate">
             {paceText && <>{paceText}</>}
             {paceText && durationText && " · "}
             {durationText && <>{durationText}</>}

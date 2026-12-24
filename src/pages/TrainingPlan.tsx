@@ -579,7 +579,7 @@ export default function TrainingPlan() {
                 eligibleRuns.length > 0 && moveCanSettle ? (
                   <Button
                     variant="ghost"
-                    className="text-running-strong"
+                    className="-mr-[16px] text-running-strong"
                     disabled={!canEdit}
                     onClick={() => setMove({})}
                   >
@@ -653,7 +653,7 @@ export default function TrainingPlan() {
                       /* The line between two days starts at their words, so
                          it does not cut the rail that joins them. */
                       className={cn(
-                        "row-divider flex gap-2.5 px-3 py-2.5 [--row-start:5.75rem] @max-[14em]:flex-col @max-[14em]:gap-1 @max-[14em]:[--row-start:0.75rem]",
+                        "row-divider flex gap-2.5 px-3 py-2.5 [--row-start:5.5rem] @max-[14em]:flex-col @max-[14em]:gap-1 @max-[14em]:[--row-start:0.75rem]",
                         day.isToday && "bg-muted"
                       )}
                       aria-current={day.isToday ? "date" : undefined}
@@ -896,7 +896,7 @@ export default function TrainingPlan() {
                               {row}
                               <Button
                                 variant="ghost"
-                                className="shrink-0 text-running-strong"
+                                className="-mr-[12px] shrink-0 text-running-strong"
                                 onClick={() =>
                                   setMove({ id: activity.runDay?.id })
                                 }
@@ -978,9 +978,7 @@ export default function TrainingPlan() {
             </Card>
           </section>
           <section className="space-y-2" aria-label="Programme setup">
-            <SectionHeading size="compact" className="px-1">
-              Plan settings
-            </SectionHeading>
+            <SectionHeading size="compact">Plan settings</SectionHeading>
             <ul className="@container rounded-xl bg-card overflow-hidden *:row-divider *:[--row-start:46px] @max-[14em]:*:[--row-start:16px] surface-flat">
               <SettingsRow
                 icon={CalendarCog}
@@ -1056,7 +1054,7 @@ export default function TrainingPlan() {
                 )}
             </ul>
             {sessionBusy && (
-              <p className="px-1 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Finish or resolve your current session before changing the usual
                 week.
               </p>

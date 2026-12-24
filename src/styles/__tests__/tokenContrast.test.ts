@@ -810,12 +810,11 @@ describe("small secondary text on a tint", () => {
     "src/components/home/LiftCTACard.tsx",
     "src/components/home/RunCTACard.tsx",
     "src/components/program/SessionCommandCard.tsx",
-    "src/components/program/DeloadBanner.tsx",
   ])("%s paints no grey words on its wash", (path) => {
-    /* Each is a card washed with its sport or warning colour over the
-       page, where axe measured the grey at 4.06:1 (the lifting wash) and
-       4.27:1 (the lighter-week banner). Its fact lines are MetaLines,
-       which default to the grey, so each must say otherwise. */
+    /* Each is a card washed with its sport colour over the page, where axe
+       measured the grey at 4.06:1. Its fact lines are MetaLines, which
+       default to the grey, so each must say otherwise. The lighter-week
+       banner was the fourth until it became a plain card (L-12). */
     const src = readFile(path);
     // A line on its own fill (the done-or-skipped pill, bg-muted) is not
     // on the wash.

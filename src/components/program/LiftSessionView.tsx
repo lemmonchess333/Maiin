@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
 import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
@@ -867,7 +869,10 @@ export default function LiftSessionView({
                     haptic("light");
                     session.startEasier(idx);
                   }}
-                  className="w-full min-h-[44px] p-3 rounded-xl bg-muted text-left active:scale-[0.97] transition-transform chip-edge"
+                  className={cn(
+                    "w-full min-h-[44px] p-3 rounded-xl bg-muted text-left chip-edge",
+                    PRESS_CARD
+                  )}
                 >
                   <p className="text-sm font-semibold text-foreground">
                     Go easier today ·{" "}
@@ -971,7 +976,7 @@ export default function LiftSessionView({
                         <div
                           key={rowId(ex, idx, i)}
                           data-swipe-card="true"
-                          className="row-divider [--row-start:72px] @max-[14.5em]/exlist:[--row-start:12px]"
+                          className="row-divider [--row-start:72px] @max-[14.5em]/exlist:[--row-start:0.75rem]"
                         >
                           <SortableExerciseRow
                             id={rowId(ex, idx, i)}
@@ -1119,7 +1124,7 @@ export default function LiftSessionView({
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
+                <div className="rounded-2xl bg-card p-4 space-y-2 surface-flat">
                   {/* Said as a person would: it is done and kept. */}
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId

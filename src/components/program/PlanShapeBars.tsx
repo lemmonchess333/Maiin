@@ -23,7 +23,7 @@ import type {
   PlanShape,
   PlanShapeOutline,
 } from "@/features/program/planShapeLayout";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
   PHASE_NAMES,
@@ -85,8 +85,7 @@ export default function PlanShapeBars({
       ? weeks
           .map((w, i) => {
             const x = ((i + 0.5) / weeks.length) * 100;
-            const totalH =
-              barHeight(w.runMinutes) + barHeight(w.liftMinutes);
+            const totalH = barHeight(w.runMinutes) + barHeight(w.liftMinutes);
             const y = Math.max(MARK_ROOM, height - totalH - 3);
             return `${x.toFixed(2)},${y.toFixed(2)}`;
           })
@@ -105,7 +104,7 @@ export default function PlanShapeBars({
             <polyline
               points={contourPoints}
               fill="none"
-              stroke={hasRuns ? THEME.running : THEME.lifting}
+              stroke={dataColour(hasRuns ? "running" : "lifting")}
               strokeOpacity={0.3}
               strokeWidth={1.25}
               strokeDasharray="3 3"
@@ -196,7 +195,9 @@ export default function PlanShapeBars({
       >
         {outline.kind === "race"
           ? phaseSpans(slots).map(({ phase, start, length }) => {
-              const isActivePhase = Boolean(activePhase && phase === activePhase);
+              const isActivePhase = Boolean(
+                activePhase && phase === activePhase
+              );
               const ribbonClass = activePhase
                 ? cn(
                     "border-t-2 pt-1",
