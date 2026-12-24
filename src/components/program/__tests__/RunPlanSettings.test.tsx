@@ -1901,10 +1901,69 @@ describe("RunPlanSettings — adding and stopping running", () => {
     ).toHaveLength(2);
   });
 
-  it("another level opens on No race, and adds running with no run days", async () => {
+  it("another level opens on the ongoing plan, as at setup, and adds its runs round the lifts", async () => {
     renderPage(lifter);
     fireEvent.click(screen.getByRole("button", { name: /^Regular runner/ }));
+    expect(screen.getByRole("radio", { name: "Ongoing plan" })).toBeChecked();
+    fireEvent.click(
+      await screen.findByRole("button", { name: SPORT_CHANGE.addRunning })
+    );
+    await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    const payload = sentPayload();
+    expect(payload.profileUpdates).toMatchObject({ runFrequency: "regular" });
+    expect(payload.programState.runPlan).toMatchObject({
+      mode: "rolling",
+      rollingGoal: "keep_fit",
+    });
+    // Monday, Wednesday and Friday lift; Tuesday, Thursday and Sunday run.
+    expect(payload.weekSchedule.map((d) => d.type)).toEqual([
+      "run",
+      "lift",
+      "run",
+      "lift",
+      "run",
+      "lift",
+      "rest",
+    ]);
+  });
+
+  it("follows the level until the person picks a card, and then keeps the card", () => {
+    renderPage(lifter);
+    const level = (name: string) =>
+      fireEvent.click(
+        screen.getByRole("button", { name: new RegExp(`^${name}`) })
+      );
+    const chosen = () =>
+      screen
+        .getAllByRole("radio", { checked: true })
+        .map((r) => r.getAttribute("aria-label") ?? r.textContent)
+        .join();
+    level(SETUP_OPTIONS.runners[0]);
+    expect(chosen()).toMatch(/30 minutes/);
+    level(SETUP_OPTIONS.runners[2]);
+    expect(chosen()).toMatch(/Ongoing plan/);
+    fireEvent.click(screen.getByRole("radio", { name: /^Just log runs/ }));
+    level(SETUP_OPTIONS.runners[1]);
+    expect(chosen()).toMatch(/Just log runs/);
+  });
+
+  it("keeps what a link asked for when the level is answered", () => {
+    const { unmount } = renderPage(lifter, "/settings/run-plan?goal=weekly");
+    fireEvent.click(screen.getByRole("button", { name: /^Regular runner/ }));
     expect(screen.getByRole("radio", { name: /^Just log runs/ })).toBeChecked();
+    unmount();
+    localStorage.clear();
+    renderPage(lifter, "/settings/run-plan?goal=5k");
+    fireEvent.click(screen.getByRole("button", { name: /^Regular runner/ }));
+    expect(
+      screen.getByRole("radio", { name: /^Training for a race/ })
+    ).toBeChecked();
+  });
+
+  it("Just log runs adds running with no run days", async () => {
+    renderPage(lifter);
+    fireEvent.click(screen.getByRole("button", { name: /^Regular runner/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Just log runs/ }));
     // The starter goal is there to choose: adding running is who it is for.
     expect(
       screen.getByRole("radio", { name: "30 minutes without stopping" })
