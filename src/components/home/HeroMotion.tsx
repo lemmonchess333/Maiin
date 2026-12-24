@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useOnScreen } from "@/hooks/useOnScreen";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { sheetPosition, type HeroMotionSheet } from "@/lib/heroMotion";
+import { useSheetLoad } from "@/hooks/useSheetLoad";
+import {
+  sheetPosition,
+  sheetSize,
+  type HeroMotionSheet,
+} from "@/lib/heroMotion";
 import { cn } from "@/lib/utils";
 
 const sheetUrl = (src: string) =>
@@ -27,56 +33,12 @@ export default function HeroMotion({
 }) {
   const reducedMotion = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(false);
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const loaded = loadedSrc === sheet.src;
+  const active = useOnScreen(ref, !reducedMotion);
+  const url = sheetUrl(sheet.src);
+  // Until it has loaded, or if it never does, the first frame stays: the
+  // sheet is a nicety, not the picture.
+  const loaded = useSheetLoad(url, !reducedMotion) === "ready";
   const total = sheet.frames * cycles;
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    let cancelled = false;
-    const image = new Image();
-    const loads = new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("sheet did not load"));
-    });
-    loads.catch(() => {});
-    image.src = sheetUrl(sheet.src);
-    // `decode()` where the browser has it, so the first frame never paints
-    // half-decoded; the load event where it does not (jsdom, an older
-    // WebView).
-    (typeof image.decode === "function" ? image.decode() : loads)
-      .then(() => !cancelled && setLoadedSrc(sheet.src))
-      .catch(() => {
-        /* The first frame stays: the sheet is a nicety, not the picture. */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [sheet.src, reducedMotion]);
-
-  useEffect(() => {
-    if (reducedMotion) return;
-    const element = ref.current;
-    if (!element) return;
-    let onScreen = true;
-    const sync = () =>
-      setActive(onScreen && document.visibilityState === "visible");
-    const observer =
-      typeof IntersectionObserver === "undefined"
-        ? null
-        : new IntersectionObserver((entries) => {
-            onScreen = entries[0]?.isIntersecting ?? true;
-            sync();
-          });
-    observer?.observe(element);
-    document.addEventListener("visibilitychange", sync);
-    sync();
-    return () => {
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [reducedMotion]);
 
   // Frames shown so far, kept across pauses for the same sheet so a scroll
   // away and back carries on, and reset whenever the sheet swaps to another
@@ -116,7 +78,6 @@ export default function HeroMotion({
     return () => window.cancelAnimationFrame(frame);
   }, [active, loaded, reducedMotion, sheet, total]);
 
-  const rows = Math.ceil(sheet.frames / Math.max(1, sheet.cols));
   return (
     <div
       ref={ref}
@@ -125,8 +86,8 @@ export default function HeroMotion({
       className={cn("relative h-full max-w-full", className)}
       style={{
         aspectRatio: `${sheet.frameWidth} / ${sheet.frameHeight}`,
-        backgroundImage: `url("${sheetUrl(sheet.src)}")`,
-        backgroundSize: `${sheet.cols * 100}% ${rows * 100}%`,
+        backgroundImage: `url("${url}")`,
+        backgroundSize: sheetSize(sheet),
         backgroundPosition: sheetPosition(sheet, 0),
         backgroundRepeat: "no-repeat",
       }}

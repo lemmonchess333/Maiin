@@ -1124,3 +1124,21 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The words.** 11 to 14 lines a run, one every two or three minutes, each one thing to do or notice. They hold at any pace, in any weather and indoors, and never say how far, how fast or how the person feels: the app's own cues have the figures. `coachedRun.test.ts` holds them to it.
 - **They give way.** A line waits 8 seconds after any other cue and holds when a split is under 10 seconds off. One that tells the time is dropped when it is over 25 seconds late, any other after a minute, and two are never said together to catch up. The clock is the run's, so a pause stops the script too.
 - **Not on a session with steps.** A planned interval or tempo run has its own words. Picking a guided run there drops the steps, as picking another type does, and Off brings them back.
+
+### 14aj. The muscle map is our own man (owner, 23 December 2026)
+
+- **Why.** The owner on the live map: "It looks like SVG's drawed it again. It looks so bad compared to the last one." And on what to do: "Can we improve it? I don't just want to reset back to how it was before." The figure was a flat outline with blocks on it, and nothing like the man in the exercise drawings.
+- **One body in the app.** The maps draw the exercise drawings' man, front and back: his outline, a shape for each of the fourteen muscles the plan counts, and the drawing's own ink over both, so a coloured muscle keeps its shading. The lats and the side delts have shapes of their own now; before, they shared the upper back's and the front and rear delts'.
+- **Darker is more, in both themes.** Dark purple did the main work and light purple helped, as the drawings colour it. The live map had them the other way round in dark mode. On Progress the light purple is below the range, the main purple on target, and a deeper one above it.
+- **Bigger.** 320 px tall, from 224, in pixels so double-size text does not push him out of the card; the pair Progress opens on is 300 px, from 264.
+- **Plain words.** "4 this week, aim for 12" where it said "4 of 12–20 · 8 to go", and up to five helping muscles by name before it counts the rest.
+
+### 14ak. A lift's form guide moves (owner, 23 December 2026)
+
+- **Why.** The owner asked for the forms as videos. The guide stepped through six drawings, one every 1.2 seconds, so a squat was six poses and never a squat, while Home had played the same lift moving since November.
+- **What it is.** A lift with a flipbook does one controlled rep on a loop, about 3.4 seconds, on the same dark stage at the same size as its drawings. Pause, Slower, Previous and Next stay. The step's name, the scrubber and the lit row in the list follow the rep.
+- **It rests on the drawings.** They are sharper than the flipbook, and the words are about them. A step plays the frames that lead to it and ends on the drawing.
+- **A finger moves the lift itself,** every frame of it, on the figure or on the scrubber.
+- **No cue is shown for half a second.** In the picker, where the step's cue sits under the figure, a moving rep says "Pause or drag to read each step." and a paused one shows the cue.
+- **Only frames somebody has looked at.** The old rule in the code was "never interpolate anatomy". It stands: nothing is drawn between frames in the app, and a flipbook from another angle than its drawings is not used. The deadlift keeps its drawings for that reason.
+- **Reduce Motion** shows the drawings and moves nothing, as before.

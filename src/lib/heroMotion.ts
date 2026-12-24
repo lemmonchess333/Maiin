@@ -36,3 +36,9 @@ export function sheetPosition(sheet: HeroMotionSheet, index: number): string {
   const y = rows === 1 ? 0 : (row / (rows - 1)) * 100;
   return `${x}% ${y}%`;
 }
+
+/** The sheet's size over a box one frame wide, as a background size. */
+export function sheetSize(sheet: HeroMotionSheet): string {
+  const cols = Math.max(1, sheet.cols);
+  return `${cols * 100}% ${Math.ceil(sheet.frames / cols) * 100}%`;
+}
