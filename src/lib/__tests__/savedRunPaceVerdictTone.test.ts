@@ -1,16 +1,21 @@
 /**
  * A saved run's pace verdict tone, as the reader hands it to the easier-week
- * nudge: the summary's five tones, "heat" among them for a run started on a
- * hot day and read by feel (Pgm8 (E8)), and nothing for anything else.
+ * nudge: every tone the summary saves, "heat" for a run started on a hot day
+ * (Pgm8 (E8)) and "hills" for one its route slowed (F3), and nothing for
+ * anything else.
  */
 import { describe, expect, it } from "vitest";
+import { PACE_VERDICT_TONES } from "../paceVerdict";
 import { parseSavedRun } from "../savedRuns";
 
 const completedAt = new Date();
 
 describe("parseSavedRun — pace verdict tone", () => {
-  it("reads each tone the summary saves, the hot day's among them", () => {
-    for (const tone of ["on", "fast", "easy-too-fast", "slow", "heat"]) {
+  it("reads each tone the summary saves, the hot day's and the hills' among them", () => {
+    expect(PACE_VERDICT_TONES).toEqual(
+      expect.arrayContaining(["heat", "hills"])
+    );
+    for (const tone of PACE_VERDICT_TONES) {
       expect(
         parseSavedRun("r1", { completedAt, paceVerdictTone: tone })
           ?.paceVerdictTone

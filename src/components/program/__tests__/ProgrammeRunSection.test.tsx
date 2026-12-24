@@ -1147,6 +1147,54 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  it("F3: the first hard session back from three weeks off shows no pace, and says why", () => {
+    const profile = makeProfile({
+      runFitness: {
+        benchmark: { distanceM: 5000, timeS: 25 * 60 },
+        vdot: 38.3,
+        source: "manual",
+        updatedAt: "2026-09-01T00:00:00.000Z",
+        pendingConfirmation: false,
+      },
+    } as Partial<UserProfile>);
+    const tempo = makeRunDay({
+      id: "runday_tempo",
+      templateId: "tempo_20",
+      type: "tempo",
+      status: "planned",
+      date: TODAY_KEY,
+      dayIndex: TODAY_DOW,
+    });
+    const card = (step: "detrained" | null) => {
+      const state = makeProgramState([tempo]);
+      if (step)
+        state.runPlan!.comingBack = {
+          lastRun: "2020-01-01",
+          back: "2020-02-01",
+          step,
+        };
+      return (
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={profile}
+          programState={state}
+        />
+      );
+    };
+    const steady = renderWith(card(null));
+    expect(document.body.textContent).toMatch(/\d:\d\d.*\/km/);
+    steady.unmount();
+    renderWith(card("detrained"));
+    const metaLine = Array.from(document.querySelectorAll("p"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => /^Due today · /.test(text));
+    expect(metaLine).toBeDefined();
+    expect(metaLine).not.toMatch(/\/km/);
+    expect(document.body.textContent).toContain(
+      "Your first harder run since your break."
+    );
+  });
+
   // Run24 (4): no pace on a time trial; the run is how it is found.
   it.each(["time_trial_3k", "time_trial_5k"])(
     "Run24 (4): today's %s card shows no pace",

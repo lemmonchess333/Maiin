@@ -853,8 +853,14 @@ export function raceTargetVerdict(input: {
   /** Optional 4-week rolling weekly km from recorded running; surfaces a
    *  marathon durability note when short-distance VDOT outpaces aerobic base. */
   avgWeeklyKm?: number | null;
+  /** F3: the fitness is from before a break (`pacedFromBeforeBreak`), so it
+   *  is not called recent. */
+  afterBreak?: boolean;
 }): RaceTargetVerdict | null {
   const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
+  const running = input.afterBreak
+    ? "your running before your break"
+    : "your recent running";
   if (!targetTimeS || targetTimeS <= 0) return null;
   const meters = DISTANCE_METERS[distance];
   const targetVdot = vdotFromRace(meters, targetTimeS);
@@ -866,10 +872,10 @@ export function raceTargetVerdict(input: {
   const gap = targetVdot - currentVdot;
   const band = raceTargetBand(gap);
   const phrase: Record<RaceTargetBand, string> = {
-    on_track: "your recent running already implies this shape",
-    within_reach: "within reach of your recent running",
-    stretch: "a stretch beyond your recent running",
-    long_shot: "well beyond what your recent running implies",
+    on_track: `${running} already implies this shape`,
+    within_reach: `within reach of ${running}`,
+    stretch: `a stretch beyond ${running}`,
+    long_shot: `well beyond what ${running} implies`,
   };
   // A2 feasibility gate: on long_shot the prefill declines to prescribe
   // the goal pace (resolveRaceEnrichment gates on the SAME band scale), and

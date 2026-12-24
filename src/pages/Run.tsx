@@ -1,4 +1,6 @@
 import { LockOpen } from "lucide-react";
+import { hillsOver } from "@/lib/workHills";
+import { firstHardBack } from "@/features/program/returnWeek";
 import { localDateString } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
@@ -53,7 +55,11 @@ import RunSetupModal, {
   type ProgramContextStrip,
 } from "../components/run/RunSetupModal";
 import { deriveStrip } from "../lib/runContextStrip";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import {
+  FIRST_HARD_BACK_WHY,
+  isTimedLongRun,
+  returnRunWhy,
+} from "@/lib/returnRunWhy";
 import RunLaunchCard from "../components/run/RunLaunchCard";
 import RunTilePicker from "../components/run/RunTilePicker";
 import { useLastRunType } from "../hooks/useLastRunType";
@@ -913,6 +919,8 @@ export default function Run() {
     // A run adjusted for heat shows its eased band (heatAdjustment.ts).
     const type = runConfig?.activityType;
     if (type !== "intervals" && type !== "tempo") return undefined;
+    // F3: the first hard session back goes by feel.
+    if (runConfig?.byFeel) return undefined;
     // Run24 (4): no pace on a time trial, an interval-type session. Its
     // step refuses the band itself (`noPace`); this holds for a trial
     // started before its steps said so, resumed.
@@ -928,6 +936,7 @@ export default function Run() {
     return table ? resolveSessionPaces(type, table).band : undefined;
   }, [
     runConfig?.activityType,
+    runConfig?.byFeel,
     runConfig?.heatAdjustment,
     runConfig?.planMetadata,
     profile?.runFitness,
@@ -1025,9 +1034,27 @@ export default function Run() {
         strip: null as ProgramContextStrip | null,
       };
     }
+    // F3: the first hard session back from three weeks off has no pace to
+    // hit, unless it is a tempo at the runner's own goal pace.
+    const prefill = result.prefill as Partial<RunConfig>;
+    const pinnedDay = result.metadata.matchedPlanExact
+      ? programState?.runDays?.find(
+          (d) => d.id === result.metadata.scheduledRunId
+        )
+      : undefined;
+    const byFeel =
+      pinnedWorkPace(prefill.segments) === null &&
+      firstHardBack(
+        {
+          runPlan: programState?.runPlan,
+          runDays: programState?.runDays,
+          runWeekHistory: programState?.runWeekHistory,
+        },
+        pinnedDay
+      );
     return {
       metadata: result.metadata,
-      prefill: result.prefill as Partial<RunConfig>,
+      prefill: byFeel ? { ...withoutPaceTargets(prefill), byFeel } : prefill,
       strip: deriveStrip(result.metadata, programState?.runPlan, unit),
     };
   }, [
@@ -1036,6 +1063,7 @@ export default function Run() {
     profileRunMode,
     programState?.runPlan,
     programState?.runDays,
+    programState?.runWeekHistory,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1230,6 +1258,7 @@ export default function Run() {
         : null,
     [launchWorkout, heat.weather, measuredMaxHr, hrLive]
   );
+  const plannedByFeel = planDecision.prefill.byFeel === true;
   const heatPrefill = useMemo(() => {
     if (!heatOffer || !launchWorkout) return null;
     const result = computePlanMetadata({
@@ -1251,9 +1280,11 @@ export default function Run() {
     // The same session as the plan's, or nothing to adjust.
     if (result.metadata.actualTemplateId !== launchWorkout.id) return null;
     const prefill = result.prefill as Partial<RunConfig>;
+    if (plannedByFeel) return { ...withoutPaceTargets(prefill), byFeel: true };
     return heatOffer.effortOnly ? withoutPaceTargets(prefill) : prefill;
   }, [
     heatOffer,
+    plannedByFeel,
     launchWorkout,
     unit,
     profileRunMode,
@@ -2711,6 +2742,11 @@ export default function Run() {
         resumedRef.current || requiresManualDistance(runConfig)
           ? null
           : player.workPortion(clockAtFinish, gps.distance),
+      // F3: the hills in that work, which the summary judges a tempo by.
+      workHills:
+        resumedRef.current || requiresManualDistance(runConfig)
+          ? null
+          : hillsOver(points, player.workRanges(gps.distance)),
       ...(lapSplits.length > 0 ? { lapSplits } : {}),
     };
     const previousRevision = watchRevisionRef.current;
@@ -2778,6 +2814,7 @@ export default function Run() {
         // unverifiable resume (`resumedRef`) or when only the final whole-run distance
         // is known. Manual step completion is not a measured work distance.
         workPortion: finish.workPortion,
+        workHills: finish.workHills,
         lapSplits: finish.lapSplits,
       },
     });
@@ -3191,7 +3228,9 @@ export default function Run() {
                     racePace: launchRacePace?.kind,
                     inRecovery: launchInRecovery,
                     rolling: launchRolling,
-                    returning: launchReturning,
+                    returning: plannedByFeel
+                      ? FIRST_HARD_BACK_WHY
+                      : launchReturning,
                   }).purpose
                 }
                 prefill={planDecision.prefill}

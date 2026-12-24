@@ -30,6 +30,7 @@ import {
 import type { ScheduledRunDay } from "../programTypes";
 import {
   easedWeek,
+  firstHardBack,
   noLongerThanReplaced,
   returnEasyMinutes,
   returnLongCap,
@@ -527,5 +528,62 @@ describe("a plan nobody stopped running", () => {
   ] as const)("%s says nothing of a return", (_, who: ReturnRunner, weeks) => {
     for (const { state } of seasonMornings(who, weeks).values())
       expect(state.runPlan?.comingBack).toBeUndefined();
+  });
+});
+
+describe("the first hard session back (F3)", () => {
+  const day = (
+    date: string,
+    templateId: string,
+    over: Partial<ScheduledRunDay> = {}
+  ): ScheduledRunDay => ({
+    id: date,
+    date,
+    weekKey: mondayOf(date),
+    dayIndex: 0,
+    templateId,
+    type: typeOf(templateId),
+    ...over,
+  });
+  const plan = (
+    runDays: ScheduledRunDay[],
+    step: "detrained" | "eased" = "detrained",
+    history: ScheduledRunDay[] = []
+  ) => ({
+    runPlan: {
+      comingBack: { lastRun: "2027-02-01", back: "2027-03-01", step },
+    },
+    runDays,
+    runWeekHistory: [{ runDays: history }],
+  });
+  const easy = day("2027-03-02", "easy_30");
+  const tempo = day("2027-03-09", "tempo_20");
+  const later = day("2027-03-12", "5x1k");
+
+  it("is the first tempo or interval session since the return, and only that", () => {
+    const state = plan([easy, tempo, later]);
+    expect(
+      [easy, tempo, later].map((run) => firstHardBack(state, run))
+    ).toEqual([false, true, false]);
+  });
+
+  it("is read from the week before too", () => {
+    expect(firstHardBack(plan([later], "detrained", [tempo]), later)).toBe(
+      false
+    );
+  });
+
+  it("is the next one when the first was skipped", () => {
+    const skipped = { ...tempo, status: "skipped" as const };
+    expect(firstHardBack(plan([skipped, later]), later)).toBe(true);
+  });
+
+  it("is none after a shorter break, before the return, or on a time trial", () => {
+    expect(firstHardBack(plan([tempo], "eased"), tempo)).toBe(false);
+    expect(firstHardBack(null, tempo)).toBe(false);
+    const before = day("2027-01-26", "tempo_20");
+    expect(firstHardBack(plan([before]), before)).toBe(false);
+    const trial = day("2027-03-09", "time_trial_5k");
+    expect(firstHardBack(plan([trial]), trial)).toBe(false);
   });
 });

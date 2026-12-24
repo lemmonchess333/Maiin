@@ -283,6 +283,35 @@ export function layoffFromRuns(
   return absenceFromDays(runSessionDays(runs), todayKey).layoff;
 }
 
+/** A break in someone's running, as their run days show it. */
+export interface RunningBreak {
+  /** The last day run before it. */
+  lastDay: string;
+  /** The first day run after it, or null while it is still on. */
+  backDay: string | null;
+}
+
+/**
+ * The latest break of `daysOff` days or more, or null: the one still on at
+ * `asOfKey` first, then each the runs have ended, back `within` days at most
+ * where given.
+ */
+export function lastBreak(
+  days: readonly string[],
+  asOfKey: string,
+  daysOff: number,
+  within = Infinity
+): RunningBreak | null {
+  const dates = [...new Set(days.filter((day) => day <= asOfKey))].sort();
+  for (let i = dates.length - 1; i >= 0; i--) {
+    const backDay = dates[i + 1] ?? null;
+    if (backDay && wholeDaysTo(backDay, asOfKey) > within) return null;
+    if (wholeDaysTo(dates[i], backDay ?? asOfKey) >= daysOff)
+      return { lastDay: dates[i], backDay };
+  }
+  return null;
+}
+
 /**
  * The Monday of the week a runner came back in after a detraining-length
  * gap (Run15, deep dive D11): the week of their first
@@ -296,25 +325,8 @@ export function returnWeekKey(
   runs: readonly DatedRun[],
   asOfKey: string
 ): string | null {
-  const dates = [
-    ...new Set(
-      (runs ?? [])
-        .filter((r) => r?.date && isVolumeEligible(r) && r.date <= asOfKey)
-        .map((r) => r.date as string)
-    ),
-  ].sort();
-  if (dates.length === 0) return null;
-  const days = (from: string, to: string) =>
-    Math.round(
-      (parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) /
-        86_400_000
-    );
-  if (days(dates[dates.length - 1], asOfKey) >= LAYOFF_DETRAINED_DAYS)
-    return localWeekKey(parseLocalDate(asOfKey));
-  for (let i = dates.length - 1; i > 0; i--)
-    if (days(dates[i - 1], dates[i]) >= LAYOFF_DETRAINED_DAYS)
-      return localWeekKey(parseLocalDate(dates[i]));
-  return null;
+  const away = lastBreak(runSessionDays(runs), asOfKey, LAYOFF_DETRAINED_DAYS);
+  return away && localWeekKey(parseLocalDate(away.backDay ?? asOfKey));
 }
 
 /**

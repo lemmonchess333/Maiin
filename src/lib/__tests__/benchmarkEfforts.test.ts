@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   benchmarkEffortOf,
   benchmarkEfforts,
+  effortsSinceBreak,
   type EffortRun,
 } from "../benchmarkEfforts";
 import { parseSavedRun, withQueuedRuns } from "../savedRuns";
@@ -345,5 +346,53 @@ describe("the saved run, read back", () => {
         hotDay: true,
       });
     });
+  });
+});
+
+describe("effortsSinceBreak (F3)", () => {
+  const on = (day: string, over: Partial<EffortRun> = {}) =>
+    run({ id: day, completedAt: new Date(`${day}T08:00:00`), ...over });
+  const easy = (day: string) => on(day, { activityType: "easy" });
+  const kept = (runs: EffortRun[]) =>
+    effortsSinceBreak(runs, benchmarkEfforts(runs)).map((effort) =>
+      effort.completedAt?.getDate()
+    );
+  const old = on("2026-07-01");
+
+  it("leaves out the efforts from before three weeks off", () => {
+    // 22 days off, then back; a race five weeks on.
+    const runs = [old, easy("2026-07-23"), easy("2026-08-08")];
+    expect(kept([...runs, on("2026-08-25")])).toEqual([25]);
+    expect(kept(runs)).toEqual([]);
+  });
+
+  it("keeps them all after a shorter break", () => {
+    expect(
+      kept([old, easy("2026-07-20"), easy("2026-08-08"), on("2026-08-25")])
+    ).toEqual([1, 25]);
+  });
+
+  it("offers slower paces a race from before the break stood in the way of", () => {
+    // A VDOT of 38 from a 25:00 5K in July; back from the break, two at
+    // 27:30, past the first weeks back.
+    const slow = { duration: 1650, avgPace: 330 };
+    const runs = [
+      old,
+      // Back to running every four days, with no gap that reads as a break.
+      ...["07-23", "07-27", "07-31", "08-04", "08-08", "08-12", "08-16"].map(
+        (day) => easy(`2026-${day}`)
+      ),
+      on("2026-08-20", slow),
+      on("2026-08-24", slow),
+    ];
+    const fitness = {
+      benchmark: { distanceM: 5000, timeS: 1500 },
+      vdot: null,
+    };
+    const all = benchmarkEfforts(runs);
+    expect(resolvePaceInsight(fitness, all)).toBeNull();
+    expect(
+      resolvePaceInsight(fitness, effortsSinceBreak(runs, all))?.direction
+    ).toBe("slower");
   });
 });

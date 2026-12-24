@@ -294,6 +294,65 @@ describe("DayActionSheet — planned run", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  it("F3: the first hard session back from three weeks off shows no pace", () => {
+    const weekKey = todayWeekKey();
+    const renderTempo = (back: boolean) => {
+      const { profile, callbacks } = setup();
+      const state = makeProgramState([
+        makeRunDay({
+          id: "runday_tempo",
+          dayIndex: todayDow(),
+          date: todayKey(),
+          weekKey,
+          templateId: "tempo_20",
+          type: "tempo",
+          status: "planned",
+        }),
+      ]);
+      if (back)
+        state.runPlan = {
+          mode: "race_prep",
+          raceGoal: { distance: "10k", targetDate: "2099-04-18" },
+          totalWeeks: 12,
+          currentWeek: 5,
+          comingBack: {
+            lastRun: "2020-01-01",
+            back: "2020-02-01",
+            step: "detrained",
+          },
+        } as ProgramState["runPlan"];
+      return render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{
+            ...profile,
+            runFitness: {
+              benchmark: { distanceM: 5000, timeS: 25 * 60 },
+              vdot: 38.3,
+              source: "manual",
+              updatedAt: "2026-09-01T00:00:00.000Z",
+              pendingConfirmation: false,
+            },
+          }}
+          programState={state}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+    };
+    const steady = renderTempo(false);
+    expect(document.body.textContent).toMatch(/\d:\d\d.*\/km/);
+    steady.unmount();
+    renderTempo(true);
+    expect(document.body.textContent).toContain(
+      "Your first harder run since your break. Go by feel, with no pace to hit."
+    );
+    expect(document.body.textContent).not.toMatch(/\d:\d\d \/km/);
+  });
+
   it("E2: offers the last session first, its own back, and the ladder's sessions before the rest", () => {
     const weekKey = todayWeekKey();
     const renderStage = (templateId: string) => {

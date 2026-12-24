@@ -4,7 +4,11 @@ import { readString, scopedKey, writeString } from "@/lib/localStore";
 import { auth } from "@/lib/firebase";
 import { useSubscription } from "@/lib/subscription";
 import { useRunningStats } from "./useRunningStats";
-import { benchmarkEfforts, type EffortRun } from "@/lib/benchmarkEfforts";
+import {
+  benchmarkEfforts,
+  effortsSinceBreak,
+  type EffortRun,
+} from "@/lib/benchmarkEfforts";
 import {
   resolveFirstPaces,
   resolvePaceInsight,
@@ -128,8 +132,9 @@ export function usePaceInsightFromRuns(
     // A race, a time trial or a tempo's work (Pgm8 R1); never an easy run,
     // a long run or a run-walk, whose time includes its walks (Run20 (5)).
     // Read from every run loaded, so a break just before the window is seen
-    // (Eng3 call 5), then kept to the window.
-    const efforts = benchmarkEfforts(runs).filter(
+    // (Eng3 call 5), then kept to the window, and after three weeks off to
+    // the efforts since (F3).
+    const efforts = effortsSinceBreak(runs, benchmarkEfforts(runs)).filter(
       (effort) =>
         effort.completedAt instanceof Date &&
         Number.isFinite(effort.completedAt.getTime()) &&

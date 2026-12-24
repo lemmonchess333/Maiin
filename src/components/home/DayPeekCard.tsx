@@ -1,4 +1,5 @@
 import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
+import { firstHardBack } from "@/features/program/returnWeek";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
@@ -532,7 +533,9 @@ export default function DayPeekCard({
               resolved.run.runDay,
               programState?.runDays,
               programState?.runPlan?.comingBack,
-              unit
+              unit,
+              runRacePace?.kind !== "tempo" &&
+                firstHardBack(programState, resolved.run.runDay)
             ),
         }).purpose
       : null;

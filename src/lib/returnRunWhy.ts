@@ -25,7 +25,12 @@ const templateOf = (run: ScheduledRunDay) =>
 export const TIMED_LONG_RUN_WHY =
   "This long run is by time until a saved run gives us your pace.";
 
-/** Whether a day holds that run, as the plan gave it. */
+/** F3: said on the first hard session back (`firstHardBack`), wherever that
+ *  day's session is shown. */
+export const FIRST_HARD_BACK_WHY =
+  "Your first harder run since your break. Go by feel, with no pace to hit.";
+
+/** Whether a day holds that run by time, as the plan gave it. */
 export const isTimedLongRun = (
   runDay: ScheduledRunDay | null | undefined
 ): boolean =>
@@ -37,9 +42,12 @@ export function returnRunWhy(
   runDay: ScheduledRunDay,
   runDays: readonly ScheduledRunDay[] | null | undefined,
   comingBack: ComingBack | null | undefined,
-  unit: DistanceUnit
+  unit: DistanceUnit,
+  /** F3: the first hard session back (`firstHardBack`), run by feel. */
+  firstHard = false
 ): string | null {
   if (isTimedLongRun(runDay)) return TIMED_LONG_RUN_WHY;
+  if (firstHard) return FIRST_HARD_BACK_WHY;
   if (!comingBack || !runDay.weekKey || !runDay.date) return null;
   const kind = returnWeekKind(comingBack, runDay.weekKey);
   const week = (runDays ?? []).filter(

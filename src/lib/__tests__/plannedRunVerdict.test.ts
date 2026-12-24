@@ -397,3 +397,82 @@ describe("plannedRunVerdict on a hot day (heatAdjustment.ts)", () => {
     );
   });
 });
+
+describe("plannedRunVerdict over hills (F3)", () => {
+  const easy = resolveSessionPaces("easy", TABLE).band!;
+  const tempo = resolveSessionPaces("tempo", TABLE);
+  const tempoTarget = tempo.targetPace ?? tempo.workPace!;
+  const over = (
+    templateId: string,
+    avgPaceSeconds: number,
+    extra: Partial<Parameters<typeof plannedRunVerdict>[0]>
+  ) =>
+    plannedRunVerdict({
+      planMetadata: planned(templateId),
+      avgPaceSeconds,
+      distance: 6000,
+      runFitness: FITNESS,
+      unit: "km",
+      ...extra,
+    });
+
+  it("says a slow tempo that climbs 32 m a km is expected to be slower", () => {
+    expect(over("tempo_20", tempoTarget + 30, { workClimbPerKm: 32 })).toEqual({
+      tone: "hills",
+      line: "Hilly route. Slower is expected at the same effort.",
+      speaks: true,
+    });
+  });
+
+  it("judges one that climbs 10 m a km, or whose climb is not known, as before", () => {
+    const flat = verdict(planned("tempo_20"), tempoTarget + 30);
+    expect(flat?.tone).toBe("slow");
+    for (const workClimbPerKm of [10, 29, null])
+      expect(over("tempo_20", tempoTarget + 30, { workClimbPerKm })).toEqual(
+        flat
+      );
+  });
+
+  it("asks 40 m a km of a runner with a VDOT of 50 or more", () => {
+    const quick = { benchmark: { distanceM: 5000, timeS: 1140 }, vdot: null };
+    const table = paceTableFromFitness(quick)!;
+    expect(table.vdot).toBeGreaterThanOrEqual(50);
+    const slow = resolveSessionPaces("tempo", table).targetPace! + 30;
+    const at = (workClimbPerKm: number) =>
+      over("tempo_20", slow, { runFitness: quick, workClimbPerKm })?.tone;
+    expect([at(35), at(40)]).toEqual(["slow", "hills"]);
+  });
+
+  it("never makes a run too fast, or one on target anything else", () => {
+    expect(over("tempo_20", tempoTarget, { workClimbPerKm: 60 })?.tone).toBe(
+      "on"
+    );
+    expect(
+      over("tempo_20", tempoTarget - 30, { workClimbPerKm: 60 })?.tone
+    ).toBe("fast");
+  });
+
+  it("never calls a run too fast that came down more than it climbed", () => {
+    for (const [id, pace] of [
+      ["tempo_20", tempoTarget - 30],
+      ["easy_30", easy[0] - 30],
+    ] as const) {
+      const v = over(id, pace, { workDropPerKm: 25 });
+      expect(v?.tone, id).toBe("hills");
+      expect(v?.speaks, id).toBe(false);
+      expect(over(id, pace, { workDropPerKm: 5 })?.tone, id).not.toBe("hills");
+    }
+  });
+
+  it("says the heat's line where both slowed it", () => {
+    expect(
+      over("tempo_20", tempoTarget + 30, { workClimbPerKm: 40, hotDay: true })
+        ?.tone
+    ).toBe("heat");
+  });
+
+  it("does not judge the first hard session back, which had no pace", () => {
+    for (const pace of [tempoTarget - 40, tempoTarget + 40])
+      expect(over("tempo_20", pace, { byFeel: true })).toBeNull();
+  });
+});

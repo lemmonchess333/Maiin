@@ -1,4 +1,5 @@
 import CompletionExtras from "@/components/workout/CompletionExtras";
+import { hillsOver, type RunHills } from "@/lib/workHills";
 import SessionBadge from "@/components/workout/SessionBadge";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
@@ -469,6 +470,8 @@ interface RunData {
   /** The time and distance in the session's work segments
    *  (`useSessionPlayer`), null for a run with none. */
   workPortion?: WorkPortion | null;
+  /** F3: the hills in them (`hillsOver`). */
+  workHills?: RunHills | null;
   /** Per-interval or manual lap splits captured during the run. */
   lapSplits?: RunLapSplit[];
 }
@@ -1038,6 +1041,17 @@ export default function RunSummary() {
   // A redirect is an element, not a call made while rendering: React Router
   // warns on navigate() in render, and a re-render before the navigation
   // commits would fire it twice.
+  // F3: a tempo is judged by its work, so by the hills in it; any other run,
+  // and a tempo with no record of its work, by the whole route's.
+  const workPace = workPaceSeconds(state?.workPortion);
+  const judgedHills = useMemo(
+    () =>
+      state?.runConfig?.activityType === "tempo" && workPace
+        ? (state.workHills ?? null)
+        : hillsOver(state?.points),
+    [state, workPace]
+  );
+
   if (
     !state ||
     (state.savedRun && state.savedRun.uid !== user?.uid) ||
@@ -1407,7 +1421,10 @@ export default function RunSummary() {
         planMetadata: runConfig?.planMetadata,
         place: runConfig?.place,
         avgPaceSeconds,
-        workPaceSeconds: workPaceSeconds(state.workPortion),
+        workPaceSeconds: workPace,
+        workClimbPerKm: judgedHills?.climbPerKm ?? null,
+        workDropPerKm: judgedHills?.dropPerKm ?? null,
+        byFeel: runConfig?.byFeel === true,
         pinnedPaceSeconds: pinnedWorkPace(runConfig?.segments),
         distance,
         runFitness: profile?.runFitness,

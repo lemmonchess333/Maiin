@@ -1083,6 +1083,7 @@ describe("RunSummary — the pace verdict leaves a run-walk alone", () => {
       activityType?: string;
       segments?: Record<string, unknown>[];
       workPortion?: { seconds: number; meters: number };
+      workHills?: { climbPerKm: number; dropPerKm: number };
       hotDay?: boolean;
     } = {}
   ) {
@@ -1090,6 +1091,7 @@ describe("RunSummary — the pace verdict leaves a run-walk alone", () => {
     const state = {
       ...savedRun(),
       ...(run.workPortion ? { workPortion: run.workPortion } : {}),
+      ...(run.workHills ? { workHills: run.workHills } : {}),
       runConfig: {
         activityType,
         ...(run.segments ? { segments: run.segments } : {}),
@@ -1181,6 +1183,27 @@ describe("RunSummary — the pace verdict leaves a run-walk alone", () => {
     expect(
       await screen.findByText(
         "Slower in the heat today: 6:00 /km. That’s expected, and it still counts."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Easier than a tempo/)).toBeNull();
+  });
+
+  it("says a tempo whose work was over hills is expected to be slower (F3)", async () => {
+    auth.profile = {
+      displayName: "Runner",
+      runFitness: {
+        benchmark: { distanceM: 5000, timeS: 25 * 60 },
+        vdot: 38.3,
+      },
+    };
+    renderPlanned("tempo_20", {
+      activityType: "tempo",
+      workPortion: { seconds: 1440, meters: 4000 },
+      workHills: { climbPerKm: 32, dropPerKm: 0 },
+    });
+    expect(
+      await screen.findByText(
+        "Hilly route. Slower is expected at the same effort."
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Easier than a tempo/)).toBeNull();

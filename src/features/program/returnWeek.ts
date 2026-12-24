@@ -39,7 +39,11 @@ import {
   parseLocalDate,
   weekPosition,
 } from "@/lib/dateHelpers";
-import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import {
+  isRunWalkTemplateId,
+  isTimeTrialTemplateId,
+  RUN_TEMPLATES,
+} from "@/lib/workoutTemplates";
 import {
   EASY_TEMPLATE_ID,
   longRunCeiling,
@@ -194,6 +198,47 @@ export function returnWeekKind(
   const late = isLate(back);
   if (weekKey === second) return late ? "eased" : "one-hard";
   return late && weekKey === dayAfter(first, 14) ? "one-hard" : null;
+}
+
+/** The run weeks a plan keeps, as `firstHardBack` reads them. */
+interface KeptRunWeeks {
+  runPlan?: { comingBack?: ComingBack } | null;
+  runDays?: readonly ScheduledRunDay[];
+  runWeekHistory?: readonly { runDays: readonly ScheduledRunDay[] }[];
+}
+
+/**
+ * F3: whether `run` is the first tempo or interval session after three weeks
+ * off or more, which is run by feel: its paces come from fitness measured
+ * before the break. The first on or after the day back, one the runner
+ * skipped not counted; one whose day has gone is taken as run, since a
+ * saved run is not on the plan. A time trial already has no pace.
+ */
+export function firstHardBack(
+  state: KeptRunWeeks | null | undefined,
+  run: ScheduledRunDay | null | undefined
+): boolean {
+  const back = state?.runPlan?.comingBack;
+  if (back?.step !== "detrained" || !run?.date) return false;
+  const hard = (day: ScheduledRunDay) => {
+    const id = day.userOverride || day.templateId;
+    const type = templateOf(id)?.type;
+    return (
+      (type === "tempo" || type === "intervals") && !isTimeTrialTemplateId(id)
+    );
+  };
+  if (!hard(run) || run.date < back.back) return false;
+  return ![
+    ...(state?.runWeekHistory ?? []).flatMap((week) => week.runDays),
+    ...(state?.runDays ?? []),
+  ].some(
+    (day) =>
+      !!day.date &&
+      day.date >= back.back &&
+      day.date < run.date! &&
+      getScheduledRunStatus(day) !== "skipped" &&
+      hard(day)
+  );
 }
 
 /** The sessions a plan's hard days draw on (`LIBRARY_LADDERS`): each

@@ -252,7 +252,7 @@ describe("evaluateEaseWeekNudge — scope + suppression", () => {
 describe("A6 — pace-miss trigger", () => {
   const tempo = (
     date: string,
-    tone: "on" | "fast" | "slow" | "heat" | null
+    tone: "on" | "fast" | "slow" | "heat" | "hills" | null
   ): EaseWeekNudgeRun => ({
     date,
     relativeEffort: null,
@@ -316,6 +316,25 @@ describe("A6 — pace-miss trigger", () => {
         ])
       ).show
     ).toBe(false);
+  });
+
+  it("F3: a tempo over hills is no miss, and leaves the sessions before it as they were", () => {
+    const shown = (...runs: EaseWeekNudgeRun[]) =>
+      evaluateEaseWeekNudge(base(runs)).show;
+    expect(
+      shown(tempo("2026-07-10", "slow"), tempo("2026-07-03", "slow")),
+      "the control: two slow tempos ask"
+    ).toBe(true);
+    expect(
+      shown(tempo("2026-07-10", "hills"), tempo("2026-07-03", "hills"))
+    ).toBe(false);
+    expect(
+      shown(
+        tempo("2026-07-10", "hills"),
+        tempo("2026-07-07", "slow"),
+        tempo("2026-07-03", "slow")
+      )
+    ).toBe(true);
   });
 
   it("Pgm8 (E8): a tempo run on a hot day is no miss, and leaves the recent judged sessions as they were", () => {

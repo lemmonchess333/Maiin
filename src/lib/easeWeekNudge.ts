@@ -35,6 +35,7 @@
  * gradeAdjustedPace / raceGoalPlanner. Local-date math only, via the
  * dateHelpers (never UTC).
  */
+import type { PaceVerdictTone } from "./paceVerdict";
 import { addLocalDays, localWeekKey, parseLocalDate } from "./dateHelpers";
 import { isRunDateKey, type RunExecutionTarget } from "./runExecutionEvidence";
 
@@ -76,10 +77,6 @@ export const SHORT_TARGET_RATIO = 0.7;
 export const EXECUTION_POLICY_VERSION = "run-execution-v1";
 
 export type RelativeEffort = "easier" | "matched" | "harder" | null;
-/** "heat" is a hot day's run that ran slower than its pace, or one run by
- *  effort only (heatAdjustment.ts): not judged slow, so it counts neither
- *  as a miss nor as on target. */
-export type PaceVerdictTone = "on" | "fast" | "easy-too-fast" | "slow" | "heat";
 
 export interface EaseWeekNudgeRun {
   id?: string;
@@ -97,7 +94,9 @@ export interface EaseWeekNudgeRun {
   /** A6: the run's activity type ("tempo" gates the pace trigger). */
   activityType?: string;
   /** A6: the persisted pace verdict tone; null/absent when the session
-   *  had no judgeable target (freeform, custom, pre-A6 runs). */
+   *  had no judgeable target (freeform, custom, pre-A6 runs). "heat" and
+   *  "hills" are runs the day or the route slowed: not judged slow, so each
+   *  counts neither as a miss nor as on target. */
   paceVerdictTone?: PaceVerdictTone | null;
   /** The work was run at a pace the plan pinned, a goal-pace tempo's race
    *  goal (`SavedRun.workPacePinned`): its verdict says how the goal

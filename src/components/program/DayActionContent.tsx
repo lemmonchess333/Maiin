@@ -1,4 +1,5 @@
 import { liftDayNameIn } from "@/lib/liftDayLabel";
+import { firstHardBack } from "@/features/program/returnWeek";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
@@ -386,9 +387,15 @@ export default function DayActionContent({
   const easyAdvice = easyRunAdvice(
     prescriptivePaceTableFromFitness(profile?.runFitness)
   );
+  // F3: the first hard session back from three weeks off is run by feel. A
+  // tempo at the goal pace keeps the goal's.
+  const byFeel =
+    selectedRacePace?.kind !== "tempo" &&
+    firstHardBack(programState, run.runDay);
   const selectedRunPace: string | null = (() => {
     if (
       !selectedRunTemplate ||
+      byFeel ||
       isRunWalkTemplateId(selectedRunTemplate.id) ||
       isTimeTrialTemplateId(selectedRunTemplate.id)
     )
@@ -468,7 +475,8 @@ export default function DayActionContent({
         run.runDay,
         programState?.runDays,
         rp?.comingBack,
-        unit
+        unit,
+        byFeel
       ),
     }).purpose;
   })();

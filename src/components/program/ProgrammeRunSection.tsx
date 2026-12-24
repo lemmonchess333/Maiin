@@ -1,5 +1,5 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
-import { returnWeekKind } from "@/features/program/returnWeek";
+import { firstHardBack, returnWeekKind } from "@/features/program/returnWeek";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
@@ -1266,6 +1266,11 @@ export default function ProgrammeRunSection({
     profile,
     programState?.runPlan
   );
+  // F3: the first hard session back from three weeks off is run by feel. A
+  // tempo at the goal pace keeps the goal's.
+  const selectedByFeel =
+    selectedRacePace?.kind !== "tempo" &&
+    firstHardBack(programState, selectedRun.runDay);
   const selectedName = runSessionName(selectedTemplate, selectedRacePace, unit);
   const selectedPurpose =
     selectedTemplate && selectedRun.runDay
@@ -1291,7 +1296,8 @@ export default function ProgrammeRunSection({
             selectedRun.runDay,
             runDays,
             programState?.runPlan?.comingBack,
-            unit
+            unit,
+            selectedByFeel
           ),
         })
       : { purpose: null, weekLabel: null };
@@ -1315,6 +1321,7 @@ export default function ProgrammeRunSection({
   const selectedPaceLabel: string | null = (() => {
     if (
       !selectedTemplate ||
+      selectedByFeel ||
       isRunWalkTemplateId(selectedTemplate.id) ||
       isTimeTrialTemplateId(selectedTemplate.id)
     )

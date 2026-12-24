@@ -24,6 +24,16 @@ const back = (step: ComingBack["step"]): ComingBack => ({
   step,
 });
 
+describe("the first hard session back (F3)", () => {
+  it("says to go by feel, whatever week it falls in", () => {
+    const tempo = day("2027-04-06", "tempo_20", "tempo", "2027-04-05");
+    expect(returnRunWhy(tempo, [tempo], back("detrained"), "km", true)).toBe(
+      "Your first harder run since your break. Go by feel, with no pace to hit."
+    );
+    expect(returnRunWhy(tempo, [tempo], back("detrained"), "km")).toBeNull();
+  });
+});
+
 describe("what a run says in a return week", () => {
   const week = [
     day("2027-03-01", "easy_20", "easy"),

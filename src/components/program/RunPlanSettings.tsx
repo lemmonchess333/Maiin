@@ -22,6 +22,7 @@ import {
 } from "@/features/program/runningStartDraft";
 import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
+import { usePacedFromBeforeBreak } from "@/hooks/usePacedFromBeforeBreak";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { LONGEST_RECENT_RUN_DAYS } from "@/features/program/layoffDetection";
@@ -449,6 +450,34 @@ function parseRunDaysLink(params: URLSearchParams): number | null {
 /** A weekly running goal as `?goal=weekly` first offers it: runs, three a
  *  week, the control's own first count for runs. */
 const WEEKLY_RUNS_GOAL: NonRaceGoal = { kind: "runs", target: 3 };
+
+/** How a goal time compares with the runner's fitness, mounted once there is
+ *  a time to compare: it reads half a year of runs for a break (F3). */
+function RaceTargetLine({
+  profile,
+  distance,
+  targetTimeS,
+  avgWeeklyKm,
+}: {
+  /** The profile being saved against, which holds the unit too. */
+  profile: UserProfile;
+  distance: Parameters<typeof raceTargetVerdict>[0]["distance"];
+  targetTimeS: number;
+  avgWeeklyKm: number | null;
+}) {
+  const afterBreak = usePacedFromBeforeBreak(profile.runFitness);
+  const verdict = raceTargetVerdict({
+    distance,
+    targetTimeS,
+    runFitness: profile.runFitness ?? null,
+    unit: resolveDistanceUnit(profile.preferredDistanceUnit),
+    avgWeeklyKm,
+    afterBreak,
+  });
+  return verdict ? (
+    <p className="text-xs text-muted-foreground leading-snug">{verdict.line}</p>
+  ) : null;
+}
 
 export default function RunPlanSettings({
   recentLayoff = "none",
@@ -1600,35 +1629,23 @@ export default function RunPlanSettings({
                   Enter a time like {goalTimeExample(raceDistance)}.
                 </p>
               )}
-              {(() => {
-                const verdict = raceTargetVerdict({
-                  distance: raceDistance,
-                  targetTimeS: raceTimeParsed ?? undefined,
-                  runFitness: profile.runFitness ?? null,
-                  /* From the profile PROP rather than the auth hook: this
-                 component is handed the authoritative profile it saves
-                 against, and reading the unit from anywhere else could
-                 disagree with the one being edited. */
-                  unit: resolveDistanceUnit(profile.preferredDistanceUnit),
-                  avgWeeklyKm:
+              {raceTimeParsed && profile.runFitness ? (
+                <RaceTargetLine
+                  distance={raceDistance}
+                  targetTimeS={raceTimeParsed}
+                  profile={profile}
+                  avgWeeklyKm={
                     recentContext && recentContext.count > 0
                       ? recentContext.averageWeeklyKm
-                      : null,
-                });
-                if (!verdict) {
-                  return raceTimeParsed && !profile.runFitness ? (
-                    <p className="text-xs text-muted-foreground leading-snug">
-                      Add your running fitness below to see how this goal
-                      compares with your recent running.
-                    </p>
-                  ) : null;
-                }
-                return (
-                  <p className="text-xs text-muted-foreground leading-snug">
-                    {verdict.line}
-                  </p>
-                );
-              })()}
+                      : null
+                  }
+                />
+              ) : raceTimeParsed ? (
+                <p className="text-xs text-muted-foreground leading-snug">
+                  Add your running fitness below to see how this goal compares
+                  with your recent running.
+                </p>
+              ) : null}
             </div>
           )}
 
