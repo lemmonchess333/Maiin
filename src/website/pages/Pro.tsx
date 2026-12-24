@@ -1,49 +1,31 @@
+import "@/website/pages/Pro.css";
 import { useLocation } from "react-router-dom";
 import { CircleCheck } from "lucide-react";
-import { FREE_KEEPS, PRO_INCLUDES } from "@/components/paywall/proIncludesCopy";
-import { TRIAL_DAYS } from "@/lib/proPlans";
 import GetTheApp from "@/website/blocks/GetTheApp";
-import SiteLayout from "@/website/chrome/SiteLayout";
-import { normalisePath, sitePage } from "@/website/sitePages";
-import { useLandingContext } from "@/website/useLandingContext";
-import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
+import SiteLayout from "@/website/chrome/SiteLayout";
+import { FREE_DAYS } from "@/website/copy";
+import FreePro from "@/website/parts/FreePro";
 import PriceCard from "@/website/parts/PriceCard";
 import Questions from "@/website/parts/Questions";
-import { WEB_ACCOUNT, WEB_SELLING } from "@/website/switches";
-
-/** Questions a visitor asks before subscribing, answered from the app's
- *  own terms (`proPlans.ts`, `proIncludesCopy.ts`). */
-const QUESTIONS = [
-  {
-    q: "Do I need Pro to use Tropos?",
-    a: FREE_KEEPS,
-  },
-  {
-    q: "How does the free trial work?",
-    a: `New subscribers get ${TRIAL_DAYS} days free. Payment is taken from your Apple Account when the trial ends. Cancel at least 24 hours before it ends and you pay nothing.`,
-  },
-  {
-    q: "How do I cancel?",
-    a: "In your Apple Account’s subscriptions on your iPhone, at least 24 hours before the current period ends.",
-  },
-  // Off, the page says nothing about cards; on, the price card does.
-  ...(WEB_ACCOUNT
-    ? []
-    : [
-        {
-          q: "Can I buy Pro on this website?",
-          a: "Not yet. Pro is sold in the Tropos app, through the App Store.",
-        },
-      ]),
-];
+import SportPhoto from "@/website/parts/SportPhoto";
+import Differences from "@/website/pro/Differences";
+import FreeWeek from "@/website/pro/FreeWeek";
+import { LINES } from "@/website/pro/lines";
+import { QUESTIONS } from "@/website/pro/questions";
+import { normalisePath, sitePage } from "@/website/sitePages";
+import { WEB_SELLING } from "@/website/switches";
+import { useLandingContext } from "@/website/useLandingContext";
+import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
 /**
- * troposfit.com/pro: what Pro adds, in the Pro page's own list
- * (`PRO_INCLUDES`), what stays free (`FREE_KEEPS`), and the price as the
- * app states it (`PRO_PLANS`, the pound prices the paywall shows until the
- * App Store's arrive). Buying by card is one line on the price card, and
- * only with the owner's switch (`switches.ts`).
+ * troposfit.com/pro: the reason and the price on one screen, the six
+ * things Pro changes under one switch, the free days as a calendar, every
+ * line of both, and what a lifter who never photographs a meal gets.
+ *
+ * Prices are the app's own plans (`proPlans.ts`), the figures its own
+ * planner's (`data/`). Buying by card is one line on the price card and
+ * two answers, and only with the owner's switches (`switches.ts`).
  */
 export default function Pro() {
   const { pathname } = useLocation();
@@ -56,8 +38,8 @@ export default function Pro() {
   const { note } = useLandingContext();
   return (
     <SiteLayout>
-      <section className="site-container grid gap-10 pt-8 pb-14 lg:grid-cols-[1.25fr_1fr] lg:items-start lg:gap-16 lg:pt-14 lg:pb-24">
-        <div>
+      <section className="pro-opening site-container">
+        <div className="pro-opening-says">
           {note === "checkoutDone" && (
             <div
               role="status"
@@ -73,43 +55,75 @@ export default function Pro() {
             </div>
           )}
           <SiteHeadline>
-            Your plan is free. Pro fits it closer to you.
+            Your plan is free. <span className="xl:block">Pro fits it</span>{" "}
+            <span className="xl:block">closer to you.</span>
           </SiteHeadline>
-          <p className="site-lede mt-6 max-w-[32em] text-muted-foreground">
+          <p className="site-lede mt-4 text-muted-foreground md:mt-6">
             Training costs nothing in Tropos. Pro moves your calorie target with
             your weight, takes race plans past 10K and keeps every chart.
           </p>
         </div>
-        <PriceCard web={WEB_SELLING} className="w-full max-w-[520px]" />
+        <PriceCard web={WEB_SELLING} className="pro-opening-price" />
+        <SportPhoto
+          name="home-pull-pull-up"
+          alt="A woman at the top of a pull-up, from behind."
+          sizes="(min-width: 1200px) 600px, (min-width: 768px) 300px, 100vw"
+          focus="50% 22%"
+          priority
+          className="pro-opening-photo site-picture"
+        />
       </section>
 
-      <section className="site-white site-section" aria-labelledby="pro-adds">
-        <div className="site-container grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
-          <h2 id="pro-adds" className="site-h2">
-            What Pro adds
+      <Differences />
+      <FreeWeek />
+
+      <section className="site-section" aria-labelledby="line-by-line">
+        <div className="site-container">
+          <h2 id="line-by-line" className="site-h2 mb-4">
+            Line by line
           </h2>
-          <ul>
-            {PRO_INCLUDES.map((line) => (
-              <li
-                key={line}
-                className="flex gap-3 border-t border-border py-4 first:border-0 first:pt-0"
-              >
-                <CircleCheck
-                  className="size-5 shrink-0 mt-0.5"
-                  aria-hidden="true"
-                />
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
+          <FreePro
+            groups={LINES}
+            caption="What Tropos does on Free and on Pro"
+          />
+        </div>
+      </section>
+
+      <section className="site-lavender" aria-labelledby="only-lift">
+        <div className="pro-lifter">
+          <div>
+            <h2 id="only-lift" className="site-h2">
+              If you only lift
+            </h2>
+            <p className="site-lede mt-4 text-muted-foreground md:mt-6">
+              <b className="font-semibold text-foreground">
+                Your plan, your log and your next weights are free,
+              </b>{" "}
+              and paying changes nothing about them.
+            </p>
+            <p className="site-lede mt-4 text-muted-foreground">
+              <b className="font-semibold text-foreground">
+                What Pro gives a lifter is the long view:
+              </b>{" "}
+              every lift charted back to your first session, twelve weeks of
+              your score, and a calorie target that follows your weight while
+              you build or cut.
+            </p>
+          </div>
+          <SportPhoto
+            name="home-legs-front-squat"
+            alt="A man under a barbell in a front squat."
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            focus="50% 16%"
+          />
         </div>
       </section>
 
       <Questions title="Before you pay" items={QUESTIONS} />
 
       <GetTheApp
-        title="Try Pro in the app"
-        line={`Download Tropos, set up your plan, and start the ${TRIAL_DAYS}-day free trial in the app when you want it.`}
+        title="Start with the free plan"
+        line={`If you want Pro, the ${String(FREE_DAYS)} free days begin inside the app.`}
       />
     </SiteLayout>
   );

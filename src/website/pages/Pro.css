@@ -1,0 +1,741 @@
+/* Pro's own layout: the first screen, the six tiles under one switch, the
+   free week and the lifter's chapter. The table is `parts/FreePro.css`. */
+@layer components {
+  /* ─── The first screen ─────────────────────────────────────
+     The reason, the price and the way to it before anything scrolls, so
+     the headline stops short of the site’s 88px, which pushes the price off the screen. */
+  .pro-opening {
+    display: grid;
+    gap: 24px;
+    padding-block: 12px var(--site-gap);
+  }
+  .pro-opening-photo {
+    aspect-ratio: 5 / 4;
+  }
+  @media (min-width: 768px) {
+    .pro-opening {
+      grid-template-columns: 1fr 300px;
+      grid-template-areas: "says photo" "price price";
+      align-items: center;
+      gap: 40px;
+      padding-top: 32px;
+    }
+    .pro-opening-says {
+      grid-area: says;
+    }
+    .pro-opening-price {
+      grid-area: price;
+    }
+    .pro-opening-photo {
+      grid-area: photo;
+      height: 420px;
+      aspect-ratio: auto;
+    }
+    .pro-opening .site-h1 {
+      font-size: 56px;
+      line-height: 58px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .pro-opening {
+      grid-template-columns: minmax(0, 620px) minmax(0, 600px);
+      grid-template-areas: "says photo" "price photo";
+      grid-template-rows: 1fr auto;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 32px 28px;
+      padding-top: 24px;
+    }
+    .pro-opening-says {
+      align-self: center;
+    }
+    .pro-opening-price {
+      max-width: 520px;
+      align-self: end;
+    }
+    .pro-opening-photo {
+      height: clamp(620px, 100vh - 132px, 760px);
+    }
+  }
+  @media (min-width: 1200px) {
+    .pro-opening .site-h1 {
+      font-size: 64px;
+      line-height: 66px;
+    }
+    @media (min-height: 860px) {
+      .pro-opening .site-h1 {
+        font-size: 76px;
+        line-height: 76px;
+      }
+    }
+  }
+  /* The badge and the line beside it stay side by side on a phone. */
+  .pro-opening-price .site-small {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  /* ─── One switch ───────────────────────────────────────────
+     Stays while its six tiles pass, on the page's own grey. */
+  .pro-switch {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    padding-block: 8px;
+    background: hsl(var(--background));
+  }
+  .pro-switch .site-segmented {
+    max-width: 360px;
+  }
+  @media (min-width: 768px) {
+    .pro-switch .site-segmented {
+      width: 300px;
+    }
+  }
+
+  /* Two versions in one place; the radio says which shows. */
+  .pro-swap {
+    display: grid;
+  }
+  .pro-swap > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+    transition:
+      opacity var(--site-swap) var(--site-ease) 60ms,
+      transform var(--site-swap) var(--site-ease) 60ms,
+      visibility 0s;
+  }
+  .pro-swap > [data-on="free"],
+  .pro-differences:has([value="free"]:checked) .pro-swap > [data-on="pro"] {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(8px);
+    transition:
+      opacity 80ms linear,
+      transform 0s 80ms,
+      visibility 0s 80ms;
+  }
+  .pro-differences:has([value="free"]:checked) .pro-swap > [data-on="free"] {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--site-swap) var(--site-ease) 60ms,
+      transform var(--site-swap) var(--site-ease) 60ms,
+      visibility 0s;
+  }
+
+  .pro-tiles {
+    display: grid;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .pro-tile {
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    min-width: 0;
+  }
+  .pro-tile-says {
+    margin-top: 6px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .pro-tile-picture {
+    display: grid;
+    flex: 1;
+    align-items: end;
+    margin-top: 20px;
+  }
+  @media (min-width: 768px) {
+    .pro-tiles {
+      gap: 20px;
+    }
+    .pro-tile {
+      padding: 32px;
+    }
+    .pro-tile-says {
+      max-width: 30em;
+    }
+  }
+  @media (min-width: 1024px) {
+    .pro-tiles {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .pro-tile {
+      min-height: 468px;
+    }
+  }
+
+  .pro-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    font-weight: 600;
+  }
+  .pro-figure b {
+    font-size: 44px;
+    line-height: 48px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .pro-figure span {
+    font-size: 20px;
+  }
+  .pro-figure small,
+  .pro-figure em {
+    font-size: 16px;
+    font-style: normal;
+  }
+  .pro-figure small {
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  .pro-figure [data-older] {
+    color: hsl(var(--lifting-strong));
+  }
+  @media (min-width: 768px) {
+    .pro-figure b {
+      font-size: 56px;
+      line-height: 60px;
+    }
+  }
+  .pro-axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* The target: a step a week. Each step is as tall as the drawing and
+     slides up to its height; `--flat` is Free's, the same all along. */
+  .pro-steps {
+    --h: 150;
+    position: relative;
+    height: calc(var(--h) * 1px);
+    margin-top: 12px;
+    overflow: hidden;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .pro-steps > i,
+  .pro-steps > b {
+    position: absolute;
+    left: calc(var(--i) * 10%);
+    height: 100%;
+    transition: transform 500ms var(--site-ease) calc(var(--i) * 20ms);
+  }
+  .pro-steps > i {
+    top: 100%;
+    width: calc(10% + 1px);
+    border-top: 4px solid hsl(var(--nutrition));
+    background: color-mix(in srgb, hsl(var(--nutrition)) 11%, hsl(var(--card)));
+    transform: translateY(calc(var(--up) * -100%));
+  }
+  .pro-steps > b {
+    bottom: 0;
+    width: 4px;
+    margin-left: -1.5px;
+    background: hsl(var(--nutrition));
+    transform: translateY(calc(var(--up) * -100% + 4px))
+      scaleY(calc(var(--rise) + 4 / var(--h)));
+    transform-origin: 0 100%;
+  }
+  .pro-differences:has([value="free"]:checked) .pro-steps > i {
+    transform: translateY(calc(var(--flat) * -100%));
+  }
+  .pro-differences:has([value="free"]:checked) .pro-steps > b {
+    transform: translateY(calc(var(--flat) * -100% + 4px))
+      scaleY(calc(4 / var(--h)));
+  }
+  /* Day one's target, dashed, for what the steps have moved from. */
+  .pro-steps-first {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 calc(var(--flat) * 100% - 4px) 20%;
+    padding-top: 4px;
+    border-top: 2px dashed hsl(var(--foreground) / 0.45);
+    transform: translateY(100%);
+    margin-bottom: 2px;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: right;
+  }
+
+  .pro-differences:has([value="free"]:checked) .pro-steps-first {
+    border-color: transparent;
+  }
+
+  /* The race plan: a column a week, a block a session. */
+  .pro-race-grid {
+    display: grid;
+    grid-template-columns: 14px repeat(12, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .pro-race-grid ul {
+    display: grid;
+    grid-template-rows: repeat(7, 26px) 22px;
+    gap: 4px;
+  }
+  .pro-race-days li,
+  .pro-race-week {
+    align-self: center;
+    font-size: 13px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .pro-race-week {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .pro-race [data-kind] {
+    --block: hsl(var(--track-fill));
+    border-radius: 6px;
+    background: var(--block);
+    box-shadow: inset 0 0 0 1.5px var(--block);
+    transition: background-color var(--site-swap) var(--site-ease)
+      calc(var(--i, 0) * 20ms);
+  }
+  .pro-race [data-kind="lift"] {
+    --block: hsl(var(--lifting-fill));
+  }
+  .pro-race [data-kind="easy"] {
+    --block: color-mix(in srgb, hsl(var(--running-fill)) 42%, hsl(var(--card)));
+  }
+  .pro-race :is([data-kind="hard"], [data-kind="long"]) {
+    --block: hsl(var(--running-fill));
+  }
+  .pro-race [data-kind="race"] {
+    --block: hsl(var(--foreground));
+  }
+  .pro-differences:has([value="free"]:checked)
+    .pro-race-grid
+    ul:nth-child(n + 3)
+    [data-kind]:not([data-kind="race"]) {
+    background: transparent;
+  }
+  .pro-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 12px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .pro-key li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pro-key i {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+  }
+
+  /* A year of a lift, to the edges of its card. */
+  .pro-chart {
+    position: relative;
+    height: 180px;
+    margin: 16px -20px 0;
+  }
+  .pro-chart svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .pro-chart-line {
+    fill: none;
+    stroke: hsl(var(--part));
+    stroke-width: 3.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .pro-chart-under {
+    fill: hsl(var(--part) / var(--wash, 0.12));
+  }
+  .pro-chart [data-part="recent"] {
+    --part: var(--foreground);
+    --wash: 0.06;
+  }
+  .pro-chart [data-part="older"] {
+    --part: var(--lifting-fill);
+    clip-path: inset(0);
+    transition: clip-path 500ms var(--site-ease);
+  }
+  .pro-differences:has([value="free"]:checked) .pro-chart [data-part="older"] {
+    clip-path: inset(0 calc(100% - var(--older)) 0 var(--older));
+  }
+  .pro-chart-locked {
+    position: absolute;
+    inset: 0 auto 0 20px;
+    display: grid;
+    place-items: center;
+    width: calc(var(--older) - 32px);
+    border: 1.5px dashed hsl(var(--control-edge));
+    border-radius: 14px;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    text-align: center;
+    text-wrap: balance;
+    opacity: 0;
+    transition: opacity var(--site-swap) var(--site-ease);
+  }
+  .pro-differences:has([value="free"]:checked) .pro-chart-locked {
+    opacity: 1;
+  }
+  @media (min-width: 768px) {
+    .pro-chart {
+      margin-inline: -32px;
+    }
+    .pro-chart-locked {
+      left: 32px;
+      width: calc(var(--older) - 44px);
+    }
+  }
+
+  /* A meal, typed or photographed, in one box. */
+  .pro-tile:has(.pro-meal) {
+    overflow: hidden;
+  }
+  .pro-meal {
+    align-self: stretch;
+    margin: 0 -20px -20px;
+  }
+  .pro-meal > * {
+    display: grid;
+  }
+  .pro-composer {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 14px;
+    padding: 0 20px 20px;
+  }
+  .pro-composer-field {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: hsl(var(--muted));
+    box-shadow: inset 0 0 0 1px hsl(var(--border));
+  }
+  .pro-composer-read li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 8px;
+    box-shadow: 0 1px 0 hsl(var(--border));
+  }
+  :is(.pro-composer-read li, .pro-plate-read p) > :last-child {
+    font-variant-numeric: tabular-nums;
+  }
+  .pro-composer-read li:last-child {
+    font-weight: 700;
+    box-shadow: none;
+  }
+  .pro-composer-ways {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .pro-composer-ways li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    border-radius: 14px;
+    background: hsl(var(--muted));
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .pro-plate {
+    position: relative;
+    min-height: 300px;
+  }
+  .pro-plate img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 78%;
+  }
+  .pro-plate-read {
+    position: absolute;
+    inset: auto 12px 12px;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: hsl(var(--card));
+  }
+  .pro-plate-read p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 12px;
+  }
+  .pro-plate-read p:first-child {
+    font-size: 19px;
+    font-weight: 700;
+  }
+  .pro-plate-read p:last-child {
+    margin-top: 2px;
+    font-size: 16px;
+    color: hsl(var(--muted-foreground));
+  }
+  @media (min-width: 768px) {
+    .pro-meal {
+      margin: 0 -32px -32px;
+    }
+    .pro-composer {
+      padding: 0 32px 32px;
+    }
+    .pro-plate-read {
+      inset: auto 16px 16px;
+    }
+  }
+
+  /* Seven bars from zero. */
+  .pro-carbs {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pro-carbs li {
+    text-align: center;
+  }
+  .pro-carbs-grams {
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 359px) {
+    .pro-carbs {
+      gap: 4px;
+    }
+    .pro-carbs-grams {
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
+  .pro-carbs-bar {
+    display: block;
+    height: 200px;
+    margin-top: 4px;
+  }
+  .pro-carbs-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 12px 12px 6px 6px;
+    background: hsl(var(--nutrition));
+    /* Cut from the top, so the corners keep their shape. */
+    clip-path: inset(
+      calc((1 - var(--pro)) * 100%) 0 0 0 round 12px 12px 6px 6px
+    );
+    transition: clip-path 500ms var(--site-ease) calc(var(--i) * 30ms);
+  }
+  .pro-differences:has([value="free"]:checked) .pro-carbs-bar i {
+    clip-path: inset(
+      calc((1 - var(--free)) * 100%) 0 0 0 round 12px 12px 6px 6px
+    );
+  }
+  .pro-carbs-day {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .pro-carbs-day i {
+    width: 20px;
+    height: 20px;
+    forced-color-adjust: none;
+  }
+  .pro-carbs-day [data-kind="lift"] {
+    background: hsl(var(--lifting-fill));
+    mask: url("../parts/icons/lift.svg") center / contain no-repeat;
+  }
+  .pro-carbs-day
+    :is([data-kind="easy"], [data-kind="hard"], [data-kind="long"]) {
+    background: hsl(var(--running-fill));
+    mask: url("../parts/icons/run.svg") center / contain no-repeat;
+  }
+  @media (min-width: 768px) {
+    .pro-carbs {
+      gap: 10px;
+    }
+  }
+
+  /* One morning's word and what it was read from. */
+  .pro-ready-word {
+    font-size: 36px;
+    line-height: 42px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .pro-ready dl {
+    margin-top: 16px;
+  }
+  .pro-ready dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 52px;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .pro-ready dd {
+    font-weight: 700;
+    text-align: right;
+  }
+  .pro-part {
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  @media (min-width: 768px) {
+    .pro-ready-word {
+      font-size: 48px;
+      line-height: 54px;
+    }
+  }
+
+  /* ─── The free week ────────────────────────────────────────
+     A calendar: a line a day on a phone, a column a day from 1024px. */
+  .pro-week {
+    display: grid;
+    gap: 6px;
+    margin-top: 28px;
+  }
+  .pro-week li {
+    display: grid;
+    grid-template-columns: 76px 1fr;
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 6px 16px;
+    border-radius: 14px;
+    background: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+  }
+  .pro-week li:is([data-marked], [data-pays]) {
+    align-items: start;
+    padding-block: 16px;
+    border-radius: 20px;
+    color: hsl(var(--foreground));
+  }
+  .pro-week li[data-marked] {
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  .pro-week li[data-pays] {
+    margin-top: 10px;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+  .pro-week-day {
+    font-weight: 600;
+  }
+  .pro-week-session {
+    font-weight: 400;
+  }
+  .pro-week li:not([data-marked], [data-pays]) .pro-week-day {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 76px 1fr;
+    gap: 12px;
+  }
+  .pro-week-session {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 15px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .pro-week-session i {
+    width: 16px;
+    height: 5px;
+    border-radius: 3px;
+    background: hsl(var(--control-edge));
+  }
+  .pro-week-session [data-kind="lift"] {
+    background: hsl(var(--lifting-fill));
+  }
+  .pro-week-session
+    :is([data-kind="easy"], [data-kind="hard"], [data-kind="long"]) {
+    background: hsl(var(--running-fill));
+  }
+  .pro-week-words b {
+    display: block;
+    font-size: 19px;
+    line-height: 24px;
+    font-weight: 700;
+  }
+  .pro-week-words span {
+    display: block;
+    margin-top: 4px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+  @media (min-width: 1024px) {
+    .pro-week {
+      grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.25fr);
+      gap: 8px;
+      margin-top: 48px;
+    }
+    .pro-week li,
+    .pro-week li:is([data-marked], [data-pays]) {
+      grid-template-columns: 1fr;
+      align-content: space-between;
+      align-items: start;
+      min-height: 248px;
+      margin: 0;
+      padding: 18px 16px;
+      border-radius: 20px;
+    }
+    .pro-week li[data-pays] {
+      margin-left: 16px;
+    }
+    .pro-week li:not([data-marked], [data-pays]) .pro-week-day {
+      display: block;
+    }
+  }
+
+  /* ─── If you only lift ─────────────────────────────────────
+     The photograph to the window's edge, the words on the column. */
+  .pro-lifter {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .pro-lifter > div {
+    padding: 40px var(--site-side) 56px;
+  }
+  .pro-lifter > .site-photo {
+    aspect-ratio: 5 / 4;
+  }
+  @media (min-width: 768px) {
+    .pro-lifter > .site-photo {
+      aspect-ratio: 16 / 10;
+    }
+  }
+  @media (min-width: 1024px) {
+    .pro-lifter {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .pro-lifter > div {
+      align-self: center;
+      padding: 64px 72px 64px
+        max(var(--site-side), calc((100vw - var(--site-column)) / 2));
+    }
+    .pro-lifter > .site-photo {
+      height: 760px;
+      aspect-ratio: auto;
+    }
+  }
+}
