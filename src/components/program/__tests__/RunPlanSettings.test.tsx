@@ -517,7 +517,7 @@ describe("RunPlanSettings", () => {
      is a race, on the same coral segmented control as Distance, where two
      cards named the stored modes ("Freeform", "Race prep") and the chosen
      one wore a hand-mixed coral wash. */
-  /* Calm 2-deep Settings rows for Running goal: keeps coral active edge
+  /* Calm 2-deep Settings rows for Running goal: keeps the app's one picked edge
      and accessible description without generic stock-photo clutter, while
      preserving the real bound race's editorial place thumbnail. */
   it("asks whether there is a race in a calm grouped radio list", () => {
@@ -526,9 +526,9 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "Just log runs" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    // A ring: the outline it had was taken off a tapped card by the
-    // global :focus rule, so the chosen row draws a coral inset ring.
-    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
+    // Picked looks as every picked option does (`optionTile`): a ring,
+    // since the global :focus rule takes an outline off a tapped card.
+    expect(noRace.className).toMatch(/(^| )ring-primary( |$)/);
     // The fact is the row's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     // No generic stock photos inside 2-deep Settings when unbound.

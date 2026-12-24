@@ -190,7 +190,7 @@ export default function RaceStrategySheet({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title="Race pacing & fueling"
+      title="Race pacing & fuelling"
       description={
         race
           ? race.name?.trim() || `Your ${DISTANCE_IN_SENTENCE[race.distance]}`
@@ -328,13 +328,13 @@ export default function RaceStrategySheet({
         {/* Fueling & hydration plan (for races clearing the fueling threshold) */}
         {plan.fueling ? (
           <section
-            aria-label="In-race fueling schedule"
+            aria-label="In-race fuelling schedule"
             className="rounded-xl bg-running/10 p-3 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <SectionLabel className="inline-flex items-center gap-1.5 text-running-strong">
                 <Droplets className="size-3.5" aria-hidden="true" />
-                Fueling checklist
+                Fuelling checklist
               </SectionLabel>
               <span className="text-xs font-mono tabular-nums font-semibold text-foreground">
                 Pack {plan.fueling.gelsToPack}{" "}

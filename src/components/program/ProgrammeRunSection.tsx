@@ -102,16 +102,15 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   Bike,
-  Footprints,
   Check,
   Play,
   ChevronRight,
   Lock,
   MoreVertical,
   Timer,
-  Trophy,
   X,
 } from "lucide-react";
+import { RaceIcon, RunIcon } from "@/components/icons/TroposIcons";
 
 const CrossTrainingSheet = lazyRetry(
   () => import("@/components/run/CrossTrainingSheet")
@@ -465,7 +464,7 @@ export default function ProgrammeRunSection({
         setRunFormOpen(true);
       }}
     >
-      <Footprints className="size-3.5 shrink-0" aria-hidden="true" />
+      <RunIcon className="size-3.5 shrink-0" aria-hidden="true" />
       Running form
     </Button>
   );
@@ -1788,7 +1787,7 @@ export default function ProgrammeRunSection({
           Run8 PR1c L14 + Run9 follow-on: race day is the culmination of the
           whole plan, not "just another Next run", so it gets its own
           celebratory hero instead of falling through to the generic Next card
-          (which is suppressed for this state below). A Trophy eyebrow + "Start
+          (which is suppressed for this state below). A flag eyebrow + "Start
           race" CTA (logs against the race-day slot — onRunCreated writes the
           recovery entry server-side, exactly as the no-show / race-recent
           paths do) + an overflow that opens the race day's own page
@@ -1796,7 +1795,7 @@ export default function ProgrammeRunSection({
       {heroState === "race-today" && raceGoal && (
         <div className="w-full rounded-2xl border border-running/40 bg-card p-4 space-y-4 surface-flat">
           <div className="flex items-start gap-3">
-            <Trophy
+            <RaceIcon
               className="mt-0.5 size-6 shrink-0 text-running"
               aria-hidden="true"
             />
@@ -1862,7 +1861,7 @@ export default function ProgrammeRunSection({
       {heroState === "race-recent" && raceGoal && !raceRecentDismissed && (
         <div className="w-full rounded-2xl border border-border/50 bg-card p-4 space-y-3 surface-flat dark:border-transparent">
           <div className="flex items-start gap-3">
-            <Footprints
+            <RunIcon
               className="mt-0.5 size-5 shrink-0 text-running"
               aria-hidden="true"
             />
@@ -2099,7 +2098,7 @@ export default function ProgrammeRunSection({
                             }}
                           >
                             <span className="inline-flex items-center gap-2">
-                              <Footprints
+                              <RunIcon
                                 className="size-3.5 text-running-strong"
                                 aria-hidden="true"
                               />
@@ -2246,6 +2245,7 @@ export default function ProgrammeRunSection({
               currentWeek={raceCockpitVM.currentWeek}
               totalWeeks={raceCockpitVM.totalWeeks}
               phaseLabel={raceCockpitVM.phaseLabel}
+              phaseWeeks={raceCockpitVM.phaseWeeks}
               inTaper={raceCockpitVM.inTaper}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
@@ -2438,7 +2438,7 @@ export default function ProgrammeRunSection({
                 }}
               >
                 <Timer className="size-4 text-running" aria-hidden="true" />
-                Race pacing &amp; fueling
+                Race pacing &amp; fuelling
               </Button>
             )}
         </div>

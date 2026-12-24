@@ -278,7 +278,9 @@
     content: "";
     position: absolute;
     right: var(--row-end, 16px);
-    bottom: 0;
+    /* Clear of the edge: a row that skips its work off screen
+       (content-visibility) clips at a whole pixel, and lost the line. */
+    bottom: 0.5px;
     left: var(--row-start, 0px);
     height: 0.5px;
     background: rgb(60 60 67 / 0.13);

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import SectionLabel from "@/components/ui/SectionLabel";
-import { Footprints, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { ShoeIcon } from "@/components/icons/TroposIcons";
 import { useShoes, type Shoe } from "@/hooks/useShoes";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -76,7 +77,7 @@ export default function ShoeMileageSection() {
       className="block rounded-2xl bg-card p-4 space-y-3 active:scale-[0.98] transition-transform surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className="flex items-center gap-2">
-        <Footprints className="size-4 text-muted-foreground" />
+        <ShoeIcon className="size-4 text-muted-foreground" />
         <SectionLabel className="flex-1">Shoe mileage</SectionLabel>
         <ChevronRight className="size-4 text-muted-foreground" />
       </div>

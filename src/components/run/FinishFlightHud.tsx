@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
   distanceUnitLabel,
@@ -169,7 +169,7 @@ export default function FinishFlightHud({
               {video.state !== "none" && (
                 <Button
                   variant="ghost"
-                  leftIcon={<Share2 className="size-4" aria-hidden="true" />}
+                  leftIcon={<Share className="size-4" aria-hidden="true" />}
                   onClick={onVideo}
                   className="pointer-events-auto min-w-fit flex-1 bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
                 >

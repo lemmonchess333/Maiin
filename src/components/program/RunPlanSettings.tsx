@@ -75,12 +75,14 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
-import { Check, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/Button";
+import { OptionMark } from "@/components/ui/OptionMark";
+import { optionTile } from "@/components/ui/buttonClasses";
 import { IconButton } from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -344,11 +346,7 @@ function RunGoalRadioGroup({
   }
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Running goal"
-      className="rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat"
-    >
+    <div role="radiogroup" aria-label="Running goal" className="space-y-2">
       {options.map((opt, index) => {
         const selected = index === selectedIndex;
         const optId = `${groupId}-${opt.value}`;
@@ -369,10 +367,8 @@ function RunGoalRadioGroup({
             onClick={() => select(index)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
-              "h-auto min-h-[56px] justify-start gap-3 rounded-none px-[16px] py-3 text-left whitespace-normal font-normal",
-              selected
-                ? "bg-running/8 ring-1 ring-inset ring-running hover:bg-running/10"
-                : "hover:bg-muted/35"
+              "h-auto min-h-[56px] justify-start gap-3 rounded-xl px-[14px] py-3 text-left whitespace-normal font-normal",
+              optionTile(selected)
             )}
           >
             {opt.placeThumb && (
@@ -385,28 +381,18 @@ function RunGoalRadioGroup({
             <span className="min-w-0 flex-1">
               <span
                 id={`${optId}-label`}
-                className="block text-sm font-semibold text-foreground leading-tight"
+                className="block text-sm font-semibold text-foreground"
               >
                 {opt.label}
               </span>
               <span
                 id={`${optId}-desc`}
-                className="mt-0.5 block text-xs text-muted-foreground leading-snug"
+                className="mt-0.5 block text-xs text-muted-foreground"
               >
                 {opt.fact}
               </span>
             </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-5 shrink-0 rounded-full flex items-center justify-center transition-colors duration-150",
-                selected
-                  ? "bg-running text-white"
-                  : "border border-border/80 bg-transparent"
-              )}
-            >
-              {selected && <Check className="size-3" strokeWidth={2.75} />}
-            </span>
+            <OptionMark picked={selected} />
           </Button>
         );
       })}

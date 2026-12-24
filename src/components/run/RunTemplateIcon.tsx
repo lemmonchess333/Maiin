@@ -1,8 +1,8 @@
-import { Footprints, type LucideProps } from "lucide-react";
+import { RunIcon, type TroposIconProps } from "@/components/icons/TroposIcons";
 import { RUN_TEMPLATE_ICONS } from "./runTemplateIcons";
 
 /**
- * A run template's glyph, drawn: the same table and the same footprints
+ * A run template's glyph, drawn: the same table and the same plain-run
  * fallback as `runTemplateIcon`, for a card that renders the glyph itself
  * rather than handing it to another component.
  *
@@ -14,7 +14,7 @@ import { RUN_TEMPLATE_ICONS } from "./runTemplateIcons";
 export default function RunTemplateIcon({
   icon,
   ...props
-}: { icon?: string | null } & LucideProps) {
-  const Glyph = (icon && RUN_TEMPLATE_ICONS[icon]) || Footprints;
+}: { icon?: string | null } & TroposIconProps) {
+  const Glyph = (icon && RUN_TEMPLATE_ICONS[icon]) || RunIcon;
   return <Glyph {...props} />;
 }

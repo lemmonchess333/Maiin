@@ -131,6 +131,11 @@ function workingSets(ex: Workout["exercises"][number]) {
     .map((s) => ({ ...s, type: s.type ?? "working" }));
 }
 
+const named = (ex: Workout["exercises"][number]) => ({
+  exerciseId: ex.exerciseId,
+  name: ex.exerciseName,
+});
+
 type SavedSet = ReturnType<typeof workingSets>[number];
 
 /** The effort logged with a set, as written ("8", "8.5"), or null. */
@@ -588,10 +593,13 @@ function WorkoutDetailContent() {
         )
       : undefined,
     tone: lead ? "achievement" : undefined,
-    art: sessionLeadArt([
-      ...(lead ? [lead.ex] : []),
-      ...exercises.filter((ex) => workingSets(ex).length > 0),
-    ]),
+    // The best's own lift when it is drawn, else the day's main one, as
+    // the finish picks it.
+    art:
+      (lead && sessionLeadArt([named(lead.ex)])) ??
+      sessionLeadArt(
+        exercises.filter((ex) => workingSets(ex).length > 0).map(named)
+      ),
   });
 
   /* The day it started (Lift3), the day every count holds it on. The
@@ -661,7 +669,7 @@ function WorkoutDetailContent() {
           </div>
           <h1
             ref={titleRef}
-            className="mt-1 text-h1 text-foreground text-balance break-words hyphens-auto"
+            className="mt-1 text-h1 font-extrabold text-foreground text-balance break-words hyphens-auto"
           >
             {title}
           </h1>
@@ -767,7 +775,8 @@ function WorkoutDetailContent() {
                 label="Shared to your feed"
                 trailing={
                   <Check
-                    className="size-4 shrink-0 text-success-strong"
+                    className="size-4 shrink-0"
+                    style={{ color: "hsl(var(--success-strong))" }}
                     aria-hidden="true"
                   />
                 }

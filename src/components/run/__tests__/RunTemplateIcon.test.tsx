@@ -5,18 +5,19 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import RunTemplateIcon from "../RunTemplateIcon";
 import { RUN_TEMPLATE_ICONS, runTemplateIcon } from "../runTemplateIcons";
 
 afterEach(cleanup);
 
-/** Lucide stamps each glyph's name on its svg: `lucide-footprints`. */
+const PLAIN = RunIcon.displayName;
+
+/** The set stamps each glyph's name on its svg. */
 function drawn(icon?: string | null) {
   const { container } = render(<RunTemplateIcon icon={icon} />);
   const svg = container.querySelector("svg");
-  return [...(svg?.classList ?? [])].find(
-    (c) => c.startsWith("lucide-") && c !== "lucide-icon"
-  );
+  return svg?.getAttribute("data-icon");
 }
 
 function named(icon?: string | null) {
@@ -27,9 +28,7 @@ function named(icon?: string | null) {
     })()
   );
   const svg = container.querySelector("svg");
-  return [...(svg?.classList ?? [])].find(
-    (c) => c.startsWith("lucide-") && c !== "lucide-icon"
-  );
+  return svg?.getAttribute("data-icon");
 }
 
 describe("RunTemplateIcon", () => {
@@ -42,10 +41,10 @@ describe("RunTemplateIcon", () => {
     }
   });
 
-  it("falls back to a plain run's footprints for a missing or unknown key", () => {
-    expect(drawn(undefined)).toBe("lucide-footprints");
+  it("falls back to a plain run's glyph for a missing or unknown key", () => {
+    expect(drawn(undefined)).toBe(PLAIN);
     cleanup();
-    expect(drawn("no-such-icon")).toBe("lucide-footprints");
+    expect(drawn("no-such-icon")).toBe(PLAIN);
   });
 
   it("passes its props to the glyph", () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useShoes } from "@/hooks/useShoes";
-import { Check, ChevronDown, Footprints, Plus } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
+import { ShoeIcon } from "@/components/icons/TroposIcons";
 import { useNavigate } from "react-router-dom";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -57,7 +58,13 @@ export default function ShoeSelector({
     ) {
       onSelect(recommended.shoeId);
     }
-  }, [loading, selectedShoeId, recommended?.matchedRole, recommended?.shoeId, onSelect]);
+  }, [
+    loading,
+    selectedShoeId,
+    recommended?.matchedRole,
+    recommended?.shoeId,
+    onSelect,
+  ]);
 
   if (loading) return null;
 
@@ -80,7 +87,7 @@ export default function ShoeSelector({
         )}
       >
         <span className="flex min-w-[min(100%,8em)] flex-1 items-center gap-3">
-          <Footprints
+          <ShoeIcon
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
@@ -131,7 +138,7 @@ export default function ShoeSelector({
         )}
       >
         <span className="flex min-w-0 flex-1 items-center gap-3">
-          <Footprints
+          <ShoeIcon
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
