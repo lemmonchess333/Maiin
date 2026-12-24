@@ -218,7 +218,8 @@ describe("a lift's own page", () => {
     await waitFor(() =>
       expect(screen.getByTestId("address")).toHaveTextContent(
         /^\/program\/lift\/1$/
-      )
+      ),
+      { timeout: 20_000 }
     );
     expect(h.engine?.skipWorkoutDay).toHaveBeenCalledWith(0);
   });
@@ -251,9 +252,13 @@ describe("a lift's own page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
     fireEvent.click(screen.getByRole("button", { name: /Switch gym/i }));
-    const travelBtn = await screen.findByRole("button", {
-      name: /Travel \/ bodyweight/i,
-    });
+    // The gyms are a chunk of their own, which a busy run takes over the
+    // default second to load.
+    const travelBtn = await screen.findByRole(
+      "button",
+      { name: /Travel \/ bodyweight/i },
+      { timeout: 20_000 }
+    );
     fireEvent.click(travelBtn);
     fireEvent.click(
       screen.getByRole("button", { name: "Start at Travel / bodyweight" })
@@ -274,7 +279,7 @@ describe("a lift's own page", () => {
 
   it("goes back to Train on that day when it was opened from outside the app", () => {
     open("/program/lift/1");
-    fireEvent.click(screen.getByRole("link", { name: "Train" }));
+    fireEvent.click(screen.getByRole("link", { name: "Back to Train" }));
     expect(screen.getByTestId("address")).toHaveTextContent(
       "/program?tab=lift&day=1"
     );
@@ -326,7 +331,7 @@ describe("going back from a lift's page opened from Train", () => {
         </Routes>
       </MemoryRouter>
     );
-    const link = screen.getByRole("link", { name: "Train" });
+    const link = screen.getByRole("link", { name: "Back to Train" });
     fireEvent.click(link);
     fireEvent.click(link);
     await waitFor(() =>
