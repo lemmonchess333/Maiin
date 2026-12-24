@@ -1,0 +1,28 @@
+@layer components {
+  .plan-skyline {
+    --high: 120px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: var(--high);
+  }
+  .plan-skyline > span {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .plan-skyline i {
+    height: calc(var(--km) * var(--high));
+    background: hsl(var(--running) / 0.3);
+  }
+  .plan-skyline b {
+    height: calc(var(--foot) * var(--high) - 2px);
+    background: hsl(var(--running-fill));
+  }
+  .plan-skyline > [data-race] b {
+    background: hsl(var(--foreground));
+  }
+}

@@ -1,0 +1,239 @@
+@layer components {
+  /* ─── PlanGrid ─────────────────────────────────────────────
+     A session's colour says how hard its run is: easy is pale, faster work
+     is coral, the long run is deepest and the race is ink. Lifts stay pale,
+     so the running reads down the page. */
+  .plan-grid {
+    margin-inline: -4px;
+    padding: 14px 6px 12px;
+    border-radius: 24px;
+  }
+  .plan-grid table {
+    width: 100%;
+    border-spacing: 3px;
+    border-collapse: separate;
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+  }
+  .plan-grid thead th {
+    padding-bottom: 4px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 400;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+  }
+  .plan-grid thead th:first-child {
+    width: 20px;
+  }
+  .plan-week-word {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .plan-grid tbody th {
+    font-size: 14px;
+    text-align: center;
+  }
+  .plan-grid tbody th b {
+    font-weight: 700;
+  }
+  .plan-grid td {
+    padding: 0;
+  }
+  .plan-date,
+  .plan-km {
+    display: none;
+  }
+  .plan-cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 44px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    transition: scale var(--site-press) var(--site-ease);
+  }
+  button.plan-cell:active {
+    scale: 0.95;
+  }
+  .plan-cell-name {
+    display: grid;
+    justify-items: center;
+  }
+  .plan-cell[data-kind="rest"] {
+    background: hsl(var(--foreground) / 0.045);
+  }
+  .plan-cell[data-kind="lift"] {
+    background: hsl(var(--site-lift-stage));
+    color: hsl(var(--lifting-strong));
+  }
+  .plan-cell[data-kind="easy"] {
+    background: hsl(var(--running) / 0.17);
+    color: hsl(var(--running-strong));
+  }
+  .plan-cell[data-kind="hard"] {
+    background: hsl(var(--running-fill));
+    color: #fff;
+  }
+  .plan-cell[data-kind="long"] {
+    background: hsl(var(--running-strong));
+    color: #fff;
+  }
+  .plan-cell[data-kind="race"] {
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+  /* The chosen one: an ink line round it, clear of its colour. */
+  .plan-cell[aria-pressed="true"] {
+    z-index: 1;
+    box-shadow:
+      0 0 0 2px hsl(var(--card)),
+      0 0 0 4px hsl(var(--foreground));
+  }
+  .plan-cell:focus-visible {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 5px;
+    z-index: 2;
+  }
+  @media (hover: hover) {
+    button.plan-cell:hover:not([aria-pressed="true"]) {
+      box-shadow:
+        0 0 0 2px hsl(var(--card)),
+        0 0 0 3.5px hsl(var(--foreground) / 0.35);
+    }
+  }
+  .plan-detail > td {
+    padding: 8px 0 12px;
+  }
+  /* Said once a keyboard is in the table, in a place kept for it. */
+  .plan-hint {
+    visibility: hidden;
+    padding-top: 6px;
+    text-align: center;
+    color: hsl(var(--muted-foreground));
+  }
+  .plan-grid:has(:focus-visible) .plan-hint {
+    visibility: visible;
+  }
+  /* A phone has no arrow keys, so it keeps no room for the words. */
+  @media (pointer: coarse) {
+    .plan-hint {
+      display: none;
+    }
+  }
+
+  /* What a cell's colour means. */
+  .plan-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+  }
+  .plan-key li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .plan-key .plan-cell {
+    width: 14px;
+    height: 14px;
+    border-radius: 5px;
+  }
+
+  @media (max-width: 359px) {
+    .plan-grid table {
+      border-spacing: 2px;
+    }
+    .plan-cell {
+      font-size: 11px;
+      letter-spacing: -0.03em;
+    }
+  }
+  @media (min-width: 768px) {
+    .plan-grid {
+      margin-inline: 0;
+      padding: 20px 24px 12px;
+      border-radius: 28px;
+    }
+    .plan-grid table {
+      border-spacing: 4px;
+    }
+    .plan-grid thead th {
+      padding: 0 0 4px 10px;
+      font-size: 15px;
+      text-align: left;
+    }
+    .plan-grid thead th:first-child {
+      width: 78px;
+      padding-left: 0;
+    }
+    .plan-week-word {
+      position: static;
+      clip-path: none;
+    }
+    .plan-grid tbody th {
+      font-size: 16px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .plan-grid tbody th b {
+      display: inline-block;
+      min-width: 22px;
+    }
+    .plan-date {
+      display: inline;
+      font-size: 14px;
+      font-weight: 400;
+      color: hsl(var(--muted-foreground));
+    }
+    .plan-cell {
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .plan-cell-name {
+      display: block;
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1199px) {
+    .plan-grid thead th:not(:first-child) {
+      padding-left: 0;
+      text-align: center;
+    }
+  }
+  @media (min-width: 1200px) {
+    .plan-cell {
+      justify-items: start;
+      padding-inline: 10px;
+      font-size: 15px;
+    }
+    .plan-grid thead .plan-km {
+      width: 116px;
+    }
+    .plan-km {
+      display: table-cell;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    td.plan-km {
+      padding-left: 10px;
+    }
+    .plan-km i {
+      display: inline-block;
+      width: calc(var(--km) * 48px);
+      height: 10px;
+      margin-right: 6px;
+      border-radius: 3px;
+      background: hsl(var(--running-fill));
+    }
+    .plan-detail {
+      display: none;
+    }
+  }
+}

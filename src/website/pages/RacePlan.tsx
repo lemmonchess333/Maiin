@@ -1,38 +1,98 @@
-import { ArrowRight } from "lucide-react";
+import "./RacePlan.css";
+// The parts below come with their scripts later; their styles come now.
+import "@/website/parts/PlanGrid.css";
+import "@/website/running/PaceLadder.css";
+import "@/website/running/PlanView.css";
+import "@/website/running/RaceChapter.css";
+import "@/website/running/RaceDayLine.css";
+import "@/website/running/WeekByWeek.css";
+import { parseLocalDate } from "@/lib/dateHelpers";
+import { formatWeekdayDayMonth } from "@/utils/formatters";
 import GetTheApp from "@/website/blocks/GetTheApp";
-import PageOpening from "@/website/blocks/PageOpening";
+import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import SiteLink from "@/website/chrome/SiteLink";
-import { sitePage, type SitePageKey } from "@/website/sitePages";
+import { EXAMPLE_LINE } from "@/website/copy";
+import { PLAN_FACTS } from "@/website/data/planFacts";
+import type { PlanKey, SitePlan } from "@/website/data/types";
+import PlanSkyline from "@/website/parts/PlanSkyline";
+import { RACE_PLAN_COPY } from "@/website/racePlanCopy";
+import later from "@/website/running/later";
+import PlansCrumb from "@/website/running/PlansCrumb";
+import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
-export interface RacePlanCopy {
-  /** The plan's row in the page table. */
-  page: Extract<
-    SitePageKey,
-    "first5k" | "plan5k" | "plan10k" | "planHalf" | "planMarathon"
-  >;
-  title: string;
-  lede: string;
-  /** The plan after this one. */
-  next: { to: string; label: string };
-}
-
 /**
- * One race plan's page, `/race-plans/…`: the five pages people find from a
- * search share this, each with its own plan and words.
+ * One race plan's page, `/race-plans/…`: what people find from a search.
+ * The plan is the page's picture: its weeks, then every session of it as a
+ * table to press and as words to read, all of it in the page's HTML. Each
+ * page brings its own plan, so none loads another's, and only once
+ * somebody is reading (`later`).
  */
-export default function RacePlan({ page, title, lede, next }: RacePlanCopy) {
-  usePageHead(sitePageHead(sitePage(page)));
-  return (
-    <SiteLayout>
-      <PageOpening title={title} lede={lede}>
-        <SiteLink to="/race-plans" className="site-link">
-          Every race plan
-          <ArrowRight className="size-[18px]" aria-hidden="true" />
-        </SiteLink>
-      </PageOpening>
-      <GetTheApp badge next={next} />
-    </SiteLayout>
-  );
+export default function racePlanPage(
+  race: PlanKey,
+  load: () => Promise<SitePlan>
+) {
+  const copy = RACE_PLAN_COPY[race];
+  const facts = PLAN_FACTS[race];
+  const ThePlan = later("the-plan", async () => {
+    const [{ default: PlanView }, plan] = await Promise.all([
+      import("@/website/running/PlanView"),
+      load(),
+    ]);
+    return { default: () => <PlanView plan={plan} /> };
+  });
+  const TheRest = later("the-rest", async () => {
+    const [{ default: PlanRest }, plan] = await Promise.all([
+      import("@/website/running/PlanRest"),
+      load(),
+    ]);
+    return { default: () => <PlanRest plan={plan} name={copy.name} /> };
+  });
+
+  return function RacePlan() {
+    usePageHead(sitePageHead(sitePage(copy.page)));
+    return (
+      <SiteLayout>
+        <section className="pt-6 pb-10 md:pt-10 md:pb-14">
+          <div className="site-container">
+            <PlansCrumb />
+            <SiteHeadline className="plan-title">{copy.title}</SiteHeadline>
+            <div className="plan-open">
+              <p className="site-lede max-w-[31em] text-muted-foreground">
+                {copy.lede}
+              </p>
+              <figure>
+                <PlanSkyline facts={facts} className="plan-open-weeks" />
+                <figcaption className="site-small">
+                  <span>Week 1</span>
+                  <span>
+                    Race day,{" "}
+                    {formatWeekdayDayMonth(parseLocalDate(facts.raceDate))}
+                  </span>
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="plan-title"
+          className="site-section site-section--join"
+        >
+          <div className="site-container">
+            <h2 id="plan-title" className="site-h2 mb-6 md:mb-8">
+              The {facts.weeks} weeks
+            </h2>
+            <ThePlan />
+            <p className="mt-6 max-w-[46em] text-muted-foreground">
+              {EXAMPLE_LINE}
+            </p>
+          </div>
+        </section>
+
+        <TheRest />
+        <GetTheApp badge next={copy.next} />
+      </SiteLayout>
+    );
+  };
 }

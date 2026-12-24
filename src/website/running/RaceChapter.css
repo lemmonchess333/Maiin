@@ -1,0 +1,66 @@
+/* Race day: a runner's face beside the plan for the day. On /running and at
+   the end of every plan's page. */
+@layer components {
+  .race-chapter {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .race-chapter-photo {
+    z-index: -1;
+    height: 112vw;
+    max-height: 600px;
+    margin-bottom: -96px;
+  }
+  .race-chapter-photo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      hsl(var(--background)) 0,
+      transparent 14%,
+      transparent 56%,
+      hsl(var(--background) / 0.8) 80%,
+      hsl(var(--background)) 97%
+    );
+  }
+  .race-chapter-words {
+    padding-bottom: var(--site-gap);
+  }
+  @media (min-width: 1024px) {
+    .race-chapter {
+      min-height: 700px;
+    }
+    .race-chapter-photo {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: min(54vw, 860px);
+      height: 640px;
+      max-height: none;
+      margin: 0;
+    }
+    .race-chapter-photo::before {
+      background:
+        linear-gradient(
+          to right,
+          hsl(var(--background)),
+          hsl(var(--background) / 0.35) 22%,
+          transparent 44%
+        ),
+        linear-gradient(
+          hsl(var(--background)),
+          transparent 22%,
+          transparent 52%,
+          hsl(var(--background)) 98%
+        );
+    }
+    .race-chapter-words {
+      padding-top: 96px;
+    }
+    .race-chapter-words h2,
+    .race-chapter-words .site-lede {
+      max-width: 27em;
+    }
+  }
+}

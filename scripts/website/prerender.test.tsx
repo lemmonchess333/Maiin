@@ -109,6 +109,18 @@ describe("each page drawn at build time", () => {
       expect(text).toContain(words);
   });
 
+  it("prints a race plan whole, and Running without what no phone has proven", async () => {
+    const plan = await renderPage("/race-plans/marathon");
+    // Every week a fold, the first of them open, and every day a cell.
+    expect(plan.match(/<details/g)?.length).toBeGreaterThanOrEqual(16);
+    expect(textOf(plan)).toContain("Why is the longest run 24 km?");
+    expect(textOf(plan)).toContain("Long 24 km with marathon pace");
+    const running = await renderPage("/running");
+    expect(textOf(running)).toContain("Every run, measured");
+    expect(textOf(running)).toContain("2:01:21");
+    expect(running).not.toContain('id="ghost"');
+  });
+
   it("draws the 404 for an address that is not a page", async () => {
     const html = await renderPage("/404");
     expect(textOf(html)).toContain("That page isn’t here");
