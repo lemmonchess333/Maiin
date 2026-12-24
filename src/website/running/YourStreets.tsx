@@ -129,7 +129,7 @@ export default function YourStreets() {
         <div>
           <h2 className="site-h2">Leave your street out of it</h2>
           <p className="site-lede text-muted-foreground">
-            The app hides the first and last 200 m of every run you share,
+            The app hides the first and last 200&nbsp;m of every run you share,
             unless you turn that off. Or keep a run to yourself.
           </p>
           <HiddenEnds />

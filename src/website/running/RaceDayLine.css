@@ -37,12 +37,15 @@
     justify-items: center;
     white-space: nowrap;
   }
-  /* The last marker stands so near the finish that its time ends with it. */
-  .race-day-line ol:first-child li:nth-last-child(2) {
-    right: 0;
-    left: auto;
-    translate: none;
-    justify-items: end;
+  /* A marker so near the finish that its time would run off the screen
+     ends with the road instead. */
+  @media (max-width: 1279px) {
+    .race-day-line li[data-last] {
+      right: 0;
+      left: auto;
+      translate: none;
+      justify-items: end;
+    }
   }
   .race-day-line li > span {
     font-size: 14px;

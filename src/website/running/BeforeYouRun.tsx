@@ -50,7 +50,8 @@ export default function BeforeYouRun() {
           <p className="run-rest">
             <b>Treadmill runs.</b> <b>Your own intervals</b>, called as you go.{" "}
             <b>Shoes</b>, with the kilometres on each pair. <b>Routes</b> drawn
-            before you leave.{" "}
+            before you leave. <b>Slower paces for a hot day</b>, offered before
+            you start.{" "}
             <b>
               {RACES.count} races in {RACES.countries} countries
             </b>{" "}

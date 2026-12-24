@@ -88,35 +88,6 @@
     margin-top: 16px;
   }
 
-  /* ─── Race day ─────────────────────────────────────────────── */
-  .race-chapter {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-  }
-  .race-chapter-photo {
-    z-index: -1;
-    height: 112vw;
-    max-height: 600px;
-    margin-bottom: -96px;
-  }
-  .race-chapter-photo::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: linear-gradient(
-      hsl(var(--background)) 0,
-      transparent 14%,
-      transparent 56%,
-      hsl(var(--background) / 0.8) 80%,
-      hsl(var(--background)) 97%
-    );
-  }
-  .race-chapter-words {
-    padding-bottom: var(--site-gap);
-  }
-
   /* ─── Your streets ─────────────────────────────────────────── */
   .streets {
     display: grid;
@@ -230,6 +201,7 @@
   .doorstep-switch span span {
     font-size: 16px;
     line-height: 24px;
+    text-wrap: balance;
     color: hsl(var(--muted-foreground));
   }
   .doorstep-switch input {
@@ -413,37 +385,6 @@
     .run-road li b {
       font-size: clamp(34px, 3.4vw, 48px);
       line-height: 1.15;
-    }
-
-    .race-chapter-photo {
-      position: absolute;
-      inset: 0 0 0 auto;
-      width: min(54vw, 860px);
-      height: 640px;
-      max-height: none;
-      margin: 0;
-    }
-    .race-chapter-photo::before {
-      background:
-        linear-gradient(
-          to right,
-          hsl(var(--background)),
-          hsl(var(--background) / 0.35) 22%,
-          transparent 44%
-        ),
-        linear-gradient(
-          hsl(var(--background)),
-          transparent 22%,
-          transparent 52%,
-          hsl(var(--background)) 98%
-        );
-    }
-    .race-chapter-words {
-      padding-top: 96px;
-    }
-    .race-chapter-words h2,
-    .race-chapter-words .site-lede {
-      max-width: 27em;
     }
   }
 

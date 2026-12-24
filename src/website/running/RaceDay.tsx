@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { RACE_DAY } from "@/website/data/raceDay";
 import Segmented from "@/website/parts/Segmented";
-import SportPhoto from "@/website/parts/SportPhoto";
 import RaceDayLine from "@/website/running/RaceDayLine";
+import RacePhoto from "@/website/running/RacePhoto";
 
 const RACES = [
   { value: "half", label: "Half" },
@@ -19,21 +19,14 @@ export default function RaceDay() {
       aria-labelledby="race-day-title"
       className="dark site-dark race-chapter"
     >
-      <SportPhoto
-        name="home-run-race-day"
-        alt="A runner at a metal fence at night, looking ahead, another behind."
-        sizes="(min-width: 1200px) 820px, 100vw"
-        focus="50% 20%"
-        className="race-chapter-photo"
-      />
+      <RacePhoto />
       <div className="site-container race-chapter-words">
         <h2 id="race-day-title" className="site-h2">
           A plan for race day
         </h2>
         <p className="site-lede mt-4 max-w-[31em] text-muted-foreground">
           Your predicted time, the splits that get you there and when to take a
-          gel. Choose an even race or a faster finish. If the day is hot, the
-          paces ease.
+          gel. Choose an even race or a faster finish.
         </p>
         <Segmented
           label="The race"

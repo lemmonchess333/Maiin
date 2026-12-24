@@ -74,7 +74,10 @@ export function SessionFacts({
       )}
       {!race && (
         <div>
-          <dt>Pace</dt>
+          <dt>
+            {/* The plan prints one pace for it, and that is the easy part's. */}
+            {session.name.endsWith("with marathon pace") ? "Easy pace" : "Pace"}
+          </dt>
           <dd>
             {session.kind === "long" && session.pace === undefined
               ? "Easy"

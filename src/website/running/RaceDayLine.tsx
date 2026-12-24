@@ -55,7 +55,11 @@ export default function RaceDayLine({
       <div className="race-day-line">
         <ol aria-label="When to pass each marker">
           {markers.map((split) => (
-            <li key={split.km} style={place(split.km, day)}>
+            <li
+              key={split.km}
+              style={place(split.km, day)}
+              data-last={split.km > day.distanceKm * 0.9 ? "" : undefined}
+            >
               <span>{split.label}</span>
               <b>{formatClock(split.atS)}</b>
             </li>

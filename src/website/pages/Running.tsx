@@ -7,6 +7,7 @@ import "@/website/parts/VoiceClip.css";
 import "@/website/running/GhostRace.css";
 import "@/website/running/PaceLadder.css";
 import "@/website/running/PlanView.css";
+import "@/website/running/RaceChapter.css";
 import "@/website/running/RaceDayLine.css";
 import "@/website/running/WhatIsFree.css";
 import GetTheApp from "@/website/blocks/GetTheApp";

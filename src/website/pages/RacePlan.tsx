@@ -3,6 +3,7 @@ import "./RacePlan.css";
 import "@/website/parts/PlanGrid.css";
 import "@/website/running/PaceLadder.css";
 import "@/website/running/PlanView.css";
+import "@/website/running/RaceChapter.css";
 import "@/website/running/RaceDayLine.css";
 import "@/website/running/WeekByWeek.css";
 import { parseLocalDate } from "@/lib/dateHelpers";

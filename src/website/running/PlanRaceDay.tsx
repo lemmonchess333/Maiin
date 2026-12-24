@@ -2,6 +2,7 @@ import { PACES, PACES_START } from "@/website/data/paces";
 import { RACE_DAY } from "@/website/data/raceDay";
 import type { PlanKey, SiteRaceDay } from "@/website/data/types";
 import RaceDayLine, { PredictedFinish } from "@/website/running/RaceDayLine";
+import RacePhoto from "@/website/running/RacePhoto";
 
 /** Printed for the 10K and the half so far. A plan with none says what the
  *  app does, with the time it predicts, and draws no line. */
@@ -20,23 +21,20 @@ export default function PlanRaceDay({
     <section
       id="race-day"
       aria-labelledby="race-day-title"
-      className="dark site-dark site-section"
+      className="dark site-dark race-chapter"
     >
-      <div className="site-container">
-        <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2 lg:items-end">
-          <h2 id="race-day-title" className="site-h2">
-            Race day
-          </h2>
-          <p className="site-lede max-w-[31em] text-muted-foreground">
-            The app plans the day as well: an even race or a faster finish, the
-            splits that get you there
-            {race === "half" || race === "marathon"
-              ? ", and when to take a gel"
-              : ""}
-            .
-          </p>
-        </div>
-        <div className="race-day mt-10 md:mt-14">
+      <RacePhoto />
+      <div className="site-container race-chapter-words">
+        <h2 id="race-day-title" className="site-h2">
+          Race day
+        </h2>
+        <p className="site-lede mt-4 max-w-[31em] text-muted-foreground">
+          The app plans the day as well: an even race or a faster finish,{" "}
+          {race === "half" || race === "marathon"
+            ? "the splits that get you there, and when to take a gel."
+            : "and the splits that get you there."}
+        </p>
+        <div className="race-day mt-8 md:mt-12">
           {day ? (
             <RaceDayLine day={day} race={name} />
           ) : (

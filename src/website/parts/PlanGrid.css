@@ -120,6 +120,12 @@
   .plan-grid:has(:focus-visible) .plan-hint {
     visibility: visible;
   }
+  /* A phone has no arrow keys, so it keeps no room for the words. */
+  @media (pointer: coarse) {
+    .plan-hint {
+      display: none;
+    }
+  }
 
   /* What a cell's colour means. */
   .plan-key {
