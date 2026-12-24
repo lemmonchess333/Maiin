@@ -712,10 +712,9 @@ describe("degenerate plans stay safe", () => {
     const shift = (days: number) =>
       localDateString(addLocalDays(parseLocalDate(CURRENT), days));
 
-    it("opens a first week back after 21 days or more at the return's rung", () => {
-      // Away 34 days, the race far enough out that the plan is in its
-      // rolling base, where the return's own ramp does not reach: the week
-      // back held the base's 10 km before, from no run at all.
+    it("opens a first week back after 21 days or more at a share of the run before the break", () => {
+      // Away 34 days from a 16 km long run, the race far enough out that the
+      // plan is in its rolling base: 45% of it, and then a rung a week.
       const away = generateRacePlanV2({
         recentLayoff: "detrained",
         weekSchedule: generateSchedule(2, 4),
@@ -725,7 +724,7 @@ describe("degenerate plans stay safe", () => {
         weekStart: WEEK_START,
         tuning: { volume: "standard", difficulty: "standard" },
         recentRuns: [
-          { date: shift(-61), distance: 16000, duration: 5760 },
+          { date: shift(-41), distance: 16000, duration: 5760 },
           { date: shift(-34), distance: 16000, duration: 5760 },
         ],
       });
@@ -755,16 +754,16 @@ describe("degenerate plans stay safe", () => {
       // rung over the 14 km, the plan's own 14 km stands. The 21 days
       // before the Monday read only the 6 km.
       expect(longKmOf(plan(-25).weeks[0])).toBe(14);
-      // A day earlier is outside the month before the long run: a rung over
-      // the 6 km in it (A1). The return's opening 12 km stood in for the
-      // cap before, twice the month's longest run.
-      expect(longKmOf(plan(-26).weeks[0])).toBe(8);
+      // A day earlier is outside the month before the long run: held at the
+      // 6 km in it, as last week had no run. The return's opening 12 km
+      // stood in for the cap before, twice the month's longest run.
+      expect(longKmOf(plan(-26).weeks[0])).toBe(6);
     });
 
     it("shows a week ahead with the long run it will be given, when the plan is followed", () => {
-      // Back ten days ago: a 10 km long run eight days ago. The plan's own
-      // ramp is at 16 km next week; the cap holds this week to 12 km, and a
-      // week ahead to one rung over that, as if this week's were run.
+      // Back ten days ago after 47 off: the second week of the return, its
+      // long run a rung over the first week's, and a week ahead a rung over
+      // that, as if this week's were run.
       const runs = [
         { date: shift(-57), distance: 12000, duration: 4200 },
         { date: shift(-10), distance: 6000, duration: 2160 },
@@ -787,8 +786,8 @@ describe("degenerate plans stay safe", () => {
         weekStart: WEEK_START,
         recentRuns: runs,
       });
-      expect(longKmOf(now.weeks[0])).toBe(12);
-      expect(longKmOf(now.weeks[1])).toBe(14);
+      expect(longKmOf(now.weeks[0])).toBe(8);
+      expect(longKmOf(now.weeks[1])).toBe(10);
       // Next Monday, this week's runs done as planned: the week given.
       const nextMonday = shift(7);
       const done = now.weeks[0].map((run) => {

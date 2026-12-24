@@ -1,5 +1,5 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
-import { returnWeekKind } from "@/features/program/returnWeek";
+import { returnWeekOf } from "@/features/program/returnWeek";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
@@ -185,7 +185,11 @@ import RaceDayPlanCard from "./RaceDayPlanCard";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
-import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
+import {
+  returnWeeks,
+  type DatedRun,
+  type LayoffClass,
+} from "@/features/program/layoffDetection";
 import {
   isRoadDistance,
   sizesLongRunsInTime,
@@ -754,14 +758,14 @@ export default function ProgrammeRunSection({
   // deterministic and unit-testable.
   // A runner's first week back from a break: the card says so, not "Taper".
   const comingBack = programState?.runPlan?.comingBack;
-  const returnKind = returnWeekKind(
+  const returnWeek = returnWeekOf(
     comingBack,
     localWeekKey(parseLocalDate(todayKeyDerivation))
   );
-  const firstWeekBack = returnKind === "eased" || returnKind === "detrained";
+  const firstWeekBack = returnWeek?.week === 1 && returnWeek.hard === 0;
   // Their recent running is from before the break, for as long as the plan
   // holds the return.
-  const easedBack = !!comingBack && comingBack.step !== "hold";
+  const easedBack = !!comingBack && returnWeeks(comingBack.daysOff) > 1;
   const raceCockpitVM = useMemo(
     () =>
       buildRaceCockpitViewModel({

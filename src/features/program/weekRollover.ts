@@ -40,10 +40,8 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   comingBackOn,
   doneByHand,
-  layoffFromRuns,
   readReturn,
-  RETURN_STEPS,
-  returnWeekKey,
+  returnWeeks,
   runsForReturn,
   runSessionDays,
   type ComingBack,
@@ -66,7 +64,7 @@ import {
 } from "./programMaintenance";
 import { advanceWeek } from "./programEngine";
 import { easeIsThisWeeks, withoutPassedReductions } from "./reductionWeek";
-import { rebuiltForReturn, returnWeekKind } from "./returnWeek";
+import { rebuiltForReturn, returnWeekOf } from "./returnWeek";
 import {
   RUN_WEEKS_KEPT,
   type RaceDistance,
@@ -79,13 +77,7 @@ import {
 } from "./programTypes";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
 import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
-import {
-  clampPlanWeek,
-  getPhaseForWeek,
-  isRollingStepBack,
-  isRunStepBackWeek,
-  weekendHoldsBackToBacks,
-} from "./runPlanTiming";
+import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
 import { plannedQualityRunDays } from "./runPlacement";
 import {
   generateRacePlanV2,
@@ -93,7 +85,6 @@ import {
   scheduleRecoveryWeekV2,
   scheduleStarterWeek,
   type RunTuning,
-  heldOverPlannedWeek,
 } from "./runScheduler";
 import {
   clampStarterStage,
@@ -420,96 +411,6 @@ export function regenerateRacePlan({
   };
 }
 
-/**
- * The week moved into held to last week as it was planned (Run24 (6), Eng1
- * call 13): 15% over its minutes and a rung over its long run at most
- * (`heldOverPlannedWeek`). The plan's own hold compares a week with the one
- * before as it works it out now, at today's layoff, so the week the 21-day
- * re-entry ended (`LAYOFF_REENTRY_DAYS`) came back at the plan's full level:
- * 32 to 61% over the re-entry week, a rolling plan's long run 6 km to 10
- * (engine audit, 30 November 2026, R2). Held to the week stored, each week
- * is the next one's reference, so a return climbs back a step a week. Only
- * around a return, while the runs read show one or last week was planned
- * in its re-entry: a plan with no break keeps its own climb. Not after a
- * step-back, a taper or race week, whose
- * following week climbs from the week before them (Run24 (6)'s "last week
- * that was not a cutback") unless the runner was still re-entering then,
- * and not when the runs stored aren't last week's.
- */
-function heldToLastWeek(
-  week: ScheduledRunDay[],
-  current: ProgramState,
-  profile: UserProfile,
-  next: { weekStart: string },
-  /** The recent saved runs (`nextRunWeek`'s). */
-  recentRuns: readonly DatedRun[] | null,
-  /** The day they were read, when before `next`'s week (`nextRunWeek`'s). */
-  recentRunsAsOf?: string
-): ScheduledRunDay[] {
-  const lastWeek = localWeekKey(
-    addLocalDays(parseLocalDate(next.weekStart), -7)
-  );
-  const previous = (current.runDays ?? []).filter(
-    (run) => run.weekKey === lastWeek
-  );
-  if (previous.length === 0) return week;
-  const { returnRuns, recentLayoff, comingBack } = readReturn(
-    recentRuns,
-    "none",
-    recentRunsAsOf ?? next.weekStart,
-    current
-  );
-  if (!returnRuns) return week;
-  // The first week back is sized by the return itself (`returnWeek.ts`).
-  // Last week was planned and never run, so it is no week to climb from:
-  // held to it, 27 days off opened on 10 km where 28 opened on 12.
-  if (returnWeekKind(comingBack, next.weekStart) === "detrained") return week;
-  // Only around a return: while the runs read show one, or last week was
-  // planned in its re-entry. A plan with no break keeps its own climb.
-  // A week after the day the runs were read is one the weeks ahead take
-  // as followed (`raceWeeksAhead`): the runner was back by then.
-  const followed =
-    !!recentRunsAsOf && lastWeek > localWeekKey(parseLocalDate(recentRunsAsOf));
-  const reentering =
-    !followed &&
-    (recentRuns
-      ? layoffFromRuns(returnRuns, lastWeek) === "detrained"
-      : recentLayoff === "detrained");
-  if (!reentering && returnWeekKey(returnRuns, next.weekStart) === null)
-    return week;
-  // A step-back by the calendar while the runner was still re-entering
-  // eased nothing: the re-entry held those weeks level. The week after it
-  // climbs from it, as from any other.
-  if (lastWeekEasedOff(current) && !reentering) return week;
-  return heldOverPlannedWeek(
-    week,
-    previous,
-    planningEasyPaceSPerKm(profile.runFitness)
-  );
-}
-
-/** Whether the run plan's week just ended was a step-back, a taper or race
- *  week, or a week it can't place: one whose next week climbs from the
- *  week before it, not from it. */
-function lastWeekEasedOff(current: ProgramState): boolean {
-  const plan = current.runPlan;
-  if (!plan) return true;
-  if (plan.mode === "rolling")
-    return isRollingStepBack(Math.max(0, plan.currentWeek ?? 0));
-  const block = raceBlockWeek(plan);
-  if (!block) return true;
-  const phase = getPhaseForWeek(
-    block.weekIndex,
-    block.totalWeeks,
-    block.distance,
-    block.shortBase
-  );
-  return (
-    (phase !== "base" && phase !== "build") ||
-    isRunStepBackWeek(block.weekIndex, block.totalWeeks, block.distance)
-  );
-}
-
 /** The programme as a return reads it on the way into a week
  *  (`comingBackOn`), with that week's run days before the day it is reached:
  *  they were planned and went by whether or not the app was opened to build
@@ -705,18 +606,7 @@ export function nextRunWeek(
       record: recordInto(current, next, weekSchedule),
       ...(next.plannedFrom ? { plannedFrom: next.plannedFrom } : {}),
     });
-    return {
-      runDays: heldToLastWeek(
-        week.runDays,
-        current,
-        profile,
-        next,
-        recentRuns,
-        recentRunsAsOf
-      ),
-      runPlan: week.runPlan,
-      raceBlock: null,
-    };
+    return { runDays: week.runDays, runPlan: week.runPlan, raceBlock: null };
   }
   // Asked about NEXT week's date, not today: the question is whether the
   // week being rolled into is still inside the recovery window.
@@ -787,16 +677,7 @@ export function nextRunWeek(
       },
     });
     return {
-      // Runs planned in the week after (K1) are held to the last week
-      // stored as well: a week with none between them gives no more room.
-      runDays: heldToLastWeek(
-        regenerated.runDays,
-        current,
-        profile,
-        next,
-        recentRuns,
-        recentRunsAsOf
-      ),
+      runDays: regenerated.runDays,
       runPlan: regenerated.runPlan,
       // The lift side rolls into this week, which is a week before the
       // count when the runs were planned in next week.
@@ -1119,8 +1000,7 @@ export function rebuiltFromToday(
   const plan = state.runPlan;
   const weekStart = localWeekKey(parseLocalDate(today));
   const { comingBack } = readReturn(recentRuns, recentLayoff, today, state);
-  const kind = returnWeekKind(comingBack, weekStart);
-  if (state.easeSnapshot && (kind === "eased" || kind === "detrained"))
+  if (state.easeSnapshot && returnWeekOf(comingBack, weekStart)?.hard === 0)
     return rebuiltFromToday(
       withoutEasierWeek(state, today),
       profile,
@@ -1195,10 +1075,10 @@ export function rebuiltFromToday(
  * the app is first opened in it, so a marathon runner back on day 24, whose
  * app was opened on day 20, was handed that week's 26 km as their second run
  * back; with the app closed they were handed 14. The week is rebuilt from
- * today when the break shows in it, when it grows into the next step
- * (`RETURN_STEPS`), and while the person is still away if the days gone by
- * change what the rest of it holds. Once they are back it stands. So the
- * week is the same whichever days the app was opened on.
+ * today when the break shows in it and while each day more off changes what
+ * the rest of it holds, and once more on the day they are back, whose days
+ * off are the return's own. Then it stands. So the week is the same
+ * whichever days the app was opened on.
  */
 export function rebuiltOnReturn(
   state: ProgramState,
@@ -1228,16 +1108,13 @@ export function rebuiltOnReturn(
   if (!shown && built && inThisWeek(built))
     return rebuiltFromToday(state, profile, today, recentLayoff, recentRuns);
   if (!shown || !inThisWeek(shown)) return null;
-  const known =
-    built?.lastRun === shown.lastRun &&
-    RETURN_STEPS.indexOf(built.step) >= RETURN_STEPS.indexOf(shown.step);
+  const sameBreak = built?.lastRun === shown.lastRun;
+  const known = sameBreak && built.daysOff === shown.daysOff;
+  const isBack =
+    shown.back < today ||
+    runSessionDays(runsForReturn(recentRuns, today, state)).includes(today);
   // Built for this return, and the person is back: their week stands.
-  if (
-    known &&
-    (shown.back < today ||
-      runSessionDays(runsForReturn(recentRuns, today, state)).includes(today))
-  )
-    return null;
+  if (known && isBack) return null;
   const rebuilt = rebuiltFromToday(
     state,
     profile,
@@ -1245,8 +1122,13 @@ export function rebuiltOnReturn(
     recentLayoff,
     recentRuns
   );
-  // Still away: the days gone by may have left the long run first.
-  return known && rebuilt && sameRuns(rebuilt.runDays, state.runDays)
+  // Still away: a day more off that changes no run is not worth a save, but
+  // where the return grows a week longer, which its words say.
+  const sameLength =
+    sameBreak && returnWeeks(built.daysOff) === returnWeeks(shown.daysOff);
+  return rebuilt &&
+    (known || (sameLength && !isBack)) &&
+    sameRuns(rebuilt.runDays, state.runDays)
     ? null
     : rebuilt;
 }

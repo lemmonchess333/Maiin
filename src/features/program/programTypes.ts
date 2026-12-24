@@ -733,27 +733,34 @@ export interface RunWalkProgress {
  *  words are `rollingPlan.ts`'s. */
 export type RollingGoal = "build_5k" | "build_10k" | "faster_5k" | "keep_fit";
 
-/**
- * How a return is eased, mildest first.
- *
- *   - `hold`      the same kinds of run, no hard session above the last one
- *                 done and no first race-pace session;
- *   - `eased`     a shorter week of easy running with a few strides, then
- *                 the plan's week with one hard session;
- *   - `reduced`   the same, each of the two weeks shorter (`returnShare`);
- *   - `detrained` the return week after three weeks or more off (Run15).
- */
-export type ReturnStep = "hold" | "eased" | "reduced" | "detrained";
+/** What a person was running before a break, read from their runs. */
+export interface RunningBefore {
+  /** The longest run of the 30 days up to the break. */
+  longestKm: number;
+  longestMinutes: number;
+  /** The most one of the four weeks before it ran besides its longest run,
+   *  in minutes. */
+  otherMinutes: number;
+  /** They had run a tempo, intervals or a race. */
+  ranHard: boolean;
+  /** They had run a back-to-back weekend. */
+  backToBack: boolean;
+}
 
 /** A runner's return from a break, as their runs show it on a day. Kept on
- *  the plan its week was built for (`RunPlan.comingBack`). */
+ *  the plan its week was built for (`RunPlan.comingBack`) until the person
+ *  is back at the plan's own week: the runs read are the latest 20, which a
+ *  runner on six a week fills before a long return is over. */
 export interface ComingBack {
   /** The last day run before the break, "YYYY-MM-DD". */
   lastRun: string;
   /** The day of the first run after it, or the day asked about while they
    *  are still away: the plan reads them as coming back that day. */
   back: string;
-  step: ReturnStep;
+  /** The days off the return climbs back from: the break's own, and where
+   *  it came before an earlier return was over, what was left of that. */
+  daysOff: number;
+  before: RunningBefore;
 }
 
 /** A planned run marked done by hand, with no saved run behind it. */
@@ -881,7 +888,7 @@ export interface RunPlan {
   /** A1, A2: the return from a break the plan's weeks were last built for
    *  (`comingBackOn`): what a week already built when the runs come to show
    *  one, or a longer one, is built again by (`rebuiltOnReturn`), and what
-   *  the weeks after it are eased by (`returnWeekKind`). Absent for anyone
+   *  the weeks after it climb back by (`returnWeek.ts`). Absent for anyone
    *  who hasn't been away. */
   comingBack?: ComingBack;
   /** The runs of the last weeks marked done by hand (`doneByHand`), which a

@@ -30,6 +30,7 @@ import type { ComponentProps } from "react";
 import FellBehindSheet from "../FellBehindSheet";
 import type { RaceLongRunReach } from "@/features/program/runPlanTiming";
 import type { UserProfile } from "@/lib/auth";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
   APPLIED,
   type ProgramOutcome,
@@ -348,14 +349,20 @@ describe("FellBehindSheet, once the week is already eased", () => {
   beforeEach(() => {
     reachStub.value = null;
   });
+  /** Back on Monday 16 November, the week's sessions `hard`. */
   const eased = (
-    step: "eased" | "hold" | "detrained",
-    today = "2026-11-18"
+    daysOff: number,
+    today = "2026-11-18",
+    hard = 0
   ): ComponentProps<typeof FellBehindSheet>["raceReach"] => ({
     programState: {
       runPlan: {
-        comingBack: { back: "2026-11-16", lastRun: "2026-10-30", step },
+        comingBack: { back: "2026-11-16", lastRun: "2026-10-30", daysOff },
       },
+      runDays: Array.from({ length: hard }, () => ({
+        weekKey: localWeekKey(parseLocalDate(today)),
+        templateId: "4x1k",
+      })),
     } as never,
     profile: {} as UserProfile,
     recentRuns: [],
@@ -363,13 +370,22 @@ describe("FellBehindSheet, once the week is already eased", () => {
   });
 
   it.each([
-    ["eased", "This week is already easier", /eases you back in and builds/],
-    ["detrained", "This week is already easier", /eases you back in/],
-    ["hold", "This week stays where you left it", /After a few days off/],
+    [12, 0, "This week is already easier", /eases you back in and builds/],
+    [28, 0, "This week is already easier", /eases you back in/],
+    [
+      8,
+      1,
+      "This week has one harder session",
+      /starts with an easy run and holds one harder session\. Then/,
+    ],
+    [8, 0, "This week is already easier", /starts with an easy run\. Then/],
   ] as const)(
-    "%s: says so, with no score and no rebuild",
-    (step, line, body) => {
-      setup({ recentLayoff: "gap", raceReach: eased(step) });
+    "%i days off, %i hard sessions: says so, with no score and no rebuild",
+    (daysOff, hard, line, body) => {
+      setup({
+        recentLayoff: "gap",
+        raceReach: eased(daysOff, "2026-11-18", hard),
+      });
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(screen.getByText(body)).toBeInTheDocument();
       expect(screen.queryByText(/of 4 runs/)).not.toBeInTheDocument();
@@ -384,7 +400,7 @@ describe("FellBehindSheet, once the week is already eased", () => {
   );
 
   it("the week after says it holds one harder session", () => {
-    setup({ recentLayoff: "gap", raceReach: eased("eased", "2026-11-25") });
+    setup({ recentLayoff: "gap", raceReach: eased(12, "2026-11-25", 1) });
     expect(
       screen.getByText("This week has one harder session")
     ).toBeInTheDocument();
@@ -395,7 +411,7 @@ describe("FellBehindSheet, once the week is already eased", () => {
     const { onRaceMoved } = setup({
       recentLayoff: "detrained",
       raceReach: {
-        ...eased("detrained")!,
+        ...eased(28)!,
         profile: { raceGoal: { distance: "half" } } as UserProfile,
       },
     });
@@ -405,7 +421,7 @@ describe("FellBehindSheet, once the week is already eased", () => {
   });
 
   it("the weeks after are back to the plan's own register", () => {
-    setup({ recentLayoff: "gap", raceReach: eased("eased", "2026-12-02") });
+    setup({ recentLayoff: "gap", raceReach: eased(12, "2026-12-02") });
     expect(screen.getByText(/1 of 4 runs/)).toBeInTheDocument();
   });
 });

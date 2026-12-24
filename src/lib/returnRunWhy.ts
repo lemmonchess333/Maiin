@@ -7,13 +7,13 @@
  * A long run by time (C1) says so here too: like a return, it is the week's
  * own reason and not the plan's phase.
  *
- * It names what the week holds and why it is shorter, and nothing about the
- * person: no days off, no runs missed, no word on fitness lost.
+ * It names what the week holds, from the runs in it, and why it is shorter,
+ * and nothing about the person: no days off, no runs missed, no word on
+ * fitness lost.
  */
 import type { ComingBack } from "@/features/program/layoffDetection";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
-import { returnShare, returnWeekKind } from "@/features/program/returnWeek";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { returnWeekOf } from "@/features/program/returnWeek";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { longRunDistanceLabel } from "@/lib/runLabels";
 import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
@@ -31,6 +31,35 @@ export const isTimedLongRun = (
 ): boolean =>
   !!runDay && !runDay.userOverride && runDay.trainingBasis?.reason === "timed";
 
+const isHardRun = (run: ScheduledRunDay) =>
+  ["tempo", "intervals"].includes(templateOf(run)?.type ?? "");
+
+/** How many hard sessions the week `weekKey` of `runDays` holds. */
+export const hardRunsIn = (
+  runDays: readonly ScheduledRunDay[] | null | undefined,
+  weekKey: string
+): number =>
+  (runDays ?? []).filter((run) => run.weekKey === weekKey && isHardRun(run))
+    .length;
+
+/** From this many days off the first run back is welcomed by name: the
+ *  three weeks Home's own "Welcome back" counts from. */
+const WELCOMED_DAYS = 21;
+
+/** "Second week back": which one it is, from 1. */
+const WEEKS_BACK = [
+  "First",
+  "Second",
+  "Third",
+  "Fourth",
+  "Fifth",
+  "Sixth",
+] as const;
+const weekBack = (week: number) =>
+  `${WEEKS_BACK[Math.min(week, WEEKS_BACK.length) - 1]} week back`;
+
+const ONE_HARDER = "One harder session this week. The rest is easy.";
+
 /** The line for `runDay`, one of `runDays`, or null for a run that keeps its
  *  own reason. */
 export function returnRunWhy(
@@ -41,20 +70,30 @@ export function returnRunWhy(
 ): string | null {
   if (isTimedLongRun(runDay)) return TIMED_LONG_RUN_WHY;
   if (!comingBack || !runDay.weekKey || !runDay.date) return null;
-  const kind = returnWeekKind(comingBack, runDay.weekKey);
+  const at = returnWeekOf(comingBack, runDay.weekKey);
+  if (!at || runDay.date < comingBack.back) return null;
   const week = (runDays ?? []).filter(
     (run) => run.weekKey === runDay.weekKey && !!run.date
   );
   // A race week keeps its own reasons: nothing in it was eased.
   if (week.some((run) => templateOf(run)?.type === "race")) return null;
+  const hard = week.filter(isHardRun).length;
+  const type = templateOf(runDay)?.type;
+  if (isHardRun(runDay)) return hard === 1 ? ONE_HARDER : null;
+  if (at.week > 1)
+    return type === "long"
+      ? `${weekBack(at.week)}. The long run is still a little shorter while you build back up.`
+      : null;
+
   const sinceBack = week
     .filter((run) => run.date! >= comingBack.back)
     .sort((a, b) => a.date!.localeCompare(b.date!));
   const isFirst = sinceBack[0]?.date === runDay.date;
-  const type = templateOf(runDay)?.type;
-  switch (kind) {
-    case "detrained": {
-      if (!isFirst) return backAgain(type, runDay.date >= comingBack.back);
+  /** 7 to 9 days off: a week with one harder session, about as long as the
+   *  plan's own. */
+  const isShortBreak = at.of === 1;
+  if (isFirst && type === "easy") {
+    if (comingBack.daysOff >= WELCOMED_DAYS) {
       const long = sinceBack.find((run) => templateOf(run)?.type === "long");
       // A long run the person picked is theirs, not where the plan starts.
       const km = long?.userOverride
@@ -64,68 +103,55 @@ export function returnRunWhy(
         ? "Welcome back. Your first week is easy."
         : `Welcome back. Your first week is easy, and your long run starts at ${longRunDistanceLabel(km, unit)}.`;
     }
-    case "eased":
-      if (isFirst && type === "easy")
-        return runWalks(sinceBack)
-          ? "First week back. Every run this week is easy."
-          : "First week back. Every run is easy, and the week is shorter while you build back up.";
-      if (runDay.date === sinceBack.find(hasStrides)?.date)
-        return "First week back. This one is easy with a few quick strides.";
-      return backAgain(type, runDay.date >= comingBack.back);
-    case "one-hard":
-      if (type === "tempo" || type === "intervals")
-        return "One harder session this week. The rest is easy.";
-      if (type !== "long") return null;
-      return returnShare(comingBack, runDay.weekKey) === null
-        ? "Second week back. The long run is easy, and the plan carries on from here."
-        : "Second week back. The long run is still a little shorter while you build back up.";
-    case "hold":
-      return isFirst && runDay.weekKey === mondayOf(comingBack.back)
-        ? "After a few days off, this week stays where you left it."
-        : null;
-    default:
-      return null;
+    if (hard > 0)
+      return "First week back. Start with an easy run: the harder session comes later in the week.";
+    return isShortBreak || runWalks(sinceBack)
+      ? "First week back. Every run this week is easy."
+      : "First week back. Every run is easy, and the week is shorter while you build back up.";
   }
+  if (runDay.date === sinceBack.find(hasStrides)?.date)
+    return "First week back. This one is easy with a few quick strides.";
+  if (type === "long")
+    return isShortBreak
+      ? "First week back. The long run is easy, and no longer than you’ve run lately."
+      : "First week back. The long run is easy and shorter than usual, and the plan builds from here.";
+  // Any other run, which the plan's phase would call the taper's.
+  return type === "easy" && hard === 0
+    ? "First week back. An easy run like the rest of this week."
+    : null;
 }
-
-/** Any other run of the first week back, which the plan's phase would call
- *  the taper's. */
-const backAgain = (type: string | undefined, since: boolean) =>
-  !since
-    ? null
-    : type === "easy"
-      ? "First week back. An easy run like the rest of this week."
-      : type === "long"
-        ? "First week back. The long run is easy and shorter than usual, and the plan builds from here."
-        : null;
 
 /** What a week of a return is, where the plan's own line for the week would
  *  be about load the person hasn't had: "Your plan", the taper's card. */
 export function returnWeekNote(
   comingBack: ComingBack | null | undefined,
   weekKey: string,
-  /** The week's runs: run-walk sessions are as long as the plan has them. */
-  runDays: readonly ScheduledRunDay[] = []
+  /** The week's runs, which the line is read from. */
+  runDays: readonly ScheduledRunDay[]
 ): string | null {
-  switch (returnWeekKind(comingBack, weekKey)) {
-    case "detrained":
-    case "eased":
-      return runWalks(runDays)
-        ? "First week back: every run is easy."
-        : "First week back: easy runs and a shorter week while you build back up.";
-    case "one-hard":
-      return returnShare(comingBack, weekKey) === null
-        ? "Second week back: one harder session, and the rest is easy."
-        : "Second week back: still a little shorter, with one harder session.";
-    case "hold":
-      return "After a few days off, this week stays where you left it.";
-    default:
-      return null;
-  }
+  const at = returnWeekOf(comingBack, weekKey);
+  if (!at || runDays.some((run) => templateOf(run)?.type === "race"))
+    return null;
+  const hard = runDays.filter(isHardRun).length;
+  const back = weekBack(at.week);
+  // A run-walk session is as long as the plan has it, and 7 to 9 days off
+  // leave the week about as long as it was.
+  if (at.of === 1 || runWalks(runDays))
+    return hard === 1
+      ? `${back}: one harder session, and the rest is easy.`
+      : hard === 0
+        ? `${back}: every run is easy.`
+        : null;
+  if (hard > 0)
+    return hard === 1
+      ? `${back}: still a little shorter, with one harder session.`
+      : null;
+  return at.week === 1
+    ? `${back}: easy runs and a shorter week while you build back up.`
+    : `${back}: still a little shorter, and every run is easy.`;
 }
 
 const runWalks = (runs: readonly ScheduledRunDay[]) =>
   runs.some((run) => isRunWalkTemplateId(run.userOverride ?? run.templateId));
 const hasStrides = (run: ScheduledRunDay) =>
   !!templateOf(run)?.id.endsWith("_strides");
-const mondayOf = (day: string) => localWeekKey(parseLocalDate(day));

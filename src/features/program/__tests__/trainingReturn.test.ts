@@ -14,7 +14,7 @@ import {
   comingBackOn,
   layoffFromRuns,
   missedPlannedRuns,
-  returnEase,
+  isReturnFrom,
   runSessionDays,
   type DatedRun,
 } from "../layoffDetection";
@@ -168,29 +168,20 @@ describe("one rule for both sports", () => {
   });
 });
 
-describe("how a return to running is eased (A2)", () => {
+describe("which breaks from running are returns (A2)", () => {
   it.each([
-    // days off, planned runs missed, step
-    [6, 5, "none"],
-    [7, 1, "none"],
-    [7, 2, "hold"],
-    [9, 2, "hold"],
-    [9, 6, "hold"],
-    [10, 1, "none"],
-    [10, 2, "eased"],
-    [13, 2, "eased"],
-    [13, 1, "none"],
-    [14, 0, "none"],
-    [14, 1, "reduced"],
-    [20, 1, "reduced"],
-    [21, 0, "detrained"],
-    [60, 0, "detrained"],
-  ] as const)(
-    "%i days off, %i planned runs missed: %s",
-    (days, missed, step) => {
-      expect(returnEase(days, missed)).toBe(step);
-    }
-  );
+    // days off, planned runs missed, a break to come back from
+    [6, 5, false],
+    [7, 1, false],
+    [7, 2, true],
+    [13, 1, false],
+    [13, 2, true],
+    [14, 0, false],
+    [14, 1, true],
+    [21, 0, true],
+  ] as const)("%i days off, %i planned runs missed: %s", (days, missed, is) => {
+    expect(isReturnFrom(days, missed)).toBe(is);
+  });
 
   const planned = (n: number, extra: object = {}) => ({
     id: `run-${String(n)}`,
@@ -232,15 +223,29 @@ describe("how a return to running is eased (A2)", () => {
     expect(comingBackOn([ran(21)], daysBefore(0), null)).toEqual({
       lastRun: daysBefore(21),
       back: daysBefore(0),
-      step: "detrained",
+      daysOff: 21,
+      before: {
+        longestKm: 5,
+        longestMinutes: 30,
+        otherMinutes: 0,
+        ranHard: false,
+        backToBack: false,
+      },
     });
   });
 
-  it("keeps the step the plan was built with once its weeks are no longer kept", () => {
+  it("keeps the return the plan was built with once its weeks are no longer kept", () => {
     const comingBack = {
       lastRun: daysBefore(20),
       back: daysBefore(6),
-      step: "eased" as const,
+      daysOff: 14,
+      before: {
+        longestKm: 12,
+        longestMinutes: 70,
+        otherMinutes: 90,
+        ranHard: true,
+        backToBack: false,
+      },
     };
     const runs = [ran(0), ran(6), ran(20)];
     expect(
