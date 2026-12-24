@@ -106,14 +106,16 @@ describe("back near the race (A1)", () => {
     return weeks;
   };
 
-  it("six weeks away from a marathon, back two weeks before race week: 12 km, not 16", () => {
+  it("six weeks away from a marathon, back two weeks before race week: 10 km, not 16", () => {
+    // 60% of that week's 18 km is what 20 days off gives there, and six weeks
+    // off never gives more.
     const [first] = weeksOf(comeBack(marathon, seasonDay(10), 42), 1);
     expect(first).toEqual([
       "easy_20",
       "easy_20",
       "easy_20",
       "easy_20",
-      "long_12k",
+      "long_10k",
     ]);
   });
 
@@ -192,7 +194,7 @@ describe("back near the race (A1)", () => {
         ),
       },
     };
-    expect(at.state.runPlan?.comingBack?.step).toBe("eased");
+    expect(at.state.runPlan?.comingBack?.step).toBe("reduced");
     // `openOn` fails on a second rebuild the same day.
     const rebuilt = openOn(at, wednesday);
     expect(rebuilt.state.runPlan?.comingBack).toMatchObject({
@@ -237,10 +239,10 @@ describe("the first weeks back after missed runs (A2)", () => {
     const { at, back } = comeBack(tenK, seasonDay(7), 14);
     const runs = weeksBack({ at, back }, 2);
     expect(idsIn(runs, seasonDay(9))).toEqual([
-      "easy_50",
-      "easy_40_strides",
-      "easy_40",
-      "long_10k",
+      "easy_30",
+      "easy_30_strides",
+      "easy_30",
+      "long_6k",
     ]);
     const second = idsIn(runs, seasonDay(10));
     expect(second.filter(isHard)).toEqual(["8x200"]);
@@ -300,8 +302,10 @@ describe("the first weeks back after missed runs (A2)", () => {
               (run) => run.date < addDays(back, 7)
             );
             returns += 1;
-            expect(step, label).toBe(days < 9 ? "hold" : "eased");
-            if (step === "eased")
+            expect(step, label).toBe(
+              days < 9 ? "hold" : days < 13 ? "eased" : "reduced"
+            );
+            if (step !== "hold")
               expect(
                 first.filter((run) => isHard(run.id)),
                 label
@@ -460,7 +464,7 @@ describe("runs the return is read from", () => {
   it("runs a watch saves days later fill the break in, and the plan's week comes back", () => {
     const from = seasonDay(7);
     const { at, back } = comeBack(half, from, 14);
-    expect(at.state.runPlan?.comingBack?.step).toBe("eased");
+    expect(at.state.runPlan?.comingBack?.step).toBe("reduced");
     // The runs of those two weeks, as the season followed ran them.
     const synced = { ...at, runs: half.get(back)!.runs };
     const filled = openOn(synced, back);

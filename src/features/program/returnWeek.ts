@@ -12,22 +12,28 @@
  *     runs from 20 minutes, in every phase of the plan (A1: the climb used
  *     to stop at the taper, which gave someone six weeks away 16 km two
  *     weeks before a marathon);
- *   - after 10 to 20 days with planned runs missed (`eased`), a first week
- *     of easy running with a few strides, then a week with one hard session,
+ *   - after 10 to 13 days with planned runs missed (`eased`), a first week
+ *     of easy running with a few strides, about three quarters of the
+ *     running the plan had there, then the plan's week with one hard session,
  *     the first step of its ladder, neither with a run past the month's
  *     longest (A2);
+ *   - after 14 to 20 days (`reduced`), the same two weeks at about 60% and
+ *     then 80%, the first one's long run no more than 60% of the longest of
+ *     the 30 days before the break;
  *   - after 7 to 9 days with planned runs missed (`hold`), the plan's own
  *     week, no hard session above the last one done and no first race-pace
  *     session.
  *
  * A return only ever takes hard running out of a week or makes it smaller
- * (`onlyHardThePlanHolds`), and its first run is an easy one.
+ * (`onlyHardThePlanHolds`), its first run is an easy one, and its weeks
+ * never hold more running after more days off (`atMostWeek`).
  *
  * WHY. A single run longer than the longest of the 30 days before it went
  * with more injuries: rate ratio 1.64 for more than 10 to 30% longer, 2.28
  * for more than double (Frandsen 2025, doi 10.1136/bjsports-2024-109380,
  * 5,205 runners; observational, median 9.5 years of running). No trial sets
- * the steps back after 7 to 20 days off: those here are Tropos heuristics.
+ * the steps back after 7 to 20 days off: those here are Tropos heuristics,
+ * and the shares (`returnShare`) sit between what two coaches give.
  *
  * Pure: a week in, a week out. Nothing here reads the clock or the runs.
  */
@@ -52,7 +58,11 @@ import {
 } from "@/lib/adjustWeek";
 import { runsAreOff, type RunPause } from "@/lib/runPause";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
-import type { ComingBack, DatedRun } from "./layoffDetection";
+import {
+  EASED_GAP_DAYS,
+  type ComingBack,
+  type DatedRun,
+} from "./layoffDetection";
 import type { ScheduledRunDay } from "./programTypes";
 import { easyRunWithin } from "./runningBaseline";
 import { clearOf } from "./runPlacement";
@@ -97,10 +107,11 @@ export function returnLongCap(
 }
 
 /** The most a run may be in an eased return's two weeks: the longest run of
- *  the 30 days before it, and up to a tenth more, the size of step the
- *  evidence found no more injuries with (above), so 11.9 km on a watch still
- *  allows 12. The week with the hard session keeps to it too: it is one step
- *  up already. */
+ *  the 30 days before the break or since, and up to a tenth more, the size of
+ *  step the evidence found no more injuries with (above), so 11.9 km on a
+ *  watch still allows 12. The 30 days are the ones before the break, not
+ *  before the run: read from the run, the second week after 17 days off had
+ *  only the first week back in it and stayed at 60%. */
 export const easedLongCap = (done: {
   longestKm: number;
   longestMinutes: number;
@@ -240,6 +251,45 @@ export function firstHardBack(
       hard(day)
   );
 }
+
+/**
+ * The share of the plan's own running a week back holds, or null for a week
+ * that holds what the plan does. About 75% in the first week after 10 to 13
+ * days off; 60% then 80% after 14 to 20. By the third week it is the plan's.
+ *
+ * Tropos heuristics, between what coaches give: about 70% of planned running
+ * after a full week off and near 50% after two (RunnersConnect,
+ * runnersconnect.net/running-interviews/mileage-in-the-bank-can-you-really-
+ * run-more-now-to-make-up-for-missed-runs-later), and 75% after a week or
+ * less, or 50% then 75% after up to two weeks (RunVermont, a coach's rough
+ * guideline, runvermont.org/blog/how-to-get-back-on-track-when-your-
+ * marathon-training-takes-a-detour).
+ */
+export function returnShare(
+  comingBack: ComingBack | null | undefined,
+  weekKey: string
+): number | null {
+  // D2: back from something that hurt, or a cold, they ran through. With no
+  // gap in the running the week is easy and as long as the plan has it.
+  if (
+    comingBack?.climb &&
+    comingBack.back < dayAfter(comingBack.lastRun, EASED_GAP_DAYS)
+  )
+    return null;
+  const kind = returnWeekKind(comingBack, weekKey);
+  const reduced = comingBack?.step === "reduced";
+  if (kind === "eased") return reduced ? 0.6 : 0.75;
+  return kind === "one-hard" && reduced ? 0.8 : null;
+}
+
+/** Whether week `weekKey` is one of the first weeks back after three weeks
+ *  or more off that a return of 20 days shapes too, and so may hold no more
+ *  than it (`asIfOffTwentyDays`). */
+export const boundByTwentyDays = (
+  comingBack: ComingBack,
+  weekKey: string
+): boolean =>
+  returnWeekKind({ ...comingBack, step: "reduced" }, weekKey) !== null;
 
 /** The sessions a plan's hard days draw on (`LIBRARY_LADDERS`): each
  *  family's sessions, easiest first, and which families its tempo and
@@ -734,6 +784,142 @@ export function pausedWeek(
     }),
     pause: long && !pause.long ? { ...pause, long } : pause,
   };
+}
+
+/* ─── How much a week back holds (A2) ───────────────────────────── */
+
+/** The shortest a return makes a run: a useful one. A Tropos heuristic. */
+const USEFUL_RUN_MINUTES = 20;
+
+/** A size a long run may be: by its distance where it has one, else by its
+ *  minutes. */
+interface RunSize {
+  km: number;
+  minutes: number;
+}
+
+/** How a plan sizes its runs: the minutes one takes this person, and the
+ *  long run of its ladder at or under a size (its shortest under them all). */
+export interface RunSizing {
+  minutesOf: (templateId: string) => number;
+  longWithin: (size: RunSize) => string;
+}
+
+const sizeOf = (templateId: string, sizing: RunSizing): RunSize => {
+  const km = templateOf(templateId)?.config.targetDistanceKm;
+  return { km: km ?? 0, minutes: sizing.minutesOf(templateId) };
+};
+const isPast = (templateId: string, size: RunSize, sizing: RunSizing) => {
+  const own = sizeOf(templateId, sizing);
+  return own.km > 0 && size.km > 0
+    ? own.km > size.km
+    : own.minutes > size.minutes;
+};
+const isPlainLong = (run: ScheduledRunDay) =>
+  run.type === "long" && !templateOf(run.templateId)?.config.backToBack;
+const longOf = (week: readonly ScheduledRunDay[]) => week.find(isPlainLong);
+/** An easy run a return may shorten: not a run-walk session, nor the
+ *  back-to-back run, which follows its long run. */
+const isPlainEasy = (run: ScheduledRunDay) =>
+  run.type === "easy" &&
+  !isRunWalkTemplateId(run.templateId) &&
+  !templateOf(run.templateId)?.config.backToBack;
+const longestOf = (week: readonly ScheduledRunDay[], sizing: RunSizing) =>
+  [...week].sort(
+    (a, b) => sizing.minutesOf(b.templateId) - sizing.minutesOf(a.templateId)
+  )[0] as ScheduledRunDay | undefined;
+const minutesIn = (week: readonly ScheduledRunDay[], sizing: RunSizing) =>
+  week.reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
+
+/** A week with its long run, or its longest easy run where it has none, no
+ *  longer than `size`: a rung at or under it, and under the ladder an easy
+ *  run of its minutes, within a tenth and 20 at the least. */
+function longWithin(
+  week: ScheduledRunDay[],
+  size: RunSize,
+  sizing: RunSizing
+): ScheduledRunDay[] {
+  const long = longOf(week) ?? longestOf(week.filter(isPlainEasy), sizing);
+  if (!long || !isPast(long.templateId, size, sizing)) return week;
+  const rung = sizing.longWithin(size);
+  const id =
+    long.type === "easy" || isPast(rung, size, sizing)
+      ? easyRunWithin(Math.max(USEFUL_RUN_MINUTES, size.minutes * 1.1))!
+      : rung;
+  return week.map((run) => (run === long ? as(run, id) : run));
+}
+
+/** A week with its easy runs brought down, the longest first, a step at a
+ *  time, until it holds `minutes` or each is `USEFUL_RUN_MINUTES`. No run
+ *  is dropped, and the long run and a hard session stay as they are. */
+function easyRunsWithin(
+  week: ScheduledRunDay[],
+  minutes: number,
+  sizing: RunSizing
+): ScheduledRunDay[] {
+  let held = week;
+  while (minutesIn(held, sizing) > minutes) {
+    const longest = longestOf(held.filter(isPlainEasy), sizing);
+    if (!longest || sizing.minutesOf(longest.templateId) <= USEFUL_RUN_MINUTES)
+      break;
+    const id = easyRunWithin(sizing.minutesOf(longest.templateId) - 1)!;
+    const shorter = hasStrides(longest.templateId) ? withStrides(id) : id;
+    held = held.map((run) => (run === longest ? as(run, shorter) : run));
+  }
+  return held;
+}
+
+/**
+ * An eased return's week at its share of the running the plan had there
+ * (`returnShare`). `planned` is the plan's own week, as someone who never
+ * stopped would have it; the long run is also held to that share of the
+ * longest of the 30 days before the break (`longestBefore`).
+ */
+export function shareOfWeek(
+  week: ScheduledRunDay[],
+  planned: readonly ScheduledRunDay[],
+  share: number,
+  longestBefore: { longestKm: number; longestMinutes: number } | null,
+  sizing: RunSizing
+): ScheduledRunDay[] {
+  const long = longOf(planned);
+  const own = long && sizeOf(long.templateId, sizing);
+  const before = longestBefore && {
+    km: longestBefore.longestKm,
+    minutes: longestBefore.longestMinutes,
+  };
+  const least = (a: number, b: number) =>
+    a > 0 && b > 0 ? Math.min(a, b) : Math.max(a, b);
+  const from = own && {
+    km: before ? least(own.km, before.km) : own.km,
+    minutes: before ? least(own.minutes, before.minutes) : own.minutes,
+  };
+  const held = from
+    ? longWithin(
+        week,
+        { km: from.km * share, minutes: from.minutes * share },
+        sizing
+      )
+    : week;
+  return easyRunsWithin(held, minutesIn(planned, sizing) * share, sizing);
+}
+
+/** A week with no more running than `most`, the same week after fewer days
+ *  off: its long run no longer, and its easy runs brought down until the
+ *  whole of it is no longer. */
+export function atMostWeek(
+  week: ScheduledRunDay[],
+  most: readonly ScheduledRunDay[],
+  sizing: RunSizing
+): ScheduledRunDay[] {
+  if (most.length === 0 || week.some((run) => run.type === "race")) return week;
+  // With no long run in it, theirs is no longer than its longest run.
+  const long = longOf(most) ?? longestOf(most, sizing)!;
+  return easyRunsWithin(
+    longWithin(week, sizeOf(long.templateId, sizing), sizing),
+    minutesIn(most, sizing),
+    sizing
+  );
 }
 
 /* ─── A rebuild ─────────────────────────────────────────────────── */

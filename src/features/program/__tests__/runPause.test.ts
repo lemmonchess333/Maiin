@@ -27,11 +27,17 @@ import {
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { BUILD_10K_NO_DATE, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
 import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import { returnWeekNote } from "@/lib/returnRunWhy";
 import type { DatedRun, LayoffClass } from "../layoffDetection";
 import { layoutRunWeek } from "../layoutRunWeek";
 import { raceWeekNeedsBuilding } from "../programMaintenance";
-import type { ProgramState, ScheduledRunDay } from "../programTypes";
+import type {
+  ComingBack,
+  ProgramState,
+  ScheduledRunDay,
+} from "../programTypes";
 import { raceWeeksAhead } from "../raceWeeksAhead";
+import { returnShare } from "../returnWeek";
 import {
   betterPlan,
   changedPause,
@@ -211,6 +217,36 @@ describe.each([
       );
       expect(hard.length, kind).toBeLessThanOrEqual(1);
     }
+  });
+
+  it("better: saying so never gives a longer week back than the days off do", () => {
+    for (const weeks of [2, 3, 4]) {
+      const back = plus(home.date, 7 * weeks);
+      const told = betterPlan(
+        intoWeek(home, say(home, "ill"), back),
+        home.profile,
+        readingOf(home, back)
+      );
+      const silent = intoWeek(home, home.state, back);
+      const at = `${String(weeks)} weeks`;
+      expect(minutes(told!.runDays!), at).toBeLessThanOrEqual(
+        minutes(silent.runDays!)
+      );
+      expect(longKm(told), at).toBeLessThanOrEqual(longKm(silent));
+    }
+  });
+
+  it("better: a week run through is easy and as long as the plan has it", () => {
+    const day = plus(WEEK_10, 7);
+    const lastRun = plus(day, -1);
+    const comingBack = { lastRun, back: day, step: "eased", climb: "long" };
+    expect(returnShare(comingBack as ComingBack, day)).toBeNull();
+    expect(
+      returnShare({ ...comingBack, lastRun: plus(day, -10) } as ComingBack, day)
+    ).toBe(0.75);
+    expect(returnWeekNote(comingBack as ComingBack, day)).toBe(
+      "First week back: every run is easy."
+    );
   });
 
   it("better: the starting point and the block's inputs are as they were", () => {

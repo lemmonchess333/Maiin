@@ -472,13 +472,17 @@ function heldToLastWeek(
     (run) => run.weekKey === lastWeek
   );
   if (previous.length === 0) return week;
-  const { returnRuns, recentLayoff } = readReturn(
+  const { returnRuns, recentLayoff, comingBack } = readReturn(
     recentRuns,
     "none",
     recentRunsAsOf ?? next.weekStart,
     current
   );
   if (!returnRuns) return week;
+  // The first week back is sized by the return itself (`returnWeek.ts`).
+  // Last week was planned and never run, so it is no week to climb from:
+  // held to it, 27 days off opened on 10 km where 28 opened on 12.
+  if (returnWeekKind(comingBack, next.weekStart) === "detrained") return week;
   // Only around a return: while the runs read show one, or last week was
   // planned in its re-entry. A plan with no break keeps its own climb.
   // A week after the day the runs were read is one the weeks ahead take

@@ -16,7 +16,11 @@ import {
 } from "@/lib/dateHelpers";
 import { runsOffFrom, type RunPause } from "@/lib/runPause";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
-import type { ComingBack, DatedRun } from "./layoffDetection";
+import {
+  EASED_LONG_GAP_DAYS,
+  type ComingBack,
+  type DatedRun,
+} from "./layoffDetection";
 import type { ProgramState, RunPlan, ScheduledRunDay } from "./programTypes";
 import { pausedWeek } from "./returnWeek";
 import { scheduleStarterWeek } from "./runScheduler";
@@ -114,17 +118,23 @@ function lastRunBefore(
 }
 
 /** The return a plan is built for once a pause is over on `day`: the week
- *  back easy and the next with one hard session, whatever the gap (A2). */
+ *  back easy and the next with one hard session, whatever the gap (A2). Two
+ *  weeks or more without a run is the step the same gap gets when nothing
+ *  was said: the plan had no runs on it to miss, so the step is set here. */
 export function backFromPause(
   pause: RunPause,
   day: string,
   runs: readonly DatedRun[] | null
 ): ComingBack {
   const offFrom = runsOffFrom(pause);
+  const lastRun = lastRunBefore(day, pause.since, runs);
+  const longGap = localDateString(
+    addLocalDays(parseLocalDate(lastRun), EASED_LONG_GAP_DAYS)
+  );
   return {
-    lastRun: lastRunBefore(day, pause.since, runs),
+    lastRun,
     back: day,
-    step: "eased",
+    step: day >= longGap ? "reduced" : "eased",
     climb: pause.kind === "ladder" ? "week" : "long",
     ...(offFrom ? { offFrom } : {}),
   };
