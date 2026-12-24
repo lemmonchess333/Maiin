@@ -1204,3 +1204,7 @@ Every new account opened dark whatever the phone was set to, so nobody met light
 - **The account holds the pick.** `darkMode` is true or false once a theme is picked, and absent while the account follows the phone. Settings' System takes the field off, so a second phone follows itself too. Anyone who picked a theme keeps it (`lib/themePreference.ts`).
 - **No flash.** The first frame, the launch overlay, the browser's bar and the iPhone's launch image each have a light and a dark version. iOS draws its launch image before any app runs, so it can only follow the phone: for someone who picked the other theme it fades into theirs over 200 ms, where a cut would flash.
 - **Signed out**, the screens follow the phone. The welcome keeps its photographs and their light words in both, and the phone's clock is light over them.
+
+### 14aq. Props are a raised hand (owner, 24 December 2026)
+
+Props were a flame on a post, a heart in the notices and gold when given, so one mark meant a streak and a thank-you, and gold meant a best and a tap. Props are `PropsIcon` everywhere now: the feed, a Space's post, the finish screens' prompt and the notices. Given, the hand is filled in the text colour, and the ring that opens round it is the same ink. The flame is only ever the streak and gold only ever a best (`designSystemInvariants.test.ts`), so the Three plates badge takes the dumbbell its two siblings have.

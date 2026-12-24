@@ -899,6 +899,25 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
+  it("the flame is the streak's, and props are a raised hand", () => {
+    /* The flame meant both, so a post with props looked like a streak
+       (owner, 24 December 2026). `StreakIcon` and `StreakFlame` draw it;
+       no component draws lucide's (the streak badges
+       name it in `badges.ts`). */
+    expect(
+      offenders((src) =>
+        [
+          ...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/g),
+        ].flatMap((m) =>
+          m[1]
+            .split(",")
+            .map((n) => n.trim().split(/\s+as\s+/)[0])
+            .filter((n) => n === "Flame")
+        )
+      )
+    ).toEqual([]);
+  });
+
   it("text-lg does not appear (17 is text-base, 20 is text-h3)", () => {
     expect(
       offenders((src) =>
