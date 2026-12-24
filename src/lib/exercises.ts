@@ -535,7 +535,7 @@ export const EXERCISES: Exercise[] = [
     caloriesPerMinute: 6,
     instructions: [
       "Attach a single handle to a high pulley and sit or kneel facing it.",
-      "Grip the handle neutrally and lean slightly away for a deeper stretch.",
+      "Grip the handle palm forward and lean slightly away for a deeper stretch.",
       "Pull the handle down toward your side, elbow driving back behind your torso.",
       "Return slowly to a full overhead stretch and complete reps on one side.",
     ],
@@ -1834,7 +1834,7 @@ export const EXERCISES: Exercise[] = [
     equipment: "Machine",
     caloriesPerMinute: 4.5,
     instructions: [
-      "Set the pad on your lower back and hinge forward to about 90°.",
+      "Lean on the forearm rest, back flat, with the pad across your hips.",
       "Place the balls of your feet on the platform, heels hanging.",
       "Rise up onto your toes, squeezing calves hard at the top.",
       "Lower slowly to a deep stretch below the platform.",

@@ -25,7 +25,7 @@ export interface ProPlanPrices {
  * those arrive the paywall prints no price at all, and if they can't be
  * read it says so and offers to try again. Pound plans printed meanwhile,
  * or kept when the store didn't answer, would let a reviewer on the US
- * storefront read "£34.99 a year" above a sheet charging dollars
+ * storefront read "£39.99 a year" above a sheet charging dollars
  * (Guideline 3.1.2). A purchase needs the same offering, so a paywall
  * without its prices has nothing it could sell anyway.
  *

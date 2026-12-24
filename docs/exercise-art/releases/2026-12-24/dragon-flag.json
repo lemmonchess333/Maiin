@@ -1,0 +1,147 @@
+{
+  "exerciseId": "dragon-flag",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/dragon-flag/1.webp",
+    "sha256": "f945e340d10d902c55632663c099f938ae2c466e9721540a52587c6d37834810"
+  },
+  "cueSha256": "87090bd0f8f509f309e915cbe01766ead43830bc1fa2abf2ec42228ff729be62",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/dragon-flag/1.webp",
+      "sha256": "f945e340d10d902c55632663c099f938ae2c466e9721540a52587c6d37834810",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dragon-flag/1.webp",
+        "sha256": "7c430695b14ac60da17d6463e093fa7ff9cdfc762e69f8b6138438149a92e862",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dragon-flag/2.webp",
+      "sha256": "1d290cb6be78be981e7a1c661f43857725c591047c56f631ceefaabc29ea83c8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dragon-flag/2.webp",
+        "sha256": "fb21099092fc60285e8a0b9e32d5625dc26930d2bfe7780f0c73962fbc15622b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dragon-flag/3.webp",
+      "sha256": "f92192d44fac642abb9adf74e9987535d8624dde21e2da7aa42b9bf65d665ca5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dragon-flag/3.webp",
+        "sha256": "73fb32a91d655df8a36a9525be7e48ce506b71a95df85b7ccb94b9567e61c0fc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dragon-flag/4.webp",
+      "sha256": "f92192d44fac642abb9adf74e9987535d8624dde21e2da7aa42b9bf65d665ca5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dragon-flag/4.webp",
+        "sha256": "73fb32a91d655df8a36a9525be7e48ce506b71a95df85b7ccb94b9567e61c0fc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dragon-flag/5.webp",
+      "sha256": "1d290cb6be78be981e7a1c661f43857725c591047c56f631ceefaabc29ea83c8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dragon-flag/5.webp",
+        "sha256": "fb21099092fc60285e8a0b9e32d5625dc26930d2bfe7780f0c73962fbc15622b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dragon-flag/6.webp",
+      "sha256": "f945e340d10d902c55632663c099f938ae2c466e9721540a52587c6d37834810",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dragon-flag/6.webp",
+        "sha256": "7c430695b14ac60da17d6463e093fa7ff9cdfc762e69f8b6138438149a92e862",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "One or more frames were retouched or put in a different order so the body, the equipment and the steps agree."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-29/dragon-flag.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-29/dragon-flag.json"
+  }
+}

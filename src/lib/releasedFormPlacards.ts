@@ -118,10 +118,10 @@ export const RELEASED_FORM_PLACARDS = {
     [
       [0, "Set", "Elbows beside ribs; brace the trunk."],
       [0.1, "Initiate", "Extend elbows; keep the shoulders still."],
-      [0.4, "Push down", "Press the rope toward your thighs."],
+      [0.7, "Push down", "Press the rope toward your thighs."],
       [0.7, "Continue", "Keep wrists straight and elbows tucked."],
       [1, "Extend", "Straighten arms; separate the rope ends."],
-      [0, "Return", "Bend elbows slowly; keep upper arms still."],
+      [0.1, "Return", "Bend elbows slowly; keep upper arms still."],
     ],
     [
       "Stand facing the high pulley and hold both rope ends.",
@@ -133,24 +133,23 @@ export const RELEASED_FORM_PLACARDS = {
     ["Biceps"],
     ["Forearms"],
     [
-      [0, "Set", "Let the near arm hang beside you."],
-      [0, "Brace", "Keep your upper arm beside the bench."],
-      [1, "Curl", "Curl toward your shoulder; keep wrist straight."],
-      [1, "Squeeze", "Pause without swinging your upper arm."],
-      [0, "Lower", "Lower the weight under control."],
-      [0, "Alternate", "Repeat with the opposite arm."],
+      [0, "Set", "Let both arms hang straight beside you."],
+      [0, "Brace", "Keep your upper arms beside the bench."],
+      [0.7, "Curl", "Curl both weights up; keep wrists straight."],
+      [1, "Squeeze", "Pause without swinging your upper arms."],
+      [0.4, "Lower", "Lower both weights under control."],
+      [0, "Reset", "Reach a full stretch before curling again."],
     ],
     [
       "Lie back on a low incline bench with both feet planted.",
-      "Hold one dumbbell in each hand and curl one arm at a time.",
-      "The near arm is demonstrated; repeat the same controlled curl on the other side.",
+      "Hold one dumbbell in each hand and curl both arms together.",
     ],
     {
-      tip: "Keep the working upper arm beside the bench and lower the dumbbell slowly before changing sides.",
+      tip: "Keep your upper arms beside the bench and lower the dumbbells slowly.",
       commonMistakes: [
-        "Swinging the upper arm to lift the weight.",
-        "Bending the wrist back.",
-        "Lifting the shoulder away from the bench.",
+        "Swinging the upper arms to lift the weights.",
+        "Bending the wrists back.",
+        "Lifting the shoulders away from the bench.",
       ],
     }
   ),
@@ -161,9 +160,9 @@ export const RELEASED_FORM_PLACARDS = {
     [
       [0, "Bend", "Set both feet flat on the plate."],
       [0, "Brace", "Brace; keep your back against the pad."],
-      [1, "Press", "Push the plate away through both feet."],
+      [0.7, "Press", "Push the plate away through both feet."],
       [1, "Finish", "Keep knees soft at the finish."],
-      [0, "Return", "Bend hips and knees under control."],
+      [0.4, "Return", "Bend hips and knees under control."],
       [0, "Reset", "Keep your heels down before pressing again."],
     ],
     [
@@ -187,9 +186,9 @@ export const RELEASED_FORM_PLACARDS = {
     [
       [0, "Stack", "Straight arms; keep heels against the wall."],
       [0, "Brace", "Brace your torso; keep legs together."],
-      [1, "Lower", "Bend elbows; lower under control."],
+      [0.7, "Lower", "Bend elbows; lower under control."],
       [1, "Touch lightly", "Touch lightly; keep support through your palms."],
-      [0, "Press", "Press through both palms to straight arms."],
+      [0.4, "Press", "Press through both palms to straight arms."],
       [0, "Reset", "Reset with head neutral and heels supported."],
     ],
     [
@@ -264,10 +263,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Biceps"],
     [
       [0, "Reach", "Extend arms; keep both feet braced."],
-      [0.5, "Pull", "Pull smoothly with wrists straight."],
-      [1, "Row", "Draw elbows back; keep chest tall."],
+      [0.4, "Pull", "Pull smoothly with wrists straight."],
+      [0.7, "Row", "Draw elbows back; keep chest tall."],
       [1, "Squeeze", "Bring the handle toward your lower ribs."],
-      [0.5, "Return", "Extend arms under control; avoid rocking."],
+      [0.4, "Return", "Extend arms under control; avoid rocking."],
       [0, "Reset", "Keep feet braced; keep back neutral."],
     ],
     [
@@ -288,12 +287,12 @@ export const RELEASED_FORM_PLACARDS = {
     ["Quads"],
     ["Core", "Calves", "Hamstrings"],
     [
-      [0, "Seated drive", "Stay seated; pedal with controlled resistance."],
-      [0.5, "Seated recovery", "Keep your knees tracking over your feet."],
-      [0.5, "Hold seated", "Keep a relaxed hold on the bars."],
-      [1, "Standing drive", "Rise from the saddle; keep pedalling controlled."],
-      [1, "Hold standing", "Support yourself through the pedals and bars."],
-      [0, "Return seated", "Sit back onto the saddle smoothly."],
+      [0, "Drive", "Stay seated; push one pedal down smoothly."],
+      [0.25, "Bottom turn", "Keep your knees tracking over your feet."],
+      [0.5, "Switch sides", "Drive with your opposite leg; hips still."],
+      [0.5, "Hold steady", "Keep a relaxed hold on the bars."],
+      [0.75, "Top turn", "Let the rear pedal rise; stay seated."],
+      [0, "Return", "Keep pedalling smoothly through the top."],
     ],
     [
       "Dial in seat and bar height. Seat level with the bars for most.",
@@ -355,9 +354,9 @@ export const RELEASED_FORM_PLACARDS = {
     [
       [0, "Set", "Keep your back supported and hips seated."],
       [0, "Brace", "Brace your torso and grip the handles."],
-      [1, "Squeeze", "Straighten your legs and squeeze your quads."],
+      [0.7, "Squeeze", "Straighten your legs and squeeze your quads."],
       [1, "Hold", "Keep your hips down and hands gripping."],
-      [0, "Return", "Bend your knees slowly; control the resistance."],
+      [0.4, "Return", "Bend your knees slowly; control the resistance."],
       [0, "Reset", "Return to bent knees without losing control."],
     ],
     [
@@ -423,9 +422,9 @@ export const RELEASED_FORM_PLACARDS = {
     [
       [0, "Reach", "Extend arms toward pulley, palms down."],
       [0, "Brace", "Stay steady; set your shoulder blades."],
-      [1, "Rotate", "Pull toward face, separating grips past ears."],
+      [0.7, "Rotate", "Pull toward face, separating grips past ears."],
       [1, "Squeeze", "Keep elbows high and knuckles up."],
-      [0, "Return", "Return slowly with your elbows high."],
+      [0.4, "Return", "Return slowly with your elbows high."],
       [0, "Reset", "Straighten arms; keep cable tension."],
     ],
     [
@@ -440,9 +439,9 @@ export const RELEASED_FORM_PLACARDS = {
     [
       [0, "Stretch", "Let your arms reach full extension."],
       [0, "Hinge", "Keep your back flat and hips still."],
-      [1, "Top", "Draw the handle toward your lower chest."],
+      [0.7, "Top", "Draw the handle toward your lower chest."],
       [1, "Squeeze", "Keep elbows back and both grips closed."],
-      [0, "Return", "Return to straight arms without rounding."],
+      [0.4, "Return", "Return to straight arms without rounding."],
       [0, "Reset", "Stay hinged; keep both feet planted."],
     ],
     [
@@ -520,10 +519,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Rhomboids", "Traps"],
     [
       [0, "Reach", "Keep your chest against the pad."],
-      [0.5, "Open", "Open both arms with elbows softly bent."],
+      [0.4, "Open", "Open both arms with elbows softly bent."],
       [1, "Squeeze", "Spread the handles; keep your shoulders down."],
       [1, "Hold", "Hold wide without arching or shrugging."],
-      [0.5, "Return", "Return slowly; keep your elbows softly bent."],
+      [0.7, "Return", "Return slowly; keep your elbows softly bent."],
       [0, "Reset", "Keep tension as the handles return."],
     ]
   ),
@@ -572,10 +571,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Triceps", "Front Delts"],
     [
       [0, "Set", "Hold the unracked bar above your chest."],
-      [0.12, "Lower", "Lower toward your chest with wrists stacked."],
+      [0.4, "Lower", "Lower toward your chest with wrists stacked."],
       [1, "Bottom", "Touch your mid-chest without bouncing."],
       [1, "Hold", "Keep head, back and feet supported."],
-      [0.12, "Press", "Press upward along the guides."],
+      [0.7, "Press", "Press upward along the guides."],
       [0, "Finish", "Extend both elbows; keep your shoulders supported."],
     ]
   ),
@@ -598,10 +597,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Glutes", "Hamstrings"],
     [
       [0, "Set", "Keep leading foot fully on the box."],
-      [0.5, "Drive", "Drive through the leading heel; rise steadily."],
+      [0.4, "Drive", "Drive through the leading heel; rise steadily."],
       [1, "Stand", "Bring the trailing foot onto the box."],
       [1, "Hold", "Stand tall; keep the bar steady."],
-      [0.5, "Lower", "Step back down with control."],
+      [0.7, "Lower", "Step back down with control."],
       [0, "Return", "Set the trailing foot down quietly."],
     ]
   ),
@@ -637,10 +636,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Hip flexors"],
     [
       [0, "Set", "Keep back supported; grip both handles."],
-      [0.5, "Open", "Press both knees outward under control."],
+      [0.4, "Open", "Press both knees outward under control."],
       [1, "Wide", "Squeeze outer glutes; keep hips seated."],
       [1, "Hold", "Hold open; keep your torso still."],
-      [0.5, "Return", "Bring your knees together slowly."],
+      [0.7, "Return", "Bring your knees together slowly."],
       [0, "Reset", "Maintain tension before the next repetition."],
     ]
   ),
@@ -728,10 +727,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Traps", "Rhomboids"],
     [
       [0, "Reach", "Keep chest supported; reach forward."],
-      [0.6, "Open", "Sweep handles wide with elbows softly bent."],
+      [0.4, "Open", "Sweep handles wide with elbows softly bent."],
       [1, "Squeeze", "Open arms; keep shoulders down."],
       [1, "Hold", "Hold briefly with chest against pad."],
-      [0.6, "Return", "Control the handles inward."],
+      [0.7, "Return", "Control the handles inward."],
       [0, "Reset", "Return forward while maintaining tension."],
     ]
   ),
@@ -832,10 +831,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Traps"],
     [
       [0, "Set", "Brace with the bar on pins."],
-      [0.5, "Rise", "Push through feet; keep arms straight."],
+      [0.4, "Rise", "Push through feet; keep arms straight."],
       [1, "Stand", "Stand tall without leaning back."],
       [1, "Hold", "Keep the bar close to thighs."],
-      [0.5, "Lower", "Hinge back and lower under control."],
+      [0.7, "Lower", "Hinge back and lower under control."],
       [0, "Reset", "Settle the bar onto both pins."],
     ]
   ),
@@ -858,10 +857,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Shoulders"],
     [
       [0, "Stretch", "Bend elbows with upper arms raised."],
-      [0.2, "Extend", "Extend elbows while keeping your torso still."],
+      [0.4, "Extend", "Extend elbows while keeping your torso still."],
       [1, "Finish", "Straighten arms without locking elbows forcefully."],
       [1, "Control", "Keep the rope steady above your head."],
-      [0.2, "Return", "Bend elbows slowly against the cable tension."],
+      [0.7, "Return", "Bend elbows slowly against the cable tension."],
       [0, "Reset", "Return to your controlled overhead stretch."],
     ]
   ),
@@ -978,12 +977,12 @@ export const RELEASED_FORM_PLACARDS = {
     ["Core"],
     ["Shoulders", "Glutes"],
     [
-      [0, "Set", "Place elbows under shoulders and brace."],
       [1, "Load", "Partner places plate over your shoulder blades."],
+      [1, "Set", "Place elbows under shoulders and brace."],
       [1, "Brace", "Tighten your core and glutes."],
       [1, "Hold", "Keep your body straight and still."],
       [1, "Breathe", "Breathe shallowly while maintaining your brace."],
-      [0, "Finish", "Have your partner remove the plate."],
+      [1, "Finish", "Have your partner remove the plate."],
     ]
   ),
   "cable-glute-kickback": placard(
@@ -1416,7 +1415,7 @@ export const RELEASED_FORM_PLACARDS = {
       [0.5, "Rack", "Stand tall; bar rests on front shoulders."],
       [0, "Squat", "Squat to parallel; keep elbows high."],
       [0.25, "Drive", "Drive through feet; keep the bar racked."],
-      [0.75, "Press", "Use leg drive to press overhead."],
+      [0.5, "Press", "Use leg drive to press overhead."],
       [1, "Overhead", "Extend arms overhead; keep your ribs braced."],
       [0.5, "Return", "Lower to front rack; squat again smoothly."],
     ]
@@ -1634,10 +1633,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Brachioradialis", "Forearms"],
     [
       [0, "Set", "Use overhand grip; keep your wrists straight."],
-      [0.65, "Curl", "Curl upward, keeping elbows beside your ribs."],
+      [0.4, "Curl", "Curl upward, keeping elbows beside your ribs."],
       [1, "Top", "Bring the bar toward your shoulders."],
       [1, "Hold", "Pause briefly without bending your wrists."],
-      [0.65, "Lower", "Lower slowly with your overhand grip locked."],
+      [0.7, "Lower", "Lower slowly with your overhand grip locked."],
       [0, "Return", "Return to thighs without swinging your torso."],
     ]
   ),
@@ -1690,10 +1689,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Rhomboids", "Rear Delts", "Biceps"],
     [
       [0, "Stretch", "Brace your thigh; extend the working arm."],
-      [0.5, "Pull", "Draw your elbow back; keep hips steady."],
+      [0.4, "Pull", "Draw your elbow back; keep hips steady."],
       [1, "Row", "Bring the loaded end toward your hip."],
       [1, "Control", "Keep your wrist aligned and torso steady."],
-      [0.5, "Lower", "Lower along the same arc with control."],
+      [0.7, "Lower", "Lower along the same arc with control."],
       [0, "Return", "Return to a full arm stretch."],
     ]
   ),
@@ -1904,7 +1903,7 @@ export const RELEASED_FORM_PLACARDS = {
         "Secure ankles; keep head and hips supported.",
       ],
       [
-        0.5,
+        0.4,
         "Lower under control",
         "Lower toward lower chest; keep wrists stacked.",
       ],
@@ -1914,7 +1913,7 @@ export const RELEASED_FORM_PLACARDS = {
         "Pause without bouncing",
         "Pause gently; keep head and hips supported.",
       ],
-      [0.5, "Press up and back", "Press up and back with ankles secured."],
+      [0.7, "Press up and back", "Press up and back with ankles secured."],
       [
         0,
         "Complete the press",
@@ -1975,10 +1974,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Triceps", "Front deltoids", "Core"],
     [
       [0, "Brace at the top", "Brace straight; plate centred on upper back."],
-      [0.5, "Lower together", "Lower together; elbows angled back about 45°."],
+      [0.4, "Lower together", "Lower together; elbows angled back about 45°."],
       [1, "Pause above the floor", "Stop with your chest just above floor."],
       [1, "Hold control", "Keep your core tight and weight still."],
-      [0.5, "Press up", "Press up without letting your hips sag."],
+      [0.7, "Press up", "Press up without letting your hips sag."],
       [0, "Reset at the top", "Finish arms extended; keep the plate stable."],
     ]
   ),
@@ -2014,10 +2013,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Upper Chest"],
     [
       [0, "Set", "Stand tall with weights before your thighs."],
-      [0.5, "Raise", "Lift forward with a slight elbow bend."],
+      [0.4, "Raise", "Lift forward with a slight elbow bend."],
       [1, "Top", "Stop at shoulder height without shrugging."],
       [1, "Control", "Keep wrists straight and your torso still."],
-      [0.5, "Lower", "Lower both weights slowly without swinging."],
+      [0.7, "Lower", "Lower both weights slowly without swinging."],
       [0, "Reset", "Return weights to the front of thighs."],
     ]
   ),
@@ -2252,10 +2251,10 @@ export const RELEASED_FORM_PLACARDS = {
     ["Obliques"],
     [
       [0, "Set", "Hold handle at chest; brace your core."],
-      [0.5, "Press", "Press forward without turning shoulders or hips."],
+      [0.4, "Press", "Press forward without turning shoulders or hips."],
       [1, "Extend", "Extend arms while keeping your torso still."],
       [1, "Hold", "Hold steady against the sideways cable pull."],
-      [0.5, "Return", "Bend elbows; return slowly toward your chest."],
+      [0.7, "Return", "Bend elbows; return slowly toward your chest."],
       [0, "Reset", "Reset at chest before your next press."],
     ]
   ),

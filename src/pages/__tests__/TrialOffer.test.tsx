@@ -66,8 +66,8 @@ import { track } from "@/lib/lifecycleAnalytics";
 import { toast } from "@/lib/toast";
 import { TRIAL_OFFER } from "@/test/journeyScreens";
 import {
-  PRO_FROM_DAY_ONE,
-  TRAINING_MACROS,
+  FREE_KEEPS,
+  PRO_JOB_LINES,
 } from "@/components/paywall/proIncludesCopy";
 import { TRIAL_OFFER_COPY } from "@/lib/trialOffer";
 import { trialPlanCard } from "@/lib/trialPlanCard";
@@ -109,11 +109,23 @@ function phone() {
   h.plans = PRO_PLANS;
 }
 
+/** Food targets with fat above its floor, so Pro has some to move. */
+const EATS_ENOUGH = {
+  primaryGoal: "general_fitness",
+  weightKg: 75,
+  targetCalories: 2600,
+  targetProtein: 140,
+};
+
 /** An account whose plan setup has just built today, as the offer meets
  *  it: the profile signed in, the plan stored. */
 function planBuilt(answers: Partial<OnboardingDraft> = {}): FirstWeekInput {
   const input = setUpOn(localDateString(new Date()), answers);
-  h.profile = input.profile as unknown as Record<string, unknown>;
+  // Setup works out the food targets too, which the macros line reads.
+  h.profile = {
+    ...EATS_ENOUGH,
+    ...(input.profile as unknown as Record<string, unknown>),
+  };
   seedFirestore({
     "users/trial-uid/programState/current": input.programState as never,
   });
@@ -145,6 +157,7 @@ afterEach(cleanup);
 describe("the trial offer at the end of setup", () => {
   it("names what Pro does from the first day, and the trial", () => {
     phone();
+    h.profile = { ...EATS_ENOUGH };
     show();
     expect(screen.getByText(TRIAL_OFFER.kicker)).toBeInTheDocument();
     expect(
@@ -152,12 +165,8 @@ describe("the trial offer at the end of setup", () => {
     ).toBeInTheDocument();
     // While the plan is read, the macros line is said of it, as it is of
     // most plans once read (the plan card's test below).
-    for (const line of PRO_FROM_DAY_ONE)
-      expect(
-        screen.getByText(
-          line === TRAINING_MACROS ? TRIAL_OFFER_COPY.planMacros : line
-        )
-      ).toBeInTheDocument();
+    for (const line of [PRO_JOB_LINES.ai_meals, TRIAL_OFFER_COPY.planMacros])
+      expect(screen.getByText(line)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Start free trial" })
     ).toBeInTheDocument();
@@ -166,6 +175,54 @@ describe("the trial offer at the end of setup", () => {
       screen.getByText("7 days free, then £39.99 a year.")
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
+  });
+
+  it("offers no macro shift of nothing where there is no fat to move, and readiness as later", () => {
+    phone();
+    h.profile = {
+      primaryGoal: "lose_fat",
+      weightKg: 85,
+      targetCalories: 1500,
+      targetProtein: 170,
+    };
+    show();
+    expect(screen.queryByText(TRIAL_OFFER_COPY.planMacros)).toBeNull();
+    expect(screen.queryByText(PRO_JOB_LINES.training_macros)).toBeNull();
+    // Readiness needs a watch and a week of nights: not a first-day job.
+    expect(
+      screen
+        .getByRole("list", { name: "What Pro adds from your first day" })
+        .querySelectorAll("li")
+    ).toHaveLength(1);
+    expect(
+      screen.getByText(/If your sleep is in Apple Health/)
+    ).toBeInTheDocument();
+  });
+
+  it("says what comes later as later, and sells no pace, which are free", () => {
+    phone();
+    const { container } = show();
+    expect(container).toHaveTextContent(TRIAL_OFFER_COPY.later);
+    expect(TRIAL_OFFER_COPY.later).toMatch(/two weeks of meals and weigh-ins/);
+    expect(container.textContent).not.toMatch(/paces|unlock/i);
+  });
+
+  it("says of the charts what is true: free shows 3 months, Pro the rest", () => {
+    // A free account keeps drawing charts after 3 months.
+    expect(TRIAL_OFFER_COPY.later).toContain(
+      "Free charts show your last 3 months. Pro shows everything before them."
+    );
+  });
+
+  it("says what stays free under the plans", () => {
+    phone();
+    show();
+    expect(
+      screen
+        .getByRole("radiogroup")
+        .compareDocumentPosition(screen.getByText(FREE_KEEPS)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("shows the product beside its words: a meal photo being read", () => {
@@ -234,20 +291,79 @@ describe("the trial offer at the end of setup", () => {
   );
 
   it.each([
-    ["half", "Your full half marathon plan beyond week 1"],
-    ["marathon", "Your full marathon plan beyond week 1"],
-    ["50k", "Your full 50K plan beyond week 1"],
-    ["50mi", "Your full 50-mile race plan beyond week 1"],
-    ["100k", "Your full 100K plan beyond week 1"],
+    ["half", "half marathon"],
+    ["marathon", "marathon"],
+    ["50k", "50K"],
+    ["50mi", "50-mile race"],
+    ["100k", "100K"],
   ] as const)(
-    "adds the runner's %s race plan beyond week 1",
-    (distance, expected) => {
+    "says when the runner's %s race plan needs Pro, outside the first day's list",
+    (distance, race) => {
       phone();
       h.profile = { ...h.profile, raceGoal: { distance } };
       show();
-      expect(screen.getByText(expected)).toBeInTheDocument();
+      expect(
+        screen.getByText(`From week 2, your ${race} plan is part of Pro.`)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("list", { name: "What Pro adds from your first day" })
+      ).not.toHaveTextContent(race);
     }
   );
+
+  it("opens on the race plan's weeks, not a plate, where that plan waits on Pro today", async () => {
+    phone();
+    h.profile = {
+      ...h.profile,
+      raceGoal: { distance: "half" },
+      racePlanFreeWeekUsed: true,
+    };
+    show();
+    expect(
+      screen.getByText("Your full half marathon plan")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: /^Sample: a meal photo/ })
+    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-pro-lead="race_plan"]')
+      ).not.toHaveAttribute("aria-busy")
+    );
+  });
+
+  it("on a short screen the offer comes before the plan card, and only the price and the two buttons are pinned", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-height: 640px)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    phone();
+    show();
+    const heading = screen.getByRole("heading", {
+      name: "Try Pro free for 7 days",
+    });
+    expect(
+      heading.compareDocumentPosition(screen.getByTestId("trial-plan-card")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const footer = document.querySelector("footer")!;
+    expect(footer).toHaveTextContent("7 days free, then £39.99 a year.");
+    expect(footer).toHaveTextContent("Not now");
+    expect(footer).not.toHaveTextContent(/Renews automatically/);
+    expect(screen.getAllByText(/Renews automatically/)).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("does not call a half marathon plan free, since only its first week is", () => {
+    phone();
+    h.profile = { ...h.profile, raceGoal: { distance: "half" } };
+    show();
+    expect(
+      screen.getByText(/so does week 1 of your half marathon plan\./)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(TRIAL_OFFER_COPY.lead)).toBeNull();
+  });
 
   it("a purchase waiting on approval goes Home and says so", async () => {
     phone();
@@ -397,7 +513,7 @@ describe("the plan card that opens the offer", () => {
     ).toBeGreaterThan(0);
     // Pro's macros line is said of the plan above it.
     expect(screen.getByText(TRIAL_OFFER_COPY.planMacros)).toBeInTheDocument();
-    expect(screen.queryByText(TRAINING_MACROS)).toBeNull();
+    expect(screen.queryByText(PRO_JOB_LINES.training_macros)).toBeNull();
     expect(screen.getByText(TRIAL_OFFER_COPY.lead)).toBeInTheDocument();
   });
 
@@ -422,6 +538,6 @@ describe("the plan card that opens the offer", () => {
     );
     expect(screen.getByText(TRIAL_OFFER.kicker)).toBeInTheDocument();
     // No plan's training days to speak of: the general line.
-    expect(screen.getByText(TRAINING_MACROS)).toBeInTheDocument();
+    expect(screen.getByText(PRO_JOB_LINES.training_macros)).toBeInTheDocument();
   });
 });

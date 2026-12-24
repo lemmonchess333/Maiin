@@ -137,7 +137,9 @@ export function notifyMealsLogged(
   uid: string,
   ids: readonly string[],
   message: string,
-  telemetry?: MealLogTelemetry
+  telemetry?: MealLogTelemetry,
+  /** A second line, for something about how the meal was read. */
+  detail?: string
 ) {
   haptic("success");
   // Emitted here rather than at each caller: this function already runs on
@@ -160,6 +162,7 @@ export function notifyMealsLogged(
       : "Saved on this phone. Syncs when you’re back online",
     {
       duration: 5000,
+      description: detail,
       action: {
         label: "Undo",
         onClick: async () => {

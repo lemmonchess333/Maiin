@@ -1,0 +1,146 @@
+{
+  "exerciseId": "lu-raise",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 993,
+  "height": 1374,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/lu-raise/4.webp",
+    "sha256": "24448bb95ee71a883b43a778c86a58ef4f2d6aeb5645acb609b49f87e05c01f7"
+  },
+  "cueSha256": "5ee554c9997f8d932535674459a491f3b045df2ab5f8d13f7f257025dc827777",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/lu-raise/1.webp",
+      "sha256": "6aef2e07c43884a471fae61454e4cc0495cec6ac408ad22d72d51877a071e73b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/lu-raise/1.webp",
+        "sha256": "b6c3499e5ba03e9c4752b6518b3bc3d33bde18078f906a7ee6877d9f07c1d947",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/lu-raise/2.webp",
+      "sha256": "5e6db28ce8b99fd8b33ec555f3cb52ee3212dbf81378c761bedd685c4e05dc30",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/lu-raise/2.webp",
+        "sha256": "20027691446c265af027ddc2737fff1243f889ab6a2ffd2f7503393f822c12fa",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/lu-raise/3.webp",
+      "sha256": "23a4866099bc362073be2008d13557a77ef405de9073958664305d8c03c5b512",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/lu-raise/3.webp",
+        "sha256": "3c7ad7fdfa6ebb93580cfbf5dc4231dd1e1d69b1e2f393cca2613abc761ab9d6",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/lu-raise/4.webp",
+      "sha256": "24448bb95ee71a883b43a778c86a58ef4f2d6aeb5645acb609b49f87e05c01f7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/lu-raise/4.webp",
+        "sha256": "791f568184a3fbfa56b9e18e5e398bec9599b80a0abf527d48b6050674744ec2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/lu-raise/5.webp",
+      "sha256": "23a4866099bc362073be2008d13557a77ef405de9073958664305d8c03c5b512",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/lu-raise/5.webp",
+        "sha256": "3c7ad7fdfa6ebb93580cfbf5dc4231dd1e1d69b1e2f393cca2613abc761ab9d6",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/lu-raise/6.webp",
+      "sha256": "5e6db28ce8b99fd8b33ec555f3cb52ee3212dbf81378c761bedd685c4e05dc30",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/lu-raise/6.webp",
+        "sha256": "20027691446c265af027ddc2737fff1243f889ab6a2ffd2f7503393f822c12fa",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/lu-raise.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/lu-raise.json"
+  }
+}

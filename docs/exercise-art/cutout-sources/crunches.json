@@ -1,10 +1,9 @@
 {
-  "reference": "form-frames/crunches/3.webp",
-  "referenceSha256": "2250788079500c8503ab1d494bc0b7f1c5c896297eba35b056f124ae7193062c",
-  "image": "crunches.png",
-  "imageSha256": "70be05e793469824849fc523e5d607a1b2021ee12d8dba42fadd1bf9e408070f",
-  "method": "image_gen.imagegen transparent derivative. Reviewed separately: minor outline and framing differences; guide frames unchanged.",
   "reviewStatus": "reviewed",
-  "reviewedAt": "2026-10-03T09:52:43.264303+00:00",
+  "image": "crunches.png",
+  "imageSha256": "a390a5aca1062f9211e04f66bd0c6e02c87165ca0fd945b5781cf8e901aeb038",
+  "reference": "form-frames/crunches/3.webp",
+  "referenceSha256": "9aee1abaf95c25b91ec34615e8a280f58eab0f88a519af3c52e8f1143108a675",
+  "method": "The earlier prepared cut-out in the shading of 24 December 2026 (scripts/art/form-art-shade.py): main #5C48EB, helping #BEB4FA. Outline and transparency unchanged. Its earlier method: image_gen.imagegen transparent derivative. Reviewed separately: minor outline and framing differences; guide frames unchanged.",
   "reviewEvidence": "docs/exercise-art/releases/2026-10-03/crunches-evidence"
 }

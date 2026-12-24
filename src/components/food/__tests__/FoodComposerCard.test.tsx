@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { createRef } from "react";
 
@@ -58,11 +59,9 @@ function renderComposer(over: Record<string, any> = {}) {
       loading: false,
       remaining: 0,
       limit: 0,
-      isUnlimited: true,
       resetDate: new Date("2026-06-10T00:00:00"),
     },
     scanOverrides: { onClick: vi.fn(), locked: false },
-    onUpgrade: vi.fn(),
     onManualOpen: vi.fn(),
     ...over,
   };
@@ -331,55 +330,52 @@ describe("FoodComposerCard — visible manual entry", () => {
   });
 });
 
-describe("FoodComposerCard — conditional quota caption (wave2 B)", () => {
+describe("FoodComposerCard — the day's AI reads, once nearly gone (wave2 B)", () => {
   const quota = (over: Record<string, unknown> = {}) => ({
     loading: false,
     remaining: 5,
-    limit: 10,
-    isUnlimited: false,
+    limit: DAILY_AI_LIMITS.pro,
     resetDate: new Date("2026-06-10T00:00:00"),
     ...over,
   });
+  const caption = () => screen.queryByText(/AI reads?\b/);
 
-  it("renders NO quota caption when the user has headroom (remaining > 1)", () => {
-    renderComposer({ scanUsage: quota({ remaining: 5 }) });
-    expect(screen.queryByText(/scan.* left/i)).toBeNull();
-    expect(screen.queryByText(/out of scans/i)).toBeNull();
+  it("says nothing while there are reads left (remaining > 1)", () => {
+    renderComposer({ scanUsage: quota({ remaining: 2 }) });
+    expect(caption()).toBeNull();
   });
 
-  it("renders NO quota caption for unlimited (Pro/trial) users", () => {
-    renderComposer({
-      scanUsage: quota({ remaining: 0, isUnlimited: true }),
-    });
-    expect(screen.queryByText(/out of scans/i)).toBeNull();
+  it("says nothing while the count is read", () => {
+    renderComposer({ scanUsage: quota({ remaining: 0, loading: true }) });
+    expect(caption()).toBeNull();
   });
 
-  it("renders NO quota caption when limit === 0 (Pro-only tier — the scanner carries the gate)", () => {
+  it("says nothing on a plan with no AI (limit 0): the scanner carries that gate", () => {
     renderComposer({
       scanUsage: quota({ remaining: 0, limit: 0 }),
       scanOverrides: { onClick: vi.fn(), locked: true },
     });
-    expect(screen.queryByText(/out of scans/i)).toBeNull();
+    expect(caption()).toBeNull();
     // The way in is still there: the same Scan button.
     expect(screen.getByRole("button", { name: "Scan a meal" })).toBeTruthy();
   });
 
-  it("renders the last-scan caption at remaining === 1", () => {
+  it("warns at the last read", () => {
     renderComposer({ scanUsage: quota({ remaining: 1 }) });
-    expect(screen.getByText("1 free scan left · resets at 00:00")).toBeTruthy();
+    expect(
+      screen.getByText("1 AI read left today · resets at 00:00")
+    ).toBeTruthy();
   });
 
-  it("renders the exhausted caption with a working upgrade action at remaining === 0 (real quota)", () => {
-    const onUpgrade = vi.fn();
-    renderComposer({ scanUsage: quota({ remaining: 0 }), onUpgrade });
-    // Pro's own daily cap, not "unlimited": the server stops Pro at
-    // DAILY_AI_LIMITS too.
-    const cta = screen.getByRole("button", {
-      name: "Out of scans · upgrade for 15 a day · resets at 00:00",
-    });
-    expect(cta.textContent).not.toMatch(/unlimited/i);
-    fireEvent.click(cta);
-    expect(onUpgrade).toHaveBeenCalledTimes(1);
+  it("says what was used and when it comes back, with nothing to buy", () => {
+    renderComposer({ scanUsage: quota({ remaining: 0 }) });
+    const line = screen.getByText(
+      `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads · they come back at 00:00`
+    );
+    // Only a Pro account gets here, so an offer of Pro would sell it the
+    // plan it is on.
+    expect(line.closest("button")).toBeNull();
+    expect(screen.queryByText(/upgrade|pro\b/i)).toBeNull();
   });
 });
 

@@ -45,6 +45,7 @@ import {
 import type { UserProfile } from "@/lib/auth";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { formatDayMonth } from "@/utils/formatters";
+import { withStartOnArrival } from "@/features/run/startOnArrival";
 import {
   APPLIED,
   type RealignOutcome,
@@ -859,7 +860,7 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
       expect(
         screen.getByText(
-          "After your free week, your race plan is part of Pro. Runs you record stay free."
+          "Your race plan is part of Pro. Race day and the runs you record stay free."
         )
       ).toBeInTheDocument();
       /* It opens Pro, so it carries Pro's lock, not the play mark that
@@ -869,6 +870,22 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       expect(pro.querySelector("svg.lucide-play")).toBeNull();
       fireEvent.click(pro);
       expect(navigateMock).toHaveBeenLastCalledWith("/upgrade?from=race_plan");
+      // What the person can do without Pro is the filled button, as on Home.
+      const free = screen.getByRole("button", { name: "Free run" });
+      expect(
+        free.compareDocumentPosition(pro) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      fireEvent.click(free);
+      expect(navigateMock).toHaveBeenLastCalledWith(
+        withStartOnArrival("/run?type=freerun")
+      );
+      expect(
+        screen.queryByRole("button", { name: "Start free run instead" })
+      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Change to a free plan" })
+      );
+      expect(navigateMock).toHaveBeenLastCalledWith("/settings/run-plan");
       week2.unmount();
     }
 

@@ -9,7 +9,7 @@ import {
 
 /**
  * Home's strip in a renewing store trial's last two days (Sub1 pin 12's
- * Day 6 banner, STATUS 2026-10-06): "Free trial ends tomorrow, then £3.99
+ * Day 6 banner, STATUS 2026-10-06): "Free trial ends tomorrow, then £8.99
  * a month", opening the store's own subscription list, where it is managed,
  * or Account for a trial bought on the website.
  * The onboarding free week has its own strip, which asks them to subscribe;

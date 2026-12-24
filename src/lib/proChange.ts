@@ -4,13 +4,13 @@
  * the profile field's type without importing the module that reads the
  * profile, which made an import cycle.
  */
-export type ProChangeKind = "calories" | "paces";
-
 export interface ProChange {
-  kind: ProChangeKind;
+  /** The calorie target is the one thing Pro changes that the account keeps;
+   *  the word stays so another kind can join it. */
+  kind: "calories";
   /** When the change was made, an ISO instant. */
   at: string;
-  /** Calories in kcal, paces as VDOT. Null for a runner's first paces. */
-  from: number | null;
+  /** In kcal. */
+  from: number;
   to: number;
 }

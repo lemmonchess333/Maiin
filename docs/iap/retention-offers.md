@@ -23,12 +23,12 @@ until `REVENUECAT_WEB_PURCHASE_TOKEN` is configured.
 
 ## Recommended offer
 
-- **Monthly plan → 50% off for 2 months** (≈ £3.49/mo, then back to £6.99).
+- **Monthly plan → 50% off for 2 months** (≈ £4.49/mo, then back to £8.99).
 - **Yearly plan → 25% off the next renewal** (≈ £29.99, then back to £39.99).
 
 The operator's call — tune to taste. The pricing they anchor against is the
-single source of truth in `src/lib/proPlans.ts` (£6.99/mo, £39.99/yr since
-Biz1, 18 November 2026; £3.99 and £34.99 before). When
+single source of truth in `src/lib/proPlans.ts` (£8.99/mo since 23 December
+2026, £6.99 before; £39.99/yr since Biz1, 18 November 2026). When
 Android ships, mirror the same values on Google Play so the deal doesn't diverge
 by platform.
 

@@ -1,0 +1,141 @@
+{
+  "exerciseId": "hack-squat",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1249,
+  "height": 1115,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/hack-squat/1.webp",
+    "sha256": "cbedbce94b996a3937de68fcb5bcc2913365e3432ff75a25da577de052ddbc1e"
+  },
+  "cueSha256": "7614f8e8e0ed597deb6b1033146a6695547a1f7fe9799996d2666534898c9911",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/hack-squat/1.webp",
+      "sha256": "cbedbce94b996a3937de68fcb5bcc2913365e3432ff75a25da577de052ddbc1e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/hack-squat/2026-12-24-redraw/2.webp",
+        "sha256": "2d13436e353f41beaaa6257d04582fca257aadcb5a88708c5ee71a0b469f7af1"
+      }
+    },
+    {
+      "path": "form-frames/hack-squat/2.webp",
+      "sha256": "891ef4e034f6e3be0ccf691297cbe2ab74165d4bcc756e289030b79720de0e86",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/hack-squat/2026-12-24-redraw/1.webp",
+        "sha256": "cbd84fde77187b26eb2b08114861ca8b393848be920f309baf80f4765c03c397"
+      }
+    },
+    {
+      "path": "form-frames/hack-squat/3.webp",
+      "sha256": "466ce92f1484fc71f90d2bc1b9fd4acf83e9f12d16cd2101111b1e43dffad792",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/hack-squat/2026-12-24-redraw/3.webp",
+        "sha256": "9cd3c31257ac84ac15216e9ecbb4898cbb2e553579e4de869e9838f641ab6896"
+      }
+    },
+    {
+      "path": "form-frames/hack-squat/4.webp",
+      "sha256": "466ce92f1484fc71f90d2bc1b9fd4acf83e9f12d16cd2101111b1e43dffad792",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/hack-squat/2026-12-24-redraw/3.webp",
+        "sha256": "9cd3c31257ac84ac15216e9ecbb4898cbb2e553579e4de869e9838f641ab6896"
+      }
+    },
+    {
+      "path": "form-frames/hack-squat/5.webp",
+      "sha256": "891ef4e034f6e3be0ccf691297cbe2ab74165d4bcc756e289030b79720de0e86",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/hack-squat/2026-12-24-redraw/1.webp",
+        "sha256": "cbd84fde77187b26eb2b08114861ca8b393848be920f309baf80f4765c03c397"
+      }
+    },
+    {
+      "path": "form-frames/hack-squat/6.webp",
+      "sha256": "cbedbce94b996a3937de68fcb5bcc2913365e3432ff75a25da577de052ddbc1e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/hack-squat/2026-12-24-redraw/2.webp",
+        "sha256": "2d13436e353f41beaaa6257d04582fca257aadcb5a88708c5ee71a0b469f7af1"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/hack-squat.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-27/hack-squat.json"
+  }
+}

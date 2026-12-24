@@ -1,0 +1,145 @@
+{
+  "exerciseId": "incline-treadmill-walk",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1250,
+  "height": 940,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/incline-treadmill-walk/1.webp",
+    "sha256": "8a394ee36a599c45fbb8a3c36c9971f594842114a4be3eb0a50ff6e0fb7c8ba2"
+  },
+  "cueSha256": "569fedb68c28e67028415ad4d675bcfac08e00933e87bc47db8d1585ad3c9566",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/incline-treadmill-walk/1.webp",
+      "sha256": "8a394ee36a599c45fbb8a3c36c9971f594842114a4be3eb0a50ff6e0fb7c8ba2",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/incline-treadmill-walk/1.webp",
+        "sha256": "b3dff293c1af2fb00942c3bc50f2effbc2a17e1981848dfff5368d947282f473",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/incline-treadmill-walk/2.webp",
+      "sha256": "387e8075fa9e4f87098a15cb9073d6f2e6d372979f0b38499d53d0a41bdb8f5a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/incline-treadmill-walk/2.webp",
+        "sha256": "926ee1e63086626dd1f9cdb3edd5062609977e9cbc5df85915c41441bd9e184d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/incline-treadmill-walk/3.webp",
+      "sha256": "a900c1b80e7a0f17dbfabdb0359ea01f1b2eaa8f4752d78a8d6a347e844f8c69",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/incline-treadmill-walk/3.webp",
+        "sha256": "f6b5f88c7ddc8152b006e0170a6163c88e741a235a1956ce29b8f9ca529336d2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/incline-treadmill-walk/4.webp",
+      "sha256": "7cbf353edaab6a5345aea668f6217615b64b950510b1bb5c604a67b1104cc839",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/incline-treadmill-walk/4.webp",
+        "sha256": "69044609d3c1c6849f97f6bb619090e7d5ebb59399d34ec2332bca8676eea270",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/incline-treadmill-walk/5.webp",
+      "sha256": "5095fb4ca5199d04195cb9a867568e164ff996ce4e882f302274c35761514241",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/incline-treadmill-walk/5.webp",
+        "sha256": "b593eacd03a0d178608f3d072780f65160264f1e7da96d71a40aae092c9037d8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/incline-treadmill-walk/6.webp",
+      "sha256": "bc501e3f03cf0c547dfb74f62ac1c033265a3fd087955f01349e83462ce5d65e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/incline-treadmill-walk/6.webp",
+        "sha256": "3301781a93371ec9c0b294e406a8ec35313d643c5dcf2443ce86d061de6e4886",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/incline-treadmill-walk.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/incline-treadmill-walk.json"
+  }
+}

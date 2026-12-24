@@ -1,0 +1,142 @@
+{
+  "exerciseId": "leg-press",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1120,
+  "height": 895,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/leg-press/1.webp",
+    "sha256": "b72b7b150eaa6e390caef019db14e3054c2639eabe897705f3940fbd66553047"
+  },
+  "cueSha256": "cb5053df3c1c89d0fc0a607be8f3195f61eafacbc3a6f236319bb176574e5128",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/leg-press/1.webp",
+      "sha256": "b72b7b150eaa6e390caef019db14e3054c2639eabe897705f3940fbd66553047",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/leg-press/2026-12-24-redraw/4.webp",
+        "sha256": "588184b262e4a3f185cab004105ee9586190e9cf58196d4ba1c91f22f4e11ead"
+      }
+    },
+    {
+      "path": "form-frames/leg-press/2.webp",
+      "sha256": "b72b7b150eaa6e390caef019db14e3054c2639eabe897705f3940fbd66553047",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/leg-press/2026-12-24-redraw/4.webp",
+        "sha256": "588184b262e4a3f185cab004105ee9586190e9cf58196d4ba1c91f22f4e11ead"
+      }
+    },
+    {
+      "path": "form-frames/leg-press/3.webp",
+      "sha256": "329fcc367bc1085e2a013617f9f3947058faab40cc362856d6334bf7602420a7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/leg-press/2026-12-24-redraw/2.webp",
+        "sha256": "b83b984ecf8543b82b3eee45e27c77345e444db8fe836babe4b7aed76e4d94a4"
+      }
+    },
+    {
+      "path": "form-frames/leg-press/4.webp",
+      "sha256": "e3ca4127361a43cbf1f19f6b4a0e719c9fc77cc4140e72006e76c599101863d7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/leg-press/2026-12-24-redraw/1.webp",
+        "sha256": "4a7d3a06787c8bfb3aec3016a94c43b6415e7bcb475fc593c90011f3a401cbed"
+      }
+    },
+    {
+      "path": "form-frames/leg-press/5.webp",
+      "sha256": "8a5da26728e0fa7505cd9d03f4c528b5d23161b181f7cb5dcddc7ceb5ac7e6f0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/leg-press/2026-12-24-redraw/5.webp",
+        "sha256": "976337baff53a9095e0a8fd024a89c36ee6984b711874f191c49722909fdb47b"
+      }
+    },
+    {
+      "path": "form-frames/leg-press/6.webp",
+      "sha256": "b72b7b150eaa6e390caef019db14e3054c2639eabe897705f3940fbd66553047",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/leg-press/2026-12-24-redraw/4.webp",
+        "sha256": "588184b262e4a3f185cab004105ee9586190e9cf58196d4ba1c91f22f4e11ead"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/leg-press.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/leg-press.json"
+  }
+}

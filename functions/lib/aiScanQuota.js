@@ -1,20 +1,17 @@
 /**
- * F1b — daily-windowed AI scan quota with per-action counters.
+ * The daily allowance of AI reads: a meal photo, a nutrition label or a
+ * typed meal sent to Gemini. One count for all of them.
  *
- * Locked design (Sub1 row F1b → B+C hybrid, see plan file):
+ *   plan | reads a day
+ *   -----|------------
+ *   free | 0
+ *   pro  | 15
  *
- *   action     | free / day | pro / day | Notes
- *   -----------|------------|-----------|----------------------------------
- *   text_ai    | 0          | 15        | 15 is the server-side
- *               |            |           | abuse-protection cap.
- *   image_ai   | 0          | 15        | Image-AI is Pro-only (free=0).
- *
- * 15 a day, not the 100 F1b first set (Biz1 call 7, 18 November 2026):
- * someone eating five times a day, with a rescan of each, stays under it,
- * and one account at the cap costs about $7 a month in Gemini 3.8 Flash
- * at the prices from 1 January 2027, where 100 of each could cost about
- * $46, many times what a yearly subscriber pays (the business plan in
- * PR #3415, section 6.4).
+ * One allowance, not one per kind (owner, 24 December 2026). F1b counted photos
+ * and typed meals apart, 100 of each a day and then 15 (Biz1 call 7), so
+ * the most one account could cost was both together, and a person had two
+ * numbers to keep in mind for what is one thing: having a meal read. Fifteen
+ * covers every meal of a day with room to read some again.
  *
  * The free plan has no AI: Apple's 7-day trial is how someone tries it.
  *
@@ -30,26 +27,21 @@
  *
  * Trial bypass: `computeEffectiveTier` returns "pro" while the
  * trial is active (Sub1a P1 maps Stripe `trialing` → `subscriptionTier: "pro"`),
- * so trialing users hit the Pro limits without an extra branch here.
+ * so trialing users hit the Pro limit without an extra branch here.
  *
  * Storage: `scanUsage/{uid}` doc, shape
  *   {
- *     text_ai:  { day: "YYYY-MM-DD", count: number },  // UTC day
- *     image_ai: { day: "YYYY-MM-DD", count: number },
+ *     ai:         { day: "YYYY-MM-DD", count: number },  // UTC day
+ *     ai_refunds: { day: "YYYY-MM-DD", count: number },  // see below
  *     updatedAt: serverTimestamp,
  *   }
- * (Older documents also carry a `timezone`, which nothing reads.)
- *
- * Old shape `{ count, month }` (pre-F1b monthly counter) is read as
- * count=0 — equivalent to no usage today. Legacy users get a
- * fresh window on their first post-F1b call; no migration script
- * needed.
  *
  * Mirror discipline (ADR-0008): `DAILY_LIMITS` below mirrors
- * src/lib/subscription.ts `DAILY_AI_LIMITS`, and this is the copy that
- * ACTUALLY allows or denies a scan — the client copy only decides whether
- * to render the Scan-Meal CTA or an upgrade prompt. Pinned byte-identical
- * by src/lib/__tests__/aiScanQuota.parity.cross.test.ts. `quotaDayKey`
+ * src/lib/dailyAiLimits.ts `DAILY_AI_LIMITS`, and this is the copy that
+ * ACTUALLY allows or denies a read — the client copy only decides whether
+ * to render the scanner or an upgrade prompt, and `AI_LIMIT_REASON` is
+ * mirrored beside it. Both are pinned by
+ * src/lib/__tests__/aiScanQuota.parity.cross.test.ts. `quotaDayKey`
  * mirrors src/lib/scanQuotaDay.ts `scanQuotaDayKey`, which the client
  * reads the count by; the same cross-test pins the two to one day.
  *
@@ -66,38 +58,30 @@ const admin = require("./adminSdk");
 const { computeEffectiveTier } = require("./../helpers");
 const { utcDateString } = require("./dateUtils");
 
-const ACTION_TEXT_AI = "text_ai";
-const ACTION_IMAGE_AI = "image_ai";
+/** AI reads a day, per plan. */
+const DAILY_LIMITS = Object.freeze({ free: 0, pro: 15 });
 
-const VALID_ACTIONS = Object.freeze([ACTION_TEXT_AI, ACTION_IMAGE_AI]);
+/** The `reason` on the 429 a Pro account gets once its reads are used, so
+ *  the app can tell it from the short rate limit, which is a 429 too, and
+ *  add the local time the reads come back. */
+const AI_LIMIT_REASON = "ai-daily-limit";
 
-const DAILY_LIMITS = Object.freeze({
-  free: { text_ai: 0, image_ai: 0 },
-  pro: { text_ai: 15, image_ai: 15 },
-});
-
-/** The day a scan counts against: the UTC date at `now`. See the header. */
+/** The day a read counts against: the UTC date at `now`. See the header. */
 function quotaDayKey(now = new Date()) {
   return utcDateString(now);
 }
 
 /**
- * Atomic check-and-increment against the daily counter for one
- * action. Returns the decision plus the remaining count + the
- * applicable limit so the caller can surface usage to the user.
+ * Atomic check-and-increment against the daily counter. Returns the
+ * decision plus the remaining count + the applicable limit so the caller
+ * can surface usage to the user.
  *
  * Fail-closed: any transaction error returns `{ allowed: false,
  * error: "quota-check-failed" }` so the caller can either retry or
  * surface a transient-error message. Granting a free Pro call on a
  * transient Firestore blip would defeat the cost guardrail.
  */
-async function checkDailyAiQuota(db, { uid, action, now = new Date() } = {}) {
-  if (!VALID_ACTIONS.includes(action)) {
-    throw new Error(
-      `checkDailyAiQuota: action must be one of ${VALID_ACTIONS.join("|")}, got ${JSON.stringify(action)}`
-    );
-  }
-
+async function checkDailyAiQuota(db, { uid, now = new Date() } = {}) {
   const userRef = db.collection("users").doc(uid);
   const usageRef = db.collection("scanUsage").doc(uid);
 
@@ -106,9 +90,9 @@ async function checkDailyAiQuota(db, { uid, action, now = new Date() } = {}) {
       const userSnap = await tx.get(userRef);
       const userData = userSnap.exists ? userSnap.data() : null;
       const tier = computeEffectiveTier(userData, now);
-      const limit = DAILY_LIMITS[tier][action];
+      const limit = DAILY_LIMITS[tier];
 
-      // Free user attempting image_ai: limit is 0 — hard block.
+      // A free account: the limit is 0, a hard block.
       // No write (no counter to increment) so abuse can't even
       // crowd the doc.
       if (limit === 0) {
@@ -118,26 +102,21 @@ async function checkDailyAiQuota(db, { uid, action, now = new Date() } = {}) {
       const dayKey = quotaDayKey(now);
       const usageSnap = await tx.get(usageRef);
       const usageData = usageSnap.exists ? usageSnap.data() : {};
-      const actionState = usageData[action];
-      // New day OR no prior state OR legacy {count, month} shape.
-      const sameDay =
-        actionState &&
-        typeof actionState === "object" &&
-        actionState.day === dayKey;
+      const state = usageData.ai;
+      // A new day, or no count yet, starts at 0.
       const count =
-        sameDay && typeof actionState.count === "number"
-          ? actionState.count
+        state && state.day === dayKey && typeof state.count === "number"
+          ? state.count
           : 0;
 
       if (count >= limit) {
         return { allowed: false, remaining: 0, limit, tier };
       }
 
-      const nextActionState = { day: dayKey, count: count + 1 };
       tx.set(
         usageRef,
         {
-          [action]: nextActionState,
+          ai: { day: dayKey, count: count + 1 },
           updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         },
         { merge: true }
@@ -148,18 +127,16 @@ async function checkDailyAiQuota(db, { uid, action, now = new Date() } = {}) {
         remaining: limit - count - 1,
         limit,
         tier,
-        // The day this scan was counted against, for a refund.
+        // The day this read was counted against, for a refund.
         dayKey,
       };
     });
   } catch (err) {
-    // Cloud Logging via console.error keeps parity with the
-    // pre-F1b helper's failure path.
-    console.error(`checkDailyAiQuota error for ${uid}/${action}:`, err.message);
+    console.error(`checkDailyAiQuota error for ${uid}:`, err.message);
     return {
       allowed: false,
       remaining: 0,
-      limit: DAILY_LIMITS.free[action],
+      limit: DAILY_LIMITS.free,
       tier: "free",
       error: "quota-check-failed",
     };
@@ -167,11 +144,43 @@ async function checkDailyAiQuota(db, { uid, action, now = new Date() } = {}) {
 }
 
 /**
- * Give back a scan the service failed, not the person: the model answered
+ * The answer when checkDailyAiQuota did not allow the read. Three cases
+ * the person must be able to tell apart: the check itself failed, so try
+ * again; a free account, where reading meals is Pro's; and a Pro account
+ * that has used the day's reads, which is told what it used and is never
+ * asked to upgrade, since it is already on the plan it would be sold. The
+ * app adds the local time the reads come back: the server does not know
+ * the person's zone.
+ */
+function refusedQuotaResponse(quota) {
+  if (quota.error === "quota-check-failed") {
+    return {
+      status: 503,
+      body: {
+        error: "Couldn't check your AI reads. Try again in a moment.",
+        transient: true,
+      },
+    };
+  }
+  const usedUp = quota.limit > 0;
+  return {
+    status: 429,
+    body: {
+      error: usedUp
+        ? `You've used today's ${quota.limit} AI reads.`
+        : "Reading meals with AI is part of Pro.",
+      ...(usedUp ? { reason: AI_LIMIT_REASON } : {}),
+      remaining: 0,
+      limit: quota.limit,
+    },
+  };
+}
+
+/**
+ * Give back a read the service failed, not the person: the model answered
  * 429 (busy) or 5xx, or with nothing that could be read. Before, that cost
- * the day's scan all the same, and a free account has one. A 4xx the
- * request caused keeps the charge, so a bad request cannot be retried for
- * free. Never throws: the refund is not the response.
+ * one of the day's reads all the same. A 4xx the request caused keeps the
+ * charge, so a bad request cannot be retried for free. Never throws: the refund is not the response.
  *
  * 401, 403 and 404 are ours too: the server's own credentials refused, or
  * a model or region that is not served. Nothing in a photo or a typed meal
@@ -181,22 +190,16 @@ async function checkDailyAiQuota(db, { uid, action, now = new Date() } = {}) {
 const OUR_OWN_MODEL_REFUSALS = [401, 403, 404];
 
 /**
- * Scans given back per action in a UTC day. A refund was given for every
- * failure after the charge, and one the person can bring about counts too:
- * a typed list of a hundred and fifty foods runs the answer past its token
- * limit, so it comes back cut short and unreadable, at the most a scan can
+ * Reads given back in a UTC day. A refund was given for every failure
+ * after the charge, and one the person can bring about counts too: a typed list of a hundred and fifty foods runs the answer past its token
+ * limit, so it comes back cut short and unreadable, at the most a read can
  * cost. Without a bound the daily cap became the rate limit: at the
  * 100 a day it was then, about 2,000 full-cost calls a day for one Pro or
- * trial account. Five a day is
- * a Tropos heuristic: more than an honest bad day of the service, far
- * fewer than a loop. The count is kept beside the action's own, with its
- * own day, so the charge's shape is unchanged.
+ * trial account. Five a day is a Tropos heuristic: more than an honest bad day of the service, far
+ * fewer than a loop. The count is kept in `ai_refunds`, with its own day,
+ * beside the reads it gives back.
  */
 const MAX_REFUNDS_PER_DAY = 5;
-
-function refundsKey(action) {
-  return `${action}_refunds`;
-}
 
 function isServiceFailure(modelStatus) {
   return (
@@ -207,14 +210,14 @@ function isServiceFailure(modelStatus) {
   );
 }
 
-async function refundDailyAiQuota(db, { uid, action, dayKey } = {}) {
-  if (!uid || !VALID_ACTIONS.includes(action) || !dayKey) return false;
+async function refundDailyAiQuota(db, { uid, dayKey } = {}) {
+  if (!uid || !dayKey) return false;
   const usageRef = db.collection("scanUsage").doc(uid);
   try {
     return await db.runTransaction(async (tx) => {
       const usage = await tx.get(usageRef);
       const data = usage.exists ? usage.data() || {} : {};
-      const state = data[action];
+      const state = data.ai;
       if (
         !state ||
         state.day !== dayKey ||
@@ -222,7 +225,7 @@ async function refundDailyAiQuota(db, { uid, action, dayKey } = {}) {
         state.count <= 0
       )
         return false;
-      const given = data[refundsKey(action)];
+      const given = data.ai_refunds;
       const refunds =
         given && given.day === dayKey && typeof given.count === "number"
           ? given.count
@@ -231,28 +234,25 @@ async function refundDailyAiQuota(db, { uid, action, dayKey } = {}) {
       tx.set(
         usageRef,
         {
-          [action]: { day: dayKey, count: state.count - 1 },
-          [refundsKey(action)]: { day: dayKey, count: refunds + 1 },
+          ai: { day: dayKey, count: state.count - 1 },
+          ai_refunds: { day: dayKey, count: refunds + 1 },
         },
         { merge: true }
       );
       return true;
     });
   } catch (err) {
-    console.error(
-      `refundDailyAiQuota error for ${uid}/${action}:`,
-      err.message
-    );
+    console.error(`refundDailyAiQuota error for ${uid}:`, err.message);
     return false;
   }
 }
 
 /**
- * What the person is told when the scan failed after it was counted. The
+ * What the person is told when the read failed after it was counted. The
  * model's own status rides along as `modelStatus` when there is one, so the
  * app's step list can show it: a status code, nothing from the request or
- * the answer. Without it, a refused scan reads only "server answered 500".
- * "This one didn't use a scan" is said only when it was given back
+ * the answer. Without it, a refused read shows only "server answered 500".
+ * "This one didn't use an AI read" is said only when it was given back
  * (`refunded`), which the day's bound on refunds can refuse.
  */
 function failedScanResponse(modelStatus, { refunded = true } = {}) {
@@ -263,7 +263,7 @@ function failedScanResponse(modelStatus, { refunded = true } = {}) {
       body: {
         error: "ai-busy",
         message: refunded
-          ? "Food analysis is busy right now. Try again in a minute. This one didn't use a scan."
+          ? "Food analysis is busy right now. Try again in a minute. This one didn't use an AI read."
           : "Food analysis is busy right now. Try again in a minute.",
         ...status,
       },
@@ -276,7 +276,7 @@ function failedScanResponse(modelStatus, { refunded = true } = {}) {
       ? {
           error: "ai-failed",
           message:
-            "Couldn't analyse this. Try again. This one didn't use a scan.",
+            "Couldn't analyse this. Try again. This one didn't use an AI read.",
           ...status,
         }
       : {
@@ -292,9 +292,8 @@ module.exports = {
   isServiceFailure,
   refundDailyAiQuota,
   failedScanResponse,
-  ACTION_TEXT_AI,
-  ACTION_IMAGE_AI,
-  VALID_ACTIONS,
+  refusedQuotaResponse,
+  AI_LIMIT_REASON,
   DAILY_LIMITS,
   quotaDayKey,
   checkDailyAiQuota,

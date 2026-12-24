@@ -37,6 +37,17 @@ describe("personalTargetWords (whole-app grill Q49, Q71, Q87)", () => {
     );
   });
 
+  it("goes by what Pro would set today, for someone Pro had adapted before", () => {
+    // 500 from the target now, but Pro left it 50 away.
+    expect(personalTargetWords(2000, 2500, false, 2000).pro).toBe(
+      "Pro switches you to it today and keeps it up to date."
+    );
+    // Beside the target now, and a few steps from where Pro left it.
+    expect(personalTargetWords(2000, 2020, false, 2250).pro).toMatch(
+      /^Pro moves you to it, at most 150 kcal a week/
+    );
+  });
+
   it("names the free week only when the trial is on offer", () => {
     expect(personalTargetWords(2100, 2500, true).pro).toMatch(
       / The first 7 days are free\.$/

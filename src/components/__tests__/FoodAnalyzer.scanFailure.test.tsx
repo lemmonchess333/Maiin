@@ -19,6 +19,7 @@
  * its own suite).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import {
   render,
   screen,
@@ -150,6 +151,19 @@ describe("FoodAnalyzer — scan outcome routing", () => {
     // pointed at a closed window.
     expect(modal().dataset.detail).toBe(
       "Rate limit reached. Wait a few minutes before analysing more food."
+    );
+  });
+
+  it("the day's reads used → failure beat 'limit', with when they come back", async () => {
+    analyzeFoodMock.mockResolvedValue({
+      data: null,
+      errorMessage: `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at 01:00.`,
+      limitReached: true,
+    });
+    await openAndCapture();
+    await waitFor(() => expect(modal().dataset.failure).toBe("limit"));
+    expect(modal().dataset.detail).toBe(
+      `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at 01:00.`
     );
   });
 

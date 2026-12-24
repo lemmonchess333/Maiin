@@ -1,9 +1,9 @@
 {
   "reviewStatus": "reviewed",
   "image": "side-plank.png",
-  "imageSha256": "7aa480e02f27864f8ead473da76a9ccd582ba160ffd0f60c60269333abb001a6",
+  "imageSha256": "4edf7d89aae4d15d3733931c888a53bde9ed13266cfa4dc5232dbe85c52e164e",
   "reference": "form-frames/side-plank/3.webp",
-  "referenceSha256": "a7c2c9e47b4021896918a7709a1026bf6833bc1a7e6cba5de026c3b824938032",
-  "method": "Removed the detached 659-pixel floor-shadow island in the native transparent card source. Guide drawings and legitimate hand/foot contact shadows are unchanged. Native RGBA edit mask retained in the portable source archive; normal keying/cutout exporter supplies app derivative.",
+  "referenceSha256": "c4902e1f0c26a8681fd7eb188d5c3fb5f92af19732a04ec8826fe70c10186f3a",
+  "method": "The earlier prepared cut-out in the shading of 24 December 2026 (scripts/art/form-art-shade.py): main #5C48EB, helping #BEB4FA. Outline and transparency unchanged, but its two floor shadows are gone. Its earlier method: Removed the detached 659-pixel floor-shadow island in the native transparent card source. Guide drawings and legitimate hand/foot contact shadows are unchanged. Native RGBA edit mask retained in the portable source archive; normal keying/cutout exporter supplies app derivative.",
   "reviewEvidence": "Native source on light/dark reviewed; normal exported card and integrated component evidence: docs/exercise-art/reviews/2026-10-19-illustration-polish/review.json"
 }
