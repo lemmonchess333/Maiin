@@ -182,6 +182,29 @@ describe("quality placement within the actual available week", () => {
     ]);
   });
 
+  it("leaves two easy days before the long run where a gentler plan asks for them (B8)", () => {
+    // Monday and Friday are both two days from a Wednesday long run; only
+    // Friday's leaves the days before it easy.
+    const input = {
+      availableDays: [1, 5],
+      longDay: 3,
+      count: 1 as const,
+      weekSchedule: schedule([1, 3, 5]),
+    };
+    expect(chooseQualityRunSlots(input)).toEqual([1]);
+    expect(chooseQualityRunSlots({ ...input, easyBeforeLong: true })).toEqual([
+      5,
+    ]);
+    // No such day in the week: the session is still placed.
+    expect(
+      chooseQualityRunSlots({
+        ...input,
+        availableDays: [1, 2],
+        easyBeforeLong: true,
+      })
+    ).toEqual([1]);
+  });
+
   it("retains the requested work when no spaced placement is possible", () => {
     expect(
       chooseQualityRunSlots({

@@ -37,6 +37,8 @@ import {
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import RunTuningSettings from "@/components/run/RunTuningSettings";
+import { rollingTuningEffect } from "@/features/program/rollingWeek";
 import RunAvailabilitySettings from "@/components/run/RunAvailabilitySettings";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -78,7 +80,14 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
  * the week from the same `planWeekSchedule(liftDays, weeklyRunDays, …)`
  * derivation, so what the runway preview shows is what the save writes.
  */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
 import { RUN_DAYS_PARAM } from "@/lib/plannedDaysOffer";
@@ -97,6 +106,7 @@ import RacePlanProNote from "./RacePlanProNote";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import {
   getRaceGoalPlannerState,
+  raceTuningEffect,
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
   raceTargetVerdict,
@@ -109,8 +119,12 @@ import {
   type DroppedRace,
 } from "@/lib/raceLink";
 import { parseRaceTimeToSeconds } from "@/lib/runPaces";
-import { resolveDistanceUnit } from "@/lib/distanceUnits";
-import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import {
+  distanceIn,
+  distanceUnitLabel,
+  resolveDistanceUnit,
+} from "@/lib/distanceUnits";
+import { getWeeklyRunTarget, planWeekSchedule } from "@/lib/scheduleUtils";
 import { trainingKind } from "@/lib/trainingKind";
 import {
   layoutWithSport,
@@ -945,28 +959,27 @@ export default function RunPlanSettings({
   );
 
   // Runway preview — same engine the save commits (raceGoalPlanner.ts).
-  const plannerState = useMemo(
-    () =>
-      getRaceGoalPlannerState({
-        distance: raceDistance,
-        climbM: raceClimbM ?? 0,
-        targetDate: raceTargetDate,
-        currentDate: today,
-        liftDays,
-        weeklyRunDays,
-        // Pgm6: preview with the same knobs the save will commit.
-        tuning: { volume: runVolume, difficulty: runDifficulty },
-        runTimeLimits,
-        runningBaseline: draftBaseline,
-        easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
-        existingState: programState,
-        recentLayoff,
-        newRunnerUntil,
-        cameThroughStarter: fromStarter,
-        weekSchedule: planLayout,
-        distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
-        recentRuns: recentRunsDone,
-      }),
+  const plannerInput = useMemo(
+    () => ({
+      distance: raceDistance,
+      climbM: raceClimbM ?? 0,
+      targetDate: raceTargetDate,
+      currentDate: today,
+      liftDays,
+      weeklyRunDays,
+      // Pgm6: preview with the same knobs the save will commit.
+      tuning: { volume: runVolume, difficulty: runDifficulty },
+      runTimeLimits,
+      runningBaseline: draftBaseline,
+      easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
+      existingState: programState,
+      recentLayoff,
+      newRunnerUntil,
+      cameThroughStarter: fromStarter,
+      weekSchedule: planLayout,
+      distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
+      recentRuns: recentRunsDone,
+    }),
     [
       raceDistance,
       raceClimbM,
@@ -988,6 +1001,48 @@ export default function RunPlanSettings({
       recentRunsDone,
     ]
   );
+
+  const plannerState = useMemo(
+    () => getRaceGoalPlannerState(plannerInput),
+    [plannerInput]
+  );
+  // B8: what each tuning choice changes in the plan as edited. Each choice is
+  // a plan built, so the taps on the page come first.
+  const tunedInput = useDeferredValue(plannerInput);
+  const tuningEffect = useMemo(() => {
+    if (runMode === "race_prep") return raceTuningEffect(tunedInput);
+    if (runMode !== "rolling" || !rollingGoal) return null;
+    const plan = tunedInput.existingState?.runPlan;
+    const unit = tunedInput.distanceUnit;
+    return rollingTuningEffect({
+      runner: {
+        tuning: tunedInput.tuning,
+        easyPaceSPerKm: tunedInput.easyPaceSPerKm,
+        runningBaseline: saved.runningBaseline,
+        runTimeLimits: tunedInput.runTimeLimits,
+        newRunnerUntil: tunedInput.newRunnerUntil,
+        cameThroughStarter: tunedInput.cameThroughStarter,
+      },
+      goal: rollingGoal,
+      // The plan's own week; another goal's plan is read from its first.
+      planWeek:
+        plan?.mode === "rolling" && plan.rollingGoal === rollingGoal
+          ? (plan.currentWeek ?? 0)
+          : 0,
+      qualityFrom: plan?.mode === "rolling" ? plan.qualityFrom : undefined,
+      weekSchedule: planWeekSchedule(
+        tunedInput.liftDays,
+        tunedInput.weeklyRunDays,
+        tunedInput.weekSchedule
+      ),
+      weeklyRunDays: tunedInput.weeklyRunDays,
+      today: tunedInput.currentDate,
+      recentLayoff: tunedInput.recentLayoff,
+      recentRuns: tunedInput.recentRuns,
+      distance: (km) =>
+        `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`,
+    });
+  }, [runMode, rollingGoal, tunedInput, saved.runningBaseline]);
 
   // B2: the runs a week of few minutes fits, under the days control. B5: or
   // that a race plan's days can't hold the week they run now.
@@ -1828,44 +1883,14 @@ export default function RunPlanSettings({
           {/* ── Pgm6 tuning knobs (race prep and rolling plans) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
             <>
-              <div className="space-y-2">
-                <div>
-                  <SectionHeading size="compact">
-                    Long-run volume
-                  </SectionHeading>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    How long your longest runs get.
-                  </p>
-                </div>
-                <SegmentedControl
-                  options={[
-                    { value: "lighter", label: "Lighter" },
-                    { value: "standard", label: "Standard" },
-                    { value: "bigger", label: "Bigger" },
-                  ]}
-                  value={runVolume}
-                  onChange={(v) => setRunVolume(v as RunVolumePreset)}
-                  ariaLabel="Long-run volume"
-                />
-              </div>
-              <div className="space-y-2">
-                <div>
-                  <SectionHeading size="compact">Intensity</SectionHeading>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    How much tempo and interval work each week has.
-                  </p>
-                </div>
-                <SegmentedControl
-                  options={[
-                    { value: "gentler", label: "Gentler" },
-                    { value: "standard", label: "Standard" },
-                    { value: "harder", label: "Harder" },
-                  ]}
-                  value={runDifficulty}
-                  onChange={(v) => setRunDifficulty(v as RunDifficultyPreset)}
-                  ariaLabel="Plan intensity"
-                />
-              </div>
+              <RunTuningSettings
+                value={{ volume: runVolume, difficulty: runDifficulty }}
+                onChange={(next) => {
+                  setRunVolume(next.volume);
+                  setRunDifficulty(next.difficulty);
+                }}
+                effect={tuningEffect}
+              />
               {/* Lift4 (10): the race-setup answer on the leg trim, changeable
               here for as long as the race runs. */}
               {runMode === "race_prep" && lifts && legTrimCut > 0 && (

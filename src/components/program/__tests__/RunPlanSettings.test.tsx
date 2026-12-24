@@ -805,7 +805,7 @@ describe("RunPlanSettings", () => {
       "The longest your runs can be. Race day stays as planned.",
       "Your recent running. The plan climbs from it each week.",
       "How long your longest runs get.",
-      "How much tempo and interval work each week has.",
+      "How much faster running each week has.",
     ]) {
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(line.length).toBeLessThanOrEqual(60);
@@ -1187,6 +1187,45 @@ describe("RunPlanSettings", () => {
         name: "Lighten leg sessions while your runs build",
       })
     ).toBeNull();
+  });
+
+  it("B8: says what the choice taken gives, and turns off one that changes nothing, with the reason", async () => {
+    renderPage({
+      ...baseProfile,
+      weeklyRunDaysTarget: 3,
+      weeklyRunsTarget: 3,
+    } as UserProfile);
+    pickRacePrep();
+    const date = screen.getByLabelText(/Target date/i) as HTMLInputElement;
+    fireEvent.change(date, { target: { value: RACE_TARGET_DATE } });
+    const knob = within(
+      screen.getByRole("radiogroup", { name: "Plan intensity" })
+    );
+    expect(
+      await screen.findByText(
+        "Harder is off. Three run days have room for one faster run. Four have room for two."
+      )
+    ).toBeInTheDocument();
+    expect(knob.getByRole("radio", { name: "Harder" })).toBeDisabled();
+    expect(screen.getByText("1 faster run a week.")).toBeInTheDocument();
+    expect(screen.getByText(/^Longest run \d+ km\.$/)).toBeInTheDocument();
+
+    fireEvent.click(knob.getByRole("radio", { name: "Gentler" }));
+    expect(
+      await screen.findByText(/^1 faster run every other week/)
+    ).toBeInTheDocument();
+  });
+
+  it("B8: keeps a saved choice selected when it no longer changes the plan", async () => {
+    renderPage({ ...baseProfile, runDifficulty: "harder" } as UserProfile);
+    fireEvent.click(screen.getByRole("radio", { name: "Ongoing plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /Build to 10K/ }));
+    expect(
+      await screen.findByText(
+        "Harder makes no difference here. With no race date, a week holds one faster run at most."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Harder" })).toBeChecked();
   });
 
   it("D14: knobs hidden in freeform (nothing scheduled to tune)", () => {

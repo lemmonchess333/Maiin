@@ -39,6 +39,7 @@ import {
   type RunTuning,
 } from "./runScheduler";
 import { isRollingStepBack } from "./runPlanTiming";
+import { tuningEffectOf, type TuningEffect } from "./tuningEffect";
 
 /** A plan with no race date (Run24 (3)) at its week `planWeek`, the week
  *  starting `weekKey`. */
@@ -152,6 +153,57 @@ export function rollingWeeksFrom(input: {
     recentRunsAsOf: input.recentRunsAsOf,
     comingBack: input.comingBack,
     returnRuns: input.returnRuns,
+  });
+}
+
+/** The weeks a tuning choice is weighed over: three of the plan's four-week
+ *  cycles, so every session of a goal's rotation comes round. */
+const TUNING_WEEKS = 12;
+
+/**
+ * B8: what each of Pgm6's choices does to a plan with no race date, over its
+ * next twelve weeks from `planWeek` (`tuningEffectOf`).
+ */
+export function rollingTuningEffect(input: {
+  runner: RollingRunner;
+  goal: RollingGoal;
+  planWeek: number;
+  weekSchedule: ScheduleDay[];
+  weeklyRunDays: number;
+  /** Run24 (8): the plan's first quality week (`RunPlan.qualityFrom`). */
+  qualityFrom?: string | null;
+  /** Local "YYYY-MM-DD", today. */
+  today: string;
+  recentLayoff: LayoffClass;
+  recentRuns: readonly DatedRun[] | null;
+  /** A long run's kilometres in the reader's unit ("10 km"). */
+  distance: (km: number) => string;
+}): TuningEffect {
+  const { runner } = input;
+  return tuningEffectOf({
+    tuning: runner.tuning,
+    weeksAt: (tuning) =>
+      generateRollingPlan({
+        ...runner,
+        goal: input.goal,
+        tuning,
+        weekSchedule: input.weekSchedule,
+        weeklyRunDays: input.weeklyRunDays,
+        currentDate: input.today,
+        weekStart: localWeekKey(parseLocalDate(input.today)),
+        planWeek: input.planWeek,
+        qualityFrom: input.qualityFrom ?? null,
+        weeks: TUNING_WEEKS,
+        recentLayoff: input.recentLayoff,
+        recentRuns: input.recentRuns,
+      }),
+    hasRaceDate: false,
+    shortRunway: false,
+    runDays: input.weeklyRunDays,
+    longestRun: (weeks) => {
+      const km = Math.max(0, ...weeks.map(longRunKmOf));
+      return km > 0 ? input.distance(km) : null;
+    },
   });
 }
 

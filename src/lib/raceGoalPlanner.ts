@@ -67,9 +67,14 @@ import {
   raceOutOfReach,
 } from "@/features/program/runPlanTiming";
 import {
+  DEFAULT_RUN_TUNING,
   generateRacePlanV2,
   type RunTuning,
 } from "@/features/program/runScheduler";
+import {
+  tuningEffectOf,
+  type TuningEffect,
+} from "@/features/program/tuningEffect";
 import { raceDistanceLabel } from "./runProgrammeViewModel";
 import {
   ROLLING_GOAL_NAMES,
@@ -295,7 +300,7 @@ function distanceWords(km: number, unit: DistanceUnit): string {
  * none), whether the long run climbs to it (a long run longer than the
  * first), and how many tempo and interval sessions.
  */
-function weeksHold(weeks: readonly ScheduledRunDay[][]): {
+function weeksHold(weeks: readonly (readonly ScheduledRunDay[])[]): {
   /** What it counts for against the race's distance: a long run by time
    *  (C1) counts too (`longRunKmHeld`). */
   longestKm: number;
@@ -450,6 +455,103 @@ export interface RaceGoalPlannerState {
   ctaLabel: string;
 }
 
+/** A race plan as the save builds it from these inputs: the SAME engine and
+ *  derivation, for the preview and for what each tuning choice changes. */
+function racePlanOf(input: RaceGoalPlannerInput) {
+  const { distance, targetDate, currentDate, liftDays, weeklyRunDays } = input;
+  const climb =
+    input.climbM && input.climbM > 0 ? { climbM: input.climbM } : {};
+  const now = parseLocalDate(currentDate);
+  const weekSchedule = planWeekSchedule(
+    liftDays,
+    weeklyRunDays,
+    input.weekSchedule,
+    // Run26 (2): as the plan it previews (`buildPlan`) holds it.
+    isUltraDistance(distance)
+  );
+  const continued = continuingRacePlan(
+    input.existingState?.runPlan,
+    { distance, targetDate },
+    input.currentDate
+  );
+  // A2: a return's easier weeks, as the save builds them.
+  const coming = readReturn(
+    input.recentRuns ?? null,
+    // Settings preview the same returning-runner guard used by the save.
+    // Calendar-only callers deliberately retain the no-history fallback.
+    input.recentLayoff ?? "none",
+    input.currentDate,
+    input.existingState
+  );
+  const generateFrom = (
+    from: { currentDate: string; weekStart: string },
+    runningBaseline: RunningBaseline | null | undefined,
+    easyPaceSPerKm = input.easyPaceSPerKm
+  ) =>
+    generateRacePlanV2({
+      weekSchedule,
+      raceGoal: { distance, targetDate, ...climb },
+      weeklyRunDays,
+      currentDate: from.currentDate,
+      weekStart: from.weekStart,
+      tuning: input.tuning,
+      runningBaseline,
+      runTimeLimits: input.runTimeLimits,
+      easyPaceSPerKm,
+      newRunnerUntil: input.newRunnerUntil,
+      cameThroughStarter: input.cameThroughStarter === true,
+      planTotalWeeks: continued?.totalWeeks,
+      leadInWeek: continued?.leadInWeek,
+      blockInputs: continued?.blockInputs,
+      shortBase: continued?.shortBase,
+      recentRuns: input.recentRuns,
+      ...coming,
+    });
+  // The week the save plans (Run19): from today, over a continuing plan's
+  // kept days, or next week's runs when none of this week's run days is
+  // left (`raceWeekFromToday`).
+  const generated = raceWeekFromToday(
+    (from) => generateFrom(from, input.runningBaseline),
+    { currentDate, weekStart: localWeekKey(now) },
+    currentDate,
+    continued
+      ? {
+          runDays: input.existingState?.runDays ?? [],
+          manualCompletions: input.existingState?.manualCompletions,
+        }
+      : undefined
+  );
+  return { continued, coming, generateFrom, generated, weekSchedule };
+}
+
+/**
+ * B8: what each of Pgm6's choices does to this race plan
+ * (`tuningEffectOf`), each built as the save would build it. Null with no
+ * race date to plan to.
+ */
+export function raceTuningEffect(
+  input: RaceGoalPlannerInput
+): TuningEffect | null {
+  if (!input.targetDate || input.targetDate < input.currentDate) return null;
+  const { plan } = racePlanOf(input).generated;
+  return tuningEffectOf({
+    tuning: input.tuning ?? DEFAULT_RUN_TUNING,
+    weeksAt: (tuning) => {
+      const { generated } = racePlanOf({ ...input, tuning });
+      return [generated.runDays, ...generated.plan.weeks.slice(1)].slice(0, -1);
+    },
+    hasRaceDate: true,
+    shortRunway: plan.compressed && !plan.blockInputs?.readyShort,
+    runDays: input.weeklyRunDays,
+    longestRun: (weeks) => {
+      const held = weeksHold([...weeks, []]);
+      if (held.longestKm > 0)
+        return distanceWords(held.longestKm, input.distanceUnit ?? "km");
+      return held.longestMinutes > 0 ? aboutTime(held.longestMinutes) : null;
+    },
+  });
+}
+
 /**
  * Compute the planner preview for the current draft inputs. Pure — safe to call
  * from a useMemo on every keystroke.
@@ -520,70 +622,9 @@ export function getRaceGoalPlannerState(
   );
   const weeksOut = Math.ceil(daysOut / 7);
 
-  // Build the plan through the SAME engine + derivation the save path uses.
-  const weekSchedule = planWeekSchedule(
-    liftDays,
-    weeklyRunDays,
-    input.weekSchedule,
-    // Run26 (2): as the plan it previews (`buildPlan`) holds it.
-    isUltraDistance(distance)
-  );
-  const continued = continuingRacePlan(
-    input.existingState?.runPlan,
-    { distance, targetDate },
-    input.currentDate
-  );
-  // A2: a return's easier weeks, as the save builds them.
-  const coming = readReturn(
-    input.recentRuns ?? null,
-    // Settings preview the same returning-runner guard used by the save.
-    // Calendar-only callers deliberately retain the no-history fallback.
-    input.recentLayoff ?? "none",
-    input.currentDate,
-    input.existingState
-  );
-  const generateFrom = (
-    from: { currentDate: string; weekStart: string },
-    runningBaseline: RunningBaseline | null | undefined,
-    easyPaceSPerKm = input.easyPaceSPerKm
-  ) =>
-    generateRacePlanV2({
-      weekSchedule,
-      raceGoal: { distance, targetDate, ...climb },
-      weeklyRunDays,
-      currentDate: from.currentDate,
-      weekStart: from.weekStart,
-      tuning: input.tuning,
-      runningBaseline,
-      runTimeLimits: input.runTimeLimits,
-      easyPaceSPerKm,
-      newRunnerUntil: input.newRunnerUntil,
-      cameThroughStarter: input.cameThroughStarter === true,
-      planTotalWeeks: continued?.totalWeeks,
-      leadInWeek: continued?.leadInWeek,
-      blockInputs: continued?.blockInputs,
-      shortBase: continued?.shortBase,
-      recentRuns: input.recentRuns,
-      ...coming,
-    });
-  // The week the save plans (Run19): from today, over a continuing plan's
-  // kept days, or next week's runs when none of this week's run days is
-  // left (`raceWeekFromToday`).
-  const {
-    plan,
-    runDays: firstWeek,
-    weekStart,
-  } = raceWeekFromToday(
-    (from) => generateFrom(from, input.runningBaseline),
-    { currentDate, weekStart: localWeekKey(now) },
-    currentDate,
-    continued
-      ? {
-          runDays: input.existingState?.runDays ?? [],
-          manualCompletions: input.existingState?.manualCompletions,
-        }
-      : undefined
-  );
+  const { continued, coming, generateFrom, generated, weekSchedule } =
+    racePlanOf(input);
+  const { plan, runDays: firstWeek, weekStart } = generated;
   // The plan's weekly shape, before today's cut: what a week of it holds.
   // A lead-in holds the days left only, so the shape is the first week's.
   const shapeWeek = plan.weeks[plan.leadInWeek ? 1 : 0] ?? [];
@@ -838,7 +879,7 @@ export function getRaceGoalPlannerState(
       timeLimitedRuns > 0 ||
       input.tuning?.volume === "lighter" ||
       (input.recentLayoff ?? "none") !== "none" ||
-      comingBack
+      coming.comingBack
         ? null
         : runDaysHoldLine({
             runningBaseline: input.runningBaseline,

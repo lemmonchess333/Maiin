@@ -221,7 +221,15 @@ export type RunVolumePreset = "lighter" | "standard" | "bigger";
 
 /** Quality-work preset — the "difficulty" knob. Controls how much
  *  tempo/interval work a week carries, never the pace targets (paces
- *  stay VDOT-derived in runPaces). */
+ *  stay VDOT-derived in runPaces). B8: each is a step in faster sessions a
+ *  week from Standard, whose block holds two for a regular runner on five
+ *  days or more and one for anyone else. Gentler holds one where Standard
+ *  holds two and one every other week where it holds one, on the ladders'
+ *  first rung, with no all-out time trial and two days between it and the
+ *  long run where the days allow. Harder holds two where Standard holds
+ *  one, on four days or more, and where Standard holds two, each is a rung
+ *  larger. The steps are Tropos heuristics; `tuningEffect.ts` says which of
+ *  them change a person's own plan. */
 export type RunDifficultyPreset = "gentler" | "standard" | "harder";
 
 export interface RunTuning {
@@ -522,6 +530,9 @@ const TRIAL_EVERY_WEEKS = 5;
 /** Run24 (5), deep dive D5: the run days on which a regular runner's build
  *  holds a second quality session by default. */
 const SECOND_QUALITY_RUN_DAYS = 5;
+/** B8: the minutes a run of the runner's own week averages before Harder
+ *  gives them larger sessions. A Tropos heuristic. */
+const LARGER_SESSION_RUN_MINUTES = 40;
 /** Run24 (2), deep dive D3: how far above a runner's own week the plan
  *  builds them, the middle of the lock's 20 to 30%. A Tropos heuristic. */
 const OWN_PEAK_SHARE = 1.25;
@@ -1344,6 +1355,10 @@ export function qualityTemplateId(input: {
    *  one rung past it (Run20), so the first is the first rung however far
    *  into the block it falls. Omitted, the block's position alone decides. */
   highestBefore?: number;
+  /** B8: Harder for a runner whose Standard week holds two already: the rung
+   *  over the one this gives, up to the distance's own top, never in a
+   *  step-back week. */
+  rungLarger?: boolean;
 }): string {
   const tiers = input.flavour === "tempo" ? TEMPO_TIERS : INTERVAL_TIERS;
   const sizeOf = (t: (typeof tiers)[number]) =>
@@ -1366,13 +1381,19 @@ export function qualityTemplateId(input: {
       : ramped;
   }
 
-  let rung = 0;
-  tiers.forEach((tier, i) => {
-    if (sizeOf(tier) <= target) rung = i;
-  });
+  const rungAt = (size: number) => {
+    let at = 0;
+    tiers.forEach((tier, i) => {
+      if (sizeOf(tier) <= size) at = i;
+    });
+    return at;
+  };
+  let rung = rungAt(target);
   if (input.highestBefore != null) {
     rung = Math.min(rung, input.highestBefore + 1);
   }
+  if (input.rungLarger && shape && !shape.isCutback)
+    rung = Math.max(rung, Math.min(rung + 1, rungAt(peak)));
   return tiers[rung].id;
 }
 
@@ -2356,7 +2377,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           newRunnerSteps: newRunnerBlock,
           holdsNoQuality: (k) => holdsNoQuality(k - preBlock),
           gentler: tuning.difficulty === "gentler",
-          holdsTrial: (k) => trialWeeks.has(k - preBlock),
+          holdsTrial: (k) => trialTakesSession(k - preBlock),
           newRunnerLongRung: (k) =>
             newRunnerLongRungCap(
               localDateString(
@@ -2827,11 +2848,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // skip intervals if heavily compressed (totalWeeks < minWeeks/2).
       //
       // Pgm6 difficulty knob composes with the safety rules, never
-      // against them — caps only ever tighten:
-      //   gentler → quality every OTHER build week, tempo only (no
-      //             intervals), taper quality dropped.
+      // against them — caps only ever tighten. B8's steps:
+      //   gentler → one session a week where Standard holds two, else one
+      //             every OTHER week; in the build a tempo, on the first
+      //             rung.
       //   harder  → a second quality session in uncompressed build
-      //             weeks with spare slots. Compressed/below-floor
+      //             weeks with spare slots, or, where Standard holds
+      //             two, each a rung larger. Compressed/below-floor
       //             plans IGNORE "harder" (safety caps win).
       const gentler = tuning.difficulty === "gentler";
       // Heavy compression zeroes out ALL build quality — that safety
@@ -2855,16 +2878,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
          short horizon spends every week in taper, so the build gate never
          fires and they were handed `8x400` in weeks 2-3 regardless. */
       const detrainedSkipsQuality = detrained;
-      const hardCapApplies = heldShort || gentler;
       /* Run24 (5): harder holds a second quality session on four run days
          or more; a regular runner holds one by default on five or more,
          a block begun as a new runner never (Run24 (8)), and gentler
          never. By default only where both sessions have a day clear of
          lifting: harder may put one on a lifting day, a default does not
          (a Tropos heuristic, for a plan beside lifting). */
-      const defaultSecondQuality =
+      const standardHoldsTwo =
         regularRunner &&
-        !gentler &&
         !beginnerBlock &&
         runEligibleSlots.length >= SECOND_QUALITY_RUN_DAYS &&
         runDays.length >= 3 &&
@@ -2877,18 +2898,33 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           (d) =>
             input.weekSchedule.find((day) => day.day === d)?.type !== "both"
         );
+      const harder = tuning.difficulty === "harder";
+      /* B8: a larger rung needs a week with room for it. On a small week
+         over many days it is the fits that size the session, and one a rung
+         larger was given up where the plan's own stood. */
+      const holdsLargerSessions =
+        !heldShort &&
+        !!input.runningBaseline &&
+        input.runningBaseline.weeklyMinutes / runEligibleSlots.length >=
+          LARGER_SESSION_RUN_MINUTES;
       const allowSecondQuality =
-        !heldShort && (tuning.difficulty === "harder" || defaultSecondQuality);
+        !heldShort && !gentler && (harder || standardHoldsTwo);
+      /* B8: gentler's week with a session: every week where Standard holds
+         two, every other where it holds one, through the base, the build and
+         the taper, so no two weeks running are without one. */
+      const everyOtherWeek = gentler && !standardHoldsTwo;
+      const gentlerSkips = everyOtherWeek && w % 2 !== 0;
+      const hardCapApplies = heldShort || everyOtherWeek;
       /* Run24 (5), deep dive D5: a base week holds light quality, a
          fartlek or short hills in turn, in place of being all easy, where
          it has a run besides the long run and the medium-long. Not where a
          build would hold none (heavily compressed, a returner, a new
          runner's weeks and a beginner's block before 40 minutes in one go),
-         nor a compressed or gentler block, whose quality is capped. */
+         nor a compressed block, whose quality is capped. */
       const lightBase =
         remaining.length >= 2 &&
         !heldShort &&
-        !gentler &&
+        !gentlerSkips &&
         !detrainedSkipsQuality &&
         !holdsNoQuality(w);
 
@@ -2902,6 +2938,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
               longDay: longSlot,
               count: 1,
               weekSchedule: input.weekSchedule,
+              easyBeforeLong: gentler,
             })
           : [];
         // Run26 (2): a descent-heavy race's base takes a gentle downhill
@@ -2909,11 +2946,12 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         const baseLight = descentHeavy
           ? DESCENT_BASE_LIGHT_TEMPLATE_IDS
           : BASE_LIGHT_SESSIONS;
+        const lightTurn = everyOtherWeek ? Math.floor(w / 2) : w;
         lightDays.forEach((d) =>
           week.push(
             buildRunDayV2({
               dayIndex: d,
-              templateId: baseLight[w % baseLight.length],
+              templateId: baseLight[lightTurn % baseLight.length],
               type: "intervals",
               weekStart,
             })
@@ -3003,7 +3041,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             // quality session, which then climbs nothing and takes no
             // family's turn.
             if (
-              trialWeeks.has(k) &&
+              trialTakesSession(k) &&
               flavour === (planned.includes("tempo") ? "tempo" : planned[0])
             )
               continue;
@@ -3047,6 +3085,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             flavour,
             weekIndex: at,
             highestBefore: before.highest,
+            // Over the rung Standard's own walk gives, so its first is the
+            // second rung and no week is two over it.
+            rungLarger: harder && standardHoldsTwo && holdsLargerSessions,
           });
           const session = librarySessionId(
             rung,
@@ -3081,6 +3122,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             count: secondQualityHere ? 2 : 1,
             weekSchedule: input.weekSchedule,
             otherDemanding: pairDays,
+            easyBeforeLong: gentler,
           });
           week.push(
             buildRunDayV2({
@@ -3183,8 +3225,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         }
       } else if (phase === "taper") {
         // Taper: 1 short quality + easy. Compressed plans skip the
-        // taper quality entirely (already low volume); gentler drops
-        // it too (freshness over sharpening); a detrained runner drops
+        // taper quality entirely (already low volume); gentler holds it
+        // in the weeks it holds a session (B8); a detrained runner drops
         // it because there is no base to sharpen. Harder does NOT add
         // taper work — taper is about arriving fresh. The easy days take
         // the medium-long first, stepped down (Run22), in the build's
@@ -3193,7 +3235,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         // must not introduce intensity the build never prescribed.
         if (
           !heldShort &&
-          !gentler &&
+          !gentlerSkips &&
           !detrainedSkipsQuality &&
           !newRunnerWeek
         ) {
@@ -3204,6 +3246,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             longDay: longSlot,
             count: 1,
             weekSchedule: input.weekSchedule,
+            easyBeforeLong: gentler,
           });
           // Keep the sharpener's slot and the other easy runs' fill order.
           // The easy replacement is shorter than the sharpener: dropping
@@ -3293,6 +3336,12 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  rolling base before a capped block (Run24 (3)), the trials start there
    *  and run on into the block on the same five weeks. */
   const firstTrialWeek = 1 - preBlock;
+  /** B8: whether the trial takes week `w`'s session. Gentler holds no
+   *  all-out trial, so its weeks keep theirs, but for the first of a runner
+   *  with no paces, an easy run that offers the trial in its place. */
+  const trialTakesSession = (w: number): boolean =>
+    trialWeeks.has(w) &&
+    (tuning.difficulty !== "gentler" || (noBenchmark && w === firstTrialWeek));
   /* Run26 (2): a trail plan speaks in effort and holds no time trial: its
      sessions take no pace for one to set. */
   if (!belowFloor && !detrained && !trail) {
@@ -3441,6 +3490,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // the trial's place; the next trial stays where it was.
     if (!trialWeeks.has(w) || trialWaits(comingBack, breaks, weekKeyOf(w)))
       return week;
+    if (tuning.difficulty === "gentler")
+      return gentlerTrialWeek(week, {
+        setsPaces: noBenchmark && w === firstTrialWeek,
+        weekKey: weekKeyOf(w),
+      });
     // The week's tempo, else its quality session (`ladderBefore` skips the
     // one taken), a base week's light session among them. A base week with
     // none takes its strides run where it has a day between it and the long
@@ -4268,6 +4322,26 @@ function withTimeTrial(
   );
 }
 
+/**
+ * B8: a gentler plan's week whose turn a time trial comes round in. None is
+ * all out. For a runner with no paces the first is an easy run that offers
+ * the trial (B7's way), since running it is what sets them; a later one is a
+ * light session in a week that holds none, and nothing in a week with one.
+ */
+function gentlerTrialWeek(
+  week: ScheduledRunDay[],
+  at: { setsPaces: boolean; weekKey: string }
+): ScheduledRunDay[] {
+  if (at.setsPaces)
+    return withTimeTrial(week, easyInPlaceOf("time_trial_3k"), true, {
+      trialId: "time_trial_3k",
+      on: at.weekKey,
+    });
+  return week.some((run) => run.type === "tempo" || run.type === "intervals")
+    ? week
+    : withTimeTrial(week, BASE_LIGHT_SESSIONS[0], true);
+}
+
 /** Whether build week `w`'s tempo runs at race pace (`racePaceWork`): a
  *  tempo's blocks, never a progression run's finish or cruise intervals. */
 const tempoRunsAtRacePace = (w: number, templateId: string): boolean =>
@@ -4610,6 +4684,9 @@ function rollingRun(input: {
     ownReps: spec.rotation.includes("reps"),
   });
   let buildsSeen = 0;
+  /** B8: gentler's last week with a session, and the turns it has taken. */
+  let gentlerLast = -2;
+  let gentlerTurns = 0;
   /** How far up each ladder the run has climbed, and how many turns each
    *  kind of session has taken. */
   const climbed = { tempo: 0, intervals: 0, reps: 0 };
@@ -4641,8 +4718,21 @@ function rollingRun(input: {
         buildsSeen += 1;
       }
       if (input.detrained || input.holdsNoQuality(j)) quality = "strides";
-      // Gentler keeps to the tempo ladder's first rung, as a block's does.
-      if (input.gentler && quality !== "tempo") quality = "strides";
+      // B8: gentler holds a session every other week, the rotation's own
+      // turns with a tempo in place of the intervals and a light session in
+      // place of the short reps, on the tempo ladder's first rung.
+      if (input.gentler && quality !== "strides") {
+        if (j - gentlerLast < 2) quality = "strides";
+        else {
+          gentlerLast = j;
+          if (j > 0) {
+            const turn = spec.rotation[gentlerTurns % spec.rotation.length];
+            quality =
+              turn === "intervals" ? "tempo" : turn === "reps" ? "light" : turn;
+            gentlerTurns += 1;
+          }
+        }
+      }
       // A trial takes the week's session, which then climbs nothing and
       // takes no family's turn.
       const counts = !input.holdsTrial(j);
@@ -4712,6 +4802,7 @@ function rollingRun(input: {
             longDay: longSlot,
             count: 1,
             weekSchedule,
+            easyBeforeLong: input.gentler,
           })
         : [];
     if (session && qualityDays.length > 0)
@@ -4856,8 +4947,9 @@ function rollingPlanBegunAsNewRunner(
  * the goal's time trials (Run24 (4)) and every fit a race plan's weeks take:
  * a new runner's run-walk weeks, the time limits, and the climb from the
  * runner's starting point. Pgm6's knobs apply: a lighter or bigger long
- * run moves the horizon's long run, and gentler keeps the sessions to
- * strides and the tempo ladder's first rung. Its sessions are the session
+ * run moves the horizon's long run, and gentler holds a session every other
+ * week, light or on the tempo ladder's first rung, with no all-out trial
+ * (B8); harder changes none of these plans. Its sessions are the session
  * library's (Run24 (5)), chosen as `rollingRun` says. One week per entry,
  * from `weekStart`.
  * Tropos heuristics in the RUN-EV-06 register.
@@ -4962,6 +5054,7 @@ export function generateRollingPlan(
   /* Eng3 call 5 (running 13): the breaks between the runs, for the time
      trials that wait after one. */
   const breaks = returnRuns ? breaksInRuns(returnRuns, runsReadOn) : [];
+  const gentler = tuning.difficulty === "gentler";
   const holdsTrial = (k: number) =>
     trialFits(k) &&
     ((noBenchmark && k === 1) ||
@@ -4988,8 +5081,9 @@ export function generateRollingPlan(
     ladder: kmLadder,
     newRunnerSteps: newRunnerPlan,
     holdsNoQuality,
-    gentler: tuning.difficulty === "gentler",
-    holdsTrial,
+    gentler,
+    // B8: a gentler week keeps its session, but for the first trial's.
+    holdsTrial: (k) => holdsTrial(k) && (!gentler || (noBenchmark && k === 1)),
     newRunnerLongRung: (k) =>
       newRunnerLongRungCap(
         weekKeyOf(k),
@@ -5079,14 +5173,19 @@ export function generateRollingPlan(
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place, as a race block's does.
     const planned =
-      holdsTrial(k) && !trialWaits(comingBack, breaks, weekKeyOf(k))
-        ? withTimeTrial(
-            heldWeek(k),
-            offersTrial ? easyInPlaceOf(trialId) : trialId,
-            true,
-            offersTrial ? { trialId, on: weekKeyOf(k) } : null
-          )
-        : heldWeek(k);
+      !holdsTrial(k) || trialWaits(comingBack, breaks, weekKeyOf(k))
+        ? heldWeek(k)
+        : gentler
+          ? gentlerTrialWeek(heldWeek(k), {
+              setsPaces: noBenchmark && k === 1,
+              weekKey: weekKeyOf(k),
+            })
+          : withTimeTrial(
+              heldWeek(k),
+              offersTrial ? easyInPlaceOf(trialId) : trialId,
+              true,
+              offersTrial ? { trialId, on: weekKeyOf(k) } : null
+            );
     const walked = planned.map((row) => {
       // A3: past the window, a long run by time is the ladder's own, as a
       // race block's.
