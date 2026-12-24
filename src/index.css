@@ -1189,7 +1189,7 @@ input[type="range"]::-webkit-slider-runnable-track {
   background: linear-gradient(
     to right,
     hsl(var(--primary)) 0 var(--range-pct, 0%),
-    hsl(var(--muted)) var(--range-pct, 0%) 100%
+    hsl(var(--track-fill)) var(--range-pct, 0%) 100%
   );
 }
 
@@ -1225,7 +1225,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 999px;
-  background: hsl(var(--muted));
+  background: hsl(var(--track-fill));
 }
 
 input[type="range"]::-moz-range-progress {
