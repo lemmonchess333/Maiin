@@ -125,6 +125,7 @@
   }
   .press-files li > div {
     display: grid;
+    grid-template-rows: 100%;
     place-items: center;
     height: 132px;
     background: hsl(var(--stage));
@@ -141,6 +142,14 @@
   .press-files a {
     min-height: 72px;
     padding: 10px 16px;
+  }
+  @media (max-width: 359px) {
+    .press-files {
+      grid-template-columns: 1fr;
+    }
+    .press-plans :is(th, td) {
+      padding-left: 6px;
+    }
   }
   .press-colours {
     display: flex;
