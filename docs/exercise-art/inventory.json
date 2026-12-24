@@ -4,7 +4,7 @@
   "existingSets": 0,
   "newlyApproved": 0,
   "ownerReleasedWithFindings": 152,
-  "releasedBytes": 338637626,
+  "releasedBytes": 338637898,
   "errors": [],
   "inventory": [
     {
@@ -266,7 +266,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1497336
+      "bytes": 1498130
     },
     {
       "id": "face-pulls",
@@ -572,7 +572,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1228060
+      "bytes": 1227538
     },
     {
       "id": "rope-tricep-pushdown",
