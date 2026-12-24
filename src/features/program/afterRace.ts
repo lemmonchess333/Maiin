@@ -26,7 +26,7 @@ import {
 } from "@/lib/dateHelpers";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
-import type { RaceDistance, RunPlan, WorkoutDay } from "./programTypes";
+import type { ProgramState, RaceDistance, WorkoutDay } from "./programTypes";
 import { recoveryRaceOf } from "./recoveryRace";
 
 const LEG_FREE_DAYS: Record<RaceDistance, number> = {
@@ -51,13 +51,36 @@ export interface LegFreeWindow {
   to: string;
 }
 
-/** The plan's race's days with nothing heavy for the legs: from the race
- *  plan, its recovery, or the goal waiting on that recovery. Null with no
- *  race, or a race too short to have any. */
+/** What says which race a plan's week follows. */
+type RacedPlan = Partial<Pick<ProgramState, "raceRun" | "runPlan">>;
+
+/** The race just run, as the plan keeps it (`raceRun`), or the run plan's
+ *  own until then: the race of its last week, or of its recovery. */
+function raceBehind(state: RacedPlan | null | undefined) {
+  return state?.raceRun ?? recoveryRaceOf(state?.runPlan);
+}
+
+/**
+ * The race the leg-free days count from, once it has been run: what the week
+ * after a race and a plan saved on race day keep on the plan. Null while the
+ * race is still ahead of `before`.
+ */
+export function raceRunBefore(
+  state: RacedPlan,
+  before: string
+): NonNullable<ProgramState["raceRun"]> | null {
+  const race = raceBehind(state);
+  return race && race.targetDate < before
+    ? { distance: race.distance, targetDate: race.targetDate }
+    : null;
+}
+
+/** The days after the plan's race with nothing heavy for the legs. Null with
+ *  no race, or a race too short to have any. */
 export function legFreeWindow(
-  runPlan: RunPlan | null | undefined
+  state: RacedPlan | null | undefined
 ): LegFreeWindow | null {
-  const race = recoveryRaceOf(runPlan);
+  const race = raceBehind(state);
   const days = legFreeDays(race?.distance);
   if (!race?.targetDate || days === 0) return null;
   const raceDay = parseLocalDate(race.targetDate);
@@ -71,6 +94,18 @@ export function legFreeWindow(
 
 function inWindow(window: LegFreeWindow, date: string): boolean {
   return date >= window.from && date <= window.to;
+}
+
+/**
+ * Whether the second week after a race of this distance starts the leg lifts
+ * a step behind (`legsBackIn`): a marathon and longer. From half weights the
+ * plan went to its heaviest squats yet on day 8, and in the lifting model 14
+ * of a marathon runner's 22 leg lifts that week missed. The week, and what
+ * it takes off, are Tropos heuristics: no trial of lifting after a marathon
+ * was found.
+ */
+export function stepsBackIn(distance: string | null | undefined): boolean {
+  return legFreeDays(distance) >= LEG_FREE_DAYS.marathon;
 }
 
 /** "the two days after a half marathon": the days, in words. */
@@ -88,11 +123,21 @@ const LEG_FREE_WORDS: Record<RaceDistance, string | null> = {
  *  no such days. True of both kinds of plan: a leg lift on one of the days
  *  is at half its weight. */
 export function legFreeLine(
-  runPlan: RunPlan | null | undefined
+  state: RacedPlan | null | undefined
 ): string | null {
-  const window = legFreeWindow(runPlan);
+  const window = legFreeWindow(state);
   return window
     ? `Nothing heavy for your legs in ${LEG_FREE_WORDS[window.distance]}.`
+    : null;
+}
+
+/** What the week after says of the one that follows it, where that week is
+ *  not simply the plan again (`legsBackIn`). */
+export function weekAfterNextLine(
+  state: RacedPlan | null | undefined
+): string | null {
+  return stepsBackIn(raceBehind(state)?.distance)
+    ? "The plan is back next week, with your leg lifts a little lighter to start."
     : null;
 }
 
@@ -100,12 +145,12 @@ export function legFreeLine(
  *  lifts are light, or why it has none on one of the days. Null on a later
  *  day at the plan's weights. */
 export function legFreeSessionLine(
-  runPlan: RunPlan | null | undefined,
+  state: RacedPlan | null | undefined,
   day: Partial<Pick<WorkoutDay, "exercises">>,
   date: string
 ): string | null {
-  const line = legFreeLine(runPlan);
-  const window = legFreeWindow(runPlan);
+  const line = legFreeLine(state);
+  const window = legFreeWindow(state);
   if (!line || !window) return null;
   if ((day.exercises ?? []).some((ex) => loadsTheLegs(ex) && isLightLeg(ex)))
     return `${line} This session’s leg lifts are at about half weight.`;
@@ -114,9 +159,14 @@ export function legFreeSessionLine(
 
 /** Well under the weight the plan goes back to, as half of it is. A lighter
  *  week can hold a lift a step under its plan's weight (`applyDeload`),
- *  which is not this; the share tells the two apart. */
+ *  which is not this; the share tells the two apart. A lift with no load is
+ *  never one: half of nothing says nothing. */
 function isLightLeg(ex: WorkoutDay["exercises"][number]): boolean {
-  return ex.weight <= (ex.preDeloadWeight ?? 0) * 0.8;
+  return (
+    ex.weight > 0 &&
+    ex.preDeloadWeight !== undefined &&
+    ex.weight <= ex.preDeloadWeight * 0.8
+  );
 }
 
 /**
@@ -159,7 +209,9 @@ const toDo = (day: Pick<WorkoutDay, "completed" | "skipped">) =>
  * in order: the fewest sessions with leg lifts on the race's days; the
  * fewest on two days running; those that must fall on the race's days as
  * late in them as they can; then the plan's own pattern, as near as it can
- * be. Sessions with leg lifts keep their order among themselves, and so do
+ * be. Where every session left is on the race's days the second and third
+ * change places: at half weight, another day off sore legs is worth more
+ * than a day between two light sessions. Sessions with leg lifts keep their order among themselves, and so do
  * the others.
  */
 export function afterRaceOrder(
@@ -187,10 +239,14 @@ export function afterRaceOrder(
     if (slots.filter(Boolean).length !== legs.length) continue;
     const count = (test: (k: number) => boolean) =>
       slots.filter((leg, k) => leg && test(k)).length;
+    const together = count((k) => nextDay[k] && slots[k - 1]);
+    const early = -slots.reduce(
+      (sum, leg, k) => sum + (leg && near[k] ? k : 0),
+      0
+    );
     const cost = [
       count((k) => near[k]),
-      count((k) => nextDay[k] && slots[k - 1]),
-      -slots.reduce((sum, leg, k) => sum + (leg && near[k] ? k : 0), 0),
+      ...(inside === waiting.length ? [early, together] : [together, early]),
       slots.filter((leg, k) => leg !== legs.includes(waiting[k])).length,
     ];
     if (!best || comesBefore(cost, best.cost)) best = { slots, cost };

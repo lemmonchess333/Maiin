@@ -1203,9 +1203,18 @@ export interface ProgramState {
    * the race's final weeks (`raceLiftWeek`): the last two before the race,
    * race week, or the week after. Each final week is a lighter week
    * (`currentPhase` "deload"); this names which, for Train's label and the
-   * banner.
+   * banner. `back` is the week after that one, once a marathon or longer
+   * was run: an ordinary week whose leg lifts step back in (`legsBackIn`).
    */
-  raceWeek?: "build" | "taper" | "race" | "after";
+  raceWeek?: "build" | "taper" | "race" | "after" | "back";
+
+  /**
+   * The race just run, from race day until the week after it is over: what
+   * the leg-free days are counted from (`legFreeWindow`). On the plan
+   * itself because the run plan stops naming it as soon as the next race is
+   * saved, or the recovery is skipped.
+   */
+  raceRun?: { distance: string; targetDate: string };
 
   /**
    * The last exercise removed through the command boundary, stashed verbatim

@@ -70,6 +70,7 @@ export type LiftPurposeProgramme = Partial<
     | "workouts"
     | "runPlan"
     | "raceWeek"
+    | "raceRun"
     | "runDays"
     | "settings"
   >
@@ -118,6 +119,10 @@ export const RACE_WEEK =
 
 export const RACE_AFTER =
   "This is a lighter week after your race, with fewer sets while you recover.";
+
+/* The second week after a marathon or an ultra (`legsBackIn`). */
+export const RACE_LEGS_BACK =
+  "Your leg lifts start lighter after your race, with one set fewer this week, and climb back a step a session.";
 
 /** Lift4 (10): a leg session the day before a long run or a key session,
  *  and (Run27 (19)) an ultra's back-to-back run. */
@@ -268,9 +273,7 @@ export function liftSessionPurpose(
             : LIGHTER_WEEK
       );
       const legs =
-        raceWeek === "after"
-          ? legFreeSessionLine(programme.runPlan, day, date)
-          : null;
+        raceWeek === "after" ? legFreeSessionLine(programme, day, date) : null;
       if (legs) sentences.push(legs);
     }
   } else {
@@ -283,6 +286,9 @@ export function liftSessionPurpose(
     }
     if (programme.raceWeek === "build" && legsTrimmed(day)) {
       sentences.push(RACE_BUILD_LEGS);
+    }
+    if (programme.raceWeek === "back" && legsTrimmed(day)) {
+      sentences.push(RACE_LEGS_BACK);
     }
     if (lighterWeeksScheduled(experience, programme.workouts?.length ?? 0)) {
       const ahead = lighterWeeksAhead(programme, week);

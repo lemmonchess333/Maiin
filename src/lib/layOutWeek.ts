@@ -917,7 +917,7 @@ export function liftsOpeningNextWeek(
             skipped: false,
           })),
           nextWeek,
-          legFreeWindow(programState.runPlan)
+          legFreeWindow(programState)
         ).order.map((k) => rotated[k])
       : rotated;
   return nextWeek.slice(0, plan.length).map((date, k) => {

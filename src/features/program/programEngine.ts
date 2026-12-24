@@ -25,6 +25,7 @@ import {
   type RaceBlockWeek,
 } from "./weekPrescription";
 import { loadsTheLegs } from "./easierToday";
+import { EASE_BACK_SHARE } from "./liftLayoff";
 import { effortCueFor } from "./effortCue";
 import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
 import {
@@ -89,6 +90,8 @@ import {
 import { nextUpIndex } from "./nextUpCursor";
 import {
   layAfterRace,
+  raceRunBefore,
+  stepsBackIn,
   legFreeWindow,
   liftDatesOf,
   withLightLegs,
@@ -3641,6 +3644,20 @@ export function advanceWeek(
     easingLeft < EASING_BACK_WEEKS &&
     isRaceBuildWeek(nextRaceWeek);
   if (legTrim) workouts = withRaceLegTrim(workouts, true);
+  /* The second week after a marathon or longer. The week before had the legs
+     at half weight, so the plan's own is a jump: they start back as a break's
+     return does, and climb a step a session. */
+  const legsBack =
+    state.raceWeek === "after" &&
+    raceWeek === null &&
+    !applyDeloadThisWeek &&
+    stepsBackIn(state.raceRun?.distance);
+  if (legsBack)
+    workouts = legsBackIn(
+      workouts,
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg"
+    );
 
   /* Lift7: an ordinary week starts from the plan's own sets, so a day its
      warm-ups outgrew is re-fitted here, to the length the plan was fitted
@@ -3650,7 +3667,11 @@ export function advanceWeek(
      down to climb back: the next ordinary week re-fits. A plan built before
      plans were fitted to time has no length to keep to. */
   const ordinary =
-    !applyDeloadThisWeek && raceWeek === null && !legTrim && easingLeft <= 0;
+    !applyDeloadThisWeek &&
+    raceWeek === null &&
+    !legTrim &&
+    !legsBack &&
+    easingLeft <= 0;
   if (ordinary && state.sessionMinutes !== undefined) {
     workouts = refitOutgrownSessions(
       workouts,
@@ -3716,11 +3737,15 @@ export function advanceWeek(
   }
   // The week after a half marathon or longer: upper-body sessions on the
   // days nearest the race, and light legs where a full-body one falls there.
+  const raceRun =
+    raceWeek === "after" && nextWeekKey
+      ? raceRunBefore(state, nextWeekKey)
+      : null;
   if (raceWeek === "after" && nextWeekKey) {
     workouts = layAfterRace(
       workouts,
       liftDatesOf(nextWeekKey, schedule),
-      legFreeWindow(state.runPlan),
+      raceRun ? legFreeWindow({ raceRun }) : null,
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );
@@ -3739,6 +3764,7 @@ export function advanceWeek(
   const {
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
+    raceRun: _lastRaceRun,
     deloadSnapshot: _lighterWeek,
     easeSnapshot,
     ...kept
@@ -3753,9 +3779,12 @@ export function advanceWeek(
     ...(easingLeft > 0 ? { easingBack: { weeksLeft: easingLeft } } : {}),
     ...(raceWeek
       ? { raceWeek }
-      : legTrim
-        ? { raceWeek: "build" as const }
-        : {}),
+      : legsBack
+        ? { raceWeek: "back" as const }
+        : legTrim
+          ? { raceWeek: "build" as const }
+          : {}),
+    ...(raceRun ? { raceRun } : {}),
     weekNumber: nextWeek,
     // Both of these key off the RESOLVED flag, not the raw prescription.
     // Keying the phase off `prescription.deload` would label a week "deload"
@@ -3782,6 +3811,35 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
       return { ...ex, baseSets: base, sets: Math.max(1, base - 1) };
     }),
   }));
+}
+
+/**
+ * The second week after a marathon or longer (`stepsBackIn`): each loaded
+ * leg lift comes down as much as "Ease back in" lowers one after a break
+ * (`EASE_BACK_SHARE`), climbs back a step a session, and has one set fewer
+ * this week. A lift already climbing back is left to it. Sessions done keep
+ * what they were.
+ */
+export function legsBackIn(
+  workouts: WorkoutDay[],
+  smallPlates: boolean,
+  unit: LiftUnit
+): WorkoutDay[] {
+  return workouts.map((day) =>
+    day.completed
+      ? day
+      : {
+          ...day,
+          exercises: day.exercises.map((ex) => {
+            if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
+            const base = ex.baseSets ?? ex.sets;
+            const eased = loweringOf(ex)
+              ? ex
+              : easedBack(ex, EASE_BACK_SHARE, smallPlates, unit);
+            return { ...eased, baseSets: base, sets: Math.max(1, base - 1) };
+          }),
+        }
+  );
 }
 
 /** A leg lift's sets in a race build week (Lift4 (10)): a third fewer,

@@ -145,9 +145,10 @@ export function raceBlockWeek(
  * race week (`race`, one short session with nothing heavy for the legs),
  * and the week after (`after`, light). The last three are the race's final
  * weeks: they replace the calendar lighter week, and its count starts again
- * after them.
+ * after them. The week after a marathon's or an ultra's `after` is an
+ * ordinary one with the legs a step behind (`back`).
  */
-export type RaceLiftWeek = "build" | "taper" | "race" | "after";
+export type RaceLiftWeek = "build" | "taper" | "race" | "after" | "back";
 
 /**
  * Which of the race's final weeks the week rolled into is, if any: from
@@ -159,7 +160,7 @@ export type RaceLiftWeek = "build" | "taper" | "race" | "after";
 export function raceLiftWeek(
   next: RaceBlockWeek | null | undefined,
   weekLeft: RaceLiftWeek | undefined
-): Exclude<RaceLiftWeek, "build"> | null {
+): Exclude<RaceLiftWeek, "build" | "back"> | null {
   if (next) {
     const toRace = next.totalWeeks - 1 - next.weekIndex;
     if (toRace === 0) return "race";

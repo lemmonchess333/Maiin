@@ -17,7 +17,9 @@ import {
   legFreeDays,
   legFreeLine,
   legFreeWindow,
+  legFreeSessionLine,
   liftDatesOf,
+  weekAfterNextLine,
 } from "../afterRace";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek } from "../programEngine";
@@ -33,6 +35,9 @@ const recovering = (distance: string, targetDate = RACE): RunPlan => ({
   mode: "race_prep",
   raceGoal: { distance, targetDate },
   phase: "recovery",
+});
+const past = (distance: string, targetDate = RACE) => ({
+  runPlan: recovering(distance, targetDate),
 });
 
 function plan(over: Partial<PlanBuilderInput>) {
@@ -95,26 +100,39 @@ describe("legFreeDays", () => {
   });
 
   it("counts from the race, not from the week", () => {
-    expect(legFreeWindow(recovering("half", "2027-04-17"))).toEqual({
+    expect(legFreeWindow(past("half", "2027-04-17"))).toEqual({
       distance: "half",
       from: "2027-04-18",
       to: "2027-04-19",
     });
-    expect(legFreeWindow(recovering("10k"))).toBeNull();
+    expect(legFreeWindow(past("10k"))).toBeNull();
     // A goal chosen during the recovery carries the race it waits on.
     expect(
       legFreeWindow({
-        mode: "rolling",
-        recoveryRace: { distance: "marathon", targetDate: RACE },
+        runPlan: {
+          mode: "rolling",
+          recoveryRace: { distance: "marathon", targetDate: RACE },
+        },
+      })?.to
+    ).toBe("2027-04-23");
+    // The next race on the run plan doesn't hide the one just run.
+    expect(
+      legFreeWindow({
+        raceRun: { distance: "marathon", targetDate: RACE },
+        runPlan: {
+          mode: "race_prep",
+          raceGoal: { distance: "10k", targetDate: "2027-08-01" },
+          phase: "base",
+        },
       })?.to
     ).toBe("2027-04-23");
   });
 
   it("says the days in words", () => {
-    expect(legFreeLine(recovering("marathon"))).toBe(
+    expect(legFreeLine(past("marathon"))).toBe(
       "Nothing heavy for your legs in the five days after a marathon."
     );
-    expect(legFreeLine(recovering("5k"))).toBeNull();
+    expect(legFreeLine(past("5k"))).toBeNull();
   });
 });
 
@@ -201,24 +219,230 @@ describe("the week after a race", () => {
       expect(day).not.toHaveProperty("placeBeforeRace");
   });
 
-  it("gives the legs their weight back", () => {
-    const built = plan({ liftDays: 2, weeklyRunDays: 4 });
-    const own = new Map(
-      built.programState.workouts.flatMap((d) =>
-        d.exercises.map((ex) => [ex.instanceId, ex.weight])
+  const finished = (state: ProgramState): ProgramState => ({
+    ...state,
+    workouts: state.workouts.map((d) => ({ ...d, completed: true })),
+  });
+  const slots = (state: Pick<ProgramState, "workouts">) =>
+    new Map(
+      state.workouts.flatMap((d) =>
+        d.exercises.map((ex) => [ex.instanceId, ex])
       )
     );
-    const after = weekAfter(built, "marathon");
+
+  it("gives the legs their weight back after a half", () => {
+    const built = plan({ liftDays: 2, weeklyRunDays: 4 });
+    const own = slots(built.programState);
     const next = advanceWeek(
-      {
-        ...after,
-        workouts: after.workouts.map((d) => ({ ...d, completed: true })),
-      },
+      finished(weekAfter(built, "half")),
       "intermediate",
       "2027-04-26"
     );
-    for (const ex of next.workouts.flatMap((d) => d.exercises))
-      expect(ex.weight, ex.exerciseId).toBe(own.get(ex.instanceId));
+    expect(next.raceWeek).not.toBe("back");
+    expect(next).not.toHaveProperty("raceRun");
+    for (const [id, ex] of slots(next)) {
+      expect(ex.weight, ex.exerciseId).toBe(own.get(id)?.weight);
+      expect(ex.sets, ex.exerciseId).toBe(own.get(id)?.sets);
+    }
+  });
+
+  it("starts the legs a step back in the second week after a marathon", () => {
+    const built = plan({ liftDays: 2, weeklyRunDays: 4 });
+    const own = slots(built.programState);
+    const back = advanceWeek(
+      finished(weekAfter(built, "marathon")),
+      "intermediate",
+      "2027-04-26"
+    );
+    expect(back.raceWeek).toBe("back");
+    expect(back).not.toHaveProperty("raceRun");
+    let legs = 0;
+    for (const [id, ex] of slots(back)) {
+      const was = own.get(id)!;
+      if (loadsTheLegs(ex) && was.weight > 0) {
+        legs++;
+        expect(ex.weight, ex.exerciseId).toBeLessThan(was.weight);
+        expect(ex.weight, ex.exerciseId).toBeGreaterThanOrEqual(
+          was.weight * 0.8
+        );
+        expect(ex.sets, ex.exerciseId).toBe(was.sets - 1);
+      } else {
+        expect(ex.weight, ex.exerciseId).toBe(was.weight);
+        expect(ex.sets, ex.exerciseId).toBe(was.sets);
+      }
+    }
+    expect(legs).toBeGreaterThan(0);
+
+    // A save that week keeps it, and once only.
+    const saved = plan({
+      liftDays: 2,
+      weeklyRunDays: 4,
+      runMode: "freeform",
+      raceGoal: undefined,
+      currentDate: "2027-04-27",
+      existingState: back,
+      preserveHistory: true,
+    });
+    expect(saved.programState.raceWeek).toBe("back");
+    for (const [id, ex] of slots(saved.programState)) {
+      expect(ex.weight, ex.exerciseId).toBe(slots(back).get(id)?.weight);
+      expect(ex.sets, ex.exerciseId).toBe(slots(back).get(id)?.sets);
+    }
+
+    // The week after that has every set again.
+    const third = advanceWeek(finished(back), "intermediate", "2027-05-03");
+    expect(third.raceWeek).not.toBe("back");
+    for (const [id, ex] of slots(third))
+      expect(ex.sets, ex.exerciseId).toBe(own.get(id)?.sets);
+  });
+
+  it("keeps the legs light when the next race is saved on race day, or the Monday after", () => {
+    const nextRace = {
+      runMode: "race_prep" as const,
+      raceGoal: { distance: "10k", targetDate: "2027-08-01" },
+      preserveHistory: true,
+    };
+    for (const liftDays of [2, 3, 4, 5]) {
+      const setup = { liftDays, weeklyRunDays: 3 };
+      const built = plan({
+        ...setup,
+        raceGoal: { distance: "marathon", targetDate: RACE },
+      });
+      const full = slots(built.programState);
+      const heavy = (state: ProgramState, from: string) => {
+        const dates = liftDatesOf(AFTER, built.weekSchedule).filter(
+          (d) => d >= from
+        );
+        return state.workouts
+          .filter((d) => !d.completed && !d.skipped)
+          .flatMap((day, i) =>
+            dates[i] <= plus(RACE, 5)
+              ? day.exercises
+                  .filter(loadsTheLegs)
+                  .filter((ex) => {
+                    const own = full.get(ex.instanceId)?.weight ?? 0;
+                    return own > 40 && ex.weight > own * 0.6;
+                  })
+                  .map((ex) => `${dates[i]} ${ex.exerciseId} ${ex.weight}`)
+              : []
+          );
+      };
+      const raceWeek: ProgramState = {
+        ...built.programState,
+        raceWeek: "race",
+        currentPhase: "deload",
+        liftWeekKey: "2027-04-12",
+        runPlan: {
+          mode: "race_prep",
+          raceGoal: { distance: "marathon", targetDate: RACE },
+          phase: "race",
+        },
+        workouts: built.programState.workouts.map((d, i) => ({
+          ...d,
+          completed: i === 0,
+          skipped: i > 0,
+        })),
+      };
+      // Saved on the Sunday, after the race.
+      const sunday = plan({
+        ...setup,
+        ...nextRace,
+        currentDate: RACE,
+        existingState: raceWeek,
+      });
+      const monday = advanceWeek(
+        sunday.programState,
+        "intermediate",
+        AFTER,
+        null,
+        { weekSchedule: built.weekSchedule }
+      );
+      expect(monday.raceRun).toEqual({
+        distance: "marathon",
+        targetDate: RACE,
+      });
+      expect(heavy(monday, AFTER), `${liftDays} saved Sunday`).toEqual([]);
+
+      // Saved on the Monday, and a settings save after it.
+      const after = weekAfter(built, "marathon");
+      const booked = plan({
+        ...setup,
+        ...nextRace,
+        currentDate: AFTER,
+        existingState: after,
+      });
+      expect(heavy(booked.programState, AFTER)).toEqual([]);
+      const again = plan({
+        ...setup,
+        ...nextRace,
+        sessionMinutes: 45,
+        previousSessionMinutes: 60,
+        currentDate: AFTER,
+        existingState: booked.programState,
+      } as Partial<PlanBuilderInput>);
+      expect(again.programState.raceRun?.targetDate).toBe(RACE);
+      expect(heavy(again.programState, AFTER)).toEqual([]);
+    }
+  });
+
+  it("counts today once a session is done today", () => {
+    // Monday's session done, then a save: Tuesday to Friday are what is
+    // left, not Monday again with every session a day early.
+    const built = plan({ liftDays: 4 });
+    const after = weekAfter(built, "half");
+    const monday: ProgramState = {
+      ...after,
+      workouts: after.workouts.map((d, i) => ({ ...d, completed: i === 0 })),
+    };
+    const saved = plan({
+      liftDays: 4,
+      currentDate: AFTER,
+      existingState: monday,
+      preserveHistory: true,
+      raceGoal: { distance: "10k", targetDate: "2027-08-01" },
+    });
+    expect(names(saved.programState)).toEqual(names(monday));
+    const light = (state: ProgramState) =>
+      state.workouts.map((d) => d.exercises.map((ex) => ex.weight));
+    expect(light(saved.programState)).toEqual(light(monday));
+  });
+
+  it("says why, whatever the run plan is by then", () => {
+    const built = plan({ liftDays: 2, weeklyRunDays: 4 });
+    const after = weekAfter(built, "marathon");
+    // Skip recovery early leaves free running and no race on the run plan.
+    const skipped: ProgramState = { ...after, runPlan: { mode: "freeform" } };
+    expect(legFreeLine(skipped)).toBe(
+      "Nothing heavy for your legs in the five days after a marathon."
+    );
+    expect(weekAfterNextLine(skipped)).toBe(
+      "The plan is back next week, with your leg lifts a little lighter to start."
+    );
+    expect(weekAfterNextLine(weekAfter(built, "half"))).toBeNull();
+  });
+
+  it("calls a lift with no load neither heavy nor light", () => {
+    const line = (weight: number, preDeloadWeight?: number) =>
+      legFreeSessionLine(
+        past("half"),
+        {
+          exercises: [
+            {
+              ...built.programState.workouts
+                .flatMap((d) => d.exercises)
+                .find(loadsTheLegs)!,
+              weight,
+              preDeloadWeight,
+            },
+          ],
+        },
+        // Outside the race's days, where only a light lift is explained.
+        "2027-04-22"
+      );
+    const built = plan({ liftDays: 2 });
+    expect(line(0)).toBeNull();
+    expect(line(0, 0)).toBeNull();
+    expect(line(30, 60)).toContain("about half weight");
   });
 
   it("changes nothing after a 10K, or once the days have passed", () => {
@@ -258,7 +482,7 @@ describe("the week after a race", () => {
 
 describe("afterRaceOrder", () => {
   const { workouts } = plan({ liftDays: 4 }).programState;
-  const window = legFreeWindow(recovering("half"));
+  const window = legFreeWindow(past("half"));
 
   it("keeps two leg sessions off two days running", () => {
     // Five lifts from Monday: upper on the half's two days, then the legs
@@ -266,19 +490,17 @@ describe("afterRaceOrder", () => {
     const five = plan({ liftDays: 5 }).programState.workouts;
     const dates = [19, 20, 21, 22, 23].map((d) => `2027-04-${d}`);
     const days = (distance: string) =>
-      afterRaceOrder(
-        five,
-        dates,
-        legFreeWindow(recovering(distance))
-      ).order.map((i) => (isLowerBodyDay(five[i]) ? "legs" : "upper"));
+      afterRaceOrder(five, dates, legFreeWindow(past(distance))).order.map(
+        (i) => (isLowerBodyDay(five[i]) ? "legs" : "upper")
+      );
     expect(days("half")).toEqual(["upper", "upper", "legs", "upper", "legs"]);
-    // All five are a marathon's days: the legs are the latest that keeps
-    // them apart, at half weight.
+    // All five are a marathon's days: the legs are the last two, at half
+    // weight, which leaves them one more day off than keeping them apart.
     expect(days("marathon")).toEqual([
       "upper",
       "upper",
-      "legs",
       "upper",
+      "legs",
       "legs",
     ]);
   });
