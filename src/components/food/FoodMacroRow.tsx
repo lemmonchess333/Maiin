@@ -67,7 +67,7 @@ export default function FoodMacroRow({
   } as const;
   return (
     <div className="@container">
-      <div className="grid grid-cols-3 @max-[14em]:grid-cols-1 gap-x-4 gap-y-3">
+      <div className="grid grid-cols-3 gap-x-4 gap-y-3 @max-[17em]:gap-x-2 @max-[14em]:grid-cols-1">
         <MacroColumn
           {...shared}
           macroKey="protein"

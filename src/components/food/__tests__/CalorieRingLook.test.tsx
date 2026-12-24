@@ -445,8 +445,14 @@ describe("CalorieRing — 270° Precision Chrono gauge", () => {
     const hero = renderRing({ consumed: 0, drawIn: false });
     const heroTicks = hero.container.querySelectorAll("[data-dial-ticks] line");
     expect(heroTicks).toHaveLength(25);
-    expect(heroTicks[0].getAttribute("stroke")).toBe(dataColour("nutrition"));
-    expect(heroTicks[24].getAttribute("stroke")).toBe(dataColour("nutrition"));
+    // The scale's two ends are grey like its other marks: in the food
+    // colour, a day with nothing logged showed orange at both of them.
+    for (const end of [heroTicks[0], heroTicks[24]]) {
+      expect((end as SVGElement).style.stroke).not.toBe("");
+      expect((end as SVGElement).style.stroke).not.toBe(
+        dataColour("nutrition")
+      );
+    }
     hero.unmount();
 
     const compact = renderRing({

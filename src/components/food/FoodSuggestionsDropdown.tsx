@@ -11,8 +11,8 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
+  History,
   PenLine,
-  Star,
   Pencil,
 } from "lucide-react";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
@@ -25,6 +25,7 @@ import type { FoodKind, RecipeData } from "@/lib/recipeMath";
 import type { AthleteMicroKey } from "@/lib/microTargets";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { OFF_CREDIT } from "@/lib/offNutrition";
+import { joinFacts } from "@/utils/formatters";
 
 /* Long-press gesture constants — moved verbatim from the retired
    FoodQuickAddRow (wave2 D). Rationale unchanged: */
@@ -73,7 +74,7 @@ const GHOST_CLICK_SUPPRESS_MS = 400;
  * stated in the class list is the guarantee; an emergent one lasts
  * until someone shortens the content.
  */
-function RowAction({ verb }: { verb: "Log" | "Select" | "Choose portion" }) {
+function RowAction({ verb }: { verb: "Log" | "Select" }) {
   return (
     <span
       className={cn(
@@ -85,6 +86,55 @@ function RowAction({ verb }: { verb: "Log" | "Select" | "Choose portion" }) {
     >
       {verb}
     </span>
+  );
+}
+
+/* A result's own line under it starts at its words: 16px of margin, the
+   40px picture and the 12px after it. */
+const RESULT_LINE = "row-divider [--row-start:4.25rem]";
+
+/** The pressable part of a result: 56px, so six show over the keyboard. */
+const RESULT_ROW =
+  "flex min-h-14 w-full min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5";
+
+/**
+ * What every row of this list says, the same way whichever source it came
+ * from: the diary's own drawing of the food, its name, then one line with
+ * the portion, its calories and its protein. A typed search used to drop
+ * the drawings and give each food three lines, so fewer than four fitted.
+ */
+function ResultBody({
+  name,
+  facts,
+  note,
+}: {
+  name: string;
+  facts: (string | false | null | undefined)[];
+  /** What the row still needs from the person. */
+  note?: string;
+}) {
+  return (
+    <>
+      <img
+        src={foodArtUrl(foodArtKindFor([name]))}
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+        draggable={false}
+        className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
+      />
+      <span className="min-w-0 flex-1 text-sm font-medium text-foreground @max-[14em]:w-full">
+        <span className="line-clamp-2 break-words">{name}</span>{" "}
+        <span className="block break-words text-xs font-normal text-muted-foreground">
+          {joinFacts(facts)}
+        </span>
+        {note && (
+          <span className="block text-xs font-medium text-warning-strong">
+            {note}
+          </span>
+        )}
+      </span>{" "}
+    </>
   );
 }
 
@@ -348,7 +398,7 @@ function FoodSuggestionsDropdown({
               the same rows framed as EXAMPLES, not as their own history. */}
           <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
             {!quickAdd.asExamples && (
-              <Star
+              <History
                 aria-hidden="true"
                 className="size-3 text-muted-foreground"
               />
@@ -360,7 +410,7 @@ function FoodSuggestionsDropdown({
           {quickAdd.items.map((item) => (
             <div
               key={item.key}
-              className="@container flex items-center border-b border-border/30 last:border-0"
+              className={cn("@container flex items-center", RESULT_LINE)}
             >
               <button
                 type="button"
@@ -387,32 +437,19 @@ function FoodSuggestionsDropdown({
                   userSelect: "none",
                 }}
                 className={cn(
-                  "flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5",
+                  RESULT_ROW,
+                  "pr-1",
                   quickAdd.adding !== null && "opacity-60 cursor-not-allowed"
                 )}
               >
-                {/* The diary's own drawing of the food (`FoodRow`), so the
-                    same meal looks the same in both places. */}
-                <img
-                  src={foodArtUrl(foodArtKindFor([item.name]))}
-                  alt=""
-                  aria-hidden="true"
-                  decoding="async"
-                  draggable={false}
-                  className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
+                <ResultBody
+                  name={item.name}
+                  facts={[
+                    (item.kind === "recipe" || item.recipe) && "Recipe",
+                    item.portionSize,
+                    `${item.cal} ${CALORIE_UNIT}`,
+                  ]}
                 />
-                <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground @max-[14em]:w-full">
-                  {item.name}{" "}
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {item.kind === "recipe" || item.recipe
-                      ? `Recipe · ${item.portionSize}`
-                      : item.portionSize}{" "}
-                    ·{" "}
-                    <span className="whitespace-nowrap font-mono tabular-nums">
-                      {item.cal} {CALORIE_UNIT}
-                    </span>
-                  </span>
-                </span>{" "}
                 <RowAction verb={item.example ? "Select" : "Log"} />
               </button>
               {quickAdd.onEditPortion && !item.example && (
@@ -441,7 +478,7 @@ function FoodSuggestionsDropdown({
                 quickAdd.onShowMore?.();
               }}
               disabled={quickAdd.adding !== null}
-              className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex items-center gap-1 border-b border-border/30 text-sm font-medium text-foreground disabled:opacity-60"
+              className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors row-divider flex items-center gap-1 text-sm font-medium text-foreground disabled:opacity-60"
             >
               More
               <ChevronDown
@@ -459,7 +496,7 @@ function FoodSuggestionsDropdown({
                 onOpenMyFoods();
               }}
               disabled={quickAdd.adding !== null}
-              className="w-full justify-start rounded-none min-h-11 px-4 py-2.5 text-left font-normal border-b border-border/30 gap-3"
+              className="row-divider [--row-start:2.75rem] w-full justify-start rounded-none min-h-11 px-4 py-2.5 text-left font-normal gap-3"
             >
               <BookOpen
                 aria-hidden="true"
@@ -508,7 +545,10 @@ function FoodSuggestionsDropdown({
               dropdown stays scannable as one continuous list when
               local DB + OFF results follow. */}
           <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
-            <Star aria-hidden="true" className="size-3 text-achievement" />
+            <BookOpen
+              aria-hidden="true"
+              className="size-3 text-muted-foreground"
+            />
             <SectionLabel as="span" tier="section">
               Your pantry
             </SectionLabel>
@@ -516,7 +556,10 @@ function FoodSuggestionsDropdown({
           {pantryResults.map((p) => (
             <div
               key={`pantry-${p.id}`}
-              className="@container ds-cv-food-row flex items-center border-b border-border/30 last:border-0"
+              className={cn(
+                "@container ds-cv-food-row flex items-center",
+                RESULT_LINE
+              )}
             >
               <button
                 type="button"
@@ -525,29 +568,20 @@ function FoodSuggestionsDropdown({
                   haptic("light");
                   onSelectPantry(p);
                 }}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5"
+                className={cn(
+                  RESULT_ROW,
+                  onEditPantryPortion ? "pr-1" : "pr-4"
+                )}
               >
-                <img
-                  src={foodArtUrl(foodArtKindFor([p.name]))}
-                  alt=""
-                  aria-hidden="true"
-                  decoding="async"
-                  draggable={false}
-                  className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
+                <ResultBody
+                  name={p.name}
+                  facts={[
+                    (p.kind === "recipe" || p.recipe) && "Recipe",
+                    p.servingSize,
+                    `${Math.round(p.calories)} ${CALORIE_UNIT}`,
+                    `${Math.round(p.protein)}g P`,
+                  ]}
                 />
-                <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground @max-[14em]:w-full">
-                  {p.name}{" "}
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {p.kind === "recipe" || p.recipe
-                      ? `Recipe · ${p.servingSize}`
-                      : p.servingSize}
-                  </span>{" "}
-                  <span className="block text-xs font-normal text-muted-foreground font-mono tabular-nums">
-                    {Math.round(p.calories)} {CALORIE_UNIT} · P{" "}
-                    {Math.round(p.protein)}g · C {Math.round(p.carbs)}g · F{" "}
-                    {Math.round(p.fat)}g
-                  </span>
-                </span>{" "}
                 <RowAction verb="Log" />
               </button>
               {onEditPantryPortion && (
@@ -568,104 +602,76 @@ function FoodSuggestionsDropdown({
       {suggestions.length > 0 && (
         <div>
           {suggestions.map((s, i) => (
-            <button
-              type="button"
+            <div
               key={`ai-${i}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                haptic("light");
-                onSelectSuggestion(s);
-              }}
-              className="ds-cv-food-row w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
+              className={cn("@container ds-cv-food-row flex", RESULT_LINE)}
             >
-              <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
-                {s.name}
-                <span className="block text-micro text-muted-foreground font-normal">
-                  {s.serving} · <RowAction verb="Select" />
-                </span>
-              </span>
-              <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
-                {/* Label-space matches the OFF row below ("P 30g") — this
-                    row read "P30g" eight lines above its sibling's
-                    spaced form. Gram UNIT stays unspaced (house style,
-                    MacroColumn's rationale). */}
-                {s.calories} {CALORIE_UNIT} · P {s.protein}g · C {s.carbs}g · F{" "}
-                {s.fat}g
-              </span>
-            </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  haptic("light");
+                  onSelectSuggestion(s);
+                }}
+                className={cn(RESULT_ROW, "pr-4")}
+              >
+                <ResultBody
+                  name={s.name}
+                  facts={[
+                    s.serving,
+                    `${s.calories} ${CALORIE_UNIT}`,
+                    `${s.protein}g P`,
+                  ]}
+                />
+                <RowAction verb="Select" />
+              </button>
+            </div>
           ))}
         </div>
       )}
       {offResults.length > 0 && (
         <div>
           {offResults.map((food, i) => (
-            <button
-              type="button"
+            <div
               key={`off-${i}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                haptic("light");
-                onSelectOff(food);
-              }}
-              className="ds-cv-food-row w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border/30 last:border-0"
+              className={cn("@container ds-cv-food-row flex", RESULT_LINE)}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">
-                    {food.name}
-                  </p>
-                  {food.brand && (
-                    <p className="text-xs text-muted-foreground truncate">
-                      {food.brand}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
-                    {/* `text-nutrition-strong`, the theme-aware AA step for
-                        orange text on a card — not `text-orange-500`, which
-                        is raw Tailwind palette (#ff6900) and not a Tropos
-                        token at all. Found in the same sweep as the streak
-                        flames: a palette CLASS carries no hex, so the
-                        hex-literal lint cannot see it. tokens.css is
-                        explicit that calorie/macro context belongs to
-                        --nutrition, never the generic warm ramp. */}
-                    <span className="text-nutrition-strong font-medium font-mono tabular-nums">
-                      {food.calories} {CALORIE_UNIT}
-                    </span>
-                    <span>&middot;</span>
-                    <span className="font-mono tabular-nums">
-                      P {food.protein}g
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      C {food.carbs}g
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      F {food.fat}g
-                    </span>
-                    {food.unitConfidence === "low" ? (
-                      // OFF omitted a serving_size, so the macros above are
-                      // per-100g and the ServingSizeDrawer will ask on select.
-                      // Surface the reason inline so the follow-up isn't a
-                      // surprise. text-warning-strong = "needs your input", tokenized.
-                      <span className="text-xs text-warning-strong font-medium">
-                        serving size needed
-                      </span>
-                    ) : (
-                      <span className="text-xs">per {food.servingSize}</span>
-                    )}
-                  </div>
-                </div>
-                {/* Was a Plus icon, which read as "log this" when the
-                    tap actually opens ServingSizeDrawer — the one row
-                    whose affordance pointed at the wrong outcome. */}
-                <span className="shrink-0 mt-1 flex items-center gap-0.5">
-                  <RowAction verb="Choose portion" />
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-3.5 text-muted-foreground"
-                  />
-                </span>
-              </div>
-            </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  haptic("light");
+                  onSelectOff(food);
+                }}
+                className={cn(RESULT_ROW, "pr-4")}
+              >
+                {/* Without a serving size the figures are for 100g and the
+                    portion sheet asks, so the row says so first. */}
+                <ResultBody
+                  name={food.name}
+                  facts={[
+                    food.brand,
+                    food.unitConfidence === "low"
+                      ? `${food.calories} ${CALORIE_UNIT}`
+                      : `${food.calories} ${CALORIE_UNIT} per ${food.servingSize}`,
+                    `${food.protein}g P`,
+                  ]}
+                  note={
+                    food.unitConfidence === "low"
+                      ? "Serving size needed"
+                      : undefined
+                  }
+                />
+                {/* The one row whose tap opens a page of its own: a chevron
+                    to the eye, the outcome in words to a screen reader. It
+                    was a Plus, which reads as "log this". */}
+                <span className="sr-only">Choose portion</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground @max-[14em]:hidden"
+                />
+              </button>
+            </div>
           ))}
           {/* These rows are Open Food Facts' data, whose licence (ODbL)
               asks for a credit wherever it is shown. */}

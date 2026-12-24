@@ -1537,23 +1537,15 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Warm ambient radial glow behind Food's calorie wheel so the hero carries
-   the nutrition hue clearly in both themes, including at 0 kcal logged. */
-.food-hero-glow {
-  background: radial-gradient(
-    closest-side,
-    hsl(var(--nutrition) / 0.1),
-    hsl(var(--nutrition) / 0.03) 58%,
-    transparent
-  );
-}
-.dark .food-hero-glow {
-  background: radial-gradient(
-    closest-side,
-    hsl(var(--nutrition) / 0.13),
-    hsl(var(--nutrition) / 0.04) 58%,
-    transparent
-  );
+/* Food's day, the wheel over its week and its macros, in light: one white
+   card. On the pale page the arc's grey track all but went. Dark keeps the
+   wheel on the page, where the track reads by itself. Nothing glows behind
+   the wheel in either theme. */
+:root:not(.dark) .food-day-card {
+  border-radius: 22px;
+  padding: 8px 16px 14px;
+  background-color: hsl(var(--card));
+  box-shadow: var(--ds-shadow-flat);
 }
 
 /* ─── A SESSION'S COLOUR WASH ───────────────────────────────────
