@@ -61,6 +61,7 @@
     padding: 16px 20px;
     border-radius: 20px;
     color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
     transition:
       background-color var(--site-swap) var(--site-ease),
       color var(--site-swap) var(--site-ease);

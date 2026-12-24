@@ -107,7 +107,7 @@ export default function HelpAnswers({
             type="search"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            placeholder="Cancel, treadmill, barcode"
+            placeholder="Cancel, treadmill"
             autoComplete="off"
             spellCheck={false}
           />

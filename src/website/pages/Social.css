@@ -447,7 +447,7 @@
   .league-points {
     white-space: nowrap;
   }
-  @media (max-width: 359px) {
+  @media (max-width: 359px), (min-width: 768px) and (max-width: 1199px) {
     .league-tiers .site-small {
       font-size: 12px;
     }
@@ -693,12 +693,12 @@
       margin-bottom: 12px;
     }
     .league {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
       align-items: center;
-      gap: 40px;
+      gap: 32px;
     }
     .league-card {
-      padding: 24px;
+      padding: 18px;
     }
     .who {
       grid-template-columns: 1fr 1fr;
@@ -777,6 +777,9 @@
     .league {
       grid-template-columns: 5fr 6fr;
       gap: 96px;
+    }
+    .league-card {
+      padding: 24px;
     }
     .league-list li[data-name] {
       grid-template-columns: 32px 88px 1fr auto;
