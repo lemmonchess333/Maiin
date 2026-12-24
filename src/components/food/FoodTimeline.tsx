@@ -9,7 +9,7 @@ import {
 import MetaLine from "@/components/ui/MetaLine";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import FoodRow, { type FoodRowGroup } from "./FoodRow";
 import { MEAL_LABELS } from "./mealConstants";
 import { mealSlotFor, mealLoggedAt } from "@/lib/mealSlots";
@@ -235,7 +235,7 @@ function TrainingSessionRow({
   );
 }
 
-export default function FoodTimeline({
+function FoodTimeline({
   meals,
   sessions = [],
   distanceUnit = "km",
@@ -548,3 +548,7 @@ export default function FoodTimeline({
 
   return card;
 }
+
+/* Memoised: Food draws again on every letter typed in its box, and this
+   changes only with the day's data. */
+export default memo(FoodTimeline);
