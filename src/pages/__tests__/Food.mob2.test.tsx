@@ -478,7 +478,7 @@ describe("Food — copy an entry to another day", () => {
       await screen.findByRole("button", { name: "Copy to another day" })
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "Log to Today" })
+      await screen.findByRole("button", { name: "Log to today" })
     );
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
     const [, entry] = api.createMealEntry.mock.calls[0];

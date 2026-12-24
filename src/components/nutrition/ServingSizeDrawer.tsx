@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { THEME } from "@/lib/theme";
-import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { OFF_CREDIT } from "@/lib/offNutrition";
 import { parseAmount } from "@/lib/mealPortion";
 import PortionAmountField from "./PortionAmountField";
+import PortionFigures from "./PortionFigures";
 import PortionLeftLine from "./PortionLeftLine";
 import type { DayBudget } from "@/lib/portionLeft";
-import MacroSwatch from "@/components/food/MacroSwatch";
 
 interface Props {
   food: {
@@ -58,7 +56,6 @@ export function ServingSizeDrawer({
      input and the macro grid from disagreeing mid-edit. */
   const [qty, setQty] = useState(() => (perHundred ? "100" : "1"));
   const [prevFood, setPrevFood] = useState(food);
-  const { accent, text: macroText } = useMacroPalette();
   if (prevFood !== food) {
     setPrevFood(food);
     setQty(food?.unitConfidence === "low" ? "100" : "1");
@@ -88,12 +85,11 @@ export function ServingSizeDrawer({
 
         {/* Food header */}
         <div className="mb-4">
-          <p className="text-sm font-semibold text-foreground">{food.name}</p>
-          {food.brand && (
-            <p className="text-xs text-muted-foreground">{food.brand}</p>
-          )}
-          <p className="text-xs text-muted-foreground mt-0.5">
-            per {food.servingSize}
+          <p className="text-xl font-semibold text-foreground">{food.name}</p>
+          <p className="text-sm text-muted-foreground">
+            {[food.brand, `per ${food.servingSize}`]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
 
@@ -104,11 +100,7 @@ export function ServingSizeDrawer({
             don't unknowingly log 100g as a serving. */}
         {food.unitConfidence === "low" && (
           <div
-            className="mb-4 flex items-start gap-2 px-3 py-2 rounded-lg text-xs leading-snug"
-            style={{
-              background: `${THEME.semantic.nutrition}14`,
-              color: THEME.semantic.nutrition,
-            }}
+            className="mb-4 flex items-start gap-2 rounded-lg bg-nutrition/10 px-3 py-2 text-xs text-nutrition-strong"
             role="status"
           >
             <AlertTriangle
@@ -117,77 +109,26 @@ export function ServingSizeDrawer({
             />
             <p>
               <span className="font-semibold">Per-100g data only.</span>{" "}
-              <span className="text-foreground/80">
+              <span className="text-foreground">
                 Confirm your actual serving size before saving.
               </span>
             </p>
           </div>
         )}
 
-        {/* Macro grid */}
-        <div className="grid grid-cols-4 gap-2 text-center">
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.nutrition}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.nutrition }}
-            >
-              {Math.round(food.calories * previewServings)}
-            </p>
-            <p className="text-xs" style={{ color: macroText.nutrition }}>
-              cal
-            </p>
-          </div>
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.protein}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.protein }}
-            >
-              {Math.round(food.protein * previewServings)}g
-            </p>
-            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch macro="protein" />
-              protein
-            </p>
-          </div>
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.carbs}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.carbs }}
-            >
-              {Math.round(food.carbs * previewServings)}g
-            </p>
-            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch macro="carbs" />
-              carbs
-            </p>
-          </div>
-          <div
-            className="rounded-lg p-2"
-            style={{ backgroundColor: `${accent.fat}1A` }}
-          >
-            <p
-              className="text-lg font-bold font-figure tabular-nums"
-              style={{ color: macroText.fat }}
-            >
-              {Math.round(food.fat * previewServings)}g
-            </p>
-            <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch macro="fat" />
-              fat
-            </p>
-          </div>
-        </div>
+        {/* What this amount holds, as an entry's sheet and Quick add say
+            it: the calories large, then the three macros under them. Four
+            tinted tiles gave the calories and the fat one weight. */}
+        <PortionFigures
+          figures={{
+            calories: food.calories * previewServings,
+            protein: food.protein * previewServings,
+            carbs: food.carbs * previewServings,
+            fat: food.fat * previewServings,
+          }}
+        />
         <PortionLeftLine
-          className="mt-2 text-center"
+          className="mt-3"
           day={day}
           portion={{
             calories: food.calories * previewServings,

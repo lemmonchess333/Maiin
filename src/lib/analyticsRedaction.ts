@@ -162,6 +162,7 @@ const ROUTE_WORDS = new Set([
   "account",
   "data",
   "health",
+  "widgets",
   "hidden-posts",
   "legacy",
   "lift-plan",

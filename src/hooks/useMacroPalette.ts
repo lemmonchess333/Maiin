@@ -17,7 +17,7 @@ import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
  *     of spawning three competing neon hues beside Lifting/Running/Water.
  *   • `split`  — 3-step monochrome luminance ramp inside the same warm
  *     Nutrition hue family for multi-part charts without inline segment
- *     labels (`MealMacroBar`, `MacroDistribution`). Every adjacent step
+ *     labels (`MacroDistribution`). Every adjacent step
  *     clears >= 15 CIEDE2000 in normal, deuteranopia, and protanopia
  *     vision and >= 3:1 fill contrast on its theme's card.
  *   • `icon`   — neutral muted grey (`hsl(var(--muted-foreground))`) for

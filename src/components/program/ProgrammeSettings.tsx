@@ -48,22 +48,23 @@ import {
   Target,
   PersonStanding,
   Award,
+  Bandage,
   AlertTriangle,
   CalendarDays,
   Building2,
   House,
 } from "lucide-react";
-import { LiftIcon } from "@/components/icons/TroposIcons";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { focusLabel } from "@/features/program/trainingBlock";
 import { Toggle } from "@/components/ui/Toggle";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import BaseSectionLabel from "@/components/ui/SectionLabel";
-import SectionHeading from "@/components/ui/SectionHeading";
+import OptionMark from "@/components/ui/OptionMark";
+import { optionTile } from "@/components/ui/buttonClasses";
+import { LiftIcon, PlatesIcon } from "@/components/icons/TroposIcons";
 import { logger } from "@/lib/logger";
 import { buildPlan } from "@/features/program/planBuilder";
 import { fetchLastSets } from "@/features/program/savedLastSets";
@@ -107,7 +108,11 @@ import ChoiceRadioGroup, {
 } from "@/components/onboarding/ChoiceRadioGroup";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import PendingChangesSummary from "./PendingChangesSummary";
-import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import {
+  SettingsGroup,
+  SettingsItem,
+  SettingsRow,
+} from "@/components/settings/SettingsList";
 import type {
   PrimaryGoal,
   Goal,
@@ -183,11 +188,10 @@ interface ProgrammeSettingsProps {
   activeBlockFocus?: PrimaryGoal;
 }
 
-/* Programme-settings convenience wrapper — delegates to the shared
-   SectionHeading primitive so the treatment can't drift; each field
-   group wrapper owns the vertical stack spacing (`space-y-2`). */
+/* A field's name inside a card, over its choices. A heading still, so a
+   screen reader can move between them, at the size of the rows' labels. */
 function GroupHeading({ children }: { children: React.ReactNode }) {
-  return <SectionHeading size="compact">{children}</SectionHeading>;
+  return <h3 className="text-base font-medium text-foreground">{children}</h3>;
 }
 
 interface PickerOptionRowProps {
@@ -221,25 +225,22 @@ function PickerOptionRow({
         disabled={disabled}
         aria-pressed={selected}
         className={cn(
-          "h-auto min-h-[60px] justify-start gap-3 rounded-2xl px-3.5 py-3 text-left whitespace-normal font-normal",
-          "text-foreground",
+          "h-auto min-h-[60px] justify-start gap-3 rounded-xl px-3.5 py-3 text-left text-foreground whitespace-normal font-normal",
           optionTile(selected)
         )}
       >
-        {icon ? (
+        {icon && (
           <span className="shrink-0 text-muted-foreground @max-[15em]:hidden">
             {icon}
           </span>
-        ) : null}
+        )}
         <span className="min-w-0 flex-1 break-words hyphens-auto">
-          <span className="block text-base font-bold">{label}</span>
+          <span className="block text-base font-semibold">{label}</span>
           {desc ? (
-            <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-              {desc}
-            </span>
+            <span className="block text-xs text-muted-foreground">{desc}</span>
           ) : null}
         </span>
-        <OptionMark picked={selected} />
+        <OptionMark picked={selected && !disabled} />
       </Button>
     </div>
   );
@@ -579,7 +580,8 @@ export default function ProgrammeSettings({
 
   function toggleInjury(id: string) {
     if (id === "none") {
-      setInjuries((prev) => (prev.includes("none") ? [] : ["none"]));
+      // Already none, stored as an empty list or as "none": nothing changes.
+      setInjuries((prev) => (prev.some((i) => i !== "none") ? ["none"] : prev));
       return;
     }
     setInjuries((prev) => {
@@ -800,11 +802,8 @@ export default function ProgrammeSettings({
     >
       <div className="space-y-3">
         <div className="flex items-start gap-3">
-          <div
-            className="size-9 rounded-xl flex items-center justify-center shrink-0"
-            style={{ backgroundColor: `${THEME.amber}1F` }}
-          >
-            <AlertTriangle className="size-4" style={{ color: THEME.amber }} />
+          <div className="size-9 rounded-xl flex items-center justify-center shrink-0 bg-warning-bg">
+            <AlertTriangle className="size-4 text-warning-strong" />
           </div>
           <div className="min-w-0">
             <h3
@@ -991,7 +990,7 @@ export default function ProgrammeSettings({
             onClick={() => setOpenSheet("experience")}
           />
           <SettingsRow
-            icon={LiftIcon}
+            icon={PlatesIcon}
             label="Equipment access"
             value={equipmentLabel}
             onClick={() => setOpenSheet("equipment")}
@@ -1023,7 +1022,7 @@ export default function ProgrammeSettings({
             />
           )}
           <SettingsRow
-            icon={AlertTriangle}
+            icon={Bandage}
             label="Injuries"
             value={injuriesSummary}
             onClick={() => setOpenSheet("injuries")}
@@ -1036,111 +1035,97 @@ export default function ProgrammeSettings({
       </div>
 
       {/* ── Group 2: Weekly schedule (inline segmented pickers + derived split + layout) ── */}
-      <section className="space-y-2">
-        <ul className="@container rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat">
-          <li className="px-[16px] py-3 space-y-2">
-            <GroupHeading>Lift days per week</GroupHeading>
-            <SegmentedControl
-              ariaLabel="Lift days per week"
-              options={[2, 3, 4, 5, 6].map((d) => ({
-                value: d,
-                // Numeric picker labels follow the design rule: mono + tabular.
-                label: <span className="font-mono tabular-nums">{d}</span>,
-              }))}
-              value={liftDays}
-              onChange={setLiftDays}
-            />
-          </li>
+      <SettingsGroup title="Your week">
+        <SettingsItem className="space-y-2">
+          <GroupHeading>Lift days per week</GroupHeading>
+          <SegmentedControl
+            ariaLabel="Lift days per week"
+            options={[2, 3, 4, 5, 6].map((d) => ({
+              value: d,
+              label: String(d),
+            }))}
+            value={liftDays}
+            onChange={setLiftDays}
+          />
+        </SettingsItem>
 
-          <li className="px-[16px] py-3 space-y-2">
-            <GroupHeading>Session length</GroupHeading>
-            <SegmentedControl
-              ariaLabel="Minutes per lift session"
-              options={SESSION_MINUTES_OPTIONS.map((n) => ({
-                value: n,
-                label: <SessionLengthLabel minutes={n} />,
-              }))}
-              value={sessionMinutes}
-              onChange={setSessionMinutes}
-              className="@container"
-            />
-            <p className="text-xs leading-snug text-muted-foreground">
-              Warm-ups and rests included.
-            </p>
-          </li>
+        <SettingsItem className="space-y-2">
+          <GroupHeading>Session length</GroupHeading>
+          <SegmentedControl
+            ariaLabel="Minutes per lift session"
+            options={SESSION_MINUTES_OPTIONS.map((n) => ({
+              value: n,
+              label: <SessionLengthLabel minutes={n} />,
+            }))}
+            value={sessionMinutes}
+            onChange={setSessionMinutes}
+            className="@container"
+          />
+          <p className="text-xs text-muted-foreground">
+            Warm-ups and rests included.
+          </p>
+        </SettingsItem>
 
-          {/* Pgm5 (Q1): split is a derived DISPLAY — the coach sets it from your
+        {/* Pgm5 (Q1): split is a derived DISPLAY — the coach sets it from your
               weekly training days; the user expresses preference via lift-days +
               the exercise editor, not a split toggle. */}
-          <SettingsRow
-            label="Split"
-            value={currentSplitLabel}
-            description={
+        {/* The reason runs the card's width under the pair: beside a long
+              split ("Push / Pull / Legs ×2") it was a column four lines
+              deep. */}
+        <SettingsItem className="space-y-1">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-base">
+            <span className="font-medium text-foreground">Split</span>
+            <span className="text-muted-foreground">{currentSplitLabel}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {splitRationale(
+              liftDays,
+              liftDays === saved.liftDays ? savedNoPull : draftNoPull
+            )}
+            {liftDays !== saved.liftDays && (
               <>
-                {splitRationale(
-                  liftDays,
-                  liftDays === saved.liftDays ? savedNoPull : draftNoPull
-                )}
-                {liftDays !== saved.liftDays && (
-                  <>
-                    {" "}
-                    At{" "}
-                    <span className="font-mono tabular-nums">
-                      {liftDays}
-                    </span>{" "}
-                    {liftDays === 1 ? "day" : "days"} it becomes{" "}
-                    <span className="font-medium text-foreground">
-                      {generatedSplitLabel}
-                    </span>
-                    .
-                  </>
-                )}
+                {" "}
+                At {liftDays} {liftDays === 1 ? "day" : "days"} it becomes{" "}
+                <span className="font-medium text-foreground">
+                  {generatedSplitLabel}
+                </span>
+                .
               </>
-            }
-          />
+            )}
+          </p>
+        </SettingsItem>
 
-          {/* P2: weekly-layout preview — counts derived from the draft lift/run
+        {/* P2: weekly-layout preview — counts derived from the draft lift/run
               days; opens the existing day-by-day editor (ScheduleLayoutSheet). */}
-          <SettingsRow
-            icon={CalendarDays}
-            label="Weekly layout"
-            description={
-              <>
-                <span className="font-mono tabular-nums">{weekLiftDays}</span>{" "}
-                lift
-                {weekRunDays > 0 && (
-                  <>
-                    {" · "}
-                    <span className="font-mono tabular-nums">
-                      {weekRunDays}
-                    </span>{" "}
-                    run
-                  </>
-                )}
-                {weekDoubleDays > 0 && (
-                  <>
-                    {" · "}
-                    <span className="font-mono tabular-nums">
-                      {weekDoubleDays}
-                    </span>{" "}
-                    double
-                  </>
-                )}
-                {weekRestDays > 0 && (
-                  <>
-                    {" · "}
-                    <span className="font-mono tabular-nums">
-                      {weekRestDays}
-                    </span>{" "}
-                    rest
-                  </>
-                )}
-              </>
-            }
-            onClick={onOpenWeeklyLayout}
-          />
-        </ul>
-      </section>
+        <SettingsRow
+          icon={CalendarDays}
+          label="Weekly layout"
+          description={
+            <>
+              {weekLiftDays} lift
+              {weekRunDays > 0 && (
+                <>
+                  {" · "}
+                  {weekRunDays} run
+                </>
+              )}
+              {weekDoubleDays > 0 && (
+                <>
+                  {" · "}
+                  {weekDoubleDays} double
+                </>
+              )}
+              {weekRestDays > 0 && (
+                <>
+                  {" · "}
+                  {weekRestDays} rest
+                </>
+              )}
+            </>
+          }
+          onClick={onOpenWeeklyLayout}
+        />
+      </SettingsGroup>
 
       {/* ── Group 3: Advanced (engine toggles — live-save, no rebuild) ── */}
       <SettingsGroup title="Advanced" footer="These save as you switch them.">
@@ -1337,10 +1322,9 @@ export default function ProgrammeSettings({
               <PickerOptionRow
                 key={opt.id}
                 selected={
-                  injuries.includes(opt.id) ||
-                  // An account that never answered has none listed, which
-                  // the row behind this sheet already calls "No injuries".
-                  (opt.id === "none" && injuries.length === 0)
+                  opt.id === "none"
+                    ? activeInjuries.length === 0
+                    : injuries.includes(opt.id)
                 }
                 onSelect={() => toggleInjury(opt.id)}
                 label={opt.label}

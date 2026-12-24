@@ -264,6 +264,14 @@ describe("FoodAnalyzer — the result sheet", () => {
     expect(rows[0]).toHaveTextContent("150 g · 248 kcal");
   });
 
+  it("says what the scan comes to first: the calories, then the macros by name", async () => {
+    await scan();
+    // The total counts up to its figure, so it is waited for.
+    await waitFor(() => expect(sheet()).toHaveTextContent(/512\s*kcal/));
+    expect(within(sheet()).getByText("49g")).toBeTruthy();
+    expect(within(sheet()).getByText("Protein")).toBeTruthy();
+  });
+
   it("gives each item control its own 44px tap area", async () => {
     /* jsdom has no layout, so this pins the classes and the sums.
        + and Remove are 28px (size-7) and reach 8px past their box

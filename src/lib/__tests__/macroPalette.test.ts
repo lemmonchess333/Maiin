@@ -212,10 +212,11 @@ describe.each(["light", "dark"] as const)(
 
 describe("no macro's colour is drawn as words", () => {
   it.each([
-    "src/components/settings/NutritionSection.tsx",
-    "src/components/nutrition/ServingSizeDrawer.tsx",
-  ])("%s puts the swatch beside each macro's name", (f) => {
+    ["src/components/settings/NutritionSection.tsx", 3],
+    // Its three are drawn from one list.
+    ["src/components/nutrition/ServingSizeDrawer.tsx", 1],
+  ] as const)("%s puts the swatch beside each macro's name", (f, count) => {
     const src = readFileSync(resolve(process.cwd(), f), "utf8");
-    expect(src.match(/<MacroSwatch /g)?.length).toBe(3);
+    expect(src.match(/<MacroSwatch /g)?.length).toBe(count);
   });
 });

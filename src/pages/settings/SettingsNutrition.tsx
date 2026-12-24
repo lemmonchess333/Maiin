@@ -138,7 +138,16 @@ function SettingsNutritionForm({
   // update + programState mirror write. Any pending save flushes on unmount.
   // The mount write is skipped (migration-safe: an existing user's stored
   // program.goal / targets are untouched until they actually change the goal).
-  const hasMounted = useRef(false);
+  // Told by the inputs, not by a first-run flag: development runs an effect
+  // twice on mount, and the second run saved over the target in use.
+  const inputs = [
+    goalWeightKg,
+    weeklyRateKg,
+    tdee.targetCalories,
+    age,
+    activityLevel,
+  ].join("|");
+  const savedInputsRef = useRef(inputs);
   const pendingPersistRef = useRef<(() => void) | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -157,10 +166,8 @@ function SettingsNutritionForm({
   }, []);
 
   useEffect(() => {
-    if (!hasMounted.current) {
-      hasMounted.current = true;
-      return;
-    }
+    if (savedInputsRef.current === inputs) return;
+    savedInputsRef.current = inputs;
 
     const persistNow = () => {
       // The whole patch comes from the shared builder — signed rate, carried
@@ -205,7 +212,7 @@ function SettingsNutritionForm({
       persistNow();
     }, 400);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `uid`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
-  }, [goalWeightKg, weeklyRateKg, tdee.targetCalories, age, activityLevel]);
+  }, [inputs]);
 
   return (
     <SettingsSection

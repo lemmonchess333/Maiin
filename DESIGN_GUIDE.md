@@ -82,8 +82,8 @@ or coloured `rgba()` into components.
   (`accent`: `#D9884E` dark / `#D95300` light for all labelled individual
   protein, carbs, and fat progress bars, sparklines, and swatches; `text`:
   neutral foreground; `icon`: neutral `muted-foreground` grey). Multi-part
-  stacked/donut charts without inline segment labels (`MealMacroBar`,
-  `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
+  stacked/donut charts without inline segment labels
+  (`MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
   inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
   `#A03D00` / `#E5752A` / `#4A1C04` light).
 - **Data scales:** Finished run route/splits use `THEME.routePace` within
@@ -215,6 +215,22 @@ neutral and both in one token, never by a tinted rim. With Increase Contrast
 on, it is a solid line and no shadow. One line stands between two rows:
 `row-divider`, half a pixel in light, from where the words start to 16 px short
 of the card's edge.
+
+A Settings page is groups of rows and nothing else (`SettingsGroup`,
+`SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
+row that opens a page of ours has a chevron right; one that opens under itself
+has a chevron down; one that leaves the app has none. What a page is for comes
+first and largest: Nutrition leads with the target in use. A mistake is said
+under its field, not in a toast (`settingsRows.test.ts`).
+
+A sheet that sets how much of a food was eaten says what that comes to first:
+`PortionFigures`, the calories large with the three macros named under them, and
+the amount below in a field that holds its unit (`FigureField`,
+`PortionAmountField`). A food from search, a scan's result, Log again, Copy to
+another day and a recipe all use it. A name the pantry already holds is refused
+under the name (`FoodNameField`). A group on a sheet is `SHEET_TILE`, a white
+card in light: the sheet is the page's grey, and a grey box on it cannot be
+seen.
 
 Shadows flip automatically between light drop-shadows and dark lit rims
 (`tokens.css`). Never use raw `shadow-card` (Tailwind no-op trap) or ad-hoc

@@ -124,6 +124,7 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)            |
 | `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)  |
 | `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                         |
+| `settings/SettingsWidgets.tsx`         | `/settings/widgets`                | Widgets — the three drawn from Home's last figures, and how to add one          |
 | `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                   |
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)        |
 | `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                |
@@ -366,7 +367,9 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   themselves) → HealthRunsRow (runs from Apple Health: the one offer to
   a plan with running, the question, then a line for runs added since;
   Run31) → YearRecapRow (the week before a yearly Pro renewal, the
-  year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
+  year and what Pro did, opened on tap; App1 Q56) → WidgetsRow (the
+  widgets, offered once from the third session; last in the education
+  lane) → VerifyEmailBanner (until the address is verified) →
   TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
   28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,

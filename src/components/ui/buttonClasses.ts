@@ -56,6 +56,12 @@ export function optionTile(picked: boolean, on: ButtonGround = "card"): string {
     : "border border-transparent bg-muted";
 }
 
+/** A group on a sheet: a sheet stands on the page's own grey, so in light a
+ *  group on it is a white card, as it is on a page. The grey box it was
+ *  parted from the sheet by 1.06:1. Dark keeps its quiet tile. */
+export const SHEET_TILE =
+  "bg-card surface-flat dark:bg-muted/50 dark:shadow-none";
+
 const BASE_CLASSES = [
   // layout
   "inline-flex items-center justify-center",

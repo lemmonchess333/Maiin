@@ -76,8 +76,7 @@ export default function FoodWaterRow({ date }: { date: string }) {
   /* After the amount: "of 2 L", or "· 2 L reached" once it is met. */
   const targetWords = against ? (
     <>
-      {" "}
-      {against.met && <span aria-hidden="true">· </span>}
+      {against.met && <span aria-hidden="true">{"\u00A0·"}</span>}{" "}
       <InlineNumerals>{against.words}</InlineNumerals>
     </>
   ) : (
@@ -174,7 +173,7 @@ export default function FoodWaterRow({ date }: { date: string }) {
               variant="ghost"
               aria-label={`Add ${formatWaterVolume(preset.ml)}`}
               disabled={loading}
-              className="rounded-full border border-teal px-3 text-teal hover:bg-teal/10"
+              className="rounded-full bg-teal/10 px-3 text-teal hover:bg-teal/15"
               onClick={() => {
                 if (!logWater(preset.ml)) return;
                 haptic();

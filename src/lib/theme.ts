@@ -275,7 +275,7 @@ export const MACROS_TEXT_LIGHT = {
 /**
  * 3-step monochrome luminance ramp inside the single warm Nutrition hue
  * (~25° terracotta) for multi-part stacked/donut charts without inline
- * segment labels (`MealMacroBar`, `MacroDistribution`) — same single-hue
+ * segment labels (`MacroDistribution`) — same single-hue
  * pattern as `THEME.routePace`.
  *
  * Every adjacent pair clears ≥ 15.9 CIEDE2000 in normal, deuteranopia 100,
