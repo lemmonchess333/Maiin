@@ -27,6 +27,7 @@ import {
 import { FOOD_LOG, WEIGHT_TREND } from "../../src/website/data/food";
 import { FOOD_TARGET } from "../../src/website/data/week";
 import { EXAMPLE } from "../../src/website/data/example";
+import { RACE_DAY } from "../../src/website/data/raceDay";
 import type { SiteMeal } from "../../src/website/data/types";
 import { signInAsTestUser } from "./auth";
 import { seededHealthConsent } from "./healthConsent";
@@ -82,7 +83,10 @@ function mealDoc(date: string, meal: SiteMeal): DocumentData {
   const { Timestamp } = emulatorAdmin();
   return {
     date,
-    foodName: meal.name,
+    // The app reads a row's drawing from its name, and the almonds in
+    // "Yoghurt, berries and almonds" draw biscuits, so the snack goes in
+    // under its first food.
+    foodName: meal.slot === "Snack" ? meal.items[0].name : meal.name,
     meal: SLOTS[meal.slot as keyof typeof SLOTS],
     totalCalories: meal.kcal,
     totalProtein: meal.protein,
@@ -189,6 +193,8 @@ export interface ExampleAccount {
   uid: string;
   email: string;
   date: string;
+  /** Takes away what was written outside the account. */
+  clear?: () => Promise<void>;
 }
 
 export interface ExampleOptions {
@@ -248,6 +254,11 @@ export async function makeExampleAccount(
     targetCarbs: FOOD_TARGET.carbs,
     targetFat: FOOD_TARGET.fat,
     aiAnalysisEnabled: true,
+    // Race day is planned at the time the last 10K gives (`RACE_DAY`).
+    raceGoal: {
+      ...(morning.profile.raceGoal as DocumentData),
+      targetTimeS: RACE_DAY["10k"].targetS,
+    },
     ...(people ? { leagueOptIn: true } : {}),
     ...options.profile,
   });
@@ -344,8 +355,8 @@ export async function makeExampleAccount(
     });
   }
   await writer.close();
-  if (people) await makePeople(uid, date);
-  return { uid, email, date };
+  const clear = people ? await makePeople(uid, date) : undefined;
+  return { uid, email, date, clear };
 }
 
 /** Made-up people, one uid each: none is anyone's account. */
@@ -384,13 +395,22 @@ const LEAGUE: readonly (readonly [name: string, done: number, of: number])[] = [
   ["Beth Lawson", 0, 4],
 ];
 
-const CIRCLE = "site-circle";
-
-async function makePeople(uid: string, date: string): Promise<void> {
+/** Writes the people and what they share with the runner, and gives back
+ *  what takes it all away again: other captures use the same emulator. */
+async function makePeople(
+  uid: string,
+  date: string
+): Promise<() => Promise<void>> {
+  const circle = `site-circle-${uid}`;
+  const group = `site-group-${uid}`;
   const { db, Timestamp } = emulatorAdmin();
   const writer = db.bulkWriter();
-  const put = (path: string, data: DocumentData) =>
+  const written = new Set<string>();
+  const put = (path: string, data: DocumentData) => {
+    written.add(path);
     void writer.set(db.doc(path), data);
+  };
+  const status = await db.doc("leagueStatus/current").get();
   const now = at(date, "12:00").getTime();
   const day = 86_400_000;
   for (const name of PEOPLE)
@@ -408,8 +428,8 @@ async function makePeople(uid: string, date: string): Promise<void> {
   // The Circle, server-shaped (seed-circles-capture.ts).
   const title = "Riverside runners";
   const members = ["Maya Chen", "Jordan Reyes", "Priya Nair", "Tom Whitaker"];
-  put(`goalSpaces/${CIRCLE}`, {
-    id: CIRCLE,
+  put(`goalSpaces/${circle}`, {
+    id: circle,
     type: "race",
     title,
     visibility: "invite_only",
@@ -423,7 +443,7 @@ async function makePeople(uid: string, date: string): Promise<void> {
     createdAt: now - 30 * day,
   });
   const join = (id: string, name: string, role: string, ago: number) => {
-    put(`goalSpaces/${CIRCLE}/members/${id}`, {
+    put(`goalSpaces/${circle}/members/${id}`, {
       uid: id,
       displayName: name,
       photoURL: null,
@@ -433,31 +453,32 @@ async function makePeople(uid: string, date: string): Promise<void> {
   };
   join(uid, NAME, "owner", 30);
   members.forEach((name, i) => join(personId(name), name, "member", 28 - i));
-  put(`users/${uid}/journeys/${CIRCLE}`, {
-    id: CIRCLE,
+  put(`users/${uid}/journeys/${circle}`, {
+    id: circle,
     type: "race",
     title,
-    goalSpaceId: CIRCLE,
+    goalSpaceId: circle,
     targetDate: EXAMPLE.raceDate,
     createdAt: now - 30 * day,
   });
   const [maya, jordan, priya] = members.map(personId);
-  put(`goalSpaces/${CIRCLE}/meetups/site-wednesday`, {
-    id: "site-wednesday",
+  // The week's long run, so the Circle's plan is the runner's own Saturday.
+  put(`goalSpaces/${circle}/meetups/site-long-run`, {
+    id: "site-long-run",
     organiserUid: maya,
     sport: "run",
-    title: "Wednesday easy run",
-    place: "Steps by the bandstand",
+    title: "Saturday long run",
+    place: "By the clock on the quay",
     note: null,
-    paceGroups: "6:30 and 7:15 /km",
+    paceGroups: "6:00, 6:45 and 7:15 /km",
     repeat: "weekly",
-    startsAt: at(daysFrom(date, 1), "19:00").getTime(),
+    startsAt: at("2027-02-13", "08:00").getTime(),
     timeZone: "Europe/London",
     going: [maya, jordan, uid],
     createdAt: now - 2 * day,
   });
   const weekKey = daysFrom(date, -((new Date(now).getUTCDay() + 6) % 7));
-  put(`goalSpaces/${CIRCLE}/events/${priya}_${weekKey}`, {
+  put(`goalSpaces/${circle}/events/${priya}_${weekKey}`, {
     uid: priya,
     kind: "weekly_check_in",
     text: null,
@@ -466,7 +487,7 @@ async function makePeople(uid: string, date: string): Promise<void> {
     supporterIds: [maya],
     createdAt: now - 5 * 3_600_000,
   });
-  put(`goalSpaces/${CIRCLE}/events/site-milestone`, {
+  put(`goalSpaces/${circle}/events/site-milestone`, {
     uid: jordan,
     kind: "milestone",
     text: "First 10K under 55",
@@ -483,12 +504,16 @@ async function makePeople(uid: string, date: string): Promise<void> {
   });
   put(`leagueMembers/${uid}`, {
     tier: "silver",
-    groupId: "site-group",
+    groupId: group,
     weekKey,
   });
-  put("leagueGroups/site-group", { tier: "silver", weekKey });
+  put(`leagueGroups/${group}`, {
+    memberUids: [uid, ...LEAGUE.map(([name]) => personId(name))],
+    tier: "silver",
+    weekKey,
+  });
   const stand = (id: string, name: string, done: number, of: number, i = 0) =>
-    put(`leagueGroups/site-group/standings/${id}`, {
+    put(`leagueGroups/${group}/standings/${id}`, {
       name,
       tier: "silver",
       done,
@@ -497,9 +522,9 @@ async function makePeople(uid: string, date: string): Promise<void> {
       reachedAt: Timestamp.fromMillis(now - (i + 1) * 3_600_000),
     });
   LEAGUE.forEach(([name, done, of], i) =>
-    stand(personId(name), name, done, of, i)
+    stand(personId(name), name.split(" ")[0], done, of, i)
   );
-  stand(uid, NAME, 4, 5, 20);
+  stand(uid, NAME.split(" ")[0], 4, 5, 2);
 
   // The month's challenge and the week's, as the server defines them.
   const { buildCurrentChallenges } =
@@ -508,15 +533,54 @@ async function makePeople(uid: string, date: string): Promise<void> {
     };
   for (const { id, startDate, endDate, ...rest } of buildCurrentChallenges(
     new Date(now)
-  ))
+  )) {
     put(`challenges/${String(id)}`, {
       ...rest,
       startDate: Timestamp.fromDate(startDate as Date),
       endDate: Timestamp.fromDate(endDate as Date),
-      participantCount: 24,
+      participantCount: TOTALS.length + 1,
     });
+    const scale = SCALES[rest.metric as string];
+    if (!scale) continue;
+    const enter = (who: string, name: string, value: number) =>
+      put(`challenges/${String(id)}/participants/${who}`, {
+        uid: who,
+        displayName: name,
+        currentValue: value,
+        tierAchieved: null,
+        joinedAt: Timestamp.fromMillis(now - 9 * day),
+      });
+    TOTALS.forEach(([name, share]) =>
+      enter(personId(name), name, Math.round(share * scale.most * 10) / 10)
+    );
+    enter(uid, NAME, scale.mine);
+  }
   await writer.close();
+  return async () => {
+    const eraser = db.bulkWriter();
+    for (const path of written) void eraser.delete(db.doc(path));
+    await eraser.close();
+    if (status.exists) await status.ref.set(status.data()!);
+  };
 }
+
+/** Each person's part of a challenge's highest total. */
+const TOTALS: readonly (readonly [name: string, share: number])[] = [
+  ["Priya Nair", 1],
+  ["Maya Chen", 0.86],
+  ["Tom Whitaker", 0.71],
+  ["Jordan Reyes", 0.58],
+  ["Leah Osei", 0.47],
+  ["Sam Rivera", 0.4],
+  ["Ines Costa", 0.33],
+  ["Callum Boyd", 0.21],
+];
+
+/** The challenges the runner has joined: the month's distance, whose
+ *  figure is the plan's own runs to Friday. */
+const SCALES: Record<string, { most: number; mine: number }> = {
+  total_km: { most: 61, mine: 35.9 },
+};
 
 /** The app open as the example runner on `date`, light, at rest. */
 export async function openExample(
@@ -530,6 +594,7 @@ export async function openExample(
 /** The account and what it made, gone. */
 export async function removeExample(account: ExampleAccount): Promise<void> {
   const { auth, db } = emulatorAdmin();
+  await account.clear?.();
   await db.recursiveDelete(db.doc(`users/${account.uid}`));
   await onRealClock(() => auth.deleteUser(account.uid));
 }

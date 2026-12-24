@@ -41,7 +41,6 @@ test.use({
 });
 
 const MONDAY = "2027-02-08";
-const TUESDAY = "2027-02-09";
 const FRIDAY = "2027-02-12";
 const SATURDAY = "2027-02-13";
 
@@ -78,10 +77,9 @@ test.describe("the website's app screens", () => {
 
   async function still(page: Page, name: string) {
     await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
-    await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
-      0,
-      { timeout: 30_000 }
-    );
+    await expect(
+      page.locator(".ds-skeleton:visible, .animate-pulse:visible")
+    ).toHaveCount(0, { timeout: 30_000 });
     await settleImages(page);
     await page.screenshot({
       path: `screenshots/website-${name}.png`,
@@ -120,6 +118,10 @@ test.describe("the website's app screens", () => {
     await expect(page.getByText(/^Food log/).first()).toBeVisible({
       timeout: 30_000,
     });
+    // Drawn once the days before today have been read, as the week above is.
+    await expect(page.getByText("What fits the rest of today")).toBeVisible({
+      timeout: 30_000,
+    });
     await atTop(page);
     await shoot(page, "food-day");
   });
@@ -135,20 +137,156 @@ test.describe("the website's app screens", () => {
     await shoot(page, "run-detail");
   });
 
+  test("set-log", async ({ page }) => {
+    await open(page, "sets", MONDAY);
+    await page.goto("program");
+    const start = page.getByRole("button", {
+      name: "Start workout",
+      exact: true,
+    });
+    await expect(start).toBeVisible({ timeout: 30_000 });
+    await start.click();
+    const log = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
+    await expect(log).toBeVisible({ timeout: 15_000 });
+    const endRest = page.getByRole("button", { name: "End rest", exact: true });
+    const warmups = await page
+      .getByRole("button", { name: /^Warm-up \d+\. Change set type$/ })
+      .count();
+    for (let set = 1; set <= warmups + 2; set++) {
+      await log.click();
+      await page.waitForTimeout(500);
+      if (await endRest.isVisible()) await endRest.click();
+    }
+    await expect(
+      page
+        .locator('[data-set-active="true"]')
+        .getByRole("button", { name: /^Set 3\. Change set type$/ })
+    ).toBeVisible();
+    // The sets above took seconds and take ten minutes in a gym, so the
+    // session's running time is moved on to match.
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.setFixedTime(now + (10 * 60 + 40) * 1000);
+    await expect(page.getByText("Undo", { exact: true })).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    await expect(page.getByText(/^1\d:\d\d$/).first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await shoot(page, "set-log");
+  });
+
+  test("race-day", async ({ page }) => {
+    await open(page, "race", FRIDAY);
+    await page.goto("program?tab=run");
+    await page
+      .getByRole("button", { name: /Race pacing & fueling/ })
+      .click({ timeout: 30_000 });
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.waitForTimeout(1_200);
+    await shoot(page, "race-day");
+  });
+
   test("muscle-map", async ({ page }) => {
     await open(page, "muscle", FRIDAY, { doneToday: true });
     await page.goto("history?view=lifting");
+    const card = page.getByRole("heading", { name: /muscle/i }).first();
+    await expect(card).toBeVisible({ timeout: 30_000 });
     await atTop(page);
+    // The page's own scroll, twice: the cards above it can still grow once.
+    for (let pass = 0; pass < 2; pass++) {
+      await card.evaluate((el) =>
+        window.scrollBy({
+          top: el.getBoundingClientRect().top - 76,
+          behavior: "instant",
+        })
+      );
+      await page.waitForTimeout(1_200);
+    }
     await shoot(page, "muscle-map");
   });
 
-  test("together", async ({ page }) => {
-    await open(page, "together", TUESDAY, { people: true });
-    await page.goto("social?tab=together");
-    await atTop(page);
-    await shoot(page, "circle");
+  test("circle, challenge, league", async ({ page }) => {
+    await open(page, "people", FRIDAY, {
+      people: true,
+      doneToday: true,
+    });
     await page.goto("league");
+    await expect(page.getByText("Priya")).toBeVisible({ timeout: 30_000 });
     await atTop(page);
     await shoot(page, "league");
+
+    await page.goto("social?tab=together");
+    await atTop(page);
+    await page
+      .getByRole("button", { name: /February Mileage/ })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("Priya Nair", {
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(1_000);
+    await shoot(page, "challenge");
+
+    await page.goto("social?tab=together");
+    await page
+      .getByRole("button", { name: /Riverside runners/ })
+      .first()
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("Saturday long run", {
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(1_000);
+    await shoot(page, "circle");
+  });
+
+  test("import-count", async ({ page }) => {
+    await open(page, "import", SATURDAY, { doneToday: true });
+    await page.goto("settings/account");
+    await page
+      .getByRole("button", { name: /Import & export data/ })
+      .click({ timeout: 30_000 });
+    const input = page
+      .locator('input[type="file"][accept*="text/csv"]')
+      .first();
+    await input.setInputFiles({
+      name: "workouts.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(historyCsv(214)),
+    });
+    await expect(page.getByText("Imported 214 workouts")).toBeVisible({
+      timeout: 60_000,
+    });
+    await page
+      .getByText("Import", { exact: true })
+      .first()
+      .evaluate((el) =>
+        window.scrollTo({
+          top: el.getBoundingClientRect().top + window.scrollY - 312,
+          behavior: "instant",
+        })
+      );
+    await page.waitForTimeout(400);
+    await still(page, "import-count");
   });
 });
+
+/** A lifter's file from before Tropos, in the shape another app exports. */
+function historyCsv(workouts: number): string {
+  const rows = [
+    "title,start_time,end_time,exercise_title,set_type,weight_kg,reps",
+  ];
+  for (let i = 0; i < workouts; i++) {
+    const day = new Date(Date.UTC(2025, 0, 2 + Math.floor(i * 3.3)))
+      .toISOString()
+      .slice(0, 10);
+    for (const [name, kg] of [
+      ["Squat (Barbell)", 30 + Math.floor(i / 12) * 2.5],
+      ["Bench Press (Barbell)", 20 + Math.floor(i / 20) * 2.5],
+    ] as const)
+      for (let set = 0; set < 3; set++)
+        rows.push(
+          `Full body,${day} 18:00:00,${day} 18:50:00,${name},normal,${kg},8`
+        );
+  }
+  return rows.join("\n");
+}
