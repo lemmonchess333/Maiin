@@ -172,6 +172,44 @@ const RoutesPage = () => (
   </Page>
 );
 
+/** A Space: its photograph from the top of the screen, and what is under
+ *  it. A grey block, never the photograph's own dark. */
+const SpacePage = () => (
+  <Page>
+    <Bar className="-mx-[16px] -mt-6 h-[390px] rounded-none sm:-mt-7 md:rounded-3xl" />
+    <Bar className="h-[16px] w-3/5" />
+    <Bar className="h-[20px] w-[130px]" />
+    <Bar className="h-[52px] w-full rounded-xl" />
+    <Rows count={2} picture />
+  </Page>
+);
+
+/** A person: who they are, their week, their sessions. */
+const PersonPage = () => (
+  <Page>
+    <div className="flex h-[44px] items-center">
+      <Bar className="h-[16px] w-[56px]" />
+    </div>
+    <PlainCard>
+      <div className="space-y-[12px]">
+        <div className="flex items-center gap-[16px]">
+          <Bar className="size-[74px] shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-[10px]">
+            <Bar className="h-[24px] w-3/5" />
+            <Bar className="h-[16px] w-4/5" />
+          </div>
+        </div>
+        <Bar className="h-[44px] w-full rounded-xl" />
+      </div>
+    </PlainCard>
+    <PlainCard>
+      <Figures count={3} />
+    </PlainCard>
+    <Bar className="h-[20px] w-[140px]" />
+    <Rows count={2} picture />
+  </Page>
+);
+
 const PUSHED: [RegExp, () => ReactNode][] = [
   [/^\/settings\/[^/]+/, SettingsSection],
   [/^\/program\/plan/, PlanPage],
@@ -180,6 +218,8 @@ const PUSHED: [RegExp, () => ReactNode][] = [
   [/^\/history\/routes/, RoutesPage],
   [/^\/workout\/[^/]+/, WorkoutPage],
   [/^\/run\/[^/]+/, RunPage],
+  [/^\/space\/[^/]+/, SpacePage],
+  [/^\/user\/[^/]+/, PersonPage],
 ];
 
 /**

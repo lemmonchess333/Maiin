@@ -258,7 +258,7 @@ export default function PerformanceSection({
                 are missing (iOS 15) it keeps its size and may break
                 inside the word, never past the card. */}
             <p
-              className="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05] tracking-tight break-words hyphens-auto"
+              className="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05] break-words hyphens-auto"
               style={{ color: textHue }}
             >
               {label}

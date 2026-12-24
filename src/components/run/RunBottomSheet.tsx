@@ -1362,7 +1362,7 @@ export default function RunBottomSheet({
         >
           <h3
             id={stopTitleId}
-            className="text-lg font-bold text-white text-center mb-4"
+            className="text-h3 font-bold text-white text-center mb-4"
           >
             Finish run?
           </h3>

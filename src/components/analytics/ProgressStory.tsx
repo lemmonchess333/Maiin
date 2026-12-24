@@ -101,7 +101,7 @@ export default function ProgressStory({
     <section aria-labelledby="progress-story" data-story={story.kind}>
       <h2
         id="progress-story"
-        className="text-hero font-extrabold leading-[1.05] tracking-tight text-balance break-words text-foreground"
+        className="text-hero font-extrabold leading-[1.05] text-balance break-words text-foreground"
       >
         {words.headline.map((part, i) => (
           <span

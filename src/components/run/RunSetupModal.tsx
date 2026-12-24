@@ -6,17 +6,8 @@ import { cn } from "@/lib/utils";
 import RangeInput from "@/components/ui/RangeInput";
 import IntervalBuilderPanel from "./IntervalBuilderPanel";
 import {
-  ArrowLeft,
   ChevronDown,
-  ChevronRight,
-  Check,
-  Footprints,
-  PersonStanding,
-  Zap,
-  RefreshCw,
-  Route,
-  Flag,
-  Dumbbell,
+  Play,
   Sun,
   CloudSun,
   Cloud,
@@ -30,7 +21,10 @@ import { m } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
+import { optionTile } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import { Collapse } from "@/components/ui/Collapse";
 import { Toggle } from "@/components/ui/Toggle";
 import { fetchSavedRuns } from "@/lib/savedRuns";
@@ -65,6 +59,7 @@ import {
   type HeatAdjustment,
 } from "@/lib/heatAdjustment";
 import HeatPanel from "./HeatPanel";
+import { RUN_TEMPLATE_ICONS } from "./runTemplateIcons";
 import ShoeSelector from "./ShoeSelector";
 import CoachedRunRow from "./CoachedRunRow";
 import SessionStructureView from "./SessionStructureView";
@@ -73,7 +68,7 @@ import type { ActivityType, RunPlace } from "@/types/run";
 import { isTreadmillRun, requiresManualDistance } from "@/lib/runGuards";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getTargetValidationError } from "@/lib/runTargetValidation";
-import { formatDayMonthYear, formatClock } from "@/utils/formatters";
+import { formatDayMonthYear, formatClock, joinFacts } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 import { coachedRunOf, type CoachedRun } from "@/lib/coachedRun";
 import type { CoachVoice } from "@/lib/coachVoice";
@@ -111,22 +106,6 @@ export type { ActivityType };
    card + tile picker share it. Re-exported here for the existing importers
    (Run.tsx, RunSummary.tsx, runResumeStorage.ts). */
 export type { RunConfig };
-
-const ICON_MAP: Record<
-  string,
-  React.ComponentType<{
-    size?: number;
-    className?: string;
-    style?: React.CSSProperties;
-  }>
-> = {
-  Footprints,
-  PersonStanding,
-  Zap,
-  RefreshCw,
-  Route,
-  Flag,
-};
 
 // getWeatherIcon() returns an icon-NAME ("cloud-drizzle"), not display text.
 // Map it to the matching lucide component so the weather strip shows an icon
@@ -409,38 +388,67 @@ export default function RunSetupModal({
           where the sticky CTA pulls upward). */}
       <header
         className={cn(
-          "shrink-0 px-5 pt-4 pb-2 border-b transition-colors",
+          "shrink-0 px-[16px] pt-2 border-b transition-colors",
           scrolled ? "border-border/50 bg-background/95" : "border-transparent"
         )}
       >
-        <Button
-          variant="ghost"
-          leftIcon={<ArrowLeft className="size-4" />}
+        <BackButton
+          label="Back"
+          aria-label="Back"
+          quiet
           onClick={() => onCancel(coachedRunOf(config.coachedRun))}
-          className="-ml-3 -my-1.5 font-normal text-muted-foreground hover:text-foreground"
-        >
-          Back
-        </Button>
+        />
       </header>
       <div
         onScroll={(e) => {
           const next = e.currentTarget.scrollTop > 4;
           if (next !== scrolled) setScrolled(next);
         }}
-        className="flex-1 overflow-y-auto px-5 pt-2 pb-40 space-y-4 min-h-0"
+        className="flex-1 overflow-y-auto px-[16px] pt-2 pb-40 space-y-4 min-h-0"
         style={{ overscrollBehavior: "none" }}
       >
-        {/* Page header. Subhead removed — the selected-run card
-            below disclosed the run type and a chevron Change
-            affordance, making "Pick a type or just go" redundant
-            and visually casual. Defensive bump from pb-36 → pb-40
-            so the sticky-CTA gradient overlay can't fade into
-            content on short viewports. */}
-        <div>
-          <h2 className="text-h2 font-extrabold leading-tight tracking-tight">
-            Ready to run?
-          </h2>
-        </div>
+        {/* The run being set up is the title, with the way to another type
+            beside it. The page asked "Ready to run?" and said the type
+            again in a card under two coral buttons for a route. Defensive
+            bump from pb-36 to pb-40 so the sticky-CTA gradient overlay
+            can't fade into content on short viewports. */}
+        {(() => {
+          const selected =
+            ACTIVITY_TYPES.find((a) => a.type === config.activityType) ??
+            ACTIVITY_TYPES[1]; // Easy fallback
+          const SelectedIcon = RUN_TEMPLATE_ICONS[selected.icon];
+          return (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="min-w-[min(100%,10em)] flex-1">
+                <h2 className="flex items-center gap-2 text-h1 font-extrabold text-foreground">
+                  {SelectedIcon && (
+                    <SelectedIcon
+                      className="size-[26px] shrink-0 text-running"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="min-w-0">{selected.name}</span>
+                </h2>
+                {/* On the treadmill the mode is the treadmill, whatever
+                    the type (Pgm8). */}
+                <p className="text-sm text-muted-foreground">
+                  {joinFacts([
+                    selected.cardDescription,
+                    onTreadmill ? "Treadmill" : selected.cardChip,
+                  ])}
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                on="page"
+                onClick={() => setShowChooser(true)}
+                aria-label={`Selected run type: ${selected.name}. Tap to change.`}
+              >
+                Change
+              </Button>
+            </div>
+          );
+        })()}
 
         {/* Programme context strip — Phase B1. Renders only when the
             user is on a plan AND today resolves to one of the five
@@ -449,60 +457,9 @@ export default function RunSetupModal({
             get no strip — the surface stays clean. */}
         {programContext && <ProgramContextStripView ctx={programContext} />}
 
-        {!onTreadmill && routeSection}
-
-        {/* Selected-run card. Replaces the underlined "Change type"
-            link with a tappable native-feeling control showing the
-            chosen run type, its description, and the measurement
-            source chip. Tapping opens the chooser drawer below. */}
-        {(() => {
-          const selected =
-            ACTIVITY_TYPES.find((a) => a.type === config.activityType) ??
-            ACTIVITY_TYPES[1]; // Easy fallback
-          const SelectedIcon = ICON_MAP[selected.icon];
-          return (
-            <button
-              type="button"
-              onClick={() => setShowChooser(true)}
-              className="w-full p-4 rounded-2xl bg-card border border-transparent flex items-center gap-3 active:scale-[0.98] transition-transform text-left surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label={`Selected run type: ${selected.name}. Tap to change.`}
-            >
-              {SelectedIcon && (
-                <SelectedIcon
-                  className="size-5 shrink-0 text-running"
-                  aria-hidden="true"
-                />
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-base font-bold text-foreground">
-                  {selected.name}
-                </p>
-                {/* Description and mode are facts, so one metadata line
-                    (" · "-joined) rather than a chip — the description
-                    truncates first and the mode stays whole on narrow
-                    viewports. On the treadmill the mode is the treadmill,
-                    whatever the type (Pgm8). */}
-                <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-                  <span className="truncate min-w-0">
-                    {selected.cardDescription}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="shrink-0">
-                    {onTreadmill ? "Treadmill" : selected.cardChip}
-                  </span>
-                </div>
-              </div>
-              <ChevronRight
-                className="size-4 text-muted-foreground shrink-0"
-                aria-hidden="true"
-              />
-            </button>
-          );
-        })()}
-
         {/* Grouped run setup: treadmill place switch + shoe row in one card
             instead of two separate full-width boxes. */}
-        <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
+        <div className="*:row-divider *:[--row-start:16px] overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
           {/* Where the run is done (Pgm8). The treadmill is a place, not a
               run type: the type above stays the session (a planned run's
               own), and this switch says it is run on a treadmill, with no
@@ -553,6 +510,10 @@ export default function RunSetupModal({
           />
         </div>
 
+        {/* A route is for some runs, so it is asked after what every run
+            has, in the page's quiet buttons. */}
+        {!onTreadmill && routeSection}
+
         {/* Context strip — Last run + Weather grouped in one tokenised muted
             surface (light- and dark-mode safe) instead of two separate cards. */}
         {(lastRun || (!weatherLoading && weather)) && (
@@ -580,7 +541,7 @@ export default function RunSetupModal({
                 return (
                   <div className="px-4 py-2.5">
                     <SectionLabel>Last run</SectionLabel>
-                    <p className="text-sm font-mono tabular-nums text-foreground mt-0.5">
+                    <p className="text-sm text-foreground mt-0.5">
                       {km} {distanceUnitLabel(unit)} · {time} ·{" "}
                       <span className="font-sans text-muted-foreground">
                         {type}
@@ -794,6 +755,7 @@ export default function RunSetupModal({
                   rgba(0,0,0,…) inactive styling (not dark-mode-safe); now the
                   radiogroup primitive with tokens + keyboard nav. */}
             <SegmentedControl
+              layout="fill-wrap"
               ariaLabel="Run goal"
               value={config.target.type}
               onChange={(type) =>
@@ -1268,7 +1230,7 @@ export default function RunSetupModal({
           {/* Single iOS-grouped card with hairline dividers instead of
               four separate stacked boxes. Auto-pause hides for
               manual-distance modes; state is preserved. */}
-          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
+          <div className="*:row-divider *:[--row-start:16px] overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
             {[
               {
                 label: "Auto-pause",
@@ -1355,12 +1317,12 @@ export default function RunSetupModal({
       {/* Pinned to the viewport bottom with `fixed` (was `sticky bottom-0`).
           As a sibling of the scroll area the sticky element had no scrolling
           ancestor, so it degraded to `relative` and floated UP over the
-          "Ready to run?" title on short-content layouts (race-prep Easy Run
+          title on short-content layouts (race-prep Easy Run
           etc.). `fixed` pins it to the screen bottom regardless of how the
           flex-height chain resolves on iOS. The scroll area's pb-40 reserves
           space so the last options never hide behind it. */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-20 pl-[calc(var(--safe-left)+1.25rem)] pr-[calc(var(--safe-right)+1.25rem)] pt-3 pb-[calc(1.25rem+var(--safe-bottom))]"
+        className="fixed bottom-0 left-0 right-0 z-20 pl-[calc(var(--safe-left)+16px)] pr-[calc(var(--safe-right)+16px)] pt-3 pb-[calc(1.25rem+var(--safe-bottom))]"
         style={{
           bottom: "var(--keyboard-inset, 0px)",
           background:
@@ -1371,7 +1333,6 @@ export default function RunSetupModal({
           const selected =
             ACTIVITY_TYPES.find((a) => a.type === config.activityType) ??
             ACTIVITY_TYPES[1];
-          const Icon = onTreadmill ? Dumbbell : Footprints;
           /* The planned session keeps the name its card gave it ("Start
              Easy 30") until the run stops being it: another type, target
              or set of intervals starts as its type ("Start tempo run"). */
@@ -1391,7 +1352,7 @@ export default function RunSetupModal({
               variant="sport"
               size="lg"
               fullWidth
-              leftIcon={<Icon className="size-5" aria-hidden="true" />}
+              leftIcon={<Play className="size-5" fill="currentColor" />}
               className="text-base"
               onClick={() => {
                 if (!targetError) {
@@ -1453,7 +1414,7 @@ export default function RunSetupModal({
             className="mx-auto w-10 h-1 rounded-full sheet-handle mb-3"
             aria-hidden="true"
           />
-          <h2 className="text-lg font-bold text-foreground">Choose run type</h2>
+          <h2 className="text-h3 font-bold text-foreground">Choose run type</h2>
         </div>
         <div className="flex-1 overflow-y-auto px-3 pt-3 pb-6 space-y-4">
           {(["outdoor", "other"] as const).map((group) => {
@@ -1470,7 +1431,7 @@ export default function RunSetupModal({
                     : "Other"}
                 </SectionLabel>
                 {items.map((at) => {
-                  const IC = ICON_MAP[at.icon];
+                  const IC = RUN_TEMPLATE_ICONS[at.icon];
                   const isActive = config.activityType === at.type;
                   return (
                     <button
@@ -1493,15 +1454,16 @@ export default function RunSetupModal({
                         setShowChooser(false);
                       }}
                       className={cn(
-                        "w-full flex items-center gap-3 rounded-xl border bg-card p-3 text-left surface-flat motion-safe:transition-[transform,border-color] motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                        isActive
-                          ? "border-primary ring-1 ring-primary"
-                          : "border-border/50 dark:border-transparent"
+                        "w-full flex items-center gap-3 rounded-xl p-3 text-left motion-safe:transition-[transform,border-color] motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        optionTile(isActive, "page")
                       )}
                     >
                       {IC && (
                         <IC
-                          className={`size-5 shrink-0 ${isActive ? "text-running" : "text-muted-foreground"}`}
+                          className={cn(
+                            "size-5 shrink-0",
+                            isActive ? "text-running" : "text-muted-foreground"
+                          )}
                           aria-hidden="true"
                         />
                       )}
@@ -1522,18 +1484,13 @@ export default function RunSetupModal({
                         {(() => {
                           const pace = chooserPaceFor(at.type);
                           return pace ? (
-                            <p className="text-xs font-mono tabular-nums text-running-strong mt-0.5">
+                            <p className="text-xs text-running-strong mt-0.5">
                               {pace}
                             </p>
                           ) : null;
                         })()}
                       </div>
-                      {isActive && (
-                        <Check
-                          className="size-4 shrink-0 text-running"
-                          aria-label="Selected"
-                        />
-                      )}
+                      <OptionMark picked={isActive} />
                     </button>
                   );
                 })}

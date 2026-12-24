@@ -166,8 +166,12 @@ and Barlow's letters are narrower than the system's.
 
 - **Weight ladder:** `700` page/hero titles & everyday figures · `600` section
   & card headings, buttons, pills, selected tabs · `500` small-text emphasis
-  only (`text-sm` / `text-xs`, **never at `text-lg` or above**) · `400` body &
+  only (`text-sm` / `text-xs`, **never above `text-base`**) · `400` body &
   quiet meta. Never mix `700` and `800` in the same tier.
+- **A size carries its own line height and tracking.** `tracking-tight` and
+  `leading-tight` are not written beside one, and Tailwind's `text-lg` is not
+  used: 17 px is `text-base`, 20 px is `text-h3`
+  (`designSystemInvariants.test.ts`).
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
 - **Numbers & units:** a figure that stands alone is `font-figure`, and one

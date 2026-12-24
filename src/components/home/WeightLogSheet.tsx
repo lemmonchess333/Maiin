@@ -386,7 +386,7 @@ export default function WeightLogSheet({
             onChange={(event) => changeUnit(event.target.value as DisplayUnit)}
             disabled={saving}
             className="w-16 shrink-0"
-            fieldClassName="pl-1 pr-7 text-lg"
+            fieldClassName="pl-1 pr-7 text-h3"
             style={{ ...readoutStyle, color: "hsl(var(--muted-foreground))" }}
           >
             <option value="kg">kg</option>
@@ -421,7 +421,7 @@ export default function WeightLogSheet({
             </div>
           )}
           {selectedUnit === "st" && (
-            <span className="text-lg text-muted-foreground">lb</span>
+            <span className="text-h3 text-muted-foreground">lb</span>
           )}
         </div>
         {deltaCaption && (

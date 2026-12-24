@@ -168,7 +168,14 @@ function titleSize(title: string): number {
 /** The title, in the display face. It grows with the text size to a third
  *  over, and its longest word always fits the line: a letter of the cut is
  *  about 0.76 em wide. */
-export function HeroTitle({ title }: { title: string }) {
+export function HeroTitle({
+  title,
+  as: Tag = "h2",
+}: {
+  title: string;
+  /** `h1` where the photograph's name is the page's own title (a Space). */
+  as?: "h1" | "h2";
+}) {
   const size = titleSize(title);
   /* A day's letter stays with its name: at larger text "Push A" broke into
      "Push" and an "A" alone on the line under it. */
@@ -176,7 +183,7 @@ export function HeroTitle({ title }: { title: string }) {
   const words = held ? [...head.trim().split(" "), held] : title.split(" ");
   const longest = Math.max(...words.map((w) => w.length), 1);
   return (
-    <h2
+    <Tag
       className="photo-hero__title mt-1.5 text-foreground text-balance"
       style={
         {
@@ -194,7 +201,7 @@ export function HeroTitle({ title }: { title: string }) {
       ) : (
         title
       )}
-    </h2>
+    </Tag>
   );
 }
 
@@ -219,12 +226,16 @@ const KEEP_LAST_MS = 400;
 export function PhotoHeroFrame({
   photo,
   card = false,
+  short = false,
   preview,
   children,
   ...rest
 }: {
   photo: string | null;
   card?: boolean;
+  /** The head of a page that is read under it (a Space), so its content
+   *  starts on the first screen. */
+  short?: boolean;
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
@@ -255,7 +266,11 @@ export function PhotoHeroFrame({
   return (
     <div
       ref={ref}
-      className={cn("photo-hero", card && "photo-hero--card")}
+      className={cn(
+        "photo-hero",
+        card && "photo-hero--card",
+        short && "photo-hero--short"
+      )}
       {...rest}
     >
       <div aria-hidden="true" className="photo-hero__photo">
