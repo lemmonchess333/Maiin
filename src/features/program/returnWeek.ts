@@ -22,8 +22,9 @@
  *   - after six weeks off or more it is Run15's start as well: the long run
  *     from a rung under the plan's opening, the easy runs from 20 minutes.
  *
- * No time trial for three full weeks (`trialWaits`, layoffDetection.ts). Race week is left as it
- * is, and a taper or lighter week is never made longer.
+ * No time trial for three full weeks (`trialWaits`, layoffDetection.ts).
+ * Race week is left as it is, and a taper or lighter week is never made
+ * longer.
  *
  * WHY. A single run longer than the longest of the 30 days before it went
  * with more injuries: rate ratio 1.64 for more than 10 to 30% longer, 2.28

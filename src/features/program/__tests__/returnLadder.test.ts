@@ -769,6 +769,24 @@ describe("one run a week through busy weeks", () => {
     expect(daysOff(-40, -38, -14, -10)).toBe(10 + 20);
     expect(daysOff(-47, -45, -21, -17)).toBe(17 + 20);
   });
+
+  it("a week off adds nothing to a longer break, before it or after it", () => {
+    const day = (n: number) => addDays("2027-03-01", n);
+    // A run planned every day, so a week off misses some.
+    const record = {
+      runDays: Array.from({ length: 60 }, (_, i) => ({ date: day(-i) })),
+    };
+    const daysOff = (...days: number[]) =>
+      comingBackOn(
+        days.map((n) => ({ date: day(n), duration: 1800, distance: 5000 })),
+        day(0),
+        record
+      )?.daysOff;
+    // 7 days off, back two, then 10 more.
+    expect(daysOff(-21, -19, -12, -10)).toBe(10);
+    // 24 days off, back a day, then 8 more: what was left of the 24.
+    expect(daysOff(-40, -33, -9, -8)).toBe(23);
+  });
 });
 
 describe("ill in the first week of a plan", () => {
