@@ -1384,6 +1384,7 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
         totalWeeks: 16,
         blockInputs,
         shortBase: undefined,
+        startedOn: undefined,
         completedRaces,
       },
     });

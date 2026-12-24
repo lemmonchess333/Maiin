@@ -162,6 +162,21 @@ describe("the Today widget's day", () => {
     });
   });
 
+  it("a run that waits on Pro: named on its own day, left off a lifting day", () => {
+    const locked = { ...runToday().run!, locked: true };
+    expect(
+      widgetToday(input({ session: { ...runToday(), run: locked } }))
+    ).toMatchObject({ title: "Long 15K", kicker: "Today" });
+    // The lift done is the day done: no "1 of 2" for a run it cannot start.
+    expect(
+      widgetToday(
+        input({
+          session: { ...liftToday("completed"), type: "both", run: locked },
+        })
+      )
+    ).toMatchObject({ title: "Upper A", kicker: "Done today" });
+  });
+
   it("done today: names what was done, and tomorrow's on the Lock Screen line", () => {
     const today = widgetToday(
       input({ session: { ...liftToday("completed"), next: TOMORROW_RUN } })

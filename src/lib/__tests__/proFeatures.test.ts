@@ -34,11 +34,10 @@ describe("PRO_FEATURES — registry shape", () => {
     expect(Object.keys(PRO_FEATURES).sort()).toEqual(required);
   });
 
-  it("every entry has a non-empty label, title, tagline, sourceLabel", () => {
+  it("every entry has a non-empty label, title, sourceLabel", () => {
     for (const config of Object.values(PRO_FEATURES)) {
       expect(config.label.length).toBeGreaterThan(0);
       expect(config.title.length).toBeGreaterThan(0);
-      expect(config.tagline.length).toBeGreaterThan(0);
       expect(config.sourceLabel.length).toBeGreaterThan(0);
     }
   });
@@ -62,10 +61,10 @@ describe("PRO_FEATURES — registry shape", () => {
       "AI food logging is part of Pro"
     );
     expect(PRO_FEATURES.adaptive_tdee.title).toBe(
-      "Adaptive TDEE is part of Pro"
+      "A calorie target that adapts is part of Pro"
     );
     expect(PRO_FEATURES.adaptive_macros.title).toBe(
-      "Training-aware macros are part of Pro"
+      "Macros that shift with your training are part of Pro"
     );
     for (const config of Object.values(PRO_FEATURES)) {
       expect(config.title).not.toMatch(/unlock/i);
@@ -77,7 +76,7 @@ describe("getProFeature", () => {
   it("returns the matching config for a known key", () => {
     const result = getProFeature("adaptive_tdee");
     expect(result?.key).toBe("adaptive_tdee");
-    expect(result?.label).toBe("Adaptive TDEE");
+    expect(result?.label).toBe("Adaptive calorie target");
   });
 
   it("returns null for undefined (ProModal fall-through path)", () => {

@@ -240,8 +240,8 @@ interface RunPlanSettingsProps {
    *  optimistic local state). */
   refreshProfile: () => Promise<void>;
   /** Pro or in a trial. A free account is told that half, marathon and
-   *  ultra plans are Pro after their first week (Q85). Absent reads as
-   *  Pro, so nothing is said. */
+   *  ultra plans are Pro after their first week (Q85), and what Pro costs.
+   *  Absent reads as Pro, so nothing is said. */
   isPro?: boolean;
 }
 

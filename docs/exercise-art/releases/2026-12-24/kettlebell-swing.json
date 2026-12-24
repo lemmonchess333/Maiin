@@ -1,0 +1,147 @@
+{
+  "exerciseId": "kettlebell-swing",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 690,
+  "height": 1008,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/kettlebell-swing/3.webp",
+    "sha256": "8e6d739e2b384bf8d6b107d54460baeea687e87c55ac1e2969bc238432ccaa2e"
+  },
+  "cueSha256": "17fc3f85add5676fee4fbebd328b34bcaacb239c38615c9f8da678790bb8411b",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/kettlebell-swing/1.webp",
+      "sha256": "1f91685f715d597bf1348b59528fdf7f2901b078bb70cdfd2ece7346c7d94ca8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/kettlebell-swing/1.webp",
+        "sha256": "7350f03abe14eeee78e95ddabecd12bd886aa7f0c9709bc04081ad398426dc2c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/kettlebell-swing/2.webp",
+      "sha256": "e444f6a7acc4579cec48823737844f4e2df0ed3d88effef919829ae4f75f90cd",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/kettlebell-swing/2.webp",
+        "sha256": "809cf18e049248f85df9302fae91c90b2e254a5ec945f644c2beda102cd61c27",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/kettlebell-swing/3.webp",
+      "sha256": "8e6d739e2b384bf8d6b107d54460baeea687e87c55ac1e2969bc238432ccaa2e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/kettlebell-swing/3.webp",
+        "sha256": "b3c25c2b09318c3951294e6d2767f73ffb94a6bc565b45c2d18329b03c5a590b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/kettlebell-swing/4.webp",
+      "sha256": "8e6d739e2b384bf8d6b107d54460baeea687e87c55ac1e2969bc238432ccaa2e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/kettlebell-swing/4.webp",
+        "sha256": "b3c25c2b09318c3951294e6d2767f73ffb94a6bc565b45c2d18329b03c5a590b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/kettlebell-swing/5.webp",
+      "sha256": "e444f6a7acc4579cec48823737844f4e2df0ed3d88effef919829ae4f75f90cd",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/kettlebell-swing/5.webp",
+        "sha256": "809cf18e049248f85df9302fae91c90b2e254a5ec945f644c2beda102cd61c27",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/kettlebell-swing/6.webp",
+      "sha256": "1f91685f715d597bf1348b59528fdf7f2901b078bb70cdfd2ece7346c7d94ca8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/kettlebell-swing/6.webp",
+        "sha256": "7350f03abe14eeee78e95ddabecd12bd886aa7f0c9709bc04081ad398426dc2c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "One or more frames were retouched or put in a different order so the body, the equipment and the steps agree."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-14/kettlebell-swing.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-14/kettlebell-swing.json"
+  }
+}

@@ -76,7 +76,11 @@ import {
   type ScheduledRunDay,
 } from "./programTypes";
 import { peakPlannedLongRunKm } from "./raceLongRunCheck";
-import { raceWeekFromToday, type RaceWeekStart } from "./racePlanContinuation";
+import {
+  racePlanStartedOn,
+  raceWeekFromToday,
+  type RaceWeekStart,
+} from "./racePlanContinuation";
 import { clampPlanWeek, weekendHoldsBackToBacks } from "./runPlanTiming";
 import { plannedQualityRunDays } from "./runPlacement";
 import {
@@ -141,6 +145,8 @@ function makeRunPlanRecord(
     eventName?: string;
     climbM?: number;
   },
+  /** The day the plan was made (`RunPlan.startedOn`). */
+  startedOn: string | undefined,
   carry: { currentWeek?: number; totalWeeks?: number } = {}
 ): RunPlan {
   return {
@@ -161,6 +167,7 @@ function makeRunPlanRecord(
     ...(v2.blockInputs ? { blockInputs: v2.blockInputs } : {}),
     // Run24 (2): the block's shorter base, kept for every rebuild of it.
     ...(v2.shortBase ? { shortBase: true } : {}),
+    ...(startedOn ? { startedOn } : {}),
   };
 }
 
@@ -252,6 +259,10 @@ export function regenerateRacePlan({
      *  that left it out would read the block's phases with the longer base
      *  and move its build a few weeks later. */
     shortBase: boolean | undefined;
+    /** The day the plan was made (`RunPlan.startedOn`). A key every carry
+     *  names, set or not: a rebuild that left it out would lose whether the
+     *  runner trained on the plan with Pro. */
+    startedOn: string | undefined;
     completedRaces?: string[];
     /** RUN-H1: an active recovery phase + its end date. A regen must NEVER
      *  silently drop recovery (makeRunPlanRecord doesn't emit these fields), so
@@ -383,6 +394,7 @@ export function regenerateRacePlan({
   const runPlan = makeRunPlanRecord(
     v2,
     raceGoal,
+    carry ? carry.startedOn : currentDate,
     movedOn && typeof carry?.currentWeek === "number"
       ? { ...carry, currentWeek: carry.currentWeek + 1 }
       : carry
@@ -752,6 +764,7 @@ function plannedRunWeek(
         totalWeeks: runPlan?.totalWeeks,
         blockInputs: runPlan?.blockInputs,
         shortBase: runPlan?.shortBase,
+        startedOn: racePlanStartedOn(runPlan, next.date),
         completedRaces: runPlan?.completedRaces,
       },
     });
@@ -1156,6 +1169,7 @@ function plannedFromToday(
         leadInWeek: plan?.leadInWeek,
         blockInputs: plan?.blockInputs,
         shortBase: plan?.shortBase,
+        startedOn: racePlanStartedOn(plan, today),
         completedRaces: plan?.completedRaces,
       },
       prior,

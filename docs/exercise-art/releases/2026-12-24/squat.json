@@ -1,0 +1,146 @@
+{
+  "exerciseId": "squat",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/squat/1.webp",
+    "sha256": "4ebb80bbf35a628bbbbe28dad165d2811abe53ab405c716a27b3049172c9a42b"
+  },
+  "cueSha256": "15a77017a96c711906ca3593af36f81d09e43710aac4cc51827135178bcbd322",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/squat/1.webp",
+      "sha256": "4ebb80bbf35a628bbbbe28dad165d2811abe53ab405c716a27b3049172c9a42b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/squat/1.webp",
+        "sha256": "c3f99a5813f8337762865f228b65fcea6b1ef13f66a6097e0a0eba58f6fa8b41",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/squat/2.webp",
+      "sha256": "d29ed5284c722432fec1725b65216b21b010fc386d15d90c48740354f18f542e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/squat/2.webp",
+        "sha256": "bcdfcbd9f01d8872acae9908d5fd8056b99a3b625b6ac2e19ad0da297f982b9c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/squat/3.webp",
+      "sha256": "206b4694b80c038311756e1159e2ad8ac8831c5817b9ac01d79d33eff99fc2b8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/squat/3.webp",
+        "sha256": "a4837b8cc84276be8ad124a9b96b85ab5078c89b364fc6e141462f44b712ba27",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/squat/4.webp",
+      "sha256": "8ad391ffd14b4dbc743bdfd2dce6b33d7b9dd24e04def43651f1149d269affe0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/squat/4.webp",
+        "sha256": "506e5698c794f6afce17c31f2dc74866a27eee404d130d14d47ea4258c85ca23",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/squat/5.webp",
+      "sha256": "c39ec3d36dbb243fd4786ec4c6c02bbda3009d572d9c2daab756b99584ba77c5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/squat/5.webp",
+        "sha256": "c5417f6ec9b6a095151f31d8e74162872a59b90655e5d76d2bf654f372bd59c8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/squat/6.webp",
+      "sha256": "4ebb80bbf35a628bbbbe28dad165d2811abe53ab405c716a27b3049172c9a42b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/squat/6.webp",
+        "sha256": "c3f99a5813f8337762865f228b65fcea6b1ef13f66a6097e0a0eba58f6fa8b41",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "5 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/squat.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/squat.json"
+  }
+}

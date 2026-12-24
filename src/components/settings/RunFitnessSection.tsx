@@ -27,8 +27,7 @@ import type { UserProfile } from "@/lib/auth";
  * training paces are derived, and shows the resulting personalised paces. The
  * benchmark is the locked-decision "ask" capture path (§10); the silent-derive
  * path lives in useRunFitnessAutoDerive, and since Pgm8 R1 derives only from
- * a race, a time trial or a tempo, which the pending note says. Free tier
- * (paces are free; only the adaptive Pace-Insights loop is Pro).
+ * a race, a time trial or a tempo, which the pending note says.
  *
  * Writes `profile.runFitness` through `updateProfile` (guarded write chain +
  * allow-list fixed in Phase 0). Distances in metres, paces in sec/km — the
@@ -59,7 +58,7 @@ export default function RunFitnessSection({
 }) {
   const fitness = profile.runFitness ?? null;
   const paceTable = paceTableFromFitness(fitness);
-  // Pace Insights (Pro) — adaptive recalibration suggestion.
+  // Pace Insights: the adaptive recalibration suggestion.
   const { insight, accept, dismiss } = usePaceInsight();
 
   const [editing, setEditing] = useState(false);

@@ -5,6 +5,7 @@ import Card from "@/components/ui/Card";
 import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { track } from "@/lib/paywallAnalytics";
+import { applyWeeklyCap } from "@/lib/adaptiveTarget";
 import { personalTargetWords } from "@/lib/personalTargetWords";
 import { useAuth } from "@/lib/auth";
 import { isCheckoutTrialEligible } from "@/lib/subscription";
@@ -30,12 +31,15 @@ import {
 export default function PersonalTargetCard({
   personalTarget,
   currentTarget,
+  proToday,
   trialOffered,
   onDismiss,
 }: {
   personalTarget: number;
   /** The target the account follows now (the formula, for a free account). */
   currentTarget: number;
+  /** The target Pro would set today, on the way to the personal one. */
+  proToday: number;
   /** The account still has its one trial, and the store agrees. */
   trialOffered: boolean;
   onDismiss: () => void;
@@ -44,7 +48,8 @@ export default function PersonalTargetCard({
   const words = personalTargetWords(
     personalTarget,
     currentTarget,
-    trialOffered
+    trialOffered,
+    proToday
   );
   return (
     <Card as="section" tone="flat" aria-labelledby="personal-target-heading">
@@ -107,6 +112,14 @@ export function PersonalTargetOffer({
     <PersonalTargetCard
       personalTarget={personalTarget}
       currentTarget={currentTarget}
+      proToday={
+        applyWeeklyCap({
+          rawLearned: personalTarget,
+          formulaTarget: currentTarget,
+          prev: profile?.adaptiveCapState ?? null,
+          now: new Date(),
+        }).applied
+      }
       trialOffered={offersTrial(
         isCheckoutTrialEligible(profile),
         store,

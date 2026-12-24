@@ -22,6 +22,7 @@ const lift = (over: Partial<LiftProgressRow> = {}): LiftProgressRow => ({
   first: set,
   latest: set,
   series: [],
+  days: [],
   direction: "level",
   newBest: null,
   holding: null,

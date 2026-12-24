@@ -29,9 +29,8 @@ import { useAuth } from "./auth";
 //
 // Current real Pro gates (search `useSubscription` destructuring
 // across `src/`):
-//   - `useScanUsage.ts` — `isUnlimited = isPro || isInTrial`
-//     drives the AI-scan ceiling. Post-F1b uses daily windows +
-//     per-action counters (DAILY_AI_LIMITS below).
+//   - `useScanUsage.ts` — picks the plan's daily allowance of AI reads
+//     (DAILY_AI_LIMITS below).
 //   - `Program.tsx` — NO LONGER GATED (2026-08-04). `phaseLocked` and
 //     its `useSubscription` call are gone: the last thing it held was
 //     the "Start next week" button, and gating that was the wrong
@@ -44,19 +43,9 @@ import { useAuth } from "./auth";
 // source of truth that ProModal, Upgrade.tsx, and AdaptiveSummary
 // all consume. This module owns tier / trial / access logic only.
 
-/** F1b's daily AI scan limits, kept in a module of their own so a page
+/** The daily allowance of AI reads, kept in a module of their own so a page
  *  with no Firebase (the website's Pro list) can read them. */
 export { DAILY_AI_LIMITS } from "./dailyAiLimits";
-
-/**
- * @deprecated Pre-F1b shared monthly counter. Retained only for
- * legacy callsites; new code should consume `DAILY_AI_LIMITS` via
- * `useScanUsage(action)`. Will be removed once all callers migrate.
- */
-export const SCAN_LIMITS = {
-  free: 10,
-  pro: 300,
-} as const;
 
 /* ================================
    TRIAL + SUBSCRIPTION INFO

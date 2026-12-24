@@ -2,57 +2,71 @@
  * The form guide's moving reps: which lifts have one, and how a place in
  * the six steps maps onto the clip and back.
  */
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FORM_MOTION } from "../formMotion.data";
 import { HERO_MOTION } from "../heroMotion.data";
 import { getFormBeats } from "../formGuides";
 import {
+  FORM_CLIP_STAGE,
   beatOf,
   frameAt,
+  frameAtTime,
+  frameTime,
   getFormMotion,
   placeOf,
   type FormMotion,
 } from "../formMotion";
 
-const SHEET = {
-  src: "form-art/motion/test.webp",
-  still: "form-art/test.webp",
-  frames: 34,
-  fps: 12,
-  frameWidth: 240,
-  frameHeight: 480,
-  cols: 6,
-  sha256: "",
-};
 // Starts at the bottom of the rep, so the round passes the clip's end.
 const MOTION: FormMotion = {
-  sheet: SHEET,
+  frames: 34,
+  fps: 20,
+  picture: { kind: "video", src: "form-art/clips/test.mp4" },
   box: { left: 0.2, top: 0, width: 0.5, height: 1 },
   beats: [18, 25, 28, 1, 9, 16],
 };
+
+/** What scripts/art/form-clip.ts wrote beside a video. */
+function videoSize(src: string): [number, number] {
+  const id = src.match(/([a-z0-9-]+)\.mp4$/)![1];
+  const clip = JSON.parse(
+    readFileSync(`docs/exercise-art/motion/${id}/clip.json`, "utf8")
+  );
+  const bytes = readFileSync(`public/${src}`);
+  expect(clip.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+  // No sound track: a video with one would stop the person's music.
+  expect(bytes.includes("mp4a")).toBe(false);
+  expect(bytes.includes("soun")).toBe(false);
+  return [clip.width, clip.height];
+}
 
 describe("form motion", () => {
   it.each(Object.keys(FORM_MOTION))(
     "%s: six steps once round a clip that ships, over its drawings",
     (id) => {
       const motion = getFormMotion(id)!;
-      const { beats, box, sheet } = motion;
-      expect(existsSync(`public/${sheet.src}`)).toBe(true);
+      const { beats, box, frames, picture } = motion;
+      const { src } = picture.kind === "sheet" ? picture.sheet : picture;
+      expect(existsSync(`public/${src}`)).toBe(true);
       expect(getFormBeats(id)).toHaveLength(6);
       expect(new Set(beats).size).toBe(6);
       const round = beats.reduce(
-        (sum, beat, i) =>
-          sum + ((beats[(i + 1) % 6] - beat + sheet.frames) % sheet.frames),
+        (sum, beat, i) => sum + ((beats[(i + 1) % 6] - beat + frames) % frames),
         0
       );
-      expect(round).toBe(sheet.frames);
+      expect(round).toBe(frames);
       expect(box.width).toBeGreaterThan(0.2);
       expect(box.height).toBeGreaterThan(0.2);
-      expect(box.width / box.height).toBeCloseTo(
-        sheet.frameWidth / sheet.frameHeight,
-        1
-      );
+      const [width, height] =
+        picture.kind === "sheet"
+          ? [picture.sheet.frameWidth, picture.sheet.frameHeight]
+          : videoSize(src);
+      expect(box.width / box.height).toBeCloseTo(width / height, 1);
+      // A controlled rep, whichever way it is kept.
+      expect(frames / motion.fps).toBeGreaterThan(3);
+      expect(frames / motion.fps).toBeLessThan(4);
     }
   );
 
@@ -78,5 +92,41 @@ describe("form motion", () => {
     expect(beatOf(MOTION, 0)).toBe(3);
     // Past the last step it heads back to the first.
     expect(beatOf(MOTION, 17)).toBe(0);
+  });
+
+  it("ships no video the guide does not play", () => {
+    const played = Object.values(FORM_MOTION).flatMap(({ video }) =>
+      video ? [video.src.replace("form-art/clips/", "")] : []
+    );
+    expect(readdirSync("public/form-art/clips").sort()).toEqual(played.sort());
+  });
+
+  it("finds each frame of a video by its time, and its time by the frame", () => {
+    for (let frame = 0; frame < MOTION.frames; frame++)
+      expect(frameAtTime(MOTION, frameTime(MOTION, frame))).toBe(frame);
+    // Right on a frame's first moment, and at the very end.
+    expect(frameAtTime(MOTION, 7 / 20)).toBe(7);
+    expect(frameAtTime(MOTION, 34 / 20)).toBe(0);
+  });
+
+  it("draws the videos on the stage's own colour, in both themes", () => {
+    // Changing `--stage` means making every video again, or each one shows
+    // as a box on it.
+    const css = readFileSync("src/index.css", "utf8");
+    const stages = [...css.matchAll(/^\s*--stage: (\d+) (\d+)% (\d+)%;/gm)];
+    expect(stages.length).toBeGreaterThanOrEqual(2);
+    for (const [, h, s, l] of stages) {
+      const [hue, sat, light] = [Number(h), Number(s) / 100, Number(l) / 100];
+      const channel = (n: number) => {
+        const k = (n + hue / 30) % 12;
+        const a = sat * Math.min(light, 1 - light);
+        return Math.round(
+          255 * (light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
+        );
+      };
+      expect([channel(0), channel(8), channel(4)]).toEqual([
+        ...FORM_CLIP_STAGE,
+      ]);
+    }
   });
 });

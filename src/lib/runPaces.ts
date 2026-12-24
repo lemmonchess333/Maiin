@@ -582,7 +582,7 @@ export function raceDistanceKeyFromKm(
 }
 
 /**
- * Pace Insights (Phase 2, Pro) — the adaptive recalibration signal. Compares
+ * Pace Insights (Phase 2) — the adaptive recalibration signal. Compares
  * the VDOT the user's recent efforts IMPLY against their stored benchmark;
  * when the best recent effort diverges by a meaningful margin, returns a
  * suggestion to recalibrate (the user approves — we never silently change

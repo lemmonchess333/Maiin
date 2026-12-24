@@ -1,9 +1,8 @@
 {
   "reviewStatus": "reviewed",
   "image": "elliptical.png",
-  "imageSha256": "694f6a404bba842c5e84d231b0fdefe96c7028d32d670982d239831ed889e093",
-  "reference": "form-frames/elliptical/2026-10-28/4.webp",
-  "referenceSha256": "d614ee076f2042399637038ed264ad06acf1aa9125167e0109f86a29c0a81cce",
-  "method": "Native transparent Blender render from reviewed elliptical frame 4; the six full-stage frames and fixed camera remain unchanged. Alpha preserves the athlete, apparatus and fine edges without dark-background keying.",
-  "reviewEvidence": "docs/exercise-art/pilots/redraw-20261028/elliptical/4.png"
+  "imageSha256": "d5e1991de890c529f8c703aedbc7f7c054e3df7c550d0fb97c17b4898b2a0ae6",
+  "reference": "form-frames/elliptical/4.webp",
+  "referenceSha256": "0c279abe464c618e16497a39a49fe45531661e1153eb2ba3e2948d990a27df25",
+  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too."
 }

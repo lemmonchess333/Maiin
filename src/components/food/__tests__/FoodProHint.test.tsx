@@ -3,7 +3,7 @@
  * wears a lock.
  *
  * Pins: it renders only when photo logging is Pro-gated for the tier
- * (`limit === 0`, not unlimited, not loading); the copy states the gate
+ * (not Pro, not loading); the copy states the gate
  * and never the ended trial (the observation is true, the register is
  * a shame-nag, and the lock already carries the gate); the CTA names
  * the free taste only for a user who has never had one; the CTA lands
@@ -40,14 +40,16 @@ vi.mock("@/lib/paywallAnalytics", () => ({
   track: (...args: unknown[]) => trackMock(...args),
 }));
 const canSellInThisBuildMock = vi.fn(() => true);
-vi.mock("@/lib/purchaseProvider", () => ({ canSellInThisBuild: () => canSellInThisBuildMock() }));
+vi.mock("@/lib/purchaseProvider", () => ({
+  canSellInThisBuild: () => canSellInThisBuildMock(),
+}));
 
 import FoodProHint from "../FoodProHint";
 
 function renderHint(props: Partial<Parameters<typeof FoodProHint>[0]> = {}) {
   return render(
     <MemoryRouter>
-      <FoodProHint limit={0} isUnlimited={false} loading={false} {...props} />
+      <FoodProHint isPro={false} loading={false} {...props} />
     </MemoryRouter>
   );
 }
@@ -57,7 +59,8 @@ beforeEach(() => {
   trackMock.mockReset();
   authProfileMock.mockReset();
   authProfileMock.mockReturnValue({ hasUsedTrial: true });
-  canSellInThisBuildMock.mockReset(); canSellInThisBuildMock.mockReturnValue(true);
+  canSellInThisBuildMock.mockReset();
+  canSellInThisBuildMock.mockReturnValue(true);
   window.localStorage.clear();
 });
 afterEach(cleanup);
@@ -71,17 +74,12 @@ describe("FoodProHint — when it renders", () => {
   });
 
   it("renders nothing for Pro or trial users", () => {
-    const { container } = renderHint({ isUnlimited: true });
+    const { container } = renderHint({ isPro: true });
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders nothing while the quota is still loading", () => {
     const { container } = renderHint({ loading: true });
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("renders nothing for a consumable quota — that is the caption's job", () => {
-    const { container } = renderHint({ limit: 10 });
     expect(container).toBeEmptyDOMElement();
   });
 });
@@ -104,8 +102,14 @@ describe("FoodProHint — copy and destination", () => {
       screen.getByRole("button", { name: "Try Pro free" })
     ).toBeInTheDocument();
   });
-  it('renders "See Pro" instead of "Try Pro free" when canSellInThisBuild returns false', () => { authProfileMock.mockReturnValue({ hasUsedTrial: false }); canSellInThisBuildMock.mockReturnValue(false); renderHint(); expect(screen.getByRole("button", { name: "See Pro" })).toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Try Pro free" })).toBeNull(); });
-  
+  it('renders "See Pro" instead of "Try Pro free" when canSellInThisBuild returns false', () => {
+    authProfileMock.mockReturnValue({ hasUsedTrial: false });
+    canSellInThisBuildMock.mockReturnValue(false);
+    renderHint();
+    expect(screen.getByRole("button", { name: "See Pro" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try Pro free" })).toBeNull();
+  });
+
   it("a lapsed free week reads as the trial having been used, even before the server stamped the flag", () => {
     authProfileMock.mockReturnValue({
       hasUsedTrial: false,

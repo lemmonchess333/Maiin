@@ -23,7 +23,7 @@ const SHORT =
   "Tropos is an iPhone app that plans lifting, running and food together. It builds a weekly plan of lift sessions and runs around the days you can train, and works out a daily calorie target from your numbers.";
 const LONG = [
   "Tell Tropos your goal, the days you can train, your equipment and your experience. It plans lift sessions for those days, fits your runs around them, and suggests the next step from what you log: each lift starts from what you did last time, and race plans for 5K to marathon are built back from race day through base, build and taper.",
-  "Food is logged by typing a meal, searching or scanning a barcode, against a daily calorie target with protein, carbs and fat. People share sessions with their followers, train together in Circles of up to 8, and join challenges, Spaces for races and a weekly league scored against their own plan. Tropos Pro adds photo food logging, a calorie target that adapts to what you log and weigh, and paces that move with your runs.",
+  "Food is logged by typing a meal, searching or scanning a barcode, against a daily calorie target with protein, carbs and fat. People share sessions with their followers, train together in Circles of up to 8, and join challenges, Spaces for races and a weekly league scored against their own plan. Tropos Pro adds photo food logging, a calorie target that adapts to what you log and weigh, and plans for a half marathon or longer.",
 ];
 
 const FACTS: readonly [string, string][] = [
@@ -33,7 +33,7 @@ const FACTS: readonly [string, string][] = [
   ["Category", "Health & Fitness"],
   [
     "Price",
-    `Free to download. Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers.`,
+    `Free to download. Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers. There are no adverts on any plan.`,
   ],
   ["Website", "troposfit.com"],
   ["Press contact", "support@troposfit.com, with “Press” in the subject"],

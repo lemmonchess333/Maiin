@@ -287,7 +287,8 @@ export default function SessionHero({
   title: string;
   /** Facts, joined by " · " ("Back and biceps", "about 26 min"). */
   meta?: string[];
-  /** A sentence under the title, where the day has no facts to list. */
+  /** A sentence under the title, where the day has no facts to list, or
+   *  under the facts on the compact card. */
   description?: string;
   /** The photograph behind the hero. */
   photo?: string | null;
@@ -332,6 +333,11 @@ export default function SessionHero({
               <InlineNumerals>{title}</InlineNumerals>
             </p>
             <MetaLine size="xs" items={meta} />
+            {description && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {description}
+              </p>
+            )}
           </div>
           {action}
         </div>

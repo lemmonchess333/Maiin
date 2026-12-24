@@ -94,6 +94,7 @@ export default function StackedCTACards({
         todayRun={run.runDay}
         racePace={run.racePace}
         completed={run.completed}
+        locked={run.locked}
         navigate={navigate}
         dose={run.dose}
         unit={unit}

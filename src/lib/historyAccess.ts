@@ -32,5 +32,8 @@ export function lockedRanges(
   return options.filter((range) => !isRangeOpen(range, isPro));
 }
 
-/** Where a locked range or the score's details lead. */
+/** Where a locked range leads. */
 export const HISTORY_UPGRADE_PATH = "/upgrade?from=history";
+
+/** Where the score's details lead: the offer opens on the score. */
+export const SCORE_UPGRADE_PATH = "/upgrade?from=score";

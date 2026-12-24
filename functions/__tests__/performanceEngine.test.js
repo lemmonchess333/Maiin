@@ -1000,7 +1000,7 @@ describe("computeAndWritePerformance — scores against the target the user saw"
     // The target the window is scored against is the taper's per-day
     // average over the SAME days the calorie average reads.
     expect(SOURCE).toMatch(
-      /scoringCalories = taperedScoringTarget\(\s*resolvedTarget,\s*profile,\s*tier,\s*\[\.\.\.fullFoodDays\(meals, cStart, cEnd\)\.keys\(\)\]\s*\)/
+      /scoringCalories = taperedScoringTarget\(\s*resolvedTarget,\s*profile,\s*\[\s*\.\.\.fullFoodDays\(meals, cStart, cEnd\)\.keys\(\),?\s*\]\s*\)/
     );
     expect(SOURCE).toMatch(
       /aggregateWindow\(\s*cStart,\s*cEnd,\s*workouts,\s*runs,\s*meals,/
@@ -1016,9 +1016,9 @@ describe("computeAndWritePerformance — scores against the target the user saw"
   it("falls back to null rather than a guess when no target resolves", () => {
     // computeAdherenceScore reads a falsy target as "drop the calorie factor".
     const { taperedScoringTarget } = require("../lib/calorieTargetResolution");
-    expect(taperedScoringTarget(null, {}, "pro", ["2026-06-14"])).toBeNull();
+    expect(taperedScoringTarget(null, {}, ["2026-06-14"])).toBeNull();
     expect(
-      taperedScoringTarget({ source: "formula", value: 2200 }, {}, "pro", [
+      taperedScoringTarget({ source: "formula", value: 2200 }, {}, [
         "2026-06-14",
       ])
     ).toBe(2200);

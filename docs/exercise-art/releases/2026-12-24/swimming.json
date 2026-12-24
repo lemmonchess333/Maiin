@@ -1,0 +1,140 @@
+{
+  "exerciseId": "swimming",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1120,
+  "height": 613,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/swimming/3.webp",
+    "sha256": "a36442ab3a180c24a7397b3bcd2a55a13b99843b3cb8915d8c26f9dc4611a648"
+  },
+  "cueSha256": "ccd8c9753a7f86f4cf42712e0127c26f76009e5fbd6e3c5635ee79cd43bef44f",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/swimming/1.webp",
+      "sha256": "c05b4e60717fe622cbc29248642260eb5351fec4e97bbe959199058b6396ec7f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/swimming/2026-12-24-redraw/1.webp",
+        "sha256": "8b257a1d323f42ab69082de18c2bfc47d97fb9f47ef35ed28c7b06a609264d4d"
+      }
+    },
+    {
+      "path": "form-frames/swimming/2.webp",
+      "sha256": "184f4dec97ed77348cd89955317ec55b79f3a9cea92f5307810440269bc527e8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/swimming/2026-12-24-redraw/2.webp",
+        "sha256": "e0ebb7607288440863bbb601b07a476e5b865ee00b744d1a5a04c90d00c1fcd5"
+      }
+    },
+    {
+      "path": "form-frames/swimming/3.webp",
+      "sha256": "a36442ab3a180c24a7397b3bcd2a55a13b99843b3cb8915d8c26f9dc4611a648",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/swimming/2026-12-24-redraw/3.webp",
+        "sha256": "da6bac9a26fe7f754c3ed4370918e50e3cbe51620357fdbff39ebd16fcacd75e"
+      }
+    },
+    {
+      "path": "form-frames/swimming/4.webp",
+      "sha256": "4b1083899e969304a38e511c183fa41296b4fe60cac124a477a78bebbc287469",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/swimming/2026-12-24-redraw/4.webp",
+        "sha256": "67a4f3ef2043f662a2c9040abb21d65ab4de4c97196e543e843e85ffe737db8e"
+      }
+    },
+    {
+      "path": "form-frames/swimming/5.webp",
+      "sha256": "db5646745153b16f3d7c1b2e716cd6b79e19d709959c4e96836f7411afe06913",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/swimming/2026-12-24-redraw/5.webp",
+        "sha256": "6dd91a38f45ab64021b62c97baf6ca0c332973e3dd0d09b76e720ee71d292df2"
+      }
+    },
+    {
+      "path": "form-frames/swimming/6.webp",
+      "sha256": "aa59d53a285935ca0cb925026f4d143d14a745d1ddce0835d0f1a415716479d1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/swimming/2026-12-24-redraw/6.webp",
+        "sha256": "6b9c276fb2477fe02afa69956f042a42fc7a2e2dd0425ad29dab0df6502878ec"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/swimming.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-27/swimming.json"
+  }
+}

@@ -1,18 +1,19 @@
-/** Browser-smoke a released versioned form-art set in the production player.
+/** Browser-smoke a released form-art set in the production player.
  * Start Vite with HOSTING_TARGET=firebase and run with one or more exercise IDs.
  *   node scripts/art/check-redraw-release.mjs db-bench hack-squat
- *   node scripts/art/check-redraw-release.mjs --date=2026-10-28 --port=4177 front-squat
+ *   node scripts/art/check-redraw-release.mjs --port=4177 front-squat
+ * --date=YYYY-MM-DD checks a set delivered to a dated folder instead.
  */
 import { chromium } from "playwright";
 
 const args = process.argv.slice(2);
 const dateOption = args.find((arg) => arg.startsWith("--date="));
-const date = dateOption?.slice("--date=".length) ?? "2026-10-27";
+const date = dateOption?.slice("--date=".length) ?? "";
 const portOption = args.find((arg) => arg.startsWith("--port="));
 const port = portOption?.slice("--port=".length) ?? "4177";
 const ids = args.filter((arg) => arg !== dateOption && arg !== portOption);
 if (
-  !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+  (dateOption && !/^\d{4}-\d{2}-\d{2}$/.test(date)) ||
   !/^\d{1,5}$/.test(port) ||
   Number(port) < 1 ||
   Number(port) > 65535 ||
@@ -21,6 +22,7 @@ if (
 ) {
   throw new Error("Usage: check-redraw-release.mjs [--date=YYYY-MM-DD] [--port=PORT] <exercise-id> [...]");
 }
+const folder = date ? `${date}/` : "";
 const browser = await chromium.launch({
   headless: true,
   ...(process.env.CHROMIUM_PATH
@@ -48,14 +50,14 @@ try {
           const img = /** @type {HTMLImageElement} */ (node);
           if (!img.src.endsWith(expected)) throw new Error(`Unexpected image ${img.src}`);
           await img.decode();
-        }, `/form-frames/${id}/${date}/${frame}.webp`);
+        }, `/form-frames/${id}/${folder}${frame}.webp`);
         await guide.getByRole("button", { name: "Next frame" }).click();
       }
       await guide.locator('img[aria-hidden="false"]').evaluate(async (node, expected) => {
         const img = /** @type {HTMLImageElement} */ (node);
         if (!img.src.endsWith(expected)) throw new Error(`Loop did not return: ${img.src}`);
         await img.decode();
-      }, `/form-frames/${id}/${date}/1.webp`);
+      }, `/form-frames/${id}/${folder}1.webp`);
       const tooWide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       if (tooWide || errors.length) throw new Error(`${id}/${theme}: overflow=${tooWide}; errors=${errors.join(" | ")}`);
       await page.close();

@@ -8,10 +8,18 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import RunCTACard from "../RunCTACard";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
+import { track as trackPaywall } from "@/lib/paywallAnalytics";
 import { runStartTarget } from "@/lib/todaySession";
 
+const account = vi.hoisted(() => ({
+  profile: { hasUsedTrial: true } as Record<string, unknown>,
+}));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ profile: account.profile }),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/homeAnalytics", () => ({ track: vi.fn() }));
+vi.mock("@/lib/paywallAnalytics", () => ({ track: vi.fn() }));
 
 afterEach(cleanup);
 
@@ -140,6 +148,65 @@ describe("RunCTACard — the run's photograph", () => {
 
 /* Deep dive D15: the hero says the rest the run will play, a share of the
    repeat at the runner's own interval pace. */
+describe("RunCTACard — a planned run that waits on Pro (Q85)", () => {
+  const show = (variant: "hero" | "compact", navigate = vi.fn()) => {
+    render(
+      <RunCTACard
+        unit="km"
+        todayRun={runDay("long_16k", "long")}
+        locked
+        dose="16 km · about 100 min"
+        startTarget={runStartTarget(null)}
+        navigate={navigate}
+        variant={variant}
+        readiness={null}
+      />
+    );
+    return navigate;
+  };
+
+  it.each(["hero", "compact"] as const)(
+    "names the run and offers a free run and Pro on the %s card",
+    (variant) => {
+      const navigate = show(variant);
+      expect(
+        screen.getByRole("button", { name: "Open Long 16K in Train" })
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Free run" }));
+      expect(navigate).toHaveBeenLastCalledWith(runStartTarget(null));
+      const pro = screen.getByRole("button", { name: "See Pro" });
+      expect(pro.querySelector("svg.lucide-lock")).not.toBeNull();
+      fireEvent.click(pro);
+      expect(navigate).toHaveBeenLastCalledWith("/upgrade?from=race_plan");
+      expect(trackPaywall).toHaveBeenCalledWith("paywall_cta_clicked", {
+        source: "race_plan",
+      });
+    }
+  );
+
+  it.each(["hero", "compact"] as const)(
+    "says on the %s card why it does not start",
+    (variant) => {
+      show(variant);
+      expect(
+        screen.getByText("Your race plan is part of Pro")
+      ).toBeInTheDocument();
+      // Said of a lapsed Pro member too, who may have had no free week.
+      expect(document.body).not.toHaveTextContent(/free week/i);
+    }
+  );
+
+  it("names the trial while the account has one, as Train does", () => {
+    account.profile = { hasUsedTrial: false };
+    show("hero");
+    expect(
+      screen.getByRole("button", { name: "Try Pro free" })
+    ).toBeInTheDocument();
+    account.profile = { hasUsedTrial: true };
+  });
+});
+
 describe("RunCTACard — an interval session's rest", () => {
   const heroLine = (intervalPaceSPerKm: number | null) => {
     render(

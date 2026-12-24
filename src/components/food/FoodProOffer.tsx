@@ -20,8 +20,8 @@ export default function FoodProOffer({
    *  and for Pro, whose target already adapts. */
   personalTarget: number | null;
   currentTarget: number;
-  /** The image-AI allowance for the account's tier (`useScanUsage`). */
-  scan: { limit: number; isUnlimited: boolean; loading: boolean };
+  /** Whether the account's plan has AI reads (`useScanUsage`). */
+  scan: { isPro: boolean; loading: boolean };
   /** The composer's first-visit hint goes first (FV2). */
   photoLineWaits: boolean;
 }) {
@@ -29,8 +29,7 @@ export default function FoodProOffer({
   const which = foodProPrompt({
     personalTargetDue:
       isToday && personalTarget != null && !targetSnooze.snoozed,
-    photoLineDue:
-      !photoLineWaits && !scan.loading && !scan.isUnlimited && scan.limit === 0,
+    photoLineDue: !photoLineWaits && !scan.loading && !scan.isPro,
   });
   if (which === "personal-target" && personalTarget != null) {
     return (
@@ -42,13 +41,7 @@ export default function FoodProOffer({
     );
   }
   if (which === "photo-logging") {
-    return (
-      <FoodProHint
-        limit={scan.limit}
-        isUnlimited={scan.isUnlimited}
-        loading={scan.loading}
-      />
-    );
+    return <FoodProHint isPro={scan.isPro} loading={scan.loading} />;
   }
   return null;
 }

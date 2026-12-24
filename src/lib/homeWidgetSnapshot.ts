@@ -203,7 +203,13 @@ function todayPieces(input: HomeWidgetInput): Piece[] {
         lift.dayTarget
       )
     : null;
-  const ran = run ? runPiece(run, freeRunLine, distanceUnit, todayKey) : null;
+  // A run that waits on Pro is named on its own day, as Home names it, and
+  // left off a lifting day's widget: a widget has no room to say why it
+  // cannot start, and "1 of 2 done" would count it against the person.
+  const ran =
+    run && !(run.locked && lifted)
+      ? runPiece(run, freeRunLine, distanceUnit, todayKey)
+      : null;
   // StackedCTACards: the run leads when running is the aim, and when the
   // lift has no workout to draw.
   const runLeads = !!run && (!!session.runFirst || !lift?.workout);

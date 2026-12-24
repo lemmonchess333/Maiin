@@ -214,8 +214,9 @@ export default function Home() {
               What Pro adds
             </h2>
             <p className="site-lede mt-4 text-muted-foreground">
-              Your plan, 5K and 10K race plans, run tracking, and typed and
-              barcode food logging are free.
+              Your lifting plan, 5K and 10K race plans, run tracking, and typed
+              and barcode food logging are free. Tropos has no adverts on any
+              plan.
             </p>
             <Link
               to="/pro"

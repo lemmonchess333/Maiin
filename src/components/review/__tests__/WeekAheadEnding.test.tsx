@@ -39,7 +39,6 @@ const state = vi.hoisted(() => ({
   recentLayoff: "none" as string,
   perfWeek: null as unknown,
   insight: null as unknown,
-  paceLocked: undefined as boolean | undefined,
   dismissed: new Set<string>(),
   rebuildChanges: true,
 }));
@@ -85,7 +84,6 @@ vi.mock("@/hooks/useSavedRuns", () => ({
 vi.mock("@/hooks/usePaceInsight", () => ({
   usePaceInsightFromRuns: () => ({
     insight: state.insight,
-    ...(state.paceLocked === undefined ? {} : { locked: state.paceLocked }),
     ...pace,
   }),
 }));
@@ -194,7 +192,6 @@ beforeEach(() => {
   state.rebuildChanges = true;
   state.perfWeek = null;
   state.insight = null;
-  state.paceLocked = undefined;
   state.dismissed = new Set();
   dismissals.calls = [];
   vi.clearAllMocks();
@@ -440,15 +437,6 @@ describe("WeekAheadEnding — new paces", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update paces" }));
     await screen.findByText("Training paces updated.");
     expect(pace.accept).toHaveBeenCalledTimes(1);
-  });
-
-  /* Where the pace controller marks new paces as Pro's to take, the
-     review leaves them out: it carries no paywall (Rev1 Q7). */
-  it("leaves out paces the controller marks as not this plan's to take", () => {
-    state.paceLocked = true;
-    renderEnding();
-    expect(screen.queryByRole("region", { name: "Faster paces" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Looks good" })).toBeTruthy();
   });
 
   it("Keep my plan sets the paces aside", async () => {

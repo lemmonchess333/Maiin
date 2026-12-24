@@ -27,9 +27,12 @@ import {
 } from "../savedSessions";
 import { queueDurableWrite } from "../offlineQueue";
 import {
+  deferReads,
   failNextFirestore,
   readLog,
+  releaseRead,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
@@ -160,6 +163,36 @@ describe("fetchSaved", () => {
     );
     // …and what it hands back is the answer.
     expect(ids(week)).toEqual(["on-this-phone", "synced"]);
+  });
+
+  it("finds a session that syncs while the read is on its way", async () => {
+    /* A finish screen reads its week as the save goes up. The server answers
+       just before the save lands, and by then it has left the queue: in
+       neither, "Your first run!" stood over "Runs 0". */
+    const doc = savedWorkoutDoc("2026-06-04");
+    queueDurableWrite(UID, `users/${UID}/workouts`, "w1", doc);
+    deferReads();
+    const reading = fetchSaved(workoutSource(), UID, WEEK);
+    expect(releaseRead(0)).toBe(true);
+    resumeReads();
+    seedFirestore({ [`users/${UID}/workouts/w1`]: doc });
+    localStorage.clear();
+
+    expect(ids(await reading)).toEqual(["w1"]);
+    expect(readLog()).toHaveLength(2);
+  });
+
+  it("does not read again while the session still waits on this phone", async () => {
+    queueDurableWrite(
+      UID,
+      `users/${UID}/workouts`,
+      "w1",
+      savedWorkoutDoc("2026-06-04")
+    );
+
+    await fetchSaved(workoutSource(), UID, WEEK);
+
+    expect(readLog()).toHaveLength(1);
   });
 
   it("rejects when the read fails, and lays nothing over it", async () => {

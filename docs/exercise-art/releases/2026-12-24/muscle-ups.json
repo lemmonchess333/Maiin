@@ -1,0 +1,147 @@
+{
+  "exerciseId": "muscle-ups",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 800,
+  "height": 1408,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/muscle-ups/1.webp",
+    "sha256": "f534f2fe6cc6fb3ce5a9012566423ec209c6e4288fc1e62813cd86cf1bf05d2e"
+  },
+  "cueSha256": "0d109fb27c88c697ba7265ffc4909e124b8a62a7dd466849f24f277c5dbc0999",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/muscle-ups/1.webp",
+      "sha256": "f534f2fe6cc6fb3ce5a9012566423ec209c6e4288fc1e62813cd86cf1bf05d2e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/muscle-ups/1.webp",
+        "sha256": "0cc41e4b1e2fd4657c729269470eb5e91081d2113f0167a0ef660608ef1526d3",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/muscle-ups/2.webp",
+      "sha256": "13da59b11af2d4d0e9a149e65ec325b4d7b285bb69a376640ed85e86e16d2889",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/muscle-ups/2.webp",
+        "sha256": "2cdb7de1b5e8d8e579e16c5dc20b395fc69230056309f51dc901e81dfc33868d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/muscle-ups/3.webp",
+      "sha256": "1f20b5a80630815107043c63b9c7153f586bf89d0f28513010c572392fa0c1fc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/muscle-ups/3.webp",
+        "sha256": "693622c20e651beceb9164035cfcc3907e3f2ae62357b9627d627425f7894c2e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/muscle-ups/4.webp",
+      "sha256": "b6ceadcd19010781d2e1bbcc86dcae5a0318700afc03277e0886a1d653f2e962",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/muscle-ups/4.webp",
+        "sha256": "640530ea8c016455e8eee36e373b15ac5536cdb3a9cf6f20aa693aa979417738",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/muscle-ups/5.webp",
+      "sha256": "1f20b5a80630815107043c63b9c7153f586bf89d0f28513010c572392fa0c1fc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/muscle-ups/5.webp",
+        "sha256": "693622c20e651beceb9164035cfcc3907e3f2ae62357b9627d627425f7894c2e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/muscle-ups/6.webp",
+      "sha256": "13da59b11af2d4d0e9a149e65ec325b4d7b285bb69a376640ed85e86e16d2889",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/muscle-ups/6.webp",
+        "sha256": "2cdb7de1b5e8d8e579e16c5dc20b395fc69230056309f51dc901e81dfc33868d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "Close up, the grip is simplified.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-11/muscle-ups.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-11/muscle-ups.json"
+  }
+}

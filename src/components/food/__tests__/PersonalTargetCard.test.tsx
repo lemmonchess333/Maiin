@@ -89,8 +89,8 @@ describe("PersonalTargetOffer (whole-app grill Q49, Q71, Q87)", () => {
   });
 });
 
-const PRO_SCAN = { limit: 15, isUnlimited: true, loading: false };
-const FREE_SCAN = { limit: 0, isUnlimited: false, loading: false };
+const PRO_SCAN = { isPro: true, loading: false };
+const FREE_SCAN = { isPro: false, loading: false };
 
 function offer(props: Partial<Parameters<typeof FoodProOffer>[0]> = {}) {
   return render(

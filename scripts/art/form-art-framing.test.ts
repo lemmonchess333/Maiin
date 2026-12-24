@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { FORM_ART_FRAMING } from "../../src/lib/formArtFraming";
 import { isFormArtQuarantined } from "../../src/lib/formArtQuarantine";
-import { APPROVED_FORM_ART_RELEASES } from "../../src/lib/formArtReleases.data";
+import { FORM_ART_RELEASES } from "../../src/lib/formArtReleases.data";
 import { formFramePaths } from "../../src/lib/formArtwork";
 
 const publicRoot = fileURLToPath(new URL("../../public/", import.meta.url));
@@ -12,7 +12,7 @@ const publicRoot = fileURLToPath(new URL("../../public/", import.meta.url));
 describe("fixed six-frame cameras", () => {
   it("only enlarges released artwork that is actually shown", () => {
     for (const [id, camera] of Object.entries(FORM_ART_FRAMING)) {
-      expect(APPROVED_FORM_ART_RELEASES, id).toHaveProperty(id);
+      expect(FORM_ART_RELEASES, id).toHaveProperty(id);
       expect(isFormArtQuarantined(id), id).toBe(false);
       expect(camera.scale, id).toBeGreaterThanOrEqual(1.1);
     }
@@ -20,7 +20,7 @@ describe("fixed six-frame cameras", () => {
 
   it("keeps visible anatomy and equipment inside the stage in every frame", async () => {
     for (const [id, camera] of Object.entries(FORM_ART_FRAMING)) {
-      const release = APPROVED_FORM_ART_RELEASES[id];
+      const release = FORM_ART_RELEASES[id];
       const frames = release.frames ?? formFramePaths(id);
       let sourceSize: string | undefined;
       for (let frame = 1; frame <= 6; frame += 1) {
@@ -57,7 +57,10 @@ describe("fixed six-frame cameras", () => {
             maxY = Math.max(maxY, y);
           }
         }
-        expect(maxX, `${id} frame ${frame} has no visible pixels`).toBeGreaterThanOrEqual(0);
+        expect(
+          maxX,
+          `${id} frame ${frame} has no visible pixels`
+        ).toBeGreaterThanOrEqual(0);
 
         // object-contain in a square stage, then the same CSS camera for all
         // frames. A 3% reserve also catches future artwork touching the edge.

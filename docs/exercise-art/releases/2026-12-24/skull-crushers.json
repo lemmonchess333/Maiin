@@ -1,0 +1,147 @@
+{
+  "exerciseId": "skull-crushers",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 870,
+  "height": 1072,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/skull-crushers/3.webp",
+    "sha256": "4a519ff836818d94f0dc9b4b489b7c45ada0d0c634071e92df780f67fb4bb705"
+  },
+  "cueSha256": "097c3bfef70fc221a6e41855c4da9ff39b8daf6f2b548cc18283ed65fec36e4f",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/skull-crushers/1.webp",
+      "sha256": "51a3433ce75b0dc83a04f0cbec2c993ae9d5a17f6bc5128c73d074bd091ae765",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/skull-crushers/1.webp",
+        "sha256": "ccfccc28762088232fceca143df55b9c02b0e54813ece16df9cb7a562bd1e093",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/2.webp",
+      "sha256": "a4ffd190a2b91911da208230edf982e3b40160d8df2358ae19594e7c23cca489",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/skull-crushers/2.webp",
+        "sha256": "02c6af1f80944dd6ba1aef18b4a62b65b94fba83831c221d5543718366b87323",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/3.webp",
+      "sha256": "4a519ff836818d94f0dc9b4b489b7c45ada0d0c634071e92df780f67fb4bb705",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/skull-crushers/3.webp",
+        "sha256": "606a2b6ca2a5b1643568826cd815770237bcc2fa8640bf73e99261f8a995f0fc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/4.webp",
+      "sha256": "18e7852a5e6be3120aa79bdbe289e4dcd891507fc43b97ed7032aacc63b4875b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/skull-crushers/4.webp",
+        "sha256": "50833f00e3cddb12597589b010ce83ac0f11e114727d78abf3ec8091280cc739",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/5.webp",
+      "sha256": "4a519ff836818d94f0dc9b4b489b7c45ada0d0c634071e92df780f67fb4bb705",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/skull-crushers/5.webp",
+        "sha256": "606a2b6ca2a5b1643568826cd815770237bcc2fa8640bf73e99261f8a995f0fc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/6.webp",
+      "sha256": "51a3433ce75b0dc83a04f0cbec2c993ae9d5a17f6bc5128c73d074bd091ae765",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/skull-crushers/6.webp",
+        "sha256": "ccfccc28762088232fceca143df55b9c02b0e54813ece16df9cb7a562bd1e093",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "Close up, the grip is simplified.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/skull-crushers.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/skull-crushers.json"
+  }
+}

@@ -170,6 +170,8 @@ Mirror Adaptive TDEE's shape (`adaptiveTdee.ts` estimator → `adaptiveTarget.ts
 3. **Scope — paces only in v1.** Personalize the _effort_ (pace) per session; keep today's distances/durations. Fitness-scaled _volume_ (a beginner's "long run" is shorter) is a **later** scheduler change, explicitly deferred — keeps Phase 1 small and non-breaking.
 4. **GAP — deferred.** v1 compares **raw** pace; grade-adjusted pace (using our elevation capture) is a later accuracy upgrade, not in the first build.
 
+> STATUS 2026-12-24: the Pace Insights suggestion is free too (owner): faster paces reach every account, and no pace is behind Pro. The gate below is gone.
+>
 > Gating consequence for the build: keep the **pace engine + resolver (Phase 1)** free of any Pro check; put the Pro gate only on the **Pace Insights suggestion surface (Phase 2)**, reusing the Adaptive TDEE eligibility pattern so the two adaptive loops gate identically.
 
 ---

@@ -5,10 +5,14 @@
  * paywall pattern): the first thing on screen is the PRODUCT doing the
  * thing Pro sells, not a price list.
  *
- *   Beat 1 — offer.  Headline, the product preview rail, what it costs
- *   (for a trial-eligible user "7 days free, then £34.99 a year", in bold,
- *   with "No payment due today" under it: App Store Guideline 3.1.2 wants
- *   the billed amount at least as prominent as the trial), one CTA
+ *   Beat 1 — offer.  The job of Pro's that suits this person best leads
+ *   (`proJobs.ts`): its headline, and it drawn from their own numbers
+ *   where the app has some (`ProJobLead`), then the rest, a picture and a
+ *   line each. Under them what Free keeps, and what it costs (for a
+ *   trial-eligible user "7 days free, then £39.99 a year", in bold, with
+ *   the monthly figure, the saving and "No payment due today" under it:
+ *   App Store Guideline 3.1.2 wants the billed amount at least as
+ *   prominent as the trial), one CTA
  *   ("Continue"), and a visible way to keep using Free. Footer carries
  *   Restore (iOS), the renewal terms and the legal links — 3.1.2 wants
  *   those on every purchase surface, and this beat is one.
@@ -61,6 +65,7 @@ import {
   getCheckoutCtaLabel,
   getInlinePriceSummary,
   getRenewalTerms,
+  perMonthLabel,
   TRIAL_DAYS,
   type PlanId,
 } from "@/lib/proPlans";
@@ -92,11 +97,20 @@ import StepDetails from "@/components/StepDetails";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
-import ProPreview from "@/components/paywall/ProPreview";
+import ProJobLead from "@/components/paywall/ProJobLead";
+import ProJobRows from "@/components/paywall/ProJobRows";
+import ScanDemo from "@/components/paywall/ScanDemo";
 import ProDemoVideo from "@/components/paywall/ProDemoVideo";
 import ProIncludes from "@/components/paywall/ProIncludes";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
-import { framesForFeature } from "@/components/paywall/previewFrames";
+import ScoreLead from "@/components/paywall/ScoreLead";
+import {
+  PRO_JOB_WORDS,
+  SCORE_WORDS,
+  jobForSource,
+} from "@/components/paywall/proJobWords";
+import { useProExamples } from "@/hooks/useProExamples";
+import { orderProJobs, proLooker } from "@/lib/proJobs";
 
 type Beat = "offer" | "plans";
 
@@ -108,9 +122,9 @@ function sourceFromParam(from: string | null): PaywallSource {
   if (from === "trial_strip") return "trial_strip";
   if (from === "home_strip") return "home_strip";
   if (from === "history") return "history";
+  if (from === "score") return "score";
   if (from === "personal_target") return "personal_target";
   if (from === "race_plan") return "race_plan";
-  if (from === "paces") return "paces";
   if (from === "settings") return "settings";
   return "upgrade_page";
 }
@@ -141,6 +155,27 @@ function checkoutBanner(status: string | null): CheckoutBanner | null {
     };
   }
   return null;
+}
+
+/** The year in the month's unit and its saving, under the price it is billed
+ *  at. Nothing where neither can be worked out in the store's currency. */
+function YearLine({
+  prefix = "",
+  perMonth,
+  saving,
+}: {
+  prefix?: string;
+  perMonth: string | null;
+  saving?: string;
+}) {
+  if (!perMonth) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {prefix}
+      {perMonth}
+      {saving ? `. ${saving}` : ""}
+    </p>
+  );
 }
 
 export default function Upgrade() {
@@ -382,6 +417,14 @@ export default function Upgrade() {
   const onSale = canSellInThisBuild();
   const leaveLabel = fromOnboarding ? "Continue with Free" : "Not now";
 
+  // What leads, and what follows it: the job a lock sent them here for, or
+  // the one that carries on what they already do.
+  const [leadJob, ...otherJobs] = orderProJobs(
+    proLooker(profile, jobForSource(source))
+  );
+  const examples = useProExamples(canBuy);
+  const perMonth = selected ? perMonthLabel(selected) : null;
+
   const footer = (
     <div className="space-y-1">
       {platform === "ios" && onSale ? (
@@ -565,92 +608,58 @@ export default function Upgrade() {
       {canBuy &&
         shownBeat === "offer" &&
         (() => {
-          const offerCopy = (() => {
-            switch (source) {
-              case "onboarding":
-                return {
-                  heading: "Your plan is ready",
-                  sub: "Pro logs meals from a photo and keeps your calorie target up to date.",
-                  feature: undefined,
-                };
-              case "personal_target":
-                return {
-                  heading: "Your calorie target, kept up to date",
-                  sub: "Pro learns your maintenance from your weight and food logs and updates your target each week.",
-                  feature: "adaptive_tdee" as const,
-                };
-              case "history":
-                return {
-                  heading: "See your full training history",
-                  sub: "See every time range, plus photo meal logging and weekly adaptive calorie targets.",
-                  feature: undefined,
-                };
-              case "race_plan":
-                return {
-                  heading: "Unlock your full race plan",
-                  sub: "Continue your half marathon, marathon, or ultra build beyond week 1, with adaptive paces and weekly fuel targets.",
-                  feature: undefined,
-                };
-              case "paces":
-                return {
-                  heading: "Running paces that follow your fitness",
-                  sub: "Pro updates your easy, tempo, and interval paces as your runs get faster, alongside photo logging and adaptive calories.",
-                  feature: undefined,
-                };
-              case "trial_end":
-              case "trial_strip":
-                return {
-                  heading: "Keep your Pro tools",
-                  sub: "Keep photo meal logging and your weekly adaptive calorie target running.",
-                  feature: "adaptive_tdee" as const,
-                };
-              case "food_page":
-                return {
-                  heading: "Log a meal from a photo",
-                  sub: "Snap your plate for instant macros, with a calorie target that adjusts each week.",
-                  feature: "ai_food_logging" as const,
-                };
-              default:
-                return {
-                  heading: "Log a meal from a photo",
-                  sub: "Snap your plate for instant macros, with a calorie target that adjusts each week.",
-                  feature: undefined,
-                };
-            }
-          })();
+          // Setup and a trial's end each have their own headline; the job
+          // that leads says the rest.
+          const { heading: jobHeading, sub } =
+            source === "score" ? SCORE_WORDS : PRO_JOB_WORDS[leadJob];
+          const heading = fromOnboarding
+            ? "Your plan is ready"
+            : source === "trial_end" || source === "trial_strip"
+              ? "Keep your Pro tools"
+              : jobHeading;
           return (
-            <section className="space-y-4" aria-labelledby="pro-offer-heading">
+            <section
+              className="@container space-y-4"
+              aria-labelledby="pro-offer-heading"
+            >
               <div className="text-center space-y-2 pt-2">
+                <p className="text-xs font-semibold text-primary">Tropos Pro</p>
                 <h1
                   ref={beatHeadingRef}
                   tabIndex={-1}
                   id="pro-offer-heading"
                   className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance focus:outline-none"
                 >
-                  {offerCopy.heading}
+                  {heading}
                 </h1>
                 <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-                  {offerCopy.sub}
+                  {sub}
                 </p>
               </div>
 
-              {/* The recording of the real app when there is one to play; the
-              drawn frames otherwise, and as the poster meanwhile. The
-              feature that brought the user leads the rail. */}
-              <ProDemoVideo
-                label="Sample: Tropos reading a meal photo and filling in the macros, then the calorie target on Home"
-                fallback={
-                  <ProPreview frames={framesForFeature(offerCopy.feature)} />
-                }
-              />
+              {source === "score" ? (
+                <ScoreLead />
+              ) : (
+                <ProJobLead
+                  job={leadJob}
+                  examples={examples}
+                  meal={
+                    // The recording of the real app when there is one to
+                    // play; the drawn scan otherwise, and as the poster.
+                    <ProDemoVideo
+                      className="mx-auto max-w-[320px]"
+                      label="Sample: Tropos reading a meal photo and filling in the macros"
+                      fallback={<ScanDemo />}
+                    />
+                  }
+                />
+              )}
 
-              {/* What Pro adds, and what Free keeps, before any price: a
-              runner who has just finished setup would otherwise read an
-              offer about meal photos and nothing else. */}
-              <div className="space-y-2 max-w-[340px] mx-auto">
-                <ProIncludes />
-                <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
-              </div>
+              {/* What else Pro does, and what Free keeps, before any price. */}
+              <ProJobRows jobs={otherJobs} examples={examples} />
+              <p className="text-xs text-muted-foreground text-pretty">
+                {FREE_KEEPS}
+              </p>
 
               {/* What it costs leads. With the trial, the trial and the price
               are one bold sentence, so the amount billed is as prominent as
@@ -660,8 +669,10 @@ export default function Upgrade() {
               CTA stay reachable without scrolling past the full list. Its
               edge-to-edge margin is Layout's gutter, 16 px, not 1rem: in
               rem it grew with large text past the gutter it cancels, and
-              the page scrolled sideways. */}
-              <div className="sticky bottom-0 z-10 -mx-[16px] space-y-3 border-t border-border bg-background px-[16px] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
+              the page scrolled sideways. On a small phone with large text
+              it would cover the offer it sells, so there (in em, which
+              follows the text) it takes its place at the page's foot. */}
+              <div className="sticky bottom-0 z-10 -mx-[16px] space-y-3 border-t border-border bg-background px-[16px] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] @max-[14em]:static md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
                 {!onSale ? (
                   <ProNotOnSale />
                 ) : !plans || !selected ? (
@@ -674,6 +685,10 @@ export default function Upgrade() {
                     <p className="text-base font-bold text-foreground text-balance">
                       {getBilledPriceLine(selected, true)}
                     </p>
+                    <YearLine
+                      perMonth={perMonth}
+                      saving={selected.savingsLabel}
+                    />
                     <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                       <Check
                         className="size-4 text-success-strong"
@@ -684,9 +699,16 @@ export default function Upgrade() {
                     </p>
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground text-center">
-                    {getInlinePriceSummary(plans)}
-                  </p>
+                  <div className="space-y-1 text-center">
+                    <p className="text-base font-bold text-foreground text-balance">
+                      {getInlinePriceSummary(plans)}
+                    </p>
+                    <YearLine
+                      prefix="The year is "
+                      perMonth={perMonth}
+                      saving={selected.savingsLabel}
+                    />
+                  </div>
                 )}
 
                 <div className="space-y-2">
@@ -718,7 +740,7 @@ export default function Upgrade() {
               {onSale && plans && (
                 <p className="text-micro text-muted-foreground text-center leading-snug">
                   {withTrial
-                    ? `Billing starts when your free trial ends, unless you cancel before then. ${getRenewalTerms(platform)}`
+                    ? `Billing starts when your free trial ends. Cancel at least 24 hours before it ends and you pay nothing. ${getRenewalTerms(platform)}`
                     : getRenewalTerms(platform)}
                 </p>
               )}
@@ -741,7 +763,7 @@ export default function Upgrade() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {withTrial
-                ? `${TRIAL_DAYS} days free on either plan. Cancel before it ends and you pay nothing.`
+                ? `${TRIAL_DAYS} days free on either plan. Cancel at least 24 hours before the trial ends and you pay nothing.`
                 : "Both plans include everything in Pro."}
             </p>
           </div>
@@ -754,6 +776,9 @@ export default function Upgrade() {
             onSelect={handlePlanSelect}
             disabled={loading}
           />
+          <p className="text-xs text-muted-foreground text-pretty">
+            {FREE_KEEPS}
+          </p>
 
           {/* Inline error from the checkout hook */}
           {error ? (

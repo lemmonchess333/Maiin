@@ -1,0 +1,142 @@
+{
+  "exerciseId": "overhead-cable-tricep-extension",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 693,
+  "height": 892,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/overhead-cable-tricep-extension/1.webp",
+    "sha256": "d06289f5135b81a462f718d1fadc7a12641e5856df78f5b0b386dc0229e3810d"
+  },
+  "cueSha256": "7c9c1009aeea5bf284b78e07854c3c556e3c3eb85f4a8543fa96293fb3398a52",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/overhead-cable-tricep-extension/1.webp",
+      "sha256": "d06289f5135b81a462f718d1fadc7a12641e5856df78f5b0b386dc0229e3810d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/overhead-cable-tricep-extension/2026-12-24-redraw/1.webp",
+        "sha256": "3e0ee25a72c7d88671a6b8c0b419d549304878d3267955ad0940b97eb7c23d82"
+      }
+    },
+    {
+      "path": "form-frames/overhead-cable-tricep-extension/2.webp",
+      "sha256": "a4c5f5edd65819b17145fa2cd76a7f56e37333f2545038e0455aec6fa6b1497a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/overhead-cable-tricep-extension/2026-12-24-redraw/2.webp",
+        "sha256": "ef96e4f6aaa76da21f16abb125274ad61a8884bd1401dcf7efea656cd0055104"
+      }
+    },
+    {
+      "path": "form-frames/overhead-cable-tricep-extension/3.webp",
+      "sha256": "a77224c5db9c9724f0af878a5c8ccb28df53f86940cda5ffad5cd7c61da45f51",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/overhead-cable-tricep-extension/2026-12-24-redraw/4.webp",
+        "sha256": "1be1a99007ca64a9670e81274fae2572a93216860cef6eda5ca64ea9697bbd7a"
+      }
+    },
+    {
+      "path": "form-frames/overhead-cable-tricep-extension/4.webp",
+      "sha256": "a77224c5db9c9724f0af878a5c8ccb28df53f86940cda5ffad5cd7c61da45f51",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/overhead-cable-tricep-extension/2026-12-24-redraw/4.webp",
+        "sha256": "1be1a99007ca64a9670e81274fae2572a93216860cef6eda5ca64ea9697bbd7a"
+      }
+    },
+    {
+      "path": "form-frames/overhead-cable-tricep-extension/5.webp",
+      "sha256": "dd80bbf56163fe5fff8842e3d97265113e02d0e604e2836579055360619072f1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/overhead-cable-tricep-extension/2026-12-24-redraw/3.webp",
+        "sha256": "923bb53280fd688b067394bccf09e3d62a56e6e5b45d72b4ac55993bcd940730"
+      }
+    },
+    {
+      "path": "form-frames/overhead-cable-tricep-extension/6.webp",
+      "sha256": "d06289f5135b81a462f718d1fadc7a12641e5856df78f5b0b386dc0229e3810d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/overhead-cable-tricep-extension/2026-12-24-redraw/1.webp",
+        "sha256": "3e0ee25a72c7d88671a6b8c0b419d549304878d3267955ad0940b97eb7c23d82"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-09/overhead-cable-tricep-extension.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-09/overhead-cable-tricep-extension.json"
+  }
+}

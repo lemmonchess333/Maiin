@@ -941,6 +941,12 @@ export interface RunPlan {
    *  "Better". The starting point and the block's inputs stay as they
    *  were. */
   pause?: RunPause;
+  /** The day a race plan was made, "YYYY-MM-DD", carried by every rebuild
+   *  of it and by a race moved to another date (`continuingRacePlan`). The
+   *  weeks cannot say it: a moved race keeps their number and counts them
+   *  back from its new date. Read by `racePlanAccess.ts`, which asks
+   *  whether the runner trained on this plan with Pro. */
+  startedOn?: string;
 }
 
 /* ================================

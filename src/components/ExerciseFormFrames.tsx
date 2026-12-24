@@ -14,7 +14,6 @@ import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import type { FormBeat } from "@/lib/formGuides";
 import type { FormArtFraming } from "@/lib/formArtFraming";
-import type { FormArtComposite } from "@/lib/formArtComposites";
 import type { FormMotion } from "@/lib/formMotion";
 import { sheetSize } from "@/lib/heroMotion";
 
@@ -22,9 +21,8 @@ interface Props {
   beats: readonly FormBeat[];
   name: string;
   framing?: FormArtFraming;
-  composite?: FormArtComposite;
-  /** The rep as a flipbook, for a lift that has one: the guide then moves
-   *  instead of stepping. */
+  /** The rep as a video or a flipbook, for a lift that has one: the guide
+   *  then moves instead of stepping. */
   motion?: FormMotion | null;
   active?: boolean;
   compact?: boolean;
@@ -42,7 +40,7 @@ const frameUrl = (path: string) =>
 
 /**
  * A lift's six authored drawings, in order, or its rep in motion where a
- * reviewed flipbook of it exists (`motion`, scripts/art/form-motion.ts).
+ * reviewed clip of it exists (`motion`, scripts/art/form-motion.ts).
  * The drawings are what the steps' words describe, so the guide rests on
  * them either way. Never interpolate anatomy here or fall back to a rig: a
  * lift moves only with frames somebody has looked at.
@@ -51,7 +49,6 @@ export default function ExerciseFormFrames({
   beats,
   name,
   framing,
-  composite,
   motion = null,
   active = true,
   compact = false,
@@ -93,22 +90,22 @@ export default function ExerciseFormFrames({
   const complete =
     beats.length === FRAME_COUNT && beats.every((beat) => Boolean(beat.image));
   const next = (index + 1) % FRAME_COUNT;
-  const ready = (frame: number) =>
-    Boolean(loaded[frame]) &&
-    (composite?.layers
-      .filter((layer) => layer.targetIndex === frame)
-      .every((layer) => Boolean(loaded[layer.sourceIndex])) ??
-      true);
+  const ready = (frame: number) => Boolean(loaded[frame]);
   const currentReady = ready(index);
   const nextReady = ready(next);
   const sequenceEnd = !loop && index === FRAME_COUNT - 1;
-  const { ref: clipRef, ...clip } = useFormClip({
+  const sheet = motion?.picture.kind === "sheet" ? motion.picture.sheet : null;
+  const {
+    ref: clipRef,
+    video: { ref: videoRef, src: videoSrc },
+    ...clip
+  } = useFormClip({
     motion: reducedMotion ? null : motion,
-    url: motion && frameUrl(motion.sheet.src),
+    sheetUrl: sheet && frameUrl(sheet.src),
     open: active,
     playing: complete && playing && active && visible,
     slow,
-    initialBeat: index,
+    beat: index,
     onBeat: setIndex,
   });
   // A clip still loading holds the first drawing; one that does not load
@@ -283,14 +280,7 @@ export default function ExerciseFormFrames({
           onPointerCancel={endDrag}
         >
           {mounted.map((i) => {
-            const overlays =
-              composite?.layers.filter((layer) => layer.targetIndex === i) ??
-              [];
-            const visible =
-              i === index &&
-              missing !== index &&
-              !showsClip &&
-              (overlays.length === 0 || ready(i));
+            const visible = i === index && missing !== index && !showsClip;
             return (
               <div
                 key={`${beats[i].image}-${attempt}-${clip.rest}`}
@@ -300,75 +290,38 @@ export default function ExerciseFormFrames({
                   transform: camera,
                 }}
               >
-                <div
-                  className="relative mx-auto h-full"
-                  // Crop coordinates belong to the 700×920 artwork, not
-                  // the square stage's letterbox margins. All layers share
-                  // this one centered canvas and camera transform.
-                  style={{
-                    width: composite
-                      ? `${(composite.width / composite.height) * 100}%`
-                      : "100%",
+                <img
+                  src={frameUrl(beats[i].image!)}
+                  alt={
+                    i === index && !showsClip
+                      ? `${name}, ${beats[i].label}`
+                      : ""
+                  }
+                  aria-hidden={i !== index || showsClip}
+                  draggable={false}
+                  // Drawn in the same paint as its step. "async" left the
+                  // stage empty for up to 0.1 s each time the step changed.
+                  decoding="sync"
+                  // The frames are drawn on black. Lighten merges that black
+                  // into the stage so no darker box sits behind the figure.
+                  className="absolute inset-0 size-full object-contain"
+                  onLoad={() => {
+                    if (i === index) setDrawn(drawing);
+                    setLoaded((previous) =>
+                      previous[i] ? previous : { ...previous, [i]: true }
+                    );
                   }}
-                >
-                  <img
-                    src={frameUrl(beats[i].image!)}
-                    alt={
-                      i === index && !showsClip
-                        ? `${name}, ${beats[i].label}`
-                        : ""
-                    }
-                    aria-hidden={i !== index || showsClip}
-                    draggable={false}
-                    // Drawn in the same paint as its step. "async" left the
-                    // stage empty for up to 0.1 s each time the step changed.
-                    decoding="sync"
-                    // The frames are drawn on black. Lighten merges that black
-                    // into the stage so no darker box sits behind the figure.
-                    className="absolute inset-0 size-full object-contain"
-                    onLoad={() => {
-                      if (i === index) setDrawn(drawing);
-                      setLoaded((previous) =>
-                        previous[i] ? previous : { ...previous, [i]: true }
-                      );
-                    }}
-                    onError={() => fail(i)}
-                  />
-                  {overlays.map((layer) => (
-                    <img
-                      key={`${layer.sourceIndex}-${layer.left}-${layer.top}`}
-                      src={frameUrl(beats[layer.sourceIndex].image!)}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      decoding="sync"
-                      className="absolute inset-0 size-full object-contain"
-                      style={{
-                        clipPath: composite
-                          ? `inset(${(layer.top / composite.height) * 100}% ${((composite.width - layer.left - layer.width) / composite.width) * 100}% ${((composite.height - layer.top - layer.height) / composite.height) * 100}% ${(layer.left / composite.width) * 100}%)`
-                          : undefined,
-                      }}
-                      onLoad={() =>
-                        setLoaded((previous) =>
-                          previous[layer.sourceIndex]
-                            ? previous
-                            : { ...previous, [layer.sourceIndex]: true }
-                        )
-                      }
-                      onError={() => fail(i)}
-                    />
-                  ))}
-                </div>
+                  onError={() => fail(i)}
+                />
               </div>
             );
           })}
-          {motion && clip.ready && (
+          {motion && (clip.ready || videoSrc) && (
             <div
-              className="absolute inset-0 mix-blend-lighten"
-              style={{
-                visibility: showsClip ? "visible" : "hidden",
-                transform: camera,
-              }}
+              className={cn("absolute inset-0", sheet && "mix-blend-lighten")}
+              // Clear, not hidden: a phone may not load a video it is told
+              // nobody can see.
+              style={{ opacity: showsClip ? 1 : 0, transform: camera }}
             >
               <div
                 ref={clipRef}
@@ -376,17 +329,34 @@ export default function ExerciseFormFrames({
                 role="img"
                 aria-label={`${name}, ${beats[index].label}`}
                 aria-hidden={!showsClip}
-                className="absolute"
+                className="pointer-events-none absolute"
                 style={{
                   left: `${motion.box.left * 100}%`,
                   top: `${motion.box.top * 100}%`,
                   width: `${motion.box.width * 100}%`,
                   height: `${motion.box.height * 100}%`,
-                  backgroundImage: `url("${frameUrl(motion.sheet.src)}")`,
-                  backgroundSize: sheetSize(motion.sheet),
-                  backgroundRepeat: "no-repeat",
+                  ...(sheet && {
+                    backgroundImage: `url("${frameUrl(sheet.src)}")`,
+                    backgroundSize: sheetSize(sheet),
+                    backgroundRepeat: "no-repeat",
+                  }),
                 }}
-              />
+              >
+                {videoSrc && (
+                  <video
+                    ref={videoRef}
+                    src={frameUrl(videoSrc)}
+                    className="absolute inset-0 size-full object-fill"
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    disablePictureInPicture
+                    disableRemotePlayback
+                    tabIndex={-1}
+                  />
+                )}
+              </div>
             </div>
           )}
           {!ready(index) && !clip.ready && failed === null && (

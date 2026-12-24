@@ -1,9 +1,8 @@
 {
   "reviewStatus": "reviewed",
   "image": "swimming.png",
-  "imageSha256": "faaedbdd57d999cd679f7a0cb2a8939537b0086a2fc8f8797a9920e6577d821b",
-  "reference": "form-frames/swimming/2026-10-27/3.webp",
-  "referenceSha256": "824a76286341ef6f4fc59a1940be40ce6fd811454bc407ca85b53621eadd85b4",
-  "method": "Imagegen transparent cutout from the corrected side-breath frame. The pool coping and black stage are absent; the full swimmer, two arms, two legs, purple back highlights, and lateral head turn remain visible. The normal cutout exporter trims and scales this reviewed alpha source.",
-  "reviewEvidence": "docs/exercise-art/pilots/redraw-20261027/swimming/3.png"
+  "imageSha256": "8ec3489dc3183f9096babdc9d28c808db605beee0b131c6f44f0f02e052b4a56",
+  "reference": "form-frames/swimming/3.webp",
+  "referenceSha256": "a36442ab3a180c24a7397b3bcd2a55a13b99843b3cb8915d8c26f9dc4611a648",
+  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too."
 }

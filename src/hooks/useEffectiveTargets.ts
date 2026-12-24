@@ -20,6 +20,7 @@ import {
   type DayIntensity,
 } from "@/lib/dayIntensity";
 import { goalDeficitOffset, resolveTaper } from "@/lib/taperNutrition";
+import type { CalorieMove } from "@/lib/calorieMoveWords";
 import {
   applyEveFuelFloor,
   eveOfLongRun,
@@ -71,9 +72,10 @@ export type { DailyTargetsCaption };
  * REST split. Surfaced so the Food drill-down can explain WHY today's grams
  * differ (Pro shifts fat→carbs at steady calories on training days) without
  * re-deriving the formula. `applied` is only true when the final macros
- * genuinely move — a free user (flat REST split) or a safety-floored Pro day
- * reports `eligible` but not `applied`, so copy never claims an unapplied
- * change.
+ * genuinely move — a free account on an ordinary training day (even split) or
+ * a safety-floored Pro day reports `eligible` but not `applied`, so copy never
+ * claims an unapplied change. A carb-load or refuel day moves them on every
+ * account.
  */
 export interface TrainingFuelAdjustment {
   intensity: DayIntensity;
@@ -84,6 +86,10 @@ export interface TrainingFuelAdjustment {
   carbDeltaG: number;
   fatDeltaG: number;
   proteinDeltaG: number;
+  /** The carbs Pro's split adds to this day at the same calories, applied
+   *  or not. 0 where there is no fat above the floor to move, which on a
+   *  cut can be every day but the hardest. */
+  proCarbDeltaG: number;
 }
 
 export interface EffectiveTargets {
@@ -105,6 +111,8 @@ export interface EffectiveTargets {
    * The calorie target to use. Nutr1: === baseTarget (formula). Nutr2 (#982):
    * for Pro/trial users past the data gate this becomes the learned TDEE,
    * smoothed by the ±150/7-day cap. Free / warming-up users keep baseTarget.
+   * A race week or a long run on a cut then moves that day's number on every
+   * account (`calorieMove`).
    */
   finalTarget: number;
   /** Which number `finalTarget` came from: "formula" (default) or "learned". */
@@ -124,7 +132,9 @@ export interface EffectiveTargets {
   /** The personal target a FREE account is told once its estimate is
    *  ready (whole-app grill Q49, Q87). Null before the gate clears, with a
    *  manual target, and for Pro/trial, whose `finalTarget` already moves
-   *  toward it. */
+   *  toward it, and on a day whose calories a race or a long run has
+   *  moved: the card compares the two, and a taper's number is not the
+   *  person's usual one. */
   personalTarget: number | null;
   /** Macro targets for the planned day type (net-neutral carb periodization). */
   protein: number;
@@ -154,6 +164,10 @@ export interface EffectiveTargets {
    *  carb-load) number, and the split is recomputed off it. Drives taper /
    *  carb-load copy on the Food hero. */
   taperActive: boolean;
+  /** How far the race or a long run moved this day's calories from the
+   *  usual target, and why. Food's Details says it (`calorieMoveWords`).
+   *  Null on every other day, and with a manual target, which wins. */
+  calorieMove: CalorieMove | null;
   /** Exact training-aware shift versus a same-calorie REST split. */
   trainingFuel: TrainingFuelAdjustment;
   /** Completed lifts and runs for this date (shared from useTrainingFuelData,
@@ -275,10 +289,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
   // Applied for Pro, so only a free account is told it.
   const personalTarget = adaptiveActive ? null : estimatePersonalTarget;
 
-  // The training-aware macro MOVEMENT (fat↔carb shift + taper) is a Pro/trial
-  // feature — gated here the same way the learned-TDEE layer is. Free users
-  // still see the descriptive day LABEL (the conversion hook), but their macros
-  // stay flat baseline. Trial counts as Pro (useSubscription.isPro).
+  // The training-day fat↔carb shift is a Pro/trial feature, gated here the
+  // same way the learned-TDEE layer is. A free account still sees the day's
+  // LABEL, with an even split. The calories of a race week and of a long run
+  // on a cut are NOT gated: they protect the person, so every account gets
+  // them (owner's rule, App1 Q45/Q46). Trial counts as Pro.
   const { isPro } = useSubscription();
 
   const { program, workouts, runs, workoutsLoaded, runsLoaded } =
@@ -398,11 +413,12 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // HARD day: fat floored to essential, protein anchored, carbs maximised.
     // Reconciliation still holds (getAdjustedTargets balances carbs). No-op for
     // everyone not in a taper.
-    // The taper is computed for EVERYONE (it drives the descriptive race-week
-    // label below), but the calorie/macro MOVE is APPLIED only for Pro/trial —
-    // same gate as the fat↔carb shift. A free race-prep user sees "Race week —
-    // carb load" with flat macros (the conversion hook); Pro sees it applied.
+    // Every account gets it, free ones too: eating for a race and refuelling
+    // a long run in a deficit protect the person. The server scores a free
+    // account's race week against the same numbers (`taperedScoringTarget`),
+    // so change the two together.
     let taperActive = false;
+    let calorieMove: CalorieMove | null = null;
     const taper = profile
       ? resolveTaper(
           targetDate,
@@ -414,8 +430,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // Nutr4: a manual override outranks the taper exactly as it outranks the
     // learned target (`resolveTargetSource`: the user pinned a number — never
     // override it). The race-week LABEL below still renders; only the calorie
-    // and macro MOVE is skipped, the eligible-but-not-applied shape free users
-    // already get.
+    // and macro MOVE is skipped.
     const manualOverride = !!profile?.customCalorieTarget;
     const cutRefuel =
       !taper && profile
@@ -430,8 +445,24 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     const hardCalorieOverride = taper
       ? taper.taperedCalories
       : (cutRefuel?.refuelCalories ?? null);
-    if (hardCalorieOverride !== null && profile && isPro && !manualOverride) {
+    if (hardCalorieOverride !== null && profile && !manualOverride) {
+      const usualTarget = finalTarget;
       finalTarget = hardCalorieOverride;
+      if (finalTarget !== usualTarget) {
+        calorieMove = {
+          kcal: finalTarget - usualTarget,
+          usual: usualTarget,
+          reason: !taper
+            ? "long_run"
+            : taper.carbLoad
+              ? "carb_load"
+              : finalTarget > usualTarget
+                ? "deficit_paused"
+                : "taper",
+        };
+      }
+      // A carb load and a refuel ARE carbs, so they take the hard split on
+      // every account. A taper day keeps the account's own: even on free.
       const overrideIntensity = taper
         ? taper.carbLoad
           ? "HARD"
@@ -460,9 +491,10 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // makes versus a SAME-CALORIE REST split. Compared at `finalTarget` (not
     // baseTarget) so learned-TDEE / taper calorie changes don't fabricate a
     // fake shift: this measures macro ALLOCATION at the exact final calories,
-    // nothing else. Free users compute the split as REST already, so their
-    // deltas are zero (eligible-but-not-applied). Safety-floored Pro days can
-    // also be eligible-but-not-applied (or fat→protein only).
+    // nothing else. A free account computes the split as REST already, so its
+    // deltas are zero (eligible-but-not-applied) except on a carb-load or
+    // refuel day. Safety-floored Pro days can also be eligible-but-not-applied
+    // (or fat→protein only).
     const restSplit = profile
       ? getAdjustedTargets(
           {
@@ -476,6 +508,18 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
         )
       : { protein, carbs, fat };
     const carbDeltaG = Math.max(0, carbs - restSplit.carbs);
+    const proCarbs = profile
+      ? getAdjustedTargets(
+          {
+            ...profile,
+            customCalorieTarget: undefined,
+            targetCalories: finalTarget,
+          },
+          planned.dayType,
+          programForNutrition,
+          fueledIntensity
+        ).carbs
+      : carbs;
     const fatDeltaG = Math.max(0, restSplit.fat - fat);
     const proteinDeltaG = Math.max(0, protein - restSplit.protein);
     const trainingFuel: TrainingFuelAdjustment = {
@@ -489,6 +533,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       carbDeltaG,
       fatDeltaG,
       proteinDeltaG,
+      proCarbDeltaG: Math.max(carbDeltaG, proCarbs - restSplit.carbs),
     };
 
     const signals = trainingSignalsForNutrition(programForNutrition);
@@ -524,7 +569,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       warmupFraction,
       adaptiveStalled,
       warmupNeed,
-      personalTarget,
+      personalTarget: calorieMove ? null : personalTarget,
       protein,
       carbs,
       fat,
@@ -535,6 +580,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       targetInfeasible: infeasible,
       minFeasibleKcal,
       taperActive,
+      calorieMove,
       trainingFuel,
       daySessions,
     };

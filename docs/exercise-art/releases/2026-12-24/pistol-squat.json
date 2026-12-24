@@ -1,0 +1,146 @@
+{
+  "exerciseId": "pistol-squat",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/pistol-squat/3.webp",
+    "sha256": "4df164aae5ecd2e7424e5e6fcf38b3feb82b1b6854d72467e940791a25f5f25e"
+  },
+  "cueSha256": "7a706bcf176e08b85314189063a97f24588f724ede36384b86be5a9a450a5ba0",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/pistol-squat/1.webp",
+      "sha256": "acefc862590ad154fc0b5633b477ce3060f675988ef9be00f96a3bb330c3866e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/pistol-squat/1.webp",
+        "sha256": "1299fc4f1a898894d81a9fcc6a1254278c65870b566cc45f55689e3cf8ae9470",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/pistol-squat/2.webp",
+      "sha256": "05bcbed1e3e603f4fd1f08bca4fcc1e22a8dfe73542c3d3d51cc049be90b7b07",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/pistol-squat/2.webp",
+        "sha256": "e77f077a04a98bd6fdfb132268a4ebb0b7496df4d55ceb9a86cc36b0f1c72672",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/pistol-squat/3.webp",
+      "sha256": "4df164aae5ecd2e7424e5e6fcf38b3feb82b1b6854d72467e940791a25f5f25e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/pistol-squat/3.webp",
+        "sha256": "7aba7db20ab38f360a7d21ad18e329ef8aa2658c2f9ed8e9293c0080b53cd46c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/pistol-squat/4.webp",
+      "sha256": "4df164aae5ecd2e7424e5e6fcf38b3feb82b1b6854d72467e940791a25f5f25e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/pistol-squat/4.webp",
+        "sha256": "7aba7db20ab38f360a7d21ad18e329ef8aa2658c2f9ed8e9293c0080b53cd46c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/pistol-squat/5.webp",
+      "sha256": "05bcbed1e3e603f4fd1f08bca4fcc1e22a8dfe73542c3d3d51cc049be90b7b07",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/pistol-squat/5.webp",
+        "sha256": "e77f077a04a98bd6fdfb132268a4ebb0b7496df4d55ceb9a86cc36b0f1c72672",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/pistol-squat/6.webp",
+      "sha256": "acefc862590ad154fc0b5633b477ce3060f675988ef9be00f96a3bb330c3866e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/pistol-squat/6.webp",
+        "sha256": "1299fc4f1a898894d81a9fcc6a1254278c65870b566cc45f55689e3cf8ae9470",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-03/pistol-squat.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-03/pistol-squat.json"
+  }
+}

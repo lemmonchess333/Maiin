@@ -1,0 +1,143 @@
+{
+  "exerciseId": "incline-db-curl",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 817,
+  "height": 861,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/incline-db-curl/1.webp",
+    "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968"
+  },
+  "cueSha256": "df9ce957090965f7984da9058158a3ba3313a3460ec42da9893e5d79b86ca04d",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/incline-db-curl/1.webp",
+      "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/1.webp",
+        "sha256": "eaf58375c5bab009b5914b2c94529f22033776c3708a18b94cb782cf347ad959"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/2.webp",
+      "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/1.webp",
+        "sha256": "eaf58375c5bab009b5914b2c94529f22033776c3708a18b94cb782cf347ad959"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/3.webp",
+      "sha256": "2c1a694fa6c62630c251ad03dd5228bd0d018bddfdaabb93c8065b58157fe24c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/3.webp",
+        "sha256": "865cd1b9d0d7a018d59c7015250e5f44d089a59124e8a96027b05bebbcc5d7e7"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/4.webp",
+      "sha256": "bf36c20c4d0fe83fd486905bc19d1d3438351745ca5d78857235eda78ea1ae57",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/4.webp",
+        "sha256": "613bb24e96abb57a18a7563480f5c47282f007520c97c59ca03ee27a57a19a5d"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/5.webp",
+      "sha256": "e478d714d5299207babd4aabed9c8a39a35aa77e3ec1a6c45325df3d56d7441c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/2.webp",
+        "sha256": "40d37ca9e9f2c152396b3099cd5bcc66bd450405fcf5324c343d95fef530bbdf"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/6.webp",
+      "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/1.webp",
+        "sha256": "eaf58375c5bab009b5914b2c94529f22033776c3708a18b94cb782cf347ad959"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "Both arms curl together in the drawing, so the steps, setup and advice now say both arms.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-contour-polish/incline-db-curl.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-contour-polish/incline-db-curl.json"
+  }
+}
