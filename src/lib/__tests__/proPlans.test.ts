@@ -117,9 +117,12 @@ describe("getCheckoutCtaLabel", () => {
     );
   });
 
-  it("the trial CTA names the trial's length", () => {
+  it("the trial CTA is short enough for one line; the price line under it names the length", () => {
     expect(getCheckoutCtaLabel(getPlan("yearly"), true)).toBe(
-      `Start your ${TRIAL_DAYS}-day free trial`
+      "Start free trial"
+    );
+    expect(getBilledPriceLine(getPlan("yearly"), true)).toMatch(
+      `${TRIAL_DAYS} days free`
     );
     expect(TRIAL_DAYS).toBe(7);
   });

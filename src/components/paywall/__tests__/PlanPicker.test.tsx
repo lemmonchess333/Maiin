@@ -30,6 +30,10 @@ describe("PlanPicker — the chosen plan", () => {
     expect(yearly).toHaveClass("bg-card", "border-primary", "ring-primary");
     expect(monthly).toHaveClass("bg-card", "border-border");
     expect(yearly.className).not.toMatch(/bg-primary\//);
+    // The empty radio reads 3:1 on the card; the hairline did not.
+    expect(monthly.querySelector('[aria-hidden="true"]')).toHaveClass(
+      "border-muted-foreground/80"
+    );
   });
 
   it("supports roving tabIndex and arrow-key navigation across plans", () => {

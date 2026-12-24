@@ -262,11 +262,46 @@ describe("ProModal — feature-specific hero", () => {
     ["adaptive_tdee", "Sample: A target that moved"],
     ["adaptive_macros", "Sample: Same calories, two kinds of day"],
   ] as const)("the %s gate opens on its own picture", (featureKey, name) => {
+    // Somebody whose macros would move, as the gate's own condition asks.
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      primaryGoal: "general_fitness",
+      weightKg: 75,
+      targetCalories: 2600,
+      targetProtein: 140,
+    });
     renderModal({ onClose: vi.fn(), featureKey });
     expect(screen.getByRole("region", { name })).toBeInTheDocument();
     expect(
       screen.queryByRole("img", { name: /^Sample: a meal photo/ })
     ).toBeNull();
+  });
+
+  it("a job this person would get nothing from gives its title up with its place", () => {
+    // No fat to move, so the macros are left out and the next job leads.
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      primaryGoal: "lose_fat",
+      weightKg: 85,
+      targetCalories: 1500,
+      targetProtein: 170,
+    });
+    renderModal({ onClose: vi.fn(), featureKey: "adaptive_macros" });
+    expect(screen.queryByRole("heading", { name: /macros/i })).toBeNull();
+    expect(
+      screen.getAllByRole("heading", {
+        name: "Your calorie target, kept up to date",
+      }).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("stops what scrolls below the close button at every size", () => {
+    renderModal({ onClose: vi.fn() });
+    // The button is 0.5rem down and 2.75rem tall: 3.25rem, `min-h-13`.
+    const header = screen.getByRole("button", {
+      name: "Close upgrade modal",
+    }).parentElement!;
+    expect(header).toHaveClass("min-h-13");
   });
 
   it("renders the registry's title for featureKey='adaptive_tdee'", () => {
@@ -382,11 +417,11 @@ describe("ProModal — checkout", () => {
 });
 
 describe("ProModal — Sub1a P1 trial CTA", () => {
-  it("Cycle 5 (tracer): free user with hasUsedTrial=false sees 'Start your 7-day free trial' CTA", () => {
+  it("Cycle 5 (tracer): free user with hasUsedTrial=false sees 'Start free trial' CTA", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     renderModal({ onClose: () => {} });
     expect(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
+      screen.getByRole("button", { name: /Start free trial/ })
     ).toBeTruthy();
   });
 
@@ -396,7 +431,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     renderModal({ onClose: () => {} });
     const cta = screen.getByRole("button", {
-      name: "Start your 7-day free trial",
+      name: "Start free trial",
     });
     const beneath = cta.nextElementSibling as HTMLElement;
     expect(beneath.textContent).toBe(
@@ -419,7 +454,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     );
     expect(
       (
-        screen.getByRole("button", { name: "Start your 7-day free trial" })
+        screen.getByRole("button", { name: "Start free trial" })
           .nextElementSibling as HTMLElement
       ).textContent
     ).toMatch(/^7 days free, then £8\.99 a month\. /);
@@ -489,9 +524,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     purchaseMock.mockResolvedValueOnce({ kind: "bought" });
     renderModal({ onClose: () => {} });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Start free trial/ }));
     await waitFor(() => {
       expect(purchaseMock).toHaveBeenCalledTimes(1);
     });
@@ -522,7 +555,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     authProfileMock.mockReturnValue(null);
     renderModal({ onClose: () => {} });
     expect(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
+      screen.getByRole("button", { name: /Start free trial/ })
     ).toBeTruthy();
   });
 });

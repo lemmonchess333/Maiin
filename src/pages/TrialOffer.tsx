@@ -282,7 +282,13 @@ export default function TrialOffer() {
               text still left room for it (a wider phone, the iPhone Duo),
               and its caption overflowed the tile. */}
               {raceLeads ? (
-                <div className="space-y-3 pt-1">
+                <div
+                  className={cn(
+                    "flex gap-3 pt-1",
+                    // A short screen has room for the list, not both.
+                    short ? "flex-col-reverse" : "flex-col"
+                  )}
+                >
                   <RaceLead
                     race={raceExample(profile, plan)}
                     loading={weekRead.status === "loading"}

@@ -177,7 +177,7 @@ describe("the trial offer at the end of setup", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 
-  it("offers the readiness read, not a macro shift of nothing, where there is no fat to move", () => {
+  it("offers no macro shift of nothing where there is no fat to move, and readiness as later", () => {
     phone();
     h.profile = {
       primaryGoal: "lose_fat",
@@ -188,16 +188,30 @@ describe("the trial offer at the end of setup", () => {
     show();
     expect(screen.queryByText(TRIAL_OFFER_COPY.planMacros)).toBeNull();
     expect(screen.queryByText(PRO_JOB_LINES.training_macros)).toBeNull();
-    expect(screen.getByText(PRO_JOB_LINES.readiness)).toBeInTheDocument();
+    // Readiness needs a watch and a week of nights: not a first-day job.
+    expect(
+      screen
+        .getByRole("list", { name: "What Pro adds from your first day" })
+        .querySelectorAll("li")
+    ).toHaveLength(1);
+    expect(
+      screen.getByText(/If your sleep is in Apple Health/)
+    ).toBeInTheDocument();
   });
 
   it("says what comes later as later, and sells no pace, which are free", () => {
     phone();
     const { container } = show();
-    expect(screen.getByText(TRIAL_OFFER_COPY.later)).toHaveTextContent(
-      /two weeks of meals and weigh-ins/
-    );
+    expect(container).toHaveTextContent(TRIAL_OFFER_COPY.later);
+    expect(TRIAL_OFFER_COPY.later).toMatch(/two weeks of meals and weigh-ins/);
     expect(container.textContent).not.toMatch(/paces|unlock/i);
+  });
+
+  it("says of the charts what is true: free shows 3 months, Pro the rest", () => {
+    // A free account keeps drawing charts after 3 months.
+    expect(TRIAL_OFFER_COPY.later).toContain(
+      "Free charts show your last 3 months. Pro shows everything before them."
+    );
   });
 
   it("says what stays free under the plans", () => {
@@ -277,20 +291,69 @@ describe("the trial offer at the end of setup", () => {
   );
 
   it.each([
-    ["half", "Your full half marathon plan beyond week 1"],
-    ["marathon", "Your full marathon plan beyond week 1"],
-    ["50k", "Your full 50K plan beyond week 1"],
-    ["50mi", "Your full 50-mile race plan beyond week 1"],
-    ["100k", "Your full 100K plan beyond week 1"],
+    ["half", "half marathon"],
+    ["marathon", "marathon"],
+    ["50k", "50K"],
+    ["50mi", "50-mile race"],
+    ["100k", "100K"],
   ] as const)(
-    "adds the runner's %s race plan beyond week 1",
-    (distance, expected) => {
+    "says when the runner's %s race plan needs Pro, outside the first day's list",
+    (distance, race) => {
       phone();
       h.profile = { ...h.profile, raceGoal: { distance } };
       show();
-      expect(screen.getByText(expected)).toBeInTheDocument();
+      expect(
+        screen.getByText(`From week 2, your ${race} plan is part of Pro.`)
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("list", { name: "What Pro adds from your first day" })
+      ).not.toHaveTextContent(race);
     }
   );
+
+  it("opens on the race plan's weeks, not a plate, where that plan waits on Pro today", async () => {
+    phone();
+    h.profile = {
+      ...h.profile,
+      raceGoal: { distance: "half" },
+      racePlanFreeWeekUsed: true,
+    };
+    show();
+    expect(
+      screen.getByText("Your full half marathon plan")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: /^Sample: a meal photo/ })
+    ).toBeNull();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-pro-lead="race_plan"]')
+      ).not.toHaveAttribute("aria-busy")
+    );
+  });
+
+  it("on a short screen the offer comes before the plan card, and only the price and the two buttons are pinned", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-height: 640px)",
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    phone();
+    show();
+    const heading = screen.getByRole("heading", {
+      name: "Try Pro free for 7 days",
+    });
+    expect(
+      heading.compareDocumentPosition(screen.getByTestId("trial-plan-card")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const footer = document.querySelector("footer")!;
+    expect(footer).toHaveTextContent("7 days free, then £39.99 a year.");
+    expect(footer).toHaveTextContent("Not now");
+    expect(footer).not.toHaveTextContent(/Renews automatically/);
+    expect(screen.getAllByText(/Renews automatically/)).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
 
   it("does not call a half marathon plan free, since only its first week is", () => {
     phone();

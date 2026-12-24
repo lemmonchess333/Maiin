@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import {
+  failNextFirestore,
   flushSnapshots,
   readsAt,
   resetFirestore,
@@ -74,6 +75,35 @@ it("draws every example from what the person has logged", async () => {
   expect(result.current.macros?.training.carbs).toBeGreaterThan(
     result.current.macros!.rest.carbs
   );
+});
+
+it("says what is still being read, and claims nothing of it", async () => {
+  // Every render, since the fake answers its listeners before the first one
+  // is handed back.
+  const seen: ReturnType<typeof useProExamples>[] = [];
+  const { result } = renderHook(() => {
+    const examples = useProExamples();
+    seen.push(examples);
+    return examples;
+  });
+  expect([...seen[0].reading].sort()).toEqual([
+    "adaptive_target",
+    "long_charts",
+    "race_plan",
+    "training_macros",
+  ]);
+  await waitFor(() => expect(result.current.reading.size).toBe(0));
+  expect(result.current.target?.personal).toBeGreaterThan(2000);
+  // "Log about two weeks" was drawn here for people who had.
+  for (const { reading, target } of seen)
+    if (reading.has("adaptive_target")) expect(target).toBeNull();
+});
+
+it("a read that fails leaves the sample, not a wait", async () => {
+  failNextFirestore("onSnapshot", { path: "users/u1/meals" });
+  const { result } = renderHook(() => useProExamples());
+  await waitFor(() => expect(result.current.reading.size).toBe(0));
+  expect(result.current.target).toBeNull();
 });
 
 it("reads nothing when there is no offer to show", async () => {

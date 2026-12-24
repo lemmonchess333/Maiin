@@ -235,12 +235,15 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       maxHeight="max-h-[92dvh]"
       dismissible={!loading}
     >
-      <div className="@container flex min-h-0 flex-1 flex-col">
+      {/* The gutter is the wrapper's; the three parts run edge to edge and
+          keep it inside, so the footer's line and the scroll reach the
+          sheet's sides. */}
+      <div className="@container flex min-h-0 flex-1 flex-col px-5">
         {/* Header strip — visual drag handle + close X, as tall as the X at
           every size, so what scrolls under it stops below. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
           sr-only Drawer.Title + Drawer.Description for SRs. */}
-        <div className="relative shrink-0 px-5 pt-3 pb-1 min-h-13">
+        <div className="relative -mx-5 shrink-0 px-5 pt-3 pb-1 min-h-13">
           <div
             className="w-10 h-1 rounded-full sheet-handle mx-auto"
             aria-hidden="true"
@@ -261,7 +264,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
           then the plans with what stays free under them. On a small phone
           with large text the pinned footer left one line of it, so there
           (in em, which follows the text) the two scroll as one. */}
-        <div className="flex min-h-0 flex-1 flex-col @max-[15em]:block @max-[15em]:overflow-y-auto">
+        <div className="-mx-5 flex min-h-0 flex-1 flex-col @max-[15em]:block @max-[15em]:overflow-y-auto">
           <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4 @max-[15em]:overflow-visible">
             <div className="space-y-2 pr-8">
               <p className="text-xs font-semibold text-primary">Tropos Pro</p>

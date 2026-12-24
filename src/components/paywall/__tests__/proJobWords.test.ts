@@ -7,6 +7,7 @@ import { group } from "@/test/localeGrouping";
 import { PRO_JOB_LINES, type ProJob } from "../proIncludesCopy";
 import {
   PRO_JOB_WORDS,
+  SCORE_WORDS,
   jobForFeature,
   jobForSource,
   proJobLine,
@@ -35,6 +36,7 @@ const OWN: ProExamples = {
     week: 3,
     totalWeeks: 14,
   },
+  reading: new Set(),
 };
 
 describe("proJobLine", () => {
@@ -64,12 +66,15 @@ describe("proJobLine", () => {
 });
 
 describe("the words", () => {
-  const all = JOBS.flatMap((job) => [
-    ...Object.values(PRO_JOB_WORDS[job]),
-    proJobLine(job, NO_EXAMPLES),
-    proJobLine(job, OWN),
-    PRO_JOB_LINES[job],
-  ]).join("\n");
+  const all = [
+    ...Object.values(SCORE_WORDS),
+    ...JOBS.flatMap((job) => [
+      ...Object.values(PRO_JOB_WORDS[job]),
+      proJobLine(job, NO_EXAMPLES),
+      proJobLine(job, OWN),
+      PRO_JOB_LINES[job],
+    ]),
+  ].join("\n");
 
   it("name the daily cap, and never say unlimited", () => {
     expect(all).toContain(`up to ${DAILY_AI_LIMITS.pro} a day`);
@@ -91,6 +96,7 @@ describe("the words", () => {
 describe("what a lock was asking for", () => {
   it("by where the offer opened from, or the feature a sheet names", () => {
     expect(jobForSource("history")).toBe("long_charts");
+    expect(jobForSource("score")).toBe("long_charts");
     expect(jobForSource("race_plan")).toBe("race_plan");
     expect(jobForSource("personal_target")).toBe("adaptive_target");
     expect(jobForSource("food_page")).toBe("ai_meals");

@@ -132,6 +132,11 @@ vi.mock("@/hooks/useProExamples", () => ({
   useProExamples: (active?: boolean) => examplesMock(active),
 }));
 
+// The score's own card reads the weekly documents (`ScoreLead.test.tsx`).
+vi.mock("@/components/paywall/ScoreLead", () => ({
+  default: () => <div data-testid="score-lead" />,
+}));
+
 import Upgrade from "../Upgrade";
 import { NO_EXAMPLES, type ProExamples } from "@/lib/proExamples";
 import {
@@ -408,6 +413,36 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.queryByText("Example")).toBeNull();
   });
 
+  it("holds the card's place while their numbers are read, with no sample and no figure", () => {
+    examplesMock.mockReturnValue({
+      ...NO_EXAMPLES,
+      reading: new Set(["adaptive_target", "long_charts"] as const),
+    });
+    renderPage();
+    const lead = document.querySelector('[data-pro-lead="adaptive_target"]')!;
+    expect(lead).toHaveAttribute("aria-busy", "true");
+    expect(lead).not.toHaveAttribute("data-sample");
+    expect(screen.queryByText("Example")).not.toBeInTheDocument();
+    // Its content stands there for the height alone.
+    expect(lead.firstElementChild).toHaveClass("invisible");
+    expect(
+      document.querySelector('[data-pro-picture="long_charts"]')
+    ).toBeEmptyDOMElement();
+  });
+
+  it("says how to pay nothing in the App Store's own terms", () => {
+    authProfileMock.mockReturnValue({ hasUsedTrial: false });
+    renderPage();
+    // Apple renews in the 24 hours before a trial ends.
+    expect(document.body).toHaveTextContent(
+      "Cancel at least 24 hours before it ends and you pay nothing."
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(document.body).toHaveTextContent(
+      "Cancel at least 24 hours before the trial ends and you pay nothing."
+    );
+  });
+
   it("names every job once: the lead, then a picture and a line for each of the rest", () => {
     renderPage();
     const rows = within(
@@ -585,7 +620,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const cta = screen.getByRole("button", {
-      name: "Start your 7-day free trial",
+      name: "Start free trial",
     });
     const beneath = cta.nextElementSibling as HTMLElement;
     expect(beneath.textContent).toBe(
@@ -629,7 +664,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
-      screen.getByRole("button", { name: "Start your 7-day free trial" })
+      screen.getByRole("button", { name: "Start free trial" })
     ).toBeInTheDocument();
   });
 
@@ -670,7 +705,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.getByText("No payment due today")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
+      screen.getByRole("button", { name: /Start free trial/ })
     ).toBeInTheDocument();
   });
 
@@ -984,9 +1019,17 @@ describe("Upgrade — where 'not now' goes", () => {
     renderPage("/upgrade?from=history");
     expect(
       screen.getByRole("heading", {
-        name: "See your full training history",
+        name: "See your charts past 3 months",
       })
     ).toBeInTheDocument();
+    cleanup();
+    // The score's lock opens on the score, not on a lift's chart.
+    renderPage("/upgrade?from=score");
+    expect(
+      screen.getByRole("heading", { name: "Your score, week by week" })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("score-lead")).toBeInTheDocument();
+    expect(document.querySelector('[data-pro-lead="long_charts"]')).toBeNull();
     cleanup();
     renderPage("/upgrade?from=race_plan");
     expect(
@@ -1154,7 +1197,7 @@ describe("Upgrade — Sub1 P2 cross-platform Pro guard", () => {
     // No checkout CTA visible (no double-charging path).
     expect(screen.queryByRole("button", { name: /Start Pro/ })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /Start your 7-day free trial/ })
+      screen.queryByRole("button", { name: /Start free trial/ })
     ).toBeNull();
   });
 
