@@ -686,6 +686,8 @@ export function useProgram() {
           // next read. Without this, the doc would migrate (no-op)
           // on every cold open until the next saveProgram.
           programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+          // The week it was built in, as a rebuild names it.
+          liftWeekKey: localWeekKey(),
           ...(runDays !== undefined && { runDays }),
           ...(runPlan !== undefined && { runPlan }),
         };

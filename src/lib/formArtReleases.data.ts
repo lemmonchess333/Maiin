@@ -862,8 +862,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "reverse-barbell-curl": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-redraw-v1",
+    folder: "2026-12-24-reverse-grip",
+    version: "anatomy-v3-2026-12-24-reverse-grip-v1",
     width: 731,
     height: 854,
     reference: 1,
@@ -1126,8 +1126,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "t-bar-row": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-redraw-v1",
+    folder: "2026-12-24-reverse-grip",
+    version: "anatomy-v3-2026-12-24-reverse-grip-v1",
     width: 944,
     height: 852,
     reference: 1,

@@ -47,6 +47,10 @@ const ROOT = resolve(import.meta.dirname, "..", "..");
 const OUT_DIR = resolve(ROOT, "public", "form-art");
 const MANIFEST = resolve(ROOT, CUTOUT_MANIFEST);
 
+/** Drawings with a pool of light on the floor, which the keying takes out as
+ *  well (keying.ts). */
+const SOFT_FLOOR = new Set(["bench-dips", "inverted-row", "seated-leg-curl"]);
+
 const sha256 = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
 
@@ -97,7 +101,9 @@ async function main() {
       width: outW,
       height: outH,
       keyed,
-    } = await cutoutWebp(inputPath);
+    } = await cutoutWebp(inputPath, undefined, {
+      softFloor: SOFT_FLOOR.has(id),
+    });
     const rel = `form-art/${id}.webp`;
     writeFileSync(resolve(ROOT, "public", rel), webp);
     rows.push([

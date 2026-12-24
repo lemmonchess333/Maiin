@@ -28,10 +28,22 @@ that the Donkey Calf Raise's machine was not one they had ever seen. Both are
 [redrawn](releases/2026-12-24-hands-and-machine/README.md), and so is the
 Decline Dumbbell Press, which had the fly's hand.
 
+A close look at every grip before its clip was paid for then found the Reverse
+Barbell Curl drawn underhand and a T-Bar Row bracket that stopped in mid-air.
+Both are [corrected](releases/2026-12-24-reverse-grip/README.md).
+
 All **152 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
 nobody has signed the eleven strict checks on the new files. A later strict
 approval of a set takes over from its owner release.
+
+The cards were cut out again that evening. On the light theme 124 of the 152
+showed black in a gap the drawing closes off (under an arm, inside a machine's
+frame), and a black bench or panel could be missing from its own card.
+[keying.ts](../../scripts/art/keying.ts) now tells the backdrop from dark
+equipment by how black it is. A drawing with a pool of light on the floor goes
+in `SOFT_FLOOR` in `cut-out-form-art.ts`. The food and running cut-outs were
+compared, gained nothing and were left as they are.
 
 ## Previous checkpoint — 7 November 2026
 

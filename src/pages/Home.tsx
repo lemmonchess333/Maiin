@@ -219,7 +219,7 @@ export default function Home() {
   const {
     programState,
     loading: programLoading,
-    needsMaintenance: programNeedsMaintenance,
+    sessionPending: programSessionPending,
     maintenanceFailed: programMaintenanceFailed,
     overrideRunDay,
     markManualComplete,
@@ -1122,7 +1122,7 @@ export default function Home() {
   // is no signal.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const maintenanceReconciling =
-    Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
+    Boolean(programSessionPending) && !programMaintenanceFailed;
   const trainingUnavailable =
     !programLoading &&
     (!programState ||
