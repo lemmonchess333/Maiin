@@ -607,9 +607,21 @@ for two days, and after a marathon or longer for five; not after a 5K or
 days are unchanged. In the week after the race the upper-body sessions go on
 those days first and two leg sessions stay a day apart where they can
 (`afterRaceOrder`); a leg lift still inside the days is at half weight, as in
-a race week. No session is dropped, and the plan's own order
-(`placeBeforeRace`) and weights are back the week after. The lighter week's
-words say "fewer sets", because `applyDeload` rounds up: three become two.
+a race week. After a marathon with five lift days the two leg sessions are the
+last two of the week's five. No session is dropped, and the plan's own order
+(`placeBeforeRace`) is back the week after. After a half marathon its weights
+are too. After a marathon or longer that second week is marked `back`: each
+loaded leg lift starts 10% down, as after a break (`legsBackIn`), climbs a
+step a session, and has one set fewer that week. The race the days count from
+is kept on the plan (`raceRun`) until the week after it ends, so booking the
+next race on race day changes none of this. The lighter week's words say
+"fewer sets", because `applyDeload` rounds up: three become two. In the taper,
+race week and the week after, Home and Train recommend no easier session.
+
+STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
+four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
+sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls
+before Monday's lift.
 
 STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
 (`src/features/program/bodyweightSteps.ts`): wall, hands raised, knees, full,
@@ -619,12 +631,18 @@ lift (`stepOffer`); the top of an easier step's range, or 30 push-ups with
 nothing to load, one of the step above. The next session with
 that lift, on any of the week's days, shows it with one tap to swap for today, and Finish asks whether to keep it: the engine still
 never swaps a lift on its own. 0 reps can be logged on a bodyweight lift and
-counts as a miss. "How many pull-ups can you do?" (`profile.pullUps`: 0, 1
-for 1 to 4, 5 for 5 or more) is asked in setup, Add lifting and Settings
-where a plan would hand them out (`asksPullUps`). Under five, no plan holds a
-pull-up or chin-up: a full gym takes the lat pulldown, a bar at home the
-lowering-only pull-up. The answer moves the lifts of a plan the person has
-only when it changes.
+counts as a miss, and the step below is offered at once. A step kept stays
+through every later save (`keepHeldSteps`). "How many pull-ups can you do?"
+(`profile.pullUps`: 0, 1 for 1 to 4, 5 for 5 or more) is asked in setup, Add
+lifting and Settings with a bar, but not of a beginner in a gym, whose pull is
+the pulldown anyway (`asksPullUps`). Under five, no plan holds a pull-up or
+chin-up: a full gym takes the lat pulldown, a bar at home the lowering-only
+pull-up, and a beginner on the floor who can do none keeps the superman hold.
+From five, the range starts at five. The answer moves the lifts of a plan the
+person has only when it changes. A lift that stands for a pull-up is fitted in
+the pull-up's time, so "none" takes no calf raise or pull out of a gym week
+(`sizeSessionsToTime`). A beginner's floor push is the push-up and the knee
+push-up, never the pike, which is harder than a full push-up.
 
 STATUS 2026-11-15 (Run27 call 19): an ultra's back-to-back run counts as a
 long run for both of the rules above. A new ultra plan's lift order weighs

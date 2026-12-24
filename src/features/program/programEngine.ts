@@ -3822,8 +3822,8 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
  * The second week after a marathon or longer (`stepsBackIn`): each loaded
  * leg lift comes down as much as "Ease back in" lowers one after a break
  * (`EASE_BACK_SHARE`), climbs back a step a session, and has one set fewer
- * this week. A lift already climbing back is left to it. Sessions done keep
- * what they were.
+ * this week. A lift already climbing back comes down only as far as that
+ * leaves it under where it is climbing to. Sessions done keep what they were.
  */
 export function legsBackIn(
   workouts: WorkoutDay[],
@@ -3838,10 +3838,19 @@ export function legsBackIn(
           exercises: day.exercises.map((ex) => {
             if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
             const base = ex.baseSets ?? ex.sets;
-            const eased = loweringOf(ex)
-              ? ex
-              : easedBack(ex, EASE_BACK_SHARE, smallPlates, unit);
-            return { ...eased, baseSets: base, sets: Math.max(1, base - 1) };
+            const climbing = loweringOf(ex);
+            const { lowered: _climb, ...full } = ex;
+            const eased = easedBack(
+              climbing?.unit === "kg" ? { ...full, weight: climbing.from } : ex,
+              EASE_BACK_SHARE,
+              smallPlates,
+              unit
+            );
+            return {
+              ...(climbing && eased.weight >= ex.weight ? ex : eased),
+              baseSets: base,
+              sets: Math.max(1, base - 1),
+            };
           }),
         }
   );

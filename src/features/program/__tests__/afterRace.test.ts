@@ -22,7 +22,7 @@ import {
   weekAfterNextLine,
 } from "../afterRace";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
-import { advanceWeek } from "../programEngine";
+import { advanceWeek, legsBackIn } from "../programEngine";
 import type { ProgramState, RunPlan } from "../programTypes";
 
 /** A Sunday, and the Monday after it. */
@@ -293,6 +293,39 @@ describe("the week after a race", () => {
     expect(third.raceWeek).not.toBe("back");
     for (const [id, ex] of slots(third))
       expect(ex.sets, ex.exerciseId).toBe(own.get(id)?.sets);
+  });
+
+  it("brings a lift near the top of a climb down as far as the rest", () => {
+    const squat = {
+      exerciseId: "squat",
+      movementCategory: "knee_dominant",
+      sets: 3,
+      reps: 5,
+      weight: 117.5,
+      lowered: {
+        exerciseId: "squat",
+        from: 120,
+        unit: "kg",
+        target: 5,
+        shown: true,
+      },
+    };
+    const week = (over: object) =>
+      legsBackIn(
+        [{ exercises: [{ ...squat, ...over }] }] as never,
+        false,
+        "kg"
+      )[0].exercises[0];
+    const back = week({});
+    expect(back).toMatchObject({ sets: 2, lowered: { from: 120 } });
+    expect(back.weight).toBe(week({ weight: 120, lowered: undefined }).weight);
+    expect(back.weight).toBeLessThan(117.5);
+    // One already lower than that stays where it has climbed to.
+    expect(week({ weight: 90 })).toMatchObject({ weight: 90, sets: 2 });
+    // And a save in the same week changes nothing more.
+    const again = legsBackIn([{ exercises: [back] }] as never, false, "kg")[0]
+      .exercises[0];
+    expect(again).toEqual(back);
   });
 
   it("keeps the legs light when the next race is saved on race day, or the Monday after", () => {
