@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 import { joinFacts } from "@/utils/formatters";
 import type { FormBeat } from "@/lib/formGuides";
 import type { FormArtFraming } from "@/lib/formArtFraming";
-import type { FormArtComposite } from "@/lib/formArtComposites";
 import type { FormMotion } from "@/lib/formMotion";
 import { sheetSize } from "@/lib/heroMotion";
 
@@ -23,7 +22,6 @@ interface Props {
   beats: readonly FormBeat[];
   name: string;
   framing?: FormArtFraming;
-  composite?: FormArtComposite;
   /** The rep as a flipbook, for a lift that has one: the guide then moves
    *  instead of stepping. */
   motion?: FormMotion | null;
@@ -52,7 +50,6 @@ export default function ExerciseFormFrames({
   beats,
   name,
   framing,
-  composite,
   motion = null,
   active = true,
   compact = false,
@@ -94,12 +91,7 @@ export default function ExerciseFormFrames({
   const complete =
     beats.length === FRAME_COUNT && beats.every((beat) => Boolean(beat.image));
   const next = (index + 1) % FRAME_COUNT;
-  const ready = (frame: number) =>
-    Boolean(loaded[frame]) &&
-    (composite?.layers
-      .filter((layer) => layer.targetIndex === frame)
-      .every((layer) => Boolean(loaded[layer.sourceIndex])) ??
-      true);
+  const ready = (frame: number) => Boolean(loaded[frame]);
   const currentReady = ready(index);
   const nextReady = ready(next);
   const sequenceEnd = !loop && index === FRAME_COUNT - 1;
@@ -284,14 +276,7 @@ export default function ExerciseFormFrames({
           onPointerCancel={endDrag}
         >
           {mounted.map((i) => {
-            const overlays =
-              composite?.layers.filter((layer) => layer.targetIndex === i) ??
-              [];
-            const visible =
-              i === index &&
-              missing !== index &&
-              !showsClip &&
-              (overlays.length === 0 || ready(i));
+            const visible = i === index && missing !== index && !showsClip;
             return (
               <div
                 key={`${beats[i].image}-${attempt}-${clip.rest}`}
@@ -301,65 +286,29 @@ export default function ExerciseFormFrames({
                   transform: camera,
                 }}
               >
-                <div
-                  className="relative mx-auto h-full"
-                  // Crop coordinates belong to the 700×920 artwork, not
-                  // the square stage's letterbox margins. All layers share
-                  // this one centered canvas and camera transform.
-                  style={{
-                    width: composite
-                      ? `${(composite.width / composite.height) * 100}%`
-                      : "100%",
+                <img
+                  src={frameUrl(beats[i].image!)}
+                  alt={
+                    i === index && !showsClip
+                      ? `${name}, ${beats[i].label}`
+                      : ""
+                  }
+                  aria-hidden={i !== index || showsClip}
+                  draggable={false}
+                  // Drawn in the same paint as its step. "async" left the
+                  // stage empty for up to 0.1 s each time the step changed.
+                  decoding="sync"
+                  // The frames are drawn on black. Lighten merges that black
+                  // into the stage so no darker box sits behind the figure.
+                  className="absolute inset-0 size-full object-contain"
+                  onLoad={() => {
+                    if (i === index) setDrawn(drawing);
+                    setLoaded((previous) =>
+                      previous[i] ? previous : { ...previous, [i]: true }
+                    );
                   }}
-                >
-                  <img
-                    src={frameUrl(beats[i].image!)}
-                    alt={
-                      i === index && !showsClip
-                        ? `${name}, ${beats[i].label}`
-                        : ""
-                    }
-                    aria-hidden={i !== index || showsClip}
-                    draggable={false}
-                    // Drawn in the same paint as its step. "async" left the
-                    // stage empty for up to 0.1 s each time the step changed.
-                    decoding="sync"
-                    // The frames are drawn on black. Lighten merges that black
-                    // into the stage so no darker box sits behind the figure.
-                    className="absolute inset-0 size-full object-contain"
-                    onLoad={() => {
-                      if (i === index) setDrawn(drawing);
-                      setLoaded((previous) =>
-                        previous[i] ? previous : { ...previous, [i]: true }
-                      );
-                    }}
-                    onError={() => fail(i)}
-                  />
-                  {overlays.map((layer) => (
-                    <img
-                      key={`${layer.sourceIndex}-${layer.left}-${layer.top}`}
-                      src={frameUrl(beats[layer.sourceIndex].image!)}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      decoding="sync"
-                      className="absolute inset-0 size-full object-contain"
-                      style={{
-                        clipPath: composite
-                          ? `inset(${(layer.top / composite.height) * 100}% ${((composite.width - layer.left - layer.width) / composite.width) * 100}% ${((composite.height - layer.top - layer.height) / composite.height) * 100}% ${(layer.left / composite.width) * 100}%)`
-                          : undefined,
-                      }}
-                      onLoad={() =>
-                        setLoaded((previous) =>
-                          previous[layer.sourceIndex]
-                            ? previous
-                            : { ...previous, [layer.sourceIndex]: true }
-                        )
-                      }
-                      onError={() => fail(i)}
-                    />
-                  ))}
-                </div>
+                  onError={() => fail(i)}
+                />
               </div>
             );
           })}

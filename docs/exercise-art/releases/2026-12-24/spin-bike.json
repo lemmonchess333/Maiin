@@ -1,0 +1,142 @@
+{
+  "exerciseId": "spin-bike",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1120,
+  "height": 895,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/spin-bike/1.webp",
+    "sha256": "79d5b926e80e00d4e8fbbb78cdc54b9836e8b55ff8b06a16d680da9a3ddf9b4a"
+  },
+  "cueSha256": "116778667a4c5813c9f53a84736b4a4229e9bf1f30a4dde601b7810d370818b8",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/spin-bike/1.webp",
+      "sha256": "79d5b926e80e00d4e8fbbb78cdc54b9836e8b55ff8b06a16d680da9a3ddf9b4a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/spin-bike/2026-12-24-redraw/1.webp",
+        "sha256": "710bcfaf5f6f385dbf497278454ee3df77792b9c60412988dab35d64ff329acf"
+      }
+    },
+    {
+      "path": "form-frames/spin-bike/2.webp",
+      "sha256": "3094559633c537058e8edde94ad26a82cbe4841128186af1f36f664425545690",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/spin-bike/2026-12-24-redraw/2.webp",
+        "sha256": "a0b89544ce5dac0ed834c3afd128bd4babeb4b27fecc012b07a882a8fba4757b"
+      }
+    },
+    {
+      "path": "form-frames/spin-bike/3.webp",
+      "sha256": "9cfe71924fda687cd7390edec6356950b79b934e4cd488f133d95607c32a8afc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/spin-bike/2026-12-24-redraw/3.webp",
+        "sha256": "5de905e44ad3686a6bdc3689a19ebbc81cbbd138505a1eed26172f613c9ec611"
+      }
+    },
+    {
+      "path": "form-frames/spin-bike/4.webp",
+      "sha256": "9cfe71924fda687cd7390edec6356950b79b934e4cd488f133d95607c32a8afc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/spin-bike/2026-12-24-redraw/3.webp",
+        "sha256": "5de905e44ad3686a6bdc3689a19ebbc81cbbd138505a1eed26172f613c9ec611"
+      }
+    },
+    {
+      "path": "form-frames/spin-bike/5.webp",
+      "sha256": "332027211c35242ed83e1eb70a5eab2420b26eb6d5aca4a82881aaa866f23f4f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/spin-bike/2026-12-24-redraw/4.webp",
+        "sha256": "cbc8a9de1596f40712074c903548d81bb9f735f193965e87cfb76d7472d69b58"
+      }
+    },
+    {
+      "path": "form-frames/spin-bike/6.webp",
+      "sha256": "79d5b926e80e00d4e8fbbb78cdc54b9836e8b55ff8b06a16d680da9a3ddf9b4a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/spin-bike/2026-12-24-redraw/1.webp",
+        "sha256": "710bcfaf5f6f385dbf497278454ee3df77792b9c60412988dab35d64ff329acf"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "Every position is seated, so the steps no longer describe a standing drive."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/spin-bike.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/spin-bike.json"
+  }
+}

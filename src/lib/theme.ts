@@ -40,6 +40,11 @@ export const THEME = {
   runningLight: "#E08A9B",
   lifting: "#7B72E9",
   liftingLight: "#9590E0",
+  /** The exercise drawings' two purples (`scripts/art/form-art-shade.py`
+   *  paints them): the muscles a lift is for, and the ones that help. For a
+   *  key beside a drawing, never for text or a control. */
+  drawingMain: "#5C48EB",
+  drawingHelping: "#BEB4FA",
   brand: "#7B72E9",
   brandLight: "#9590E0",
   /* Amber — the WARNING family (Run7 Q10; D19 made `warning` its alias

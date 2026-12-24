@@ -1,0 +1,146 @@
+{
+  "exerciseId": "superman-hold",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/superman-hold/1.webp",
+    "sha256": "283ca259a1d2f71701d7d88e196568ecb447e1051cc0b75be65332adae719aa9"
+  },
+  "cueSha256": "a20085385e64bbb9dd28c70243872db7f96834d8e5eabd2fdf86a528d6999fd4",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/superman-hold/1.webp",
+      "sha256": "283ca259a1d2f71701d7d88e196568ecb447e1051cc0b75be65332adae719aa9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/superman-hold/1.webp",
+        "sha256": "99565c667a11afdaf06170564f23d6f71f4be04bd05bbf5de3547f98fe3d7ca4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/superman-hold/2.webp",
+      "sha256": "b26d61a6ae3331261e68ead2b198a81de4e469bac760cec1394a49fa4397e462",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/superman-hold/2.webp",
+        "sha256": "beb95a6d5c204debde5dfd9ee6fdf6e5672d7c7a9e1d7fcf0f4c5f72776034ad",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/superman-hold/3.webp",
+      "sha256": "7f236160a89b5ac2c30ddc988ff974138324ac194cb3f4b3d31adf6d5531f9b0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/superman-hold/3.webp",
+        "sha256": "d2372dee3ea37ee331b6ea7710a6b7eab86fd0043174606ca1375b73b15a2de1",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/superman-hold/4.webp",
+      "sha256": "7f236160a89b5ac2c30ddc988ff974138324ac194cb3f4b3d31adf6d5531f9b0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/superman-hold/4.webp",
+        "sha256": "d2372dee3ea37ee331b6ea7710a6b7eab86fd0043174606ca1375b73b15a2de1",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/superman-hold/5.webp",
+      "sha256": "b26d61a6ae3331261e68ead2b198a81de4e469bac760cec1394a49fa4397e462",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/superman-hold/5.webp",
+        "sha256": "beb95a6d5c204debde5dfd9ee6fdf6e5672d7c7a9e1d7fcf0f4c5f72776034ad",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/superman-hold/6.webp",
+      "sha256": "283ca259a1d2f71701d7d88e196568ecb447e1051cc0b75be65332adae719aa9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/superman-hold/6.webp",
+        "sha256": "99565c667a11afdaf06170564f23d6f71f4be04bd05bbf5de3547f98fe3d7ca4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/superman-hold.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-24/superman-hold.json"
+  }
+}

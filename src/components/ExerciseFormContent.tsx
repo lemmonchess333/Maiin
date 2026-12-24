@@ -384,12 +384,13 @@ function ExerciseFormContent({
           categorisation. */}
       {(() => {
         const supplied = exerciseId ? getDemoMuscleKey(exerciseId) : null;
-        if (supplied) return <MuscleKey {...supplied} />;
+        if (supplied) return <MuscleKey {...supplied} drawing />;
         const primarySet = new Set(demo.primaryMuscles);
         return (
           <MuscleKey
             primary={demo.primaryMuscles}
             secondary={demo.secondaryMuscles.filter((m) => !primarySet.has(m))}
+            drawing={beats !== null}
           />
         );
       })()}

@@ -1,0 +1,8 @@
+{
+  "reviewStatus": "reviewed",
+  "image": "trap-bar-deadlift.png",
+  "imageSha256": "283e5c3b512a9c70cdf03b2d9a177ed2470604c9d505a8e299ae8480a2ba1416",
+  "reference": "form-frames/trap-bar-deadlift/1.webp",
+  "referenceSha256": "207c628d2e29d21a1423b3f1bfa2d2085c816005f84389c7c7a5cd10428478b2",
+  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too."
+}

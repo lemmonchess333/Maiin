@@ -1,0 +1,146 @@
+{
+  "exerciseId": "cuban-press",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 520,
+  "height": 1240,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/cuban-press/1.webp",
+    "sha256": "a4b52a51e5ea72729d5fd46abf1cbc5906dc5fe4a9519c534c7d6953fcfa39bf"
+  },
+  "cueSha256": "6ca1db7eef3212db3f1943abaf75a29ffaf0c0af36d058e758a54d17f3593999",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/cuban-press/1.webp",
+      "sha256": "a4b52a51e5ea72729d5fd46abf1cbc5906dc5fe4a9519c534c7d6953fcfa39bf",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cuban-press/1.webp",
+        "sha256": "8b18ad96b233bf2435842db651cc18761263c054416d50167917528eb40da8d5",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cuban-press/2.webp",
+      "sha256": "1fc03feae0f36d4cf806709cbc57b74153592316bb0837708a8fd16d05c15596",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cuban-press/2.webp",
+        "sha256": "31dc2e268ad5ffdfedc138456ad74789a7923b570cc3fe65e29b407ca7eb984f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cuban-press/3.webp",
+      "sha256": "2bd0f9a46a07d3b81f02a4dfa0964a4b5678d2e1270a61cc9e0d3cb21e9d0742",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cuban-press/3.webp",
+        "sha256": "9dd3b87dd6c2b0974d057d6dbfbcc749a890a86bf860682dfa29c266dad35337",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cuban-press/4.webp",
+      "sha256": "edf6a5db59d84225835519e13f8700c119e7e147e4cde1d99d58e2802d2e05b7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cuban-press/4.webp",
+        "sha256": "5cf00763ecdb37a151363442aca48cfcd1a1d02f8334f51877e299bbe11892a3",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cuban-press/5.webp",
+      "sha256": "2bd0f9a46a07d3b81f02a4dfa0964a4b5678d2e1270a61cc9e0d3cb21e9d0742",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cuban-press/5.webp",
+        "sha256": "9dd3b87dd6c2b0974d057d6dbfbcc749a890a86bf860682dfa29c266dad35337",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cuban-press/6.webp",
+      "sha256": "1fc03feae0f36d4cf806709cbc57b74153592316bb0837708a8fd16d05c15596",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cuban-press/6.webp",
+        "sha256": "31dc2e268ad5ffdfedc138456ad74789a7923b570cc3fe65e29b407ca7eb984f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/cuban-press.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/cuban-press.json"
+  }
+}

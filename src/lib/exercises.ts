@@ -535,7 +535,7 @@ export const EXERCISES: Exercise[] = [
     caloriesPerMinute: 6,
     instructions: [
       "Attach a single handle to a high pulley and sit or kneel facing it.",
-      "Grip the handle neutrally and lean slightly away for a deeper stretch.",
+      "Grip the handle palm forward and lean slightly away for a deeper stretch.",
       "Pull the handle down toward your side, elbow driving back behind your torso.",
       "Return slowly to a full overhead stretch and complete reps on one side.",
     ],

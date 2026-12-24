@@ -83,7 +83,8 @@ describe("form art cut-outs", () => {
 
   it("draws every exercise's muscles in the one purple", async () => {
     // The sets came in two, 30 degrees of hue apart, and a list changed
-    // colour row by row. `art:cutouts` puts them in the app's own.
+    // colour row by row. The released frames now share one
+    // (`form-art-shade.py`), and a cut-out keeps its frame's.
     const off: string[] = [];
     for (const id of released) {
       const { data } = await sharp(publicFile(FORM_ART_CUTOUTS[id].src))

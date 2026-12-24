@@ -12,6 +12,7 @@
 import backInk from "@/assets/muscles/back-ink.webp";
 import frontInk from "@/assets/muscles/front-ink.webp";
 import { ANATOMY_FIGURE_DATA } from "./anatomyFigure.data";
+import { THEME } from "./theme";
 
 /** How hard a muscle worked, lightest first: helping, main work, and more
  *  than its range (Progress alone). */
@@ -25,7 +26,7 @@ export const ANATOMY_BODY = "#F1F1F2";
  *  one for a muscle above its range. */
 export const ANATOMY_TIERS: Record<AnatomyTier, string> = {
   low: "#B7ABFA",
-  mid: "#5C48EB",
+  mid: THEME.drawingMain,
   high: "#32208F",
 };
 

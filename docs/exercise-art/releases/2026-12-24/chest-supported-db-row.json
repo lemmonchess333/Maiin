@@ -1,0 +1,146 @@
+{
+  "exerciseId": "chest-supported-db-row",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1100,
+  "height": 980,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/chest-supported-db-row/1.webp",
+    "sha256": "0da044c63cdcf0002f3f80985532c7bc5c0c39b1a5017789dde1d666f6857768"
+  },
+  "cueSha256": "54ca3735623b04b570d1498e173a0afb03c7e4ddc3d0aba98bcbc601eaa92985",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/chest-supported-db-row/1.webp",
+      "sha256": "0da044c63cdcf0002f3f80985532c7bc5c0c39b1a5017789dde1d666f6857768",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-supported-db-row/1.webp",
+        "sha256": "b39c06f92e5dbc0b27af65c66cf47b2e493ab46bd673066a8a26c7da75e5451e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-supported-db-row/2.webp",
+      "sha256": "8b36db969a74e60e4f2c4bbb817664dbb0514bd85a82ba061fa66da75fd0bae7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-supported-db-row/2.webp",
+        "sha256": "6bd9c7f0bc42e21667e9ffcae57e8abfd10d5c23474c6265d6f4e14473bac1aa",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-supported-db-row/3.webp",
+      "sha256": "53d4ea895f4d0dbe93c98c0264a11c5f17ecc1e4504f763dc54e19eb1e92c7ca",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-supported-db-row/3.webp",
+        "sha256": "09a746db296ae17c70e29d1b749c0882093bd02fbc03fa1c1fdc278c18711dc0",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-supported-db-row/4.webp",
+      "sha256": "53d4ea895f4d0dbe93c98c0264a11c5f17ecc1e4504f763dc54e19eb1e92c7ca",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-supported-db-row/4.webp",
+        "sha256": "09a746db296ae17c70e29d1b749c0882093bd02fbc03fa1c1fdc278c18711dc0",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-supported-db-row/5.webp",
+      "sha256": "8b36db969a74e60e4f2c4bbb817664dbb0514bd85a82ba061fa66da75fd0bae7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-supported-db-row/5.webp",
+        "sha256": "6bd9c7f0bc42e21667e9ffcae57e8abfd10d5c23474c6265d6f4e14473bac1aa",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-supported-db-row/6.webp",
+      "sha256": "0da044c63cdcf0002f3f80985532c7bc5c0c39b1a5017789dde1d666f6857768",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-supported-db-row/6.webp",
+        "sha256": "b39c06f92e5dbc0b27af65c66cf47b2e493ab46bd673066a8a26c7da75e5451e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/chest-supported-db-row.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/chest-supported-db-row.json"
+  }
+}

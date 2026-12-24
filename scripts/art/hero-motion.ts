@@ -44,7 +44,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
 import { LONG_SIDE, contentBox, cutOut } from "./keying";
-import { LIFTING_VIOLET, RUNNING_CORAL, recolourHighlight } from "./recolour";
+import { RUNNING_CORAL, recolourHighlight } from "./recolour";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const CARD = "#17171B";
@@ -148,12 +148,8 @@ try {
     const keyed = [];
     for (const file of loop) {
       const frame = await cutOut(file);
-      // The still's own colours, so the hero does not change purple when
-      // the flipbook takes over from it.
-      recolourHighlight(
-        frame.rgba,
-        values.highlight === "running" ? RUNNING_CORAL : LIFTING_VIOLET
-      );
+      if (values.highlight === "running")
+        recolourHighlight(frame.rgba, RUNNING_CORAL);
       keyed.push(frame);
     }
     const { width, height } = keyed[0];

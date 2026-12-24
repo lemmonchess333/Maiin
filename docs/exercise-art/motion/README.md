@@ -28,12 +28,19 @@ npx tsx scripts/art/form-motion.ts --review fit.png
 Look at the review picture before committing: each row is a lift's six
 drawings, the frame picked for each, and the two over each other. A
 flipbook that shows another angle or range than its drawings goes in
-`KEEPS_FRAMES` there, with the reason. The deadlift is the only one: its
-flipbook is from the front and its guide from behind.
+`KEEPS_FRAMES` there, with the reason. Two are there now: the deadlift, whose
+flipbook is from the front and its guide from behind, and the trap bar
+deadlift, whose bar was redrawn on 24 December 2026 after its flipbook was
+made.
 
 **When a set is redrawn, recoloured or put in another order,** its flipbook
 still shows the old drawing. Put the lift in `KEEPS_FRAMES`, run the script,
 and take it out again once its flipbook is made from the new drawings.
+
+On 24 December 2026 every drawing took the library's one look (see
+[the checkpoint](../README.md)), and the flipbooks were recoloured to match,
+frame by frame, rather than made again: same movement, same frames, new
+purples.
 
 ## Which lifts Home needs
 

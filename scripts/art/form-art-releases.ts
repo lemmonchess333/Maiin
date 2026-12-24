@@ -1,5 +1,5 @@
 /**
- * The approved artwork releases, read from their release records.
+ * The artwork releases in force, read from their release records.
  *
  * A release record, docs/exercise-art/releases/<folder>/<id>.json, is
  * where a set's release is reviewed and decided: its version, its canvas,
@@ -7,13 +7,13 @@
  * The registry used to copy those facts by hand, twelve lines per release
  * beside the record they had to agree with. `npm run art:releases` now
  * writes them to src/lib/formArtReleases.data.ts, formArtwork.ts builds
- * each approved set's entry from that file, and form-art-releases.test.ts
- * fails when the file is not what the records say.
+ * each set's entry from that file, and form-art-releases.test.ts fails
+ * when the file is not what the records say.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { formFramePaths } from "../../src/lib/formArtwork";
-import type { ApprovedFormArtRelease } from "../../src/lib/formArtReleases.data";
+import type { FormArtRelease } from "../../src/lib/formArtReleases.data";
 
 export const RELEASES_DIR = "docs/exercise-art/releases";
 export const RELEASES_MODULE = "src/lib/formArtReleases.data.ts";
@@ -58,6 +58,92 @@ export function readReleaseRecords(root: string): ReleaseRecordFile[] {
   return records;
 }
 
+/** A record's delivered facts, checked: its six ordered frames, its
+ *  reference among them, its version and its canvas. */
+function releaseRow(
+  { folder, name, record }: ReleaseRecordFile,
+  status: FormArtRelease["status"]
+): FormArtRelease {
+  const where = `${RELEASES_DIR}/${folder}/${name}.json`;
+  const defaultFrames = formFramePaths(name);
+  const recorded = Array.isArray(record.frames)
+    ? record.frames.map((frame) => (isObject(frame) ? frame.path : null))
+    : [];
+  if (
+    recorded.length !== defaultFrames.length ||
+    recorded.some(
+      (path, i) =>
+        typeof path !== "string" ||
+        !new RegExp(
+          `^form-frames/${name}/(?:[0-9]{4}-[0-9]{2}-[0-9]{2}/)?${i + 1}\\.webp$`
+        ).test(path)
+    )
+  )
+    throw new Error(
+      `${where}: the frames must be six ordered paths for ${name}`
+    );
+  const reference = isObject(record.reference)
+    ? recorded.indexOf(String(record.reference.path)) + 1
+    : 0;
+  if (reference === 0)
+    throw new Error(`${where}: the reference must be one of the six frames`);
+  const { version, width, height } = record;
+  if (
+    typeof version !== "string" ||
+    !version.trim() ||
+    typeof width !== "number" ||
+    typeof height !== "number" ||
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0
+  )
+    throw new Error(`${where}: the version, width and height are required`);
+  return {
+    status,
+    folder,
+    version,
+    width,
+    height,
+    reference,
+    ...(recorded.some((path, i) => path !== defaultFrames[i])
+      ? { frames: recorded as string[] }
+      : {}),
+  };
+}
+
+/**
+ * The release in force for each set, keyed and sorted by exercise ID: its
+ * newest strict approval, or the newest owner decision that supersedes that
+ * approval. Ordinary owner records, which name no approval, are history.
+ */
+export function releasesInForce(
+  records: readonly ReleaseRecordFile[]
+): Record<string, FormArtRelease> {
+  const approved = approvedReleases(records);
+  const owner = new Map<string, { at: number; release: FormArtRelease }>();
+  for (const file of records) {
+    if (!Object.hasOwn(file.record, "supersedesApprovedRelease")) continue;
+    if (Object.hasOwn(approved, file.name)) continue;
+    const at = Date.parse(String(file.record.reviewedAt));
+    const current = owner.get(file.name);
+    if (current && current.at >= at) continue;
+    owner.set(file.name, {
+      at,
+      release: releaseRow(file, "owner-released-with-findings"),
+    });
+  }
+  const rows = {
+    ...approved,
+    ...Object.fromEntries([...owner].map(([id, { release }]) => [id, release])),
+  };
+  return Object.fromEntries(
+    Object.keys(rows)
+      .sort()
+      .map((id) => [id, rows[id]])
+  );
+}
+
 /**
  * The strict release in force for each set, keyed and sorted by exercise ID.
  * An explicit owner decision can withdraw its latest prior approval; a later
@@ -66,11 +152,11 @@ export function readReleaseRecords(root: string): ReleaseRecordFile[] {
  */
 export function approvedReleases(
   records: readonly ReleaseRecordFile[]
-): Record<string, ApprovedFormArtRelease> {
+): Record<string, FormArtRelease> {
   type ApprovedDecision = {
     reviewedAt: number;
     where: string;
-    release: ApprovedFormArtRelease;
+    release: FormArtRelease;
   };
   const newest = new Map<string, ApprovedDecision>();
   const approvedByPath = new Map<string, { id: string; reviewedAt: number }>();
@@ -109,40 +195,7 @@ export function approvedReleases(
     const reviewedAt = Date.parse(String(record.reviewedAt));
     if (!Number.isFinite(reviewedAt))
       throw new Error(`${where}: an approved record needs its review date`);
-    const defaultFrames = formFramePaths(name);
-    const recorded = Array.isArray(record.frames)
-      ? record.frames.map((frame) => (isObject(frame) ? frame.path : null))
-      : [];
-    if (
-      recorded.length !== defaultFrames.length ||
-      recorded.some(
-        (path, i) =>
-          typeof path !== "string" ||
-          !new RegExp(
-            `^form-frames/${name}/(?:[0-9]{4}-[0-9]{2}-[0-9]{2}/)?${i + 1}\\.webp$`
-          ).test(path)
-      )
-    )
-      throw new Error(
-        `${where}: the frames must be six ordered paths for ${name}`
-      );
-    const reference = isObject(record.reference)
-      ? recorded.indexOf(String(record.reference.path)) + 1
-      : 0;
-    if (reference === 0)
-      throw new Error(`${where}: the reference must be one of the six frames`);
-    const { version, width, height } = record;
-    if (
-      typeof version !== "string" ||
-      !version.trim() ||
-      typeof width !== "number" ||
-      typeof height !== "number" ||
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width <= 0 ||
-      height <= 0
-    )
-      throw new Error(`${where}: the version, width and height are required`);
+    const release = releaseRow({ folder, name, record }, "approved");
     markDecision(name, reviewedAt, where);
     approvedByPath.set(where, { id: name, reviewedAt });
     const prior = approvedById.get(name) ?? [];
@@ -150,20 +203,7 @@ export function approvedReleases(
     approvedById.set(name, prior);
     const current = newest.get(name);
     if (!current || reviewedAt > current.reviewedAt)
-      newest.set(name, {
-        reviewedAt,
-        where,
-        release: {
-          folder,
-          version,
-          width,
-          height,
-          reference,
-          ...(recorded.some((path, i) => path !== defaultFrames[i])
-            ? { frames: recorded as string[] }
-            : {}),
-        },
-      });
+      newest.set(name, { reviewedAt, where, release });
   }
 
   // Plain owner records never withdraw strict approval. A newer explicit
@@ -216,20 +256,22 @@ export function approvedReleases(
 
 /** The data module's source, before formatting. */
 export function renderReleasesModule(
-  releases: Record<string, ApprovedFormArtRelease>
+  releases: Record<string, FormArtRelease>
 ): string {
   const rows = Object.entries(releases).map(
     ([id, release]) =>
-      `  ${JSON.stringify(id)}: { folder: ${JSON.stringify(release.folder)}, version: ${JSON.stringify(release.version)}, width: ${release.width}, height: ${release.height}, reference: ${release.reference}${release.frames ? `, frames: ${JSON.stringify(release.frames)}` : ""} },`
+      `  ${JSON.stringify(id)}: { status: ${JSON.stringify(release.status)}, folder: ${JSON.stringify(release.folder)}, version: ${JSON.stringify(release.version)}, width: ${release.width}, height: ${release.height}, reference: ${release.reference}${release.frames ? `, frames: ${JSON.stringify(release.frames)}` : ""} },`
   );
   return `/* GENERATED by \`npm run art:releases\` (scripts/art/gen-form-art-releases.ts)
-   from the approved release records in docs/exercise-art/releases. Do not
-   edit by hand: add or correct the record, then re-run the script.
+   from the release records in docs/exercise-art/releases. Do not edit by
+   hand: add or correct the record, then re-run the script.
    scripts/art/form-art-releases.test.ts fails when this file is not what
    the records say. */
 
-/** What an approved set's registry entry is built from. */
-export interface ApprovedFormArtRelease {
+/** What a released set's registry entry is built from. */
+export interface FormArtRelease {
+  /** A strict review, or the owner's decision with its findings kept. */
+  status: "approved" | "owner-released-with-findings";
   /** The release record's folder under docs/exercise-art/releases. */
   folder: string;
   version: string;
@@ -237,14 +279,11 @@ export interface ApprovedFormArtRelease {
   height: number;
   /** Which of the six frames is the reference, 1 to 6. */
   reference: number;
-  /** Exact delivered paths when a new release preserves older frame bytes. */
+  /** The delivered paths, when they are not form-frames/<id>/1 to 6. */
   frames?: readonly string[];
 }
 
-export const APPROVED_FORM_ART_RELEASES: Record<
-  string,
-  ApprovedFormArtRelease
-> = {
+export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
 ${rows.join("\n")}
 };
 `;

@@ -1,0 +1,146 @@
+{
+  "exerciseId": "landmine-squat",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/landmine-squat/1.webp",
+    "sha256": "bfe3a706f3e765ff7a017599b1d8708a441c1a30c11d1e16f595b83dcaf802bc"
+  },
+  "cueSha256": "bf4e01648a52fc44959711a183db098c26880105b17bced2b362d858d69d3dad",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/landmine-squat/1.webp",
+      "sha256": "bfe3a706f3e765ff7a017599b1d8708a441c1a30c11d1e16f595b83dcaf802bc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/landmine-squat/1.webp",
+        "sha256": "fd3b55039e292bbc6d8bf5baf436e56199c6a88962245f63271c782bf47b33da",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/landmine-squat/2.webp",
+      "sha256": "0ba1932ba6bbb1823e81a6a019c12b77f22877f24b9b2bfa02f9ad222db111f1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/landmine-squat/2.webp",
+        "sha256": "cbddc0ba8acdcb6d98ed0c812756d012eac9c9b94484a5c926dee1e15751233c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/landmine-squat/3.webp",
+      "sha256": "56df1ecbecae985497166d1fc2580e62339164244791aa70d6b17bcc664fe787",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/landmine-squat/3.webp",
+        "sha256": "fa0a64f97b386d103b6a359d843a0252c6c2b36288fa423f5bada1a2e0ca4cfe",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/landmine-squat/4.webp",
+      "sha256": "0ba1932ba6bbb1823e81a6a019c12b77f22877f24b9b2bfa02f9ad222db111f1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/landmine-squat/4.webp",
+        "sha256": "cbddc0ba8acdcb6d98ed0c812756d012eac9c9b94484a5c926dee1e15751233c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/landmine-squat/5.webp",
+      "sha256": "bfe3a706f3e765ff7a017599b1d8708a441c1a30c11d1e16f595b83dcaf802bc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/landmine-squat/5.webp",
+        "sha256": "fd3b55039e292bbc6d8bf5baf436e56199c6a88962245f63271c782bf47b33da",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/landmine-squat/6.webp",
+      "sha256": "bfe3a706f3e765ff7a017599b1d8708a441c1a30c11d1e16f595b83dcaf802bc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/landmine-squat/6.webp",
+        "sha256": "fd3b55039e292bbc6d8bf5baf436e56199c6a88962245f63271c782bf47b33da",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/landmine-squat.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/landmine-squat.json"
+  }
+}

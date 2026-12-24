@@ -1,0 +1,146 @@
+{
+  "exerciseId": "weighted-chest-dip",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/weighted-chest-dip/1.webp",
+    "sha256": "8cf13f8b5acd883aa7cf77ab5895db23afd9bc356032d78698051b6c6c5fb756"
+  },
+  "cueSha256": "586e25de1128d8f729b0782c7d2feeba4e00949715dacb1556d523c53a254009",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/weighted-chest-dip/1.webp",
+      "sha256": "8cf13f8b5acd883aa7cf77ab5895db23afd9bc356032d78698051b6c6c5fb756",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/weighted-chest-dip/1.webp",
+        "sha256": "36c7e31ed1727d6222035b72747299bf7c36ec84269ea57673384e24321167f8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/weighted-chest-dip/2.webp",
+      "sha256": "ca82d158a6d48998d5bd6606d4fc2fe1bb30c38cd86f7768efb30a8d75ba3323",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/weighted-chest-dip/2.webp",
+        "sha256": "5893c83b95dac334b2a6b8763176a47a3b9acb8ec7a275ac3820ae369819031f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/weighted-chest-dip/3.webp",
+      "sha256": "2372251a7370bd2f0d75100322c11200f757bab4f354a1ea8032a755e38465d8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/weighted-chest-dip/3.webp",
+        "sha256": "ccaa32e90551f1f43e7615ce0a049343e7ead61c9c8602c98045603e77087ce2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/weighted-chest-dip/4.webp",
+      "sha256": "2372251a7370bd2f0d75100322c11200f757bab4f354a1ea8032a755e38465d8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/weighted-chest-dip/4.webp",
+        "sha256": "ccaa32e90551f1f43e7615ce0a049343e7ead61c9c8602c98045603e77087ce2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/weighted-chest-dip/5.webp",
+      "sha256": "ca82d158a6d48998d5bd6606d4fc2fe1bb30c38cd86f7768efb30a8d75ba3323",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/weighted-chest-dip/5.webp",
+        "sha256": "5893c83b95dac334b2a6b8763176a47a3b9acb8ec7a275ac3820ae369819031f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/weighted-chest-dip/6.webp",
+      "sha256": "8cf13f8b5acd883aa7cf77ab5895db23afd9bc356032d78698051b6c6c5fb756",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/weighted-chest-dip/6.webp",
+        "sha256": "36c7e31ed1727d6222035b72747299bf7c36ec84269ea57673384e24321167f8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-22/weighted-chest-dip.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-22/weighted-chest-dip.json"
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "exerciseId": "leg-raise",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/leg-raise/3.webp",
+    "sha256": "f345a15f9fc909c9ed05d27389eef06bdea0dc8dd9f97c67fd87fc262132f2dc"
+  },
+  "cueSha256": "2478b18c1b62a4f3774a163d2320d4ccdd7c63cfb637a5013858b3aa7fe6442a",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/leg-raise/1.webp",
+      "sha256": "4844fdcf79e6e8b92f6e094739468300b2be4cb59442eabfef6de8714aab06e0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/leg-raise/1.webp",
+        "sha256": "9ce55626814c523cee72881391e8853b0ce71b9cf290828c166512f584526c27",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/leg-raise/2.webp",
+      "sha256": "5004a61ea600359880c7ff248275967e7dac3f969bf27bf0d1d43cc0f386fe81",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/leg-raise/2.webp",
+        "sha256": "0b8c930ec8495e7bf01d903be42654f710894a74ef18b7114256416b06a74f2d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/leg-raise/3.webp",
+      "sha256": "f345a15f9fc909c9ed05d27389eef06bdea0dc8dd9f97c67fd87fc262132f2dc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/leg-raise/3.webp",
+        "sha256": "954e7e5a0044dd972d7a69701b298838628740849e5b3bb8361f3a068f140507",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/leg-raise/4.webp",
+      "sha256": "f345a15f9fc909c9ed05d27389eef06bdea0dc8dd9f97c67fd87fc262132f2dc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/leg-raise/4.webp",
+        "sha256": "954e7e5a0044dd972d7a69701b298838628740849e5b3bb8361f3a068f140507",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/leg-raise/5.webp",
+      "sha256": "5004a61ea600359880c7ff248275967e7dac3f969bf27bf0d1d43cc0f386fe81",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/leg-raise/5.webp",
+        "sha256": "0b8c930ec8495e7bf01d903be42654f710894a74ef18b7114256416b06a74f2d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/leg-raise/6.webp",
+      "sha256": "4844fdcf79e6e8b92f6e094739468300b2be4cb59442eabfef6de8714aab06e0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/leg-raise/6.webp",
+        "sha256": "9ce55626814c523cee72881391e8853b0ce71b9cf290828c166512f584526c27",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-03/leg-raise.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-03/leg-raise.json"
+  }
+}
