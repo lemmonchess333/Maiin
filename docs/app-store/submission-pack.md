@@ -63,8 +63,7 @@ Up to 4,000 characters. The two links at the end are required for
 auto-renewable subscriptions (Guideline 3.1.2), and both must open
 without signing in. Guideline 2.3.2 asks it to say which features need a
 purchase: the Tropos Pro list is every gate on the paywall's own list
-(`src/components/paywall/proIncludesCopy.ts`) plus AI reading of typed
-meals, and the race plan in screenshot 6 is a half marathon, Pro after
+(`src/components/paywall/proIncludesCopy.ts`), and the race plan in screenshot 6 is a half marathon, Pro after
 its first week.
 
 <!-- field: description -->
@@ -112,16 +111,14 @@ With other people
 • Choose who sees each session, and report or block anyone.
 
 Tropos Pro
-• Log a meal from a photo, up to 15 a day. The food and its macros are filled in for you to check. Photos are analysed by Google and kept only on your phone.
-• Typed meals read by AI, which handles more than the built-in food list.
-• A calorie target that adapts to what you log, how your weight moves and, with Apple Health, your steps.
-• Protein, carbs and fat that shift with each day's training.
-• Running paces that move with your recent races and sessions.
-• Readiness from your sleep and heart rate in Apple Health.
-• Charts beyond 3 months, plus your score's 12-week trend and breakdown.
+• Meals read from a photo, a label or your own words, up to 15 a day. The food and its macros are filled in for you to check. Google does the reading, and photos are kept only on your phone.
+• A calorie target that adapts to what you log and how your weight moves.
 • Race plans for a half marathon or longer, after their first week.
+• Protein, carbs and fat that shift with each day's training.
+• Charts beyond 3 months, plus your score's 12-week trend and breakdown.
+• Readiness from your sleep and heart rate in Apple Health.
 
-Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
+Tropos has no adverts on any plan. Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
 
 Terms of Use: https://troposfit.com/terms
 Privacy Policy: https://troposfit.com/privacy
@@ -133,8 +130,8 @@ their rows are open), notifications for comments and follows on the iPhone
 (`docs/ios-push-notifications.md`), a heart-rate strap during a run, and
 recording with the screen locked (`docs/run-background-gps.md`). All of them
 are in the binary, so the review notes describe them. It also never says
-"unlimited": Pro allows 15 photo scans and 15 typed-meal reads a day
-(`DAILY_AI_LIMITS`, `src/lib/dailyAiLimits.ts`).
+"unlimited": Pro allows 15 AI reads a day, photos, labels and typed meals
+together (`DAILY_AI_LIMITS`, `src/lib/dailyAiLimits.ts`).
 
 ### Keywords
 
@@ -298,7 +295,7 @@ The demo account has finished setup, several weeks of logs and a verified email.
 Where to find things
 - Today's session: the card at the top of Home. Start opens the workout.
 - Food: the Food tab. Type a meal, scan a barcode, or use the camera to log a meal from a photo (Pro).
-- Pro: "Try Pro free" or "See Pro" under the Food composer, or Settings > Account > the plan card. Restore is on the Pro page.
+- Pro: "Try Pro free" or "See Pro" at the foot of the Food tab, under the day's meals, or Settings > Account > the plan card. Restore is on the Pro page.
 - Apple Health: Settings > Apple Health > Connect, on any account. With Pro, "Add sleep and heart from Apple Health" on Home.
 - Settings: the photo or initials at the top right of Home.
 - Account deletion: Settings > Account > Delete account. An Apple account confirms with Apple, and its Sign in with Apple token is revoked.
@@ -306,7 +303,7 @@ Where to find things
 - Privacy Policy, Terms and support: Settings > Support & legal.
 
 Pro and In-App Purchase
-Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, adaptive running paces, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free.
+Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free, and there are no adverts.
 
 AI food analysis
 A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. Results are checked before they are logged. Photos are kept on the phone for 90 days for the diary, never on our servers. It can be switched off in Settings > Social & privacy.
@@ -345,7 +342,7 @@ in App Store Connect. The iPhone paywall shows the App Store's own prices.
 | Reference name     | Tropos Pro Monthly                                                                                       | Tropos Pro Yearly             |
 | Product ID         | `com.tropos.app.pro.monthly`                                                                             | `com.tropos.app.pro.yearly`   |
 | Duration           | 1 month                                                                                                  | 1 year                        |
-| Price (UK)         | £6.99                                                                                                    | £39.99                        |
+| Price (UK)         | £8.99                                                                                                    | £39.99                        |
 | Storefronts        | Base storefront United Kingdom; every other storefront uses App Store Connect's comparable price from it | The same                      |
 | Introductory offer | Free, 1 week, new subscribers                                                                            | Free, 1 week, new subscribers |
 | Review screenshot  | The paywall's plan screen, from the iPhone build                                                         | The same                      |

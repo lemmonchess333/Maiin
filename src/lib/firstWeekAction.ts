@@ -86,7 +86,8 @@ export function firstWeekPriorityTask(
   const run = firstWeekAction("run", session).mode;
   if (workout === "resume") return "workout";
   if (run === "resume") return "run";
-  if (session.runFirst && run === "start") return "run";
+  // A run that waits on Pro starts a free run, which never leads a lift.
+  if (session.runFirst && !session.run?.locked && run === "start") return "run";
   if (workout === "start") return "workout";
   if (run === "start") return "run";
   return null;

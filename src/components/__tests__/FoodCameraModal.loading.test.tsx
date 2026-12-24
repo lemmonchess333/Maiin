@@ -27,6 +27,7 @@
  * FileReader — no camera needed.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { restoreRealTimers } from "@/test/fakeTimers";
 import {
   render,
@@ -440,6 +441,30 @@ describe("FoodCameraModal — the failure beat", () => {
       "Rate limit reached. Wait a few minutes before analysing more food."
     );
     expect(failureText).not.toContain("Might be the connection");
+  });
+
+  it("with the day's reads used, says so and offers typing first", async () => {
+    // Another photo cannot work until the reads come back, so Retake is
+    // not the button to lead with. Nothing here offers Pro: a Pro account
+    // is the only one that can run out.
+    render(
+      <FoodCameraModal
+        {...props}
+        loading={false}
+        failure="limit"
+        failureDetail={`You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at 01:00.`}
+        onRequestTypedInput={vi.fn()}
+      />
+    );
+    await armPhoto();
+    const beat = screen.getByTestId("scan-failure");
+    expect(beat).toHaveTextContent(
+      `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at 01:00. Typing it in still works.`
+    );
+    expect(beat).not.toHaveTextContent(/upgrade|pro\b/i);
+    expect(beat.querySelectorAll("button")[0]).toHaveTextContent(
+      "Type it instead"
+    );
   });
 
   it("falls back to the generic line when no reason came back", () => {

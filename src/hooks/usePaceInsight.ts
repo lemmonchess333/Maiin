@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { readString, scopedKey, writeString } from "@/lib/localStore";
 import { auth } from "@/lib/firebase";
-import { useSubscription } from "@/lib/subscription";
 import { useRunningStats } from "./useRunningStats";
 import { benchmarkEfforts, type EffortRun } from "@/lib/benchmarkEfforts";
 import {
@@ -10,25 +9,20 @@ import {
   resolvePaceInsight,
   type PaceInsight,
 } from "@/lib/runPaces";
-import { paceUpdateLocked } from "@/lib/paceUpdateAccess";
-import { appendProChange } from "@/lib/proReport";
 import { logger } from "@/lib/logger";
 
 /**
- * Adaptive Paces — Pace Insights (Phase 2, PRO). The adaptive recalibration
- * loop: when a Pro user's recent efforts imply a meaningfully different
+ * Adaptive Paces — Pace Insights (Phase 2). The adaptive recalibration
+ * loop: when a runner's recent efforts imply a meaningfully different
  * fitness than their stored benchmark, surface a suggestion they can accept
  * (recompute the benchmark) or dismiss. Mirrors the Adaptive TDEE
  * measure→suggest→approve pattern; we never silently change the benchmark.
  * Since Pgm8 R1 the efforts are a race, a time trial or a tempo's work, read
  * by `benchmarkEfforts` as for the benchmark the app derives.
  *
- * The run summary works it out for every account (Run24 (4), deep dive
- * D4). Slower paces are every account's to take; faster ones are Pro
- * (owner, 13 November 2026: `paceUpdateLocked`), so a free account sees a
- * faster offer as `locked` and cannot accept it. The continuous form,
- * `usePaceInsight` on Settings, stays Pro (§10), and there free users get
- * `insight: null`.
+ * Every account gets it, in every direction: a race time typed in Settings
+ * already set the same paces for nothing, and paces a runner cannot hold
+ * are a wrong plan rather than a feature.
  *
  * `usePaceInsightFromRuns` is the reusable controller — it consumes an
  * already-loaded run list so a caller (RunSummary) that already queried the
@@ -44,8 +38,6 @@ export interface PaceInsightRun extends EffortRun {
 
 export interface PaceInsightController {
   insight: PaceInsight | null;
-  /** The insight is faster paces on a free account: shown, Pro to take. */
-  locked: boolean;
   accept: () => Promise<PaceInsightAcceptResult>;
   dismiss: () => void;
 }
@@ -77,13 +69,14 @@ export function usePaceInsightFromRuns(
   opts: {
     enabled?: boolean;
     loading?: boolean;
-    /** Offer it whatever the plan (Run24 (4)): the run summary's one tap. */
-    everyAccount?: boolean;
+    /** Also offer a runner with no confirmed paces their first (Run24 (4)):
+     *  the run summary and the weekly review. Settings leaves it out, since
+     *  its card asks about an unconfirmed benchmark itself. */
+    firstPaces?: boolean;
   } = {}
 ): PaceInsightController {
-  const { enabled = true, loading = false, everyAccount = false } = opts;
+  const { enabled = true, loading = false, firstPaces = false } = opts;
   const { user, profile, updateProfile } = useAuth();
-  const { isPro } = useSubscription();
   const uid = user?.uid ?? null;
   // The signed-in account's stored dismissal, re-read when the account
   // changes — never another account's.
@@ -109,17 +102,15 @@ export function usePaceInsightFromRuns(
   const runFitness = profile?.runFitness ?? null;
 
   const insight = useMemo<PaceInsight | null>(() => {
-    // Run24 (4): the run summary offers a runner with no confirmed paces
-    // their first, after the plan's time trial or another effort; taking
-    // them is Pro's (`paceUpdateLocked`).
-    const firstPaces =
-      everyAccount && (!runFitness || runFitness.pendingConfirmation === true);
+    // Run24 (4): a runner with no confirmed paces is offered their first,
+    // after the plan's time trial or another effort.
+    const offerFirst =
+      firstPaces && (!runFitness || runFitness.pendingConfirmation === true);
     if (
       !enabled ||
-      !(isPro || everyAccount) ||
       loading ||
       !profileIsCurrent ||
-      (!runFitness && !firstPaces)
+      (!runFitness && !offerFirst)
     ) {
       return null;
     }
@@ -136,7 +127,7 @@ export function usePaceInsightFromRuns(
         effort.completedAt.getTime() >= cutoffMs
     );
 
-    const next = firstPaces
+    const next = offerFirst
       ? resolveFirstPaces(runFitness, efforts)
       : resolvePaceInsight(runFitness, efforts);
     if (!next) return null;
@@ -146,8 +137,7 @@ export function usePaceInsightFromRuns(
       : next;
   }, [
     enabled,
-    isPro,
-    everyAccount,
+    firstPaces,
     loading,
     profileIsCurrent,
     dismissedVdot,
@@ -156,11 +146,8 @@ export function usePaceInsightFromRuns(
     mountedAtMs,
   ]);
 
-  const locked = insight !== null && paceUpdateLocked(insight.direction, isPro);
-  const proChanges = profile?.proChanges;
-
   const accept = useCallback(async (): Promise<PaceInsightAcceptResult> => {
-    if (!insight || !user || locked) return "failure";
+    if (!insight || !user) return "failure";
     const writeUid = user.uid;
     const { benchmark, vdot, sourceRunId, sourceRunAt } = insight.suggested;
 
@@ -185,22 +172,6 @@ export function usePaceInsightFromRuns(
         },
         { throwOnError: true }
       );
-      // Faster paces and a runner's first are Pro's (`paceUpdateLocked`);
-      // kept for what Pro did (App1 Q56), in a write of their own so a
-      // record that fails to save never fails the paces.
-      if (insight.direction !== "slower" && isPro) {
-        void updateProfile({
-          proChanges: appendProChange(proChanges, {
-            kind: "paces",
-            at: new Date().toISOString(),
-            from:
-              insight.direction === "first" || !(insight.currentVdot > 0)
-                ? null
-                : insight.currentVdot,
-            to: vdot,
-          }),
-        }).catch(() => {});
-      }
       // If the account switched during the write, stay silent (no A feedback
       // under B) — the write itself still landed for A.
       return auth.currentUser?.uid === writeUid ? "success" : "stale";
@@ -209,7 +180,7 @@ export function usePaceInsightFromRuns(
       logger.error("[usePaceInsight] accept failed", error);
       return "failure";
     }
-  }, [insight, isPro, locked, proChanges, updateProfile, user]);
+  }, [insight, updateProfile, user]);
 
   const dismiss = useCallback(() => {
     if (!insight || !user) return;
@@ -218,7 +189,7 @@ export function usePaceInsightFromRuns(
     writeString(dismissKey(user.uid), String(insight.suggestedVdot));
   }, [insight, user]);
 
-  return { insight, locked, accept, dismiss };
+  return { insight, accept, dismiss };
 }
 
 export function usePaceInsight(): PaceInsightController {

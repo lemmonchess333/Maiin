@@ -395,7 +395,7 @@ export default function FoodHeroCard({
           wheel and the week. */}
       {/* Last week's steps against the activity level the target assumes
           (whole-app grill Q31): an offer of the level they fall in, beside
-          the target it changes. Phone and Pro only; never on the web. */}
+          the target it changes. Phone only; never on the web. */}
       {isToday && <StepActivityOffer targets={dailyTargets} />}
 
       {/* Only actionable setup guidance belongs here; the wheel and the

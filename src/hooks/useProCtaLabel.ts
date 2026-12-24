@@ -21,7 +21,7 @@ import { useStoreTrialEligibility } from "@/hooks/useStoreTrialEligibility";
  *    the paywall does (Guideline 3.1.2(a): no "free" over a charge).
  *
  * Shared by the Pro line under the Food composer, the scanner's photo
- * tabs, the pace card and the run plan's Pro line, so offers on one screen
+ * tabs and the run plan's Pro line, so offers on one screen
  * can never disagree about whether a trial is on the table.
  */
 export function useProCtaLabel(): "Try Pro free" | "See Pro" {

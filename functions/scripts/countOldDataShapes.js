@@ -131,6 +131,10 @@ const SHAPES = [
         "scanUsage.monthlyCounter",
         "the monthly scan counter before F1b's daily one",
       ],
+      [
+        "scanUsage.perKindCounters",
+        "a scan counter each for photos and typed meals, before the shared one",
+      ],
     ],
   ],
   [

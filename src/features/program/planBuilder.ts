@@ -5,6 +5,7 @@ import type { RunTimeLimits } from "./runTimeLimits";
 import {
   continuingRacePlan,
   continuedBlockWeeks,
+  racePlanStartedOn,
   raceWeekFromToday,
 } from "./racePlanContinuation";
 /**
@@ -1257,6 +1258,7 @@ function buildRunPlan(
         : undefined
     );
     const totalWeeks = continuedBlockWeeks(racePlan.totalWeeks, continued);
+    const startedOn = racePlanStartedOn(continued, input.currentDate);
     const {
       leadInWeek: _keptLeadIn,
       blockInputs: _keptInputs,
@@ -1290,6 +1292,7 @@ function buildRunPlan(
         // Run24 (2): the block's shorter base, as the generator kept or
         // decided it.
         ...(racePlan.shortBase ? { shortBase: true } : {}),
+        ...(startedOn ? { startedOn } : {}),
       },
     };
   }

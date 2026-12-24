@@ -18,6 +18,7 @@
  *   - inline checkout error is visible
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import {
   render,
@@ -124,11 +125,26 @@ vi.mock("@/hooks/useStoreTrialEligibility", async (importOriginal) => ({
   useStoreTrialEligibility: () => storeTrialMock(),
 }));
 
+// The person's own numbers, which the hook reads from Firestore
+// (`useProExamples.test.tsx`): none unless a test says so.
+const examplesMock = vi.fn<(active?: boolean) => ProExamples>();
+vi.mock("@/hooks/useProExamples", () => ({
+  useProExamples: (active?: boolean) => examplesMock(active),
+}));
+
+// The score's own card reads the weekly documents (`ScoreLead.test.tsx`).
+vi.mock("@/components/paywall/ScoreLead", () => ({
+  default: () => <div data-testid="score-lead" />,
+}));
+
 import Upgrade from "../Upgrade";
+import { NO_EXAMPLES, type ProExamples } from "@/lib/proExamples";
 import {
   noteTrialOfferWebCheckout,
   takeTrialOfferWebCheckout,
 } from "@/lib/trialOffer";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
+import { group } from "@/test/localeGrouping";
 import { PRO_PLANS, localizePlans, type ProPlan } from "@/lib/proPlans";
 
 function renderPage(entry = "/upgrade", state?: Record<string, unknown>) {
@@ -170,6 +186,8 @@ beforeEach(() => {
   pricesFailedMock.mockReturnValue(false);
   retryPricesMock.mockReset();
   storeTrialMock.mockReturnValue(null);
+  examplesMock.mockReset();
+  examplesMock.mockReturnValue(NO_EXAMPLES);
   // Baseline: free user on web with the post-trial flag set (so the
   // existing pricing-page tests rendering "Start Pro · £X" still pass).
   authProfileMock.mockReturnValue({ hasUsedTrial: true });
@@ -256,13 +274,13 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     expect(screen.getByText("Start Pro · £39.99/yr")).toBeTruthy();
   });
 
-  it("CTA flips to 'Start Pro · £6.99/mo' after selecting Monthly", () => {
+  it("CTA flips to 'Start Pro · £8.99/mo' after selecting Monthly", () => {
     renderPlans();
     const monthly = screen
       .getAllByRole("radio")
       .find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
   });
 
   it("disclosure flips between the yearly and monthly price with the selected plan", () => {
@@ -279,7 +297,7 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     fireEvent.click(monthly);
     expect(
       screen.getByText(
-        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
+        "£8.99 a month. Renews automatically until cancelled. Cancel any time."
       )
     ).toBeTruthy();
   });
@@ -355,13 +373,18 @@ describe("Upgrade — checkout uses selected plan (the original bug)", () => {
 });
 
 describe("Upgrade — the offer beat (what the page opens on)", () => {
-  it("leads with the product, not the price list", () => {
+  it("leads with what Pro does, not the price list", () => {
     renderPage();
     expect(
-      screen.getByRole("heading", { name: "Log a meal from a photo" })
+      screen.getByRole("heading", {
+        name: "Your calorie target, kept up to date",
+      })
     ).toBeInTheDocument();
+    // Nothing logged yet: the picture is an example and says so.
     expect(
-      screen.getByRole("group", { name: "What Pro looks like" })
+      within(
+        screen.getByRole("region", { name: /^Sample: A target that moved/ })
+      ).getByText("Example")
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(
@@ -369,44 +392,148 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what Pro includes and what Free keeps, before the Continue button", () => {
-    renderPage("/upgrade?from=onboarding");
-    const list = screen.getByRole("list", { name: "What Pro includes" });
+  it("draws the person's own target, and never calls it a sample", () => {
+    examplesMock.mockReturnValue({
+      ...NO_EXAMPLES,
+      target: { now: 2350, personal: 2180, weeks: [2200, 2180], gathered: 1 },
+    });
+    renderPage();
+    const lead = screen.getByRole("region", {
+      name: "Your target, week by week",
+    });
     expect(
-      within(list)
+      within(lead)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
     ).toEqual([
-      "AI photo food logging, up to 15 scans a day",
-      "A calorie target that adapts to you",
-      "Macros that shift with your training",
-      "Running paces that follow your fitness",
-      "Readiness from your sleep and heart rate in Apple Health",
-      // The owner, 18 November: the score's number is free; its 12-week
-      // chart, average and details are Pro. Q16 took the minutes-based
-      // training load chart out of them, so the line names what is there.
-      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
-      // Run27 (18): the ultras are Pro after week 1 too.
-      "Half marathon, marathon and ultra plans beyond week 1",
+      `${group(2350)}Now`,
+      `${group(2200)}Week 1`,
+      `${group(2180)}Week 2`,
     ]);
-    const freeKeeps = screen.getByText(
-      "Free keeps your training plan, 5K and 10K race plans, run tracking, food search, and barcode scanning."
+    expect(screen.queryByText("Example")).toBeNull();
+  });
+
+  it("holds the card's place while their numbers are read, with no sample and no figure", () => {
+    examplesMock.mockReturnValue({
+      ...NO_EXAMPLES,
+      reading: new Set(["adaptive_target", "long_charts"] as const),
+    });
+    renderPage();
+    const lead = document.querySelector('[data-pro-lead="adaptive_target"]')!;
+    expect(lead).toHaveAttribute("aria-busy", "true");
+    expect(lead).not.toHaveAttribute("data-sample");
+    expect(screen.queryByText("Example")).not.toBeInTheDocument();
+    // Its content stands there for the height alone.
+    expect(lead.firstElementChild).toHaveClass("invisible");
+    expect(
+      document.querySelector('[data-pro-picture="long_charts"]')
+    ).toBeEmptyDOMElement();
+  });
+
+  it("says how to pay nothing in the App Store's own terms", () => {
+    authProfileMock.mockReturnValue({ hasUsedTrial: false });
+    renderPage();
+    // Apple renews in the 24 hours before a trial ends.
+    expect(document.body).toHaveTextContent(
+      "Cancel at least 24 hours before it ends and you pay nothing."
     );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(document.body).toHaveTextContent(
+      "Cancel at least 24 hours before the trial ends and you pay nothing."
+    );
+  });
+
+  it("names every job once: the lead, then a picture and a line for each of the rest", () => {
+    renderPage();
+    const rows = within(
+      screen.getByRole("list", { name: "Also in Pro" })
+    ).getAllByRole("listitem");
+    // The macros are left out for a profile they would not move.
+    expect(
+      rows.map(
+        (row) =>
+          row
+            .querySelector("[data-pro-picture]")
+            ?.getAttribute("data-pro-picture") ?? null
+      )
+    ).toEqual(["ai_meals", "long_charts", "readiness", "race_plan"]);
+    expect(rows[0].textContent).toContain(
+      `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
+    );
+  });
+
+  it("someone who has let AI read their meals opens on the meal photo", () => {
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      aiAnalysisEnabled: true,
+    });
+    renderPage();
+    expect(
+      screen.getByRole("heading", { name: "Log a meal from a photo" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
+      /^Sample: a meal photo/
+    );
+  });
+
+  it("a runner on a half marathon plan opens on the plan, at their own week", () => {
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      raceGoal: { distance: "half", targetDate: "2027-03-14" },
+    });
+    examplesMock.mockReturnValue({
+      ...NO_EXAMPLES,
+      race: {
+        race: "half marathon",
+        eventName: "Bath Half",
+        targetDate: "2027-03-14",
+        week: 3,
+        totalWeeks: 14,
+      },
+    });
+    renderPage();
+    expect(
+      screen.getByRole("heading", { name: "Every week of your race plan" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Bath Half, 14 Mar 2027" }).textContent
+    ).toContain("Week 3 of 14");
+  });
+
+  it("says what else Pro does and what Free keeps, before the Continue button", () => {
+    renderPage("/upgrade?from=onboarding");
+    const list = screen.getByRole("list", { name: "Also in Pro" });
     const cta = screen.getByRole("button", { name: "Continue" });
-    for (const el of [list, freeKeeps]) {
+    for (const el of [list, screen.getByText(FREE_KEEPS)]) {
       expect(
         el.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
     }
-    // The product still leads: the demo comes before the list.
+  });
+
+  it("says what Free keeps under the plans too", () => {
+    renderPlans();
     expect(
       screen
-        .getByRole("group", { name: "What Pro looks like" })
-        .compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+        .getByRole("radiogroup")
+        .compareDocumentPosition(screen.getByText(FREE_KEEPS)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
-  it("a Pro member sees the same list, and no Free line", () => {
+  it("puts the year's monthly figure and saving under the price it bills", () => {
+    renderPage();
+    const price = screen.getByText("£8.99 a month or £39.99 a year");
+    const year = screen.getByText("The year is £3.33 a month. Save 63%");
+    expect(
+      price.compareDocumentPosition(year) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // The billed price is the bigger of the two (Guideline 3.1.2).
+    expect(price.className).toContain("font-bold");
+    expect(year.className).toContain("text-sm");
+  });
+
+  it("a Pro member sees what Pro includes, and no Free line", () => {
     authProfileMock.mockReturnValue({
       hasUsedTrial: true,
       subscriptionSource: "stripe",
@@ -422,8 +549,21 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       within(screen.getByRole("list", { name: "What Pro includes" }))
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toHaveLength(7);
+    ).toEqual([
+      `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day`,
+      "A calorie target that adapts to you",
+      // Run27 (18): the ultras are Pro after week 1 too.
+      "Half marathon, marathon and ultra plans beyond week 1",
+      "Macros that shift with your training",
+      // The owner, 18 November: the score's number is free; its 12-week
+      // chart, average and details are Pro. Q16 took the minutes-based
+      // training load chart out of them, so the line names what is there.
+      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
+      "Readiness from your sleep and heart rate in Apple Health",
+    ]);
     expect(screen.queryByText(/^Free keeps/)).toBeNull();
+    // With nothing to sell, none of their data is read for an example.
+    expect(examplesMock).toHaveBeenCalledWith(false);
   });
 
   it("tells a trial-eligible user nothing is due today, and when billing starts", () => {
@@ -471,7 +611,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       screen.getByRole("button", { name: "Back to the Pro overview" })
     );
     expect(
-      screen.getByText("7 days free, then £6.99 a month")
+      screen.getByText("7 days free, then £8.99 a month")
     ).toBeInTheDocument();
   });
 
@@ -480,7 +620,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const cta = screen.getByRole("button", {
-      name: "Start your 7-day free trial",
+      name: "Start free trial",
     });
     const beneath = cta.nextElementSibling as HTMLElement;
     expect(beneath.textContent).toBe(
@@ -524,7 +664,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
-      screen.getByRole("button", { name: "Start your 7-day free trial" })
+      screen.getByRole("button", { name: "Start free trial" })
     ).toBeInTheDocument();
   });
 
@@ -565,14 +705,14 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(screen.getByText("No payment due today")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
+      screen.getByRole("button", { name: /Start free trial/ })
     ).toBeInTheDocument();
   });
 
   it("shows a post-trial user the prices instead of a trial promise", () => {
     renderPage();
     expect(
-      screen.getByText("£6.99 a month or £39.99 a year")
+      screen.getByText("£8.99 a month or £39.99 a year")
     ).toBeInTheDocument();
     expect(screen.queryByText("No payment due today")).toBeNull();
   });
@@ -598,23 +738,20 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(
       screen.getByRole("heading", { name: "Your plan is ready" })
     ).toBeInTheDocument();
+    // The sentence under it is the leading job's.
     expect(
-      screen.getByText(/^Pro logs meals from a photo/)
+      screen.getByText(/^Pro works out what you burn/)
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Log a meal from a photo" })
-    ).toBeNull();
-    expect(screen.queryByText(/^Pro reads the plate/)).toBeNull();
   });
 
-  it("the rail leads with the scan from Food and from the plain entry alike", () => {
+  it("from Food's photo line, the meal photo leads whoever they are", () => {
     renderPage("/upgrade?from=food");
-    let frames = screen.getAllByRole("img");
-    expect(frames[0].getAttribute("aria-label")).toMatch(/meal photo/);
-    cleanup();
-    renderPage();
-    frames = screen.getAllByRole("img");
-    expect(frames[0].getAttribute("aria-label")).toMatch(/meal photo/);
+    expect(
+      screen.getByRole("heading", { name: "Log a meal from a photo" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
+      /^Sample: a meal photo/
+    );
   });
 
   it("carries the legal links on the offer beat too (Guideline 3.1.2)", () => {
@@ -704,12 +841,12 @@ describe("Upgrade — a storefront that does not charge in pounds", () => {
     ).toContain("$39.99 a year");
     const cards = screen.getAllByRole("radio");
     expect(cards.map((c) => c.textContent)).toEqual([
-      expect.stringContaining("$4.99/month"),
       expect.stringContaining("$39.99/year"),
+      expect.stringContaining("$4.99/month"),
     ]);
-    // The per-week anchors and the saving are this storefront's own.
-    for (const card of cards) expect(card.textContent).toMatch(/\/wk/);
-    expect(cards[1].textContent).toContain("Save 33%");
+    // The year's monthly figure and the saving are this storefront's own.
+    expect(cards[0].textContent).toMatch(/3[.,]33.*a month/);
+    expect(cards[0].textContent).toContain("Save 33%");
     expect(container.textContent).not.toContain("£");
   });
 
@@ -882,22 +1019,30 @@ describe("Upgrade — where 'not now' goes", () => {
     renderPage("/upgrade?from=history");
     expect(
       screen.getByRole("heading", {
-        name: "See your full training history",
+        name: "See your charts past 3 months",
       })
     ).toBeInTheDocument();
+    cleanup();
+    // The score's lock opens on the score, not on a lift's chart.
+    renderPage("/upgrade?from=score");
+    expect(
+      screen.getByRole("heading", { name: "Your score, week by week" })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("score-lead")).toBeInTheDocument();
+    expect(document.querySelector('[data-pro-lead="long_charts"]')).toBeNull();
     cleanup();
     renderPage("/upgrade?from=race_plan");
     expect(
       screen.getByRole("heading", {
-        name: "Unlock your full race plan",
+        name: "Every week of your race plan",
       })
     ).toBeInTheDocument();
-    cleanup();
-    renderPage("/upgrade?from=paces");
+    // It names what Pro opens and what is free without it, and none of the
+    // food or pace changes that are not this plan's.
     expect(
-      screen.getByRole("heading", {
-        name: "Running paces that follow your fitness",
-      })
+      screen.getByText(
+        "Pro continues your half marathon, marathon or ultra plan past week 1. Race day and recovery are free."
+      )
     ).toBeInTheDocument();
     cleanup();
     renderPage("/upgrade?from=trial_end");
@@ -1052,7 +1197,7 @@ describe("Upgrade — Sub1 P2 cross-platform Pro guard", () => {
     // No checkout CTA visible (no double-charging path).
     expect(screen.queryByRole("button", { name: /Start Pro/ })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: /Start your 7-day free trial/ })
+      screen.queryByRole("button", { name: /Start free trial/ })
     ).toBeNull();
   });
 

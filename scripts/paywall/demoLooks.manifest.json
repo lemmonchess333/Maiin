@@ -3,7 +3,7 @@
   "screens": {
     "src/pages/Food.tsx": {
       "draws": "the Food page: its order, wheel to food log",
-      "look": "3056754eab959ec4"
+      "look": "9801eb4859e15380"
     },
     "src/components/food/FoodDateBar.tsx": {
       "draws": "the Food page's header row",
@@ -11,7 +11,7 @@
     },
     "src/components/food/FoodComposerCard.tsx": {
       "draws": "the field: pencil and camera",
-      "look": "65c680c7759edf92"
+      "look": "2f4bcf927f176354"
     },
     "src/components/food/FoodRow.tsx": {
       "draws": "a meal's row in the food log",
@@ -27,11 +27,11 @@
     },
     "src/components/FoodCameraModal.tsx": {
       "draws": "the camera and its reading",
-      "look": "fb1d385adcaecda4"
+      "look": "893c3c39a77a9293"
     },
     "src/components/FoodAnalyzer.tsx": {
       "draws": "the result sheet",
-      "look": "bd358956d7196135"
+      "look": "5ee4e6f0178955d0"
     },
     "src/components/BottomNavigation.tsx": {
       "draws": "the web's tab bar",

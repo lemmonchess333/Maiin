@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { toast as appToast } from "@/lib/toast";
@@ -84,10 +85,10 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
 }));
 vi.mock("@/hooks/useScanUsage", () => ({
   useScanUsage: () => ({
-    remaining: 10,
-    isUnlimited: true,
+    remaining: DAILY_AI_LIMITS.pro,
+    isPro: true,
     loading: false,
-    limit: 10,
+    limit: DAILY_AI_LIMITS.pro,
   }),
 }));
 vi.mock("@/lib/foodPhotoStore", () => ({ sweepFoodPhotosOnce: vi.fn() }));
@@ -679,6 +680,83 @@ describe("a typed meal, kept and recovered", () => {
     } finally {
       warning.mockRestore();
     }
+  });
+});
+
+describe("a typed meal once the day's AI reads are used", () => {
+  const WHY = "You’ve used today’s AI reads, so this was read on your phone.";
+  const LIMIT = {
+    status: 429,
+    body: {
+      reason: "ai-daily-limit",
+      remaining: 0,
+      limit: DAILY_AI_LIMITS.pro,
+    },
+  };
+  const typeWith = (
+    refusal: { status: number; body: unknown },
+    text = "2 eggs"
+  ) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("analyzeFoodText")
+          ? {
+              ok: false,
+              status: refusal.status,
+              json: async () => refusal.body,
+            }
+          : { ok: true, json: async () => ({ products: [] }) }
+      )
+    );
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText("What did you eat"), {
+      target: { value: text },
+    });
+    fireEvent.click(screen.getByLabelText("Log meal"));
+  };
+
+  /* In the toast that answers the meal, never one of its own: the first
+     build raised a second toast, and the log's own covered it at once. */
+  it("is read on the phone and logged, and the log's toast says why", async () => {
+    const info = vi.spyOn(toast, "info");
+    typeWith(LIMIT);
+    await waitFor(() =>
+      expect(api.notifyMealsLogged).toHaveBeenCalledWith(
+        "u1",
+        ["m1"],
+        "1 item logged",
+        { path: "nl" },
+        WHY
+      )
+    );
+    expect(api.createMealEntry).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ confidence: "nl-parse" })
+    );
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it("says why when the phone could not read it either", async () => {
+    const warning = vi.spyOn(toast, "warning");
+    typeWith(LIMIT, "zzqx");
+    await waitFor(() =>
+      expect(warning).toHaveBeenCalledWith(
+        expect.stringContaining("Nothing logged"),
+        expect.objectContaining({ description: WHY })
+      )
+    );
+    expect(api.createMealEntry).not.toHaveBeenCalled();
+  });
+
+  it("does not blame the limit for another failure", async () => {
+    typeWith({ status: 429, body: { error: "Rate limit reached." } });
+    await waitFor(() => expect(api.notifyMealsLogged).toHaveBeenCalledOnce());
+    expect(api.notifyMealsLogged.mock.calls[0][4]).toBeUndefined();
   });
 });
 

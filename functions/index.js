@@ -1702,40 +1702,20 @@ exports.analyzeFood = functions
           return;
         }
 
-        // F1b — daily AI scan quota with per-action counters.
-        // Image-AI is Pro-only (free=0/day, pro=100/day).
-        // Fail-closed via `error: "quota-check-failed"`; the client
-        // retries on transient errors rather than treating them as a
-        // hard limit.
+        // The day's AI reads: one allowance for photos and typed meals,
+        // DAILY_LIMITS in lib/aiScanQuota.js (free 0). Fails closed, with
+        // an answer that says to try again rather than that the reads are
+        // used up.
         const quota = await aiScanQuota.checkDailyAiQuota(admin.firestore(), {
           uid: authUser.uid,
-          action: aiScanQuota.ACTION_IMAGE_AI,
         });
         if (!quota.allowed) {
-          if (quota.error === "quota-check-failed") {
-            res.status(503).json({
-              error: "Couldn't verify your scan quota. Try again in a moment.",
-              transient: true,
-            });
-            return;
-          }
-          // Free user hitting image_ai (limit=0) — same 429 surface
-          // as the daily cap exhaustion path. Client message stays
-          // tier-neutral; the Settings usage pill is the dedicated
-          // upsell surface (lock pin #6).
-          res.status(429).json({
-            error: "Daily image-AI limit reached. Upgrade to Pro for more.",
-            remaining: 0,
-            limit: quota.limit,
-          });
+          const refused = aiScanQuota.refusedQuotaResponse(quota);
+          res.status(refused.status).json(refused.body);
           return;
         }
 
-        charge = {
-          uid: authUser.uid,
-          action: aiScanQuota.ACTION_IMAGE_AI,
-          dayKey: quota.dayKey,
-        };
+        charge = { uid: authUser.uid, dayKey: quota.dayKey };
 
         const projectId = process.env.GCLOUD_PROJECT;
         const accessToken = await admin.credential
@@ -1971,34 +1951,18 @@ exports.analyzeFoodText = functions
           return;
         }
 
-        // F1b — daily text-AI scan quota. Independent of image_ai
-        // (lock pin #7). Free=0 (no AI on the free plan),
-        // Pro=100/day server-side cap.
+        // The day's AI reads, the same count a photo uses; see
+        // analyzeFood.
         const quota = await aiScanQuota.checkDailyAiQuota(admin.firestore(), {
           uid: authUser.uid,
-          action: aiScanQuota.ACTION_TEXT_AI,
         });
         if (!quota.allowed) {
-          if (quota.error === "quota-check-failed") {
-            res.status(503).json({
-              error: "Couldn't verify your scan quota. Try again in a moment.",
-              transient: true,
-            });
-            return;
-          }
-          res.status(429).json({
-            error: "Daily text-AI limit reached. Upgrade to Pro for more.",
-            remaining: 0,
-            limit: quota.limit,
-          });
+          const refused = aiScanQuota.refusedQuotaResponse(quota);
+          res.status(refused.status).json(refused.body);
           return;
         }
 
-        charge = {
-          uid: authUser.uid,
-          action: aiScanQuota.ACTION_TEXT_AI,
-          dayKey: quota.dayKey,
-        };
+        charge = { uid: authUser.uid, dayKey: quota.dayKey };
 
         const projectId = process.env.GCLOUD_PROJECT;
         const accessToken = await admin.credential

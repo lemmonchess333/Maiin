@@ -653,7 +653,7 @@
       "lockNeeded": "system-writer",
       "hasNestedSubcollections": false,
       "docIdPattern": "bare uid (verified in functions/index.js:166)",
-      "reason": "Monthly AI food-scan quota counter. Server-only writes. Doc ID is bare uid. Uid is PII per piiCategory:uid even though no other fields are personal.",
+      "reason": "Daily AI food-read quota counter. Server-only writes. Doc ID is bare uid. Uid is PII per piiCategory:uid even though no other fields are personal.",
       "testCoverageKey": "smoke::topLevelOwn::scanUsage",
       "testCoverageStatus": "planned"
     },

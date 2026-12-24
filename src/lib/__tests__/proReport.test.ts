@@ -102,21 +102,11 @@ describe("proReportLines — only what the app kept", () => {
     ]);
   });
 
-  it("reads the paces from the first change's start to the last one's end", () => {
-    const changes: ProChange[] = [
-      { kind: "paces", at: at("2026-10-03"), from: 41.2, to: 42.5 },
-      { kind: "paces", at: at("2026-10-24"), from: 42.5, to: 43.1 },
-    ];
-    expect(proReportLines({ ...OCTOBER, ...none, changes })).toEqual([
-      { kind: "paces", from: 41.2, to: 43.1 },
-    ]);
-  });
-
   it("skips a stored change it cannot read", () => {
     const changes = [
       { kind: "calories", at: "not a date", from: 1, to: 2 },
       { kind: "weight", at: at("2026-10-03"), from: 1, to: 2 },
-      { kind: "paces", at: at("2026-10-03"), from: null, to: Number.NaN },
+      { kind: "calories", at: at("2026-10-03"), from: 1, to: Number.NaN },
       null,
     ];
     expect(proReportLines({ ...OCTOBER, ...none, changes })).toEqual([]);
@@ -150,19 +140,12 @@ describe("proLineWords", () => {
     ).toMatch(/^change to your calorie target/);
   });
 
-  it("says the scans, the paces and the plan", () => {
+  it("says the scans and the plan", () => {
     expect(proLineWords({ kind: "photo_scans", count: 1 }).caption).toBe(
       "meal scanned from a photo"
     );
     expect(proLineWords({ kind: "typed_scans", count: 4 }).caption).toBe(
       "typed meals read for you"
-    );
-    expect(proLineWords({ kind: "paces", from: 42, to: 44 })).toEqual({
-      value: "44",
-      caption: "VDOT for your training paces, up from 42",
-    });
-    expect(proLineWords({ kind: "paces", from: null, to: 44 }).caption).toBe(
-      "VDOT your training paces were set from"
     );
     expect(
       proLineWords({

@@ -86,8 +86,6 @@ import { THEME } from "../lib/theme";
 import { calculatePaceTrend, type PaceTrendResult } from "../lib/paceTrends";
 import { readRunHistory, type SavedRun } from "../lib/savedRuns";
 import PaceInsightCard from "../components/run/PaceInsightCard";
-import { PACE_UPDATE_UPGRADE_PATH } from "@/lib/paceUpdateAccess";
-import { track as trackPaywall } from "@/lib/paywallAnalytics";
 import {
   usePaceInsightFromRuns,
   type PaceInsightRun,
@@ -749,7 +747,7 @@ export default function RunSummary() {
   >(null);
 
   // Fetch past runs ONCE per account — feeds both the pace-trend badge and
-  // the Pro pace-insight card, one query for two consumers. Hardened with a
+  // the pace-insight card, one query for two consumers. Hardened with a
   // cancelled flag + try/catch so an unmount mid-flight or a failed read
   // can't setState on a dead component or leave the insight loading
   // forever. The run on this screen is handed to both separately (and
@@ -943,7 +941,7 @@ export default function RunSummary() {
   );
   const nextId = useId();
 
-  // Pace insight (Pro) — reuse the already-fetched history. The just-saved run
+  // Pace insight — reuse the already-fetched history. The just-saved run
   // is the candidate that can cross the threshold; dedupe it out of the
   // historical copy by document id. These hooks run BEFORE the `if (!state)`
   // early return to keep hook order stable.
@@ -1000,10 +998,9 @@ export default function RunSummary() {
       currentPaceCandidate !== null &&
       isPaceEligible(currentPaceCandidate),
     loading: paceHistoryLoading,
-    // Run24 (4): worked out for every account. Slower paces are one tap
-    // for anyone; faster ones are Pro (owner, 13 November 2026), so a free
-    // account sees them `locked` with the Pro page one tap away.
-    everyAccount: true,
+    // Run24 (4): a runner's first paces are offered on the run that earns
+    // them.
+    firstPaces: true,
   });
 
   const bestEfforts = useMemo(
@@ -2788,18 +2785,12 @@ export default function RunSummary() {
 
             {/* Pace insight — surfaced at the post-run decision moment,
                 before navigation. Only in this valid-run post-save stack;
-                explicit approve/dismiss, never a silent benchmark change.
-                Faster paces on a free account offer Pro instead. */}
+                explicit approve/dismiss, never a silent benchmark change. */}
             {saved && paceInsight.insight && (
               <PaceInsightCard
                 insight={paceInsight.insight}
                 onAccept={paceInsight.accept}
                 onDismiss={paceInsight.dismiss}
-                locked={paceInsight.locked}
-                onUpgrade={() => {
-                  trackPaywall("paywall_cta_clicked", { source: "paces" });
-                  navigate(PACE_UPDATE_UPGRADE_PATH);
-                }}
               />
             )}
 

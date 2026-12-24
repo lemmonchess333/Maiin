@@ -19,7 +19,8 @@
  * page's Pro line ("Photo logging is part of Pro", deliberately not the
  * same words, so a selector for one never finds the other). It was
  * "Unlock …", which the house voice rules out.
- * `tagline` is the supporting copy under the title.
+ * The sentence under it is the job's own (`proJobWords.ts`), the one the
+ * offer page says.
  * `sourceLabel` is the analytics dimension — emitted with the
  * paywall_viewed event so we can see which gates drive interest.
  *
@@ -60,10 +61,8 @@ export interface ProFeatureConfig {
   key: ProFeatureKey;
   /** Short noun for inline use ("Performance Engine"). */
   label: string;
-  /** Modal hero heading ("Adaptive TDEE is part of Pro"). */
+  /** Modal hero heading ("AI food logging is part of Pro"). */
   title: string;
-  /** Supporting copy in the modal hero. */
-  tagline: string;
   /** Stable analytics dimension. */
   sourceLabel: string;
 }
@@ -73,22 +72,18 @@ export const PRO_FEATURES: Record<ProFeatureKey, ProFeatureConfig> = {
     key: "ai_food_logging",
     label: "AI food photo logging",
     title: "AI food logging is part of Pro",
-    tagline: "Log meals from a photo. No manual searching.",
     sourceLabel: "ai_food_logging",
   },
   adaptive_tdee: {
     key: "adaptive_tdee",
-    label: "Adaptive TDEE",
-    title: "Adaptive TDEE is part of Pro",
-    tagline: "Adjust calorie targets using your real weight and intake trends.",
+    label: "Adaptive calorie target",
+    title: "A calorie target that adapts is part of Pro",
     sourceLabel: "adaptive_tdee",
   },
   adaptive_macros: {
     key: "adaptive_macros",
     label: "Training-aware macros",
-    title: "Training-aware macros are part of Pro",
-    tagline:
-      "Shift carbs and fat around your training while keeping calories steady.",
+    title: "Macros that shift with your training are part of Pro",
     sourceLabel: "adaptive_macros",
   },
 };

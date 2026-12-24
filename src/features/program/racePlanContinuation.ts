@@ -50,6 +50,15 @@ export function continuingRacePlan(
   return Math.round(movedDays) <= RACE_MOVE_MAX_DAYS ? existing : undefined;
 }
 
+/** The day a rebuilt race plan was made (`RunPlan.startedOn`): the stored
+ *  race plan's own, or today where there was none to rebuild. */
+export function racePlanStartedOn(
+  plan: RunPlan | null | undefined,
+  today: string
+): string | undefined {
+  return plan?.mode === "race_prep" ? plan.startedOn : today;
+}
+
 export function continuedBlockWeeks(
   remainingWeeks: number,
   plan: RunPlan | undefined

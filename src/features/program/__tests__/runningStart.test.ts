@@ -312,6 +312,7 @@ describe("a plan made partway through a week starts with a lead-in (D)", () => {
         leadInWeek: plan.leadInWeek,
         blockInputs: plan.blockInputs,
         shortBase: plan.shortBase,
+        startedOn: plan.startedOn,
       },
       prior: { runDays: made.programState.runDays ?? [] },
     });
