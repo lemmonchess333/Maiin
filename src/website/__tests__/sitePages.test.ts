@@ -22,7 +22,10 @@ import {
 import { raceSpaceDefs } from "@/features/spaces/spaceDefs";
 import { footColumns } from "@/website/chrome/footPages";
 import { HEADER_PAGES } from "@/website/headerPages";
-import { RACE_COUNT } from "@/website/siteFigures";
+import { PLAN_FACTS } from "@/website/data/planFacts";
+import { RACES } from "@/website/data/races";
+import type { PlanKey } from "@/website/data/types";
+import { PLAN_WEEKS, RACE_COUNT } from "@/website/siteFigures";
 
 const root = process.cwd();
 
@@ -124,6 +127,32 @@ describe("the page table", () => {
 
   it("counts the races there are", () => {
     expect(RACE_COUNT).toBe(raceSpaceDefs().length);
+    expect(RACES.count).toBe(RACE_COUNT);
+  });
+
+  it("describes each race plan as the planner prints it", () => {
+    const words = ["no", "one", "two", "three", "four", "five", "six"];
+    const pages = {
+      "5k": "plan5k",
+      "10k": "plan10k",
+      half: "planHalf",
+      marathon: "planMarathon",
+    } as const satisfies Record<PlanKey, string>;
+    for (const key of Object.keys(pages) as PlanKey[]) {
+      const { weeks, runsAWeek, liftsAWeek, free } = PLAN_FACTS[key];
+      const { title, description } = sitePage(pages[key]);
+      expect(PLAN_WEEKS[key], key).toBe(weeks);
+      expect(title).toContain(`${String(weeks)} weeks`);
+      expect(description).toContain(`${String(weeks)}-week`);
+      expect(description).toContain(
+        `${words[runsAWeek]} runs and ${words[liftsAWeek]} lifts a week`
+      );
+      expect(description).toContain(
+        free === "whole"
+          ? "Free in the app, from the first week to race day."
+          : "The first week is free."
+      );
+    }
   });
 });
 

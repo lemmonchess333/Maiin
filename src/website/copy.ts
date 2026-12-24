@@ -31,8 +31,8 @@ export const AI_VOICES = "Lottie and Adam are AI voices.";
 export const NO_WEB_TRIAL =
   "There is no free trial here. New subscribers can start one in the iPhone app.";
 
-export const MODELS_LINE =
-  "The people in these photographs are models, not Tropos members.";
+/** Said once a page, in the foot, which reads it from there. */
+export { MODELS_LINE } from "./photos/credits";
 
 /** Beside every plan, week or pace on the site. */
 export const EXAMPLE_LINE = `This is the app’s own output for a ${String(EXAMPLE.weightKg)} kg runner whose last 10K took ${EXAMPLE.tenK}. Yours starts from your own answers.`;
