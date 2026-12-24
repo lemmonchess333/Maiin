@@ -734,8 +734,9 @@ describe("degenerate plans stay safe", () => {
     });
 
     it("counts the 30 days before the long run, not the 21 before its Monday (Eng1 call 15)", () => {
-      // A 14 km run, then a gap and a 6 km run eight days ago. The week's
-      // long run is Saturday 6 June.
+      // A 14 km run, then 6 km ones less than ten days apart, so no break
+      // (`isReturnFrom`), the last eight days ago. The week's long run is
+      // Saturday 6 June.
       const plan = (fourteenOn: number) =>
         generateRacePlanV2({
           recentLayoff: "gap",
@@ -747,12 +748,13 @@ describe("degenerate plans stay safe", () => {
           tuning: { volume: "standard", difficulty: "standard" },
           recentRuns: [
             { date: shift(fourteenOn), distance: 14000, duration: 5040 },
+            { date: shift(-17), distance: 6000, duration: 2160 },
             { date: shift(-8), distance: 6000, duration: 2160 },
           ],
         });
       // 25 days before the Monday is 30 before the Saturday: capped at one
       // rung over the 14 km, the plan's own 14 km stands. The 21 days
-      // before the Monday read only the 6 km.
+      // before the Monday read only the 6 km ones.
       expect(longKmOf(plan(-25).weeks[0])).toBe(14);
       // A day earlier is outside the month before the long run: held at the
       // 6 km in it, as last week had no run. The return's opening 12 km

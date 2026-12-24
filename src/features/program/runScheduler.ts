@@ -1788,8 +1788,8 @@ export interface RacePlanV2Input {
   recentRunsAsOf?: string;
   /** The return from a break the runs and the missed plan show
    *  (`comingBackOn`), which its weeks climb back from (`onReturn`). Null:
-   *  none. Absent: the one of three weeks or more the runs show by
-   *  themselves. */
+   *  none. Absent: the one the runs show by themselves, ten days or
+   *  more with no plan to have missed runs of (`isReturnFrom`). */
   comingBack?: ComingBack | null;
   /** The runs a return from a break is read from, the ones marked done by
    *  hand beside the saved (`runsForReturn`). Absent: `recentRuns`. */

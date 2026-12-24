@@ -340,10 +340,17 @@ const LONG_GAP_DAYS = 14;
  *  not one. A Tropos heuristic. */
 const BREAK_MISSED_RUNS = 2;
 
+/** Days off that are a break with no plan to have missed runs of: someone
+ *  who starts a plan ten days after their last run opened on its hill reps
+ *  and its full long run. Seven are the gap between two weekly runs. A
+ *  Tropos heuristic. */
+const UNPLANNED_GAP_DAYS = 10;
+
 /** Whether `daysOff` days between runs, with `missed` planned runs in them,
- *  are a break the plan climbs back from. */
-export function isReturnFrom(daysOff: number, missed: number): boolean {
+ *  are a break the plan climbs back from. Null: no plan had any then. */
+export function isReturnFrom(daysOff: number, missed: number | null): boolean {
   if (daysOff >= LAYOFF_DETRAINED_DAYS) return true;
+  if (missed === null) return daysOff >= UNPLANNED_GAP_DAYS;
   if (daysOff >= LONG_GAP_DAYS && missed >= 1) return true;
   return daysOff >= LAYOFF_GAP_DAYS && missed >= BREAK_MISSED_RUNS;
 }
@@ -398,16 +405,18 @@ const plannedRunsOf = (
  * counted: the days of the plan's own runs with none done. A run marked done
  * by hand was run. One skipped was not, whatever the reason: this weighs the
  * running missed, and says nothing about whose fault it was. A recovery or
- * another week that planned no run misses none.
+ * another week that planned no run misses none. Null with no planned runs
+ * at all: a first plan, or running new to one.
  */
 export function missedPlannedRuns(
   record: PlannedRunsRecord | null | undefined,
   lastRun: string,
   back: string
-): number {
-  if (!record) return 0;
+): number | null {
+  const planned = record ? plannedRunsOf(record) : [];
+  if (planned.length === 0) return null;
   const days = new Set<string>();
-  for (const { run, done } of plannedRunsOf(record))
+  for (const { run, done } of planned)
     if (run.date && run.date > lastRun && run.date < back && !done)
       days.add(run.date);
   return days.size;
