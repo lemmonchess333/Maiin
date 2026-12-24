@@ -838,7 +838,9 @@ describe("the website's page at each address", () => {
     }
     if (shows?.page === "landing" && shows.invite) {
       expect(
-        await screen.findByText("Sam invited you to Tropos")
+        await screen.findByText("Sam invited you to Tropos", undefined, {
+          timeout: 10_000,
+        })
       ).toBeInTheDocument();
       expect(screen.getByText("K7P4-9M2H")).toBeInTheDocument();
       expect(

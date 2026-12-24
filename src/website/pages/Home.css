@@ -47,6 +47,10 @@
   }
 
   /* ─── A chapter's name ─────────────────────────────────────── */
+  .day-word {
+    aspect-ratio: var(--shape);
+    content-visibility: auto;
+  }
   .day-facts {
     display: flex;
     flex-wrap: wrap;
@@ -91,8 +95,11 @@
     margin: 16px 16px 0;
     padding: 24px 20px;
   }
-  .monday-muscles > img {
+  /* A box with a shape of its own can leave its drawing until it is near. */
+  .muscle-map {
     width: min(100%, 260px);
+    aspect-ratio: 703 / 1006;
+    content-visibility: auto;
     margin-inline: auto;
   }
   .muscle-bars {
@@ -148,6 +155,7 @@
     order: 3;
   }
   .session-bars {
+    --tallest: 128px;
     display: flex;
     gap: 4px;
     margin-top: 28px;
@@ -159,14 +167,14 @@
     flex-direction: column;
     justify-content: flex-end;
     min-width: 0;
-    height: 156px;
+    height: calc(var(--tallest) + 28px);
     padding-bottom: 28px;
   }
   .session-bars i {
     display: flex;
     flex-direction: column;
     align-items: center;
-    height: calc(var(--height) * 128px);
+    height: calc(var(--height) * var(--tallest));
     padding-top: 10px;
     border-radius: 8px;
     background: hsl(0 0% 100% / 0.2);
@@ -787,6 +795,10 @@
     .tuesday {
       grid-template-columns: 5fr 7fr;
       column-gap: 56px;
+    }
+    /* Beside a picture this tall the session is one too. */
+    .session-bars {
+      --tallest: 260px;
     }
     .tuesday-photo {
       min-height: 600px;

@@ -54,14 +54,16 @@ export default function Monday() {
           </SetLogger>
         </div>
         <div className="site-card monday-muscles">
-          <img
-            src={muscles}
-            alt={MAP_SAYS}
-            width={703}
-            height={1006}
-            loading="lazy"
-            decoding="async"
-          />
+          <div className="muscle-map">
+            <img
+              src={muscles}
+              alt={MAP_SAYS}
+              width={703}
+              height={1006}
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
           <div className="min-w-0">
             <TwoTone size="big" lead="See what each muscle has had this week.">
               The map marks main work and helping work, and sets every muscle

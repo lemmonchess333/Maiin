@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import type { CoverWordName } from "@/website/art/coverWords";
+import type { CSSProperties, ReactNode } from "react";
+import { COVER_WORDS, type CoverWordName } from "@/website/art/coverWords";
 import CoverWord, { type CoverTone } from "@/website/parts/CoverWord";
 import type { DayKey } from "@/website/data/types";
 
@@ -45,9 +45,18 @@ export function DayName({
   children?: ReactNode;
   className?: string;
 }) {
+  const { width, height, share } = COVER_WORDS[word];
   return (
     <div className={className}>
-      <CoverWord id={`${word.toLowerCase()}-title`} word={word} tone={tone} />
+      {/* The word's own box, so its drawing is fetched as it comes near. */}
+      <div
+        className="day-word"
+        style={
+          { "--shape": (width / height / share).toFixed(4) } as CSSProperties
+        }
+      >
+        <CoverWord id={`${word.toLowerCase()}-title`} word={word} tone={tone} />
+      </div>
       {children && <p className="day-facts">{children}</p>}
     </div>
   );

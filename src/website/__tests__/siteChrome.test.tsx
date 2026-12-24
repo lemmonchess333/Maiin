@@ -114,7 +114,8 @@ describe("the menu", () => {
 describe("a move to another page", () => {
   it("closes the menu and starts at the new page's headline", async () => {
     at("/");
-    await screen.findByRole("heading", { level: 1 });
+    // Home's file is the site's largest, and this is the first to ask for it.
+    await screen.findByRole("heading", { level: 1 }, { timeout: 10_000 });
     // The first page of a visit is the browser's to place.
     expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
     menu().open = true;

@@ -4,6 +4,7 @@
   .lift-figure {
     position: relative;
     aspect-ratio: 720 / 1138;
+    content-visibility: auto;
   }
   .lift-figure img {
     position: absolute;
@@ -15,11 +16,11 @@
     opacity: 0;
   }
   @media (prefers-reduced-motion: no-preference) {
-    .lift-figure[data-rep="odd"] img {
+    .lift-figure[data-rep="odd"] img:not(:only-child) {
       animation: 1080ms step-end var(--frame) both;
     }
     /* The same repetition under a second name, so the next one starts. */
-    .lift-figure[data-rep="even"] img {
+    .lift-figure[data-rep="even"] img:not(:only-child) {
       animation: 1080ms step-end var(--frame-again) both;
     }
   }

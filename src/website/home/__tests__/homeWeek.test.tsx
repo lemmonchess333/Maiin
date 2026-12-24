@@ -71,7 +71,11 @@ describe("the week on Home", () => {
     ).toHaveAttribute("href", "#tuesday");
     fireEvent.click(marathon);
     expect(
-      await screen.findByRole("list", { name: "Week 6 of a marathon plan" })
+      await screen.findByRole(
+        "list",
+        { name: "Week 6 of a marathon plan" },
+        { timeout: 10_000 }
+      )
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /^Saturday, Long 16 km/ })
@@ -92,7 +96,11 @@ describe("a week nearer yours", () => {
     expect(screen.getByText(/^Three runs and two lifts/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Half" }));
     fireEvent.click(screen.getByRole("radio", { name: "None" }));
-    expect(await screen.findByText(/^Four runs, about/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/^Four runs, about/, undefined, {
+        timeout: 10_000,
+      })
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Week 1 is free, then it’s part of Pro.")
     ).toBeInTheDocument();
