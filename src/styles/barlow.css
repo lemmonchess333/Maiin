@@ -177,3 +177,17 @@
     U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329,
     U+1EA0-1EF9, U+20AB;
 }
+
+/*
+ * The iPhone's Bold Text setting (Settings, Accessibility, Display and Text
+ * Size): each weight one step up, as iOS does with its own font. The mark
+ * comes from src/lib/reducedTransparency.ts. Plain text is 400 by default
+ * rather than by a class, so the page's own weight moves too. 700 is the
+ * heaviest file and stays.
+ */
+:root[data-bold-text] {
+  --font-weight-normal: 500;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  font-weight: 500;
+}
