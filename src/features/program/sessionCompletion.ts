@@ -13,6 +13,7 @@ import {
   withoutAddLoadPrompt,
 } from "./programEngine";
 import { readSessionSets, recordedReps } from "./sessionSets";
+import { afterStepOffer } from "./bodyweightSteps";
 import { keptSwap, type SessionSwap } from "./sessionSwap";
 import type { SessionSuperset } from "./superset";
 
@@ -227,9 +228,10 @@ function withoutMisses<T extends Pick<ProgramExercise, "consecutiveFailures">>(
 }
 
 /** A lift once its session is finished: its line said, whether the plan
- *  lowered it (Lift4) or stretched its target (Pgm7 A3). */
+ *  lowered it (Lift4), stretched its target (Pgm7 A3) or offered another
+ *  step of it (H5). */
 function afterItsLine(ex: ProgramExercise): ProgramExercise {
-  return afterStretchedLine(afterLoweredLine(ex));
+  return afterStepOffer(afterStretchedLine(afterLoweredLine(ex)));
 }
 
 /** Called only within the transaction that creates this session's workout. */
@@ -277,7 +279,11 @@ export function applySessionProgression(
               );
               if (swap && swap.keep !== true) return stored;
               const sessionEx = session.prescription.exercises[inputIndex];
-              if (!swap && sessionEx && sessionEx.exerciseId !== stored.exerciseId) {
+              if (
+                !swap &&
+                sessionEx &&
+                sessionEx.exerciseId !== stored.exerciseId
+              ) {
                 return stored;
               }
               // Old drafts may already have applied an incremental progression. Undo

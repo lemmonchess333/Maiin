@@ -84,6 +84,7 @@ import {
 import {
   buildsNoPullDay,
   goalLabel,
+  asksPullUps,
   pullUpBarWhenChosen,
   takesBarbellAtHome,
   takesPullUpBar,
@@ -107,6 +108,7 @@ import ChoiceRadioGroup, {
 } from "@/components/onboarding/ChoiceRadioGroup";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import PendingChangesSummary from "./PendingChangesSummary";
+import PullUpsQuestion from "@/components/onboarding/PullUpsQuestion";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import type {
   PrimaryGoal,
@@ -428,6 +430,7 @@ export default function ProgrammeSettings({
   const [equipment, setEquipment] = useState<Equipment>(saved.equipment);
   const [barbellAtHome, setBarbellAtHome] = useState(saved.barbellAtHome);
   const [pullUpBar, setPullUpBar] = useState(saved.pullUpBar);
+  const [pullUps, setPullUps] = useState(saved.pullUps);
   const [injuries, setInjuries] = useState<string[]>(saved.injuries);
   // D14 dedupe: run-plan fields are NO LONGER edited here — the focused
   // /settings/run-plan editor (RunPlanSettings) is the one place they
@@ -469,6 +472,7 @@ export default function ProgrammeSettings({
     equipment,
     barbellAtHome,
     pullUpBar,
+    pullUps,
     injuries,
     // Run fields mirror `saved` — run edits live on /settings/run-plan,
     // so they can never appear in this editor's change recap.
@@ -525,6 +529,7 @@ export default function ProgrammeSettings({
         equipment,
         barbellAtHome,
         pullUpBar,
+        pullUps,
         injuries,
       },
       recentLayoff,
@@ -548,6 +553,7 @@ export default function ProgrammeSettings({
     equipment,
     barbellAtHome,
     pullUpBar,
+    pullUps,
     injuries,
     recentLayoff,
     recentRuns,
@@ -582,7 +588,12 @@ export default function ProgrammeSettings({
   const currentSplitLabel =
     splitLabel(programState?.splitType) ||
     splitLabel(chooseSplit(saved.liftDays, savedNoPull));
-  const pullNote = noEquipmentPullNote(equipment, pullUpBar, experience);
+  const pullNote = noEquipmentPullNote(
+    equipment,
+    pullUpBar,
+    experience,
+    pullUps
+  );
 
   // P2: weekly-layout preview counts, derived from the draft lift/run days
   // (consistent with the double-day warning) — no stored weekSchedule needed.
@@ -634,6 +645,7 @@ export default function ProgrammeSettings({
             equipment,
             barbellAtHome,
             pullUpBar,
+            pullUps,
             injuries,
           },
           recentLayoff,
@@ -1035,6 +1047,16 @@ export default function ProgrammeSettings({
                 />
               }
             />
+          )}
+          {asksPullUps(equipment, pullUpBar, experience) && (
+            <li className="px-[16px] py-3">
+              <PullUpsQuestion
+                heading="h3"
+                headingClassName="text-base text-foreground"
+                value={pullUps}
+                onChange={setPullUps}
+              />
+            </li>
           )}
           <SettingsRow
             icon={AlertTriangle}

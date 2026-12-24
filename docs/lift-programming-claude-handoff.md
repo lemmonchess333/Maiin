@@ -611,6 +611,21 @@ a race week. No session is dropped, and the plan's own order
 (`placeBeforeRace`) and weights are back the week after. The lighter week's
 words say "fewer sets", because `applyDeload` rounds up: three become two.
 
+STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
+(`src/features/program/bodyweightSteps.ts`): wall, hands raised, knees, full,
+diamond; band-assisted, lowering only, full. A session with a set of none, or
+a miss at about three reps a set, leaves an offer of the step below on the
+lift (`stepOffer`); the top of an easier step's range, or 30 push-ups with
+nothing to load, one of the step above. The next session with
+that lift, on any of the week's days, shows it with one tap to swap for today, and Finish asks whether to keep it: the engine still
+never swaps a lift on its own. 0 reps can be logged on a bodyweight lift and
+counts as a miss. "How many pull-ups can you do?" (`profile.pullUps`: 0, 1
+for 1 to 4, 5 for 5 or more) is asked in setup, Add lifting and Settings
+where a plan would hand them out (`asksPullUps`). Under five, no plan holds a
+pull-up or chin-up: a full gym takes the lat pulldown, a bar at home the
+lowering-only pull-up. The answer moves the lifts of a plan the person has
+only when it changes.
+
 STATUS 2026-11-15 (Run27 call 19): an ultra's back-to-back run counts as a
 long run for both of the rules above. A new ultra plan's lift order weighs
 the day before the back-to-back as Lift13 weighs the day before the long

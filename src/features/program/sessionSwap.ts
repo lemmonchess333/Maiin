@@ -14,6 +14,7 @@
 import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { normalizeExercise, type ProgramExercise } from "./programTypes";
+import { isStepOf, steppedReps } from "./bodyweightSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
 import {
@@ -44,7 +45,7 @@ export interface SessionSwap {
  * planned lift's history.
  */
 export function swappedForToday(
-  planned: ProgramExercise,
+  slot: ProgramExercise,
   replacementId: string,
   from: {
     lastWeight?: number;
@@ -63,6 +64,11 @@ export function swappedForToday(
     smallPlates?: boolean;
   } = {}
 ): ProgramExercise {
+  // A step of the same push-up or pull-up starts at the bottom of the slot's
+  // range (H5): knee push-ups climbed to 12 don't ask a first full set for 12.
+  const planned = isStepOf(slot.exerciseId, replacementId)
+    ? withReps(slot, steppedReps(slot, replacementId))
+    : slot;
   const repUnit = repUnitForExerciseId(replacementId);
   const unit = from.unit ?? from.loadContext?.unit ?? "kg";
   const unitChanged =
@@ -159,6 +165,20 @@ export function swappedForToday(
       ? { isAccessory: planned.isAccessory }
       : {}),
   });
+}
+
+/** A slot asked for other reps, with a range or none. */
+function withReps(
+  slot: ProgramExercise,
+  { reps, repRangeMax }: { reps: number; repRangeMax?: number }
+): ProgramExercise {
+  const { repRangeMax: _old, ...rest } = slot;
+  return {
+    ...rest,
+    reps,
+    baseReps: reps,
+    ...(repRangeMax !== undefined ? { repRangeMax } : {}),
+  };
 }
 
 /**

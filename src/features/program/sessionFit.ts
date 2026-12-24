@@ -30,7 +30,7 @@ import { exerciseRole } from "./exerciseRole";
 import { toExperience } from "./experienceModel";
 import { isLiftTimeBudget } from "./liftTimeBudget";
 import { plansPairs, withoutPairs, writePairs } from "./planSupersets";
-import { isFloorDeadlift } from "./roleTable";
+import { stopsAtThreeSets } from "./roleTable";
 import {
   startingWeightForExercise,
   type StartingLoadContext,
@@ -282,8 +282,8 @@ const PULL_PATTERNS: ReadonlySet<string> = new Set([
  *     than the day's main lift, inside the day's length and its set
  *     ceiling.
  *
- * A floor deadlift keeps its row's 3 sets at most. Timed holds keep their
- * sets.
+ * A floor deadlift and the lowering-only pull-up keep their row's 3 sets at
+ * most. Timed holds keep their sets.
  */
 function setsByPlace(
   minutes: number,
@@ -297,7 +297,7 @@ function setsByPlace(
   const deepest = beginner || short ? 3 : 4;
   const timed = (ex: ProgramExercise) => ex.repUnit === "seconds";
   const capFor = (ex: ProgramExercise) =>
-    isFloorDeadlift(ex.exerciseId) ? Math.min(3, deepest) : deepest;
+    stopsAtThreeSets(ex.exerciseId) ? Math.min(3, deepest) : deepest;
   return {
     /** The day's lifts, each a copy at its place's sets. */
     place(exercises: readonly ProgramExercise[]): ProgramExercise[] {
@@ -326,7 +326,7 @@ function setsByPlace(
       // from the floor stops at three and holds nothing else back.
       const main = exercises.find((ex) => ex.isAccessory !== true);
       const most = (ex: ProgramExercise) =>
-        ex === main || !main || isFloorDeadlift(main.exerciseId)
+        ex === main || !main || stopsAtThreeSets(main.exerciseId)
           ? capFor(ex)
           : Math.min(capFor(ex), Math.max(main.sets, ex.sets));
       const add = (ex: ProgramExercise): boolean => {
@@ -494,7 +494,7 @@ export function supportingSetsForLevel(
     // a floor deadlift holds nothing back.
     const main = exercises.find((ex) => ex.isAccessory !== true);
     const deepest =
-      main && !isFloorDeadlift(main.exerciseId) ? main.sets : Infinity;
+      main && !stopsAtThreeSets(main.exerciseId) ? main.sets : Infinity;
     const up: number[] = [];
     exercises.forEach((ex, i) => {
       if (ex.isAccessory !== true || ex.repUnit === "seconds") return;

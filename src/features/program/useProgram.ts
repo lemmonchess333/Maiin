@@ -649,6 +649,7 @@ export function useProgram() {
             injuries: profile.injuries,
             barbellAtHome: profile.barbellAtHome,
             pullUpBar: profile.pullUpBar,
+            pullUps: profile.pullUps,
           },
           // Run27 (19): an ultra's back-to-back day, kept as the long
           // run's is.
@@ -2573,6 +2574,7 @@ export function useProgram() {
             injuries: profile.injuries,
             barbellAtHome: profile.barbellAtHome,
             pullUpBar: profile.pullUpBar,
+            pullUps: profile.pullUps,
           },
           // Run27 (19): an ultra's back-to-back day, kept as the long
           // run's is.

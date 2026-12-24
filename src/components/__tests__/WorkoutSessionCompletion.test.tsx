@@ -2850,6 +2850,77 @@ describe("the stretched line (Pgm7 A3)", () => {
   });
 });
 
+describe("push-ups and pull-ups with an easier step (H5)", () => {
+  const pushUps = (over: Partial<ProgramExercise> = {}) =>
+    openSession(writer(), vi.fn(), {
+      exerciseId: "push-ups",
+      name: "Push-Ups",
+      movementCategory: "horizontal_push",
+      reps: 12,
+      baseReps: 8,
+      repRangeMax: 12,
+      ...over,
+    });
+
+  it("logs a 0 typed on a bodyweight lift, and names the step below", () => {
+    pushUps();
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "0" } });
+    expect(setField("Set 1", "reps")).toHaveValue(0);
+    logOutstandingSet(0);
+    expect(h.error).not.toHaveBeenCalled();
+    expect(outstandingChips()).toHaveLength(2);
+    expect(h.message).toHaveBeenCalledWith(
+      "Logged. Knee Push-Up is one step easier."
+    );
+  });
+
+  it("asks for a count when the field is emptied", () => {
+    pushUps();
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "" } });
+    logOutstandingSet(0);
+    expect(h.error).toHaveBeenCalledWith("Enter a rep count.");
+    expect(outstandingChips()).toHaveLength(3);
+  });
+
+  it("refuses a 0 on a loaded lift", () => {
+    openSession(writer(), vi.fn(), {
+      exerciseId: "bench-press",
+      name: "Bench Press",
+      // The empty bar, so the sets have no warm-up before them.
+      weight: 20,
+    });
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "0" } });
+    logOutstandingSet(0);
+    expect(h.error).toHaveBeenCalledWith(
+      "Log at least one rep to complete the set."
+    );
+  });
+
+  it("offers the step the last session earned, and swaps to it at the bottom of the range", () => {
+    h.profile = { equipment: "no_equipment" };
+    pushUps({ stepOffer: { exerciseId: "push-ups", way: "easier" } });
+    expect(
+      screen.getByText(
+        "Try these with your knees down. Same push, less weight."
+      )
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Swap to Knee Push-Up" })
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Knee Push-Up" })
+    ).toBeVisible();
+    expect(setField("Set 1", "reps")).toHaveValue(8);
+    expect(screen.queryByRole("button", { name: /^Swap to/ })).toBeNull();
+  });
+
+  it("stops offering once a set is done", () => {
+    pushUps({ stepOffer: { exerciseId: "push-ups", way: "easier" } });
+    logOutstandingSet(0);
+    expect(screen.queryByRole("button", { name: /^Swap to/ })).toBeNull();
+  });
+});
+
 describe("WorkoutSession — the rest after a warm-up", () => {
   /* A warm-up is light, so it is briefly rested: the plan's session length
      counts a minute for one, reps and rest. A working set's full rest after

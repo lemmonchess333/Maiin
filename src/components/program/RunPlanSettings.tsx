@@ -1110,6 +1110,8 @@ export default function RunPlanSettings({
         // a pull-up the person said they can do.
         barbellAtHome: profile.barbellAtHome,
         pullUpBar: profile.pullUpBar,
+        pullUps: profile.pullUps,
+        previousPullUps: profile.pullUps,
         injuries: profile.injuries ?? [],
         ...(runMode === "race_prep" && lifts ? { raceLegTrim } : {}),
         currentDate: localDateString(new Date()),

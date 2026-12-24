@@ -220,6 +220,8 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // Lift4 (11): "A pull-up bar" beside a home gym's, a minimal or a
   // no-equipment kit.
   { field: "pullUpBar", sanitized: true },
+  // H5: how many pull-ups they can do, 0, 1 (to 4) or 5 (or more).
+  { field: "pullUps", sanitized: true },
   { field: "raceGoal", sanitized: true },
   { field: "raceLegTrim", sanitized: true },
   // Q85: the account has had its free week of a half, marathon or ultra

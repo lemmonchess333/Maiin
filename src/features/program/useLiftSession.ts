@@ -252,6 +252,7 @@ export function useLiftSession({
                     loadContext: loadContextFrom(profile),
                     loadUnit: programState.settings?.loadUnit,
                     smallPlates: programState.settings?.smallPlates === true,
+                    pullUps: profile?.pullUps,
                   }
                 );
                 setSessionGymOverride({

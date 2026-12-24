@@ -172,6 +172,9 @@ export const MIN_BODYWEIGHT_REPS = 8;
  * `functions/lib/roleTable.js`.
  */
 export const EASY_BODYWEIGHT_EXERCISE_IDS: ReadonlySet<string> = new Set([
+  "wall-push-up",
+  "incline-push-up",
+  "knee-push-up",
   "push-ups",
   "pike-push-up",
   "diamond-push-ups",
@@ -199,6 +202,8 @@ export const EASY_BODYWEIGHT_EXERCISE_IDS: ReadonlySet<string> = new Set([
  * right for them, so they keep the table's numbers, as before the floor.
  */
 export const HARD_BODYWEIGHT_EXERCISE_IDS: ReadonlySet<string> = new Set([
+  "band-assisted-pull-up",
+  "pull-up-negative",
   "pull-ups",
   "chin-ups",
   "muscle-ups",
@@ -300,6 +305,8 @@ export function roleRepsFor(
     experience,
     isHighRepIsolation(exercise.exerciseId)
   );
+  if (exercise.exerciseId === LOWERING_ONLY_ID)
+    return { sets: Math.min(row.sets, 3), ...LOWERING_ONLY_REPS };
   const sixRep = hasSixRepFloor(exercise.exerciseId)
     ? atLeast(row, SIX_REP_FLOOR)
     : row;
@@ -311,6 +318,24 @@ export function roleRepsFor(
     ? { ...floored, sets: Math.min(floored.sets, 3) }
     : { sets: Math.min(floored.sets, 3), bottom: 5, top: 8 };
 }
+
+/** The lift that is only the way down of a pull-up. */
+export const LOWERING_ONLY_ID = "pull-up-negative";
+
+/** The lifts that take three sets at most wherever sets are given out: a
+ *  deadlift from the floor and the lowering-only pull-up, the two that
+ *  leave a person sorest for their sets. */
+export function stopsAtThreeSets(exerciseId: string): boolean {
+  return isFloorDeadlift(exerciseId) || exerciseId === LOWERING_ONLY_ID;
+}
+
+/**
+ * The lowering-only pull-up's reps, whatever the goal: each one lasts three
+ * to five seconds, so four to eight fill a set, and a table's 8 to 12 would
+ * be a minute of hanging. A Tropos heuristic. The server keeps the same
+ * numbers (`functions/lib/roleTable.js`).
+ */
+export const LOWERING_ONLY_REPS = { bottom: 4, top: 8 } as const;
 
 /**
  * The reps for a lift held in its place for an injury, for the first plan it

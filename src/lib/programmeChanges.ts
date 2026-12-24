@@ -18,8 +18,11 @@
  */
 
 import {
+  asksPullUps,
+  PULL_UPS_OPTIONS,
   takesBarbellAtHome,
   takesPullUpBar,
+  type PullUps,
 } from "@/features/program/programLabels";
 
 export interface ProgrammeSnapshot {
@@ -44,6 +47,8 @@ export interface ProgrammeSnapshot {
   barbellAtHome?: boolean;
   /** A pull-up bar beside it (Lift4 (11)). */
   pullUpBar?: boolean;
+  /** How many pull-ups they can do (H5). */
+  pullUps?: PullUps;
 }
 
 export interface ProgrammeChange {
@@ -145,6 +150,13 @@ function labelFrom(map: Record<string, string>, value: string): string {
 
 function injuriesEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && [...a].sort().join() === [...b].sort().join();
+}
+
+function pullUpsLabel(pullUps: PullUps | undefined): string {
+  return (
+    PULL_UPS_OPTIONS.find((option) => option.value === pullUps)?.label ??
+    "Not said"
+  );
 }
 
 function injuriesLabel(injuries: string[]): string {
@@ -266,6 +278,17 @@ export function computeProgrammeChanges(
       label: "A pull-up bar",
       from: saved.pullUpBar ? "Yes" : "No",
       to: draft.pullUpBar ? "Yes" : "No",
+    });
+  }
+
+  if (
+    draft.pullUps !== saved.pullUps &&
+    asksPullUps(draft.equipment, draft.pullUpBar, draft.experience)
+  ) {
+    changes.push({
+      label: "Pull-ups you can do",
+      from: pullUpsLabel(saved.pullUps),
+      to: pullUpsLabel(draft.pullUps),
     });
   }
 

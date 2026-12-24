@@ -33,7 +33,10 @@ import {
   showsRpeByDefault,
   toExperience,
 } from "@/features/program/experienceModel";
-import type { ProgramExercise } from "@/features/program/programTypes";
+import type {
+  ProgramExercise,
+  StepOffer,
+} from "@/features/program/programTypes";
 import { cn } from "@/lib/utils";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { liftDayLine } from "@/lib/liftDayLabel";
@@ -91,6 +94,8 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
 import LoweredLine from "@/components/program/LoweredLine";
 import StretchedLine from "@/components/program/StretchedLine";
+import StepOfferLine from "@/components/program/StepOfferLine";
+import { stepFor, type StepLimits } from "@/features/program/bodyweightSteps";
 import CoachVoiceSheet from "@/components/run/CoachVoiceSheet";
 import EditSetSheet from "@/components/workout/EditSetSheet";
 import SetTypeChip from "@/components/workout/SetTypeChip";
@@ -398,6 +403,9 @@ interface SetLog {
    *  or their best (Lift16): the set counts at it, and isn't asked about
    *  again. */
   confirmedWeight?: number;
+  /** 0 was typed for the reps: a set tried and not done (H5), where an
+   *  emptied field is a count still to enter. */
+  noReps?: boolean;
 }
 
 interface Props {
@@ -453,6 +461,8 @@ interface Props {
   /** Whether a long or hard run finished in the 24 hours before a start
    *  (`useHardRunBefore`); the finish records it. Train passes it. */
   hardRunBefore?: (startedAt: number) => boolean;
+  /** The steps the plan's days offer this week (H5, `weekStepOffers`). */
+  weekOffers?: readonly StepOffer[];
   /** Opened from a Resume tap (the In progress strip): a draft found for
    *  this session carries on without asking "Resume workout?" again. */
   resumeDraft?: boolean;
@@ -487,6 +497,7 @@ export default function WorkoutSession({
   onLogFood,
   firstWorkout = false,
   hardRunBefore,
+  weekOffers,
   resumeDraft = false,
   initialExercises,
   initialDayName,
@@ -497,6 +508,13 @@ export default function WorkoutSession({
   useCustomExercises(user?.uid);
   // Loads are stored in kg; the lifter reads and types them in this unit.
   const liftUnit = useLiftUnit();
+  // Which steps of a push-up or a pull-up this person can do (H5).
+  const stepLimits: StepLimits = {
+    equipment: equipmentOverride ?? profile?.equipment,
+    pullUpBar: profile?.pullUpBar,
+    injuries: profile?.injuries,
+    experience: profile?.experience,
+  };
   const [initialDay] = useState(incomingDay);
   const { streakWithDay } = useStreaks();
   // LIFT-01: bind the draft to this exact session — scope + epoch +
@@ -1815,7 +1833,9 @@ export default function WorkoutSession({
     exIdx: number,
     setIdx: number,
     field: "reps" | "weight",
-    value: number
+    value: number,
+    /** The field's text, for a 0 typed rather than left empty. */
+    typed?: string
   ) => {
     // History may still be loading when someone starts typing. From this
     // edit onward the exercise belongs to them, just as a completed set
@@ -1830,7 +1850,12 @@ export default function WorkoutSession({
     }
     setSetLogs((prev) => {
       const updated = prev.map((sets) => sets.map((s) => ({ ...s })));
-      updated[exIdx][setIdx][field] = value;
+      const set = updated[exIdx][setIdx];
+      set[field] = value;
+      if (field === "reps") {
+        if (typed?.trim() && value === 0) set.noReps = true;
+        else delete set.noReps;
+      }
       return updated;
     });
   };
@@ -1882,8 +1907,10 @@ export default function WorkoutSession({
     const exName = targetExercise.name;
     const repBucket = getRepBucket(set.reps || 0);
     const currentBucketPR = prMap[exName]?.[repBucket];
+    const emptied =
+      set.reps === 0 && override?.reps === undefined && !rawSet.noReps;
     const validation = validateSet({
-      reps: set.reps,
+      reps: emptied ? null : set.reps,
       weight: set.weight,
       // The catalog says what the lift is: a bodyweight lift completes
       // at 0 kg, and a barbell, dumbbell, machine, cable or kettlebell
@@ -1939,6 +1966,18 @@ export default function WorkoutSession({
     });
 
     haptic("setLogged");
+
+    // A lift tried and not done has a step below it to know about (H5),
+    // said once: the line covers the rest timer.
+    if (
+      set.reps === 0 &&
+      set.type !== "warmup" &&
+      !targetSets.some((other) => other.completed && other.reps === 0)
+    ) {
+      const easier = stepFor(targetExercise.exerciseId, "easier", stepLimits);
+      const name = easier && getExerciseById(easier)?.name;
+      if (name) toast.message(`Logged. ${name} is one step easier.`);
+    }
 
     // PR detection: a set past the validator's warn reaches here only
     // once the person has said its weight is right.
@@ -3736,7 +3775,10 @@ export default function WorkoutSession({
                                 <input
                                   type="number"
                                   inputMode="numeric"
-                                  value={set.reps || ""}
+                                  value={
+                                    set.reps ||
+                                    (set.completed || set.noReps ? 0 : "")
+                                  }
                                   aria-label={`${name} ${
                                     isTimedExercise ? "seconds" : "reps"
                                   }`}
@@ -3757,7 +3799,8 @@ export default function WorkoutSession({
                                       currentExIndex,
                                       setIdx,
                                       "reps",
-                                      Number(e.target.value) || 0
+                                      Number(e.target.value) || 0,
+                                      e.target.value
                                     );
                                   }}
                                   disabled={set.completed}
@@ -3935,6 +3978,21 @@ export default function WorkoutSession({
             <div className="-mt-1 space-y-1 px-1 text-sm text-muted-foreground">
               <LoweredLine exercise={currentExercise} />
               <StretchedLine exercise={currentExercise} />
+              {plannedAt(currentExIndex) &&
+                !swapAt(currentExIndex) &&
+                !(setLogs[currentExIndex] ?? []).some(
+                  (set) => set.completed
+                ) && (
+                  <StepOfferLine
+                    exercise={currentExercise}
+                    limits={stepLimits}
+                    weekOffers={weekOffers}
+                    onTake={(id) => {
+                      haptic("light");
+                      swapForToday(currentExIndex, id);
+                    }}
+                  />
+                )}
               {plateLoad && plateLoad.perSide.length > 0 && (
                 <p className="font-mono tabular-nums">
                   {plateLoad.perSide

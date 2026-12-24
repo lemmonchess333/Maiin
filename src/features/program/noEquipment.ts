@@ -32,11 +32,12 @@
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 import type { MovementComplexity } from "./experienceModel";
 import type { ProgramExercise, WorkoutDay } from "./programTypes";
-import { plansNoPull } from "./programLabels";
+import { plansNoPull, type PullUps } from "./programLabels";
 import { MAX_HOLD_SECONDS } from "./repUnits";
 
 /** The exercises a person with no equipment can do: floor moves. */
 export const NO_EQUIPMENT_EXERCISE_IDS: ReadonlySet<string> = new Set([
+  "knee-push-up",
   "push-ups",
   "pike-push-up",
   "diamond-push-ups",
@@ -68,6 +69,10 @@ export const NO_EQUIPMENT_EXERCISE_IDS: ReadonlySet<string> = new Set([
 export const BODYWEIGHT_EXERCISES_NEEDING_KIT: Readonly<
   Record<string, string>
 > = {
+  "wall-push-up": "a wall",
+  "incline-push-up": "a bench or a sturdy step",
+  "band-assisted-pull-up": "a pull-up bar and a long band",
+  "pull-up-negative": "a pull-up bar",
   "pull-ups": "a pull-up bar",
   "chin-ups": "a pull-up bar",
   "muscle-ups": "a pull-up bar or rings",
@@ -156,12 +161,12 @@ export const NO_EQUIPMENT_PULL_NOTE =
   "No pulling without something to pull on. Have a doorway pull-up bar? Turn it on above.";
 
 /**
- * With the bar on, a beginner's plan still has no pull: pull-ups and
- * chin-ups aren't a beginner's (`offerableTo`), so the note says why the
- * switch changed nothing.
+ * With the bar on, a beginner's plan still has no pull until they say how
+ * many pull-ups they can do (H5): pull-ups and chin-ups aren't a beginner's
+ * (`offerableTo`), so the note says what would add one.
  */
 export const NO_EQUIPMENT_BEGINNER_BAR_NOTE =
-  "A beginner’s plan has no pull-ups, so your back work is the superman hold.";
+  "Say how many pull-ups you can do and your plan pulls on the bar. Until then your back work is the superman hold.";
 
 /**
  * The note a no-equipment setup shows under its bar switch, or none: a
@@ -172,9 +177,10 @@ export const NO_EQUIPMENT_BEGINNER_BAR_NOTE =
 export function noEquipmentPullNote(
   equipment: string | undefined,
   pullUpBar: boolean | undefined,
-  experience: string | undefined
+  experience: string | undefined,
+  pullUps?: PullUps
 ): string | null {
-  if (!plansNoPull(equipment, pullUpBar, experience)) return null;
+  if (!plansNoPull(equipment, pullUpBar, experience, pullUps)) return null;
   if (pullUpBar !== true) return NO_EQUIPMENT_PULL_NOTE;
   return experience === undefined ? null : NO_EQUIPMENT_BEGINNER_BAR_NOTE;
 }

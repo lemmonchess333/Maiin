@@ -128,6 +128,15 @@ describe("pullUpBar (Lift4 (11))", () => {
   });
 });
 
+describe("pullUps (H5)", () => {
+  it("keeps 0, 1 or 5, and drops anything else", () => {
+    for (const pullUps of [0, 1, 5])
+      expect(sanitizeProfileData({ pullUps })).toEqual({ pullUps });
+    for (const pullUps of [3, "5", null, true, -1])
+      expect(sanitizeProfileData({ pullUps })).toEqual({});
+  });
+});
+
 describe("raceLegTrim (Lift4 (10))", () => {
   it("keeps a yes or a no, and drops anything else", () => {
     expect(sanitizeProfileData({ raceLegTrim: true })).toEqual({

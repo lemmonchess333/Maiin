@@ -125,12 +125,14 @@ import {
   applyInjuryFiltersToWorkouts,
   applyEquipmentFilterToWorkouts,
   keepSameLifts,
+  pullsIn,
   restoreSwappedLifts,
   type LiftLimits,
   standInForMissingKit,
   withoutKitSwapNotes,
 } from "./matchTemplate";
 import { doneByHand, readReturn } from "./layoffDetection";
+import type { PullUps } from "./programLabels";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -276,6 +278,14 @@ export interface PlanBuilderInput {
    *  (`hasPullUpBar`). Undefined keeps an older plan's, which has them. */
   pullUpBar?: boolean;
 
+  /** How many pull-ups they can do (H5), asked beside a bar: under five,
+   *  the plan starts with an easier pull. Undefined goes by level. */
+  pullUps?: PullUps;
+
+  /** The answer before this save, for a plan the person has: a pull-up in
+   *  it stays while the answer does, as they may have worked up to it. */
+  previousPullUps?: PullUps;
+
   /** Lift4 (10): the answer at race setup to "Lighten leg sessions while
    *  your runs build?". Saved on the profile, and the week being saved in
    *  takes it at once when it is a build week. */
@@ -374,6 +384,8 @@ export interface PlanBuilderOutput {
     barbellAtHome?: boolean;
     /** The pull-up bar answer beside it. */
     pullUpBar?: boolean;
+    /** How many pull-ups they can do (H5). */
+    pullUps?: PullUps;
     /** The race-setup answer on the leg trim (Lift4 (10)). */
     raceLegTrim?: boolean;
     // Pgm4: nutrition phase lives on profile.program.goal — that's what
@@ -498,6 +510,8 @@ type LiftProgramInput = Pick<
   | "equipment"
   | "barbellAtHome"
   | "pullUpBar"
+  | "pullUps"
+  | "previousPullUps"
   | "injuries"
   | "existingState"
   | "preserveHistory"
@@ -576,6 +590,7 @@ function buildLiftProgram(
             injuries: input.injuries,
             barbellAtHome: input.barbellAtHome,
             pullUpBar: input.pullUpBar,
+            pullUps: input.pullUps,
           },
           // Run27 (19): the day before an ultra's back-to-back run is
           // kept as the day before the long run is.
@@ -636,6 +651,13 @@ function buildLiftProgram(
   // changed nothing (no simple alternative exists in the bank). What remains
   // is bank coverage, recorded in the backlog, not a filter bug.
   // A limitation lifted brings back the lifts it swapped out (Lift4 (11)).
+  // A plan the person has keeps its pull-ups while their answer does (H5).
+  const pull = {
+    pullUps: input.pullUps,
+    ...(!building && input.previousPullUps === input.pullUps
+      ? { theirs: pullsIn(levelled) }
+      : {}),
+  };
   const injurySafe = applyInjuryFiltersToWorkouts(
     restoreSwappedLifts(
       levelled,
@@ -644,14 +666,16 @@ function buildLiftProgram(
       loadCtx,
       input.barbellAtHome,
       input.pullUpBar,
-      preserve ? input.previousLimits : undefined
+      preserve ? input.previousLimits : undefined,
+      input.pullUps
     ),
     input.injuries,
     input.equipment,
     loadCtx,
     input.barbellAtHome,
     input.pullUpBar,
-    toExperience(input.experience)
+    toExperience(input.experience),
+    input.pullUps
   );
   // A lift the swaps bring in takes its own role's numbers; a new plan's
   // were swapped in the generator, before its role table. A lift nothing in
@@ -667,14 +691,17 @@ function buildLiftProgram(
         toExperience(input.experience),
         loadCtx,
         input.barbellAtHome,
-        input.pullUpBar
+        input.pullUpBar,
+        pull
       ),
       input.equipment,
       input.injuries,
       loadCtx,
       input.pullUpBar,
       toExperience(input.experience),
-      input.barbellAtHome
+      input.barbellAtHome,
+      false,
+      pull
     ),
     input.primaryGoal,
     toExperience(input.experience),
@@ -940,6 +967,7 @@ export type FreshLiftAnswers = Pick<
   | "equipment"
   | "barbellAtHome"
   | "pullUpBar"
+  | "pullUps"
   | "injuries"
 >;
 
@@ -1376,6 +1404,7 @@ function buildProfileUpdates(
   if (input.barbellAtHome !== undefined)
     updates.barbellAtHome = input.barbellAtHome;
   if (input.pullUpBar !== undefined) updates.pullUpBar = input.pullUpBar;
+  if (input.pullUps !== undefined) updates.pullUps = input.pullUps;
   if (input.raceLegTrim !== undefined) updates.raceLegTrim = input.raceLegTrim;
   if (input.runningBaseline !== undefined)
     updates.runningBaseline = input.runningBaseline;

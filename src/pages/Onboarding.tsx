@@ -62,6 +62,7 @@ import {
   takesBarbellAtHome,
   takesSmallPlates,
   takesPullUpBar,
+  asksPullUps,
   pullUpBarWhenChosen,
 } from "@/features/program/programLabels";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
@@ -571,6 +572,9 @@ export default function Onboarding() {
   const [pullUpBar, setPullUpBar] = useState(
     draft?.pullUpBar ?? pullUpBarWhenChosen(draft?.equipment)
   );
+  // H5: how many pull-ups they can do, asked beside a bar. Unanswered, the
+  // plan goes by level.
+  const [pullUps, setPullUps] = useState(draft?.pullUps);
   const [barbellAtHome, setBarbellAtHome] = useState(
     draft?.barbellAtHome ?? false
   );
@@ -777,6 +781,7 @@ export default function Onboarding() {
       sessionMinutes,
       barbellAtHome,
       pullUpBar,
+      pullUps,
       smallPlates,
       raceLegTrim,
       ...(trainingDays ? { trainingDays } : {}),
@@ -830,6 +835,7 @@ export default function Onboarding() {
       sessionMinutes,
       barbellAtHome,
       pullUpBar,
+      pullUps,
       smallPlates,
       raceLegTrim,
       trainingDays,
@@ -1052,6 +1058,11 @@ export default function Onboarding() {
     runningStart && runningStartValid
       ? runningStart
       : (profile?.runningBaseline ?? null);
+  // Only where the question is asked, so an answer left behind by a changed
+  // kit or level shapes nothing (H5).
+  const askedPullUps = asksPullUps(equipment, pullUpBar, experience)
+    ? pullUps
+    : undefined;
   const plan = useMemo(
     () =>
       buildOnboardingPlan(
@@ -1075,6 +1086,7 @@ export default function Onboarding() {
           sessionMinutes,
           barbellAtHome: takesBarbellAtHome(equipment) && barbellAtHome,
           ...(takesPullUpBar(equipment) ? { pullUpBar } : {}),
+          pullUps: askedPullUps,
           smallPlates: takesSmallPlates(equipment) && smallPlates,
           raceLegTrim,
           ...(trainingDays ? { trainingDays } : {}),
@@ -1108,6 +1120,7 @@ export default function Onboarding() {
       sessionMinutes,
       barbellAtHome,
       pullUpBar,
+      askedPullUps,
       smallPlates,
       raceLegTrim,
       trainingDays,
@@ -1486,6 +1499,7 @@ export default function Onboarding() {
         equipment,
         ...(takesBarbellAtHome(equipment) ? { barbellAtHome } : {}),
         ...(takesPullUpBar(equipment) ? { pullUpBar } : {}),
+        ...(askedPullUps !== undefined ? { pullUps: askedPullUps } : {}),
         preferredSplit: "auto",
         runFrequency,
         ...(recentRaceBenchmark
@@ -2677,6 +2691,8 @@ export default function Onboarding() {
                 onBarbellAtHomeChange={setBarbellAtHome}
                 pullUpBar={pullUpBar}
                 onPullUpBarChange={setPullUpBar}
+                pullUps={pullUps}
+                onPullUpsChange={setPullUps}
                 smallPlates={smallPlates}
                 onSmallPlatesChange={setSmallPlates}
                 liftUnit={liftUnit}

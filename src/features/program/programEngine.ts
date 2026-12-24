@@ -26,6 +26,7 @@ import {
 } from "./weekPrescription";
 import { loadsTheLegs } from "./easierToday";
 import { effortCueFor } from "./effortCue";
+import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
 import {
   pickExercise,
   pickAccessory,
@@ -94,7 +95,7 @@ import {
   withPlacesBack,
 } from "./afterRace";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
-import { buildsNoPullDay } from "./programLabels";
+import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import { MAX_HOLD_SECONDS } from "./repUnits";
 import {
@@ -326,13 +327,19 @@ export function prescribedRepCeiling(ex: {
  *
  * "Bodyweight" here is a lift that climbs in reps alone (`climbsInReps`): a
  * bodyweight lift with load added takes the weighted ceiling (Pgm8 L6).
+ *
+ * An easier step of a push-up or a pull-up stops four reps up, the width of
+ * the table's own ranges, where the next step is offered (H5): at 12 knee
+ * push-ups the next thing is a full one, not 20 on the knees.
  */
 function impliedDoubleRangeMax(
   resetReps: number,
   repsOnly: boolean,
-  isTimed: boolean
+  isTimed: boolean,
+  easierStep = false
 ): number | undefined {
   if (isTimed) return undefined;
+  if (repsOnly && easierStep) return resetReps + 4;
   const ceiling = repsOnly ? MAX_BODYWEIGHT_REPS : resetReps + 2;
   return ceiling > resetReps ? ceiling : undefined;
 }
@@ -371,7 +378,8 @@ export function prescribedRepRange(
         impliedDoubleRangeMax(
           base,
           climbsInReps(ex.exerciseId, ex.weight ?? 0),
-          ex.repUnit === "seconds"
+          ex.repUnit === "seconds",
+          isEasierStep(ex.exerciseId)
         ))
       : undefined;
   return {
@@ -2139,6 +2147,9 @@ export function generateProgram(
     barbellAtHome?: boolean;
     /** A pull-up bar beside the setup's kit (`hasPullUpBar`). */
     pullUpBar?: boolean;
+    /** How many pull-ups they can do (H5): under five, the plan starts with
+     *  an easier pull. */
+    pullUps?: PullUps;
   },
   /**
    * Run27 (19): whether the plan's weekend holds an ultra's back-to-back
@@ -2431,14 +2442,17 @@ export function generateProgram(
         limits.equipment ?? "full_gym",
         loadCtx,
         limits.barbellAtHome,
-        limits.pullUpBar
+        limits.pullUpBar,
+        undefined,
+        limits.pullUps
       ),
       injuries,
       limits.equipment,
       loadCtx,
       limits.barbellAtHome,
       limits.pullUpBar,
-      experience
+      experience,
+      limits.pullUps
     );
     workouts = applyEquipmentFilterToWorkouts(
       workouts,
@@ -2447,7 +2461,8 @@ export function generateProgram(
       experience,
       loadCtx,
       limits.barbellAtHome,
-      limits.pullUpBar
+      limits.pullUpBar,
+      { pullUps: limits.pullUps }
     );
     // Lift14 and H1: a supporting lift the kit can't do goes, and the time
     // fit below gives its minutes to the lifts that stay.
@@ -2456,7 +2471,8 @@ export function generateProgram(
       limits.equipment,
       limits.barbellAtHome,
       limits.pullUpBar,
-      injuries
+      injuries,
+      limits.pullUps
     );
     // A main lift nothing in its movement can stand in for takes the nearest
     // that fits the kit and every sore area, or a hold or floor lift, so no
@@ -2469,7 +2485,8 @@ export function generateProgram(
       limits.pullUpBar,
       experience,
       limits.barbellAtHome,
-      true
+      true,
+      { pullUps: limits.pullUps }
     );
     // The kit swaps of a plan being built name lifts it never gave.
     workouts = withoutKitSwapNotes(workouts);
@@ -2762,9 +2779,12 @@ export function applyProgression(
   // its range to `NO_LOAD_MAX_REPS` and stops there, and a hold stays at
   // its 60 seconds, without a word: the "add load" prompt asks for kit the
   // person doesn't have.
-  const climbsToNoLoadTop = noLoad && !isTimed;
+  // An easier step of a push-up or a pull-up does neither: its range's top is
+  // where the next step is offered (H5).
+  const easierStep = isEasierStep(exercise.exerciseId);
+  const climbsToNoLoadTop = noLoad && !isTimed && !easierStep;
   const atTop = (message: string) => {
-    if (!noLoad) updated.notes = `${message}${ADD_LOAD_PROMPT}`;
+    if (!noLoad && !easierStep) updated.notes = `${message}${ADD_LOAD_PROMPT}`;
   };
   const bumpBodyweightReps = () => {
     if (isTimed) {
@@ -2793,7 +2813,7 @@ export function applyProgression(
       // never progresses at all for a lifter who hits the prescription.
       const rangeMax =
         exercise.repRangeMax ??
-        impliedDoubleRangeMax(resetReps, repsOnly, isTimed);
+        impliedDoubleRangeMax(resetReps, repsOnly, isTimed, easierStep);
       // The rep climb's top: past the range to 30 with nothing to load.
       const repsTop =
         repsOnly && climbsToNoLoadTop ? NO_LOAD_MAX_REPS : rangeMax;
@@ -2885,7 +2905,7 @@ export function applyProgression(
         const rangeMax = climbsToNoLoadTop
           ? NO_LOAD_MAX_REPS
           : (exercise.repRangeMax ??
-            impliedDoubleRangeMax(resetReps, repsOnly, isTimed));
+            impliedDoubleRangeMax(resetReps, repsOnly, isTimed, easierStep));
         if (rangeMax != null && rangeMax > resetReps) {
           // Range-aware bodyweight climb on the LINEAR path too — a
           // running-goal pull-up main (4-6, linear) was frozen for a
@@ -3108,13 +3128,62 @@ export function applySessionSets(
     };
   }
 
-  if (uncalibrated || outcome !== "hold") return progressed(base);
+  const offered = (next: ProgramExercise) =>
+    withStepOffer(next, exercise, read, outcome, { weakest, rpeOk, noLoad });
+  if (uncalibrated || outcome !== "hold") return offered(progressed(base));
   const heavier = lifted !== null && lifted > exercise.weight + 0.01;
-  return {
+  return offered({
     ...recorded(base, read, reps, false, date),
     ...(lifted === null ? {} : { weight: lifted }),
     ...(heavier && base.baseReps !== undefined ? { reps: base.baseReps } : {}),
-  };
+  });
+}
+
+/**
+ * A push-up or a pull-up done with nothing added, after a session that was
+ * too hard to build on or reached the top of its range, with the offer of
+ * the step below or above it (H5). Too hard is a miss at about three reps a
+ * set or fewer, or any set with none. The top is the range's, or a fixed target's
+ * climb; a full push-up offers a harder one only once it has climbed to
+ * `NO_LOAD_MAX_REPS` with nothing to load, as anyone else is told to add
+ * load. Which step it comes to is the person's kit, level and sore areas
+ * (`offeredStep`), and taking it is theirs.
+ */
+function withStepOffer(
+  next: ProgramExercise,
+  done: ProgramExercise,
+  read: SessionRead,
+  outcome: ReturnType<typeof sessionOutcome>,
+  {
+    weakest,
+    rpeOk,
+    noLoad,
+  }: { weakest: number; rpeOk: boolean; noLoad: boolean }
+): ProgramExercise {
+  const { exerciseId } = done;
+  if (
+    done.repUnit === "seconds" ||
+    !climbsInReps(exerciseId, liftedLoad(exerciseId, read.weight) ?? 0)
+  )
+    return next;
+  if (outcome !== "step") {
+    const tooHard =
+      weakest === 0 ||
+      (outcome === "miss" && recordedReps(read) <= TOO_HARD_REPS);
+    return tooHard && stepsFrom(exerciseId, "easier").length > 0
+      ? { ...next, stepOffer: { exerciseId, way: "easier" } }
+      : next;
+  }
+  if (!rpeOk || stepsFrom(exerciseId, "harder").length === 0) return next;
+  const easierStep = isEasierStep(exerciseId);
+  if (!easierStep && !noLoad) return next;
+  const top = easierStep
+    ? (done.repRangeMax ??
+      impliedDoubleRangeMax(done.baseReps ?? done.reps, true, false, true))
+    : NO_LOAD_MAX_REPS;
+  return top !== undefined && weakest >= top
+    ? { ...next, stepOffer: { exerciseId, way: "harder" } }
+    : next;
 }
 
 /**

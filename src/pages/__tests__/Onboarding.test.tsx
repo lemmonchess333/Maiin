@@ -771,6 +771,45 @@ describe("inspect the generated week", () => {
     builder.mockRestore();
   });
 
+  it("asks how many pull-ups past beginner level, and plans an easier pull under five (H5)", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      experience: "beginner",
+      daysPerWeek: 4,
+      equipment: "home_gym",
+      pullUpBar: true,
+    });
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit setup" }));
+    const question = () =>
+      screen.queryByRole("radiogroup", {
+        name: "How many pull-ups can you do?",
+      });
+    expect(question()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Some experience/ }));
+    const ids = () =>
+      (
+        builder.mock.results.at(-1)!.value.programState.workouts as WorkoutDay[]
+      ).flatMap((day) => day.exercises.map((e) => e.exerciseId));
+    expect(ids()).toContain("pull-ups");
+    // Nothing is chosen for them.
+    expect(
+      within(question()!)
+        .getAllByRole("radio")
+        .some((radio) => radio.getAttribute("aria-checked") === "true")
+    ).toBe(false);
+    fireEvent.click(within(question()!).getByRole("radio", { name: "1 to 4" }));
+    expect(builder.mock.calls.at(-1)![0]).toMatchObject({ pullUps: 1 });
+    expect(ids()).not.toContain("pull-ups");
+    expect(ids()).toContain("pull-up-negative");
+    // A bar turned off takes the question and its answer away.
+    fireEvent.click(screen.getByRole("switch", { name: SETUP.pullUpBar }));
+    expect(question()).toBeNull();
+    expect(builder.mock.calls.at(-1)![0].pullUps).toBeUndefined();
+    builder.mockRestore();
+  });
+
   it("gives no equipment its pull with a doorway bar, and drops the note", () => {
     saveOnboardingDraft("setup-test", {
       ...draft,

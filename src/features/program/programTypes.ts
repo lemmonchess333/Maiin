@@ -247,6 +247,12 @@ export interface ProgramExercise {
    */
   stretched?: StretchedBy;
   /**
+   * H5: the last session was too hard for this bodyweight lift, or reached
+   * the top of its range, so the next one offers the step below or above it
+   * (`bodyweightSteps.ts`). That session's finish drops it.
+   */
+  stepOffer?: StepOffer;
+  /**
    * Lift4 (11): the lift an equipment or injury swap put this one in place
    * of, so a save that lifts the limitation brings it back
    * (`restoreSwappedLifts`).
@@ -296,6 +302,14 @@ export interface StretchedBy {
   /** The reps the target climbs to at `weight`: the same effort as the
    *  range's bottom at `next` (`stretchedRepCeiling`). */
   ceiling: number;
+}
+
+/** An offer to move a push-up or a pull-up a step down or up. */
+export interface StepOffer {
+  /** The exercise it was made for. A swap to another leaves this behind, and
+   *  nothing reads it there (`stepOfferOf`). */
+  exerciseId: string;
+  way: "easier" | "harder";
 }
 
 /** The plan's own stretch of this lift's target, if it was this lift's. */
@@ -1380,6 +1394,7 @@ export function normalizeExercise(
     ...(ex.notes !== undefined ? { notes: ex.notes } : {}),
     ...(ex.lowered !== undefined ? { lowered: ex.lowered } : {}),
     ...(ex.stretched !== undefined ? { stretched: ex.stretched } : {}),
+    ...(ex.stepOffer !== undefined ? { stepOffer: ex.stepOffer } : {}),
     ...(ex.swappedFrom !== undefined ? { swappedFrom: ex.swappedFrom } : {}),
     ...(ex.supersetWith !== undefined ? { supersetWith: ex.supersetWith } : {}),
   };

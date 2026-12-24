@@ -199,9 +199,11 @@ export function represcribeWorkouts(
       // A lowered lift's way back is a weight for the old target, and its
       // line names that target (Lift4); neither holds for the new one. A
       // stretched target's line names the old range's ceiling (Pgm7 A3),
-      // and the new target starts inside the new range.
+      // and the new target starts inside the new range, whose top no session
+      // has reached yet (H5's offer of a step).
       delete out.lowered;
       delete out.stretched;
+      delete out.stepOffer;
       return out;
     }),
   }));
