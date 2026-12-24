@@ -11,6 +11,7 @@ import {
   calorieAnswer,
   calorieProblems,
   inUnits,
+  sumInWords,
   type CalorieInputs,
 } from "@/website/tools/calories";
 
@@ -55,6 +56,19 @@ describe("the calorie calculator", () => {
   it("is for adults", () => {
     expect(answer({ age: "17" })).toEqual({ none: "input" });
     expect(calorieProblems({ ...example, age: "17" }).age).toMatch(/18/);
+  });
+
+  it("writes the sum it did, with the activity the app multiplies by", () => {
+    for (const { value, factor } of ACTIVITY) {
+      const got = answer({ activity: value });
+      expect("none" in got ? 0 : Math.round(got.bmr * factor)).toBe(
+        "none" in got ? 1 : got.tdee
+      );
+    }
+    const got = answer({});
+    expect("none" in got ? "" : sumInWords(got, example)).toBe(
+      "10 × 70 + 6.25 × 175 − 5 × 30 − 78"
+    );
   });
 
   it("never prints under 1,200 kcal, whoever asks", () => {

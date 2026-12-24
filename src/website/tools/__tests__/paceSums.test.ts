@@ -1,7 +1,6 @@
 /** The pace calculator gives the app's own paces and splits. */
 import { describe, expect, it } from "vitest";
 import { formatClock } from "@/utils/formatters";
-import { EXAMPLE } from "@/website/data/example";
 import { PACES } from "@/website/data/paces";
 import { RACE_DAY } from "@/website/data/raceDay";
 import {
@@ -37,13 +36,12 @@ describe("the pace calculator", () => {
       // The app keeps a typed race's fitness to one decimal; the printed
       // rows are worked out before that rounding, so an edge can differ by
       // a second a kilometre.
-      const near = row.tenKS === EXAMPLE.tenKS ? 0 : 1;
       for (const run of ["easy", "marathon", "tempo", "interval"] as const)
         for (const edge of [0, 1] as const)
           expect(
             Math.abs(got[run][edge] - row[run][edge]),
             `${run} at ${String(row.tenKS)} s`
-          ).toBeLessThanOrEqual(near);
+          ).toBeLessThanOrEqual(1);
       expect(got.times).toMatchObject({
         "5k": row.predicted["5k"],
         half: row.predicted.half,

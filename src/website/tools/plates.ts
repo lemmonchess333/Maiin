@@ -191,8 +191,7 @@ export function inUnit(s: PlateInputs, unit: LiftUnit): Partial<PlateInputs> {
   const answer = plateAnswer(s);
   if ("problem" in answer)
     return { unit, own: null, weight: String(barsFor(unit)[0]) };
-  const other =
-    unit === "lbs" ? kgToLb(answer.total) : lbToKg(answer.total);
+  const other = unit === "lbs" ? kgToLb(answer.total) : lbToKg(answer.total);
   const step = stepOf({ ...s, unit });
   const bar = barOf({ ...s, unit });
   return {

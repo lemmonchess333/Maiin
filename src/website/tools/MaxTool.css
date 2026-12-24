@@ -1,0 +1,132 @@
+@layer components {
+  .tool-max {
+    border-radius: 28px;
+    background: hsl(var(--site-lift-stage));
+    --muted-foreground: 245 10% 34%;
+    --track-fill: 246 82% 66% / 0.18;
+  }
+  .tool-max-top {
+    display: grid;
+    gap: 28px;
+  }
+  .tool-max-answer h2 {
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .tool-max-answer output {
+    display: block;
+  }
+  .tool-max-range,
+  .tool-max-none {
+    display: block;
+    margin-block: 4px 10px;
+    font-size: 76px;
+    line-height: 80px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: hsl(var(--lifting-strong));
+  }
+  .tool-max-none {
+    color: hsl(var(--foreground));
+    font-size: 48px;
+    letter-spacing: -0.02em;
+  }
+  .tool-max-range small {
+    font-size: 0.36em;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .tool-max-answer .tool-note {
+    display: block;
+    min-height: 48px;
+    max-width: 28em;
+  }
+
+  /* The slider under them: its thumb stands under the column it names. */
+  .tool-max-reps input {
+    display: block;
+    width: calc(95% + 34px);
+    margin-left: calc(2.5% - 17px);
+  }
+  .tool-max-reps label {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .tool-max-reps b {
+    min-width: 1.3em;
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 359px) {
+    .tool-max-range {
+      font-size: 60px;
+      line-height: 66px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tool-max-range {
+      font-size: 104px;
+      line-height: 112px;
+    }
+    .tool-max-none {
+      font-size: 72px;
+      line-height: 112px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-max-top {
+      grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+      gap: 72px;
+      align-items: end;
+    }
+  }
+  @media (min-width: 1200px) {
+    .tool-max-range {
+      font-size: 148px;
+      line-height: 144px;
+    }
+  }
+
+  /* ─── Two lifters, one weight ──────────────────────────────── */
+  .tool-dots {
+    display: grid;
+    gap: 28px;
+  }
+  .tool-dots p {
+    margin-bottom: 10px;
+  }
+  .tool-dots p b {
+    margin-right: 6px;
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 700;
+  }
+  .tool-dots div > span {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 3px;
+  }
+  .tool-dots i {
+    aspect-ratio: 1 / 3.4;
+    border-radius: 4px;
+    background: hsl(var(--lifting));
+  }
+  @media (min-width: 768px) {
+    .tool-dots div > span {
+      gap: 6px;
+    }
+    .tool-dots i {
+      aspect-ratio: 1 / 3;
+      border-radius: 7px;
+    }
+  }
+}

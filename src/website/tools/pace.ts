@@ -81,7 +81,10 @@ export const PACE_ADDRESS: ToolAddress<PaceInputs> = {
 
 /** Only what a time is made of goes in an address. */
 const plainTime = (text: string) =>
-  text.trim().replace(/[^\d:]+/g, ":").slice(0, 8);
+  text
+    .trim()
+    .replace(/[^\d:]+/g, ":")
+    .slice(0, 8);
 
 export interface PaceAnswer {
   easy: PaceBand;

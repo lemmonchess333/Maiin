@@ -1,0 +1,98 @@
+@layer components {
+  /* ─── The bar ──────────────────────────────────────────────── */
+  .tool-bar {
+    --tall: 176px;
+    display: flex;
+    align-items: center;
+    height: var(--tall);
+    margin: 24px -16px 28px;
+  }
+  .tool-end {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    min-width: 0;
+    height: 100%;
+  }
+  .tool-end[data-side="left"] {
+    display: none;
+    flex-direction: row-reverse;
+  }
+  .tool-shaft,
+  .tool-sleeve,
+  .tool-collar {
+    background: linear-gradient(
+      hsl(240 4% 38%),
+      hsl(240 6% 82%) 38%,
+      hsl(240 4% 34%)
+    );
+  }
+  .tool-shaft {
+    flex: 0 0 18%;
+    height: 10px;
+  }
+  .tool-collar {
+    flex: none;
+    width: 14px;
+    height: 40px;
+    border-radius: 4px;
+  }
+  .tool-sleeve {
+    flex: 1 1 0;
+    height: 20px;
+  }
+  .tool-plate {
+    display: grid;
+    flex: 0 1 calc(var(--w) * var(--tall) * 0.17);
+    place-items: center;
+    min-width: 0;
+    height: calc(var(--h) * var(--tall));
+    margin-inline: 1px;
+    border-radius: 7px;
+    background: linear-gradient(
+      to right,
+      hsl(0 0% 0% / 0.22),
+      transparent 24% 76%,
+      hsl(0 0% 0% / 0.22)
+    );
+    background-color: hsl(var(--lifting-fill));
+  }
+  .tool-plate b {
+    rotate: 90deg;
+    font-size: 15px;
+    line-height: 1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: hsl(0 0% 100%);
+  }
+  .tool-end[data-side="left"] .tool-plate b {
+    rotate: -90deg;
+  }
+  @media (min-width: 768px) {
+    .tool-bar {
+      --tall: 260px;
+      margin: 36px -36px 40px;
+    }
+    .tool-end[data-side="left"] {
+      display: flex;
+    }
+    .tool-shaft {
+      flex-basis: 20%;
+      height: 14px;
+    }
+    .tool-collar {
+      width: 18px;
+      height: 52px;
+    }
+    .tool-sleeve {
+      height: 28px;
+    }
+    .tool-plate {
+      margin-inline: 1.5px;
+      border-radius: 10px;
+    }
+    .tool-plate b {
+      font-size: 20px;
+    }
+  }
+}

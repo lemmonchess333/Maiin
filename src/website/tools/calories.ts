@@ -35,17 +35,28 @@ export const GOALS: readonly { value: Goal; label: string }[] = [
   { value: "gain", label: "Gain" },
 ];
 
-/** `ACTIVITY_LABELS`, in two parts. */
+/** `ACTIVITY_LABELS`, in two parts, with the number each multiplies by. */
 export const ACTIVITY: readonly {
   value: ActivityLevel;
   title: string;
   line: string;
+  factor: number;
 }[] = [
-  { value: "sedentary", title: "Sedentary", line: "desk job" },
-  { value: "light", title: "Light", line: "1 to 3 days a week" },
-  { value: "moderate", title: "Moderate", line: "3 to 5 days a week" },
-  { value: "active", title: "Active", line: "6 to 7 days a week" },
-  { value: "very_active", title: "Very active", line: "athlete" },
+  { value: "sedentary", title: "Sedentary", line: "desk job", factor: 1.2 },
+  { value: "light", title: "Light", line: "1 to 3 days a week", factor: 1.375 },
+  {
+    value: "moderate",
+    title: "Moderate",
+    line: "3 to 5 days a week",
+    factor: 1.55,
+  },
+  {
+    value: "active",
+    title: "Active",
+    line: "6 to 7 days a week",
+    factor: 1.725,
+  },
+  { value: "very_active", title: "Very active", line: "athlete", factor: 1.9 },
 ];
 
 export interface CalorieInputs {
@@ -228,4 +239,11 @@ export function calorieAnswer(
         ? "floor"
         : null,
   };
+}
+
+/** The sum with the visitor's own figures in it. */
+export function sumInWords(answer: CalorieAnswer, state: CalorieInputs) {
+  const n = (x: number) => String(Math.round(x * 10) / 10);
+  const sex = state.sex === "male" ? 5 : state.sex === "female" ? -161 : -78;
+  return `10 × ${n(answer.kg)} + 6.25 × ${n(answer.cm)} − 5 × ${n(answer.age)} ${sex < 0 ? "−" : "+"} ${String(Math.abs(sex))}`;
 }

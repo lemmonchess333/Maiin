@@ -1,0 +1,213 @@
+/* The calculators' hub: four large tiles, each a worked example on its own
+   ground, and the whole tile is the link. */
+@layer components {
+  .tools-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .tools-grid > li {
+    display: grid;
+  }
+  .tools-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 22px 20px 24px;
+    overflow: hidden;
+    border-radius: 28px;
+  }
+  .tools-tile h2 a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 26px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+  .tools-tile h2 a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+  }
+  .tools-tile h2 a:focus-visible {
+    outline: none;
+  }
+  .tools-tile:has(:focus-visible) {
+    outline: 3px solid hsl(var(--foreground));
+    outline-offset: 3px;
+  }
+  .tools-tile h2 svg {
+    flex: none;
+    transition: translate var(--site-press) var(--site-ease);
+  }
+  @media (hover: hover) {
+    .tools-tile:hover h2 svg {
+      translate: 5px 0;
+    }
+  }
+  .tools-tile p {
+    color: hsl(var(--muted-foreground));
+  }
+  .tools-lavender {
+    background: hsl(var(--site-lift-stage));
+    --muted-foreground: 245 10% 34%;
+  }
+  .tools-orange {
+    background: hsl(var(--nutrition-strong));
+    --muted-foreground: 0 0% 100%;
+    color: hsl(0 0% 100%);
+  }
+  .tools-dark {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+  .tools-drawn {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    margin-top: 24px;
+  }
+  .tools-tile .tools-figure {
+    font-size: 60px;
+    line-height: 64px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: inherit;
+  }
+  .tools-figure + p {
+    margin-bottom: 20px;
+  }
+  .tools-figure small {
+    font-size: 0.4em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  [data-tool="toolPace"] .tools-figure {
+    color: hsl(var(--running-strong));
+  }
+  [data-tool="toolMax"] .tools-figure {
+    color: hsl(var(--lifting-strong));
+  }
+  .tools-tile .tool-fan {
+    margin-top: auto;
+  }
+  .tools-tile .tool-bar {
+    margin: auto -20px;
+    padding-block: 0;
+  }
+
+  .tools-paces {
+    display: grid;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tools-paces > div {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: center;
+  }
+  .tools-paces dt {
+    font-weight: 600;
+  }
+  .tools-paces dd {
+    width: calc(var(--share) * 1%);
+    min-width: max-content;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: hsl(var(--running-fill));
+    font-weight: 600;
+    line-height: 24px;
+    white-space: nowrap;
+    color: hsl(0 0% 100%);
+  }
+
+  .tools-macros {
+    display: flex;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 28px;
+  }
+  .tools-macros > div {
+    flex-basis: 0;
+    min-width: 64px;
+    padding: 16px 12px;
+    border-radius: 14px;
+    background: hsl(0 0% 100%);
+    color: hsl(var(--nutrition-strong));
+  }
+  .tools-macros dt {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .tools-macros dt::first-letter {
+    text-transform: uppercase;
+  }
+  .tools-macros dd {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 359px) {
+    .tools-tile .tools-figure {
+      font-size: 50px;
+      line-height: 56px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tools-grid {
+      gap: 20px;
+    }
+    .tools-tile {
+      min-height: 440px;
+      padding: 32px 36px 36px;
+    }
+    .tools-tile h2 a {
+      font-size: 32px;
+      line-height: 40px;
+    }
+    .tools-tile .tools-figure {
+      font-size: 96px;
+      line-height: 100px;
+    }
+    .tools-tile .tool-bar {
+      margin-inline: -36px;
+    }
+    .tools-tile .tool-fan {
+      height: 260px;
+    }
+    .tools-paces > div {
+      grid-template-columns: 120px minmax(0, 1fr);
+    }
+    .tools-macros > div {
+      padding: 20px;
+    }
+    .tools-macros dd {
+      font-size: 34px;
+      line-height: 42px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tools-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .tools-grid > li {
+      grid-column: span 6;
+    }
+    .tools-tile {
+      min-height: 600px;
+    }
+  }
+}
