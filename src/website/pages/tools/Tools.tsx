@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import { formatClock } from "@/utils/formatters";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import SiteLink from "@/website/chrome/SiteLink";
 import { grouped } from "@/website/parts/grouped";
@@ -67,7 +68,7 @@ function Calories() {
   return (
     <>
       <p className="tools-figure">
-        {grouped(kcal)} <small>kcal</small>
+        {grouped(kcal)} <small>{CALORIE_UNIT}</small>
       </p>
       <p>
         To hold {kg} kg at {cm} cm, training 3 to 5 days a week.

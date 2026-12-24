@@ -7,6 +7,7 @@
  * the session, weight and pace the words beside it give. Everyone else on
  * them is made up, so a page that shows people says "Example names."
  */
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import challenge from "./challenge.webp";
 import circle from "./circle.webp";
 import foodDay from "./food-day.webp";
@@ -54,7 +55,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   "food-day": screen(
     foodDay,
-    "The Food page on Friday 12 February: 1,007 kcal left of 2,122, with 47g of protein, 129g of carbs and 33g of fat to go, a line to type a meal into, and the food log."
+    `The Food page on Friday 12 February: 1,007 ${CALORIE_UNIT} left of 2,122, with 47g of protein, 129g of carbs and 33g of fat to go, a line to type a meal into, and the food log.`
   ),
   "run-detail": screen(
     runDetail,

@@ -170,7 +170,7 @@ function SpaceCard({
           reaches them at larger text. */}
       <PhotoCaption onPhoto={!!photo} className="px-3.5">
         <p
-          className={`${CARD_SIZE[size].name} font-bold leading-tight line-clamp-2 break-words ${
+          className={`${CARD_SIZE[size].name} font-bold line-clamp-2 break-words ${
             photo ? "text-white" : "text-foreground"
           }`}
         >

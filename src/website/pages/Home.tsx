@@ -3,9 +3,10 @@ import "./Home.css";
 import "@/website/parts/RouteFlight.css";
 import "@/website/parts/VoiceClip.css";
 import "@/website/parts/WeekRow.css";
-import { Suspense, lazy, useState } from "react";
+import { Suspense, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Mail, MapPin } from "lucide-react";
+import { lazyRetry } from "@/lib/lazyRetry";
 import AppStoreBadge from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
@@ -42,7 +43,7 @@ const loadInvite = () =>
       </p>
     ),
   }));
-const WebsiteInvite = lazy(loadInvite);
+const WebsiteInvite = lazyRetry(loadInvite);
 // Asked for with the page's own script, so the card is not a step behind.
 if (
   typeof window !== "undefined" &&

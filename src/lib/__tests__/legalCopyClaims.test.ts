@@ -1447,9 +1447,19 @@ describe("what shipped after the draft, as the code on main does it", () => {
   });
 
   it("the web checkout: RevenueCat Billing gets the account ID and the email, Stripe the card", () => {
-    const PURCHASE = read("../purchaseProvider.ts");
-    expect(PURCHASE).toMatch(/if \(email\) params\.set\("email", email\);/);
-    expect(PURCHASE).toMatch(
+    // The address both checkouts open, the web app's and troposfit.com's.
+    const LINK = read("../webPurchaseLink.ts");
+    expect(read("../purchaseProvider.ts")).toMatch(
+      /webPurchaseUrl\(plan, uid, email, token\)/
+    );
+    expect(read("../../website/account/start.ts")).toMatch(
+      /webPurchaseUrl\("yearly", who\.uid, who\.email \?\? ""\)/
+    );
+    // An Apple relay address is left out: the buyer types one of their own.
+    expect(LINK).toMatch(
+      /if \(email && !isAppleRelayEmail\(email\)\) params\.set\("email", email\);/
+    );
+    expect(LINK).toMatch(
       /https:\/\/pay\.rev\.cat\/\$\{encodeURIComponent\(token\)\}\/\$\{encodeURIComponent\(uid\)\}/
     );
     const processors = policySection(

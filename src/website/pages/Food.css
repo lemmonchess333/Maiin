@@ -432,40 +432,13 @@
     color: hsl(var(--muted-foreground));
   }
   .trend-plot input {
-    --thumb: 32px;
     display: block;
     width: calc(100% + 4px);
-    height: 44px;
     margin: 12px 0 0 -2px;
-    appearance: none;
     border-radius: 14px;
-    background: linear-gradient(
-        hsl(var(--foreground) / 0.14),
-        hsl(var(--foreground) / 0.14)
-      )
-      center / 100% 6px no-repeat;
-    cursor: pointer;
   }
   .trend-plot input[data-waiting] {
     visibility: hidden;
-  }
-  .trend-plot input::-webkit-slider-thumb {
-    appearance: none;
-    width: var(--thumb);
-    height: var(--thumb);
-    border-radius: 50%;
-    background: hsl(var(--foreground));
-  }
-  .trend-plot input::-moz-range-thumb {
-    width: var(--thumb);
-    height: var(--thumb);
-    border: 0;
-    border-radius: 50%;
-    background: hsl(var(--foreground));
-  }
-  .trend-plot input:focus-visible {
-    outline: 2px solid hsl(var(--foreground));
-    outline-offset: 2px;
   }
 
   /* ─── With Pro ─────────────────────────────────────────────── */
@@ -721,6 +694,18 @@
       gap: 128px 96px;
     }
   }
+}
+/* Outside the layer, as the app's own slider is (`index.css`): a layered
+   rule would lose to it. The track is the app's. */
+.trend-plot input[type="range"]::-webkit-slider-thumb {
+  width: 32px;
+  height: 32px;
+  margin-top: -13px;
+}
+.trend-plot input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
 }
 @keyframes said {
   from {

@@ -877,6 +877,81 @@ describe("DS ratchets — surface-level drift", () => {
     );
   });
 
+  /* The light design pass's bans (24 December 2026, DESIGN_DECISIONS §14ao).
+     Each was swept to nothing before it was turned on, so the floor is 0
+     and the message says what to use. The marketing site draws its own
+     page, so it is outside them. */
+  const APP_FILES = FILES.filter(
+    (file) => !relative(srcRoot, file).startsWith("website")
+  );
+  const offenders = (find: (src: string) => string[]) =>
+    APP_FILES.flatMap((file) =>
+      find(readFileSync(file, "utf8")).map(
+        (hit) => `${relative(repoRoot, file)}: ${hit}`
+      )
+    );
+
+  it("a run is RunIcon, a share is Share and the way back is BackButton", () => {
+    /* Footprints meant a run, a walk and a shoe; Share2 is Android's
+       share; an arrow and a chevron both went back. */
+    const BANNED = ["Footprints", "Share2", "ArrowLeft"];
+    expect(
+      offenders((src) => {
+        const lucide = [
+          ...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/g),
+        ]
+          .map((m) => m[1])
+          .join(",");
+        const names = lucide
+          .split(",")
+          .map((n) => n.trim().split(/\s+as\s+/)[0]);
+        return BANNED.filter((name) => names.includes(name));
+      })
+    ).toEqual([]);
+  });
+
+  it("text-lg does not appear (17 is text-base, 20 is text-h3)", () => {
+    expect(
+      offenders((src) =>
+        classNameChunks(src).filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+      )
+    ).toEqual([]);
+  });
+
+  it("a heading size carries its own tracking and line height", () => {
+    /* `--text-*--letter-spacing` and `--line-height` in index.css. A
+       tighter one beside the name made two headings of one size. */
+    expect(
+      offenders((src) =>
+        classNameChunks(src).filter((chunk) => {
+          const tokens = chunk.split(/\s+/);
+          return (
+            tokens.some((t) =>
+              /^text-(h1|h2|h3|hero|display|xl|2xl|3xl|4xl|5xl)$/.test(t)
+            ) &&
+            tokens.some((t) => t === "tracking-tight" || t === "leading-tight")
+          );
+        })
+      )
+    ).toEqual([]);
+  });
+
+  it("a picked option is optionTile, never a primary wash with a primary edge", () => {
+    /* A leaderboard's own row (`border-primary/25`) is a highlight, not a
+       choice, and stays. */
+    expect(
+      offenders((src) =>
+        classNameChunks(src).filter((chunk) => {
+          const tokens = chunk.split(/\s+/);
+          return (
+            tokens.includes("bg-primary/10") &&
+            tokens.includes("border-primary")
+          );
+        })
+      )
+    ).toEqual([]);
+  });
+
   /* No screen sets capitals with letter-spacing. A table's column headers
      were the one place (the workout's "SET  PREVIOUS  KG  REPS"), until the
      owner read that table as another app's (DESIGN_DECISIONS §14af). The

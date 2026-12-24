@@ -906,13 +906,39 @@ describe("a challenge bar's fill against its track — WCAG 1.4.11", () => {
 });
 
 describe("photo captions — the scrim holds through the words", () => {
-  it("Space's hero keeps the full scrim through its caption band, in white", () => {
-    const src = readFile("src/pages/Space.tsx");
-    expect(src).toMatch(/\$\{THEME\.scrim\} 0%, \$\{THEME\.scrim\} 40%/);
-    expect(src).not.toMatch(/text-white\/85/);
-    // White over a 0.55 black scrim over a white photo, the worst ground.
-    const ground = over([0, 0, 0], [1, 1, 1], 0.55);
-    expect(contrast([1, 1, 1], ground)).toBeGreaterThanOrEqual(AA_NORMAL);
+  it("a Space's short photograph is shaded under its name and its small lines", () => {
+    // The name and its lines stand on the hero Home uses, in its short form,
+    // so the shade is the stylesheet's and starts above the words.
+    const page = readFile("src/pages/Space.tsx");
+    expect(page).toMatch(/<PhotoHeroFrame\b[^>]*\bshort\b/);
+    expect(page).not.toMatch(/text-white\/\d/);
+    const rule = readFile("src/styles/components.css").match(
+      /\.photo-hero--short > \.photo-hero__photo::before \{([^}]*)\}/
+    )?.[1];
+    expect(rule).toBeDefined();
+    const above = Number(rule!.match(/--cover-words, 230px\) \+ (\d+)px/)?.[1]);
+    const stops = [
+      ...rule!.matchAll(/--cover-ground\) \/ ([\d.]+)\) (\d+)(?:px)?/g),
+    ].map((m) => ({ alpha: Number(m[1]), at: Number(m[2]) }));
+    expect(stops.length).toBeGreaterThanOrEqual(3);
+    /** The shade's strength this far under the top of the words. */
+    const shadeAt = (px: number) => {
+      const y = above + px;
+      const next = stops.findIndex((stop) => stop.at >= y);
+      if (next === -1) return stops[stops.length - 1].alpha;
+      const [from, to] = [stops[Math.max(0, next - 1)], stops[next]];
+      return to.at === from.at
+        ? to.alpha
+        : from.alpha +
+            ((to.alpha - from.alpha) * (y - from.at)) / (to.at - from.at);
+    };
+    const ground = hslToRgb(240, 10, 6);
+    // White words over a white photograph, the worst ground: the large name
+    // at the top of the block, and the small lines from its next line down.
+    const over0 = over(ground, [1, 1, 1], shadeAt(0));
+    expect(contrast([1, 1, 1], over0)).toBeGreaterThanOrEqual(3);
+    const over30 = over(ground, [1, 1, 1], shadeAt(30));
+    expect(contrast([1, 1, 1], over30)).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 });
 

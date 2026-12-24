@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { rangeFillPct } from "@/lib/rangeFill";
 import { WEIGHT_TREND } from "@/website/data/food";
 import { useInBrowser } from "@/website/parts/useInBrowser";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
@@ -101,6 +102,9 @@ export default function WeightTrend() {
               aria-label="A day"
               aria-valuetext={says}
               data-waiting={scripted ? undefined : ""}
+              style={
+                { "--range-pct": rangeFillPct(at, 0, LAST) } as CSSProperties
+              }
             />
           </div>
           <p className="site-small text-muted-foreground">

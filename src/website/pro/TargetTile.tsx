@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { TARGET_LINE } from "@/website/data/pro";
 import { grouped } from "@/website/parts/grouped";
 import Swap from "@/website/pro/Swap";
@@ -64,7 +65,7 @@ export default function TargetTile() {
 function Figure({ kcal, note }: { kcal: number; note: string }) {
   return (
     <p className="pro-figure">
-      <b>{grouped(kcal)}</b> <span>kcal</span> <small>{note}</small>
+      <b>{grouped(kcal)}</b> <span>{CALORIE_UNIT}</span> <small>{note}</small>
     </p>
   );
 }

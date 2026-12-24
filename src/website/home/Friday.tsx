@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { Barcode, Camera, Mic } from "lucide-react";
 import { SCAN_DEMO_RESULT as SCAN } from "@/components/paywall/scanDemoResult";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { AI_READS_A_DAY, PHOTO_WORDS, TYPED_FREE } from "@/website/copy";
 import { FOOD_LEFT, FOOD_LOG, WHAT_FITS } from "@/website/data/food";
 import type { SiteMacros } from "@/website/data/types";
@@ -77,7 +78,7 @@ function Composer({
           <p className="flex items-baseline justify-between gap-3">
             <b className="text-lg font-bold">{SCAN.title}</b>
             <span className="whitespace-nowrap">
-              <b className="font-bold">{SCAN.calories}</b> kcal
+              <b className="font-bold">{SCAN.calories}</b> {CALORIE_UNIT}
             </span>
           </p>
           <ul>
@@ -85,7 +86,9 @@ function Composer({
               <li key={item.name}>
                 {item.name}{" "}
                 <span className="text-muted-foreground">{item.portion}</span>
-                <span>{item.calories} kcal</span>
+                <span>
+                  {item.calories} {CALORIE_UNIT}
+                </span>
               </li>
             ))}
           </ul>
@@ -194,7 +197,7 @@ export default function Friday() {
                         </span>
                       </span>
                       <span className="whitespace-nowrap">
-                        {grouped(meal.kcal)} kcal
+                        {grouped(meal.kcal)} {CALORIE_UNIT}
                       </span>
                     </li>
                   ))}
@@ -219,7 +222,7 @@ export default function Friday() {
                   {food.portions === 1
                     ? ""
                     : `${String(food.portions)} portions, `}
-                  {food.kcal} kcal
+                  {food.kcal} {CALORIE_UNIT}
                 </span>
               </li>
             ))}

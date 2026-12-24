@@ -213,40 +213,10 @@
     }
   }
   .bar-slide {
-    --thumb: 32px;
     display: block;
     width: 100%;
-    height: 44px;
     margin-top: 16px;
-    appearance: none;
-    background: linear-gradient(
-        90deg,
-        hsl(var(--lifting-fill))
-          calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))),
-        hsl(var(--foreground) / 0.18) 0
-      )
-      center / 100% 8px no-repeat;
     border-radius: 14px;
-    cursor: pointer;
-  }
-  .bar-slide::-webkit-slider-thumb {
-    appearance: none;
-    width: var(--thumb);
-    height: var(--thumb);
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 2px 8px hsl(0 0% 0% / 0.4);
-  }
-  .bar-slide::-moz-range-thumb {
-    width: var(--thumb);
-    height: var(--thumb);
-    border: 0;
-    border-radius: 50%;
-    background: #fff;
-  }
-  .bar-slide:focus-visible {
-    outline: 2px solid hsl(var(--foreground));
-    outline-offset: 2px;
   }
   .the-bar-sets {
     display: grid;
@@ -801,6 +771,45 @@
       line-height: 52px;
     }
   }
+}
+/* Outside the layer, as the app's own slider is (`index.css`): a layered
+   rule would lose to it. */
+input.bar-slide[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--lifting-fill)) var(--at),
+    hsl(var(--foreground) / 0.18) var(--at)
+  );
+}
+input.bar-slide[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--lifting-fill)) var(--at),
+    hsl(var(--foreground) / 0.18) var(--at)
+  );
+}
+input.bar-slide[type="range"]::-moz-range-progress {
+  background: none;
+}
+input.bar-slide[type="range"]::-webkit-slider-thumb {
+  width: 32px;
+  height: 32px;
+  margin-top: -12px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 2px 8px hsl(0 0% 0% / 0.4);
+}
+input.bar-slide[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 2px 8px hsl(0 0% 0% / 0.4);
 }
 @keyframes swap-in {
   from {

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { DEFAULT_BAR_KG, platesPerSide } from "@/lib/plateMath";
+import { rangeFillPct } from "@/lib/rangeFill";
 import SiteLink from "@/website/chrome/SiteLink";
 import { PLATES, listed } from "@/website/home/facts";
 import { BAR_MAX, BAR_MIN, BAR_STEP } from "@/website/lifting/bar";
@@ -118,7 +119,7 @@ export default function TheBar() {
           data-waiting={scripted ? undefined : ""}
           style={
             {
-              "--at": ((kg - BAR_MIN) / (BAR_MAX - BAR_MIN)).toFixed(4),
+              "--at": rangeFillPct(kg, BAR_MIN, BAR_MAX),
             } as CSSProperties
           }
         />

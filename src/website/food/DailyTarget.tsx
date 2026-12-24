@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { FOOD_TARGET } from "@/website/home/facts";
 import { grouped } from "@/website/parts/grouped";
 
@@ -15,7 +16,8 @@ export default function DailyTarget() {
     <div className="site-card daily-target">
       <p className="text-muted-foreground">A daily target</p>
       <p className="daily-target-kcal">
-        <b className="site-figure">{grouped(FOOD_TARGET.kcal)}</b> kcal
+        <b className="site-figure">{grouped(FOOD_TARGET.kcal)}</b>{" "}
+        {CALORIE_UNIT}
       </p>
       <span className="daily-target-bar" aria-hidden="true">
         {MACROS.map(({ key, perGram }) => (

@@ -459,7 +459,7 @@ export default function RunSetupModal({
 
         {/* Grouped run setup: treadmill place switch + shoe row in one card
             instead of two separate full-width boxes. */}
-        <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
+        <div className="*:row-divider *:[--row-start:16px] overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
           {/* Where the run is done (Pgm8). The treadmill is a place, not a
               run type: the type above stays the session (a planned run's
               own), and this switch says it is run on a treadmill, with no
@@ -755,6 +755,7 @@ export default function RunSetupModal({
                   rgba(0,0,0,…) inactive styling (not dark-mode-safe); now the
                   radiogroup primitive with tokens + keyboard nav. */}
             <SegmentedControl
+              layout="fill-wrap"
               ariaLabel="Run goal"
               value={config.target.type}
               onChange={(type) =>
@@ -1229,7 +1230,7 @@ export default function RunSetupModal({
           {/* Single iOS-grouped card with hairline dividers instead of
               four separate stacked boxes. Auto-pause hides for
               manual-distance modes; state is preserved. */}
-          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
+          <div className="*:row-divider *:[--row-start:16px] overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
             {[
               {
                 label: "Auto-pause",

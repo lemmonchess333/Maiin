@@ -1,3 +1,4 @@
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import TwoTone from "@/website/parts/TwoTone";
 import OtherTools from "@/website/tools/OtherTools";
@@ -20,7 +21,7 @@ export default function CalorieBelow() {
           },
           {
             name: "Your goal",
-            what: "500 kcal under to lose, 300 over to gain, and never a target under 1,200.",
+            what: `500 ${CALORIE_UNIT} under to lose, 300 over to gain, and never a target under 1,200.`,
           },
           {
             name: "Protein, carbs and fat",
