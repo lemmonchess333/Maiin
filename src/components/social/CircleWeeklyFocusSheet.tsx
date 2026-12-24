@@ -79,7 +79,7 @@ export default function CircleWeeklyFocusSheet({
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 space-y-3 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] space-y-3 pb-4">
         <div className="space-y-2" role="radiogroup" aria-label="Weekly focus">
           {options.map((focus) => (
             <button

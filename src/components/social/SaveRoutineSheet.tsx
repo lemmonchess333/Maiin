@@ -165,7 +165,7 @@ export default function SaveRoutineSheet({
           : "A copy of this workout. You can run it again from the Train tab."
       }
     >
-      <div className="overflow-y-auto min-h-0 px-4 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-[16px] pb-5 pt-3 space-y-4">
         {/* Name input */}
         <div className="space-y-2">
           <label
@@ -180,7 +180,7 @@ export default function SaveRoutineSheet({
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
             placeholder="e.g. Push A"
-            className="ds-input text-sm"
+            className="ds-input text-base"
           />
         </div>
 

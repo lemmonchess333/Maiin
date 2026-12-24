@@ -441,7 +441,7 @@ export function ShareCardSheet({
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-4 space-y-4">
         {/* Scaled live preview (the offscreen capture node is separate) */}
         <div className="flex justify-center">
           <m.div
@@ -605,7 +605,7 @@ export function ShareCardSheet({
 
       {/* Under the choices and always in view: a card is good to send as it
           opens, and Share was a screen's scroll below it. */}
-      <div className="shrink-0 px-4 pt-2 pb-4">
+      <div className="shrink-0 px-[16px] pt-2 pb-4">
         <Button
           variant="primary"
           fullWidth

@@ -251,7 +251,7 @@ export function ChallengeList({
         title={opened?.name ?? ""}
       >
         {opened && (
-          <div className="overflow-y-auto min-h-0 px-4 pb-2">
+          <div className="overflow-y-auto min-h-0 px-[16px] pb-2">
             <Suspense
               fallback={
                 <div className="flex justify-center py-6">

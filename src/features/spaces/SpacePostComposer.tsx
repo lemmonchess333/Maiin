@@ -243,7 +243,7 @@ export default function SpacePostComposer({
     <BottomSheet open={open} onOpenChange={handleOpenChange} title="New post">
       {/* Scrollable form body above a sticky submit footer so "Post to space"
           is always visible regardless of photo previews or session rows. */}
-      <div className="px-4 pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
+      <div className="px-[16px] pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">

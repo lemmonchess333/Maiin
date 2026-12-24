@@ -133,7 +133,7 @@ export default function ExerciseCompareSheet({
       title={exerciseName}
       description={`Comparing best at ${repBucketLabel(bucket).toLowerCase()}`}
     >
-      <div className="overflow-y-auto min-h-0 px-4 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-[16px] pb-5 pt-3 space-y-4">
         {/* One card, the two sets as its rows with their figures in one
             column, so they read down against each other; then the gap, then
             the way to the lift's history. */}

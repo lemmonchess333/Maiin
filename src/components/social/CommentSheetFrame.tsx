@@ -69,10 +69,12 @@ export default function CommentSheetFrame({
       {panel ? (
         // Report, Block user and Delete happen in the sheet, in place of
         // the list (CommentPanels says why a dialog cannot go over it).
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">{panel}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-[16px] py-3">
+          {panel}
+        </div>
       ) : (
         <>
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
+          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] py-3 space-y-3">
             <CommentListStatus status={status} onRetry={onRetry} />
             {children}
           </div>
@@ -140,7 +142,7 @@ export function CommentComposer({
 }: CommentComposerProps) {
   const held = sending || needsVerification || isRestricted;
   return (
-    <div className="px-4 pt-3 pb-4 space-y-2">
+    <div className="px-[16px] pt-3 pb-4 space-y-2">
       {isRestricted ? (
         <RestrictedNotice />
       ) : (
@@ -151,7 +153,7 @@ export function CommentComposer({
       {quickChips && quickChips.length > 0 && !isRestricted && (
         <div
           data-no-page-swipe
-          className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-0.5 pb-1.5"
+          className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pt-0.5 pb-1.5"
         >
           {quickChips.map((chip) => (
             <button

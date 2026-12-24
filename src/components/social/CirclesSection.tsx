@@ -1474,7 +1474,7 @@ export default function CirclesSection({
         title="What support would help?"
         description="Circles are small, invite-only groups around one shared goal. Numbers and photos stay private."
       >
-        <div className="overflow-y-auto min-h-0 px-4 space-y-2 pb-2">
+        <div className="overflow-y-auto min-h-0 px-[16px] space-y-2 pb-2">
           {COLD_START_OPTIONS.map((t) => (
             <button
               key={t.type}
@@ -1532,7 +1532,7 @@ export default function CirclesSection({
         title="Start a circle"
         description="Invite-only, 2–8 people. The circle sees check-ins and meet-ups, never your numbers, meals or photos."
       >
-        <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-2">
+        <div className="overflow-y-auto min-h-0 px-[16px] space-y-3 pb-2">
           {goalPrechosen ? (
             /* Goal already chosen (cold-start / hand-off) — show it as a
                compact confirmed header instead of re-showing the full
@@ -1630,7 +1630,7 @@ export default function CirclesSection({
             </p>
           )}
         </div>
-        <div className="shrink-0 border-t border-border/40 bg-background px-4 py-3">
+        <div className="shrink-0 border-t border-border/40 bg-background px-[16px] py-3">
           <Button
             className="w-full"
             loading={busy}
@@ -1654,7 +1654,7 @@ export default function CirclesSection({
         description="You already have a matching circle."
       >
         {trainTogether && (
-          <div className="px-4 space-y-2 pb-2">
+          <div className="px-[16px] space-y-2 pb-2">
             <Button
               className="w-full"
               onClick={() => {
@@ -1696,7 +1696,7 @@ export default function CirclesSection({
         title="Join a circle"
         description="Paste the invite code a friend shared with you."
       >
-        <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-3">
+        <div className="overflow-y-auto min-h-0 px-[16px] space-y-3 pb-3">
           <input
             type="text"
             value={joinInput}
@@ -1706,7 +1706,7 @@ export default function CirclesSection({
             className="ds-input text-sm font-mono"
           />
         </div>
-        <div className="shrink-0 border-t border-border/40 bg-background px-4 py-3">
+        <div className="shrink-0 border-t border-border/40 bg-background px-[16px] py-3">
           <Button
             variant="neutral"
             className="w-full"
@@ -1733,7 +1733,7 @@ export default function CirclesSection({
         description={detailOf ? memberLine(detailOf.space) : undefined}
       >
         {detailOf && (
-          <div className="overflow-y-auto min-h-0 px-4 space-y-4 pb-2">
+          <div className="overflow-y-auto min-h-0 px-[16px] space-y-4 pb-2">
             {visibleMembers === null && (
               <div className="flex justify-center py-6">
                 <Spinner label="Loading circle" />
@@ -2136,7 +2136,7 @@ export default function CirclesSection({
         description="Invite 1–7 people. The circle sees check-ins and meet-ups, never your numbers, meals or photos."
       >
         {inviteHandoff && (
-          <div className="px-4 space-y-3 pb-2">
+          <div className="px-[16px] space-y-3 pb-2">
             {/* An expired code is not shown or offered; the one way on is
                 a new code, which this sheet then shows. */}
             {!handoffCodeExpired && (

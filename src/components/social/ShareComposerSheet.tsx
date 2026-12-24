@@ -196,7 +196,7 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="overflow-y-auto min-h-0 px-4 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-[16px] pb-5 pt-3 space-y-4">
         {/* Activity preview */}
         <div className="rounded-xl bg-card px-3.5 py-3 surface-flat dark:bg-muted/50 dark:shadow-none">
           <p className="text-sm font-semibold text-foreground truncate">
@@ -230,7 +230,7 @@ export default function ShareComposerSheet() {
             rows={2}
             aria-label="Add a note (optional)"
             aria-invalid={captionIsProfane}
-            className="ds-input resize-none text-sm"
+            className="ds-input resize-none text-base"
           />
           {caption.length > 0 && (
             <span className="absolute bottom-2 right-3 text-caption text-muted-foreground">
