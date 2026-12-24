@@ -199,7 +199,7 @@ export default function LeagueResultReveal({
             ref={titleRef}
             id={titleId}
             tabIndex={-1}
-            className="text-h2 font-bold text-balance break-words"
+            className="text-h2 font-extrabold text-balance break-words"
             style={{ outline: "none" }}
           >
             {resultTitle(result)}

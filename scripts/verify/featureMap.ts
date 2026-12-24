@@ -623,6 +623,24 @@ export const FEATURES: Feature[] = [
       "days against their targets; no chart past the screen's edge.",
   },
   {
+    id: "your-routes",
+    title: "Your routes: the shapes of the runs with a map",
+    needs: "signed-in",
+    sources: [
+      "src/pages/YourRoutes.tsx",
+      "src/components/analytics/RouteWall.tsx",
+      "src/lib/routeShape.ts",
+    ],
+    route: "/history/routes",
+    steps: [
+      { goto: "history/routes" },
+      { see: { role: "heading", name: "Your routes", level: 1 } },
+    ],
+    expected:
+      "A drawing of each saved run that has a route, newest first, each a " +
+      "link to its run; with none, a line that says where they come from.",
+  },
+  {
     id: "training-history",
     title: "Training history: saved lifts and runs",
     needs: "signed-in",

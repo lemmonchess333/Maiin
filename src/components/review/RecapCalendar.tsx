@@ -30,7 +30,7 @@ export default function RecapCalendar({
     <div role="img" aria-label={trainedWords(days)}>
       <div
         aria-hidden="true"
-        className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold tabular-nums"
+        className="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold font-mono tabular-nums"
       >
         {dayOfWeekLetters().map((letter, i) => (
           <span key={i} className="pb-0.5 font-medium text-muted-foreground">
@@ -44,7 +44,7 @@ export default function RecapCalendar({
             <span
               key={cell.key}
               className={cn(
-                "grid h-[clamp(28px,4.4svh,38px)] place-items-center rounded-[10px]",
+                "grid h-[clamp(28px,4.4svh,38px)] place-items-center rounded-lg",
                 fill(days[cell.key])
               )}
             >

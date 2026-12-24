@@ -222,7 +222,7 @@ function BoardLine({
   const name = entry.displayName || "Athlete";
   return (
     <div className="row-divider flex min-h-[48px] items-center gap-3 text-sm [--row-end:0px]">
-      <span className="w-5 shrink-0 text-right font-medium tabular-nums text-muted-foreground">
+      <span className="w-5 shrink-0 text-right font-medium font-mono tabular-nums text-muted-foreground">
         {rank}
       </span>
       <ProfileLink
@@ -239,7 +239,7 @@ function BoardLine({
           {name}
         </span>
       </ProfileLink>
-      <span className="font-semibold tabular-nums">
+      <span className="font-semibold font-mono tabular-nums">
         {formatChallengeValue(
           challenge.metric,
           entry.currentValue,

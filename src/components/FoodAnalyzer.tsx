@@ -1557,7 +1557,7 @@ export default function FoodAnalyzer({
                             >
                               <Minus className="size-3.5" />
                             </button>
-                            <span className="text-sm font-medium tabular-nums text-foreground w-9 text-center">
+                            <span className="text-sm font-medium font-mono tabular-nums text-foreground w-9 text-center">
                               {item.multiplier}×
                             </span>
                             <button

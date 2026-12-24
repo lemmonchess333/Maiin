@@ -150,7 +150,7 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
             goBackOr(navigate, "/social");
           }}
         />
-        <h1 className="min-w-0 text-2xl font-bold break-words">{title}</h1>
+        <h1 className="min-w-0 text-h1 font-extrabold break-words">{title}</h1>
       </div>
       <SegmentedControl
         ariaLabel="Followers or following"

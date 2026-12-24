@@ -80,7 +80,7 @@ function ProgressBar({
       {/* Tier metal stays on the BAR; the label is muted. A raw metal hex
           can never be light-mode text — gold #FFD700 measures 1.39:1 on
           the white card, silver 1.82:1 (2026-08-22 frame sweep). */}
-      <p className="text-caption text-muted-foreground">{label}</p>
+      <p className="text-micro text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -237,7 +237,7 @@ export function BadgeGrid() {
                     {earned ? (
                       // Muted, not the tier metal — bronze was 3.14:1 as
                       // an 11px date on white; the badge art carries tier.
-                      <p className="text-caption mt-1 text-muted-foreground">
+                      <p className="text-micro mt-1 text-muted-foreground">
                         {formatDayMonthYear(new Date(badge.earnedAt!))}
                       </p>
                     ) : progress && progress.pct > 0 && progress.pct < 1 ? (

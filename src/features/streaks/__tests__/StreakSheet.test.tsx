@@ -301,13 +301,9 @@ describe("StreakSheet", () => {
       const arc = sheet.querySelectorAll("[data-next-tier] svg circle");
       expect(arc.length).toBeGreaterThan(0);
       for (const circle of arc)
-        expect(circle.getAttribute("stroke")?.toUpperCase()).toMatch(
-          /^#7B72E9/
-        );
+        expect(circle.getAttribute("stroke")).toContain("var(--lifting)");
       const fill = sheet.querySelector<HTMLElement>("[data-streak-bar] > div");
-      expect(fill?.style.background.toUpperCase().replace(/\s/g, "")).toMatch(
-        /^(#7B72E9|RGB\(123,114,233\))/
-      );
+      expect(fill?.style.background).toContain("var(--lifting)");
       expect(fill?.style.width).toBe(`${(20 / 30) * 100}%`);
       expect(sheet.innerHTML.toUpperCase()).not.toContain("#FFD700");
       expect(sheet.innerHTML).not.toMatch(/achievement/);

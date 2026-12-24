@@ -1320,12 +1320,13 @@ html.launching [data-brand-mark] {
    neutral edge shadow helps them read on light cards, including list-size
    cutouts. On a dark one the man reads by himself, but his kit is near
    black: a bench, a cable stack and a plate were lost in the card, so it
-   is lifted a little and given the same hairline in the light colour. */
+   has the same hairline in the light colour. The drawing itself is not
+   brightened: half of its white was already at the top, and lost its ink. */
 .exercise-drawing {
   filter: drop-shadow(0 0 0.65px hsl(var(--foreground) / 0.5));
 }
 .dark .exercise-drawing {
-  filter: brightness(1.12) drop-shadow(0 0 0.5px hsl(var(--foreground) / 0.8));
+  filter: drop-shadow(0 0 0.5px hsl(var(--foreground) / 0.8));
 }
 
 /* The muscle maps' man is the same drawing, so he takes the same hairline:

@@ -576,7 +576,7 @@ export default function RecipeBuilderSheet({
               </div>
               <PortionFigures figures={perServing} macroText={formatMacro} />
               {(perServing.fiber > 0 || per100g) && (
-                <div className="space-y-0.5 text-xs text-muted-foreground">
+                <div className="space-y-1 text-xs text-muted-foreground">
                   {perServing.fiber > 0 && (
                     <p>Fibre {formatMacro(perServing.fiber)}g</p>
                   )}

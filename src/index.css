@@ -1029,6 +1029,11 @@ html {
   outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
+/* A heading a screen moves focus to is a place to read from, not a control:
+   Finish drew a box round "Pull A done". */
+:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
 /* Remove outline for mouse/touch, keep for keyboard */
 :focus:not(:focus-visible) {
   outline: none;

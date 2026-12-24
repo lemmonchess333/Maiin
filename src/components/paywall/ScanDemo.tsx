@@ -727,7 +727,7 @@ function ResultSheet({ live }: { live: boolean }) {
                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     <Minus className="size-3.5" />
                   </span>
-                  <span className="w-9 text-center text-sm font-medium tabular-nums text-foreground">
+                  <span className="w-9 text-center text-sm font-medium font-mono tabular-nums text-foreground">
                     1×
                   </span>
                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">

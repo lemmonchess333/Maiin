@@ -258,7 +258,7 @@ export default function ReportForm({
             rows={3}
             maxLength={FREEFORM_MAX}
           />
-          <p className="text-caption text-muted-foreground text-right mt-0.5">
+          <p className="text-caption font-mono text-muted-foreground text-right mt-0.5">
             {freeform.length} / {FREEFORM_MAX}
           </p>
         </div>

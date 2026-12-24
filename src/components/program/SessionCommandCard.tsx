@@ -175,6 +175,7 @@ export default function SessionCommandCard({
             {meta.length > 0 && (
               <div className="mt-2">
                 <MetaLine
+                  className="font-medium text-foreground"
                   // The line opens here, where "about 55 min" follows a
                   // status on the photograph's.
                   items={meta.map((fact, i) =>
@@ -182,7 +183,6 @@ export default function SessionCommandCard({
                       ? fact.charAt(0).toUpperCase() + fact.slice(1)
                       : fact
                   )}
-                  className="font-medium text-foreground"
                 />
               </div>
             )}
