@@ -1023,6 +1023,8 @@ export const FEATURES: Feature[] = [
         },
       },
       { see: { role: "list", name: "Also in Pro" } },
+      // Until their numbers are read the card holds its place, empty.
+      { see: { css: "[data-pro-lead]:not([aria-busy])" } },
     ],
     expected:
       "The Pro offer led by the account's own calorie target, the other " +
