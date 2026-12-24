@@ -18,6 +18,7 @@
  *   - inline checkout error is visible
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import {
   render,
@@ -377,17 +378,16 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent)
     ).toEqual([
-      "Meals read from a photo, a label or your own words, up to 10 a day",
+      `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day`,
       "A calorie target that adapts to you",
+      // Run27 (18): the ultras are Pro after week 1 too.
+      "Half marathon, marathon and ultra plans beyond week 1",
       "Macros that shift with your training",
-      "Running paces that follow your fitness",
-      "Readiness from your sleep and heart rate in Apple Health",
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
       // training load chart out of them, so the line names what is there.
       "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
-      // Run27 (18): the ultras are Pro after week 1 too.
-      "Half marathon, marathon and ultra plans beyond week 1",
+      "Readiness from your sleep and heart rate in Apple Health",
     ]);
     const freeKeeps = screen.getByText(
       "Free keeps your training plan, 5K and 10K race plans, run tracking, food search, and barcode scanning."
@@ -422,7 +422,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       within(screen.getByRole("list", { name: "What Pro includes" }))
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toHaveLength(7);
+    ).toHaveLength(6);
     expect(screen.queryByText(/^Free keeps/)).toBeNull();
   });
 

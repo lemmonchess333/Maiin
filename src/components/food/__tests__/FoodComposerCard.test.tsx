@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { createRef } from "react";
 
@@ -333,7 +334,7 @@ describe("FoodComposerCard — the day's AI reads, once nearly gone (wave2 B)", 
   const quota = (over: Record<string, unknown> = {}) => ({
     loading: false,
     remaining: 5,
-    limit: 10,
+    limit: DAILY_AI_LIMITS.pro,
     resetDate: new Date("2026-06-10T00:00:00"),
     ...over,
   });
@@ -369,7 +370,7 @@ describe("FoodComposerCard — the day's AI reads, once nearly gone (wave2 B)", 
   it("says what was used and when it comes back, with nothing to buy", () => {
     renderComposer({ scanUsage: quota({ remaining: 0 }) });
     const line = screen.getByText(
-      "You’ve used today’s 10 AI reads · they come back at 00:00"
+      `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads · they come back at 00:00`
     );
     // Only a Pro account gets here, so an offer of Pro would sell it the
     // plan it is on.

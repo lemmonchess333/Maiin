@@ -12,6 +12,7 @@
  *   6. The count renders with tabular-nums for alignment.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -43,7 +44,7 @@ function renderSection() {
 }
 
 /** The Pro row's count, read whole: its figures sit in their own span, so
- *  no one text node holds "AI reads: 7 / 10". */
+ *  no one text node holds "AI reads: 7 / 15". */
 function countLine(): HTMLElement {
   return screen.getByText(
     (_, el) => el?.tagName === "P" && /^AI reads:/.test(el.textContent ?? "")
@@ -90,9 +91,11 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
   });
 
   it("Pro: one count for photos, labels and typed meals, and nothing to buy", () => {
-    usage({ used: 7, limit: 10, isPro: true });
+    usage({ used: 7, limit: DAILY_AI_LIMITS.pro, isPro: true });
     renderSection();
-    expect(countLine()).toHaveTextContent(/^AI reads: 7 \/ 10$/);
+    expect(countLine()).toHaveTextContent(
+      new RegExp(`^AI reads: 7 / ${DAILY_AI_LIMITS.pro}$`)
+    );
     expect(screen.queryByText(/Image:|Text:/)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByText(/upgrade|part of Pro/i)).toBeNull();
@@ -102,7 +105,7 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
   it("Pro: names the time the count starts again", () => {
     // The count is for the UTC day, which starts at 00:00 UTC: a local
     // time of day for most people, so the row names that time.
-    usage({ used: 7, limit: 10, isPro: true });
+    usage({ used: 7, limit: DAILY_AI_LIMITS.pro, isPro: true });
     renderSection();
     const resetsAt = new Date("2026-05-26T00:00:00Z");
     const hh = String(resetsAt.getHours()).padStart(2, "0");
@@ -116,7 +119,7 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
   /* The loading row was one bar, 52 px, for a row of 84: Account's rows
      under it dropped 32 px when the count arrived. */
   it("Pro: holds the count's place while it is read", () => {
-    usage({ loading: true, limit: 10, isPro: true });
+    usage({ loading: true, limit: DAILY_AI_LIMITS.pro, isPro: true });
     const loading = renderSection();
     const lines = (root: HTMLElement) =>
       Array.from(root.querySelectorAll("p")).map((p) => p.className);
@@ -125,14 +128,14 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
     expect(row).toBeTruthy();
     // The limit and the reset time are known; the count is not, so it is
     // held, unseen and unread.
-    expect(row!.textContent).toContain("/ 10");
+    expect(row!.textContent).toContain(`/ ${DAILY_AI_LIMITS.pro}`);
     expect(screen.getByText(/Resets at/)).toBeTruthy();
     const held = loading.container.querySelectorAll(".ds-skeleton");
     expect(held).toHaveLength(1);
     expect(held[0].getAttribute("aria-hidden")).toBe("true");
     loading.unmount();
 
-    usage({ limit: 10, isPro: true });
+    usage({ limit: DAILY_AI_LIMITS.pro, isPro: true });
     const loaded = renderSection();
     // The same three lines, so the row is the height it will be.
     expect(lines(loaded.container)).toEqual(whileLoading);
@@ -151,9 +154,11 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
   });
 
   it("the figures align, and the words beside them stay in the text face", () => {
-    usage({ used: 3, limit: 10, isPro: true });
+    usage({ used: 3, limit: DAILY_AI_LIMITS.pro, isPro: true });
     renderSection();
-    expect(screen.getByText("3 / 10").className).toMatch(/tabular-nums/);
+    expect(screen.getByText(`3 / ${DAILY_AI_LIMITS.pro}`).className).toMatch(
+      /tabular-nums/
+    );
     expect(countLine().className).not.toMatch(/font-mono/);
   });
 });

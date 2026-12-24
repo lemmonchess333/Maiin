@@ -140,7 +140,6 @@ describe("ProModal — visible copy (no white-on-white regression)", () => {
         `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
       )
     ).toBeInTheDocument();
-    expect(DAILY_AI_LIMITS.pro).toBe(10);
     expect(container.ownerDocument.body.textContent).not.toMatch(/unlimited/i);
   });
 });

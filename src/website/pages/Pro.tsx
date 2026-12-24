@@ -78,8 +78,8 @@ export default function Pro() {
           <SiteHeadline className="mt-2">What Pro adds</SiteHeadline>
           <p className="site-lede mt-4 text-muted-foreground max-w-[34rem]">
             Pro reads your meal photos, adapts your calorie target to what you
-            log and weigh, and moves your paces as you get fitter. Your training
-            plan stays free.
+            log and weigh, and plans a half marathon or longer. Lifting plans,
+            5K and 10K plans and tracking stay free.
           </p>
           <div className="mt-5">
             <AppStoreBadge />

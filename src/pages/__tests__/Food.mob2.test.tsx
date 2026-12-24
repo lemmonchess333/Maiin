@@ -10,6 +10,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, format } from "date-fns";
@@ -117,10 +118,10 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
 }));
 vi.mock("@/hooks/useScanUsage", () => ({
   useScanUsage: () => ({
-    remaining: 10,
+    remaining: DAILY_AI_LIMITS.pro,
     isPro: true,
     loading: false,
-    limit: 10,
+    limit: DAILY_AI_LIMITS.pro,
   }),
 }));
 vi.mock("@/hooks/useWaterLog", () => ({

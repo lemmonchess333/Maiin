@@ -628,20 +628,23 @@ describe("the Health steps prompt waits its turn", () => {
   });
 
   it("asks only where steps can change the target", async () => {
-    // Steps feed the activity level offer on Food, which is Pro (whole-app
-    // grill Q31, Q45). A free account is not asked for data that would
-    // feed nothing; the same account on Pro is.
+    // Steps feed the activity level offer on Food (whole-app grill Q31),
+    // on every account. Someone with a target of their own is not asked for
+    // data that would feed nothing; the same account without one is, and
+    // needs no Pro for it.
     localStorage.setItem("tropos-home-visited:u1", "1");
     accountFrom(30, 30);
     h.steps = { status: "unprompted", primingShown: false, ready: true };
     h.isPro = false;
+    const profile = h.profile;
+    h.profile = { ...profile, customCalorieTarget: 2400 };
     const view = renderHome();
     await act(async () => {
       await new Promise((r) => setTimeout(r, 400));
     });
     expect(screen.getByTestId("steps-prompt")).toHaveTextContent("closed");
 
-    h.isPro = true;
+    h.profile = profile;
     view.rerender(homeAt());
     await waitFor(() =>
       expect(screen.getByTestId("steps-prompt")).toHaveTextContent("open")

@@ -89,10 +89,9 @@ const THUMB_SUFFIX = ".thumb.jpg";
 export const MAX_AGE_DAYS = 90;
 
 /**
- * Byte backstop. Pro allows 10 AI reads a day (`DAILY_AI_LIMITS`), so
- * saving every one as a photo for 90 days at ~250 KB each is ~220 MB, just
- * under this. The age cap does not bound a photo's own size, and larger
- * ones would pass it, so the bytes are counted too. At a realistic 2 saved photos/day
+ * Byte backstop. Pro allows 15 AI reads a day (`DAILY_AI_LIMITS`), so
+ * saving every one as a photo for 90 days at ~250 KB each is ~330 MB, and
+ * the age cap alone would not hold it. At a realistic 2 saved photos/day
  * the age cap binds first (about 44 MB held) and this never fires.
  */
 export const MAX_TOTAL_BYTES = 250 * 1024 * 1024;

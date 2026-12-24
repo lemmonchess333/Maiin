@@ -21,6 +21,7 @@
  * `fetch` is stubbed per-test; auth is mocked to a fixed user.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { renderHook, act } from "@testing-library/react";
 
 vi.mock("@/lib/firebase", () => ({
@@ -166,10 +167,10 @@ describe("useFoodAnalysis — the outcome contract", () => {
       .join(":");
     stubFetch(async () =>
       reply(429, {
-        error: "You've used today's 10 AI reads.",
+        error: `You've used today's ${DAILY_AI_LIMITS.pro} AI reads.`,
         reason: "ai-daily-limit",
         remaining: 0,
-        limit: 10,
+        limit: DAILY_AI_LIMITS.pro,
       })
     );
     const { result } = renderHook(() => useFoodAnalysis());
@@ -179,7 +180,7 @@ describe("useFoodAnalysis — the outcome contract", () => {
     });
     expect(outcome).toEqual({
       data: null,
-      errorMessage: `You’ve used today’s 10 AI reads. They come back at ${at}.`,
+      errorMessage: `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at ${at}.`,
       limitReached: true,
     });
 

@@ -33,8 +33,8 @@ describe("AI scan quota — client DAILY_AI_LIMITS ↔ server DAILY_LIMITS parit
 
   // Pin the actual locked values too, so a same-direction edit on BOTH copies
   // (which the equality test alone would pass) still surfaces in review.
-  it("pins one allowance of 10 a day on Pro, and none on free (#1102)", () => {
-    expect(DAILY_AI_LIMITS).toEqual({ free: 0, pro: 10 });
+  it("pins one allowance of 15 a day on Pro, and none on free (#1102)", () => {
+    expect(DAILY_AI_LIMITS).toEqual({ free: 0, pro: 15 });
   });
 
   it("the app knows the refusal by the reason the server sends", () => {

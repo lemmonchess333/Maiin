@@ -329,9 +329,8 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
 
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground leading-snug">
-            Also includes training-day macros, adaptive running paces, Apple
-            Health readiness, full history, and half, full, and ultra race
-            plans.
+            Also includes training-day macros, Apple Health readiness, full
+            history, and half, full, and ultra race plans.
           </p>
           <p className="text-xs text-muted-foreground leading-snug">
             {FREE_KEEPS}

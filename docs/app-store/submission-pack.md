@@ -112,13 +112,12 @@ With other people
 • Choose who sees each session, and report or block anyone.
 
 Tropos Pro
-• Meals read from a photo, a label or your own words, up to 10 a day. The food and its macros are filled in for you to check. Google does the reading, and photos are kept only on your phone.
-• A calorie target that adapts to what you log, how your weight moves and, with Apple Health, your steps.
-• Protein, carbs and fat that shift with each day's training.
-• Running paces that move with your recent races and sessions.
-• Readiness from your sleep and heart rate in Apple Health.
-• Charts beyond 3 months, plus your score's 12-week trend and breakdown.
+• Meals read from a photo, a label or your own words, up to 15 a day. The food and its macros are filled in for you to check. Google does the reading, and photos are kept only on your phone.
+• A calorie target that adapts to what you log and how your weight moves.
 • Race plans for a half marathon or longer, after their first week.
+• Protein, carbs and fat that shift with each day's training.
+• Charts beyond 3 months, plus your score's 12-week trend and breakdown.
+• Readiness from your sleep and heart rate in Apple Health.
 
 Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
 
@@ -132,7 +131,7 @@ their rows are open), notifications for comments and follows on the iPhone
 (`docs/ios-push-notifications.md`), a heart-rate strap during a run, and
 recording with the screen locked (`docs/run-background-gps.md`). All of them
 are in the binary, so the review notes describe them. It also never says
-"unlimited": Pro allows 10 AI reads a day, photos, labels and typed meals
+"unlimited": Pro allows 15 AI reads a day, photos, labels and typed meals
 together (`DAILY_AI_LIMITS`, `src/lib/dailyAiLimits.ts`).
 
 ### Keywords
@@ -305,7 +304,7 @@ Where to find things
 - Privacy Policy, Terms and support: Settings > Support & legal.
 
 Pro and In-App Purchase
-Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, adaptive running paces, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free.
+Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free.
 
 AI food analysis
 A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. Results are checked before they are logged. Photos are kept on the phone for 90 days for the diary, never on our servers. It can be switched off in Settings > Social & privacy.

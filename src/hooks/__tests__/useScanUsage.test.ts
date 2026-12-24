@@ -3,7 +3,7 @@
  *
  * Pinned behaviours:
  *   1. Free user → limit 0, remaining 0, and no Firestore listener.
- *   2. Pro user → limit 10; one count, whatever was read.
+ *   2. Pro user → the Pro limit; one count, whatever was read.
  *   3. Trial user (isInTrial=true) → treated as Pro for the limit.
  *   4. Stale day in the doc → used=0 (server-side reset model;
  *      client-side display matches). The day is the UTC day on both
@@ -19,6 +19,7 @@
  * snapshot.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { renderHook, waitFor } from "@testing-library/react";
 
 // Module-level mock refs so individual tests can override the
@@ -96,16 +97,16 @@ describe("useScanUsage", () => {
     ).toHaveLength(0);
   });
 
-  it("a Pro account has 10, and what is left falls as they are used", async () => {
+  it("a Pro account has its daily limit, and what is left falls as they are used", async () => {
     subscriptionMock.mockReturnValue({ isPro: true, isInTrial: false });
     seedUsage({ ai: { day: todayKey(), count: 7 } });
     const { result } = renderHook(() => useScanUsage());
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
     });
-    expect(result.current.limit).toBe(10);
+    expect(result.current.limit).toBe(DAILY_AI_LIMITS.pro);
     expect(result.current.used).toBe(7);
-    expect(result.current.remaining).toBe(3);
+    expect(result.current.remaining).toBe(DAILY_AI_LIMITS.pro - 7);
     expect(result.current.isPro).toBe(true);
   });
 
@@ -114,8 +115,8 @@ describe("useScanUsage", () => {
     seedUsage({ ai: { day: todayKey(), count: 0 } });
     const { result } = renderHook(() => useScanUsage());
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.limit).toBe(10);
-    expect(result.current.remaining).toBe(10);
+    expect(result.current.limit).toBe(DAILY_AI_LIMITS.pro);
+    expect(result.current.remaining).toBe(DAILY_AI_LIMITS.pro);
     expect(result.current.isPro).toBe(true);
   });
 
@@ -125,7 +126,7 @@ describe("useScanUsage", () => {
     const { result } = renderHook(() => useScanUsage());
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.used).toBe(0);
-    expect(result.current.remaining).toBe(10);
+    expect(result.current.remaining).toBe(DAILY_AI_LIMITS.pro);
   });
 
   it("reads the count by the UTC day, and resets at 00:00 UTC, in any zone", async () => {

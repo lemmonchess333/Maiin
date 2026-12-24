@@ -5,12 +5,12 @@
  *   plan | reads a day
  *   -----|------------
  *   free | 0
- *   pro  | 10
+ *   pro  | 15
  *
- * One allowance, not one per kind (23 December 2026). F1b counted photos
+ * One allowance, not one per kind (owner, 24 December 2026). F1b counted photos
  * and typed meals apart, 100 of each a day and then 15 (Biz1 call 7), so
  * the most one account could cost was both together, and a person had two
- * numbers to keep in mind for what is one thing: having a meal read. Ten
+ * numbers to keep in mind for what is one thing: having a meal read. Fifteen
  * covers every meal of a day with room to read some again.
  *
  * The free plan has no AI: Apple's 7-day trial is how someone tries it.
@@ -59,7 +59,7 @@ const { computeEffectiveTier } = require("./../helpers");
 const { utcDateString } = require("./dateUtils");
 
 /** AI reads a day, per plan. */
-const DAILY_LIMITS = Object.freeze({ free: 0, pro: 10 });
+const DAILY_LIMITS = Object.freeze({ free: 0, pro: 15 });
 
 /** The `reason` on the 429 a Pro account gets once its reads are used, so
  *  the app can tell it from the short rate limit, which is a 429 too, and

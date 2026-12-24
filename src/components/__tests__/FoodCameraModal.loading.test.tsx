@@ -27,6 +27,7 @@
  * FileReader — no camera needed.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { restoreRealTimers } from "@/test/fakeTimers";
 import {
   render,
@@ -451,14 +452,14 @@ describe("FoodCameraModal — the failure beat", () => {
         {...props}
         loading={false}
         failure="limit"
-        failureDetail="You’ve used today’s 10 AI reads. They come back at 01:00."
+        failureDetail={`You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at 01:00.`}
         onRequestTypedInput={vi.fn()}
       />
     );
     await armPhoto();
     const beat = screen.getByTestId("scan-failure");
     expect(beat).toHaveTextContent(
-      "You’ve used today’s 10 AI reads. They come back at 01:00. Typing it in still works."
+      `You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads. They come back at 01:00. Typing it in still works.`
     );
     expect(beat).not.toHaveTextContent(/upgrade|pro\b/i);
     expect(beat.querySelectorAll("button")[0]).toHaveTextContent(

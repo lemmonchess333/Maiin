@@ -367,7 +367,7 @@ no Android, no chat coach, and no ratings yet.
 > price and about the UK Health & Fitness median. It earns more than £6.99
 > unless about 24 in 100 monthly buyers leave, and it makes the year the
 > plain choice. The trial stays at 7 days. Pro's AI limit is now one
-> allowance of 10 reads a day, photos and typed meals together, in place of
+> allowance of 15 reads a day, photos and typed meals together, in place of
 > 15 of each. Every £6.99 below, and every 15 + 15, is the November
 > recommendation, kept for the argument behind it.
 
@@ -1495,8 +1495,8 @@ prices were found.
    $130 to buy through Apple Ads and returns about $37 in year one, and a
    free month on the monthly plan steers people onto the plan they leave
    (sections 3.3, 4.8).
-9. **The AI cap** (10 a day, photos and typed meals together, since
-   23 December 2026). **Recommend:** lower it from 100 to 15 photo scans and 15
+9. **The AI cap** (15 a day, photos and typed meals together, since
+   24 December 2026). **Recommend:** lower it from 100 to 15 photo scans and 15
    typed meals a day, test medium image resolution, and measure real token
    counts in the beta. **Because** Gemini's price doubles on 1 January
    2027, one account at today's cap could cost $46 a month, and heavy

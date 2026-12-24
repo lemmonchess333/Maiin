@@ -138,7 +138,7 @@ words rather than promise a busy league to the first hundred people.
 
 ### Pro
 
-"What Pro adds", with the Pro page's own list (`PRO_INCLUDES`, seven lines),
+"What Pro adds", with the Pro page's own list (`PRO_INCLUDES`, six lines),
 the free line (`FREE_KEEPS`) and the price card: "7 days free, then £39.99 a
 year", "Or £8.99 a month. The App Store shows the price in your own
 currency.", and the renewal terms the iPhone paywall shows. Every figure is
@@ -269,7 +269,7 @@ Where each claim comes from:
 | Half marathon and longer are Pro after the first week; 5K and 10K free                                                                                                                                        | `FREE_KEEPS`, `PRO_INCLUDES`                                             |
 | Privacy zones; segments against the people you follow                                                                                                                                                         | `privacyZones.ts`; Run26 call 3                                          |
 | The calorie target's inputs; typing, search, barcode; usual breakfast in one tap; water and weight trend                                                                                                      | App Store listing, Food                                                  |
-| Photo, label and typed-meal reading, 10 a day; asked before sending; read by Google's Gemini; photos kept on the phone                                                                                        | `PRO_INCLUDES`, `DAILY_AI_LIMITS`, Food9, `aiConsent.ts`, Privacy Policy |
+| Photo, label and typed-meal reading, 15 a day; asked before sending; read by Google's Gemini; photos kept on the phone                                                                                        | `PRO_INCLUDES`, `DAILY_AI_LIMITS`, Food9, `aiConsent.ts`, Privacy Policy |
 | Circles of up to 8; meet-ups, weekly repeats, pace groups, the reminder about a day before                                                                                                                    | `GOAL_SPACE_MAX_MEMBERS`; Run26 call 4; Run27 call 10                    |
 | Weekly, monthly and seasonal challenges; medals and the trophy case                                                                                                                                           | App Store listing; Soc15                                                 |
 | The league: opt-in, about 20, points out of 100 for your plan, five tiers                                                                                                                                     | Soc15 call 3, `leagueRules.ts`                                           |

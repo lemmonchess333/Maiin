@@ -235,7 +235,7 @@ describe("App Store listing: claims the code can contradict", () => {
       .split("\n")
       .filter((line) => /^\s+(?:[`"]|[A-Z][A-Z0-9_]*,$)/.test(line));
     expect(list, "PRO_INCLUDES changed: name the new gate here").toHaveLength(
-      7
+      6
     );
     const pro = field("description").split("\nTropos Pro\n")[1];
     expect(pro, "the description has a Tropos Pro list").toBeTruthy();
@@ -243,7 +243,6 @@ describe("App Store listing: claims the code can contradict", () => {
       /Meals read from a photo, a label or your own words/,
       /calorie target that adapts/,
       /shift with each day's training/,
-      /paces that move with/,
       /Readiness from your sleep and heart rate/,
       /beyond 3 months, plus your score's 12-week trend and breakdown/,
       /half marathon or longer, after their first week/,

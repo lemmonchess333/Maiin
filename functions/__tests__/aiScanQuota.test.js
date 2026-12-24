@@ -5,7 +5,7 @@
  * Pinned-by-test invariants:
  *
  *   1. Free: BLOCKED at 0, with no write (no AI on the free plan, #1102).
- *   2. Pro: 10 reads a day, whatever mix of photos and typed meals.
+ *   2. Pro: 15 reads a day, whatever mix of photos and typed meals.
  *   3. Window rolls over when the UTC date changes, and only then: the
  *      client-written `timezone` on the user doc cannot move it.
  *   4. quotaDayKey is the UTC date, whatever the profile's timezone.
@@ -22,6 +22,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { DAILY_LIMITS } = require("../lib/aiScanQuota");
 
 // Light Firestore stub — same shape as our other helper tests.
 // `userData` and `usageData` are the fixture-injected current state;
@@ -75,8 +76,8 @@ describe("checkDailyAiQuota", () => {
       now,
     });
     expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(10);
-    expect(result.remaining).toBe(9);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
+    expect(result.remaining).toBe(DAILY_LIMITS.pro - 1);
     expect(result.tier).toBe("pro");
     expect(writes).toHaveLength(1);
     expect(writes[0].data.ai).toEqual({ day: "2026-05-25", count: 1 });
@@ -101,27 +102,27 @@ describe("checkDailyAiQuota", () => {
     expect(writes).toHaveLength(0);
   });
 
-  it("Cycle 3: the tenth read of the day is allowed", async () => {
+  it("Cycle 3: the last read of the day is allowed", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     const { firestore } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
-      usageData: { ai: { day: "2026-05-25", count: 9 } },
+      usageData: { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro - 1 } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_carol",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(10);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
     expect(result.remaining).toBe(0);
     // The next call would block.
   });
 
-  it("Cycle 3 guard: the eleventh is blocked, and writes nothing", async () => {
+  it("Cycle 3 guard: the one after it is blocked, and writes nothing", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     const { firestore, writes } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
-      usageData: { ai: { day: "2026-05-25", count: 10 } },
+      usageData: { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_carol",
@@ -129,7 +130,7 @@ describe("checkDailyAiQuota", () => {
     });
     expect(result.allowed).toBe(false);
     expect(result.remaining).toBe(0);
-    expect(result.limit).toBe(10);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
     expect(writes).toHaveLength(0);
   });
 
@@ -138,14 +139,14 @@ describe("checkDailyAiQuota", () => {
     // User maxed out yesterday but it's now a fresh day.
     const { firestore } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
-      usageData: { ai: { day: "2026-05-24", count: 10 } },
+      usageData: { ai: { day: "2026-05-24", count: DAILY_LIMITS.pro } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_frank",
       now: new Date("2026-05-25T00:01:00Z"),
     });
     expect(result.allowed).toBe(true);
-    expect(result.remaining).toBe(9);
+    expect(result.remaining).toBe(DAILY_LIMITS.pro - 1);
   });
 
   it("Cycle 6 (UTC day): a zone ahead of UTC does not reset at its own midnight", async () => {
@@ -155,7 +156,7 @@ describe("checkDailyAiQuota", () => {
     expect(quotaDayKey(new Date("2026-05-25T13:00:00Z"))).toBe("2026-05-25");
     const { firestore } = makeFirestoreStub({
       userData: { subscriptionTier: "pro", timezone: "Pacific/Auckland" },
-      usageData: { ai: { day: "2026-05-25", count: 10 } },
+      usageData: { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_grace",
@@ -176,7 +177,7 @@ describe("checkDailyAiQuota", () => {
     });
     const scan = (now) => checkDailyAiQuota(db, { uid: "uid_hopper", now });
     const noon = new Date("2026-05-25T12:00:00Z");
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < DAILY_LIMITS.pro; i++) {
       expect((await scan(noon)).allowed).toBe(true);
     }
     expect((await scan(noon)).allowed).toBe(false);
@@ -190,11 +191,14 @@ describe("checkDailyAiQuota", () => {
     }
     expect(db.data.get("scanUsage/uid_hopper").ai).toEqual({
       day: "2026-05-25",
-      count: 10,
+      count: DAILY_LIMITS.pro,
     });
     // 00:00 UTC is the one thing that starts a fresh count.
     const next = await scan(new Date("2026-05-26T00:00:00Z"));
-    expect(next).toMatchObject({ allowed: true, remaining: 9 });
+    expect(next).toMatchObject({
+      allowed: true,
+      remaining: DAILY_LIMITS.pro - 1,
+    });
     expect(db.data.get("scanUsage/uid_hopper").ai).toEqual({
       day: "2026-05-26",
       count: 1,
@@ -235,7 +239,7 @@ describe("checkDailyAiQuota", () => {
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(10);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
     expect(result.tier).toBe("pro");
   });
 
@@ -367,14 +371,14 @@ describe("refusedQuotaResponse", () => {
   it("tells a Pro account what it used, and never to upgrade", async () => {
     const { status, body } = await refuse(
       { subscriptionTier: "pro" },
-      { ai: { day: "2026-05-25", count: 10 } }
+      { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro } }
     );
     expect(status).toBe(429);
     expect(body).toEqual({
-      error: "You've used today's 10 AI reads.",
+      error: `You've used today's ${DAILY_LIMITS.pro} AI reads.`,
       reason: AI_LIMIT_REASON,
       remaining: 0,
-      limit: 10,
+      limit: DAILY_LIMITS.pro,
     });
     expect(JSON.stringify(body)).not.toMatch(/upgrade|part of Pro/i);
   });

@@ -24,6 +24,7 @@ process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "demo-tropos";
 
 const admin = require("../lib/adminSdk");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { DAILY_LIMITS } = require("../lib/aiScanQuota");
 const { analyzeFood, analyzeFoodText } = require("../index");
 
 function makeMockRes() {
@@ -330,9 +331,9 @@ describe.each([
   });
 });
 
-/* One allowance for both kinds of read (23 December 2026). Each had its
+/* One allowance for both kinds of read (24 December 2026). Each had its
    own fifteen, so the most one account could cost was both together. */
-describe("the day's ten reads are shared by photos and typed meals", () => {
+describe("the day's reads are shared by photos and typed meals", () => {
   const answers = () =>
     vi.stubGlobal(
       "fetch",
@@ -357,24 +358,25 @@ describe("the day's ten reads are shared by photos and typed meals", () => {
   const photo = () => post(analyzeFood, { imageBase64: "aGVsbG8=" });
   const typed = () => post(analyzeFoodText, { text: "2 eggs and toast" });
 
-  it("a photo, then nine typed meals, and the eleventh read is refused either way", async () => {
+  it("a photo, then typed meals up to the limit, and the next read is refused either way", async () => {
     answers();
     const db = seed();
     installAdmin(db);
     expect((await photo()).statusCode).toBe(200);
-    for (let i = 0; i < 9; i++) expect((await typed()).statusCode).toBe(200);
-    expect(db.data.get("scanUsage/u1").ai.count).toBe(10);
+    for (let i = 0; i < DAILY_LIMITS.pro - 1; i++)
+      expect((await typed()).statusCode).toBe(200);
+    expect(db.data.get("scanUsage/u1").ai.count).toBe(DAILY_LIMITS.pro);
 
     for (const refused of [await typed(), await photo()]) {
       expect(refused.statusCode).toBe(429);
       expect(refused.body).toMatchObject({
-        error: "You've used today's 10 AI reads.",
+        error: `You've used today's ${DAILY_LIMITS.pro} AI reads.`,
         reason: "ai-daily-limit",
-        limit: 10,
+        limit: DAILY_LIMITS.pro,
       });
     }
     // Refused before the model was asked, and nothing more counted.
-    expect(fetch).toHaveBeenCalledTimes(10);
-    expect(db.data.get("scanUsage/u1").ai.count).toBe(10);
+    expect(fetch).toHaveBeenCalledTimes(DAILY_LIMITS.pro);
+    expect(db.data.get("scanUsage/u1").ai.count).toBe(DAILY_LIMITS.pro);
   });
 });

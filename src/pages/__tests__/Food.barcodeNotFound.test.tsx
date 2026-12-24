@@ -18,6 +18,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -82,10 +83,10 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
 }));
 vi.mock("@/hooks/useScanUsage", () => ({
   useScanUsage: () => ({
-    remaining: 10,
+    remaining: DAILY_AI_LIMITS.pro,
     isPro: true,
     loading: false,
-    limit: 10,
+    limit: DAILY_AI_LIMITS.pro,
   }),
 }));
 vi.mock("@/lib/foodPhotoStore", () => ({ sweepFoodPhotosOnce: vi.fn() }));

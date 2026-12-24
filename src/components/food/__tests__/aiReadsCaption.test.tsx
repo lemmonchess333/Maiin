@@ -63,7 +63,9 @@ describe("a Pro account running out of the day's reads", () => {
 
   it("is told how many it used and when they come back", async () => {
     expect(await lineAfter(DAILY_AI_LIMITS.pro)).toMatch(
-      /^You’ve used today’s 10 AI reads · they come back at \d{2}:\d{2}$/
+      new RegExp(
+        `^You’ve used today’s ${DAILY_AI_LIMITS.pro} AI reads · they come back at \\d{2}:\\d{2}$`
+      )
     );
   });
 
