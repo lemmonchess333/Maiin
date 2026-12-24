@@ -322,7 +322,7 @@ input.tool-range[type="range"]::-webkit-slider-runnable-track {
   border-radius: 4px;
   background: linear-gradient(
     to right,
-    hsl(var(--tool-colour)) var(--at),
+    hsl(var(--lifting)) var(--at),
     hsl(var(--track-fill)) var(--at)
   );
 }
@@ -331,7 +331,7 @@ input.tool-range[type="range"]::-moz-range-track {
   border-radius: 4px;
   background: linear-gradient(
     to right,
-    hsl(var(--tool-colour)) var(--at),
+    hsl(var(--lifting)) var(--at),
     hsl(var(--track-fill)) var(--at)
   );
 }

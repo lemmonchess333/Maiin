@@ -134,7 +134,6 @@ export default function MaxTool() {
             style={
               {
                 "--at": `${String(((state.reps - 1) / (MOST_REPS - 1)) * 100)}%`,
-                "--tool-colour": "var(--lifting)",
               } as CSSProperties
             }
           />
