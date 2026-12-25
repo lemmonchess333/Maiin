@@ -42,31 +42,43 @@ async function written(beforeRelease: string): Promise<[string, string][]> {
   return pages;
 }
 
+/* Each of the two builds the whole site anew, modules and all: about a second
+   on its own, and past the runner's 5 on a busy machine. */
+const WHOLE_SITE_MS = 60_000;
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
 describe("the pages as they are published before the App Store release", () => {
-  it("no page leads to the listing, offers the app or lists it with a price", async () => {
-    const pages = await written("on");
-    expect(pages.length).toBeGreaterThan(20);
-    for (const [path, html] of pages) {
-      expect(html, path).not.toContain(APP_STORE_ID);
-      expect(html, path).not.toContain("SoftwareApplication");
-      expect(html, path).not.toMatch(/(Get it|Download) on the App Store/i);
-      expect(html, path).toMatch(
-        /<noscript>[^]*It is not on the App Store yet\.[^]*<\/noscript>/
-      );
+  it(
+    "no page leads to the listing, offers the app or lists it with a price",
+    { timeout: WHOLE_SITE_MS },
+    async () => {
+      const pages = await written("on");
+      expect(pages.length).toBeGreaterThan(20);
+      for (const [path, html] of pages) {
+        expect(html, path).not.toContain(APP_STORE_ID);
+        expect(html, path).not.toContain("SoftwareApplication");
+        expect(html, path).not.toMatch(/(Get it|Download) on the App Store/i);
+        expect(html, path).toMatch(
+          /<noscript>[^]*It is not on the App Store yet\.[^]*<\/noscript>/
+        );
+      }
     }
-  });
+  );
 
-  it("they lead there once it is released", async () => {
-    for (const [path, html] of await written("")) {
-      expect(html, path).toContain(APP_STORE_ID);
-      expect(html, path).not.toContain("not on the App Store yet");
+  it(
+    "they lead there once it is released",
+    { timeout: WHOLE_SITE_MS },
+    async () => {
+      for (const [path, html] of await written("")) {
+        expect(html, path).toContain(APP_STORE_ID);
+        expect(html, path).not.toContain("not on the App Store yet");
+      }
     }
-  });
+  );
 
   it("stops on a template whose line it cannot find", () => {
     expect(() => beforeReleaseTemplate("<html></html>")).toThrow(/noscript/);
