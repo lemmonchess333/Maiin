@@ -16,7 +16,10 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { QUIET_PLATE } from "@/components/ui/buttonClasses";
+import {
+  QUIET_PLATE,
+  SECONDARY_ON_CARD_EDGE,
+} from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
@@ -52,6 +55,9 @@ interface ChoiceSheetProps {
    *  summary copy. Bespoke per consumer. */
   children?: ReactNode;
   choices: Choice[];
+  /** The quiet choices take the outline a workout's own buttons have, for
+   *  a sheet over a workout (DESIGN_DECISIONS §14au). */
+  outlined?: boolean;
   /** Tag used in the "writer failed" log line — defaults to the
    *  generic label. Override for sheet-specific log namespacing. */
   logTag?: string;
@@ -83,6 +89,7 @@ export function ChoiceSheet({
   hideHeader,
   children,
   choices,
+  outlined,
   logTag = "choiceSheet",
 }: ChoiceSheetProps) {
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -150,6 +157,9 @@ export function ChoiceSheet({
                   "active:scale-[0.97] transition-[transform,background-color] duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   VARIANT_CLASSES[choice.variant],
+                  outlined &&
+                    choice.variant === "secondary" &&
+                    SECONDARY_ON_CARD_EDGE,
                   otherPending && "opacity-40"
                 )}
               >

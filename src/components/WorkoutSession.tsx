@@ -344,11 +344,11 @@ function previousLabel(
   return bodyweight ? `BW × ${prev.reps}` : null;
 }
 
-/** How much of an exercise's sets are done, 0 to 1. Warm-ups are left out,
- *  as in the "0/14 sets" above it: with four of them ticked the bar was
- *  half full beside a line that said none were done. */
-function setsShare(all: Parameters<typeof countedSets>[0]): number {
-  const sets = countedSets(all);
+/** How much of an exercise's sets are done, 0 to 1, warm-ups included: the
+ *  bar answers every set logged, from the first one (owner's layout, 25
+ *  December 2026, DESIGN_DECISIONS §14au). The "0/14 sets" above it counts
+ *  the working sets. */
+function setsShare(sets: { completed: boolean }[]): number {
   return sets.length > 0
     ? sets.filter((set) => set.completed).length / sets.length
     : 0;
@@ -3583,7 +3583,7 @@ export default function WorkoutSession({
                     return (
                       <>
                         {allWarmupsDone && (
-                          <div className="border-t border-border/40 px-3 py-0.5">
+                          <div className="border-t border-border/40 px-[12px] py-0.5">
                             <Button
                               variant="ghost"
                               fullWidth
@@ -3595,9 +3595,9 @@ export default function WorkoutSession({
                                   [currentExIndex]: !prev[currentExIndex],
                                 }));
                               }}
-                              className="justify-between px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                              className="justify-between px-[4px] text-xs font-medium text-muted-foreground hover:text-foreground"
                             >
-                              <span className="inline-flex items-center gap-1.5">
+                              <span className="inline-flex items-center gap-[6px]">
                                 <Check
                                   className="size-3.5 text-muted-foreground"
                                   aria-hidden="true"

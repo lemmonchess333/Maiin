@@ -113,7 +113,7 @@ const BASE_CLASSES = [
  * theme-invariant — coral is a fixed sport-coding identity, identical in
  * light and dark. */
 /** The outline a workout's own buttons keep (Add set, Rest, Effort, Undo,
- *  the rest's) and Together's Join challenge, on the owner's choice of 25
+ *  the rest's, its exercise menu's) and Together's Join challenge, on the owner's choice of 25
  *  December 2026 (DESIGN_DECISIONS §14as, §14au); every other labelled
  *  button has none. Dark has no border: the plate's lit rim is its edge,
  *  and a border under it, even a transparent one, would push that rim a

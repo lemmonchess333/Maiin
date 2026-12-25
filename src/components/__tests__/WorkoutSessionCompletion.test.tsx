@@ -1841,6 +1841,20 @@ describe("WorkoutSession — warm-ups are optional", () => {
   const doneChips = () =>
     screen.queryAllByRole("button", { name: /^Edit completed / });
 
+  it("fills the exercise's bar from the first warm-up, while the sets count waits", async () => {
+    await act(async () => {
+      openSession(writer(), vi.fn(), squat);
+    });
+    const bar = () =>
+      document.querySelector<HTMLElement>(
+        '[aria-current="step"] [aria-hidden="true"] > .bg-lifting'
+      )!.style.width;
+    expect(bar()).toBe("0%");
+    fireEvent.click(logButton());
+    expect(bar()).not.toBe("0%");
+    expect(document.body).toHaveTextContent(/sets0\//);
+  });
+
   it("numbers the working sets from 1, after a lettered ramp", () => {
     openSession(writer(), vi.fn(), squat);
     expect(inHand()).toMatch(/Warm-up 1 of 3$/);
