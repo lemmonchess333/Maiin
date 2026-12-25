@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { FOOD_LEFT, FOOD_LOG, WHAT_FITS } from "@/website/data/food";
 import { inWords } from "@/website/home/facts";
+import { portionWords } from "@/website/parts/portionWords";
 
 /** The rest of one evening, and three foods that fit inside it. */
 export default function WhatFits() {
@@ -39,7 +40,7 @@ export default function WhatFits() {
                 />
                 <b>{food.name}</b>{" "}
                 <span>
-                  {food.portions !== 1 && `${String(food.portions)} portions, `}
+                  {portionWords(food.portions)}
                   {food.kcal} {CALORIE_UNIT}, {food.protein}g protein
                 </span>
               </li>

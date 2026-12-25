@@ -173,7 +173,7 @@ describe("the figures read well and agree with each other", () => {
   });
 
   it("Friday's food lands under the target and adds up", () => {
-    const target = foodTarget();
+    const target = foodTarget(seasons["10k"]);
     const log = foodDay();
     const eaten = total(log);
     for (const key of ["kcal", "protein", "carbs", "fat"] as const)
@@ -182,7 +182,7 @@ describe("the figures read well and agree with each other", () => {
   });
 
   it("Pro moves the carbs and never the calories", () => {
-    const target = foodTarget();
+    const target = foodTarget(seasons["10k"]);
     const ten = seasons["10k"];
     const days = carbsThroughTheWeek(
       ten,

@@ -1,4 +1,5 @@
 /** The figures that belong to no week: paces, race day, races and counts. */
+import { legFreeDays } from "@/features/program/afterRace";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { EXERCISES } from "@/lib/exercises";
@@ -128,6 +129,10 @@ export function facts() {
     circleMembers: GOAL_SPACE_MAX_MEMBERS,
     iosVersion: targets.sort((a, b) => Number(a) - Number(b))[0],
     marathonLongRunMinutes: MARATHON_LONG_RUN_MAX_MINUTES,
+    legFreeDays: {
+      half: legFreeDays("half"),
+      marathon: legFreeDays("marathon"),
+    },
   };
 }
 

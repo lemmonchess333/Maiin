@@ -448,10 +448,10 @@ export const REVIEW = {
 
 /** The runner’s day of food, as setup works it out. */
 export const FOOD_TARGET: SiteMacros = {
-  kcal: 2122,
+  kcal: 1882,
   protein: 130,
-  carbs: 268,
-  fat: 59,
+  carbs: 224,
+  fat: 52,
 };
 
 /** Monday’s squat on the bar. */

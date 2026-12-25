@@ -67,8 +67,8 @@ describe("the week on Home", () => {
       )
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /^Saturday, Long 16 km/ })
-    ).toHaveAttribute("href", "#saturday");
+      screen.getByRole("link", { name: /^Sunday, Long 16 km/ })
+    ).toHaveAttribute("href", "#sunday");
     expect(
       screen.getByText(/The first week of this plan is free/)
     ).toBeInTheDocument();

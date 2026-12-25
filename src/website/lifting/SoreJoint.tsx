@@ -30,6 +30,10 @@ export default function SoreJoint() {
           Choose a joint in setup or later, and Tropos picks other lifts. This
           is what changes in a three-day plan. It isn’t medical advice.
         </p>
+        <p className="mt-4 text-muted-foreground">
+          If you can’t do a pull-up yet, say so in setup and your plan starts
+          with an easier pull.
+        </p>
       </div>
       <div className="min-w-0">
         <Segmented

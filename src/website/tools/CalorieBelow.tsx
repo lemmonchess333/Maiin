@@ -17,7 +17,7 @@ export default function CalorieBelow() {
           },
           {
             name: "Moving",
-            what: "That number times 1.2 for a desk job, 1.375, 1.55 or 1.725 as you train on more days, and 1.9 for an athlete.",
+            what: "That number times 1.2 for little or no training, 1.375, 1.55 or 1.725 as you train more, and 1.9 for long training most days.",
           },
           {
             name: "Your goal",
@@ -34,8 +34,9 @@ export default function CalorieBelow() {
         ]}
       >
         <TwoTone lead="In the app, this is day 1.">
-          Setup works out your target the same way. On Pro, once you’ve logged
-          14 days, the target follows what you eat and how your weight moves.
+          Setup does the same sum, and takes how much you train from the lifts
+          and runs in your plan. On Pro, once you’ve logged 14 days, the target
+          follows what you eat and how your weight moves.
         </TwoTone>
       </TheSum>
       <OtherTools here="toolCalories" />

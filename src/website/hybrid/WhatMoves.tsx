@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { FACTS } from "@/website/data/facts";
+import { inWords } from "@/website/home/facts";
 import { FOUR_LIFTS, MISSED } from "@/website/hybrid/figures";
 import type { HybridDay } from "@/website/hybrid/types";
 import Choice, { type ChoiceOption } from "@/website/parts/Choice";
@@ -102,6 +104,11 @@ export default function WhatMoves() {
           }
           className="hybrid-week"
         />
+        <p className="site-lede mt-8 max-w-[34em] text-muted-foreground">
+          After a half marathon the plan has nothing heavy for your legs for{" "}
+          {inWords(FACTS.legFreeDays.half)} days, and after a marathon for{" "}
+          {inWords(FACTS.legFreeDays.marathon)}.
+        </p>
       </div>
     </section>
   );

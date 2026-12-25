@@ -25,17 +25,17 @@ export const FOOD_LOG: readonly SiteMeal[] = [
     fat: 4,
   },
   {
-    typed: "150g chicken breast and 200g cooked rice",
+    typed: "150g chicken breast and 150g cooked rice",
     name: "Chicken and rice",
     slot: "Lunch",
     time: "13:13",
     items: [
       { name: "150g chicken breast", kcal: 248, protein: 47, carbs: 0, fat: 6 },
-      { name: "200g cooked rice", kcal: 253, protein: 5, carbs: 57, fat: 0 },
+      { name: "150g cooked rice", kcal: 190, protein: 4, carbs: 43, fat: 0 },
     ],
-    kcal: 501,
-    protein: 52,
-    carbs: 57,
+    kcal: 438,
+    protein: 51,
+    carbs: 43,
     fat: 6,
   },
   {
@@ -59,45 +59,45 @@ export const FOOD_LOG: readonly SiteMeal[] = [
     fat: 16,
   },
   {
-    typed: "150g salmon, 200g rice and 100g broccoli",
+    typed: "150g salmon, 150g rice and 100g broccoli",
     name: "Salmon, rice and broccoli",
     slot: "Dinner",
     time: "19:31",
     items: [
       { name: "150g salmon", kcal: 312, protein: 30, carbs: 0, fat: 20 },
-      { name: "200g rice", kcal: 253, protein: 5, carbs: 57, fat: 0 },
+      { name: "150g rice", kcal: 190, protein: 4, carbs: 43, fat: 0 },
       { name: "100g broccoli", kcal: 35, protein: 3, carbs: 7, fat: 1 },
     ],
-    kcal: 600,
-    protein: 38,
-    carbs: 64,
+    kcal: 537,
+    protein: 37,
+    carbs: 50,
     fat: 21,
   },
 ];
 
 /** The log added up. */
 export const FOOD_EATEN: SiteMacros = {
-  kcal: 1715,
-  protein: 121,
-  carbs: 203,
+  kcal: 1589,
+  protein: 119,
+  carbs: 175,
   fat: 47,
 };
 
 /** What the target has left after it. */
 export const FOOD_LEFT: SiteMacros = {
-  kcal: 407,
-  protein: 9,
-  carbs: 65,
-  fat: 12,
+  kcal: 293,
+  protein: 11,
+  carbs: 49,
+  fat: 5,
 };
 
 /** What the app suggests for the rest of that evening, from foods logged the week before. */
 export const WHAT_FITS = {
   source: "From foods you’ve logged before.",
   foods: [
-    { name: "Peanut butter toast", portions: 1.5, kcal: 402, protein: 17 },
-    { name: "Tuna pasta", portions: 1, kcal: 350, protein: 36 },
-    { name: "Turkey sandwich", portions: 1, kcal: 350, protein: 18 },
+    { name: "Peanut butter toast", portions: 1, kcal: 268, protein: 11 },
+    { name: "Tuna pasta", portions: 0.5, kcal: 175, protein: 18 },
+    { name: "Turkey sandwich", portions: 0.5, kcal: 175, protein: 9 },
   ],
 } as const;
 

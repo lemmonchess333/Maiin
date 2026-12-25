@@ -11,7 +11,7 @@ import FoodRing from "@/website/parts/FoodRing";
  *  jacket potato gives way to a dinner the app has a drawing for. */
 const DRAWN = new Map([
   ["2 eggs on toast", "eggs"],
-  ["150g salmon, 200g rice and 100g broccoli", "plate"],
+  ["150g salmon, 150g rice and 100g broccoli", "plate"],
   ["tuna pasta", "grains"],
   ["an apple and a banana", "fruit"],
 ]);

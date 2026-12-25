@@ -4,23 +4,50 @@
  */
 import { parseFoodText } from "@/lib/nlFoodParser";
 import { finishSuggestions, FINISH_SOURCE } from "@/lib/finishMyDay";
-import { calculateTDEE } from "@/lib/tdee";
+import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
+import { activityLevelForPlan } from "@/lib/trainingActivityLevel";
+import { plannedTraining } from "@/features/program/plannedTraining";
 import { calculateEMA } from "@/utils/weightTrend";
 import type { Meal } from "@/hooks/useMeals";
 import type { SiteMacros, SiteMeal } from "@/website/data/types";
 import { RUNNER, START } from "./runner";
 import { dayAfter } from "./dates";
+import type { PrintedSeason } from "./season";
 
 const DAY = "2027-02-12";
 
-export function foodTarget(): SiteMacros {
+const BODY = {
+  weightKg: RUNNER.weightKg,
+  heightCm: RUNNER.heightCm,
+  age: RUNNER.age,
+  sex: "female",
+} as const;
+
+/** The activity level setup saves for the runner: the plan's own lifts and
+ *  kilometres, as `setupActivityLevel` reads them (G1). */
+export function foodActivity(season: PrintedSeason): ActivityLevel {
+  const morning = season.mornings.get(START);
+  const planned =
+    morning &&
+    plannedTraining({
+      profile: morning.profile,
+      programState: morning.state,
+      today: START,
+    });
+  if (!planned || planned.runKm === 0)
+    throw new Error("the plan has no ordinary week to eat for");
+  return activityLevelForPlan(BODY, planned);
+}
+
+/** The runner's day of food, at the level above. */
+export function foodTarget(season: PrintedSeason): SiteMacros {
   const t = calculateTDEE(
-    RUNNER.weightKg,
-    RUNNER.heightCm,
-    RUNNER.age,
-    "moderate",
+    BODY.weightKg,
+    BODY.heightCm,
+    BODY.age,
+    foodActivity(season),
     "recomp",
-    "female"
+    BODY.sex
   );
   return {
     kcal: t.targetCalories,
@@ -67,7 +94,7 @@ export const foodDay = () => [
     "07:40"
   ),
   meal(
-    "150g chicken breast and 200g cooked rice",
+    "150g chicken breast and 150g cooked rice",
     "Chicken and rice",
     "Lunch",
     "13:13"
@@ -79,7 +106,7 @@ export const foodDay = () => [
     "16:20"
   ),
   meal(
-    "150g salmon, 200g rice and 100g broccoli",
+    "150g salmon, 150g rice and 100g broccoli",
     "Salmon, rice and broccoli",
     "Dinner",
     "19:31"

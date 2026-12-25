@@ -247,7 +247,7 @@ export async function makeExampleAccount(
     preferredDistanceUnit: "km",
     heightCm: EXAMPLE.heightCm,
     age: EXAMPLE.age,
-    activityLevel: "moderate",
+    activityLevel: EXAMPLE.activityLevel,
     weeklyMealsTarget: 21,
     targetCalories: FOOD_TARGET.kcal,
     targetProtein: FOOD_TARGET.protein,

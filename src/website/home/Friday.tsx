@@ -11,6 +11,7 @@ import PlatePhoto from "@/website/parts/PlatePhoto";
 import Choice from "@/website/parts/Choice";
 import FoodRing from "@/website/parts/FoodRing";
 import { grouped } from "@/website/parts/grouped";
+import { portionWords } from "@/website/parts/portionWords";
 import PlayAgain from "@/website/parts/PlayAgain";
 import TwoTone from "@/website/parts/TwoTone";
 import { usePlayOnce } from "@/website/parts/usePlayOnce";
@@ -219,9 +220,7 @@ export default function Friday() {
               >
                 <b className="font-semibold">{food.name}</b>{" "}
                 <span className="text-muted-foreground">
-                  {food.portions === 1
-                    ? ""
-                    : `${String(food.portions)} portions, `}
+                  {portionWords(food.portions)}
                   {food.kcal} {CALORIE_UNIT}
                 </span>
               </li>

@@ -1190,7 +1190,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-22",
       km: 13.7,
       runMinutes: 86,
-      liftMinutes: 35,
+      liftMinutes: 32,
       runs: 4,
       lifts: 1,
       days: [
@@ -1202,8 +1202,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body A",
               short: "Full A",
-              line: "35 min",
-              minutes: 35,
+              line: "32 min",
+              minutes: 32,
               sets: 8,
               exercises: [
                 {
@@ -1211,7 +1211,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Barbell Squat",
                   sets: 2,
                   reps: 8,
-                  kg: 50,
+                  kg: 25,
                 },
                 {
                   id: "bench-press",
@@ -1226,7 +1226,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Romanian Deadlift",
                   sets: 2,
                   reps: 8,
-                  kg: 40,
+                  kg: 20,
                 },
               ],
             },

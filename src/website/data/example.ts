@@ -8,6 +8,7 @@ export const EXAMPLE = {
   tenK: "55:00",
   tenKS: 3300,
   sessionMinutes: 60,
+  activityLevel: "light",
   race: "10K",
   weeks: 10,
   week: 6,

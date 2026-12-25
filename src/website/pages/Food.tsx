@@ -26,7 +26,7 @@ export default function Food() {
         word="Food"
         tone="food"
         title="Eat for the plan you’re on"
-        lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how active you are."
+        lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how much you train."
         screen={{
           name: "food-day",
           from: 0,

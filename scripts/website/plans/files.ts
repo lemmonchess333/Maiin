@@ -31,6 +31,7 @@ import { changesOn, EASIER_PERCENT } from "./changes";
 import { dayAfter } from "./dates";
 import {
   foodDay,
+  foodActivity,
   foodTarget,
   total,
   typedExamples,
@@ -294,7 +295,7 @@ export function weekFiles(ten: PrintedSeason): Files {
   const friday = told.days[4];
   if (!squat || !nextSquat || !hard)
     throw new Error("the told week changed shape");
-  const target = foodTarget();
+  const target = foodTarget(ten);
   const log = foodDay();
   const eaten = total(log);
   const plan = PLANS["10k"];
@@ -319,6 +320,7 @@ export function weekFiles(ten: PrintedSeason): Files {
           tenK: clock(TEN_K_S),
           tenKS: TEN_K_S,
           sessionMinutes: 60,
+          activityLevel: foodActivity(ten),
           race: plan.race,
           weeks: plan.weeks,
           week: TOLD_WEEK,
@@ -562,7 +564,7 @@ export function listFiles(): Files {
       {
         name: "FACTS",
         about:
-          "Counts and limits read from the code: drawn exercises (say “over {drawnOver}”), people in a Circle, the oldest iOS, the longest a marathon plan’s long run lasts.",
+          "Counts and limits read from the code: drawn exercises (say “over {drawnOver}”), people in a Circle, the oldest iOS, the longest a marathon plan’s long run lasts, the days after a race with nothing heavy for the legs.",
         value: facts(),
       },
     ]),

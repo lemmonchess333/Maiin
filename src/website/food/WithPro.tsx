@@ -11,8 +11,9 @@ import { sitePage } from "@/website/sitePages";
 
 const { burns, weeks } = TARGET_LINE;
 const LAST = weeks[weeks.length - 1];
-const LOW = 2050;
-const HIGH = 2420;
+/** A little under the free line, and a little over the highest week. */
+const LOW = Math.min(...weeks.map((week) => week.free)) - 70;
+const HIGH = Math.max(burns, ...weeks.map((week) => week.pro)) + 45;
 const WIDE = 600;
 const TALL = 260;
 const x = (i: number) => (i / weeks.length) * WIDE;

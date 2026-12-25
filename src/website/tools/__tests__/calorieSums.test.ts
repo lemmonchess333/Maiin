@@ -20,7 +20,7 @@ const answer = (part: Partial<CalorieInputs>) =>
   calorieAnswer({ ...example, ...part });
 
 describe("the calorie calculator", () => {
-  it("answers a man of 30, 175 cm and 70 kg who trains 3 to 5 days", () => {
+  it("answers a man of 30, 175 cm and 70 kg who trains regularly", () => {
     expect(answer({ sex: "male" })).toMatchObject({
       targetCalories: 2556,
       protein: 140,
@@ -36,6 +36,7 @@ describe("the calorie calculator", () => {
         age: String(EXAMPLE.age),
         cm: String(EXAMPLE.heightCm),
         weight: String(EXAMPLE.weightKg),
+        activity: EXAMPLE.activityLevel,
       })
     ).toMatchObject({
       targetCalories: FOOD_TARGET.kcal,

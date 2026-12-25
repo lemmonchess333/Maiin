@@ -42,21 +42,31 @@ export const ACTIVITY: readonly {
   line: string;
   factor: number;
 }[] = [
-  { value: "sedentary", title: "Sedentary", line: "desk job", factor: 1.2 },
-  { value: "light", title: "Light", line: "1 to 3 days a week", factor: 1.375 },
+  {
+    value: "sedentary",
+    title: "Sedentary",
+    line: "little or no training",
+    factor: 1.2,
+  },
+  { value: "light", title: "Light", line: "some training", factor: 1.375 },
   {
     value: "moderate",
     title: "Moderate",
-    line: "3 to 5 days a week",
+    line: "regular training",
     factor: 1.55,
   },
   {
     value: "active",
     title: "Active",
-    line: "6 to 7 days a week",
+    line: "a lot of training",
     factor: 1.725,
   },
-  { value: "very_active", title: "Very active", line: "athlete", factor: 1.9 },
+  {
+    value: "very_active",
+    title: "Very active",
+    line: "long training most days",
+    factor: 1.9,
+  },
 ];
 
 export interface CalorieInputs {
