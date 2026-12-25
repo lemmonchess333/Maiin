@@ -14,7 +14,7 @@
  * so every existing call site and test import is unchanged.
  */
 const { utcDateString, parseUtcDate } = require("./dateUtils");
-const { resolveRecoveryExit } = require("./runModeResolution");
+const { isSameRace, resolveRecoveryExit } = require("./runModeResolution");
 const raceDayCompletion = require("./raceDayCompletion");
 
 const _utcDateString = utcDateString;
@@ -62,6 +62,19 @@ function _findRaceDayRunDay(runDays, raceDate) {
     days.find((rd) => rd && rd.date === raceDate) ||
     days.find((rd) => rd && rd.type === "race") ||
     null
+  );
+}
+
+/** Whether a plan goes on after its race: on the run and walk ladder, or off
+ *  its runs with a bone injury someone is looking after. The app moves it on
+ *  as a plan with no race date (`goesOnWithoutRace`,
+ *  `src/features/program/programMaintenance.ts`), which this sweep, ending
+ *  the race first, took the ladder from half way through. */
+function outlivesTheRace(pause) {
+  return (
+    !!pause &&
+    (pause.kind === "ladder" ||
+      (pause.kind === "stopped" && pause.bone === true))
   );
 }
 
@@ -132,7 +145,10 @@ function _decideReconciliationActions(
   ) {
     const exitMs = _parseUtcDate(runPlan.recoveryEndDate).getTime();
     const graceEndMs = exitMs + RECOVERY_EXIT_GRACE_DAYS * 24 * 60 * 60 * 1000;
-    if (nowMs >= graceEndMs) {
+    const isLeftToTheApp =
+      outlivesTheRace(runPlan.pause) &&
+      isSameRace(profile && profile.raceGoal, runPlan.raceGoal);
+    if (nowMs >= graceEndMs && !isLeftToTheApp) {
       // Firestore `set(merge: true)` does a *recursive* merge of
       // nested maps — fields omitted from `runPlan` inside the
       // payload remain untouched in storage. JS-side `delete cleared.phase`
@@ -233,7 +249,11 @@ function _decideReconciliationActions(
     if (
       raceDayRunDay &&
       raceDayRunDay.status === "race_no_show" &&
-      daysPast > NO_SHOW_EXIT_GRACE_DAYS
+      daysPast > NO_SHOW_EXIT_GRACE_DAYS &&
+      !(
+        outlivesTheRace(runPlan.pause) &&
+        isSameRace(profile.raceGoal, runPlan.raceGoal)
+      )
     ) {
       const currentRaceGoal = profile.raceGoal || null;
       const exit = resolveRecoveryExit({

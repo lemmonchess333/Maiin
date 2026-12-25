@@ -127,6 +127,7 @@ import {
   rollLiftWeeks,
   rebuiltFromToday,
   rebuiltOnReturn,
+  RACE_LET_GO,
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
@@ -1290,6 +1291,7 @@ export function useProgram() {
       state: rolling,
       weeks,
       starterFinishedOn,
+      isRaceLetGo,
     } = rollRunWeeks(programState, profile, today, recentLayoff, recentRuns);
     if (weeks === 0) return;
 
@@ -1329,14 +1331,21 @@ export function useProgram() {
             profile.starterGoal ?? { startedOn: starterFinishedOn },
             starterFinishedOn
           )
-        : undefined,
+        : // On the run and walk ladder as their race went by: the plan goes
+          // on without it.
+          isRaceLetGo
+          ? RACE_LET_GO
+          : undefined,
       { quiet: true }
     ).catch((err) => {
       logger.warn("[auto-rollover] save failed", err);
       // A finish refused over the profile: the profile held here is behind
       // the stored one, and the next pass would be refused the same way.
       // Read it again, so the next pass plans from what is stored.
-      if (starterFinishedOn && err instanceof ProgrammeConflictError)
+      if (
+        (starterFinishedOn || isRaceLetGo) &&
+        err instanceof ProgrammeConflictError
+      )
         void refreshProfile?.();
     });
   }, [

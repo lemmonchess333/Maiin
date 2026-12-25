@@ -706,6 +706,44 @@ describe("_decideReconciliationActions — L4 no-show auto-return (#1109)", () =
     expect(result.payload.runPlan.raceGoal).toBeNull();
   });
 
+  it("leaves a run and walk ladder to the app, and ends any other pause", () => {
+    const raceDate = nDaysAgo(15);
+    const decide = (pause, goal) =>
+      _decideReconciliationActions(
+        profile({
+          raceGoal: goal || { distance: "10k", targetDate: raceDate },
+        }),
+        programState({
+          runDays: [runDay({ status: "race_no_show", date: raceDate })],
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: { distance: "10k", targetDate: raceDate },
+            pause,
+          },
+        }),
+        [],
+        FIXED_NOW_MS
+      );
+    for (const pause of [
+      { kind: "ladder", stage: 4 },
+      { kind: "stopped", bone: true },
+    ]) {
+      expect(decide(pause)).toMatchObject({
+        noShowCleared: false,
+        payload: null,
+        profilePayload: null,
+      });
+      // A race set since is trained for, the pause still on it.
+      const next = { distance: "half", targetDate: "2099-09-15" };
+      expect(decide(pause, next).payload.runPlan).toMatchObject({
+        raceGoal: next,
+        pause,
+      });
+    }
+    for (const kind of ["stopped", "ill", "cold", "sore"])
+      expect(decide({ kind }).payload.runPlan.pause).toBeNull();
+  });
+
   it("does NOT exit while the no-show race is still within the 14-day grace", () => {
     const raceDate = nDaysAgo(10); // past the +3d no-show flip, before +14d exit
     const result = _decideReconciliationActions(

@@ -110,6 +110,61 @@ describe("the plan's rest days", () => {
     expect(isPlannedRestDay("2026-10-20", back, TODAY)).toBe(false);
   });
 
+  it("are the days off and no others, once better late in the week", () => {
+    // Well again on Thursday 12, the run back that day and a lift on Friday.
+    const plan: StreakPlan = {
+      profile: {
+        weekSchedule: week("rest", "lift", "run", "lift", "run", "lift", "run"),
+      },
+      startKey: "2026-09-01",
+      programState: {
+        runDays: [],
+        runPlan: { mode: "rolling" },
+        runsOff: [{ from: "2026-11-09", until: "2026-11-12", lifts: true }],
+      } as unknown as ProgramState,
+    };
+    const rests = plannedRestDays(plan, "2026-11-09", "2026-11-15", TODAY);
+    expect([...rests]).toEqual([
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-15",
+    ]);
+    // Runs off for something that hurts leave the lifts asked for.
+    const hurt = structuredClone(plan);
+    delete hurt.programState!.runsOff![0].lifts;
+    expect(isPlannedRestDay("2026-11-09", hurt, TODAY)).toBe(false);
+    expect(isPlannedRestDay("2026-11-10", hurt, TODAY)).toBe(true);
+    // Still ill, from today.
+    const ill = {
+      ...plan,
+      programState: {
+        runDays: [],
+        runPlan: {
+          mode: "rolling",
+          pause: { kind: "ill", since: TODAY, askedWeek: "2026-11-09" },
+        },
+      } as unknown as ProgramState,
+    };
+    expect(isPlannedRestDay("2026-11-11", ill, TODAY)).toBe(true);
+    expect(isPlannedRestDay("2026-11-13", ill, TODAY)).toBe(true);
+    expect(isPlannedRestDay("2026-11-09", ill, TODAY)).toBe(false);
+  });
+
+  it("hold a run weekday of a week gone by that the plan gave no run on", () => {
+    // Five run days, three runs a week off the run and walk ladder.
+    const ladder: StreakPlan = {
+      ...TAPERING_RUNNER,
+      programState: {
+        ...TAPERING_RUNNER.programState!,
+        restedRunDays: ["2026-10-01", "2026-11-05"],
+      },
+    };
+    expect(isPlannedRestDay("2026-11-05", ladder, TODAY)).toBe(true);
+    expect(isPlannedRestDay("2026-10-01", ladder, TODAY)).toBe(true);
+    expect(isPlannedRestDay("2026-11-03", ladder, TODAY)).toBe(false);
+  });
+
   it("are the days a three-day lifter's week holds no lift", () => {
     expect([
       ...plannedRestDays(THREE_DAY_LIFTER, "2026-11-09", "2026-11-15", TODAY),

@@ -39,7 +39,8 @@
  * taken out of a crowded week (D1, `skipReason: "crowded"`). The app's week
  * stops planning it; here points are done against planned, shown to about
  * twenty people who may be strangers, and a tap on Saturday would raise
- * them with no session done.
+ * them with no session done. The lifting days of an illness (D2) stay in it
+ * for the same reason.
  *
  * On top of the shared count, the league's own rule (the owner's brief,
  * 3 November 2026): a free runner's plan holds no run days, so their runs

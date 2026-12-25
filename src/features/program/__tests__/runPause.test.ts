@@ -9,6 +9,7 @@ import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import {
@@ -49,6 +50,7 @@ import {
   rebuiltOnReturn,
   rollRunWeeks,
 } from "../weekRollover";
+import { keepPause } from "../pausedRunWeek";
 
 /**
  * "Something hurts" and "I'm ill" (D2), on plans the app really built: a
@@ -575,6 +577,90 @@ describe("a starter goal", () => {
 });
 
 describe("back after a bone injury", () => {
+  it("keeps the run weekdays its weeks held no run on, for the streak", () => {
+    // Five run days, and three runs a week on the ladder.
+    const ladder = keepPause(
+      race.state,
+      { kind: "ladder", since: WEEK_10, askedWeek: WEEK_10, stage: 2 },
+      { from: WEEK_10, weekSchedule: race.profile.weekSchedule! }
+    );
+    const held = new Set(ladder.runDays!.map((run) => run.date));
+    const rested = race.state
+      .runDays!.map((run) => run.date!)
+      .filter((day) => !held.has(day));
+    expect(rested).toHaveLength(2);
+    let state = intoWeek(race, ladder, plus(WEEK_10, 7));
+    expect(state.restedRunDays).toEqual(rested);
+    // Ten weeks on they are still there, and after ninety days they are not.
+    for (let week = 2; week <= 10; week++)
+      state = intoWeek(race, state, plus(WEEK_10, 7 * week));
+    expect(state.restedRunDays).toEqual(expect.arrayContaining(rested));
+    for (let week = 11; week <= 15; week++)
+      state = intoWeek(race, state, plus(WEEK_10, 7 * week));
+    expect(state.restedRunDays).not.toContain(rested[0]);
+  });
+
+  it("goes on past the race: the ladder's weeks, then a plan with no date", () => {
+    const target = race.profile.raceGoal!.targetDate;
+    const raceWeek = localWeekKey(parseLocalDate(target));
+    const onLadder = (stage: number) =>
+      keepPause(
+        {
+          ...race.state,
+          runPlan: { ...race.state.runPlan!, emptyRunWeekKey: raceWeek },
+          runDays: [],
+        },
+        {
+          kind: "ladder",
+          since: raceWeek,
+          askedWeek: raceWeek,
+          stage,
+          stageStartedWeek: raceWeek,
+        },
+        { from: raceWeek, weekSchedule: race.profile.weekSchedule! }
+      );
+    const paused = onLadder(4);
+    const rolled = rollRunWeeks(
+      paused,
+      race.profile,
+      plus(raceWeek, 14),
+      "none",
+      ranAll(paused.runDays!)
+    );
+    expect(rolled.weeks).toBe(2);
+    expect(rolled.isRaceLetGo).toBe(true);
+    expect(rolled.state.runPlan).toMatchObject({
+      mode: "rolling",
+      rollingGoal: "keep_fit",
+      pause: { kind: "ladder" },
+    });
+    expect(rolled.state.runPlan?.raceGoal).toBeUndefined();
+    expect(sessions(rolled.state).length).toBeGreaterThan(0);
+    for (const id of sessions(rolled.state)) expect(id).toMatch(/^run_walk_/);
+    // The write takes the race off the profile, and the week moves on from it.
+    const free = { ...race.profile, runMode: "freeform", raceGoal: null };
+    expect(
+      rollRunWeeks(
+        rolled.state,
+        free as typeof race.profile,
+        plus(raceWeek, 21),
+        "none",
+        []
+      ).state.runPlan?.pause?.kind
+    ).toBe("ladder");
+    // A cold on race day is over with the race's own ending.
+    const cold = {
+      ...paused,
+      runPlan: {
+        ...paused.runPlan!,
+        pause: { ...paused.runPlan!.pause!, kind: "cold" as const },
+      },
+    };
+    expect(
+      rollRunWeeks(cold, race.profile, plus(raceWeek, 14), "none", []).weeks
+    ).toBe(0);
+  });
+
   it("is asked about once, three weeks into a stop", () => {
     const stopped = say(race, "stopped");
     const pause = stopped.runPlan!.pause!;
@@ -819,7 +905,9 @@ describe("what the plan remembers of the runs it took off", () => {
     const said = (state: ProgramState, c: RunPauseChange, today: string) =>
       changedPause(state, race.profile, c, { ...readingOf(race), today })!;
     const eased = said(off, { kind: "pause", pause: "cold" }, plus(WEEK_10, 3));
-    expect(eased.runsOff).toEqual([{ from: WEEK_10, until: plus(WEEK_10, 3) }]);
+    expect(eased.runsOff).toEqual([
+      { from: WEEK_10, until: plus(WEEK_10, 3), lifts: true },
+    ]);
     // Runs that were only eased were never off.
     const better = said(eased, { kind: "better" }, plus(WEEK_10, 5));
     expect(better.runsOff).toEqual(eased.runsOff);

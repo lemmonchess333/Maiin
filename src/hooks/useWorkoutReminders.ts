@@ -110,7 +110,10 @@ export function useWorkoutRemindersInternal(
 
       const schedule =
         profile?.weekSchedule &&
-        layoutWithRunsOff(profile.weekSchedule, runsOff, liftsOff);
+        layoutWithRunsOff(profile.weekSchedule, {
+          runs: runsOff,
+          lifts: liftsOff,
+        });
 
       // Schedule one weekly-repeating notification per workout day.
       // Day index follows the existing `weekSchedule` convention

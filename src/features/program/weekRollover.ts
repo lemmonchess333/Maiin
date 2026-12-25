@@ -57,6 +57,7 @@ import {
 import {
   isRunPlanFromNewerBuild,
   isStarterPlanRunning,
+  goesOnWithoutRace,
   raceAwaitsItsEnding,
   rollingGoalOf,
   runWeekKeyOf,
@@ -105,6 +106,7 @@ import {
   withoutPause,
 } from "./pausedRunWeek";
 import { runsAreOff } from "@/lib/runPause";
+import { weekScheduleFor } from "@/lib/trainingResolver";
 import {
   starterRunPlan,
   starterWeekFrom,
@@ -115,6 +117,7 @@ import {
   regenerateRollingPlan,
   rollingLayoutOf,
   rollingRunnerOf,
+  rollingRunPlan,
 } from "./rollingWeek";
 
 /**
@@ -472,7 +475,36 @@ export interface NextRunWeek extends Pick<ProgramState, "runDays" | "runPlan"> {
    *  it: the plan is free running from here, and the profile's goal is
    *  finished on this day in the same write (`finishStarterGoalPatch`). */
   starterFinishedOn?: string;
+  /** The plan went on without its race (`goesOnWithoutRace`): the profile's
+   *  race goal goes in the same write. */
+  isRaceLetGo?: true;
 }
+
+/** A race plan as one with no race date, its pause and the runs it climbs
+ *  back to kept. "Keep fit" is the goal with the least in it: easy runs, a
+ *  light session and a long run of 10 km at the most. */
+const withoutItsRace = (
+  current: ProgramState,
+  plan: RunPlan,
+  weekStart: string
+): ProgramState => ({
+  ...current,
+  runPlan: {
+    ...rollingRunPlan("keep_fit", 0, weekStart),
+    // The week moved into is its first.
+    currentWeek: -1,
+    ...(plan.runWalk ? { runWalk: plan.runWalk } : {}),
+    ...(plan.runsPaceSPerKm ? { runsPaceSPerKm: plan.runsPaceSPerKm } : {}),
+    ...(plan.pause ? { pause: plan.pause } : {}),
+  },
+});
+
+/** The profile's change with it: its race goes, and it runs freely with a
+ *  plan. The rest of the rollover reads it before the write lands. */
+export const RACE_LET_GO = {
+  runMode: "freeform",
+  raceGoal: null,
+} as const satisfies Partial<UserProfile>;
 
 /**
  * A starter plan's next week: the week left weighed by the runs done in
@@ -589,6 +621,19 @@ export function nextRunWeek(
   recentRunsAsOf?: string
 ): NextRunWeek {
   const plan = current.runPlan;
+  if (plan && goesOnWithoutRace(plan, profile, next.date)) {
+    return {
+      ...nextRunWeek(
+        withoutItsRace(current, plan, next.weekStart),
+        next,
+        { ...profile, ...RACE_LET_GO },
+        recentLayoff,
+        savedRuns,
+        recentRunsAsOf
+      ),
+      isRaceLetGo: true,
+    };
+  }
   // D2: something hurts, or they're ill. The plan's own week is built, and
   // the pause laid on it; the plan's place in its block moves on with the
   // calendar, as the race does.
@@ -841,6 +886,8 @@ export interface RolledOver {
    *  (`NextRunWeek.starterFinishedOn`): its profile patch goes in the
    *  same write as the plan. */
   starterFinishedOn?: string;
+  /** `NextRunWeek.isRaceLetGo`, for the same reason. */
+  isRaceLetGo?: true;
 }
 
 /**
@@ -864,7 +911,7 @@ export function rollRunWeek(
   /** The day they were read, when before `next`'s week
    *  (`nextRunWeek`'s `recentRunsAsOf`). */
   recentRunsAsOf?: string
-): { state: ProgramState; starterFinishedOn?: string } {
+): Omit<RolledOver, "weeks"> {
   // Advance lift side (workouts, weekNumber, weekHistory).
   // Backlog #8: the deload recipe follows training age (Helms H4).
   // Backlog #9: plus the joint plateau x recovery adjustment rule.
@@ -900,6 +947,8 @@ export function rollRunWeek(
         : weekLeft,
   });
   if (kept) advanced.runWeekHistory = kept;
+  const rested = restedRunDaysAfter(rolling, profile);
+  if (rested.length > 0) advanced.restedRunDays = rested;
   advanced.runDays = withCarried ?? runs.runDays;
   advanced.runPlan = runs.runPlan;
   return {
@@ -910,7 +959,37 @@ export function rollRunWeek(
     ...(runs.starterFinishedOn && {
       starterFinishedOn: runs.starterFinishedOn,
     }),
+    ...(runs.isRaceLetGo && { isRaceLetGo: true }),
   };
+}
+
+/** As far back as the streak reads (`STREAK_WINDOW_DAYS`). */
+const RESTED_DAYS_KEPT = 90;
+
+/**
+ * The run weekdays the plan gave no run on, with those of the week the
+ * rollover is about to leave: `ProgramState.restedRunDays`. The layout says
+ * a run was due on each, and the streak reads a week gone by from the
+ * layout: three runs a week off the run and walk ladder, or two in the first
+ * week back, wiped the streak of someone with five run days every Monday.
+ */
+function restedRunDaysAfter(
+  state: ProgramState,
+  profile: UserProfile
+): string[] {
+  const kept = state.restedRunDays ?? [];
+  const weekKey = runWeekKeyOf(state);
+  if (!weekKey) return [...kept];
+  const monday = parseLocalDate(weekKey);
+  // A run put on the Monday after (D4) has left its Sunday.
+  const hasRun = (day: string) =>
+    (state.runDays ?? []).some((run) => run.date === day);
+  const rested = weekScheduleFor(profile)
+    .filter(({ type }) => type === "run" || type === "both")
+    .map(({ day }) => localDateString(addLocalDays(monday, weekPosition(day))))
+    .filter((day) => !hasRun(day));
+  const from = localDateString(addLocalDays(monday, -RESTED_DAYS_KEPT));
+  return [...new Set([...kept, ...rested])].filter((day) => day >= from).sort();
 }
 
 /**
@@ -1006,6 +1085,7 @@ export function rollRunWeeks(
   let rolling = state;
   let weeks = 0;
   let starterFinishedOn: string | undefined;
+  let isRaceLetGo = false;
   while (weeks < MAX_ROLLOVER_WEEKS) {
     const currentRunWeekKey = runWeekKeyOf(rolling);
     if (!currentRunWeekKey || currentRunWeekKey >= todayWeekKey) break;
@@ -1013,22 +1093,21 @@ export function rollRunWeeks(
     // A race plan with nothing left to plan after its race stays where it
     // is for the race's own ending (`raceAwaitsItsEnding`); from here the
     // lifts carry the calendar (`rollLiftWeeks`).
+    const held = isRaceLetGo ? { ...profile, ...RACE_LET_GO } : profile;
+    const nextDate = localDateString(nextRunDate);
     if (
-      raceAwaitsItsEnding(
-        rolling.runPlan,
-        profile,
-        localDateString(nextRunDate)
-      )
+      raceAwaitsItsEnding(rolling.runPlan, held, nextDate) &&
+      !goesOnWithoutRace(rolling.runPlan, held, nextDate)
     )
       break;
 
     const weekStart = localWeekKey(nextRunDate);
     const moved = rollRunWeek(
       rolling,
-      profile,
+      held,
       {
         weekStart,
-        date: localDateString(nextRunDate),
+        date: nextDate,
         ...(weekStart === todayWeekKey && { plannedFrom: today }),
       },
       recentLayoff,
@@ -1040,6 +1119,7 @@ export function rollRunWeeks(
       weekStart === todayWeekKey ? today : undefined
     );
     starterFinishedOn ??= moved.starterFinishedOn;
+    isRaceLetGo ||= moved.isRaceLetGo === true;
     rolling = moved.state;
     weeks++;
   }
@@ -1067,6 +1147,7 @@ export function rollRunWeeks(
     state: rolling,
     weeks,
     ...(starterFinishedOn && { starterFinishedOn }),
+    ...(isRaceLetGo && { isRaceLetGo }),
   };
 }
 

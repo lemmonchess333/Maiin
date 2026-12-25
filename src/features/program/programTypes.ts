@@ -1178,9 +1178,17 @@ export interface ProgramState {
    * D2: the stretches the plan itself held no runs, oldest first, so their
    * weeks read as rest once the runs are back (`runsOffInWeek`). `until` is
    * the day they came back, or the day something else was said. It says when
-   * and never why. Written by `runPauseChange.ts`.
+   * and never why. `lifts` says the lifts waited with them. Written by
+   * `runPauseChange.ts`.
    */
-  runsOff?: { from: string; until: string }[];
+  runsOff?: { from: string; until: string; lifts?: true }[];
+  /**
+   * The run weekdays of the weeks gone by that the plan gave no run on,
+   * "YYYY-MM-DD", oldest first: rest days, whatever the layout says. The
+   * streak's (`restDays.ts`), and kept as far back as it reads. Written by
+   * the rollover (`restedRunDaysAfter`).
+   */
+  restedRunDays?: string[];
   /**
    * Lifting goal declared at onboarding. Added in W1a so the procedural
    * engine can scale rep ranges to the user's actual request on regen,

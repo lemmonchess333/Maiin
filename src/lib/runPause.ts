@@ -115,7 +115,15 @@ export const runsOffFrom = (pause: RunPause): string | null =>
  *  has ended (`ProgramState.runsOff`). A programme is one. */
 export interface OffRecord {
   runPlan?: { pause?: RunPause } | null;
-  runsOff?: readonly { from: string; until: string }[];
+  runsOff?: readonly OffSpell[];
+}
+
+/** Days the plan held no runs, `until` the first after them, and whether
+ *  the lifts waited with them. */
+interface OffSpell {
+  from: string;
+  until: string;
+  lifts?: true;
 }
 
 /** The most stretches kept: a streak reads back no further than the ones
@@ -139,7 +147,11 @@ export function withOffRecorded<T extends OffRecord>(
     ...state,
     runsOff: [
       ...(state.runsOff ?? []),
-      { from: pause.since, until: today },
+      {
+        from: pause.since,
+        until: today,
+        ...(liftsWait(pause) ? { lifts: true as const } : {}),
+      },
     ].slice(-SPELLS_KEPT),
   };
 }
@@ -162,6 +174,22 @@ export function runsOffInWeek(
   );
 }
 
+/** What the plan held off on `day`, by what was said then: the runs, and
+ *  with an illness the lifts. A week turned well on the Thursday is off for
+ *  the days before it and no longer. */
+export function offOn(
+  state: OffRecord | null | undefined,
+  day: string
+): { runs: boolean; lifts: boolean } {
+  const pause = state?.runPlan?.pause;
+  if (pause && runsAreOff(pause) && day >= pause.since)
+    return { runs: true, lifts: liftsWait(pause) };
+  const spell = (state?.runsOff ?? []).find(
+    ({ from, until }) => day >= from && day < until
+  );
+  return { runs: !!spell, lifts: spell?.lifts === true };
+}
+
 /** Whether the lifts wait too: with an illness that reaches the whole body.
  *  The consensus the module cites is about training while ill, not running
  *  alone. They keep their order and are not offered until it is better. */
@@ -170,14 +198,14 @@ export const liftsWait = (
 ): boolean => pause?.kind === "ill";
 
 /** The usual layout with its run days taken out while the runs are off, and
- *  its lifting days with them where those wait too (`liftsWait`), for what
+ *  its lifting days with them where those wait too (`offOn`), for what
  *  reads the layout and not the plan's dates (a day's food, the
  *  training-day reminders). The same array otherwise. */
 export function layoutWithRunsOff<
   T extends { type: "lift" | "run" | "both" | "rest" },
->(schedule: T[], off: boolean, liftsOff = false): T[] {
-  if (liftsOff) return schedule.map((day) => ({ ...day, type: "rest" }));
-  if (!off) return schedule;
+>(schedule: T[], off: { runs: boolean; lifts: boolean }): T[] {
+  if (off.lifts) return schedule.map((day) => ({ ...day, type: "rest" }));
+  if (!off.runs) return schedule;
   return schedule.map((day) =>
     day.type === "run"
       ? { ...day, type: "rest" as const }

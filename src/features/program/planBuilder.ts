@@ -1689,6 +1689,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
       ? { runWeekHistory: carried.runWeekHistory }
       : {}),
     ...(carried?.runsOff ? { runsOff: carried.runsOff } : {}),
+    ...(carried?.restedRunDays ? { restedRunDays: carried.restedRunDays } : {}),
   };
 
   const output: PlanBuilderOutput = {
