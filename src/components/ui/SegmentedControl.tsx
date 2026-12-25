@@ -372,8 +372,10 @@ function SegmentedControl<T extends string | number>({
             : slim
               ? /* The track is the group's own backdrop, inset 4px top
                    and bottom of the 44pt row: 36pt, 16pt corners, so
-                   the 14pt pill 2px inside it is concentric. */
-                "relative isolate flex-wrap gap-[2px] px-[2px] before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-xl before:bg-track dark:before:bg-muted before:content-['']"
+                   the 14pt pill 2px inside it is concentric. In px, and
+                   the row grows with a pill that larger text makes taller,
+                   so the pill stays inside it at every size. */
+                "relative isolate flex-wrap gap-[2px] px-[2px] before:absolute before:inset-x-0 before:inset-y-[4px] before:-z-10 before:rounded-xl before:bg-track dark:before:bg-muted before:content-['']"
               : cn(
                   "relative isolate gap-1 p-1 rounded-xl bg-track dark:bg-muted",
                   layout === "fill-wrap" && "flex-wrap"
@@ -410,7 +412,7 @@ function SegmentedControl<T extends string | number>({
               selected
                 ? "font-bold dark:font-semibold"
                 : "font-medium dark:font-semibold",
-              slim && "flex-1 min-w-fit rounded-[14px]",
+              slim && "flex-1 min-w-fit rounded-[14px] py-[6px]",
               // The md track's corner is 16px and its inset 4px.
               !slim &&
                 emphasis !== "tabs" &&
@@ -468,7 +470,7 @@ function SegmentedControl<T extends string | number>({
                  leaves the words the room. */
               <span
                 className={cn(
-                  "relative flex h-8 w-full min-w-0 items-center justify-center rounded-[14px] px-[2px]",
+                  "relative flex min-h-[32px] w-full min-w-0 items-center justify-center rounded-[14px] px-[2px]",
                   selected &&
                     !animateSlide &&
                     "bg-segment-thumb segment-pill-surface"

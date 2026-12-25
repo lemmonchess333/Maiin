@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, LayoutGrid, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEducationCard } from "@/components/EducationLaneProvider";
@@ -7,7 +7,9 @@ import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import IconButton from "@/components/ui/IconButton";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useSettledVisit } from "@/hooks/useSettledVisit";
+import { useUidForStorageKey } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
+import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { cn } from "@/lib/utils";
 
 /** By the third session the week, the streak and the food a widget shows
@@ -22,20 +24,28 @@ const SESSIONS_FIRST = 3;
  *
  * It waits its turn in the education lane, last: a hint about the screen
  * in front of someone comes before one about their Home Screen. And it waits
- * for the next visit to Home (`useSettledVisit`): the sessions are counted,
- * and the lane picks, once Home is already drawn.
+ * for the next visit to Home (`useSettledVisit`): the sessions are counted
+ * once Home is already drawn. From then on the phone remembers that it is
+ * the lane's pick, so a launch opens with it in its place and not one visit
+ * later, with the food card moving under it.
  */
 export default function WidgetsRow({ sessions }: { sessions: number }) {
   const { dismissed, dismiss } = useDismissOnce("tropos-widgets-offered");
-  const eligible = !dismissed && sessions >= SESSIONS_FIRST;
+  const key = scopedKey("tropos-widgets-waiting", useUidForStorageKey());
+  const waiting = useMemo(() => readString(key) === "1", [key]);
+  const eligible = !dismissed && (sessions >= SESSIONS_FIRST || waiting);
   const { visible, decided } = useEducationCard({
     id: "widgets",
     priority: 10,
     eligible,
   });
   // The lane's last word, kept while it has none.
-  const [turn, setTurn] = useState(visible);
+  const [turn, setTurn] = useState(visible || waiting);
   if (decided && turn !== visible) setTurn(visible);
+  useEffect(() => {
+    if (dismissed || (decided && !visible)) remove(key);
+    else if (visible) writeString(key, "1");
+  }, [dismissed, decided, visible, key]);
   const offers = useSettledVisit(eligible && turn);
   if (!offers || !eligible || !turn) return null;
   return (

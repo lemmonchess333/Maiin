@@ -490,4 +490,13 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  /* With no transition of their own these two still get the 0.01 ms above,
+     on every property. usePhotoCover sets where the photograph reaches just
+     before it is painted, so the first frame showed the old place: a black
+     box inside the page, when the day's photograph changed. */
+  .photo-hero,
+  .photo-hero__photo {
+    transition-property: none !important;
+  }
 }

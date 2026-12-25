@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen, act } from "@testing-library/react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import {
   EducationLaneProvider,
   useEducationCard,
@@ -19,17 +19,7 @@ function Card({
   return <div data-testid={id}>{visible ? "VISIBLE" : "hidden"}</div>;
 }
 
-// flush the 0ms recompute timer
-function flush() {
-  act(() => {
-    vi.advanceTimersByTime(5);
-  });
-}
-
 describe("EducationLaneProvider", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
   it("shows only the highest-priority eligible card", () => {
     render(
       <EducationLaneProvider>
@@ -38,7 +28,6 @@ describe("EducationLaneProvider", () => {
         <Card id="expenditure" priority={10} eligible />
       </EducationLaneProvider>
     );
-    flush();
     expect(screen.getByTestId("welcome")).toHaveTextContent("VISIBLE");
     expect(screen.getByTestId("body-metrics")).toHaveTextContent("hidden");
     expect(screen.getByTestId("expenditure")).toHaveTextContent("hidden");
@@ -56,14 +45,12 @@ describe("EducationLaneProvider", () => {
       );
     }
     render(<Harness />);
-    flush();
     expect(screen.getByTestId("welcome")).toHaveTextContent("VISIBLE");
     expect(screen.getByTestId("body-metrics")).toHaveTextContent("hidden");
 
     act(() => {
       screen.getByText("dismiss").click();
     });
-    flush();
     expect(screen.getByTestId("welcome")).toHaveTextContent("hidden");
     expect(screen.getByTestId("body-metrics")).toHaveTextContent("VISIBLE");
   });
@@ -75,9 +62,25 @@ describe("EducationLaneProvider", () => {
         <Card id="b" priority={10} eligible={false} />
       </EducationLaneProvider>
     );
-    flush();
     expect(screen.getByTestId("a")).toHaveTextContent("hidden");
     expect(screen.getByTestId("b")).toHaveTextContent("hidden");
+  });
+
+  it("has its card in place as a tab is opened again, not a moment later", () => {
+    const page = (mode: "visible" | "hidden") => (
+      <EducationLaneProvider>
+        <Activity mode={mode}>
+          <Card id="welcome" priority={30} eligible />
+          <Card id="widgets" priority={10} eligible />
+        </Activity>
+      </EducationLaneProvider>
+    );
+    const view = render(page("visible"));
+    view.rerender(page("hidden"));
+    view.rerender(page("visible"));
+    // Nothing is waited for: this is the first thing the tab draws.
+    expect(screen.getByTestId("welcome")).toHaveTextContent("VISIBLE");
+    expect(screen.getByTestId("widgets")).toHaveTextContent("hidden");
   });
 
   it("fails open outside a provider — visible mirrors eligible", () => {

@@ -9,11 +9,13 @@ import { Skeleton } from "@/components/LoadingSkeleton";
 import { RunIcon } from "@/components/icons/TroposIcons";
 import RouteWall from "@/components/analytics/RouteWall";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
 import { cameFromInApp } from "@/lib/backNavigation";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { routeShapePath } from "@/lib/routeShape";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import type { SavedRun } from "@/lib/savedRuns";
 import { joinFacts } from "@/utils/formatters";
 
 /** Runs read at a time. A run's document holds its whole trace, so the page
@@ -32,7 +34,22 @@ export default function YourRoutes() {
   const unit = useDistanceUnit();
   const navigate = useNavigate();
   const [latest, setLatest] = useState(PAGE);
-  const { runs, answered, failed, refresh } = useSavedRuns({ latest });
+  const read = useSavedRuns({ latest });
+  const { answered, failed, refresh } = read;
+  const { isOnline } = useOnlineStatus();
+  /* A phone new to the account holds some of its runs. They are drawn at
+     once; how many there are, and which is the longest, wait for the
+     server's answer, or for none to be coming. */
+  const complete = answered && (read.evidenceReady || !isOnline);
+  /* Show more reads a wider window from the start. What was on screen stays
+     there, with its count, until the wider one has answered. */
+  const [shown, setShown] = useState<{
+    runs: SavedRun[];
+    complete: boolean;
+  } | null>(null);
+  const widening = shown !== null && !answered;
+  const runs = widening ? shown.runs : read.runs;
+  const settled = widening ? shown.complete : complete;
 
   const { drawn, without, metres, longestId } = useMemo(() => {
     const counted = runs.filter(isVolumeEligible);
@@ -51,7 +68,7 @@ export default function YourRoutes() {
     };
   }, [runs]);
 
-  const more = runs.length >= latest;
+  const more = widening || runs.length >= latest;
   const waiting = !answered && drawn.length === 0 && !failed;
 
   return (
@@ -108,7 +125,7 @@ export default function YourRoutes() {
         />
       ) : (
         <div className="space-y-3">
-          {answered && (
+          {settled && (
             <p className="text-sm text-muted-foreground">
               {joinFacts([
                 `${more ? "Latest " : ""}${plural(drawn.length, "route")}`,
@@ -120,15 +137,19 @@ export default function YourRoutes() {
           <RouteWall
             runs={drawn}
             /* The longest yet is only known once every run is read. */
-            longestId={answered && !more ? longestId : undefined}
+            longestId={settled && !more ? longestId : undefined}
             unit={unit}
           />
           {more && (
             <Button
               variant="secondary"
               fullWidth
-              loading={!answered}
-              onClick={() => setLatest((count) => count + PAGE)}
+              loading={!answered && !failed}
+              onClick={() => {
+                if (failed) return refresh();
+                setShown({ runs, complete });
+                setLatest((count) => count + PAGE);
+              }}
             >
               Show more
             </Button>

@@ -353,31 +353,45 @@ function eligCacheKey(uid: string, weekKey: string): string {
  * wrapped the line it sits on and moved the cards under it. It is asked again
  * behind that, in case the week's sessions have gone.
  */
+interface ReviewAnswer {
+  /** Whose review, of which week: an answer speaks for no other. */
+  about: string | null;
+  eligibility: ReviewEligibility;
+  /** The probes have answered since the app was opened. */
+  asked: boolean;
+}
+
+/** What this phone knows before the probes answer. */
+function knownAnswer(uid: string | null, weekKey: string): ReviewAnswer {
+  if (!uid) return { about: null, eligibility: "unknown", asked: false };
+  const about = `${uid}:${weekKey}`;
+  try {
+    const cached = sessionStorage.getItem(eligCacheKey(uid, weekKey));
+    if (cached === "none" || cached === "eligible")
+      return { about, eligibility: cached, asked: true };
+  } catch {
+    /* private mode — probe below */
+  }
+  return {
+    about,
+    eligibility: readString(knownKey(uid)) === weekKey ? "eligible" : "unknown",
+    asked: false,
+  };
+}
+
 export function useReviewEligibility(): {
   eligibility: ReviewEligibility;
   weekKey: string;
 } {
   const { user } = useAuth();
   const weekKey = reviewedWeekKey();
-  const [{ eligibility, asked }, setAnswer] = useState<{
-    eligibility: ReviewEligibility;
-    /** The probes have answered since the app was opened. */
-    asked: boolean;
-  }>(() => {
-    if (!user) return { eligibility: "unknown", asked: false };
-    try {
-      const cached = sessionStorage.getItem(eligCacheKey(user.uid, weekKey));
-      if (cached === "none" || cached === "eligible")
-        return { eligibility: cached, asked: true };
-    } catch {
-      /* private mode — probe below */
-    }
-    return {
-      eligibility:
-        readString(knownKey(user.uid)) === weekKey ? "eligible" : "unknown",
-      asked: false,
-    };
-  });
+  const uid = user?.uid ?? null;
+  const [answer, setAnswer] = useState(() => knownAnswer(uid, weekKey));
+  /* Home stays mounted, and iPhone apps stay in memory: left open over
+     Sunday night, the week that has just ended is asked about afresh. */
+  const about = uid ? `${uid}:${weekKey}` : null;
+  if (answer.about !== about) setAnswer(knownAnswer(uid, weekKey));
+  const { eligibility, asked } = answer;
 
   useEffect(() => {
     if (!user || asked) return;
@@ -386,7 +400,11 @@ export function useReviewEligibility(): {
       try {
         const result = await probeReviewEligibility(user.uid, weekKey);
         if (!cancelled) {
-          setAnswer({ eligibility: result, asked: true });
+          setAnswer({
+            about: `${user.uid}:${weekKey}`,
+            eligibility: result,
+            asked: true,
+          });
           if (result === "eligible") writeString(knownKey(user.uid), weekKey);
           else if (readString(knownKey(user.uid)) === weekKey)
             remove(knownKey(user.uid));
@@ -401,6 +419,7 @@ export function useReviewEligibility(): {
         // Fail closed for a nicety row, unless this phone knows of the review.
         if (!cancelled)
           setAnswer((before) => ({
+            ...before,
             eligibility:
               before.eligibility === "eligible" ? "eligible" : "none",
             asked: true,

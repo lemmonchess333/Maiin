@@ -1435,22 +1435,27 @@ export default function Home() {
          its mark down. */
       eyebrow={
         <span className="inline-flex flex-wrap items-center gap-x-[calc(0.375rem+0.49em)]">
-          <BrandMark className="-mr-[0.49em]" />
-          {/* The date holds together ("Mon 23 Nov"): at large text the
+          {/* The mark and the date hold together too: where the row is too
+              short for both, the week goes under them or the streak and
+              avatar do, and the mark never stands on a line alone. */}
+          <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
+            <BrandMark />
+            {/* The date holds together ("Mon 23 Nov"): at large text the
               header row wraps the streak and avatar under it instead of
               stacking the date a word to a line beside them. The dot hangs
               in the gap after it (0.49em is the dot and its space), so a
               long kicker ("Recovery week 1 of 4") that takes the next line
               never starts with one, and the date takes no more room. */}
-          <span className="relative whitespace-nowrap">
-            <span className="font-bold text-foreground">
-              {formatShortWeekdayDayMonth(today)}
-            </span>
-            {headerKicker && (
-              <span aria-hidden="true" className="absolute left-full ml-1.5">
-                ·
+            <span className="relative whitespace-nowrap">
+              <span className="font-bold text-foreground">
+                {formatShortWeekdayDayMonth(today)}
               </span>
-            )}
+              {headerKicker && (
+                <span aria-hidden="true" className="absolute left-full ml-1.5">
+                  ·
+                </span>
+              )}
+            </span>
           </span>
           {headerKicker && (
             <span>

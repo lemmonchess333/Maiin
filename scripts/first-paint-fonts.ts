@@ -12,8 +12,10 @@
  * subsets (Vietnamese, Latin Extended) stay on demand through their
  * `unicode-range`. Barlow is the single UI face on first paint, one static
  * file for each of the four weights the calmer ladder sets (400–700,
- * src/styles/barlow.css). Archivo Variable loads lazily, with the
- * medal and share-card chunks.
+ * src/styles/barlow.css). The fifth is the face of Home's title
+ * (src/styles/archivo-cover.css, 11 KB): found only once the title was
+ * drawn, it changed the letters a moment later, at every launch. Archivo
+ * Variable loads lazily, with the medal and share-card chunks.
  */
 import type { HtmlTagDescriptor } from "vite";
 
@@ -22,6 +24,7 @@ export const FIRST_PAINT_FONTS = [
   /^assets\/barlow-latin-500-normal-[\w-]+\.woff2$/,
   /^assets\/barlow-latin-600-normal-[\w-]+\.woff2$/,
   /^assets\/barlow-latin-700-normal-[\w-]+\.woff2$/,
+  /^assets\/archivo-cover-latin-900-italic-[\w-]+\.woff2$/,
 ] as const;
 
 /** The website's: its headline is Barlow Bold and its text Regular. The
