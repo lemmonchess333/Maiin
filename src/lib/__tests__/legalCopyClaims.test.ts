@@ -1137,7 +1137,7 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
     expect(PRIVACY_PROSE).toMatch(/<th scope="col"/);
     for (const basis of [
       /basis: "Contract:/,
-      /"Your explicit consent \(UK GDPR Article 9\(2\)\(a\)\), which you give in setup before the questions about your body, or, for an account made before that question was added, the first time you open Tropos after the update\. You can withdraw it by deleting your account\."/,
+      /"Your explicit consent \(UK GDPR Article 9\(2\)\(a\)\), which you give in setup before the questions about your body, or, for an account made before that question was added, the first time you open Tropos after the update\. If what you agree to changes, Tropos asks you again\. You can withdraw it by deleting your account\."/,
       /"Your consent, asked before the first one is sent/,
       /"Legitimate interests: knowing how the app is used/,
       /"Legitimate interests: keeping Tropos and the people on it safe\."/,
@@ -1164,8 +1164,16 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
       expect(HEALTH_CONSENT_COPY.stored).toContain(named);
       expect(healthRow).toContain(named);
     }
+    // "Something hurts" and "I'm ill" (D2) store a health detail each.
+    expect(HEALTH_CONSENT_COPY.stored).toMatch(
+      /If you say you’re ill, it stores/
+    );
+    expect(healthRow).toContain("any illness you tell us about");
     expect(PRIVACY_PROSE).toMatch(
-      /"Your health details: weight, height, injuries, steps, the food you log, the heart rate from your runs, and anything else you allow from Apple Health"/
+      /what you say when something hurts or you’re ill, and the dates \(this only changes your plan\)/
+    );
+    expect(PRIVACY_PROSE).toMatch(
+      /"Your health details: weight, height, injuries, any illness you tell us about, steps, the food you log, the heart rate from your runs, and anything else you allow from Apple Health"/
     );
     // Sex is not special category data under UK GDPR: it is with the plan,
     // under contract, and the health row does not name it.

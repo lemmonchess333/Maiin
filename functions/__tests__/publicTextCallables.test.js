@@ -18,6 +18,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+const { HEALTH_DATA_CONSENT_VERSION } = require("../lib/healthConsent");
 
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || "demo-tropos";
 
@@ -154,7 +155,7 @@ describe("completeOnboarding — the display name", () => {
         {
           ...setupPlan(),
           profileData: { ...BODY, displayName: "shit head" },
-          healthDataConsent: { version: 1 },
+          healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
         },
         { auth: { uid: "u1" } }
       )
@@ -173,7 +174,7 @@ describe("completeOnboarding — the display name", () => {
         {
           ...setupPlan(),
           profileData: { ...BODY, displayName: "Sam" },
-          healthDataConsent: { version: 1 },
+          healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
         },
         { auth: { uid: "u1" } }
       )

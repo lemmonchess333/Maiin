@@ -6,7 +6,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { offOn } from "@/lib/runPause";
+import { offOn, runsAreOff } from "@/lib/runPause";
 import { beforeStart } from "@/lib/startDay";
 import {
   dayTypeFor,
@@ -59,6 +59,23 @@ export interface StreakPlan {
   /** The day the account began (`startDayKey`), null while not known. */
   startKey: string | null;
   programState: ProgramState | null | undefined;
+  /** Read as if nothing had been said to hurt and nobody were ill
+   *  (`withoutPause`). */
+  pauseUnsaid?: true;
+}
+
+/**
+ * The plan as other people's copy of the streak reads it: the days
+ * "Something hurts" or "I'm ill" took off are days of the usual week again,
+ * so nothing worked out from it says that anything was said. The same plan
+ * where nothing was.
+ */
+export function withoutPause(plan: StreakPlan): StreakPlan {
+  const state = plan.programState;
+  const pause = state?.runPlan?.pause;
+  return (pause && runsAreOff(pause)) || state?.runsOff?.length
+    ? { ...plan, pauseUnsaid: true }
+    : plan;
 }
 
 /** Whether the plan holds any session at all. */
@@ -86,12 +103,21 @@ export function isPlannedRestDay(
     todayKey,
   });
   const weekKey = localWeekKey(parseLocalDate(dateKey));
-  const off = offOn(programState, dateKey);
+  const said = offOn(programState, dateKey);
+  const off = plan.pauseUnsaid ? { runs: false, lifts: false } : said;
   const heldNoRun =
     off.runs ||
-    (weekKey < currentWeekKey
-      ? programState?.restedRunDays?.includes(dateKey) === true
-      : runsWrittenForWeek(programState, weekKey, currentWeekKey));
+    // Taken off, and read as if it had not been: the usual week's day.
+    (!said.runs &&
+      (weekKey < currentWeekKey
+        ? programState?.restedRunDays?.includes(dateKey) === true
+        : runsWrittenForWeek(
+            plan.pauseUnsaid
+              ? { runDays: programState?.runDays }
+              : programState,
+            weekKey,
+            currentWeekKey
+          )));
   const type = dayTypeFor(resolved, heldNoRun);
   if (type === "rest" || (type === "lift" && off.lifts)) return true;
   // A race's rest days hold no lifting, so a lift there is the plan's rest.
@@ -127,7 +153,8 @@ const MAX_REST_RUN = 6;
  * another log: `endKey`, then each rest day straight after it. Days ahead
  * of today are read from the plan as it stands, so this is a forecast,
  * kept for the readers that cannot read a plan: the server's evening
- * nudge and other people reading a public profile.
+ * nudge, and other people reading a public profile, whose copy is worked
+ * out without a pause (`computePublicStreak`).
  */
 export function keptThroughAfter(
   endKey: string,

@@ -4,6 +4,7 @@ import {
 } from "./src/features/spaces/spaceDefs";
 import { VALID_RACE_DISTANCE } from "./src/features/program/programTypes";
 import { COACH_VOICES } from "./src/lib/coachVoice";
+import { HEALTH_DATA_CONSENT_VERSION } from "./src/lib/healthConsent";
 /**
  * users/{uid} profile writes, against the real rules engine.
  *
@@ -213,7 +214,7 @@ suite("users/{uid} update — the year of birth", () => {
 
 /* Priv1 call 1: the agreement to store health details. An account set up
    before setup asked agrees on its next open, and that write is the one
-   shape a client may store: { at: the server's time, version: 1 }. Setup's
+   shape a client may store: { at: the server's time, version: 2 }. Setup's
    agreement is written by completeOnboarding with the Admin SDK, so no
    sign-up carries one, and no update may backdate, re-word, widen or
    remove it. */
@@ -225,20 +226,28 @@ suite("users/{uid}, the health-details agreement", () => {
   }
 
   it("accepts the gate's agreement, dated by the server", async () => {
-    await assertSucceeds(agree("hc-ok", { at: serverTimestamp(), version: 1 }));
+    await assertSucceeds(
+      agree("hc-ok", {
+        at: serverTimestamp(),
+        version: HEALTH_DATA_CONSENT_VERSION,
+      })
+    );
   });
 
-  it("accepts agreeing again over an earlier agreement", async () => {
-    await seedProfile("hc-again");
+  it("accepts agreeing again over an earlier wording", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users/hc-again"), {
+        ...signupProfile("hc-again"),
+        healthDataConsent: { at: Timestamp.now(), version: 1 },
+      });
+    });
     const db = env.authenticatedContext("hc-again").firestore();
     await assertSucceeds(
       updateDoc(doc(db, "users/hc-again"), {
-        healthDataConsent: { at: serverTimestamp(), version: 1 },
-      })
-    );
-    await assertSucceeds(
-      updateDoc(doc(db, "users/hc-again"), {
-        healthDataConsent: { at: serverTimestamp(), version: 1 },
+        healthDataConsent: {
+          at: serverTimestamp(),
+          version: HEALTH_DATA_CONSENT_VERSION,
+        },
       })
     );
   });
@@ -247,7 +256,10 @@ suite("users/{uid}, the health-details agreement", () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "users/hc-beside"), {
         ...signupProfile("hc-beside"),
-        healthDataConsent: { at: Timestamp.now(), version: 1 },
+        healthDataConsent: {
+          at: Timestamp.now(),
+          version: HEALTH_DATA_CONSENT_VERSION,
+        },
       });
     });
     const db = env.authenticatedContext("hc-beside").firestore();
@@ -259,16 +271,31 @@ suite("users/{uid}, the health-details agreement", () => {
   it.each([
     [
       "a date of the device's choosing",
-      { at: new Date(2020, 0, 1), version: 1 },
+      { at: new Date(2020, 0, 1), version: HEALTH_DATA_CONSENT_VERSION },
     ],
-    ["a stored timestamp", { at: Timestamp.fromMillis(0), version: 1 }],
-    ["a later wording", { at: "SERVER", version: 2 }],
-    ["an earlier wording", { at: "SERVER", version: 0 }],
-    ["a version as text", { at: "SERVER", version: "1" }],
-    ["a fractional version", { at: "SERVER", version: 1.5 }],
-    ["no time", { version: 1 }],
+    [
+      "a stored timestamp",
+      { at: Timestamp.fromMillis(0), version: HEALTH_DATA_CONSENT_VERSION },
+    ],
+    [
+      "a later wording",
+      { at: "SERVER", version: HEALTH_DATA_CONSENT_VERSION + 1 },
+    ],
+    ["an earlier wording", { at: "SERVER", version: 1 }],
+    [
+      "a version as text",
+      { at: "SERVER", version: String(HEALTH_DATA_CONSENT_VERSION) },
+    ],
+    [
+      "a fractional version",
+      { at: "SERVER", version: HEALTH_DATA_CONSENT_VERSION + 0.5 },
+    ],
+    ["no time", { version: HEALTH_DATA_CONSENT_VERSION }],
     ["no version", { at: "SERVER" }],
-    ["anything beside it", { at: "SERVER", version: 1, scope: "all" }],
+    [
+      "anything beside it",
+      { at: "SERVER", version: HEALTH_DATA_CONSENT_VERSION, scope: "all" },
+    ],
     ["a bare yes", true],
     ["null", null],
   ])("refuses %s", async (_case, consent) => {
@@ -288,7 +315,10 @@ suite("users/{uid}, the health-details agreement", () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), "users/hc-remove"), {
         ...signupProfile("hc-remove"),
-        healthDataConsent: { at: Timestamp.now(), version: 1 },
+        healthDataConsent: {
+          at: Timestamp.now(),
+          version: HEALTH_DATA_CONSENT_VERSION,
+        },
       });
     });
     const db = env.authenticatedContext("hc-remove").firestore();
@@ -304,7 +334,10 @@ suite("users/{uid}, the health-details agreement", () => {
     await assertFails(
       setDoc(doc(db, "users/hc-create"), {
         ...signupProfile("hc-create"),
-        healthDataConsent: { at: serverTimestamp(), version: 1 },
+        healthDataConsent: {
+          at: serverTimestamp(),
+          version: HEALTH_DATA_CONSENT_VERSION,
+        },
       })
     );
   });
@@ -314,7 +347,10 @@ suite("users/{uid}, the health-details agreement", () => {
     const db = env.authenticatedContext("someone-else").firestore();
     await assertFails(
       updateDoc(doc(db, "users/hc-owner"), {
-        healthDataConsent: { at: serverTimestamp(), version: 1 },
+        healthDataConsent: {
+          at: serverTimestamp(),
+          version: HEALTH_DATA_CONSENT_VERSION,
+        },
       })
     );
   });
@@ -537,7 +573,10 @@ suite("registry ↔ engine", () => {
     // A field whose rule takes one exact shape and refuses null is admitted
     // with that shape; the question stays admission.
     const admittedAs: Record<string, unknown> = {
-      healthDataConsent: { at: serverTimestamp(), version: 1 },
+      healthDataConsent: {
+        at: serverTimestamp(),
+        version: HEALTH_DATA_CONSENT_VERSION,
+      },
       liftCues: true,
     };
     for (const field of CLIENT_WRITABLE_PROFILE_FIELDS) {

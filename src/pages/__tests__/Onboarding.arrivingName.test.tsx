@@ -41,6 +41,7 @@ import {
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "@/lib/onboardingDraft";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 
 /** Every answer given, at the review, with no name chosen yet. */
 const draft: OnboardingDraft = {
@@ -65,7 +66,7 @@ const draft: OnboardingDraft = {
   goalConfirmed: true,
   runConfirmed: true,
   // Agreed on its step (Priv1 call 1).
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 const show = () => (

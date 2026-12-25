@@ -9,6 +9,7 @@ import {
   HEALTH_CONSENT_DECLINED_COPY,
   HEALTH_CONSENT_SETTINGS_COPY,
   HEALTH_DATA_CONSENT_VERSION,
+  hasCurrentHealthConsent,
   healthConsentAgreedAt,
   healthConsentSettingsLine,
 } from "@/lib/healthConsent";
@@ -84,6 +85,16 @@ describe("what the agreement names", () => {
   it("lists every health detail Tropos stores, steps included", () => {
     for (const detail of STORED)
       expect(HEALTH_CONSENT_COPY.stored).toContain(detail);
+  });
+
+  it("says what is stored when someone says they are ill, and what it does", () => {
+    expect(HEALTH_CONSENT_COPY.stored).toContain(
+      "If you say you’re ill, it stores whether it’s a cold or more, and the dates. That only changes your plan."
+    );
+  });
+
+  it("asks everyone who agreed before illness was named again", () => {
+    expect(hasCurrentHealthConsent({ at: stamped, version: 1 })).toBe(false);
   });
 
   it("names the same details when it says why on Not now", () => {

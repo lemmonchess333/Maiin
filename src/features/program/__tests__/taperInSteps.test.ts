@@ -293,7 +293,7 @@ const sessionLimited = {
 };
 
 describe("the taper retains quality only when the fitted build held it", () => {
-  const quality = (week: { type: string }[]) =>
+  const quality = <T extends { type: string }>(week: T[]) =>
     week.filter((run) => run.type === "tempo" || run.type === "intervals");
   const startingPoint = (experience: "building" | "returning" | "regular") =>
     ({

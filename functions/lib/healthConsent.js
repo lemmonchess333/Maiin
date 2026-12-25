@@ -10,11 +10,12 @@
  * server's, never the device's. The refusal is `failed-precondition` with
  * a sentence for the person, which the app shows as it is; the current app
  * cannot reach it (setup's last step waits for the agreement), so it is
- * met only by a build from before the question existed, or a direct call.
+ * met only by a build that asked an older wording or none, or a direct
+ * call.
  *
  * An account set up before the question is asked once on its next open,
  * and agreeing there is a client write that firestore.rules hold to
- * `{ at: request.time, version: 1 }`.
+ * `{ at: request.time, version: 2 }`.
  *
  * Mirrors src/lib/healthConsent.ts: both read a stored answer the same way
  * (a whole-number version at or above the current one; `at` is not read,
@@ -22,13 +23,13 @@
  * server stamps it). Pinned by src/lib/__tests__/healthConsent.cross.test.ts.
  */
 
-const HEALTH_DATA_CONSENT_VERSION = 1;
+const HEALTH_DATA_CONSENT_VERSION = 2;
 
 const HEALTH_CONSENT_REQUIRED = "health-consent-required";
 
 const HEALTH_CONSENT_REQUIRED_MESSAGE =
   "Agree to Tropos storing your health details to finish setting up. " +
-  "If setup didn’t ask you, update Tropos and try again.";
+  "If you already agreed, or setup didn’t ask you, update Tropos and try again.";
 
 /** Whether a stored `healthDataConsent` agrees to the current wording or a
  *  later one. */

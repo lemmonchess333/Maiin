@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
+const { HEALTH_DATA_CONSENT_VERSION } = require("../lib/healthConsent");
 process.env.GCLOUD_PROJECT ||= "demo-tropos";
 
 const admin = require("../lib/adminSdk");
@@ -38,7 +39,7 @@ function request(extra = {}, profileExtra = {}) {
     },
     ...setupPlan(),
     // Setup is refused without the agreement to store health details (Priv1).
-    healthDataConsent: { version: 1 },
+    healthDataConsent: { version: HEALTH_DATA_CONSENT_VERSION },
     ...extra,
   };
 }

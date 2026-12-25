@@ -49,11 +49,12 @@ vi.mock("sonner", () => ({
 
 import { useProgram } from "../useProgram";
 import { toast } from "sonner";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 import { changeStands } from "../programOutcome";
 import type { ProgramState } from "../programTypes";
 
 const PATH = `users/${USER.uid}/programState/current`;
-const AGREED = { at: null, version: 1 };
+const AGREED = { at: null, version: HEALTH_DATA_CONSENT_VERSION };
 const PROFILE: Record<string, unknown> = {
   healthDataConsent: AGREED,
   uid: USER.uid,
