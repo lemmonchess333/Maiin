@@ -201,9 +201,9 @@ export function HeroTitle({
   /** `h1` where the photograph's name is the page's own title (a Space). */
   as?: "h1" | "h2";
 }) {
-  /* A distance stays with its unit: a long run in miles broke after
+  /* A figure stays with its unit: a long run in miles broke after
      "12.4". */
-  const title = name.replace(/(\d) (km|mi)\b/g, "$1\u00a0$2");
+  const title = name.replace(/(\d) (km|mi|kg|lbs)\b/g, "$1\u00a0$2");
   const size = shared
     ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
     : titleSize(title);

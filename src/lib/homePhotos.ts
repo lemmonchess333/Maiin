@@ -51,11 +51,12 @@ export const HOME_PHOTOS = {
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * How far down each lift's photograph Train's card is cut from, per cent of
- * what is left over (`object-position`). That card is a third of a phone's
- * height (`photo-hero--brief`) and its words start two fifths of the way
- * down, so each picture is cut to leave the face above them. Everywhere
- * else has one cut for all, 30% (`.photo-hero__photo img`).
+ * How far down each photograph the short card is cut from, per cent of what
+ * is left over (`object-position`). That card is a third of a phone's height
+ * (`photo-hero--brief`: a lift on Train, a run's own page, the newest best)
+ * and its words start two fifths of the way down, so each picture is cut to
+ * leave the face above them. Everywhere else has one cut for all, 30%
+ * (`.photo-hero__photo img`).
  */
 export const CARD_CUT: Readonly<Record<string, number>> = {
   [fullKettlebell]: 36,
@@ -66,6 +67,14 @@ export const CARD_CUT: Readonly<Record<string, number>> = {
   [pullUp]: 34,
   [pushDumbbell]: 62,
   [pushIncline]: 48,
+  [runCityNight]: 45,
+  [runIntervals]: 36,
+  [runLong]: 30,
+  [runNightCrew]: 48,
+  [runRace]: 46,
+  [runStoneSteps]: 30,
+  [runStreetCrew]: 46,
+  [runTempo]: 36,
 };
 
 type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";
@@ -126,4 +135,32 @@ export function runPhoto(
 
 export function restPhoto(todayKey: string): string {
   return at(HOME_PHOTOS.rest, dayNumber(todayKey));
+}
+
+/** Movements with a photograph of their own, by the exercise's name. */
+const MOVEMENT: [RegExp, string][] = [
+  [/deadlift/i, legsDeadlift],
+  [/front squat/i, legsFront],
+  [/squat/i, legsBack],
+  [/(pull|chin)-?ups?\b/i, pullUp],
+  [/dumbbell.*(press|fly)/i, pushDumbbell],
+];
+
+/** The photograph behind a lift's new best: the movement's own where there
+ *  is one, otherwise one of what the exercise trains. */
+export function liftBestPhoto(exercise: {
+  name: string;
+  /** Its group in the library, absent on a person's own exercise. */
+  category?: string;
+}): string {
+  return (
+    MOVEMENT.find(([re]) => re.test(exercise.name))?.[1] ??
+    liftPhoto({ dayType: "", title: "", muscleGroups: exercise.category })
+  );
+}
+
+/** The photograph behind a running best: the long run's for the longest
+ *  yet, the hard run's for a fastest time or pace. */
+export function runBestPhoto(kind: "distance" | "speed"): string {
+  return kind === "distance" ? runLong : runTempo;
 }

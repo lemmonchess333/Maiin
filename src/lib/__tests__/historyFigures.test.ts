@@ -563,6 +563,7 @@ describe("runRecordRows", () => {
         label: "Fastest 1K",
         value: "4:30",
         date: formatDayMonth(parseLocalDate(key(3))),
+        dayKey: key(3),
         isNew: true,
         runId: "recent",
         // Your top three (Run29): the 2nd under it, a row of its own.
@@ -580,6 +581,7 @@ describe("runRecordRows", () => {
         label: "Fastest 5K",
         value: "24:10",
         date: formatDayMonth(parseLocalDate(key(3))),
+        dayKey: key(3),
         isNew: true,
         runId: "recent",
         runnersUp: [
@@ -596,6 +598,7 @@ describe("runRecordRows", () => {
         label: "Fastest 10K",
         value: "50:00",
         date: formatDayMonth(parseLocalDate(key(40))),
+        dayKey: key(40),
         isNew: false,
         runId: "old",
       },

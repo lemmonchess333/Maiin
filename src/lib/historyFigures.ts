@@ -414,6 +414,8 @@ export interface RunRecordRow {
   value: string;
   /** "13 Sept": the day the run belongs to. */
   date: string;
+  /** The same day as a key ("2026-09-13"), to put rows in order by. */
+  dayKey?: string;
   /** A record set in the last week that is also a personal best. */
   isNew: boolean;
   /** The run that holds the record, which the row opens. */
@@ -476,6 +478,7 @@ function recordRows<R extends RecordRun>(
     runEvidenceDate(run) >= newSinceKey &&
     (!allTime || isAllTimeRecord(allTime, kind, run));
   const day = (run: R) => formatDayMonth(parseLocalDate(runEvidenceDate(run)));
+  const heldBy = (run: R) => ({ runId: run.id, dayKey: runEvidenceDate(run) });
   const { bestPace, bestSustainedPace, longest } = records;
 
   /* Neither pace row is a race result, and the labels do not claim one:
@@ -491,7 +494,7 @@ function recordRows<R extends RecordRun>(
         : "--",
       date: bestPace ? day(bestPace) : "",
       isNew: bestPace ? isNew(bestPace, "bestPace") : false,
-      ...(bestPace ? { runId: bestPace.id } : {}),
+      ...(bestPace ? heldBy(bestPace) : {}),
     },
   ];
   /* Only when a different run holds it (`selectRunRecords`): a short blast
@@ -502,7 +505,7 @@ function recordRows<R extends RecordRun>(
       value: `${paceMinSec(bestSustainedPace.avgPace, unit)} ${paceUnitLabel(unit)}`,
       date: day(bestSustainedPace),
       isNew: isNew(bestSustainedPace, "bestSustainedPace"),
-      runId: bestSustainedPace.id,
+      ...heldBy(bestSustainedPace),
     });
   }
   /* The fastest 1K, 5K and 10K (App1 Q15): the times a finish screen
@@ -520,7 +523,7 @@ function recordRows<R extends RecordRun>(
           allTimeEfforts.some(
             (held) => held.meters === effort.meters && held.run === effort.run
           )),
-      runId: effort.run.id,
+      ...heldBy(effort.run),
     });
     const runnersUp = topThreeFrom
       ? rankedEfforts(topThreeFrom, effort.meters)
@@ -542,7 +545,7 @@ function recordRows<R extends RecordRun>(
       value: longest ? distanceLabel(longest.distance, unit) : "--",
       date: longest ? day(longest) : "",
       isNew: longest ? isNew(longest, "longest") : false,
-      ...(longest ? { runId: longest.id } : {}),
+      ...(longest ? heldBy(longest) : {}),
     });
   }
   return rows;

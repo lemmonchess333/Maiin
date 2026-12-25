@@ -13,8 +13,10 @@ import { addLocalDays, localDateString } from "../dateHelpers";
 import {
   CARD_CUT,
   HOME_PHOTOS,
+  liftBestPhoto,
   liftPhoto,
   restPhoto,
+  runBestPhoto,
   runPhoto,
 } from "../homePhotos";
 
@@ -104,6 +106,32 @@ describe("which photograph a day gets", () => {
   });
 });
 
+describe("which photograph a new best gets", () => {
+  const best = (exercise: string, category?: string) =>
+    basename(liftBestPhoto({ name: exercise, category }));
+
+  it("is the movement's own where there is one", () => {
+    expect(best("Romanian Deadlift", "Legs")).toMatch(/deadlift/);
+    expect(best("Front Squat", "Legs")).toMatch(/front-squat/);
+    expect(best("Barbell Squat", "Legs")).toMatch(/back-squat/);
+    expect(best("Pull-Ups", "Back")).toMatch(/pull-up/);
+    expect(best("Dumbbell Bench Press", "Chest")).toMatch(/dumbbell-press/);
+  });
+
+  it("is otherwise one of what the exercise trains", () => {
+    expect(best("Bench Press", "Chest")).toMatch(/^home-push/);
+    expect(best("Barbell Row", "Back")).toMatch(/^home-pull/);
+    expect(best("Leg Press", "Legs")).toMatch(/^home-legs/);
+    // A person's own exercise, which the library has no group for.
+    expect(best("Sled drag")).toMatch(/^home-full-body/);
+  });
+
+  it("tells the longest run from the fastest", () => {
+    expect(name(runBestPhoto("distance"))).toMatch(/long/);
+    expect(name(runBestPhoto("speed"))).toMatch(/tempo/);
+  });
+});
+
 /* ─── What is written on them ──────────────────────────────────── */
 
 const css = readFileSync(
@@ -138,7 +166,7 @@ function shade(selector: string): { alpha: number; px: number | null }[] {
    left out; its words are a run's, whose facts take two lines. */
 const HOME = { W: 390, H: 549, WORDS: 197 };
 const CARD = { W: 358, H: 388, WORDS: 245 };
-/* A lift's, a third of the height, each photograph at its own cut. */
+/* The short card's, a third of the height, each photograph at its own cut. */
 const BRIEF = { W: 358, H: 270, WORDS: 162 };
 const SAFE_TOP = 47;
 const GROUND = [14, 14, 17];
@@ -203,7 +231,7 @@ describe("the words on them", () => {
       ],
     ],
     [
-      "Train's lift",
+      "the short card",
       BRIEF,
       [
         ["the facts", white, 4.5, briefWords - 1, briefWords + 22, 16, 300],
@@ -232,15 +260,16 @@ describe("the words on them", () => {
     );
   });
 
-  /** Train's own cut of each lift's photograph, by its file's name. */
+  /** The short card's own cut of each photograph, by its file's name. */
   const cuts = new Map(
     Object.entries(CARD_CUT).map(([photo, cut]) => [name(photo), cut])
   );
 
-  it("cuts every lift's photograph for the short card, and no other", () => {
-    const { push, pull, legs, lower, upper, full } = HOME_PHOTOS;
-    const lifts = [push, pull, legs, lower, upper, full].flat().map(name);
-    expect([...cuts.keys()].sort()).toEqual([...new Set(lifts)].sort());
+  it("cuts every lift's and run's photograph for the short card", () => {
+    const { rest, ...trained } = HOME_PHOTOS;
+    const sessions = Object.values(trained).flat().map(name);
+    expect([...cuts.keys()].sort()).toEqual([...new Set(sessions)].sort());
+    expect(rest.map(name).some((photo) => cuts.has(photo))).toBe(false);
   });
 
   const cases = PAGES.flatMap(([page, size, lines]) =>
