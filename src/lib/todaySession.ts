@@ -40,11 +40,11 @@ import {
   pausedNearRace,
   raceIsInLine,
 } from "@/features/program/nearRace";
-import type { HeroEasyPace } from "@/lib/homeHero";
 import {
   easyRunAdvice,
   planningEasyPaceSPerKm,
   prescriptivePaceTableFromFitness,
+  type HeroEasyPace,
 } from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { firstHardBack } from "@/features/program/returnWeek";

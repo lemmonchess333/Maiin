@@ -376,6 +376,12 @@ const WALK_TO_RUN_S = Math.round(1000 / 2.03);
 /** A Tropos heuristic (`easyRunAdvice`). */
 const EASY_BY_FEEL_S = 600;
 
+/** What an easy run is given: the confirmed easy pace
+ *  (`planningEasyPaceSPerKm`), s/km, or no pace at all for a runner whose
+ *  easy band could only be walked (`easyRunAdvice`). Home said "About 12:15
+ *  /km" where Train said to go by feel. */
+export type HeroEasyPace = number | "by_feel" | null;
+
 export function easyRunAdvice(
   table: Pick<PaceTable, "easy"> | null | undefined
 ): EasyRunAdvice {

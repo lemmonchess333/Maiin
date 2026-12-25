@@ -27,6 +27,7 @@ import { sessionLeadIndex } from "@/lib/formArtCutouts";
 import { lastTimeOf, type LastSet } from "@/features/program/lastSets";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import { distanceValue, paceLabel } from "@/lib/runLabels";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import {
   addLocalDays,
@@ -309,12 +310,6 @@ function span(sec: number): string {
   const minutes = Math.floor(sec / 60);
   return sec % 60 === 30 ? `${minutes}½ min` : `${Math.round(sec / 60)} min`;
 }
-
-/** What an easy run is given: the confirmed easy pace
- *  (`planningEasyPaceSPerKm`), s/km, or no pace at all for a runner whose
- *  easy band could only be walked (`easyRunAdvice`). Home said "About 12:15
- *  /km" where Train said to go by feel. */
-export type HeroEasyPace = number | "by_feel" | null;
 
 /** A run's shape and how much of it there is, as much of a template as the
  *  run line reads. */

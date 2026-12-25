@@ -1629,6 +1629,7 @@ export function simulateLiftSeason(
       // Its own draws, so the runner's days are the same either way.
       const draw = mulberry32(options.seed * 1009 + week);
       const runs = [...cut.kept, ...cut.out]
+        .sort((a, b) => a.id.localeCompare(b.id))
         .map((run) => ({ run, at: draw() }))
         .sort((a, b) => a.at - b.at);
       for (const { run } of runs.slice(crowded.runs))

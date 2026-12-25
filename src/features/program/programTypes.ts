@@ -14,7 +14,6 @@ import { catalogueName } from "@/lib/exerciseNames";
    function, so the inference module must not import back from here. */
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 export type { MovementCategory } from "@/lib/exerciseMovementCategory";
-import type { RunPause } from "@/lib/runPause";
 
 export type SplitType =
   | "full_body"
@@ -822,6 +821,59 @@ export interface ComingBack {
 export interface DoneRun {
   date: string;
   templateId: string;
+}
+
+/**
+ *   - `sore`     something hurts and easy running is fine: easy runs only,
+ *                and a shorter long run;
+ *   - `stopped`  it hurts to run: the runs are off;
+ *   - `ill`      an illness that reaches the whole body: the runs are off;
+ *   - `cold`     a cold and nothing more: easy runs at half the length;
+ *   - `ladder`   back after a bone injury someone is looking after: run and
+ *                walk on alternate days, the starter goal's stages.
+ */
+export type RunPauseKind = "sore" | "stopped" | "ill" | "cold" | "ladder";
+
+interface WeekBeforePause {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan;
+  easeSnapshot?: ProgramState["easeSnapshot"];
+  /** The runs of a lighter week's own undo. */
+  deloadRunDays?: ScheduledRunDay[];
+}
+
+export interface RunPause {
+  kind: RunPauseKind;
+  /** The day it was said, "YYYY-MM-DD". */
+  since: string;
+  /** The day the first was said, where this one took another's place with no
+   *  "Better" between: no run since then was a hard one. */
+  from?: string;
+  /** The Monday of the week it was last asked about. */
+  askedWeek: string;
+  /** `sore`: the long run the plan gave last, its minutes at the person's
+   *  own pace: none is longer than it until it is better. */
+  long?: { km?: number; minutes?: number };
+  /** `sore`: the most minutes its weeks hold, and the most one of their runs
+   *  is: what they were running when it was said (`runningHeldAt`). */
+  most?: { week: number; run: number };
+  /** `sore` or `stopped`: whether someone is looking after a bone injury, once
+   *  asked. */
+  bone?: boolean;
+  /** The day the runs came off, where they were off before what stands now:
+   *  the weeks from then planned none (`runsOffInWeek`). */
+  offFrom?: string;
+  /** `ladder`: the stage, and the week it began. */
+  stage?: number;
+  stageStartedWeek?: string;
+  /** The week as it stood when the first was said, until that week is built
+   *  again: said by mistake and taken back the same day, it is put back
+   *  (`takenBack`, `runPauseChange.ts`). */
+  undo?: WeekBeforePause;
+  /** `ladder`: what they were running before the runs came off, which the
+   *  plan climbs back to after the last stage. The runs read by then are the
+   *  ladder's own. */
+  before?: RunningBefore;
 }
 
 export interface RunPlan {

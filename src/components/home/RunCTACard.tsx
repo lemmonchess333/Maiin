@@ -11,7 +11,8 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroEasyPace, type HeroLine } from "@/lib/homeHero";
+import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
