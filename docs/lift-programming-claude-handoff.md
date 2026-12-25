@@ -649,8 +649,10 @@ week, since they may have run it without the app, and so does someone who first
 said so on race day, whose race may be what hurt them. Where nobody said
 anything and the server found no run three days on (`race_no_show`), that light
 week stays to its end and the one after it is the plan's own, whenever the app
-was opened (`raceStands`). Until the race is logged the words say only that its
-day has passed (`lastRaceWas`).
+was opened (`raceStands`), also where the plan is reset or its lift days change
+in that week (`raceRun.noShow`). Until the race is logged the words say only
+that its day has passed (`lastRaceWas`). A race that has gone by, still on the
+run plan, makes no later week a taper or a race week (`raceFinalWeekOf`).
 
 STATUS 2026-12-25 (H3 with D2): the answer can change after the week is left.
 The plan keeps the race it left as not run (`raceUnrun`) until the week after
