@@ -1,10 +1,10 @@
 {
-  "catalogue": 152,
-  "inScope": 141,
+  "catalogue": 153,
+  "inScope": 142,
   "existingSets": 0,
   "newlyApproved": 0,
   "ownerReleasedWithFindings": 152,
-  "releasedBytes": 338637898,
+  "releasedBytes": 338654714,
   "errors": [],
   "inventory": [
     {
@@ -59,7 +59,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1879972
+      "bytes": 1897644
     },
     {
       "id": "db-flyes",
@@ -185,7 +185,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2353668
+      "bytes": 2352812
     },
     {
       "id": "db-row",
@@ -708,6 +708,15 @@
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
       "bytes": 968748
+    },
+    {
+      "id": "goblet-box-squat",
+      "name": "Goblet Squat to Bench",
+      "equipment": "Dumbbells",
+      "inScope": true,
+      "authoredBeats": 0,
+      "status": "needs-artwork",
+      "bytes": 0
     },
     {
       "id": "sissy-squat",

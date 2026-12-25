@@ -22,6 +22,7 @@
 import {
   AttributionControl,
   type ControlPosition,
+  type HillshadeLayerSpecification,
   type Map as MapLibreMap,
 } from "maplibre-gl";
 // The credit's placement and dark styling, loaded with the maps.
@@ -249,11 +250,11 @@ const TERRAIN_HILLSHADE_LAYER_ID = "tropos-terrain-hillshade";
 const TERRAIN_DEM_TILES =
   "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const TERRAIN_DEM_ATTRIBUTION = "Elevation © AWS Open Data / Mapzen";
-const TERRAIN_EXAGGERATION = 1.35;
+export const TERRAIN_EXAGGERATION = 1.35;
 
 /**
- * Enable or disable real 3D elevation terrain and subtle hillshading on a
- * loaded MapLibre map using public AWS Open Data Terrarium DEM tiles.
+ * Enable or disable real 3D elevation terrain and its hillshading (`shade`)
+ * on a loaded MapLibre map using public AWS Open Data Terrarium DEM tiles.
  *
  * Degrades silently to a flat map (returning `false`) when the WebGL context
  * or test mock does not implement MapLibre terrain APIs.
@@ -262,11 +263,11 @@ export function applyFlyoverTerrain(
   map: MapLibreMap,
   {
     enabled,
-    darkMode,
+    shade,
     beforeLayerId,
   }: {
     enabled: boolean;
-    darkMode: boolean;
+    shade?: HillshadeLayerSpecification["paint"];
     beforeLayerId?: string;
   }
 ): boolean {
@@ -313,16 +314,7 @@ export function applyFlyoverTerrain(
           id: TERRAIN_HILLSHADE_LAYER_ID,
           type: "hillshade",
           source: TERRAIN_DEM_SOURCE_ID,
-          paint: {
-            "hillshade-exaggeration": darkMode ? 0.3 : 0.38,
-            "hillshade-shadow-color": THEME.bg,
-            "hillshade-highlight-color": darkMode
-              ? THEME.neutral[50]
-              : THEME.neutral[100],
-            "hillshade-accent-color": darkMode
-              ? THEME.surface
-              : THEME.neutral[300],
-          },
+          paint: shade,
         },
         insertBefore
       );

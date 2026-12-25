@@ -3035,7 +3035,9 @@ export default function RunSummary() {
             distanceM={distance}
             durationSec={elapsed}
             avgPaceSecPerKm={avgPaceSeconds}
+            climbM={elevationGain ?? 0}
             unit={unit}
+            splits={lapUnit === unit ? displaySplits : undefined}
             onClose={() => setFlyoverOpen(false)}
           />
         </Suspense>
@@ -3050,6 +3052,7 @@ export default function RunSummary() {
           avgPaceSecPerKm={avgPaceSeconds}
           climbM={elevationGain ?? 0}
           unit={unit}
+          splits={lapUnit === unit ? displaySplits : undefined}
           onReady={flight.onReady}
           onLeave={flight.end}
           onSave={() => {

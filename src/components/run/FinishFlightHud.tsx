@@ -1,41 +1,30 @@
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
 import { Share } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import {
-  distanceUnitLabel,
-  elevationUnitLabel,
-  paceUnitLabel,
-  type DistanceUnit,
-} from "@/lib/distanceUnits";
-import { distanceValue, elevationLabel, paceMinSec } from "@/lib/runLabels";
-import { FLYOVER_INK } from "@/lib/flyoverStyle";
-import { flightFigureScale } from "@/lib/runFlyover";
-import { formatClock } from "@/utils/formatters";
-
-/** The clip as the flight's end offers it: not offered here, there to be
- *  asked for, being made, or made and waiting for the tap that shares it. */
-export type FlightVideo =
-  | { state: "none" }
-  | { state: "offered" }
-  | { state: "making"; percent: number }
-  | { state: "ready" };
+import FlightFoot from "@/components/run/FlightFoot";
+import FlightHead from "@/components/run/FlightHead";
+import FlightVideoMaking from "@/components/run/FlightVideoMaking";
+import type { FlightVideo, VideoButtons } from "@/hooks/useFlightVideo";
+import type { FlightClock } from "@/lib/flyover/clock";
+import type { FlightPlace, RunTotals } from "@/lib/flyover/figures";
+import type { FlightCaption } from "@/lib/flyover/moments";
+import { cn } from "@/lib/utils";
 
 interface FinishFlightHudProps {
   title: string;
-  unit: DistanceUnit;
-  /** The run's own totals: what the count lands on. */
-  distanceM: number;
-  durationSec: number;
-  avgPaceSecPerKm: number;
-  climbM: number;
-  /** Where the flight has got to, 0 to 1, and what had been done by there. */
-  progress: number;
-  distanceSoFarM: number;
-  elapsedSoFarSec: number;
-  climbShare: number;
+  when: string | null;
+  run: RunTotals;
+  /** The figures follow these, not a render: see `FlightText`. */
+  clock: FlightClock;
+  now: () => FlightPlace;
+  caption: FlightCaption | null;
+  /** The run's shape filling in. Not there before there is a flight. */
+  shape: ReactNode;
   /** The flight has landed: Skip gives way to what comes next. */
   landed: boolean;
   video: FlightVideo;
+  shareRef?: VideoButtons["shareRef"];
+  cancelRef?: VideoButtons["cancelRef"];
   onVideo: () => void;
   onCancelVideo: () => void;
   /** To the finish screen: skipping the flight, or after it. */
@@ -43,135 +32,86 @@ interface FinishFlightHudProps {
   onSave: () => void;
 }
 
-/** The bar fills in the run's own line: coral, warming to where it is. */
-const BAR_FILL = `linear-gradient(90deg, ${FLYOVER_INK.trail}, ${FLYOVER_INK.tip})`;
-
 /**
  * What stands over the flight that opens a run's finish: the run's name and
  * a way out at the top, and at the foot the distance counting up as the
- * screen's one figure. Landed, the progress bar gives its place to the two
+ * screen's one figure. Landed, the run's shape gives its place to the two
  * things to do next, so nothing above it moves.
- *
- * Gaps and margins are in px: the largest text on the smallest phone fills
- * the screen with words, and rem gaps growing with them pushed Save run off
- * its foot.
  */
 export default function FinishFlightHud({
   title,
-  unit,
-  distanceM,
-  durationSec,
-  avgPaceSecPerKm,
-  climbM,
-  progress,
-  distanceSoFarM,
-  elapsedSoFarSec,
-  climbShare,
+  when,
+  run,
+  clock,
+  now,
+  caption,
+  shape,
   landed,
   video,
+  shareRef,
+  cancelRef,
   onVideo,
   onCancelVideo,
   onLeave,
   onSave,
 }: FinishFlightHudProps) {
-  const finalText = distanceValue(distanceM, unit, 2);
-  const stats = [
-    {
-      value: formatClock(Math.round(landed ? durationSec : elapsedSoFarSec)),
-      label: "time",
-    },
-    ...(avgPaceSecPerKm > 0
-      ? [
-          {
-            value: paceMinSec(avgPaceSecPerKm, unit),
-            label: paceUnitLabel(unit),
-          },
-        ]
-      : []),
-    ...(climbM >= 1
-      ? [
-          {
-            value: elevationLabel(climbM * climbShare, unit, false),
-            label: `${elevationUnitLabel(unit)} up`,
-          },
-        ]
-      : []),
-  ];
+  const ready = video.state === "ready";
   return (
     <>
-      <div className="pointer-events-none relative z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-stage/80 to-transparent px-[16px] pt-[calc(var(--safe-top)+12px)] pb-[48px]">
-        <h2
-          dir="auto"
-          className="flex min-h-[44px] min-w-0 items-center text-base font-bold text-stage-foreground"
-        >
-          <span className="line-clamp-2">{title}</span>
-        </h2>
+      <FlightHead title={title} when={when}>
         <Button
           variant="ghost"
           onClick={onLeave}
-          className="pointer-events-auto shrink-0 bg-stage/65 text-stage-foreground hover:bg-stage/80"
+          className="bg-stage/65 text-stage-foreground hover:bg-stage/80"
         >
           {landed ? "Details" : "Skip"}
         </Button>
-      </div>
+      </FlightHead>
 
-      <div
-        data-flight-foot
-        className="pointer-events-none relative z-10 mt-auto bg-gradient-to-t from-stage via-stage/90 to-transparent px-[16px] pt-[80px] pb-[calc(var(--safe-bottom)+16px)]"
+      <FlightFoot
+        run={run}
+        clock={clock}
+        now={now}
+        caption={caption}
+        pace="average"
+        givesWay="[@container_flight_(max-height:20rem)]:hidden"
       >
-        <p className="flex flex-wrap items-baseline gap-x-[8px] text-stage-foreground">
-          <span
-            data-testid="flight-distance"
-            className="ds-display-figure"
-            style={
-              {
-                "--display-scale": flightFigureScale(finalText),
-              } as CSSProperties
-            }
-          >
-            {landed ? finalText : distanceValue(distanceSoFarM, unit, 2)}
-          </span>
-          <span className="text-xl font-bold">{distanceUnitLabel(unit)}</span>
-        </p>
-        <ul className="mt-[8px] flex flex-wrap gap-x-[24px] text-base text-stage-muted">
-          {stats.map(({ value, label }) => (
-            <li key={label} className="whitespace-nowrap">
-              <span className="font-mono font-bold tabular-nums text-stage-foreground">
-                {value}
-              </span>{" "}
-              {label}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-[16px] flex min-h-[48px] flex-wrap items-center gap-[12px]">
+        {/* Room for the shape, and for the two buttons after it: one over
+            the other where the text is that large. */}
+        <div className="mt-[8px] flex min-h-[62px] flex-wrap items-end gap-[12px] [@container_flight_(max-width:14rem)]:min-h-[108px]">
           {video.state === "making" ? (
-            <>
-              <p
-                role="status"
-                className="min-w-0 flex-1 text-base text-stage-foreground"
-              >
-                Making your video{" "}
-                <span className="font-mono tabular-nums">{video.percent}%</span>
-              </p>
-              <Button
-                variant="ghost"
-                onClick={onCancelVideo}
-                className="pointer-events-auto bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
-              >
-                Cancel
-              </Button>
-            </>
+            <FlightVideoMaking
+              percent={video.percent}
+              cancelRef={cancelRef}
+              onCancel={onCancelVideo}
+            />
           ) : landed ? (
             <>
-              <span role="status" className="sr-only">
-                {video.state === "ready" ? "Your video is ready to share." : ""}
-              </span>
+              {/* On an iPhone the making outlasts the tap that asked for
+                  it, so the share sheet waits for another: without a word
+                  the count went to 100% and nothing happened. */}
+              <p
+                role="status"
+                className={
+                  ready
+                    ? "-mb-[4px] w-full text-sm/[1.1] font-medium"
+                    : "sr-only"
+                }
+              >
+                {ready ? "Your video is ready to share." : ""}
+              </p>
               {video.state !== "none" && (
                 <Button
+                  ref={shareRef}
                   variant="ghost"
                   leftIcon={<Share className="size-4" aria-hidden="true" />}
                   onClick={onVideo}
-                  className="pointer-events-auto min-w-fit flex-1 bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
+                  className={cn(
+                    "pointer-events-auto min-w-fit flex-1",
+                    ready
+                      ? "bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                      : "bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
+                  )}
                 >
                   Share video
                 </Button>
@@ -185,21 +125,10 @@ export default function FinishFlightHud({
               </Button>
             </>
           ) : (
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-full overflow-hidden rounded-full bg-stage-foreground/20"
-            >
-              <span
-                className="block size-full origin-left rounded-full"
-                style={{
-                  backgroundImage: BAR_FILL,
-                  transform: `scaleX(${progress})`,
-                }}
-              />
-            </span>
+            shape
           )}
         </div>
-      </div>
+      </FlightFoot>
     </>
   );
 }
