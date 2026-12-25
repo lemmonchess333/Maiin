@@ -1,6 +1,7 @@
 import {
   ADDED_LIFT_REPS,
   addedLiftWeight,
+  climbingLoadFor,
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
@@ -115,6 +116,7 @@ import {
   generateProgram,
   advanceWeek,
   easeBackIn,
+  resetToBaseSets,
   shouldAdvanceWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
@@ -2542,6 +2544,9 @@ export function useProgram() {
       // Each lift's last session, for the lifts the reset builds with no
       // history of their own (owner, 29 November 2026).
       const lastSets = await fetchLastSets(user?.uid);
+      // Loaded here: only a rebuild needs the plan builder, and this hook is
+      // Home's too.
+      const { weekStartedOver } = await import("./planBuilder");
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
@@ -2572,12 +2577,14 @@ export function useProgram() {
           runDays ?? []
         );
 
-        const { splitType, workouts } = generateProgram(
+        const schedule = overrides?.weekSchedule ?? profile.weekSchedule;
+        const { splitType, workouts: built } = generateProgram(
           weeklyTarget,
-          base?.workouts,
+          // From the plan's own numbers, not a lighter week's.
+          base?.workouts && resetToBaseSets(base.workouts),
           primaryGoal,
           loadContextFrom(profile),
-          overrides?.weekSchedule ?? profile.weekSchedule,
+          schedule,
           toExperience(profile.experience),
           sessionMinutesFor(profile.liftTimeBudgetMinutes),
           // Lift4 (11): a reset keeps the person's equipment and injuries.
@@ -2594,18 +2601,18 @@ export function useProgram() {
           // The rebuilt week's real quality runs (Pgm9 STATUS).
           plannedQualityRunDays(runDays),
           // A lift the reset builds with no history starts from the
-          // person's last session of it (owner, 29 November 2026).
-          lastSets
-            ? (exercise, reps) =>
-                lastLoadFor(
-                  exercise,
-                  reps,
-                  lastSets,
-                  base?.settings?.loadUnit ??
-                    loadContextFrom(profile)?.unit ??
-                    "kg"
-                )
-            : undefined
+          // person's last session of it (owner, 29 November 2026), or where
+          // it has climbed to since a race or a break.
+          (exercise, reps) => {
+            const unit =
+              base?.settings?.loadUnit ??
+              loadContextFrom(profile)?.unit ??
+              "kg";
+            return (
+              climbingLoadFor(exercise, reps, base?.workouts, unit) ??
+              (lastSets ? lastLoadFor(exercise, reps, lastSets, unit) : null)
+            );
+          }
         );
 
         const newState: ProgramState = {
@@ -2619,10 +2626,10 @@ export function useProgram() {
           ...(primaryGoal !== undefined && { primaryGoal }),
           // Lift4 (5): the session length the workouts were fitted to.
           sessionMinutes: sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          currentPhase: "base",
+          // The light legs of race week and the weeks after a long race.
+          ...weekStartedOver(base, built, schedule ?? [], localDateString()),
           weekNumber: 1,
           splitType,
-          workouts,
           updatedAt: Date.now(),
           settings: base?.settings ?? DEFAULT_PROGRAM_SETTINGS,
           weekHistory: [],
