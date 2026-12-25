@@ -77,14 +77,13 @@ import type {
   ScheduledRunDay,
   ScheduledRunStatus,
 } from "./programTypes";
-import { represcribeWorkouts, withRoleNumbers } from "./represcribe";
+import {
+  represcribeWorkouts,
+  withinRoleNumbers,
+  withRoleNumbers,
+} from "./represcribe";
 import { withProgramSettings } from "./programSettings";
 import { exerciseRole } from "./exerciseRole";
-import {
-  MIN_BODYWEIGHT_REPS,
-  isFloorDeadlift,
-  takesBodyweightFloor,
-} from "./roleTable";
 import { legacyToActiveBlock, type TrainingBlock } from "./trainingBlock";
 import {
   DEFAULT_PROGRAM_SETTINGS,
@@ -131,6 +130,7 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
+import { planWeightOf, replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -310,10 +310,10 @@ function lighterWeekStarted(raceWeek: ProgramState["raceWeek"]): string {
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
   if (raceWeek === "taper")
-    return "A lighter week before your race: half the sets, at the same weights";
+    return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
-    return "A lighter week after your race: half the sets, at the same weights";
-  return "A lighter week: half the sets, at the same weights";
+    return "A lighter week after your race: fewer sets while you recover";
+  return "A lighter week: fewer sets, at the same weights";
 }
 
 /** See `readiness` on the hook's return. */
@@ -670,6 +670,7 @@ export function useProgram() {
             injuries: profile.injuries,
             barbellAtHome: profile.barbellAtHome,
             pullUpBar: profile.pullUpBar,
+            pullUps: profile.pullUps,
           },
           // Run27 (19): an ultra's back-to-back day, kept as the long
           // run's is.
@@ -2632,6 +2633,7 @@ export function useProgram() {
             injuries: profile.injuries,
             barbellAtHome: profile.barbellAtHome,
             pullUpBar: profile.pullUpBar,
+            pullUps: profile.pullUps,
           },
           // Run27 (19): an ultra's back-to-back day, kept as the long
           // run's is.
@@ -3191,7 +3193,7 @@ export function useProgram() {
       if (!old) return false;
 
       const calibrated = weightAfterExerciseSwap(
-        old,
+        { ...old, weight: planWeightOf(old) },
         replacementExerciseId,
         loadContextFrom(profile)
       );
@@ -3204,6 +3206,18 @@ export function useProgram() {
           ? 30
           : 10
         : old.reps;
+      // As light as the slot is this week, with the plan's weight behind it.
+      const loads = standInLoads(
+        old,
+        {
+          exerciseId: replacementExerciseId,
+          reps: replacementReps,
+          movementCategory: calibrated.movementCategory,
+        },
+        calibrated.weight,
+        programState.settings?.smallPlates === true,
+        programState.settings?.loadUnit ?? "kg"
+      );
 
       const precondition = workoutDayPrecondition(programState, dayIndex);
       if (!precondition) return false;
@@ -3214,7 +3228,7 @@ export function useProgram() {
           ...precondition,
           oldInstanceId,
           replacementExerciseId,
-          replacementWeight: calibrated.weight,
+          ...replacementLoads(loads),
         },
         (state) => {
           const replaced = state.workouts.map((d, i) =>
@@ -3233,7 +3247,7 @@ export function useProgram() {
                           instanceId: `cmd-${commandId}`,
                           sets: old.sets,
                           reps: replacementReps,
-                          weight: calibrated.weight,
+                          ...loads,
                           movementCategory: calibrated.movementCategory,
                           baseReps: unitChanged
                             ? replacementReps
@@ -3260,9 +3274,9 @@ export function useProgram() {
                 }
               : d
           );
-          // Lift5: within a role the slot's numbers stay (still enforcing the
-          // floor-deadlift 3-set cap and easy-bodyweight 8-rep floor); across
-          // one the replacement takes its role's, no more sets than the slot had.
+          // Lift5: within a role the slot's numbers stay, but for the
+          // replacement's own floors (`withinRoleNumbers`); across one the
+          // replacement takes its role's, no more sets than the slot had.
           const replacement = replaced[dayIndex].exercises.find(
             (ex) => ex.instanceId === `cmd-${commandId}`
           );
@@ -3273,51 +3287,11 @@ export function useProgram() {
                     ? d
                     : {
                         ...d,
-                        exercises: d.exercises.map((ex) => {
-                          if (ex.instanceId !== replacement.instanceId)
-                            return ex;
-                          const sets = isFloorDeadlift(ex.exerciseId)
-                            ? Math.min(ex.sets, 3)
-                            : ex.sets;
-                          const baseSets =
-                            ex.baseSets !== undefined &&
-                            isFloorDeadlift(ex.exerciseId)
-                              ? Math.min(ex.baseSets, 3)
-                              : ex.baseSets;
-                          const liftToFloor =
-                            takesBodyweightFloor(ex) &&
-                            ex.reps < MIN_BODYWEIGHT_REPS;
-                          const repShift = liftToFloor
-                            ? MIN_BODYWEIGHT_REPS - ex.reps
-                            : 0;
-                          const reps = liftToFloor
-                            ? MIN_BODYWEIGHT_REPS
-                            : ex.reps;
-                          const baseReps = liftToFloor
-                            ? Math.max(ex.baseReps ?? reps, MIN_BODYWEIGHT_REPS)
-                            : ex.baseReps;
-                          const repRangeMax =
-                            liftToFloor && ex.repRangeMax !== undefined
-                              ? ex.repRangeMax + repShift
-                              : ex.repRangeMax;
-                          if (
-                            sets === ex.sets &&
-                            baseSets === ex.baseSets &&
-                            !liftToFloor
-                          ) {
-                            return ex;
-                          }
-                          return {
-                            ...ex,
-                            sets,
-                            reps,
-                            ...(baseReps !== undefined ? { baseReps } : {}),
-                            ...(repRangeMax !== undefined
-                              ? { repRangeMax }
-                              : {}),
-                            ...(baseSets !== undefined ? { baseSets } : {}),
-                          };
-                        }),
+                        exercises: d.exercises.map((ex) =>
+                          ex.instanceId === replacement.instanceId
+                            ? withinRoleNumbers(ex)
+                            : ex
+                        ),
                       }
                 )
               : replaced;

@@ -8,7 +8,9 @@ import {
   ADDED_LIFT_REPS,
   addedLiftWeight,
   lastLoadFor,
+  planLoadFor,
   withLastLoads,
+  withPlanClimb,
 } from "../carriedLoads";
 import { addedExerciseWeight, seedStartingLoads } from "../startingLoads";
 import { scaleLoadForReps } from "../represcribe";
@@ -283,5 +285,47 @@ describe("a first plan built for an account with sessions (owner, 29 Nov 2026)",
       (e) => e.exerciseId !== "bench-press" && e.exerciseId !== "squat"
     ))
       expect(ex.weight).toBe(weightOf(before, ex.exerciseId));
+  });
+});
+
+describe("a lift built again in the weeks after a marathon", () => {
+  const climb = {
+    exerciseId: "squat",
+    from: 100,
+    unit: "kg",
+    target: 5,
+    shown: true,
+    rested: "race",
+  } as const;
+
+  it("reads the plan's weight behind a lighter one, with no session on it yet", () => {
+    // Lift days changed twice: the slot the first change built has no
+    // sessions, and the second read the half-weight one just done.
+    expect(
+      planLoadFor(
+        lift("squat", 5),
+        5,
+        day(lift("squat", 5, { weight: 50, preDeloadWeight: 100 }))
+      )
+    ).toBe(100);
+    expect(
+      planLoadFor(
+        lift("squat", 5),
+        5,
+        day(lift("squat", 5, { weight: 90, lowered: climb }))
+      )
+    ).toBe(90);
+    // A lift neither lifted nor made lighter is still a first guess.
+    expect(planLoadFor(lift("squat", 5), 5, day(lift("squat", 5)))).toBeNull();
+  });
+
+  it("climbs back to where it was, never past it", () => {
+    const old = day(lift("squat", 5, { weight: 90, lowered: climb }));
+    const built = (weight: number) =>
+      withPlanClimb(lift("squat", 5, { weight }), old, false, "kg").lowered
+        ?.from;
+    expect(built(90)).toBe(100);
+    // In the slot of a session already lifted heavier.
+    expect(built(95)).toBe(100);
   });
 });

@@ -21,6 +21,7 @@
 import { useEffect, useRef } from "react";
 import { Dumbbell } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { EASE_BACK_SHARE } from "@/features/program/liftLayoff";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import {
   track as trackLifecycleEvent,
@@ -41,6 +42,9 @@ interface LiftReturnSheetProps {
   easeBackFirst: boolean;
   /** What easing back takes off the loads: 0.1 or 0.2. */
   easeBackShare: number;
+  /** A marathon or longer already has the leg lifts lighter
+   *  (`raceHasLegsLighter`), so easing back doesn't take them down twice. */
+  legsLighter?: boolean;
 }
 
 export default function LiftReturnSheet({
@@ -50,8 +54,12 @@ export default function LiftReturnSheet({
   daysAway,
   easeBackFirst,
   easeBackShare,
+  legsLighter = false,
 }: LiftReturnSheetProps) {
   const percent = Math.round(easeBackShare * 100);
+  // After a long break the leg lifts come down further, to the same share
+  // as the rest.
+  const legsStay = legsLighter && easeBackShare <= EASE_BACK_SHARE;
 
   // Reported at most once per opening, and re-armed per opening: a ref that
   // survived one would silence every opening after the first, and the close
@@ -74,7 +82,9 @@ export default function LiftReturnSheet({
   const easeBack: Choice = {
     id: "ease-back",
     label: "Ease back in",
-    sublabel: `${percent}% lighter, then back up a step each session`,
+    sublabel: legsStay
+      ? `Other lifts ${percent}% lighter, then back up a step each session`
+      : `${percent}% lighter, then back up a step each session`,
     pendingLabel: "Easing back…",
     variant: easeBackFirst ? "primary" : "secondary",
     onSelect: async () => {
@@ -85,7 +95,9 @@ export default function LiftReturnSheet({
   const keep: Choice = {
     id: "keep",
     label: "Keep my old weights",
-    sublabel: "Your plan is unchanged",
+    sublabel: legsLighter
+      ? "Only your leg lifts are lighter"
+      : "Your plan is unchanged",
     variant: easeBackFirst ? "secondary" : "primary",
     onSelect: async () => {
       reportChoice("acknowledge");
@@ -123,10 +135,14 @@ export default function LiftReturnSheet({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {easeBackFirst
-          ? "Your plan still has the weights you left on. "
-          : "Your plan is where you left it. "}
-        {`Easing back takes ${percent}% off each lift and a set off this week’s sessions, then each lift climbs back a step a session to where it was.`}
+        {legsLighter
+          ? "Your leg lifts are already lighter after your race. "
+          : easeBackFirst
+            ? "Your plan still has the weights you left on. "
+            : "Your plan is where you left it. "}
+        {legsLighter && !legsStay
+          ? `Easing back puts each lift ${percent}% under its old weight and takes a set off this week’s sessions, then each lift climbs back a step a session to where it was.`
+          : `Easing back takes ${percent}% off ${legsStay ? "your other lifts" : "each lift"} and a set off this week’s sessions, then each lift climbs back a step a session to where it was.`}
       </p>
     </ChoiceSheet>
   );

@@ -162,13 +162,15 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      and its Romanian deadlift stall is gone from it. With calls 3, 4 and 9
      together, the race week's one lift is a push day, not the squat day:
      that week leaves the quads and posterior chain out instead of the
-     chest and shoulders (`lift:acsm-coverage`). B2's weeks move which days
-     are missed, and with its first faster runs gentle ones the squat's run of
-     held weeks shows. */
+     chest and shoulders (`lift:acsm-coverage`), and with no race-week
+     squat at half weight to break it, the squat's 87.5 kg × 10, held
+     through the trimmed build, the taper and the weeks after the race,
+     reads as one run of held weeks (`lift:stall:squat`).
+     H3: the week after the race now opens on upper-body days and its squat
+     is at half weight, which breaks that run. */
   "owner-marathon": [
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
-    "lift:stall:squat",
     "long-share",
     "spike",
     "volume-jump",

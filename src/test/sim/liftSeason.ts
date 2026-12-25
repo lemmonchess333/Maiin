@@ -62,6 +62,7 @@ import {
   workoutCompletionDayIdentity,
 } from "@/lib/workoutCompletion";
 import type { WorkoutExercise } from "@/lib/savedWorkouts";
+import { legFreeDays } from "@/features/program/afterRace";
 import { estimateSessionMinutes } from "@/features/program/expressSession";
 import { planEasyPace, runMinutesAtPace } from "@/features/program/planShape";
 import {
@@ -165,6 +166,11 @@ import {
   loadContextFrom,
   weightAfterExerciseSwap,
 } from "@/features/program/startingLoads";
+import {
+  planWeightOf,
+  replacementLoads,
+  standInLoads,
+} from "@/features/program/standInLoads";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { CommandSender } from "./commands";
 
@@ -753,13 +759,15 @@ function weekStartFailures(state: ProgramState, date: string): RuleFailure[] {
  * Lift4 (10)'s race weeks, read off the calendar rather than the run plan's
  * own count: the two weeks before race week are lighter (`taper`), race
  * week is one short session (`race`), at least three days before the race,
- * and the week after is light (`after`). On a yes at race setup the leg
+ * and the week after is light (`after`). After a marathon or longer the week
+ * after that starts its legs a step back (`back`), at full length. On a yes at race setup the leg
  * lifts are trimmed (`build`) in the run plan's build weeks before those,
  * and never on a no.
  */
 function raceWeekFailures(
   season: Season,
   raceDate: string,
+  distance: string | undefined,
   legTrim: boolean,
   /** The first day of the weeks that are another race's (C2), theirs to
    *  check; the season's end without one. */
@@ -781,12 +789,15 @@ function raceWeekFailures(
           ? "race"
           : toRace === -1
             ? "after"
-            : null;
+            : toRace === -2 && legFreeDays(distance) >= 5
+              ? "back"
+              : null;
+    const phase = expected === "back" ? "progression" : "deload";
     const marked = w.raceWeek ? ` (${w.raceWeek})` : "";
-    if (expected && (w.raceWeek !== expected || w.phase !== "deload"))
+    if (expected && (w.raceWeek !== expected || w.phase !== phase))
       add(
         w.weekStart,
-        `${String(toRace)} weeks to race week: ${w.phase}${marked}, not a lighter ${expected} week`
+        `${String(toRace)} weeks to race week: ${w.phase}${marked}, not a ${phase} ${expected} week`
       );
     if (!expected && w.raceWeek && w.raceWeek !== "build")
       add(w.weekStart, `${String(toRace)} weeks to race week, marked${marked}`);
@@ -1456,6 +1467,7 @@ export function simulateLiftSeason(
           ...raceWeekFailures(
             season,
             raceDate,
+            persona.answers.raceDistance,
             // Setup's switch is on unless turned off (Eng1 call 4).
             persona.answers.raceLegTrim !== false,
             running?.newRace && day(start, 7 * (running.newRace.week - 1))
@@ -1485,9 +1497,20 @@ export function simulateLiftSeason(
         if (pre && old?.instanceId) {
           // Train's "Replace exercise" (`replaceExerciseInDay`).
           const calibrated = weightAfterExerciseSwap(
-            old,
+            { ...old, weight: planWeightOf(old) },
             replace.replacementId,
             loadContextFrom(profile)
+          );
+          const loads = standInLoads(
+            old,
+            {
+              exerciseId: replace.replacementId,
+              reps: old.reps,
+              movementCategory: calibrated.movementCategory,
+            },
+            calibrated.weight,
+            state.settings?.smallPlates === true,
+            state.settings?.loadUnit ?? "kg"
           );
           send(
             date,
@@ -1496,9 +1519,9 @@ export function simulateLiftSeason(
               ...pre,
               oldInstanceId: old.instanceId,
               replacementExerciseId: replace.replacementId,
-              replacementWeight: calibrated.weight,
+              ...replacementLoads(loads),
             },
-            `replaced ${replace.exerciseId} with ${replace.replacementId} at ${String(calibrated.weight)} kg`
+            `replaced ${replace.exerciseId} with ${replace.replacementId} at ${String(loads.weight)} kg`
           );
         }
       }
@@ -1831,9 +1854,9 @@ export function simulateLiftSeason(
       const rows = buildInitialSetLogs(prescription.exercises).map(
         (exRows, i) => {
           const ex = prescription.exercises[i];
-          const prior = lastOf(ex)?.map((s) => ({
-            weight: s.weightKg,
-            reps: s.reps,
+          const prior = lastOf(ex)?.map(({ weightKg, ...set }) => ({
+            ...set,
+            weight: weightKg,
           }));
           return startingSetRows(exRows, ex, prior);
         }

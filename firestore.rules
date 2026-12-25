@@ -846,6 +846,9 @@ service cloud.firestore {
         // the plan callables, so not in profileSanitizer.js.
         'racePlanFreeWeekUsed',
         'weeklyRunsTarget', 'age', 'sex', 'activityLevel',
+        // G1: whether the plan or the person set the level. Also in
+        // profileSanitizer.js.
+        'activityLevelSource',
         // App1 (Q57): the year of birth the age is worked out from.
         // Value-gated by birthYearValid() above; also in profileSanitizer.js.
         'birthYear',
@@ -865,7 +868,7 @@ service cloud.firestore {
         // Experience auto-detection: dismissed-suggestion marker, client-only.
         'experienceSuggestionDismissed',
         'daysPerWeek',
-        'equipment', 'barbellAtHome', 'pullUpBar', 'preferredSplit', 'runFrequency', 'injuries',
+        'equipment', 'barbellAtHome', 'pullUpBar', 'pullUps', 'preferredSplit', 'runFrequency', 'injuries',
         // D16 personal "why" — free-text motivation captured at onboarding and
         // editable in Settings. Client-written via updateProfile + set by the
         // onboarding CF (in profileSanitizer.js). Pinned by the D1 parity test.

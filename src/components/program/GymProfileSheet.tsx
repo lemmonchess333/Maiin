@@ -22,6 +22,7 @@ import type {
 } from "@/features/program/programTypes";
 import type { StartingLoadContext } from "@/features/program/startingLoads";
 import type { LiftUnit } from "@/lib/liftLoad";
+import type { PullUps } from "@/features/program/programLabels";
 import {
   adaptWorkoutDayForGymProfile,
   addCustomGymProfile,
@@ -45,6 +46,8 @@ export interface GymProfileSheetProps {
   loadContext?: StartingLoadContext;
   loadUnit?: LiftUnit;
   smallPlates?: boolean;
+  /** How many pull-ups they can do (H5). */
+  pullUps?: PullUps;
   /** Starts today's workout with the adapted clone without modifying the main plan. */
   onStartWithProfile: (adaptedDay: WorkoutDay, profile: GymProfile) => void;
   /** Navigates to Settings → Lift plan to update the permanent default gym. */
@@ -72,6 +75,7 @@ export default function GymProfileSheet({
   loadContext,
   loadUnit,
   smallPlates = false,
+  pullUps,
   onStartWithProfile,
   onOpenSettings,
 }: GymProfileSheetProps) {
@@ -119,6 +123,7 @@ export default function GymProfileSheet({
         loadContext,
         loadUnit,
         smallPlates,
+        pullUps,
       }
     );
   }, [
@@ -130,6 +135,7 @@ export default function GymProfileSheet({
     loadContext,
     loadUnit,
     smallPlates,
+    pullUps,
   ]);
 
   const handleSaveCustom = () => {

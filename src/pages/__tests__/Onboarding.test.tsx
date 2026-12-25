@@ -814,6 +814,46 @@ describe("inspect the generated week", () => {
     builder.mockRestore();
   });
 
+  it("asks how many pull-ups with a bar at home, at any level, and plans an easier pull under five (H5)", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      experience: "beginner",
+      daysPerWeek: 4,
+      equipment: "home_gym",
+      pullUpBar: true,
+    });
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit setup" }));
+    const question = () =>
+      screen.queryByRole("radiogroup", {
+        name: "How many pull-ups can you do?",
+      });
+    // A beginner's bar holds pull-ups too, once they say they can do them.
+    expect(question()).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Some experience/ }));
+    const ids = () =>
+      (
+        builder.mock.results.at(-1)!.value.programState.workouts as WorkoutDay[]
+      ).flatMap((day) => day.exercises.map((e) => e.exerciseId));
+    expect(ids()).toContain("pull-ups");
+    // Nothing is chosen for them.
+    expect(
+      within(question()!)
+        .getAllByRole("radio")
+        .some((radio) => radio.getAttribute("aria-checked") === "true")
+    ).toBe(false);
+    fireEvent.click(within(question()!).getByRole("radio", { name: "1 to 4" }));
+    expect(builder.mock.calls.at(-1)![0]).toMatchObject({ pullUps: 1 });
+    expect(ids()).not.toContain("pull-ups");
+    expect(ids()).toContain("pull-up-negative");
+    // A bar turned off takes the question and its answer away.
+    fireEvent.click(screen.getByRole("switch", { name: SETUP.pullUpBar }));
+    expect(question()).toBeNull();
+    expect(builder.mock.calls.at(-1)![0].pullUps).toBeUndefined();
+    builder.mockRestore();
+  });
+
   it("gives no equipment its pull with a doorway bar, and drops the note", () => {
     saveOnboardingDraft("setup-test", {
       ...draft,
@@ -3141,6 +3181,50 @@ describe("the agreement to store health details", () => {
         "Agree to Tropos storing your health details to finish setting up."
       )
     ).toBeInTheDocument();
+  });
+});
+
+/* G1: the activity level came from the lift days alone, so everyone who only
+   runs was "light", whether they ran 25 or 80 km a week. */
+describe("the daily target counts the running in the plan", () => {
+  const runner: OnboardingDraft = {
+    ...draft,
+    trainingActivity: "running",
+    daysPerWeek: 0,
+    runFrequency: "regular",
+    runMode: "race_prep",
+    weeklyRunDays: 6,
+    raceDistance: "marathon",
+    raceTargetDate: localDateString(addLocalDays(new Date(), 18 * 7)),
+    raceEntry: "race",
+    runningWeekMinutes: "360",
+    runningLongestMinutes: "120",
+  };
+  const commit = async (answers: OnboardingDraft) => {
+    saveOnboardingDraft("setup-test", answers);
+    open();
+    const target = screen.getByRole("region", { name: "Your daily target" });
+    const shown = target.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    return { shown, sent: complete.mock.calls[0][0].profileData };
+  };
+
+  it("six runs a week and no lifting is not light, and says what it is set for", async () => {
+    const { shown, sent } = await commit(runner);
+    expect(["moderate", "active", "very_active"]).toContain(sent.activityLevel);
+    expect(sent.activityLevelSource).toBe("plan");
+    expect(shown).toMatch(/Set for 6 runs a week, about \d+\skm\./);
+  });
+
+  it("someone who only lifts keeps the level their lift days gave", async () => {
+    const { shown, sent } = await commit({
+      ...draft,
+      daysPerWeek: 4,
+      runFrequency: "none",
+    });
+    expect(sent.activityLevel).toBe("moderate");
+    expect(shown).toContain("Set for 4 lifts a week.");
   });
 });
 

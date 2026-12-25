@@ -374,10 +374,46 @@ export function isValidWeekSchedule(
 export function defaultWeekSchedule(
   liftDays: number,
   runDays: number,
-  bothWeekendDays = false
+  bothWeekendDays = false,
+  injuries: readonly string[] = []
 ): ScheduleDay[] {
-  const first = weekendRunWeek(generateSchedule(liftDays, runDays));
+  const week = weekendRunWeek(generateSchedule(liftDays, runDays));
+  const first = LEGS_AFTER_LONG_RUN.some((area) => injuries.includes(area))
+    ? week
+    : longRunOnSunday(week, liftDays, runDays);
   return bothWeekendDays ? weekendRunWeek(first, true) : first;
+}
+
+/** Areas a long run and a leg session both load: with one of them sore, the
+ *  two aren't put on days in a row. A Tropos heuristic. */
+const LEGS_AFTER_LONG_RUN = ["knee", "lower_back"] as const;
+
+/**
+ * Three lifts with three runs, and two with four, rest on Saturday and run
+ * long on Sunday, as Run20 (2) says ("Sunday when free, else Saturday").
+ * `generateSchedule` gives them a Friday lift before a Saturday long run and
+ * a Monday lift before the faster run, every week; these are full-body
+ * weeks, so no order of the sessions helps. The cost is a lift the day after
+ * the long run, and in three and three one the day after the faster run.
+ *
+ * Someone with a sore area that lift would load (`LEGS_AFTER_LONG_RUN`) keeps
+ * the Saturday long run, with Sunday's rest before Monday's lift.
+ */
+function longRunOnSunday(
+  schedule: ScheduleDay[],
+  liftDays: number,
+  runDays: number
+): ScheduleDay[] {
+  const sixDays =
+    (liftDays === 3 && runDays === 3) || (liftDays === 2 && runDays === 4);
+  if (!sixDays) return schedule;
+  return schedule.map((d) =>
+    d.day === 6
+      ? { ...d, type: "rest" }
+      : d.day === 0
+        ? { ...d, type: "run" }
+        : d
+  );
 }
 
 /** `schedule` with a run moved onto a free weekend day, when no run is on
@@ -446,7 +482,9 @@ export function planWeekSchedule(
   runDays: number,
   existing?: ScheduleDay[],
   /** Run26 (2): an ultra's week, both weekend days run where it can. */
-  bothWeekendDays = false
+  bothWeekendDays = false,
+  /** The person's sore areas (`profile.injuries`). */
+  injuries: readonly string[] = []
 ): ScheduleDay[] {
   if (
     isValidWeekSchedule(existing) &&
@@ -456,7 +494,7 @@ export function planWeekSchedule(
       .length === runDays
   )
     return existing;
-  return defaultWeekSchedule(liftDays, runDays, bothWeekendDays);
+  return defaultWeekSchedule(liftDays, runDays, bothWeekendDays, injuries);
 }
 
 /**

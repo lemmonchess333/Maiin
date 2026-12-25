@@ -105,6 +105,9 @@ export interface PlanShapeWeek extends PlanShapeSlot {
   /** The runs the week plans, and their minutes (`runMinutesAtPace`). */
   runs: number;
   runMinutes: number;
+  /** The distance those runs come to, km (`runKmAtPace`): what a week costs
+   *  in energy goes by its distance (`trainingActivityLevel.ts`). */
+  runKm: number;
   /** The week's long run, km by its template; null with none. */
   longKm: number | null;
   /** The lifting's lighter week: half the sets at the same weights, and a

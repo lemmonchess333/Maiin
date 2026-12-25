@@ -37,6 +37,18 @@ describe("resolveAthleteMicroTargets", () => {
     });
   });
 
+  it("raises vitamin D's goal at 71, for both sexes", () => {
+    const goal = (sex: "male" | "female", age?: number) =>
+      resolveAthleteMicroTargets(sex, 2000, age).find(
+        (m) => m.key === "vitaminD"
+      )?.target;
+    for (const sex of ["male", "female"] as const) {
+      expect(goal(sex)).toBe(15);
+      expect(goal(sex, 70)).toBe(15);
+      expect(goal(sex, 71)).toBe(20);
+    }
+  });
+
   it("formats mcg amounts with a space", () => {
     expect(formatNutrientAmount(15, "mcg")).toBe("15 mcg");
     expect(formatNutrientAmount(22, "g")).toBe("22g");

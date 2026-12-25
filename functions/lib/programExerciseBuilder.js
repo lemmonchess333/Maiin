@@ -71,6 +71,7 @@ function buildProgramExercise(ex) {
     ...(ex.notes !== undefined ? { notes: ex.notes } : {}),
     ...(ex.lowered !== undefined ? { lowered: ex.lowered } : {}),
     ...(ex.stretched !== undefined ? { stretched: ex.stretched } : {}),
+    ...(ex.stepOffer !== undefined ? { stepOffer: ex.stepOffer } : {}),
     ...(ex.swappedFrom !== undefined ? { swappedFrom: ex.swappedFrom } : {}),
     ...(ex.supersetWith !== undefined ? { supersetWith: ex.supersetWith } : {}),
   };

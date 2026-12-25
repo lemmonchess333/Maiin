@@ -15,7 +15,7 @@ import { setDocGuarded } from "@/lib/firestoreWrite";
 import { httpsCallable } from "firebase/functions";
 import { db } from "@/lib/firebase";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
-import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
+import { calculateTDEE } from "@/lib/tdee";
 import { SEX_USE_LINE, sexFromAnswer } from "@/lib/sex";
 import {
   MAINTAIN_DEADBAND_KG,
@@ -66,6 +66,7 @@ import {
   takesBarbellAtHome,
   takesSmallPlates,
   takesPullUpBar,
+  asksPullUps,
   pullUpBarWhenChosen,
 } from "@/features/program/programLabels";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
@@ -197,6 +198,7 @@ import {
   longestRunKmIsOff,
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
+import { setupActivityLevel } from "@/features/program/setupActivityLevel";
 import { runDoseLine } from "@/lib/runDose";
 import { liftUnitForBodyWeight } from "@/lib/liftLoad";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
@@ -590,6 +592,9 @@ export default function Onboarding() {
   const [pullUpBar, setPullUpBar] = useState(
     draft?.pullUpBar ?? pullUpBarWhenChosen(draft?.equipment)
   );
+  // H5: how many pull-ups they can do, asked beside a bar. Unanswered, the
+  // plan goes by level.
+  const [pullUps, setPullUps] = useState(draft?.pullUps);
   const [barbellAtHome, setBarbellAtHome] = useState(
     draft?.barbellAtHome ?? false
   );
@@ -800,6 +805,7 @@ export default function Onboarding() {
       sessionMinutes,
       barbellAtHome,
       pullUpBar,
+      pullUps,
       smallPlates,
       raceLegTrim,
       ...(trainingDays ? { trainingDays } : {}),
@@ -854,6 +860,7 @@ export default function Onboarding() {
       sessionMinutes,
       barbellAtHome,
       pullUpBar,
+      pullUps,
       smallPlates,
       raceLegTrim,
       trainingDays,
@@ -924,8 +931,6 @@ export default function Onboarding() {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     headingRef.current?.focus({ preventScroll: true });
   }, [saveView]);
-  const activityLevel: ActivityLevel =
-    daysPerWeek >= 6 ? "very_active" : daysPerWeek >= 4 ? "moderate" : "light";
   /* Goal weight (optional): the target weight owns the nutrition direction
      (goalWeightPlan's locked MacroFactor model), so an empty box holds the
      current weight, as before. Typed in the person's weight unit. */
@@ -997,19 +1002,6 @@ export default function Onboarding() {
   // Stored only when answered: Prefer not to say stores no sex, and the
   // maths take the midpoint (`src/lib/sex.ts`).
   const sex = sexFromAnswer(gender);
-  const tdee = useMemo(
-    () =>
-      calculateTDEE(
-        weightKg,
-        heightCm,
-        age ?? AGE_BEFORE_ANSWER,
-        activityLevel,
-        goalPlan.fitnessGoal,
-        sex,
-        goalPlan.dailyOffset
-      ),
-    [weightKg, heightCm, age, activityLevel, goalPlan, sex]
-  );
   /* Asked of someone who runs already: a new runner has no recent race to
      give. Typed in a box each for hours (a half's or a marathon's), minutes
      and seconds, because a phone's number pad has no colon. Blank is no
@@ -1110,6 +1102,11 @@ export default function Onboarding() {
   const planRunningBaseline = isRunningBaseline(runningStart)
     ? runningStart
     : (profile?.runningBaseline ?? null);
+  // Only where the question is asked, so an answer left behind by a changed
+  // kit or level shapes nothing (H5).
+  const askedPullUps = asksPullUps(equipment, pullUpBar, experience)
+    ? pullUps
+    : undefined;
   const plan = useMemo(
     () =>
       buildOnboardingPlan(
@@ -1133,6 +1130,7 @@ export default function Onboarding() {
           sessionMinutes,
           barbellAtHome: takesBarbellAtHome(equipment) && barbellAtHome,
           ...(takesPullUpBar(equipment) ? { pullUpBar } : {}),
+          pullUps: askedPullUps,
           smallPlates: takesSmallPlates(equipment) && smallPlates,
           raceLegTrim,
           ...(trainingDays ? { trainingDays } : {}),
@@ -1166,6 +1164,7 @@ export default function Onboarding() {
       sessionMinutes,
       barbellAtHome,
       pullUpBar,
+      askedPullUps,
       smallPlates,
       raceLegTrim,
       trainingDays,
@@ -1177,11 +1176,37 @@ export default function Onboarding() {
       planRunFitness,
     ]
   );
+  /* G1: the target counts the training in this plan, runs with lifts.
+     Worked out on the two steps that show it, About you and the review,
+     which is also the one that saves. */
+  const { activityLevel, line: trainingLine } = setupActivityLevel({
+    plan: step === 5 || step === 7 ? plan : null,
+    liftDays: daysPerWeek,
+    body: { weightKg, heightCm, age: age ?? AGE_BEFORE_ANSWER, sex },
+    runFrequency,
+    runFitness: planRunFitness,
+    today: currentDate,
+    unit: resolveDistanceUnit(profile?.preferredDistanceUnit),
+  });
+  const tdee = useMemo(
+    () =>
+      calculateTDEE(
+        weightKg,
+        heightCm,
+        age ?? AGE_BEFORE_ANSWER,
+        activityLevel,
+        goalPlan.fitnessGoal,
+        sex,
+        goalPlan.dailyOffset
+      ),
+    [weightKg, heightCm, age, activityLevel, goalPlan, sex]
+  );
   const dailyTarget = {
     calories: tdee.targetCalories,
     protein: tdee.protein,
     carbs: tdee.carbs,
     fat: tdee.fat,
+    training: trainingLine,
     note:
       goalPlan.direction === "maintain"
         ? "Enough to hold your weight while you start. Set a goal weight any time in Settings → Nutrition."
@@ -1240,6 +1265,7 @@ export default function Onboarding() {
         runningBaseline: planRunningBaseline,
         runTimeLimits: profile?.runTimeLimits,
         easyPaceSPerKm,
+        injuries,
       }),
     [
       raceDistance,
@@ -1253,6 +1279,7 @@ export default function Onboarding() {
       planRunningBaseline,
       profile?.runTimeLimits,
       easyPaceSPerKm,
+      injuries,
     ]
   );
   /** The plan with no race date being saved, if any (Run24 (3)). */
@@ -1574,6 +1601,7 @@ export default function Onboarding() {
         equipment,
         ...(takesBarbellAtHome(equipment) ? { barbellAtHome } : {}),
         ...(takesPullUpBar(equipment) ? { pullUpBar } : {}),
+        ...(askedPullUps !== undefined ? { pullUps: askedPullUps } : {}),
         preferredSplit: "auto",
         runFrequency,
         ...(recentRaceBenchmark
@@ -1627,6 +1655,7 @@ export default function Onboarding() {
         // TDEE targets
         ...(sex ? { sex } : {}),
         activityLevel,
+        activityLevelSource: "plan",
         // The day's carbs and fat are worked out from these two, never
         // stored (App1 Q21).
         targetCalories: tdee.targetCalories,
@@ -2816,6 +2845,8 @@ export default function Onboarding() {
                 onBarbellAtHomeChange={setBarbellAtHome}
                 pullUpBar={pullUpBar}
                 onPullUpBarChange={setPullUpBar}
+                pullUps={pullUps}
+                onPullUpsChange={setPullUps}
                 smallPlates={smallPlates}
                 onSmallPlatesChange={setSmallPlates}
                 liftUnit={liftUnit}

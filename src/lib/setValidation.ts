@@ -19,7 +19,9 @@
  *     and run PR detection.
  *
  * Caps + decimal rules
- *   reps:    integer, finite, in [0, 100]. Decimal reps rejected.
+ *   reps:    integer, finite, in [1, 100]. Decimal reps rejected. A
+ *            bodyweight movement takes 0 as well (H5): a pull-up tried
+ *            and not done is a set, and the plan reads it as a miss.
  *   seconds: a timed hold's `reps`: integer, in [1, 3,600] (Lift4 (14):
  *            a hold can be timed past 100 seconds).
  *   weight:  finite, in [0, 500] kg. Negative rejected. Decimal
@@ -82,7 +84,8 @@ export interface SetValidationInput {
   reps: unknown;
   weight: unknown;
   /** True for a bodyweight movement: an empty or zero weight completes
-   *  it, and only reps are checked. Added load is checked as usual. */
+   *  it, and only reps are checked, 0 included. Added load is checked as
+   *  usual. */
   isBodyweight?: boolean;
   /** The exercise's equipment (`getExerciseById(id)?.equipment`). A
    *  barbell, dumbbell, machine, cable or kettlebell lift is refused at
@@ -166,7 +169,9 @@ export function validateSet(input: SetValidationInput): SetValidationResult {
         : "Reps must be a whole number.",
     };
   }
-  if (reps === 0) {
+  // A bodyweight movement can be tried and not done once: there is no
+  // lighter weight to pick up, so 0 is what happened (H5).
+  if (reps === 0 && (timed || input.isBodyweight !== true)) {
     return {
       ok: false,
       severity: "block",

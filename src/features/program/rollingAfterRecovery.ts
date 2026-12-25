@@ -24,6 +24,7 @@ import {
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import type { RunPlan, ScheduledRunDay } from "./programTypes";
+import { recoveryRaceOf } from "./recoveryRace";
 import { ROLLING_GOAL_NAMES, type RollingGoal } from "./rollingPlan";
 
 type RecoveryFields = Pick<
@@ -71,15 +72,6 @@ export function recoveryHoldsWeek(
     typeof plan.recoveryEndDate === "string" &&
     weekStart < rollingStartAfterRecovery(plan.recoveryEndDate)
   );
-}
-
-/** The race a recovery week is graded from (`scheduleRecoveryWeekV2`'s
- *  `race`): a race plan's own, or the one a goal with no race date waits
- *  on. */
-export function recoveryRaceOf(
-  plan: Partial<RecoveryFields> | null | undefined
-): { distance: string; targetDate: string } | null {
-  return plan?.raceGoal ?? plan?.recoveryRace ?? null;
 }
 
 /**

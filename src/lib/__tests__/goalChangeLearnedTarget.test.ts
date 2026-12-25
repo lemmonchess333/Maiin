@@ -234,7 +234,8 @@ describe("what the recipe leaves alone", () => {
   it("an activity level change keeps the learned target where it is", () => {
     const { payload } = buildActivityLevelPersistPayload(
       cutter(RECENT),
-      "active"
+      "active",
+      "plan"
     );
     expect("adaptiveCapState" in payload).toBe(false);
   });

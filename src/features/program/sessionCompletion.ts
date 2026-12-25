@@ -13,6 +13,7 @@ import {
   withoutAddLoadPrompt,
 } from "./programEngine";
 import { readSessionSets, recordedReps } from "./sessionSets";
+import { afterStepOffer } from "./bodyweightSteps";
 import { keptSwap, type SessionSwap } from "./sessionSwap";
 import type { SessionSuperset } from "./superset";
 
@@ -227,9 +228,18 @@ function withoutMisses<T extends Pick<ProgramExercise, "consecutiveFailures">>(
 }
 
 /** A lift once its session is finished: its line said, whether the plan
- *  lowered it (Lift4) or stretched its target (Pgm7 A3). */
+ *  lowered it (Lift4), stretched its target (Pgm7 A3) or offered another
+ *  step of it (H5). */
 function afterItsLine(ex: ProgramExercise): ProgramExercise {
-  return afterStretchedLine(afterLoweredLine(ex));
+  return afterStepOffer(afterStretchedLine(afterLoweredLine(ex)));
+}
+
+/** A lift down for a rest once a session has lifted it: its weight is the
+ *  person's again, and another rest starts from it (`easedBack`). */
+function liftedSinceRest(ex: ProgramExercise): ProgramExercise {
+  if (!ex.lowered?.rested) return ex;
+  const { rested: _rested, ...lowered } = ex.lowered;
+  return { ...ex, lowered };
 }
 
 /** Called only within the transaction that creates this session's workout. */
@@ -277,7 +287,11 @@ export function applySessionProgression(
               );
               if (swap && swap.keep !== true) return stored;
               const sessionEx = session.prescription.exercises[inputIndex];
-              if (!swap && sessionEx && sessionEx.exerciseId !== stored.exerciseId) {
+              if (
+                !swap &&
+                sessionEx &&
+                sessionEx.exerciseId !== stored.exerciseId
+              ) {
                 return stored;
               }
               // Old drafts may already have applied an incremental progression. Undo
@@ -352,7 +366,7 @@ export function applySessionProgression(
                 // until Eng1 call 8 made Welcome back the one way back.)
                 const lifted = liftedLoad(start.exerciseId, read.weight);
                 next = {
-                  ...start,
+                  ...liftedSinceRest(start),
                   ...(lifted === null ? {} : { weight: lifted }),
                   lastAttemptedWeight: read.weight,
                   lastPerformance: {

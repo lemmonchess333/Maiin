@@ -100,6 +100,32 @@ export function runMinutesAtPace(
   return template.estimatedDuration;
 }
 
+/**
+ * The easy pace a run by time is measured at when the runner has confirmed
+ * none: 7:00 /km. A Tropos heuristic, on the slow side on purpose: a run by
+ * time costs less energy the slower it is, so a pace nobody gave never
+ * counts running the person may not do.
+ */
+const UNCONFIRMED_EASY_PACE_S_PER_KM = 420;
+
+/**
+ * The km a planned run covers: its own distance, or its minutes at the
+ * runner's easy pace. A hard session's minutes are taken at the easy pace
+ * too, which is a little short of what it covers.
+ */
+export function runKmAtPace(
+  templateId: string,
+  easyPaceSPerKm: number | null | undefined
+): number {
+  const km = templateOf(templateId)?.config.targetDistanceKm;
+  if (km) return km;
+  const pace =
+    typeof easyPaceSPerKm === "number" && easyPaceSPerKm > 0
+      ? easyPaceSPerKm
+      : UNCONFIRMED_EASY_PACE_S_PER_KM;
+  return (runMinutesAtPace(templateId, pace) * 60) / pace;
+}
+
 /** The pace a plan sizes its distances at: the runner's confirmed easy
  *  pace (`planningEasyPaceSPerKm`), else the pace of the runs the race
  *  block was sized from (`RaceBlockInputs.runsPaceSPerKm`), else that of
@@ -273,8 +299,32 @@ function figuresOf(
     runMinutes: Math.round(
       ids.reduce((sum, id) => sum + runMinutesAtPace(id, pace), 0)
     ),
+    runKm: ids.reduce((sum, id) => sum + runKmAtPace(id, pace), 0),
     longKm: longs.length ? Math.max(...longs) : null,
     lighter: state.currentPhase === "deload",
+  };
+}
+
+/**
+ * The running next week plans, or null where there is no week to say (the
+ * layout's list, and a plan's last week). One step of the walk, so a few
+ * ms where `planShape` takes about 50.
+ */
+export function nextRunWeek(
+  input: PlanShapeInput
+): (PlanShapeSlot & { runKm: number }) | null {
+  const layout = planShapeLayout(input);
+  const state = input.programState;
+  const slot = layout?.outline.slots.find((week) => week.when === "ahead");
+  if (!layout || !state || !slot || layout.frame.kind === "cycle") return null;
+  const plan = stepInto(state, layout.frame, input, slot.weekKey, true);
+  const pace = planEasyPace(input.profile, state);
+  return {
+    ...slot,
+    runKm: runDaysIn(plan.runDays, slot.weekKey).reduce(
+      (sum, day) => sum + runKmAtPace(day.userOverride || day.templateId, pace),
+      0
+    ),
   };
 }
 

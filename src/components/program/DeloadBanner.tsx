@@ -8,6 +8,7 @@ import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { track as trackProgrammeEvent } from "@/lib/programmeAnalytics";
 import { Button } from "@/components/ui/Button";
 import { deloadDismissKey } from "@/lib/programNotices";
+import type { RaceLiftWeek } from "@/features/program/weekPrescription";
 
 interface DeloadBannerProps {
   /** When false the banner is hidden regardless of dismissal state.
@@ -45,10 +46,16 @@ interface DeloadBannerProps {
   /** Lift4 (10): which of a race's final weeks this lighter week is
    *  (`programState.raceWeek`), so the confirmation says so. A lighter week
    *  taken in a build week is an ordinary one. */
-  raceWeek?: "build" | "taper" | "race" | "after";
+  raceWeek?: RaceLiftWeek;
   /** The week is a runner's first back from a break, which a run-only plan
    *  says in place of the taper's line. */
   returning?: boolean;
+  /** In the week after a race: the days with nothing heavy for the legs
+   *  (`legFreeLine`), null after a race too short to have any. */
+  legFree?: string | null;
+  /** How the week after that one starts, where it is not simply the plan
+   *  again (`weekAfterNextLine`). */
+  nextWeek?: string | null;
   /** Whether a week to build in is left after it, in a race plan. */
   buildsAgain?: boolean;
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
@@ -112,6 +119,8 @@ export default function DeloadBanner({
   reason,
   runsEased,
   raceWeek,
+  legFree = null,
+  nextWeek = null,
   raceRest = false,
   returning = false,
   buildsAgain = true,
@@ -132,7 +141,7 @@ export default function DeloadBanner({
       : "";
   /* The race's final weeks say what each is for (Lift4 (10)), and its rest
      days why nothing is left to lift. Run-only athletes get running copy
-     rather than "half the sets at the same weights". */
+     rather than "fewer sets at the same weights". */
   const active =
     sport === "run" && returning && !raceRest && raceWeek !== "race"
       ? {
@@ -177,7 +186,7 @@ export default function DeloadBanner({
           : raceWeek === "taper"
             ? {
                 title: "Taper",
-                body: "Half the sets this week, at the same weights, so you reach the race fresh.",
+                body: "Fewer sets this week, at the same weights, so you start the race fresh.",
               }
             : raceWeek === "race"
               ? {
@@ -187,11 +196,11 @@ export default function DeloadBanner({
               : raceWeek === "after"
                 ? {
                     title: "Recovery",
-                    body: "Half the sets this week, at the same weights, while you recover from the race. The full plan is back next week.",
+                    body: `Fewer sets this week while you recover from the race.${legFree ? ` ${legFree}` : ""} ${nextWeek ?? "The full plan is back next week."}`,
                   }
                 : {
                     title: "Lighter week",
-                    body: `Half the sets this week, at the same weights.${runsEasedClause} The full plan is back next week.`,
+                    body: `Fewer sets this week, at the same weights.${runsEasedClause} The full plan is back next week.`,
                   };
   const prefersReducedMotion = useReducedMotion();
   // viewedFiredRef ensures the viewed event fires at most once per

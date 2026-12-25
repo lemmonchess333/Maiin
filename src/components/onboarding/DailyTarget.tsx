@@ -12,12 +12,15 @@ export default function DailyTarget({
   protein,
   carbs,
   fat,
+  training,
   note,
 }: {
   calories: number;
   protein: number;
   carbs: number;
   fat: number;
+  /** The training it was set for (G1); null with none planned. */
+  training: string | null;
   /** What the target does: holds the weight, or a weekly pace. */
   note: string;
 }) {
@@ -40,6 +43,7 @@ export default function DailyTarget({
         <span className="font-mono tabular-nums">{carbs}g</span> carbs ·{" "}
         <span className="font-mono tabular-nums">{fat}g</span> fat
       </p>
+      {training && <p className="text-sm text-muted-foreground">{training}</p>}
       <p className="text-sm text-muted-foreground">{note}</p>
     </section>
   );

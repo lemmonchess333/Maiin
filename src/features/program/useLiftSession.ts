@@ -172,7 +172,8 @@ export function useLiftSession({
 
   const hardRunBefore = useHardRunBefore();
   const easierRecommendation = useEasierTodayRecommendation(
-    programState?.workouts[expressChooserDay ?? todayIndex]
+    programState?.workouts[expressChooserDay ?? todayIndex],
+    programState?.raceWeek
   );
 
   const planLifts = useMemo(
@@ -252,6 +253,7 @@ export function useLiftSession({
                     loadContext: loadContextFrom(profile),
                     loadUnit: programState.settings?.loadUnit,
                     smallPlates: programState.settings?.smallPlates === true,
+                    pullUps: profile?.pullUps,
                   }
                 );
                 setSessionGymOverride({

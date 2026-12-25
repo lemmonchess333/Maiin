@@ -26,6 +26,8 @@ import WarmupWeighIn from "./WarmupWeighIn";
 import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { parseLocalDate } from "@/lib/dateHelpers";
+import PlanLevelOffer from "./PlanLevelOfferCard";
+import RaceCutOffer from "./RaceCutOfferCard";
 
 interface DailyTotals {
   calories: number;
@@ -393,10 +395,20 @@ export default function FoodHeroCard({
           Q87), its personal target and the 7-day trial, is the page's one
           Pro offer, at its foot (`FoodProOffer`), not here between the
           wheel and the week. */}
-      {/* Last week's steps against the activity level the target assumes
-          (whole-app grill Q31): an offer of the level they fall in, beside
-          the target it changes. Phone only; never on the web. */}
-      {isToday && <StepActivityOffer targets={dailyTargets} />}
+      {/* A plan that now holds more or less training than the target counts
+          offers the target that fits it (G1), for every account. With
+          nothing to ask, someone losing weight through a race build whose
+          running leaves little is offered a slower cut (G2), and then last
+          week's steps against the activity level the target assumes
+          (whole-app grill Q31): an offer of the level they fall in. The
+          steps' offer is the phone's only; never on the web. */}
+      {isToday && (
+        <PlanLevelOffer targets={dailyTargets}>
+          <RaceCutOffer targets={dailyTargets}>
+            <StepActivityOffer targets={dailyTargets} />
+          </RaceCutOffer>
+        </PlanLevelOffer>
+      )}
 
       {/* Only actionable setup guidance belongs here; the wheel and the
           macros under it already show the day's numbers. */}

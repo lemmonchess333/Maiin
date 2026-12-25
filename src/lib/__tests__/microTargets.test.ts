@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { resolveMicroTargets } from "../microTargets";
+import {
+  resolveAthleteMicroTargets,
+  resolveMicroTargets,
+} from "../microTargets";
 
 describe("resolveMicroTargets", () => {
   it("returns fiber (goal), sugar (limit), sodium (limit) in order", () => {
@@ -45,5 +48,38 @@ describe("resolveMicroTargets", () => {
     expect(sugarFor(3400)).toBe(128); // 127.5 → 128
     // A missing / non-positive target falls back to the 2000-cal reference.
     expect(sugarFor(0)).toBe(75);
+  });
+});
+
+describe("resolveAthleteMicroTargets by age (G2)", () => {
+  const goals = (sex?: "male" | "female", age?: number) => {
+    const all = resolveAthleteMicroTargets(sex, 2000, age);
+    const of = (key: string) => all.find((m) => m.key === key)!.target;
+    return [of("iron"), of("calcium"), of("magnesium")];
+  };
+
+  it("follows the reference table's rows for women", () => {
+    expect(goals("female", 18)).toEqual([18, 1000, 310]);
+    expect(goals("female", 30)).toEqual([18, 1000, 310]);
+    expect(goals("female", 31)).toEqual([18, 1000, 320]);
+    expect(goals("female", 50)).toEqual([18, 1000, 320]);
+    expect(goals("female", 51)).toEqual([8, 1200, 320]);
+    expect(goals("female", 80)).toEqual([8, 1200, 320]);
+  });
+
+  it("follows them for men", () => {
+    expect(goals("male", 30)).toEqual([8, 1000, 400]);
+    expect(goals("male", 31)).toEqual([8, 1000, 420]);
+    expect(goals("male", 50)).toEqual([8, 1000, 420]);
+    expect(goals("male", 51)).toEqual([8, 1000, 420]);
+    expect(goals("male", 70)).toEqual([8, 1000, 420]);
+    expect(goals("male", 71)).toEqual([8, 1200, 420]);
+  });
+
+  it("takes the midpoint with no sex given, and the youngest row with no age", () => {
+    expect(goals(undefined, 55)).toEqual([8, 1100, 370]);
+    expect(goals("female")).toEqual([18, 1000, 310]);
+    expect(goals("male")).toEqual([8, 1000, 400]);
+    expect(goals()).toEqual([13, 1000, 355]);
   });
 });

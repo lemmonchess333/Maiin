@@ -19,11 +19,8 @@ import type {
 import { keepPause, unpaused } from "./pausedRunWeek";
 import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { regenerateRollingPlan, rollingRunnerOf } from "./rollingWeek";
-import {
-  recoveryHoldsWeek,
-  recoveryRaceOf,
-  waitsOnRecovery,
-} from "./rollingAfterRecovery";
+import { recoveryRaceOf } from "./recoveryRace";
+import { recoveryHoldsWeek, waitsOnRecovery } from "./rollingAfterRecovery";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import { starterWeekFrom } from "./starterWeek";
 import { racePlanStartedOn } from "./racePlanContinuation";
