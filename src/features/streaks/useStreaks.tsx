@@ -62,6 +62,7 @@ import {
   keptThroughAfter,
   planHoldsSessions,
   plannedRestDays,
+  withoutPause,
   type StreakPlan,
 } from "./restDays";
 
@@ -84,11 +85,16 @@ export interface StreakData {
    * The last day the streak is kept through without another log: the day
    * its span ends on, then the plan's rest days straight after it (App1
    * Q32, `keptThroughAfter`). A forecast from the plan as it stood when it
-   * was saved, for the readers that cannot read a plan: the server's evening
-   * nudge, and, as the public profile's `lastActiveDate`, other people.
-   * Absent on documents written before 13 November 2026.
+   * was saved, for a reader that cannot read a plan: the server's evening
+   * nudge. Absent on documents written before 13 November 2026.
    */
   keptThrough?: string;
+  /**
+   * The certificate of the streak other people read, where it is not this
+   * one: `computePublicStreak`. Absent while the two are the same, as they
+   * are until someone says they are ill or hurt.
+   */
+  publicStreak?: PublicStreak;
   /**
    * WINDOWED, not lifetime (D13). Recomputed each load as the size of the
    * active-date set built from the subscriptions' window
@@ -674,6 +680,90 @@ export function computeStreakState(
     : { live, savable: 0, anchor: null, endDate: null };
 }
 
+/** The certificate of the streak other people read: `streak` days ending on
+ *  `date`, and the longest they have been shown. */
+export interface PublicStreak {
+  streak: number;
+  date: string;
+  longest: number;
+}
+
+function storedPublicStreak(value: unknown): PublicStreak | undefined {
+  const { streak, date, longest } = (value ?? {}) as Partial<PublicStreak>;
+  return Number.isFinite(streak) &&
+    Number.isFinite(longest) &&
+    typeof date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? { streak: streak!, date, longest: longest! }
+    : undefined;
+}
+
+/**
+ * The streak the public profile shows: the person's own, worked out as if
+ * they had never said that something hurt or that they were ill
+ * (`withoutPause`).
+ *
+ * Anyone signed in can read the public count and the day it is kept through,
+ * and the two together say what the plan asked. Kept through days off, or
+ * standing still over them, they would tell a stranger that this person is
+ * ill, and from when until when (docs/data-model.md). So other people see
+ * what they would have seen had nothing been said, and a streak kept through
+ * an illness ends for them. It walks from a certificate of its own once it
+ * parts from the person's, or it would be credited with the days it left out.
+ *
+ * `rest` is the plan's rest days as the person's own streak reads them.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function computePublicStreak(
+  activeDates: Set<string>,
+  stored: {
+    anchor: StreakAnchor | null;
+    longest: number;
+    shown: PublicStreak | null | undefined;
+  },
+  todayKey: string,
+  plan: StreakPlan,
+  rest: ReadonlySet<string>
+): {
+  current: number;
+  longest: number;
+  /** The day it is kept through without another log; null with none. */
+  through: string | null;
+  store: PublicStreak;
+} {
+  const { shown } = stored;
+  const unsaid = withoutPause(plan);
+  const from = shown
+    ? { streak: shown.streak, lastActiveDate: shown.date }
+    : stored.anchor;
+  const state = computeStreakState(
+    activeDates,
+    from,
+    parseLocalDate(todayKey),
+    unsaid === plan
+      ? rest
+      : plannedRestDays(unsaid, streakWindowStart(todayKey), todayKey, todayKey)
+  );
+  const anchor = state.anchor ?? from;
+  const current = state.live.streak;
+  const longest = Math.max(
+    current,
+    anchor?.streak ?? 0,
+    shown?.longest ?? stored.longest
+  );
+  const endsOn = state.endDate ?? anchor?.lastActiveDate;
+  return {
+    current,
+    longest,
+    through: endsOn ? keptThroughAfter(endsOn, unsaid, todayKey) : null,
+    store: {
+      streak: anchor?.streak ?? 0,
+      date: anchor?.lastActiveDate ?? "",
+      longest,
+    },
+  };
+}
+
 /**
  * What a session saved on `day` does to the streak: the streak as it
  * stands (`savable`, so the morning after a rest day it is the streak
@@ -945,6 +1035,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
             anchorStreak,
             anchorDate,
             keptThrough,
+            publicStreak: storedPublicStreak(data.publicStreak),
             earlyLogDays: storedEarlyDays(data.earlyLogDays),
             badges: merged,
           });
@@ -1071,6 +1162,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     anchorStreak: storedAnchorStreak,
     anchorDate: storedAnchorDate,
     keptThrough: storedKeptThrough,
+    publicStreak: storedPublic,
+    longestStreak: storedLongest,
   } = streakData;
   const storedAnchor = useMemo(
     () =>
@@ -1089,6 +1182,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     savableStreak,
     anchorToStore,
     keptThrough,
+    shownStreak,
     totalActiveDays,
     bridgedDates,
     restDates,
@@ -1100,6 +1194,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
         savableStreak: 0,
         anchorToStore: null as StreakAnchor | null,
         keptThrough: null as string | null,
+        shownStreak: null as ReturnType<typeof computePublicStreak> | null,
         totalActiveDays: 0,
         bridgedDates: [] as string[],
         restDates: [] as string[],
@@ -1129,6 +1224,13 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       keptThrough: state.endDate
         ? keptThroughAfter(state.endDate, plan, todayKey)
         : null,
+      shownStreak: computePublicStreak(
+        set,
+        { anchor: storedAnchor, longest: storedLongest, shown: storedPublic },
+        todayKey,
+        plan,
+        restDays
+      ),
       // Grace and rest days never inflate the honest "days you showed up"
       // count.
       totalActiveDays: set.size,
@@ -1142,6 +1244,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     runs,
     meals,
     storedAnchor,
+    storedLongest,
+    storedPublic,
     restDays,
     plan,
   ]);
@@ -1334,7 +1438,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     // A failed read is not an empty one: with the streaks document unread,
     // longestStreak and the last active day are the defaults, and saving
     // would write them over the stored record and the public copy.
-    if (!allLoaded || !uid || readFailed) return;
+    if (!allLoaded || !uid || readFailed || !shownStreak) return;
     const today = format(new Date(), "yyyy-MM-dd");
     // The certificate after this write: the streak through its last active
     // day, or the stored one where the streak is already broken. Never the
@@ -1356,6 +1460,14 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       streakData.longestStreak
     );
     const showStreakOnProfile = planProfile?.showStreakOnProfile === true;
+    // Kept once it parts from the person's own, and from then on.
+    const publicStreak =
+      storedPublic ||
+      shownStreak.store.streak !== anchor.streak ||
+      shownStreak.store.date !== anchor.lastActiveDate ||
+      shownStreak.store.longest !== nextLongest
+        ? shownStreak.store
+        : null;
     const next = {
       currentStreak,
       lastActiveDate,
@@ -1363,6 +1475,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       anchorDate: anchor.lastActiveDate,
       keptThrough: keptThroughToStore,
       longestStreak: nextLongest,
+      publicStreak,
+      publicThrough: shownStreak.through,
       showStreakOnProfile,
     };
     const signature = JSON.stringify(next);
@@ -1378,7 +1492,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
         (anchor.streak === storedAnchorStreak &&
           anchor.lastActiveDate === storedAnchorDate)) &&
       keptThroughToStore === (storedKeptThrough ?? null) &&
-      nextLongest === streakData.longestStreak
+      nextLongest === streakData.longestStreak &&
+      JSON.stringify(publicStreak) === JSON.stringify(storedPublic ?? null)
     ) {
       lastWrittenStreakRef.current = signature;
       return;
@@ -1399,23 +1514,23 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
           ? { anchorStreak: anchor.streak, anchorDate: anchor.lastActiveDate }
           : {}),
         ...(keptThroughToStore ? { keptThrough: keptThroughToStore } : {}),
+        ...(publicStreak ? { publicStreak } : {}),
       },
       { merge: true }
     );
     // Mirror onto the cross-user-readable public profile doc ONLY when the
     // user has opted in via Settings → Privacy → "Show streak on public
-    // profile" (Lock S5: default off).
+    // profile" (Lock S5: default off). The streak as if nobody had said they
+    // were ill or hurt (`computePublicStreak`), never the person's own.
     if (showStreakOnProfile) {
-      const publicThrough = keptThroughToStore ?? lastActiveDate;
       batch.set(
         publicProfileRef,
         {
           uid,
-          currentStreak,
-          longestStreak: nextLongest,
-          ...(typeof publicThrough === "string" &&
-          /^\d{4}-\d{2}-\d{2}$/.test(publicThrough)
-            ? { lastActiveDate: publicThrough }
+          currentStreak: shownStreak.current,
+          longestStreak: shownStreak.longest,
+          ...(shownStreak.through
+            ? { lastActiveDate: shownStreak.through }
             : {}),
         },
         { merge: true }
@@ -1453,6 +1568,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     currentStreak,
     anchorToStore,
     keptThrough,
+    shownStreak,
+    storedPublic,
     storedAnchor,
     storedCurrent,
     storedLastActive,

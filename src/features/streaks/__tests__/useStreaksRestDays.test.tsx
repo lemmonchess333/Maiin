@@ -138,6 +138,41 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     expect(readDoc("users/lifter/public/profile")).toBeUndefined();
   });
 
+  it("other people read the same streak, whether or not the person said they were ill or hurt", async () => {
+    const PUBLIC = "users/lifter/public/profile";
+    const readBy = async (kind: "ill" | "stopped" | null, profile: object) => {
+      cleanup();
+      resetFirestore();
+      h.profile = { ...profile, showStreakOnProfile: true };
+      h.workouts = workouts([4, 7, 11, 14]);
+      seedFirestore({
+        [STREAKS]: { badges: [] },
+        ...(kind && {
+          "users/lifter/programState/current": {
+            runDays: [],
+            runPlan: { pause: { kind, since: day(3), askedWeek: day(3) } },
+          },
+        }),
+      });
+      await settle();
+      await waitFor(() => expect(readDoc(PUBLIC)).toBeDefined());
+      return readDoc(PUBLIC);
+    };
+    const lifter = lifterOn(0, 4);
+    const runner = {
+      ...lifter,
+      weekSchedule: lifter.weekSchedule.map((d) => ({
+        ...d,
+        type: d.type === "lift" ? "run" : "rest",
+      })),
+    };
+    const said = await readBy(null, lifter);
+    // Lifts today and four days ago: kept through yesterday, not next week.
+    expect(said).toMatchObject({ lastActiveDate: day(1) });
+    expect(await readBy("ill", lifter)).toEqual(said);
+    expect(await readBy("stopped", runner)).toEqual(await readBy(null, runner));
+  });
+
   it("on a rest day, the day counts and nothing is asked of it", async () => {
     h.profile = lifterOn(1, 4);
     h.workouts = workouts([1, 4, 8, 11]);

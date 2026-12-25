@@ -135,7 +135,8 @@ export default function PrivacySection({
             </p>
             <p className="text-xs text-muted-foreground">
               Off by default. When on, people who view your profile can see your
-              active streak.
+              active streak. It doesn’t show that you’ve been ill or hurt, so it
+              can differ from the one you see.
             </p>
           </div>
           <Toggle
