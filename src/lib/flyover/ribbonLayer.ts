@@ -1,8 +1,8 @@
 /**
  * The run on the flyover's map, drawn by the graphics card from one upload:
- * the road ahead, the line behind the runner with its light, the ghost, and
- * the runner. A frame of the flight sets how far the runner has got and
- * nothing else.
+ * the road ahead, the line behind the runner with its light and its gold
+ * kilometre, the posts, the ghost, and the runner. A frame of the flight
+ * sets how far the runner has got and nothing else.
  *
  * It was a GeoJSON source given a new line every frame. Each went to a
  * worker and back, so the runner was drawn about two frames behind the
@@ -22,6 +22,8 @@ import { TERRAIN_DEM_SOURCE_ID } from "@/lib/basemap";
 import { logger } from "@/lib/logger";
 import { compileProgram, type GlProgram } from "./glProgram";
 import { rgb } from "./light";
+import type { FlightPost, Stretch } from "./moments";
+import { RibbonPosts, type PostView } from "./ribbonPosts";
 import {
   buildRibbonGeometry,
   onRibbonPlane,
@@ -38,6 +40,7 @@ import {
   LINE_VERTEX,
   MARK_FRAGMENT,
   MARK_VERTEX,
+  WARM_OVER_GOLD,
   WASH_FRAGMENT,
   WASH_VERTEX,
 } from "./ribbonShaders";
@@ -51,10 +54,12 @@ export interface RunRibbon {
 }
 
 export interface RibbonInk {
-  /** The line, the warm end behind the runner, and the runner: `#RRGGBB`. */
+  /** The line, the warm end behind the runner, the runner, and the fastest
+   *  kilometre: `#RRGGBB`. */
   trail: string;
   tail: string;
   runner: string;
+  best: string;
 }
 
 export interface RibbonOptions {
@@ -65,6 +70,12 @@ export interface RibbonOptions {
   cruiseMps: number;
   /** Reduce Motion: the end is shown as it rests, with nothing fading. */
   still?: boolean;
+  /** The fastest kilometre and the posts, where there are any. */
+  best?: Stretch | null;
+  posts?: readonly FlightPost[];
+  /** The part of the screen the words leave the posts, CSS pixels from its
+   *  top; all of it when it does not say. */
+  room?: () => PostView["room"] | null;
 }
 
 export const RIBBON_LAYER_ID = "flyover-run";
@@ -94,11 +105,19 @@ const HIDDEN_ALPHA = 0.72;
 /** The line's light: how many times its width, how strong, and how much of
  *  it is left behind a building. */
 const GLOW = { spread: 5, strength: 0.5, hidden: 0.6 };
+/** The line turns gold over this much road either side, metres. */
+const BEST_SOFT_M = 6;
+/** Somewhere no run goes: no part of it is the fastest. */
+const NOWHERE: Stretch = { fromM: -2e5, toM: -1e5 };
 
 /** Radii in CSS pixels. Landed, the disc is small enough not to cover the
  *  finish. */
 const RUNNER = { glow: 24, disc: 7, landedDisc: 5, ring: 3 };
 const GHOST = { disc: 6, ring: 2 };
+
+type Colour = [number, number, number];
+const mixed = (a: Colour, b: Colour, share: number) =>
+  a.map((c, i) => c + (b[i] - c) * share) as Colour;
 
 /** Everything the graphics card holds for us; gone with its context. */
 interface Held {
@@ -140,11 +159,16 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
   private readonly shape: RibbonGeometry;
   private readonly totalM: number;
   private readonly tailM: number;
-  private readonly color: [number, number, number];
-  private readonly warm: [number, number, number];
-  private readonly runner: [number, number, number];
+  private readonly color: Colour;
+  private readonly warm: Colour;
+  private readonly runner: Colour;
+  private readonly gold: Colour;
+  private readonly warmGold: Colour;
+  private readonly best: Stretch;
   private readonly casing: number;
   private readonly still: boolean;
+  private readonly posts: RibbonPosts;
+  private readonly room: RibbonOptions["room"];
 
   private map: MapLibreMap | null = null;
   private held: Held | null = null;
@@ -156,17 +180,33 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
   private readonly matrix = new Float32Array(16);
 
   constructor(points: readonly RibbonPoint[], options: RibbonOptions) {
+    const { ink, best, posts = [], still = false } = options;
     this.shape = buildRibbonGeometry(points);
     this.totalM = points[points.length - 1].distM;
+    // Gold to its very end where that is the run's own.
+    this.best = best
+      ? {
+          fromM: best.fromM > 0 ? best.fromM : NOWHERE.toM,
+          toM: best.toM < this.totalM ? best.toM : -NOWHERE.toM,
+        }
+      : NOWHERE;
     this.tailM = Math.min(
       TAIL_MAX_M,
       Math.max(TAIL_MIN_M, options.cruiseMps * TAIL_SEC)
     );
-    this.color = rgb(options.ink.trail);
-    this.warm = rgb(options.ink.tail);
-    this.runner = rgb(options.ink.runner);
+    this.color = rgb(ink.trail);
+    this.warm = rgb(ink.tail);
+    this.runner = rgb(ink.runner);
+    this.gold = rgb(ink.best);
+    this.warmGold = mixed(this.gold, this.warm, WARM_OVER_GOLD);
     this.casing = options.casing;
-    this.still = options.still ?? false;
+    this.still = still;
+    this.room = options.room;
+    this.posts = new RibbonPosts(
+      posts,
+      { edge: ink.runner, best: ink.best },
+      still
+    );
     this.ground = new Float32Array(this.shape.line.count);
     this.vertexHeights = new Float32Array(this.shape.pointOf.length);
   }
@@ -188,6 +228,7 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     this.laidAtZoom = null;
     try {
       this.held = this.upload(gl);
+      this.posts.upload(gl, map.getPixelRatio(), () => map.triggerRepaint());
     } catch (error) {
       logger.warn("[RunFlyover] ribbon not drawn", error);
       this.failed = true;
@@ -201,6 +242,7 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     map.off("terrain", this.onGround);
     map.off("sourcedata", this.onHeights);
     this.map = null;
+    this.posts.free(gl);
     const held = this.held;
     this.held = null;
     if (!held) return;
@@ -353,6 +395,18 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     this.drawAhead(gl, held, view);
     this.drawGlow(gl, held, view);
     this.drawRun(gl, held, view);
+    gl.bindVertexArray(held.none);
+    const fading = this.posts.draw(gl, {
+      matrix: this.matrix,
+      lift: view.hills ? LIFT_HILLS_M : LIFT_FLAT_M,
+      far: view.far,
+      focal: view.metrePx * view.far,
+      ratio: view.ratio,
+      headM: this.headM,
+      room: this.room?.() ?? { top: -Infinity, bottom: Infinity },
+      standing: (distM) => this.standing(distM),
+    });
+    if (fading) map.triggerRepaint();
     // The runner and the ghost are never hidden: they are what the eye is
     // following, and a tower between them and the camera is only a moment.
     gl.disable(gl.DEPTH_TEST);
@@ -410,7 +464,24 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
       gl.drawingBufferHeight
     );
     gl.uniform1f(at("u_lift"), hills ? LIFT_HILLS_M : LIFT_FLAT_M);
+    gl.uniform1f(at("u_head"), this.headM);
     return at;
+  }
+
+  /** The run's own colours, as each shader along it takes them. */
+  private useInk(
+    gl: WebGL2RenderingContext,
+    at: GlProgram["at"],
+    { landing }: Look,
+    softM: number
+  ) {
+    gl.uniform1f(at("u_tail"), this.tailM);
+    gl.uniform1f(at("u_heat"), 1 - landing);
+    gl.uniform3fv(at("u_color"), this.color);
+    gl.uniform3fv(at("u_warm"), this.warm);
+    gl.uniform3fv(at("u_gold"), this.gold);
+    gl.uniform2f(at("u_best"), this.best.fromM, this.best.toM);
+    gl.uniform1f(at("u_soft"), softM);
   }
 
   /** What the line and its light both take: how wide, and how far along. */
@@ -427,7 +498,6 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     gl.uniform1f(at("u_widthM"), widthM);
     gl.uniform1f(at("u_minPx"), minPx * look.ratio);
     gl.uniform1f(at("u_maxPx"), maxPx * look.ratio);
-    gl.uniform1f(at("u_head"), this.headM);
     return at;
   }
 
@@ -476,7 +546,25 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     gl.disable(gl.STENCIL_TEST);
   }
 
+  /** The line's light: all of it, and then the gold kilometre's, in its own
+   *  colour. Each gives way to the other over as much road as the light is
+   *  wide, so where they meet it is no brighter. */
   private drawGlow(gl: WebGL2RenderingContext, held: Held, look: Look) {
+    const { widthM, minPx } = LINE;
+    const softM =
+      (GLOW.spread / 2) * Math.max(widthM, (minPx * look.ratio) / look.metrePx);
+    this.drawLight(gl, held, look, softM, false);
+    if (this.headM > this.best.fromM - softM && this.best !== NOWHERE)
+      this.drawLight(gl, held, look, softM, true);
+  }
+
+  private drawLight(
+    gl: WebGL2RenderingContext,
+    held: Held,
+    look: Look,
+    softM: number,
+    best: boolean
+  ) {
     // The picture is opaque, so its alpha is free to work in: emptied,
     // filled with how near the line is, and made whole by the wash.
     gl.colorMask(false, false, false, true);
@@ -484,7 +572,9 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.blendEquation(gl.MAX);
     let at = this.useAlong(gl, held.glow, look, LINE);
+    this.useInk(gl, at, look, softM);
     gl.uniform1f(at("u_spread"), GLOW.spread);
+    gl.uniform1i(at("u_part"), best ? 1 : 0);
     gl.bindVertexArray(held.stretches);
     this.hiddenThenSeen(
       gl,
@@ -508,8 +598,8 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     gl.uniform1f(at("u_reach"), this.tailM * look.metrePx);
     gl.uniform1f(at("u_heat"), 1 - look.landing);
     gl.uniform1f(at("u_strength"), GLOW.strength / this.casing);
-    gl.uniform3fv(at("u_color"), this.color);
-    gl.uniform3fv(at("u_warm"), this.warm);
+    gl.uniform3fv(at("u_color"), best ? this.gold : this.color);
+    gl.uniform3fv(at("u_warm"), best ? this.warmGold : this.warm);
     gl.bindVertexArray(held.none);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.DEPTH_TEST);
@@ -519,10 +609,7 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
   private drawRun(gl: WebGL2RenderingContext, held: Held, look: Look) {
     const at = this.useAlong(gl, held.line, look, LINE);
     gl.uniform1i(at("u_ahead"), 0);
-    gl.uniform1f(at("u_tail"), this.tailM);
-    gl.uniform1f(at("u_heat"), 1 - look.landing);
-    gl.uniform3fv(at("u_color"), this.color);
-    gl.uniform3fv(at("u_warm"), this.warm);
+    this.useInk(gl, at, look, BEST_SOFT_M);
     gl.bindVertexArray(held.strip);
     this.hiddenThenSeen(gl, at, { hidden: HIDDEN_ALPHA, seen: 1 }, () =>
       this.drawPieces(gl, ({ fromM }) => fromM <= this.headM)

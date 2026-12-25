@@ -15,6 +15,7 @@ import type { PlannedFlight } from "@/lib/flyover/flight";
 import {
   cameraPx,
   frameFor,
+  UNDER_TITLE_PX,
   type FlightFrame,
   type Pose,
 } from "@/lib/flyover/framing";
@@ -150,10 +151,16 @@ export function useFlightPlayer({
   const layOut = useCallback(
     (atSpeed: number) => {
       plannedSpeed.current = atSpeed;
-      flight.layOut(measure(stageRef.current), atSpeed);
+      const frame = measure(stageRef.current);
+      flight.layOut(frame, atSpeed);
+      // The map's credit goes under the buttons, in line with them, and not
+      // half behind one (`basemapCredit.css`).
+      const { style } = containerRef.current!;
+      style.setProperty("--map-overlay-top", `${frame.top - UNDER_TITLE_PX}px`);
+      style.setProperty("--map-overlay-right", "4px");
       if (still) restStill(camera, flight);
     },
-    [flight, camera, still, stageRef]
+    [flight, camera, still, stageRef, containerRef]
   );
   // Declared before the map's own effect, which opens it on the first shot.
   useEffect(() => {

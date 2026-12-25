@@ -5,29 +5,34 @@
 import type { GPSPoint } from "@/lib/gps";
 import {
   buildFlyoverTrack,
-  completedLapsAt,
   sampleFlyover,
   type FlyoverSample,
 } from "@/lib/runFlyover";
-import { lapMetresFor, type DistanceUnit } from "@/lib/distanceUnits";
+import { lapMetresFor } from "@/lib/distanceUnits";
 import { createFlightClock, momentOf } from "./clock";
+import type { RunTotals } from "./figures";
 import { paddingFor, type FlightFrame, type Pose } from "./framing";
 import { lightFor } from "./light";
-import { momentsOf, type FlightSplit } from "./moments";
+import {
+  captionsFor,
+  fastestLap,
+  lapStretch,
+  momentsOf,
+  postsFor,
+  type FlightCaption,
+  type FlightSplit,
+} from "./moments";
+import { shapeOf } from "./shape";
 import { planShots, type FlightShots } from "./shots";
 
-/** The run as it is flown. */
-export interface FlownRun {
+/** The run as it is flown. Its totals are its page's: the route is flown
+ *  without its private ends, so its own length and climb are less. */
+export interface FlownRun extends RunTotals {
   /** The route with its private parts cut out. */
   points: GPSPoint[];
-  /** The run's distance, metres: what the count lands on. The route is
-   *  flown without its private ends, so its own length is less. */
-  distanceM: number;
   durationSec: number;
-  avgPaceSecPerKm: number;
-  /** The reader's own unit, and the run's whole laps of it as its page
-   *  lists them. Without them no kilometre is the fastest. */
-  unit: DistanceUnit;
+  /** The run's whole laps of `unit`, as its page lists them. Without them
+   *  no kilometre is the fastest, and no lap has a time. */
   splits?: readonly FlightSplit[];
 }
 
@@ -40,8 +45,10 @@ export interface FlightView {
   padding: { top: number; bottom: number; left: number; right: number };
 }
 
-/** A lap is named for this long after it is passed. */
+/** A lap's time stands for this long after it is passed, and only in a film
+ *  slow enough for each to be read before the next. */
 const LAP_SHOWN_MS = 1_400;
+const LAPS_APART_MS = 1_100;
 
 /** What the flight is before the screen has been measured for it: over the
  *  route's first point. Nothing is drawn from it. */
@@ -52,6 +59,7 @@ function unplanned(lon: number, lat: number, totalDistM: number): FlightShots {
     landedMs: 0,
     rest,
     cruiseMps: 0,
+    moments: [],
     whole: () => rest,
     at: (ms) => ({ ...rest, distM: ms > 0 ? totalDistM : 0 }),
     msAtDistance: (distM) => (distM > 0 ? 1 : 0),
@@ -74,6 +82,9 @@ export function planFlight(
   const { totalDistM } = track;
   const lapM = lapMetresFor(run.unit);
   const moments = momentsOf(track, run.splits, run.unit);
+  const laps = captionsFor(run.splits, run.unit);
+  const fastest = fastestLap(run.splits);
+  const best = fastest && lapStretch(fastest, run.unit);
   const clock = createFlightClock(still ? 1 : 0);
   let shots = unplanned(track.points[0].lon, track.points[0].lat, totalDistM);
   let frame: FlightFrame | null = null;
@@ -96,6 +107,11 @@ export function planFlight(
     clock,
     /** The light the run had, which the whole map is drawn in. */
     light: lightFor(run.points),
+    /** The fastest kilometre, the posts and the timeline's shape: what is
+     *  drawn of the run beside its line. */
+    best,
+    posts: postsFor(totalDistM, run.unit, best),
+    shape: shapeOf(track),
     /** The film as it stands. */
     get shots() {
       return shots;
@@ -129,12 +145,27 @@ export function planFlight(
         ? paddingFor(frame)
         : { top: 0, bottom: 0, left: 0, right: 0 },
     }),
-    /** The whole lap just run, for as long as it is worth saying. */
-    lapPassed(): number | null {
+    /** What is worth saying at this moment, in one line. `held` is a flight
+     *  that is not flying: it says which lap the runner stands in. The same
+     *  object for as long as it says the same. */
+    caption(held: boolean): FlightCaption | null {
       const { ms } = clock;
-      const lap = completedLapsAt(now().distM, run.unit);
-      if (lap === 0 || ms >= shots.landedMs) return null;
-      return ms - shots.msAtDistance(lap * lapM) < LAP_SHOWN_MS ? lap : null;
+      // Over the whole route, the best of it.
+      if (ms >= shots.landedMs && ms > 0) return moments[0]?.caption ?? null;
+      const slowed = shots.moments.find(
+        ({ fromMs, toMs }) => ms >= fromMs && ms <= toMs
+      );
+      if (slowed)
+        return moments.find(({ kind }) => kind === slowed.kind)!.caption;
+      const { distM } = now();
+      const lap = Math.floor(distM / lapM);
+      // Gold in the words for as long as it is gold on the road.
+      if (held || lap + 1 === fastest?.km) return laps[lap] ?? null;
+      if (lap === 0 || (lapM / shots.cruiseMps) * 1000 < LAPS_APART_MS)
+        return null;
+      return ms - shots.msAtDistance(lap * lapM) < LAP_SHOWN_MS
+        ? (laps[lap - 1] ?? null)
+        : null;
     },
   };
 }

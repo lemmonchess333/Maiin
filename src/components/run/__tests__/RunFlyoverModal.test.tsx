@@ -217,6 +217,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={onClose}
       />
@@ -225,9 +226,10 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     expect(
       screen.getByRole("dialog", { name: "Morning 10K 3D flyover" })
     ).toBeInTheDocument();
-    expect(screen.getByTestId("flyover-hud")).toBeInTheDocument();
-    // Export button stays hidden when MediaRecorder/captureStream is unavailable
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Morning 10K" })).toBeVisible();
+    expect(screen.getByTestId("flight-distance")).toHaveTextContent("0.00");
+    // No video is offered when MediaRecorder/captureStream is unavailable
+    expect(screen.queryByRole("button", { name: "Share video" })).toBeNull();
 
     // Pause / Play toggle
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
@@ -273,6 +275,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
       />
@@ -298,6 +301,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
       />
@@ -329,6 +333,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
       />
@@ -385,6 +390,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
       />
@@ -392,9 +398,13 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
 
     // Start export, then cancel cleanly
     rafQueue.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     expect(screen.getByTestId("flyover-export-progress")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
+    // The flight is the video's until it is made: nothing to play it with.
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    expect(
+      screen.getByRole("slider", { name: "Flyover timeline" })
+    ).toHaveAttribute("aria-disabled", "true");
     await waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(recorderMocks.cancel).toHaveBeenCalledTimes(1);
@@ -402,7 +412,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
 
     // Start export again and drive timestamps through completion
     rafQueue.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     await waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
     act(() => {
       const firstFrame = rafQueue.pop();
@@ -455,6 +465,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={onClose}
       />
@@ -462,7 +473,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
 
     // Start export and drive to stop() without resolving stop() yet.
     rafQueue.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     await waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
     act(() => {
       rafQueue.pop()?.(1000);
@@ -509,6 +520,7 @@ describe("RunFlyoverModal — the ghost", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
         ghost={ghost}
@@ -551,6 +563,7 @@ describe("RunFlyoverModal — the ghost", () => {
         distanceM={1220}
         durationSec={330}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
         ghost={{ race: race(5), choice: "last", onSwitch }}
@@ -591,7 +604,7 @@ describe("RunFlyoverModal — the ghost", () => {
     expect(ribbon().ghost).not.toBeNull();
 
     rafQueue.length = 0;
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     expect(screen.queryByTestId("flyover-ghost")).toBeNull();
     // Gone at once, before the first frame is drawn.
     expect(ribbon().ghost).toBeNull();
@@ -645,6 +658,7 @@ describe("RunFlyoverModal: the camera", () => {
         distanceM={5000}
         durationSec={1500}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={vi.fn()}
       />
@@ -748,6 +762,55 @@ describe("RunFlyoverModal: the camera", () => {
     expect(covered() - fast).toBeGreaterThan(slow);
   });
 
+  it("says how each kilometre went, and where it stands when held", () => {
+    render(
+      <RunFlyoverModal
+        points={sampleRoute(0.004)}
+        title="Morning 10K"
+        distanceM={5000}
+        durationSec={1500}
+        avgPaceSecPerKm={300}
+        climbM={22}
+        unit="km"
+        splits={[300, 302, 299, 301, 298].map((paceSeconds, i) => ({
+          km: i + 1,
+          paceSeconds,
+        }))}
+        onClose={vi.fn()}
+      />
+    );
+    const caption = screen.getByTestId("flight-caption");
+    while (covered() < 1_010) fly(50);
+    expect(caption).toHaveTextContent("Km 1 5:00");
+    expect(caption).toHaveAttribute("aria-hidden", "false");
+    // Put on another by hand, it is that one's time.
+    const slider = screen.getByRole("slider", { name: "Flyover timeline" });
+    fireEvent.keyDown(slider, { key: "End" });
+    // An even run has no fastest kilometre to end on.
+    expect(caption).toHaveAttribute("aria-hidden", "true");
+    for (let i = 0; i < 5; i++) fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    expect(caption).toHaveTextContent("Km 4 5:01");
+    expect(slider).toHaveAttribute("aria-valuenow", "75");
+    expect(slider.getAttribute("aria-valuetext")).toMatch(
+      /^3\.8 km of 5\.0 km, 18:4\d, \d+ m up$/
+    );
+  });
+
+  it("ends on the run's own figures, after the pace of each place", () => {
+    renderPlayer();
+    expect(screen.getAllByRole("listitem")[1].textContent).toMatch(
+      /^\d:\d\d \/km now$/
+    );
+    fireEvent.keyDown(
+      screen.getByRole("slider", { name: "Flyover timeline" }),
+      { key: "End" }
+    );
+    expect(screen.getByTestId("flight-distance")).toHaveTextContent("5.00");
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent)
+    ).toEqual(["25:00 time", "5:00 /km", "22 m up"]);
+  });
+
   it("goes where the timeline is put, and lands at its end", () => {
     renderPlayer();
     fly(3_000);
@@ -773,7 +836,7 @@ describe("RunFlyoverModal: the finish's flight", () => {
   function renderFinish(
     over: Partial<Parameters<typeof RunFlyoverModal>[0]> = {}
   ) {
-    const finish = { climbM: 22, onReady: vi.fn(), onSave: vi.fn() };
+    const finish = { onReady: vi.fn(), onSave: vi.fn() };
     const onClose = vi.fn();
     const element = (points: GPSPoint[]) => (
       <RunFlyoverModal
@@ -782,6 +845,7 @@ describe("RunFlyoverModal: the finish's flight", () => {
         distanceM={5000}
         durationSec={1500}
         avgPaceSecPerKm={300}
+        climbM={22}
         unit="km"
         onClose={onClose}
         finish={finish}
@@ -819,6 +883,27 @@ describe("RunFlyoverModal: the finish's flight", () => {
     expect(lastView().center[1]).toBeCloseTo(51.5055, 2);
     fireEvent.click(screen.getByRole("button", { name: "Save run" }));
     expect(finish.onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the fastest kilometre as it slows for it, and at the end", () => {
+    renderFinish({
+      splits: [310, 305, 280, 300, 305].map((paceSeconds, i) => ({
+        km: i + 1,
+        paceSeconds,
+      })),
+    });
+    const caption = screen.getByTestId("flight-caption");
+    expect(caption).toHaveAttribute("aria-hidden", "true");
+    let said = "";
+    for (let i = 0; i < 200 && Number(distance()) < 2.6; i++) {
+      fly(50);
+      if (caption.getAttribute("aria-hidden") === "false")
+        said = caption.textContent!;
+    }
+    expect(said).toBe("Fastest km 4:40");
+    fly(24_000);
+    expect(caption).toHaveAttribute("aria-hidden", "false");
+    expect(caption).toHaveTextContent("Fastest km 4:40");
   });
 
   it("can be skipped from its first frame", () => {
@@ -865,9 +950,11 @@ describe("RunFlyoverModal: the finish's flight", () => {
       expect.anything(),
       expect.objectContaining({
         distanceValue: "5.00",
-        elapsedClock: "25:00",
-        paceText: "5:00 /km",
-        elevationText: "22 m up",
+        figures: [
+          { figure: "25:00", label: "time" },
+          { figure: "5:00", label: "/km" },
+          { figure: "22 m", label: "up" },
+        ],
       })
     );
     expect(toastMock.success).not.toHaveBeenCalled();

@@ -57,6 +57,8 @@ export const LINE = {
   /** The warm end just behind the runner. It was amber until gold came to
    *  mean the fastest kilometre. */
   tail: "#FFF1DE",
+  /** The fastest kilometre, and nothing else. */
+  best: "#FFC44D",
   runner: "#FFFFFF",
 } as const;
 
@@ -210,6 +212,14 @@ const NO_TIME: Sun = { azimuth: 262, altitude: -1 };
 /** Before this a time is a counter from zero, not a date. */
 const YEAR_2000_MS = 946_684_800_000;
 
+/** When the run set off, or null for one that does not say. */
+export function setOffAt(
+  points: readonly { timestamp: number }[]
+): Date | null {
+  const from = points[0]?.timestamp;
+  return from > YEAR_2000_MS ? new Date(from) : null;
+}
+
 /** The light half way through the run: the one most of it had, where the
  *  start's would call a run into the dark a sunset. */
 export function lightFor(
@@ -219,7 +229,7 @@ export function lightFor(
   const to = points[points.length - 1]?.timestamp;
   const half = (from + to) / 2;
   const there =
-    from > YEAR_2000_MS && Number.isFinite(to)
+    setOffAt(points) && Number.isFinite(to)
       ? (points.find(({ timestamp }) => timestamp >= half) ?? points[0])
       : null;
   const sun = there ? sunAt(half, there.lat, there.lon) : NO_TIME;

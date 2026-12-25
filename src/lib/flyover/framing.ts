@@ -33,9 +33,10 @@ export interface FlightFrame {
 /** The look point is two thirds of the way down what is free: two thirds
  *  of the road is ahead. */
 const LOOK_ROOM = 0.667;
-const UNDER_TITLE_PX = 12;
-/** At rest the route keeps clear of the title by this much more. */
-const REST_CLEAR_PX = 28;
+export const UNDER_TITLE_PX = 12;
+/** At rest the route keeps clear of the title by this much more, which is a
+ *  post standing on its furthest point. */
+const REST_CLEAR_PX = 40;
 const SIDE_PX = 36;
 /** The most of the screen each may take from the picture: with the largest
  *  text on the smallest phone the words would leave none. */

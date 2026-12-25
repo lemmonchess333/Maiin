@@ -21,7 +21,7 @@ const point = (part: string, lon: number, lat: number) => ({
 export function addPlainRibbon(
   map: MapLibreMap,
   track: FlyoverTrack,
-  ink: RibbonInk
+  ink: Omit<RibbonInk, "best">
 ): RunRibbon {
   let headM = 0;
   let ghost: { lat: number; lon: number } | null = null;

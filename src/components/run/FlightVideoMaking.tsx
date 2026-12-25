@@ -1,0 +1,30 @@
+import { Button } from "@/components/ui/Button";
+
+/** A video of the flight on its way, and the way to stop it. */
+export default function FlightVideoMaking({
+  percent,
+  onCancel,
+}: {
+  percent: number;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <p
+        role="status"
+        data-testid="flyover-export-progress"
+        className="min-w-0 flex-1 text-base text-stage-foreground"
+      >
+        Making your video{" "}
+        <span className="font-semibold tabular-nums">{percent}%</span>
+      </p>
+      <Button
+        variant="ghost"
+        onClick={onCancel}
+        className="pointer-events-auto bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
+      >
+        Cancel
+      </Button>
+    </>
+  );
+}

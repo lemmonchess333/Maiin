@@ -31,7 +31,7 @@ import {
 import { RibbonLayer, type RunRibbon } from "@/lib/flyover/ribbonLayer";
 import { SkyLayer } from "@/lib/flyover/skyLayer";
 import type { FlightView, PlannedFlight } from "@/lib/flyover/flight";
-import { LENS_DEG } from "@/lib/flyover/framing";
+import { LENS_DEG, UNDER_TITLE_PX } from "@/lib/flyover/framing";
 import { HILLS_FROM_M } from "@/lib/flyover/moments";
 import { LINE, type FlightLight } from "@/lib/flyover/light";
 import { logger } from "@/lib/logger";
@@ -168,6 +168,13 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       casing: light.casing,
       cruiseMps: flight.shots.cruiseMps,
       still,
+      best: flight.best,
+      posts: flight.posts,
+      room: () =>
+        flight.frame && {
+          top: flight.frame.top - UNDER_TITLE_PX,
+          bottom: flight.frame.height - flight.frame.bottom,
+        },
     });
     applyQuality.current = () => {
       const effects = EFFECTS[watch.quality];

@@ -13,10 +13,38 @@ uniform vec2 u_viewport;
 uniform float u_lift;
 `;
 
-/** How wide the line is where it is, and how much of it is left to see. */
-const LINE_SIZE = `
-uniform float u_focal;    // px a metre covers, times the distance it is at
+/** Into the distance with the city it runs through. */
+const FADING = `
 uniform float u_far;      // the distance the camera looks from, as w
+float clearAt(float w) {
+  return 1.0 - 0.88 * smoothstep(1.5, 4.0, w / u_far);
+}
+`;
+
+/** How much of the pale end behind the runner is laid over gold. In full the
+ *  fastest kilometre would be gold only once it was left behind, and it is
+ *  while they run it that the flight names it. */
+export const WARM_OVER_GOLD = 0.25;
+
+/** The line's own colour along the run: gold over the fastest kilometre. */
+const INK = `
+uniform vec3 u_color, u_warm, u_gold;
+uniform vec2 u_best;      // where the fastest kilometre starts and ends
+uniform float u_soft;     // metres either side in which it turns to it
+float bestAt(float dist) {
+  return smoothstep(u_best.x - u_soft, u_best.x + u_soft, dist)
+    * (1.0 - smoothstep(u_best.y - u_soft, u_best.y + u_soft, dist));
+}
+vec3 inkAt(float dist, float heat) {
+  float best = bestAt(dist);
+  return mix(mix(u_color, u_gold, best), u_warm,
+    heat * mix(1.0, ${WARM_OVER_GOLD}, best));
+}
+`;
+
+/** How wide the line is where it is, and how much of it is left to see. */
+const LINE_SIZE = `${FADING}
+uniform float u_focal;    // px a metre covers, times the distance it is at
 uniform float u_widthM, u_minPx, u_maxPx, u_bias;
 uniform float u_slope;    // 1 on hills, 0 where the ground is flat
 // Times the distance: the part from metres is then one number at any depth.
@@ -29,10 +57,6 @@ float widthAt(float w) {
 float depthAt(vec4 p, float reach) {
   vec4 up = u_matrix[2] * u_slope * reach / u_focal;
   return (p.z + up.z) / (p.w + up.w) - u_bias;
-}
-// Into the distance with the city it runs through.
-float clearAt(float w) {
-  return 1.0 - 0.88 * smoothstep(1.5, 4.0, w / u_far);
 }
 `;
 
@@ -83,12 +107,12 @@ void main() {
 /** The run so far, or the road still to come. */
 export const LINE_FRAGMENT = `#version 300 es
 precision highp float;
+${INK}
 uniform bool u_ahead;
 uniform float u_head;     // how far the runner has got, metres
 uniform float u_tail;     // how long the warm end behind them is, metres
 uniform float u_heat;     // how warm it is, 0 once the flight has landed
 uniform float u_alpha;
-uniform vec3 u_color, u_warm;
 in float v_dist, v_side, v_end, v_half, v_clear;
 out vec4 o;
 void main() {
@@ -102,7 +126,7 @@ void main() {
   if (!u_ahead) {
     float heat = u_heat * exp(-behind / u_tail);
     float ridge = 0.34 * (1.0 - smoothstep(0.1, 0.85, r));
-    c = mix(mix(u_color, u_warm, heat * 0.95), c, ridge);
+    c = mix(inkAt(v_dist, heat * 0.95), c, ridge);
   }
   o = vec4(c, 1.0) * inside * u_alpha * v_clear;
 }`;
@@ -117,8 +141,13 @@ void main() {
  * itself at every corner, and light laid on light shows. A run of laps
  * turned it white. The nearest stretch winning has no corners and no laps.
  */
-export const GLOW_VERTEX = `${COMMON}${LINE_SIZE}
+export const GLOW_VERTEX = `${COMMON}${LINE_SIZE}${INK}
+// A hillside under the lower half of the light is nearer the camera than the
+// line is, and further along a slope this shallow than it looks. Raised by
+// as little as the line, the light had teeth along that side.
+const float RAISED = 8.0;
 uniform float u_head, u_spread;
+uniform bool u_part;     // the fastest kilometre's light, or all the rest
 layout(location=0) in vec4 a_from;  // one stretch between two points
 layout(location=1) in vec4 a_to;
 layout(location=2) in float z_from;
@@ -126,13 +155,18 @@ layout(location=3) in float z_to;
 flat out vec4 v_ends;    // px
 flat out vec2 v_reach;   // px, at each end
 flat out vec2 v_clear;
+flat out vec2 v_along;   // metres along the run, at each end
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // off the picture
   v_ends = vec4(0.0);
-  v_reach = v_clear = vec2(1.0);
+  v_reach = v_clear = v_along = vec2(1.0);
   // The strip's round ends and neighbours, and the break between two
   // pieces, are not stretches; nor is what has not been run.
   if (abs(a_from.w) > 1.5 || abs(a_to.w) > 1.5 || a_from.z >= u_head) return;
+  // Nor is a stretch that is all the other part's.
+  bool apart = a_to.z < u_best.x - u_soft || a_from.z > u_best.y + u_soft;
+  bool within = a_from.z > u_best.x + u_soft && a_to.z < u_best.y - u_soft;
+  if (u_part ? apart : within) return;
   float run = min(1.0, (u_head - a_from.z) / max(a_to.z - a_from.z, 1e-3));
   vec4 a = u_matrix * vec4(a_from.xy, z_from + u_lift, 1.0);
   vec4 b = u_matrix * vec4(
@@ -148,6 +182,7 @@ void main() {
   v_ends = vec4(pa, pb);
   v_reach = 0.5 * u_spread * vec2(widthAt(a.w) / a.w, widthAt(b.w) / b.w);
   v_clear = vec2(clearAt(a.w), clearAt(b.w));
+  v_along = vec2(a_from.z, mix(a_from.z, a_to.z, run));
 
   vec2 along = pb - pa;
   along = dot(along, along) > 1e-6 ? normalize(along) : vec2(1.0, 0.0);
@@ -157,15 +192,18 @@ void main() {
     + vec2(-along.y, along.x) * side * max(v_reach.x, v_reach.y);
   gl_Position = vec4(
     corner / u_viewport * 2.0 - 1.0,
-    last ? depthAt(b, v_reach.y * b.w) : depthAt(a, v_reach.x * a.w),
+    last ? depthAt(b, RAISED * v_reach.y * b.w)
+      : depthAt(a, RAISED * v_reach.x * a.w),
     1.0);
 }`;
 
 export const GLOW_FRAGMENT = `#version 300 es
 precision highp float;
+${INK}
 uniform float u_alpha;
+uniform bool u_part;
 flat in vec4 v_ends;
-flat in vec2 v_reach, v_clear;
+flat in vec2 v_reach, v_clear, v_along;
 out vec4 o;
 void main() {
   vec2 along = v_ends.zw - v_ends.xy;
@@ -176,7 +214,9 @@ void main() {
   if (r >= 1.0) discard;
   float g = 1.0 - r;
   g = g * g * (3.0 - 2.0 * g);
-  o = vec4(0.0, 0.0, 0.0, g * g * u_alpha * mix(v_clear.x, v_clear.y, t));
+  float best = bestAt(mix(v_along.x, v_along.y, t));
+  g *= g * (u_part ? best : 1.0 - best);
+  o = vec4(0.0, 0.0, 0.0, g * u_alpha * mix(v_clear.x, v_clear.y, t));
 }`;
 
 /**
@@ -239,4 +279,37 @@ void main() {
   o = vec4(u_glow.rgb, 0.5) * glow
     + vec4(u_edge.rgb, 1.0) * ring * u_edge.a
     + vec4(u_fill.rgb, 1.0) * disc * u_fill.a;
+}`;
+
+/** A post: a picture standing on its foot, one size however far it is. It is
+ *  as far away as the middle of it would be, up in the air: at its foot, half
+ *  the hills it stands on would be in front of it. */
+export const POST_VERTEX = `${COMMON}${FADING}
+uniform float u_focal;    // px a metre covers, times the distance it is at
+uniform vec3 u_at;
+uniform vec2 u_size;      // px
+uniform vec2 u_cell;      // where in the sheet it is, across: from and to
+uniform float u_bias;
+out vec2 v_uv;
+out float v_clear;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  v_uv = vec2(mix(u_cell.x, u_cell.y, corner.x), 1.0 - corner.y);
+  gl_Position = u_matrix * vec4(u_at.xy, u_at.z + u_lift, 1.0);
+  float w = gl_Position.w;
+  v_clear = clearAt(w);
+  gl_Position.xy += (corner - vec2(0.5, 0.0)) * u_size / u_viewport * 2.0 * w;
+  vec4 up = u_matrix[2] * 0.5 * u_size.y * max(w, 0.0) / u_focal;
+  gl_Position.z = ((gl_Position.z + up.z) / (w + up.w) - u_bias) * w;
+}`;
+
+export const POST_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D u_sheet;
+uniform float u_alpha;
+in vec2 v_uv;
+in float v_clear;
+out vec4 o;
+void main() {
+  o = texture(u_sheet, v_uv) * u_alpha * v_clear;
 }`;

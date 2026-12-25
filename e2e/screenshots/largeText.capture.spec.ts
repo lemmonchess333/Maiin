@@ -14,8 +14,8 @@
  * on Following and on Explore, a Space, a profile and its followers and
  * following, Settings and every section of it, Train's exercise menu, a
  * workout, a run before, during and after, the exercise, run and workout
- * detail pages, the Weekly review, sign-up, setup (with the health-details
- * agreement, and its Not now) and the Pro page, and the same agreement as
+ * detail pages, a run's 3D flyover, the Weekly review, sign-up, setup
+ * (with the health-details agreement, and its Not now) and the Pro page, and the same agreement as
  * an account set up before it meets it, before the app. The
  * sheets: the weight log,
  * the streak's days, Social's notifications and a run's share and
@@ -248,6 +248,25 @@ test.describe("large text", () => {
             ? [
                 `cuts "${radio.textContent?.trim()}" by ${Math.round(over)}px in the feed's source switch`,
               ]
+            : [];
+        })
+      );
+  }
+
+  /* A flight does not scroll, so a control its words push down is off the
+     screen for good, which the checks above, all of width, cannot see. */
+  async function offTheFoot(page: Page): Promise<string[]> {
+    return page
+      .getByRole("dialog")
+      .locator("button, [role=slider]")
+      .evaluateAll((controls) =>
+        controls.flatMap((control) => {
+          const { top, bottom } = control.getBoundingClientRect();
+          const past = Math.max(-top, bottom - window.innerHeight);
+          const name =
+            control.getAttribute("aria-label") ?? control.textContent?.trim();
+          return past > 1
+            ? [`"${name}" is ${Math.round(past)}px off the screen`]
             : [];
         })
       );
@@ -810,6 +829,11 @@ test.describe("large text", () => {
         await ready(page, page.getByRole("heading").first());
         await page.waitForTimeout(1000);
         await measure(page, screen, width, found);
+        if (screen !== "run-detail") continue;
+        await page.getByRole("button", { name: "3D Flyover" }).click();
+        await page.getByRole("slider", { name: "Flyover timeline" }).waitFor();
+        await measure(page, "flyover", width, found, offTheFoot);
+        await page.keyboard.press("Escape");
       }
 
       // The recap's first card, not the spinner in front of it: the page's

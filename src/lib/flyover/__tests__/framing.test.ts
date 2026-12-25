@@ -46,7 +46,7 @@ function taken(
 /** The free part of the screen, in the same terms. */
 const free = (frame: FlightFrame) => ({
   side: frame.width / 2 - 36,
-  up: frame.anchor - frame.top - 28,
+  up: frame.anchor - frame.top - 40,
   down: frame.height - frame.bottom - frame.anchor,
 });
 

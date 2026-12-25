@@ -1,6 +1,7 @@
 import { burnBasemapCredit } from "@/lib/basemap";
 import { frameFor, type FlightFrame } from "@/lib/flyover/framing";
 import { LINE } from "@/lib/flyover/light";
+import type { FlightCaption } from "@/lib/flyover/moments";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";
 import { pickFlyoverVideoMimeType } from "@/lib/flyoverVideoSupport";
@@ -54,7 +55,7 @@ export function computeCoverRect(
 /** Where the video's own words are, in its pixels: under its title, and up
  *  from its foot to the top of its figure. */
 const WORDS_HEAD = 100;
-const WORDS_FOOT = 300;
+const WORDS_FOOT = 350;
 
 /** The screen as the camera has to frame it for a video: the 9:16 of it the
  *  video keeps, less what the video's own words stand on. */
@@ -78,10 +79,10 @@ export interface FlyoverHudFrame {
   distanceUnit: string;
   /** `flightFigureScale` of the run's whole distance. */
   figureScale: number;
-  elapsedClock: string;
-  paceText: string;
-  elevationText?: string;
-  splitLabel?: string | null;
+  /** What is worth saying at this moment (`flight.caption`). */
+  caption: FlightCaption | null;
+  /** The time, pace and climb, each with what it is. */
+  figures: { figure: string; label: string }[];
   progress: number;
   creditText?: string;
 }
@@ -188,29 +189,6 @@ export function drawFlyoverExportFrame(
 
   drawBrandWatermark(ctx, width - padX, 56);
 
-  // Transient split milestone callout pill
-  if (hud.splitLabel) {
-    ctx.save();
-    ctx.font = `700 20px ${TEXT_FACE}`;
-    const labelW = ctx.measureText(hud.splitLabel).width;
-    const pillW = labelW + 32;
-    const pillH = 38;
-    const pillY = 108;
-
-    drawRoundedRect(ctx, padX, pillY, pillW, pillH, pillH / 2);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
-    ctx.fill();
-    ctx.strokeStyle = THEME.running;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = THEME.neutral[50];
-    ctx.fillText(hud.splitLabel, padX + 16, pillY + pillH / 2 + 1);
-    ctx.restore();
-  }
-
   // Bottom HUD: hero distance figure + secondary metrics + progress rail
   const barY = height - 86;
   const barW = width - padX * 2;
@@ -227,12 +205,26 @@ export function drawFlyoverExportFrame(
   ctx.font = `700 36px ${TEXT_FACE}`;
   ctx.fillText(` ${hud.distanceUnit}`, padX + figW + 8, barY - 92);
 
-  const metaParts = [hud.elapsedClock, hud.paceText, hud.elevationText].filter(
-    Boolean
-  );
-  ctx.font = `600 28px ${TEXT_FACE}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
-  ctx.fillText(metaParts.join("  ·  "), padX, barY - 32);
+  if (hud.caption) {
+    const { kind, label, figure } = hud.caption;
+    ctx.font = `700 40px ${TEXT_FACE}`;
+    ctx.fillStyle = kind === "fastest" ? LINE.best : THEME.neutral[50];
+    // Over the distance, whatever size that is.
+    const above = barY - 92 - Math.round(168 * hud.figureScale * 0.72) - 28;
+    ctx.fillText(`${label}  ${figure}`, padX, above);
+  }
+
+  let x = padX;
+  for (const { figure, label } of hud.figures) {
+    ctx.font = `700 28px ${TEXT_FACE}`;
+    ctx.fillStyle = THEME.neutral[50];
+    ctx.fillText(figure, x, barY - 32);
+    x += ctx.measureText(figure).width + 8;
+    ctx.font = `500 28px ${TEXT_FACE}`;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+    ctx.fillText(label, x, barY - 32);
+    x += ctx.measureText(label).width + 40;
+  }
 
   // Progress rail
   drawRoundedRect(ctx, padX, barY, barW, 8, 4);

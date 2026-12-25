@@ -40,6 +40,7 @@ import {
   type Pose,
 } from "./framing";
 import { inTheMiddle, type FlightMoment } from "./moments";
+import { speedsOf } from "./pacing";
 
 const RAD = Math.PI / 180;
 
@@ -76,6 +77,13 @@ export interface FlightShots {
   /** The runner is at the end and the count is final, ms. The camera is
    *  still on its way up. */
   landedMs: number;
+  /** The moments it slows for, from the start of the slowing to where it
+   *  picks up again, ms: as long as each is worth naming. */
+  moments: readonly {
+    kind: FlightMoment["kind"];
+    fromMs: number;
+    toMs: number;
+  }[];
   /** One moment of the film. Past its end the camera sways, for `SWAY_MS`. */
   at(ms: number): Shot;
   /** When the runner is this far along. */
@@ -152,28 +160,14 @@ const SLOWEST = 0.75;
 const QUICKEST = 1.33;
 const PACE_OVER_M = 100;
 
-/** How fast each point was run against the run's average, as it is flown.
- *  By the moving clock: a wait at a crossing is not a slow kilometre. */
-function pacing(points: FlyoverTrack["points"]): Float64Array {
-  const last = points.length - 1;
-  const ran = points[last].clockMs - points[0].clockMs;
-  const even = new Float64Array(points.length).fill(1);
-  if (!(ran > 0)) return even;
-  const average = points[last].distM / ran;
-  let from = 0;
-  let to = 0;
-  return even.map((_, i) => {
-    const { distM } = points[i];
-    while (points[from].distM < distM - PACE_OVER_M / 2) from++;
-    while (to < last && points[to].distM < distM + PACE_OVER_M / 2) to++;
-    const metres = points[to].distM - points[from].distM;
-    const ms = points[to].clockMs - points[from].clockMs;
-    if (!(metres > 0 && ms > 0)) return 1;
-    return clamp((metres / ms / average) ** PACE_SHARE, SLOWEST, QUICKEST);
-  });
-}
+/** How fast each point is flown, against the flight's own average. */
+const pacing = (points: FlyoverTrack["points"]): Float64Array =>
+  (
+    speedsOf(points, PACE_OVER_M) ?? new Float64Array(points.length).fill(1)
+  ).map((speed) => clamp(speed ** PACE_SHARE, SLOWEST, QUICKEST));
 
-interface PlacedMoment extends FlightMoment {
+type WantedMoment = Pick<FlightMoment, "kind" | "distM">;
+interface PlacedMoment extends WantedMoment {
   /** When in the film it is at its slowest and closest, seconds. */
   sec: number;
 }
@@ -181,7 +175,7 @@ interface PlacedMoment extends FlightMoment {
 /** The moments this film has room for: the best one in a finish, two in the
  *  player if they are far enough apart. */
 function placeMoments(
-  moments: readonly FlightMoment[],
+  moments: readonly WantedMoment[],
   kind: FlightKind,
   script: Script,
   totalDistM: number
@@ -190,9 +184,10 @@ function placeMoments(
   const placed = moments
     .filter(({ distM }) => inTheMiddle(distM, totalDistM))
     .slice(0, kind === "finish" ? 1 : 2)
-    .map((moment) => ({
-      ...moment,
-      sec: setOff.at + (moment.distM / totalDistM) * (arrive - setOff.at),
+    .map(({ kind: what, distM }) => ({
+      kind: what,
+      distM,
+      sec: setOff.at + (distM / totalDistM) * (arrive - setOff.at),
     }));
   const [first, second] = placed;
   return second && Math.abs(first.sec - second.sec) < MOMENTS_APART
@@ -469,7 +464,7 @@ export interface FlightOptions {
   kind: FlightKind;
   frame: FlightFrame;
   /** Best first (`momentsOf`). */
-  moments?: readonly FlightMoment[];
+  moments?: readonly WantedMoment[];
   /** 2 is half as long. The camera keeps to the same limits: a plan played
    *  faster would turn faster. */
   speed?: number;
@@ -705,6 +700,11 @@ export function planShots(
     landedMs,
     rest,
     cruiseMps: cruise,
+    moments: moments.map(({ kind: what, sec }) => ({
+      kind: what,
+      fromMs: (sec - script.hold / 2 - MOMENT_IN) * 1000,
+      toMs: (sec + script.hold / 2) * 1000,
+    })),
     whole: (bearing) => poseOf(fit(bearing), bearing),
     at(ms) {
       if (ms >= durationMs)

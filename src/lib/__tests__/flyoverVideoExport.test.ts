@@ -132,7 +132,7 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
     expect(tall.sh).toBeCloseTo(693.33, 1);
   });
 
-  it("composites the live MapLibre canvas, Tropos HUD, split badge, and basemap credit", () => {
+  it("composites the live MapLibre canvas, Tropos HUD, caption, and basemap credit", () => {
     const { ctx, fillTexts, drawImages } = makeMockCtx();
     const fakeMapCanvas = { width: 1200, height: 800 } as HTMLCanvasElement;
 
@@ -146,10 +146,11 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
         distanceValue: "5.00",
         distanceUnit: "km",
         figureScale: 1,
-        elapsedClock: "22:15",
-        paceText: "4:27 /km",
-        elevationText: "84 m",
-        splitLabel: "5 km split",
+        caption: { kind: "fastest", label: "Fastest km", figure: "4:11" },
+        figures: [
+          { figure: "22:15", label: "time" },
+          { figure: "4:27", label: "/km" },
+        ],
         progress: 0.62,
         creditText: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
       }
@@ -158,9 +159,11 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
     expect(drawImages).toHaveLength(1);
     expect(fillTexts).toContain("Tempo 8K");
     expect(fillTexts).toContain("TROPOS");
-    expect(fillTexts).toContain("5 km split");
+    expect(fillTexts).toContain("Fastest km  4:11");
     expect(fillTexts).toContain("5.00");
-    expect(fillTexts).toContain("22:15  ·  4:27 /km  ·  84 m");
+    expect(fillTexts).toEqual(
+      expect.arrayContaining(["22:15", "time", "4:27", "/km"])
+    );
     expect(fillTexts).toContain(
       "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"
     );
@@ -214,8 +217,8 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
       distanceValue: "2.50",
       distanceUnit: "km",
       figureScale: 1,
-      elapsedClock: "12:00",
-      paceText: "4:48 /km",
+      caption: null,
+      figures: [{ figure: "12:00", label: "time" }],
       progress: 0.5,
     });
 

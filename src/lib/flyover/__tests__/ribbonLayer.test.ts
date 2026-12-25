@@ -15,10 +15,26 @@ vi.mock("maplibre-gl", () => ({
   now: () => mapClock.ms,
 }));
 vi.mock("@/lib/basemap", () => ({ TERRAIN_DEM_SOURCE_ID: "dem" }));
+/** The posts' pictures: a canvas this has none of. */
+const sheet = vi.hoisted(() => ({
+  drawn: vi.fn(() => Promise.resolve({ width: 40 })),
+}));
+vi.mock("../postSheet", () => ({
+  POST_WIDTH: 40,
+  POST_HEIGHT: 50,
+  TAB_UP: 37,
+  drawPostSheet: sheet.drawn,
+}));
 
+import { rgb } from "../light";
 import { RibbonLayer } from "../ribbonLayer";
 
-const INK = { trail: "#FF5D7A", tail: "#FFF1DE", runner: "#FFFFFF" };
+const INK = {
+  trail: "#FF5D7A",
+  tail: "#FFF1DE",
+  runner: "#FFFFFF",
+  best: "#FFC44D",
+};
 
 /** A straight kilometre east, a break of 200 m, and another kilometre. */
 const ROUTE = [
@@ -34,6 +50,7 @@ type Call = [name: string, ...args: unknown[]];
  *  location is its name. */
 function recordingGl(over: Record<string, unknown> = {}) {
   const calls: Call[] = [];
+  let programs = 0;
   const state: Record<string, unknown> = {
     drawingBufferWidth: 786,
     drawingBufferHeight: 1704,
@@ -48,6 +65,7 @@ function recordingGl(over: Record<string, unknown> = {}) {
         if (key === "getUniformLocation") return args[1];
         if (key.startsWith("getShaderP") || key.startsWith("getProgramP"))
           return true;
+        if (key === "createProgram") return { nth: programs++ };
         if (key.startsWith("create")) return { made: key };
         return undefined;
       };
@@ -56,10 +74,13 @@ function recordingGl(over: Record<string, unknown> = {}) {
   return { gl, calls };
 }
 
-const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+/** From straight above, with 500 m of the road 78 px of the screen. */
+const ACROSS = 2e4;
 const ARGS = {
   fov: 0.6435,
-  defaultProjectionData: { mainMatrix: IDENTITY },
+  defaultProjectionData: {
+    mainMatrix: [ACROSS, 0, 0, 0, 0, ACROSS, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+  },
 } as unknown as Parameters<RibbonLayer["render"]>[1];
 
 function onMap(
@@ -76,6 +97,7 @@ function onMap(
     getTerrain: () => (hills ? {} : null),
     terrain: { getElevationForLngLatZoom: asked },
     getZoom: () => view.zoom,
+    getPixelRatio: () => 2,
     getCenter: () => ({ lat: 51.5 }),
     getCanvas: () => ({ clientHeight: 852 }),
   };
@@ -93,7 +115,7 @@ const named = (calls: Call[], name: string) =>
   calls.filter(([n]) => n === name);
 interface Drawn {
   /** The line and the road ahead share a program; the rest have their own. */
-  what: "line" | "ahead" | "glow" | "wash" | "mark";
+  what: "line" | "ahead" | "glow" | "wash" | "mark" | "post";
   alpha: unknown;
   /** Drawn where something stands in front, not where nothing does. */
   hidden: boolean;
@@ -102,8 +124,10 @@ interface Drawn {
   /** The blend that lets only the nearest stretch of light through. */
   nearest: boolean;
 }
-/** Everything the frame drew, in order. A program is told from another by a
- *  number only it is given. */
+/** In the order the layer compiles them. */
+const PROGRAMS = ["line", "glow", "wash", "mark", "post"] as const;
+
+/** Everything the frame drew, in order. */
 function drawn(calls: Call[]) {
   const out: Drawn[] = [];
   const now: Drawn = {
@@ -116,12 +140,9 @@ function drawn(calls: Call[]) {
   for (const [name, a, b] of calls) {
     if (name === "uniform1i" && a === "u_ahead")
       now.what = b ? "ahead" : "line";
-    if (name === "uniform1f") {
-      if (a === "u_spread") now.what = "glow";
-      if (a === "u_strength") now.what = "wash";
-      if (a === "u_ring") now.what = "mark";
-      if (a === "u_alpha") now.alpha = b;
-    }
+    if (name === "useProgram")
+      now.what = PROGRAMS[(a as { nth: number }).nth % PROGRAMS.length];
+    if (name === "uniform1f" && a === "u_alpha") now.alpha = b;
     if (name === "depthFunc") now.hidden = a === "GREATER";
     if (name === "blendEquation") now.nearest = a === "MAX";
     if ((name === "enable" || name === "disable") && a === "DEPTH_TEST")
@@ -365,5 +386,157 @@ describe("the ribbon's layer", () => {
     layer.onAdd(map as never, gl.gl);
     expect(drawn(frame()).length).toBeGreaterThan(0);
     expect(layer.headM).toBe(700);
+  });
+});
+
+/** The last value a uniform was given for each draw of one kind. */
+function given(calls: Call[], what: Drawn["what"], uniform: string) {
+  let value: unknown;
+  const out: unknown[] = [];
+  let i = 0;
+  const passes = drawn(calls);
+  for (const [name, at, ...rest] of calls) {
+    if (at === uniform) value = rest.at(-1);
+    if (name.startsWith("drawArrays") && passes[i++].what === what)
+      out.push(value);
+  }
+  return out;
+}
+
+describe("the fastest kilometre", () => {
+  const layerWith = (best: { fromM: number; toM: number } | null) =>
+    new RibbonLayer(ROUTE, { ink: INK, casing: 0.55, cruiseMps: 200, best });
+
+  it("has its own light, once they have got to it", () => {
+    const layer = layerWith({ fromM: 600, toM: 900 });
+    const { frame } = onMap(layer);
+    layer.moveTo(400);
+    expect(only(frame(), "wash")).toHaveLength(1);
+    layer.moveTo(700);
+    const calls = frame();
+    expect(given(calls, "wash", "u_color")).toEqual([
+      rgb(INK.trail),
+      rgb(INK.best),
+    ]);
+    // Gold is what is said of that road while it is run: the pale end behind
+    // the runner has little of it, or it would be gold only once left behind.
+    const [warm, overGold] = given(calls, "wash", "u_warm") as number[][];
+    expect(warm).toEqual(rgb(INK.tail));
+    const from = (to: string) =>
+      Math.hypot(...rgb(to).map((c, i) => c - overGold[i]));
+    expect(from(INK.best)).toBeLessThan(from(INK.tail) / 2);
+    // The two are apart where they are drawn too, or it would light twice.
+    expect(given(calls, "glow", "u_part")).toEqual([0, 0, 1, 1]);
+    expect(
+      named(calls, "uniform2f")
+        .filter(([, at]) => at === "u_best")
+        .map(([, , from, to]) => [from, to])
+    ).toContainEqual([600, 900]);
+  });
+
+  it("is gold right to the run's own ends", () => {
+    const stretch = (best: { fromM: number; toM: number }) => {
+      const layer = layerWith(best);
+      const { frame } = onMap(layer);
+      layer.moveTo(500);
+      return named(frame(), "uniform2f").find(([, at]) => at === "u_best");
+    };
+    // Well before the start: at it, the line would be half way to gold.
+    expect(stretch({ fromM: 0, toM: 1_000 })![2]).toBeLessThan(-1_000);
+    expect(stretch({ fromM: 1_000, toM: 2_000 })![3]).toBeGreaterThan(3_000);
+  });
+
+  it("is no part of a run that has none", () => {
+    const layer = layerWith(null);
+    const { frame } = onMap(layer);
+    layer.moveTo(1_500);
+    expect(only(frame(), "wash")).toHaveLength(1);
+  });
+});
+
+describe("the posts on the map", () => {
+  const post = (distM: number, best = false) => ({
+    distM,
+    text: String(distM / 500),
+    best,
+  });
+  const posted = (
+    still = false,
+    room?: () => { top: number; bottom: number }
+  ) => {
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+      still,
+      room,
+      posts: [post(500), post(1_000), post(1_500), post(2_000)],
+    });
+    const on = onMap(layer);
+    return { layer, ...on };
+  };
+  /** How strongly each post was drawn, where nothing hides it. */
+  const seen = (calls: Call[]) =>
+    given(calls, "post", "u_alpha").filter((_, i) => i % 2 === 1);
+
+  it("wait for their numbers' face, and never hold the run up", async () => {
+    const { frame, layer } = posted();
+    layer.moveTo(600);
+    expect(only(frame(), "post")).toEqual([]);
+    expect(only(frame(), "line").length).toBeGreaterThan(0);
+    await Promise.resolve();
+    const calls = frame();
+    expect(named(calls, "texImage2D")).toHaveLength(1);
+    // Passed, and the next to come, each behind a building and in front.
+    expect(seen(calls)).toEqual(expect.arrayContaining([1, 0.45]));
+    expect(seen(calls)).toHaveLength(2);
+    expect(named(frame(), "texImage2D")).toHaveLength(0);
+  });
+
+  it("come up as they are reached, over a few frames", async () => {
+    const { frame, layer, map } = posted();
+    await Promise.resolve();
+    mapClock.ms = 10_000;
+    layer.moveTo(600);
+    frame();
+    layer.moveTo(1_000);
+    mapClock.ms += 40;
+    map.triggerRepaint.mockClear();
+    const [, second] = seen(frame()).sort() as number[];
+    expect(second).toBeGreaterThan(0.45);
+    expect(second).toBeLessThan(1);
+    expect(map.triggerRepaint).toHaveBeenCalled();
+    for (let i = 0; i < 6; i++) {
+      mapClock.ms += 40;
+      frame();
+    }
+    map.triggerRepaint.mockClear();
+    expect(seen(frame()).sort()).toEqual([0.45, 1, 1]);
+    expect(map.triggerRepaint).not.toHaveBeenCalled();
+  });
+
+  it("do not stand behind the words", async () => {
+    const seenIn = async (room: { top: number; bottom: number }) => {
+      const { frame, layer } = posted(true, () => room);
+      await Promise.resolve();
+      layer.moveTo(2_000);
+      return seen(frame()).length;
+    };
+    // The whole route is at one height, far up out of this picture.
+    expect(await seenIn({ top: -Infinity, bottom: Infinity })).toBe(4);
+    expect(await seenIn({ top: 60, bottom: 600 })).toBe(0);
+  });
+
+  it("are drawn under the runner, and freed with the rest", async () => {
+    const { frame, layer, map, gl } = posted(true);
+    await Promise.resolve();
+    layer.moveTo(1_600);
+    const order = drawn(frame()).map(({ what }) => what);
+    expect(order.at(-1)).toBe("mark");
+    expect(order.lastIndexOf("post")).toBeGreaterThan(order.indexOf("line"));
+    gl.calls.length = 0;
+    layer.onRemove(map as never, gl.gl);
+    expect(named(gl.calls, "deleteTexture")).toHaveLength(1);
+    expect(named(gl.calls, "deleteProgram")).toHaveLength(5);
   });
 });
