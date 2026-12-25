@@ -35,6 +35,7 @@ import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { haptic } from "@/lib/haptic";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
+import PickedTray from "@/components/program/PickedTray";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { recentExercises } from "@/lib/recentExercises";
 import { useUidForStorageKey } from "@/lib/auth";
@@ -334,9 +335,16 @@ export default function ExercisePicker({
     ]
   );
 
-  const newlySelectedCount = useMemo(() => {
-    return [...selectedIds].filter((id) => !preExistingIds.has(id)).length;
-  }, [selectedIds, preExistingIds]);
+  /* In the order they were ticked: the tray shows them so, and they are
+     added so. */
+  const picked = useMemo(() => {
+    const byId = new Map(allExercises.map((e) => [e.id, e]));
+    return [...selectedIds].flatMap((id) => {
+      const exercise = preExistingIds.has(id) ? undefined : byId.get(id);
+      return exercise ? [exercise] : [];
+    });
+  }, [allExercises, selectedIds, preExistingIds]);
+  const newlySelectedCount = picked.length;
   const batchCount =
     saving && selectedIds.size > 0 ? pendingCount : newlySelectedCount;
 
@@ -403,13 +411,14 @@ export default function ExercisePicker({
   );
   const toggleRow = useLatestCallback(toggleSelection);
 
-  const handleAddSelected = async (includeId?: string) => {
+  const handleAddSelected = async (include?: Exercise) => {
     if (savingRef.current) return;
-    const newlySelected = allExercises.filter(
-      (e) =>
-        (selectedIds.has(e.id) || e.id === includeId) &&
-        !preExistingIds.has(e.id)
-    );
+    const newlySelected =
+      include &&
+      !preExistingIds.has(include.id) &&
+      !picked.some((e) => e.id === include.id)
+        ? [...picked, include]
+        : picked;
     if (newlySelected.length === 0) {
       onClose();
       return;
@@ -760,6 +769,11 @@ export default function ExercisePicker({
                   transition={SPRING_SNAP}
                   className="px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] border-t border-border"
                 >
+                  <PickedTray
+                    picked={picked}
+                    onRemove={toggleRow}
+                    disabled={saving}
+                  />
                   <Button
                     variant="primary"
                     fullWidth
@@ -863,7 +877,7 @@ export default function ExercisePicker({
                             if (preExistingIds.has(detail.id)) {
                               toggleSelection(detail.id);
                             } else {
-                              void handleAddSelected(detail.id);
+                              void handleAddSelected(detail);
                             }
                             return;
                           }
