@@ -99,7 +99,7 @@ describe("AdjustWeekSheet — crowded intent previews the generator's timing", (
     vi.useRealTimers();
   });
 
-  function openCrowded(today: Date, targetDate: string) {
+  function openCrowded(today: Date, targetDate: string, easyWeeksLeft = 0) {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(today);
     render(
@@ -109,6 +109,7 @@ describe("AdjustWeekSheet — crowded intent previews the generator's timing", (
         onClose={vi.fn()}
         runDays={[]}
         raceGoal={{ distance: "marathon", targetDate }}
+        easyWeeksLeft={easyWeeksLeft}
         applyEaseWeek={vi.fn(async () => 0)}
         revertEaseWeek={vi.fn(async () => ({ ok: true }))}
         uid={UID}
@@ -129,6 +130,13 @@ describe("AdjustWeekSheet — crowded intent previews the generator's timing", (
       screen.getByText(/compressed toward your race date/)
     ).toBeInTheDocument();
     expect(screen.queryByText(/mostly-easy shape/)).toBeNull();
+  });
+
+  it("counts no week kept easy after a marathon as one to train in", () => {
+    // Four weeks, one of them still easy: three to build in, under the floor.
+    openCrowded(new Date(2026, 5, 3, 12, 0, 0), "2026-06-23", 1);
+    expect(screen.getByText(/mostly-easy shape/)).toBeInTheDocument();
+    expect(screen.queryByText(/compressed toward your race date/)).toBeNull();
   });
 
   it("a Sunday marathon 20 days from a Monday is mostly-easy — three weeks either way", () => {

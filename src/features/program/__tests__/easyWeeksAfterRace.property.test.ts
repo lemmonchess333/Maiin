@@ -40,6 +40,7 @@ import {
   isStepUpWeek,
   planCarriesOn,
 } from "../recoveryRace";
+import { TAPER_WEEKS_BY_DISTANCE } from "../runPlanTiming";
 import { DEFAULT_RUN_TUNING } from "../runScheduler";
 import { plannedRunMinutes } from "../runTimeLimits";
 import { nextRunWeek } from "../weekRollover";
@@ -293,6 +294,52 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
       { numRuns: 30 }
     );
     expect(steps).toBeGreaterThan(10);
+  });
+
+  it("leave the taper no longer a run than the short weeks before it held", () => {
+    // A taper takes its shares of the build's last week. Where that week was
+    // one kept easy or stepping up, the plan's own, unheld, is not it.
+    let tapers = 0;
+    assertProperty(
+      fc.property(people, (p) => {
+        const { next, booked, profile } = book({
+          ...p,
+          // Three to six weeks on: the taper starts as the legs come back.
+          apart: 21 + (p.apart % 22),
+          bookedAfter: p.bookedAfter % 8,
+        });
+        const plan = booked.programState.runPlan!;
+        const race = plan.recoveryRace;
+        if (!race) return;
+        const weeks = weeksOf(booked.programState, profile, next.targetDate);
+        const last = weeks.length - 1 - TAPER_WEEKS_BY_DISTANCE[p.next] - 1;
+        const before = weeks[last];
+        if (!before || !isStepUpWeek(race, next, before.weekKey)) return;
+        const minutes = (run: ScheduledRunDay) =>
+          plannedRunMinutes(
+            RUN_TEMPLATES.find((t) => t.id === run.templateId)!,
+            null
+          );
+        const held = Math.max(
+          30,
+          ...before.runs.filter((r) => typeOf(r) === "easy").map(minutes)
+        );
+        for (const week of weeks.slice(last + 1))
+          for (const run of week.runs) {
+            // With a starting point the taper takes its shares of that.
+            const most =
+              typeOf(run) === "easy"
+                ? held
+                : typeOf(run) === "long" && !p.baseline
+                  ? Math.max(30, ...before.runs.map(minutes))
+                  : Infinity;
+            if (most < Infinity) tapers++;
+            expect(minutes(run), run.date).toBeLessThanOrEqual(most);
+          }
+      }),
+      { numRuns: 60 }
+    );
+    expect(tapers).toBeGreaterThan(20);
   });
 
   it("say so on Train and before the save, and never where it is not so", () => {

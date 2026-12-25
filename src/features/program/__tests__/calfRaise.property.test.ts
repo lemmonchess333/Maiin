@@ -252,6 +252,46 @@ describe("a runner's week keeps a calf raise", () => {
     );
   });
 
+  it("goes past the day off after a half in a week built again", () => {
+    // A half on Sunday, two lifts, on Monday and Friday: Monday has nothing
+    // heavy for the legs, and is where the raise goes in any other week.
+    for (const equipment of ["full_gym", "home_gym"]) {
+      const p = {
+        equipment,
+        experience: "intermediate",
+        primaryGoal: "running",
+        sessionMinutes: 60,
+        liftDays: 2,
+        weeklyRunDays: 3,
+        injuries: [],
+        pullUps: undefined,
+        sex: "male",
+        bodyweightKg: 74,
+      } as unknown as Person;
+      const dayOf = (raced: Partial<ProgramState>) =>
+        build(p, {
+          currentDate: "2027-04-12",
+          preserveHistory: true,
+          rebuildLiftDays: true,
+          existingState: {
+            ...build(p),
+            liftWeekKey: "2027-04-12",
+            ...raced,
+          },
+        } as unknown as Partial<PlanBuilderInput>).workouts.findIndex((d) =>
+          d.exercises.some(isCalfRaise)
+        );
+      expect(dayOf({})).toBe(0);
+      expect(
+        dayOf({
+          raceWeek: "after",
+          raceRun: { distance: "half", targetDate: "2027-04-11" },
+          currentPhase: "deload",
+        })
+      ).toBe(1);
+    }
+  });
+
   it("goes on another day than one the legs are off after a race", () => {
     const p = {
       equipment: "full_gym",

@@ -3191,7 +3191,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       !racePaceRace ||
       !racePaceWeeks.has(w) ||
       longHeldBack.has(w) ||
-      isStepUpWeek(raceBehind, input.raceGoal, weekKeyOf(w)) ||
       week.some((run) => run.type === "long" && run.trainingBasis) ||
       returnWeekOf(comingBack, week[0]?.weekKey ?? "") !== null
     )
@@ -3248,8 +3247,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   };
   /** Week `w` stepping back up, where it is the one after those easy weeks
    *  (two after 50 miles or 100K): the plan's own run days, every run easy
-   *  and about halfway between the recovery's 30 minutes and the plan's own,
-   *  the long run too. Straight from three 20-minute runs the plan's week
+   *  (a time trial and a long run with race pace in it too) and about
+   *  halfway between the recovery's 30 minutes and the plan's own. Straight from three 20-minute runs the plan's week
    *  came back whole: 56 km, two hard sessions and a long run of 139
    *  minutes, three weeks after 100K. A Tropos heuristic. */
   const withStepUp = (
@@ -3304,13 +3303,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const blockWeekRunsWithTrial = (w: number): ScheduledRunDay[] => {
     const week = blockWeekRuns(w);
     // Eng3 call 5: too soon after a break the week keeps its own session in
-    // the trial's place; the next trial stays where it was. So does a week
-    // that steps back up after a marathon, which holds easy runs only.
-    if (
-      !trialWeeks.has(w) ||
-      isStepUpWeek(raceBehind, input.raceGoal, weekKeyOf(w)) ||
-      trialWaits(comingBack, breaks, weekKeyOf(w))
-    )
+    // the trial's place; the next trial stays where it was.
+    if (!trialWeeks.has(w) || trialWaits(comingBack, breaks, weekKeyOf(w)))
       return week;
     // The week's tempo, else its quality session (`ladderBefore` skips the
     // one taken), a base week's light session among them. A base week with
