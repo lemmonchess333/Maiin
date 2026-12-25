@@ -774,10 +774,11 @@
               invite codes can’t be looked up too often. Expired records are
               removed by scheduled retention policies; removal is not
               instantaneous. An outstanding subscription cancellation request is
-              kept until it is resolved. Deletion also leaves the records of
-              Apple’s subscription notifications, kept so each is handled once.
-              Outside Tropos, RevenueCat keeps its subscription records and
-              Stripe keeps its records of any purchase made on the web, each
+              kept until it is resolved, and the email that tells us about one
+              can stay in our inbox after that. Deletion also leaves the records
+              of Apple’s subscription notifications, kept so each is handled
+              once. Outside Tropos, RevenueCat keeps its subscription records
+              and Stripe keeps its records of any purchase made on the web, each
               under its own policy. Google Analytics deletes event-level data
               after 2 months, and user-level data, what it holds about an
               installation of the app, after 14 months. Its reports of totals
@@ -893,7 +894,9 @@
               was reported and any note the person reporting wrote, which can
               quote what they reported. Another alert tells Tropos when one
               account is paying for Pro in two places, by its account ID, so we
-              can refund one.
+              can refund one. Two more tell Tropos when a subscription bought on
+              the web can still charge, or has charged, someone whose account
+              has been deleted, by its account ID, so we can cancel it.
             </li>
             <li>
               <strong>Open Food Facts:</strong> barcode lookups and food
