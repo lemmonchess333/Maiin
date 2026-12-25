@@ -314,7 +314,13 @@ export function startAccount(
         if (!newest) return;
         // Still "leaving" is somebody the page would offer the price to.
         if (current().s === "leaving")
-          parts.go(webPurchaseUrl("yearly", who.uid, who.email ?? ""));
+          parts.go(
+            webPurchaseUrl(
+              "yearly",
+              who.uid,
+              who.emailVerified ? (who.email ?? "") : ""
+            )
+          );
         else {
           leaving = false;
           show();

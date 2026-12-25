@@ -48,6 +48,7 @@ const auth = initializeAuth(
 const siteUser = (user: User): SiteUser => ({
   uid: user.uid,
   email: user.email,
+  emailVerified: user.emailVerified,
   createdAt: user.metadata.creationTime,
   lastSignInAt: user.metadata.lastSignInTime,
   token: () => user.getIdToken(),

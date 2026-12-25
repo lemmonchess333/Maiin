@@ -23,6 +23,7 @@ const NEW = "Thu, 24 Dec 2026 10:00:00 GMT";
 const sam: SiteUser = {
   uid: "sam",
   email: "sam@example.com",
+  emailVerified: true,
   createdAt: "Mon, 02 Mar 2026 10:00:00 GMT",
   lastSignInAt: NEW,
   token: async () => "token",
@@ -83,6 +84,17 @@ describe("buying", () => {
     expect(answer).toHaveBeenCalledTimes(2);
     expect(parts.go).toHaveBeenCalledExactlyOnceWith(
       "https://pay.rev.cat/tok_test/sam?package_id=%24rc_annual&email=sam%40example.com&skip_purchase_success=true"
+    );
+  });
+
+  it("leaves out an address nobody has shown is theirs, so the buyer types one", async () => {
+    start("buy");
+    tell({ ...sam, emailVerified: false });
+    await settle();
+    controls.pay();
+    await settle();
+    expect(parts.go).toHaveBeenCalledExactlyOnceWith(
+      "https://pay.rev.cat/tok_test/sam?package_id=%24rc_annual&skip_purchase_success=true"
     );
   });
 

@@ -1450,14 +1450,15 @@ describe("what shipped after the draft, as the code on main does it", () => {
     // The address both checkouts open, the web app's and troposfit.com's.
     const LINK = read("../webPurchaseLink.ts");
     expect(read("../purchaseProvider.ts")).toMatch(
-      /webPurchaseUrl\(plan, uid, email, token\)/
+      /webPurchaseUrl\(plan, uid, verifiedEmail, token\)/
     );
     expect(read("../../website/account/start.ts")).toMatch(
-      /webPurchaseUrl\("yearly", who\.uid, who\.email \?\? ""\)/
+      /who\.emailVerified \? \(who\.email \?\? ""\) : ""/
     );
-    // An Apple relay address is left out: the buyer types one of their own.
+    // An Apple relay address is left out, and one nobody has verified (each
+    // caller): the buyer types one of their own.
     expect(LINK).toMatch(
-      /if \(email && !isAppleRelayEmail\(email\)\) params\.set\("email", email\);/
+      /if \(verifiedEmail && !isAppleRelayEmail\(verifiedEmail\)\)\s+params\.set\("email", verifiedEmail\);/
     );
     expect(LINK).toMatch(
       /https:\/\/pay\.rev\.cat\/\$\{encodeURIComponent\(token\)\}\/\$\{encodeURIComponent\(uid\)\}/

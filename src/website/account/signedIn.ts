@@ -4,6 +4,8 @@ export type Provider = "apple" | "google";
 export interface SiteUser {
   uid: string;
   email: string | null;
+  /** They have opened a link sent to it, or Apple or Google vouches for it. */
+  emailVerified: boolean;
   createdAt?: string;
   lastSignInAt?: string;
   token: () => Promise<string>;

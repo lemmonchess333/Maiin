@@ -38,17 +38,21 @@ export function isWebPurchaseToken(token: string): boolean {
  * step is skipped: the page it returns to says what the server says.
  *
  * The email is filled in for them, and RevenueCat then lets nobody change
- * it, so an Apple Hide My Email address is left out: RevenueCat's receipts
- * may not reach one, and the buyer can type an address that works.
+ * it: the receipts go there, and so does the way into the portal where the
+ * subscription is cancelled. So it is left out, and the buyer types one,
+ * for an Apple Hide My Email address, which RevenueCat's receipts may not
+ * reach, and for an address nobody has verified, which may be a stranger's
+ * by one mistyped letter. `verifiedEmail` is "" for the second.
  */
 export function webPurchaseUrl(
   plan: PlanId,
   uid: string,
-  email: string,
+  verifiedEmail: string,
   token: string = webPurchaseToken()
 ): string {
   const params = new URLSearchParams({ package_id: WEB_PACKAGE_IDS[plan] });
-  if (email && !isAppleRelayEmail(email)) params.set("email", email);
+  if (verifiedEmail && !isAppleRelayEmail(verifiedEmail))
+    params.set("email", verifiedEmail);
   params.set("skip_purchase_success", "true");
   return `https://pay.rev.cat/${encodeURIComponent(token)}/${encodeURIComponent(uid)}?${params}`;
 }
