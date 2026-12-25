@@ -1068,12 +1068,20 @@ export default function Home() {
     !!profile &&
     !!programState &&
     raceWeekNeedsBuilding(programState, profile, todayKey);
+  const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const firstWeekCountsLoaded =
     !programLoading &&
     !!programState &&
     !racePlanNeedsBuild &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
     (!firstWeekRuns || (!runStatsLoading && !runStatsFailed));
+  // Still on its way to that: a read that failed, or a race week that could
+  // not be built, is not.
+  const firstWeekCounting =
+    programLoading ||
+    raceWeekBuilding ||
+    (firstWeekLifts && workoutsLoading) ||
+    (firstWeekRuns && runStatsLoading);
   const firstWeekStartKey = startDayKey(profile?.onboardingCompletedAt);
   const firstWeekWorkoutCount = workouts.filter(
     isFirstWeekWorkoutEligible
@@ -1112,8 +1120,12 @@ export default function Home() {
   });
   /* Its place, held from the first draw until the sessions are counted, on
      a phone that showed it last time. It came in a moment after Home did and
-     pushed the food card off the screen, at every launch of a first week. */
-  const firstWeekLast = useLastAnswer("tropos-first-week-shown");
+     pushed the food card off the screen, at every launch of a first week.
+     Counted again (a pull to refresh), it goes by the count before. */
+  const firstWeekLast = useLastAnswer(
+    "tropos-first-week-shown",
+    firstWeekCountsLoaded
+  );
   useKeepAnswer(
     "tropos-first-week-shown",
     welcomeDismissed
@@ -1128,7 +1140,7 @@ export default function Home() {
     });
   const holdsFirstWeek =
     firstWeekLast &&
-    (programLoading || workoutsLoading || runStatsLoading) &&
+    firstWeekCounting &&
     // Still within the seven days, and not closed.
     firstWeek({
       startKey: firstWeekStartKey,
@@ -1164,7 +1176,6 @@ export default function Home() {
   // or at all offline, reads as failed (`HOME_MAINTENANCE_PATIENCE_MS`), and
   // the stored plan is drawn rather than a grey card for as long as there
   // is no signal.
-  const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const maintenanceReconciling =
     Boolean(programSessionPending) && !programMaintenanceFailed;
   /* A race week that could not be built leaves the runs unknown, not the
@@ -1752,7 +1763,11 @@ export default function Home() {
           Routed through the education lane so it doesn't stack with the
           explainer banners (#995). */}
           {holdsFirstWeek && firstWeekHeight && (
-            <div data-first-week-held style={{ height: firstWeekHeight }}>
+            <div
+              data-first-week-held
+              aria-hidden="true"
+              style={{ height: firstWeekHeight }}
+            >
               <Skeleton className="h-full rounded-xl" />
             </div>
           )}
