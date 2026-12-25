@@ -330,9 +330,11 @@ describe("SegmentedControl", () => {
       expect.arrayContaining(["bg-track", "rounded-xl", "flex-wrap"])
     );
     // Equal parts that wrap rather than cut: a zero-basis flex-1 held
-    // at its label's width, never the fill layout's truncation.
+    // at its label's width, never the fill layout's truncation. `fit`, not
+    // `max`: a label longer than the row ("3–12 months ago" at 2x text on
+    // the smallest phone) ran out of the track.
     const part = screen.getByRole("radio", { name: "3" }).className.split(" ");
-    expect(part).toEqual(expect.arrayContaining(["flex-1", "min-w-max"]));
+    expect(part).toEqual(expect.arrayContaining(["flex-1", "min-w-fit"]));
     expect(part).not.toContain("truncate");
     expect(part).not.toContain("min-w-0");
     // Unselected parts stay transparent on the shared track.

@@ -431,8 +431,10 @@ function SegmentedControl<T extends string | number>({
                     : layout === "fill-wrap"
                       ? // Equal parts from a zero basis, none narrower than
                         // its label: the row wraps where they can't share
-                        // it. The inset is px so it doesn't grow with text.
-                        "flex-1 min-w-max px-[8px]"
+                        // it, and a label longer than the whole row wraps
+                        // in its part rather than run out of the track. The
+                        // inset is px so it doesn't grow with text.
+                        "flex-1 min-w-fit px-[8px]"
                       : "px-4",
               emphasis === "tabs"
                 ? selected
