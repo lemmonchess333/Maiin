@@ -48,6 +48,13 @@ import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import { LOW_CARB_G, restDaySplit } from "@/lib/phaseNutrition";
 import MacroSwatch from "@/components/food/MacroSwatch";
+import {
+  LOW_TARGET_FACT,
+  lowTargetOffer,
+  lowTargetWords,
+  targetUnderRest,
+} from "@/lib/lowTarget";
+import { MIN_TARGET_CALORIES } from "@/lib/macroConstants";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
 interface NutritionSectionProps {
@@ -219,6 +226,33 @@ export default function NutritionSection({
     });
   const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const rateUnit = bodyWeightRateUnit(weightUnit);
+  /* The target in force against what the body uses at rest, for the goal as
+     it is being set: a learned target as it was last applied, else the one
+     on this screen. */
+  const learnedTarget =
+    adaptiveStatus.kind === "adapting"
+      ? profile.adaptiveCapState?.lastApplied
+      : undefined;
+  const settingGoal: UserProfile = {
+    ...profile,
+    age,
+    activityLevel,
+    weightKg: currentKg,
+    goalWeightKg,
+    weeklyRateKg: goalPlan.effectiveRateKgPerWeek,
+    program: {
+      goal: goalPlan.fitnessGoal,
+      currentPhase: profile.program?.currentPhase ?? "base",
+    },
+  };
+  const targetInForce = learnedTarget ?? tdee.targetCalories;
+  const underRest =
+    tdee.deficit < 0 && targetUnderRest(settingGoal, targetInForce);
+  const slower = lowTargetOffer({
+    profile: settingGoal,
+    target: targetInForce,
+    learned: learnedTarget !== undefined,
+  });
   const displayRate = (kgPerWeek: number) =>
     (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
   const paceLabel = (kgPerWeek: number) =>
@@ -575,6 +609,34 @@ export default function NutritionSection({
                 isPro
               )}
             </p>
+            {/* A target under resting burn, said as a fact with the slower
+                pace one tap away (`lowTarget.ts`). A typed one under the
+                1,200 floor has its own words under the field below. */}
+            {underRest &&
+              !(
+                adaptiveStatus.kind === "manual" &&
+                targetInForce < MIN_TARGET_CALORIES
+              ) && (
+                <div className="pt-1 space-y-2">
+                  <p className="text-micro text-muted-foreground leading-snug text-pretty">
+                    {slower
+                      ? lowTargetWords(slower, weightUnit).line
+                      : LOW_TARGET_FACT}
+                  </p>
+                  {slower && (
+                    <Button
+                      variant="secondary"
+                      fullWidth
+                      onClick={() => {
+                        haptic("medium");
+                        setWeeklyRateKg(slower.to);
+                      }}
+                    >
+                      {lowTargetWords(slower, weightUnit).accept}
+                    </Button>
+                  )}
+                </div>
+              )}
             {showDrift && drift && (
               <div className="pt-2 space-y-2">
                 <p className="text-micro leading-snug text-warning-strong">

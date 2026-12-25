@@ -29,6 +29,9 @@ export const RACE_CUT_SETTINGS_DOC = "raceCut";
 
 export interface UseRaceCutOffer {
   offer: RaceCutOffer | null;
+  /** The question is this race's, whether it is being worked out, asked or
+   *  answered, so nothing else asks about the same pace beside it. */
+  owns: boolean;
   accept: () => Promise<void>;
   keep: () => Promise<void>;
 }
@@ -220,6 +223,8 @@ export function useRaceCutOffer(
 
   return {
     offer: offer && key !== answered ? offer : null,
+    // `next` is null until next week is worked out.
+    owns: building && (next === null || slow !== null),
     accept,
     keep,
   };

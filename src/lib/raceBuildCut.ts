@@ -107,7 +107,7 @@ export function runningLeavesLittle(
 
 /** The save that loses `rateKg` a week, or null where it would also end
  *  the cut (the goal-reached prompt's question, not this one's). */
-function atRate(
+export function cutAtRate(
   profile: UserProfile,
   rateKg: number,
   learned: boolean
@@ -153,7 +153,7 @@ export function slowCutOffer(
   if (next.phase === null || next.phase === "race") return null;
   if (next.phase === "taper") return null;
   if (!runningLeavesLittle(profile, target, next.runKm)) return null;
-  const change = atRate(profile, SLOWED_RATE_KG, learned);
+  const change = cutAtRate(profile, SLOWED_RATE_KG, learned);
   // One the calorie floor swallows is no help.
   if (!change || change.nextTarget <= target) return null;
   return { kind: "slow", from, to: SLOWED_RATE_KG, race, ...change };
@@ -183,7 +183,7 @@ export function resumeCutOffer(
     addLocalDays(parseLocalDate(race), POST_RACE_EXCLUDE_DAYS)
   );
   if (today >= race && today <= weekAfter) return null;
-  const change = atRate(profile, to, learned);
+  const change = cutAtRate(profile, to, learned);
   if (!change || change.nextTarget >= target) return null;
   return { kind: "resume", from: SLOWED_RATE_KG, to, race, ...change };
 }

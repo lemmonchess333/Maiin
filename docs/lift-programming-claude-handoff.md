@@ -541,6 +541,23 @@ lift stays as it was, since the swap's sets say nothing about it
 carries no `swappedFrom`. Deleting the session puts the planned lift
 back, and a correction replays the swap.
 
+STATUS 2026-12-25 (training batch 5, proposed): a swap made three sessions
+running is asked about as a change to the plan (`swapRuns.ts`). "Just for
+today" three times left the exercise at one weight for good: a swap starts
+from what it was last lifted at and steps nothing. Finish now asks "Put Leg
+Press in your plan?" in place of its usual question, says what changes, and
+offers "Change my plan" (the kept swap above, unchanged) or "Keep my plan".
+Running is counted from the saved sessions, over the slot or over every
+session that had the lift, whichever is longer; the planned lift or another
+exercise done in its place starts it again, and a session that skipped it
+says nothing. "Keep my plan" is stored on the session's swap (`planKept`)
+and carried to each later one, so neither question is asked about that swap
+again. A temporary gym's session asks only the usual question. Three is a
+Tropos heuristic. It goes through the kept swap and not Train's Replace,
+because Replace works the new lift's weight out from the planned lift
+again instead of starting from the sets just done, and deleting the session
+would not undo it.
+
 STATUS 2026-10-06 (Lift4 (7) and (14), build step 5, seventh part): each
 saved session records whether a long or hard run (`isHardRun`) finished
 in the 24 hours before it started (`afterHardRun` on the workout and its
