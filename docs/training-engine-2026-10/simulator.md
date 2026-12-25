@@ -531,6 +531,7 @@ first, as the client's last write stored it.
 | Skip a lift              | `skipWorkoutDay`, from Home's day sheet                                                                  | light-trainer-skips, on each lift day they don't train                    |
 | Swap for today, kept     | the session's swap (`swappedForToday`), then Finish's question; kept, the new lift takes the slot        | swaps-bench-keeps: dumbbells for the barbell bench from week 3            |
 | Swap for today, not kept | the same; not kept, the planned lift stays as it was                                                     | swaps-squat-today: the leg press for the squat, every session from week 5 |
+| Swap three running       | Finish's other question (`swapRuns.ts`), "Change my plan"                                                | swaps-squat-changes-plan: the same person, whose plan takes the leg press |
 | Replace Exercise         | `replaceExercise`, at `weightAfterExerciseSwap`'s start                                                  | replaces-row: a seated row for the barbell row in week 2                  |
 | Easier today             | `buildEasierSession`'s copy of the day; the plan moves at Finish, up only                                | dumbbell-easier-days, barbell-easier-days: a third of sessions            |
 | Take a lighter week      | Train's menu, where `lighterWeekAllowed` offers it: `applyDeloadWeek`, with `planDeloadWeek`'s run swaps | lighter-after-misses (3 misses the week before), hybrid-lighter-week (2)  |

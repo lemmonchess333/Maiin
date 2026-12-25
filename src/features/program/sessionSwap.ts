@@ -35,6 +35,9 @@ import {
 export interface SessionSwap {
   index: number;
   keep?: boolean;
+  /** Asked after three sessions running whether to change the plan, or once
+   *  since then settled by that answer: "Keep my plan" (`swapRuns.ts`). */
+  planKept?: true;
 }
 
 /**

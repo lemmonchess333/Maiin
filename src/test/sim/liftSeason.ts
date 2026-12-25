@@ -148,6 +148,7 @@ import { buildEasierSession } from "@/features/program/easierToday";
 import { workoutDayPrecondition } from "@/features/program/programCommandPrecondition";
 import { raceRestSkips } from "@/features/program/raceRest";
 import { swappedForToday } from "@/features/program/sessionSwap";
+import { answerSwaps, finishSwaps } from "@/features/program/swapRuns";
 import {
   loadContextFrom,
   weightAfterExerciseSwap,
@@ -209,12 +210,16 @@ export interface PersonActions {
    *  (`buildEasierSession`; the plan moves at Finish). */
   easierToday?: number;
   /** "Swap for today" from an exercise's menu in every session from this
-   *  week on that has the lift, and Finish's answer about keeping it. */
+   *  week on that has the lift, and Finish's answer about keeping it.
+   *  `changesPlan` is the answer once it has been made three sessions
+   *  running (`swapRuns.ts`): "Change my plan", or without it "Keep my
+   *  plan". */
   swap?: {
     fromWeek: number;
     exerciseId: string;
     replacementId: string;
     keep: boolean;
+    changesPlan?: boolean;
   };
   /** Train's "Replace exercise" in the plan in this week
    *  (`replaceExercise`). */
@@ -1864,22 +1869,27 @@ export function simulateLiftSeason(
         });
       });
 
-      // Finish: its one question about today's swaps that had a set done
+      // Finish: its questions about today's swaps that had a set done
       // (`decideSwaps`), then the save.
-      const asked = (prescription.swaps ?? []).filter(
-        (entry) =>
-          entry.keep === undefined &&
-          (setLogs[entry.index] ?? []).some(
-            (set) => set.completed && set.type !== "warmup"
-          )
-      );
-      if (swap && asked.length > 0)
-        prescription = {
-          ...prescription,
-          swaps: (prescription.swaps ?? []).map((entry) =>
-            asked.includes(entry) ? { ...entry, keep: swap.keep } : entry
-          ),
-        };
+      for (;;) {
+        const { prescription: settled, question } = finishSwaps(
+          prescription,
+          (k) =>
+            (setLogs[k] ?? []).some(
+              (set) => set.completed && set.type !== "warmup"
+            ),
+          saved
+        );
+        prescription = settled;
+        if (!question || !swap) break;
+        const keep =
+          question.kind === "plan" ? swap.changesPlan === true : swap.keep;
+        prescription = answerSwaps(prescription, question, keep);
+        if (question.kind === "plan")
+          season.events.push(
+            `${date}: asked to change the plan, and ${keep ? `put ${swap.replacementId} in it` : `kept ${swap.exerciseId}`}`
+          );
+      }
       const completionLogs = toCompletionSetLogs(setLogs);
       // A long or hard run in the 24 hours before the start
       // (`useHardRunBefore`) rides the finish (Lift4 (14)).

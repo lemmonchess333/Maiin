@@ -46,7 +46,9 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
  * - `acsm-heavy:bench-press`: the kept swap took the barbell bench out of
  *   the plan in week 3.
  * - `stall:leg-press`: a swap Finish doesn't keep starts each session from
- *   last time's weight, and the app never moves it (Lift4 (11)).
+ *   last time's weight, and the app never moves it (Lift4 (11)). Finish
+ *   asks to change the plan on the third running (batch 5): this person
+ *   keeps theirs, and the one who changes it climbs (below).
  *
  * `acsm-heavy:seated-row` is the replacing row, tracked for the trace: an
  * accessory climbing 6–10 reps, never heavy. One more:
@@ -197,3 +199,21 @@ describe.each(ACTION_PERSONAS.map((p) => [p.persona.name, p] as const))(
     );
   }
 );
+
+it("a swap put in the plan after three running climbs, and one kept out of it does not", () => {
+  const legPress = (name: string) => {
+    const { persona, weeks } = ACTION_PERSONAS.find(
+      (p) => p.persona.name === name
+    )!;
+    return seasonOf(persona, weeks).sessions.flatMap((s) =>
+      s.lifts.filter((l) => l.exerciseId === "leg-press").map((l) => l.weight)
+    );
+  };
+  const kept = legPress("swaps-squat-today");
+  const changed = legPress("swaps-squat-changes-plan");
+  expect(new Set(kept).size).toBe(1);
+  // The same three sessions, and then the plan's.
+  expect(changed.slice(0, 3)).toEqual(kept.slice(0, 3));
+  expect(changed).toHaveLength(kept.length);
+  expect(changed.at(-1)).toBeGreaterThan(kept.at(-1)!);
+});
