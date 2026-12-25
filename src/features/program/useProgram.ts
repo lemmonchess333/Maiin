@@ -129,7 +129,8 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
-import { planWeightOf, replacementLoads, standInLoads } from "./standInLoads";
+import { planWeightOf } from "./fullLoad";
+import { replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";

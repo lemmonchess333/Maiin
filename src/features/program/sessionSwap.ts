@@ -23,10 +23,9 @@ import {
   stopsAtThreeSets,
   takesBodyweightFloor,
 } from "./roleTable";
-import { fullLoadOf } from "./lastSets";
+import { fullLoadOf, planWeightOf } from "./fullLoad";
 import { loadGridFor } from "./loadSteps";
-import type { StartFrom } from "./setStartValues";
-import { planWeightOf, standInLoads } from "./standInLoads";
+import { standInLoads } from "./standInLoads";
 import {
   weightAfterExerciseSwap,
   type StartingLoadContext,
@@ -62,7 +61,7 @@ export function swappedForToday(
      *  Train's Replace move it. Taken as it was, a deadlift last done 3 x 5
      *  at 105 kg started a Romanian deadlift's 3 x 8 at 105 (engine audit,
      *  30 November 2026, S2). */
-    lastSets?: readonly StartFrom[];
+    lastSets?: Parameters<typeof fullLoadOf>[0];
     loadContext?: StartingLoadContext;
     /** The lifter's kit (Lift18), whose steps the weight lands on. The
      *  load context carries it only with a body weight known, so an lb

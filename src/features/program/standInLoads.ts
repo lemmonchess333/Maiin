@@ -10,68 +10,13 @@
 import type { LiftUnit } from "@/lib/liftLoad";
 import { loadsTheLegs } from "./easierToday";
 import { EASE_BACK_SHARE } from "./liftLayoff";
+import { planWeightOf, restingFrom, type Loads } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
 import {
   loweringOf,
   type LoweredBy,
   type ProgramExercise,
 } from "./programTypes";
-
-type Loads = Pick<ProgramExercise, "weight" | "preDeloadWeight" | "lowered">;
-
-/** A lift's lowering while a rest keeps it down, not one for misses: that
- *  one says what the person can lift. */
-const restingFrom = (ex: Pick<ProgramExercise, "exerciseId" | "lowered">) => {
-  const lowering = loweringOf(ex);
-  return lowering?.unit === "kg" && lowering.rested ? lowering : undefined;
-};
-
-/** The plan's own weight for a lift, behind a lighter one: what a lift put
- *  in its place is worked out from. */
-export function planWeightOf(
-  ex: Pick<ProgramExercise, "exerciseId"> & Loads
-): number {
-  return Math.max(
-    ex.weight ?? 0,
-    ex.preDeloadWeight ?? 0,
-    restingFrom(ex)?.from ?? 0
-  );
-}
-
-/**
- * What a session asked for less than, on a lift the plan had lighter: saved
- * with the lift, so the next time it takes another's place its full weight
- * is this and not the lighter one just lifted. Read off the last session
- * alone, a leg press swapped in around a marathon took a share of a share
- * every time, from 127.5 kg to 2.5 (batch 4's own fault, 25 December 2026).
- */
-export interface LighterThan {
-  /** The lift's own weight, and the reps it was for. */
-  weightKg: number;
-  reps: number;
-  /** The lift was climbing back to it a step a session, not down for the
-   *  week or the day: a miss then says what the person can lift. */
-  climbing?: true;
-}
-
-/** The full weight behind a lift as a session asked for it, or undefined
- *  where it asked for that. `planned` is the plan's own copy of the lift,
- *  which an easier session's is lighter than with nothing behind it. */
-export function lighterThan(
-  ex: Pick<ProgramExercise, "exerciseId" | "reps"> & Loads,
-  planned?: Pick<ProgramExercise, "exerciseId"> & Loads
-): LighterThan | undefined {
-  const own = planWeightOf(ex);
-  if (own > ex.weight)
-    return {
-      weightKg: own,
-      reps: ex.reps,
-      ...((ex.preDeloadWeight ?? 0) > ex.weight ? {} : { climbing: true }),
-    };
-  const full =
-    planned?.exerciseId === ex.exerciseId ? planWeightOf(planned) : 0;
-  return full > ex.weight ? { weightKg: full, reps: ex.reps } : undefined;
-}
 
 /** How a stand-in's own climb back stands after its last session: where the
  *  next one starts, and whether the last one missed its reps. */

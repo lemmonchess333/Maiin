@@ -152,8 +152,8 @@ import {
   loadContextFrom,
   weightAfterExerciseSwap,
 } from "@/features/program/startingLoads";
+import { planWeightOf } from "@/features/program/fullLoad";
 import {
-  planWeightOf,
   replacementLoads,
   standInLoads,
 } from "@/features/program/standInLoads";

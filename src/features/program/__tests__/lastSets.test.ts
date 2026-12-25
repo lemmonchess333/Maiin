@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
-  fullLoadOf,
   groupLastSets,
   lastSetsByExercise,
   lastSetsBySlot,
   lastTimeOf,
 } from "../lastSets";
+import { fullLoadOf } from "../fullLoad";
 import type { WorkoutExercise, WorkoutSet } from "@/lib/savedWorkouts";
 import type { SavedProgrammeCompletion } from "@/lib/workoutCompletion";
 

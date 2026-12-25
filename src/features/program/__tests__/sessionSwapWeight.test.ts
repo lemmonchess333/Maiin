@@ -12,7 +12,7 @@ import { resetToBaseSets } from "../programEngine";
 import { scaleLoadForReps } from "../represcribe";
 import { normalizeExercise, type ProgramExercise } from "../programTypes";
 import { lbToKg } from "@/lib/weightUnits";
-import type { LighterThan } from "../standInLoads";
+import type { LighterThan } from "../fullLoad";
 
 const slot = (over: Partial<ProgramExercise>): ProgramExercise =>
   normalizeExercise({

@@ -32,7 +32,7 @@ import { createSessionShare, type SessionShareAction } from "@/lib/sessionPost";
 import { estimateLiftBurn } from "@/lib/workoutBurn";
 import type { ProgrammeCompletionContext } from "@/lib/workoutCompletion";
 import { liftPost, liftPostPreview, type LiftForPost } from "@/lib/liftPost";
-import { lighterThan } from "@/features/program/standInLoads";
+import { lighterThan } from "@/features/program/fullLoad";
 import type { LiftUnit } from "@/lib/liftLoad";
 import {
   liftPostMoments,

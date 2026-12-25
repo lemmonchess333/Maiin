@@ -27,7 +27,8 @@
  */
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { fullLoadOf, type LastSet } from "./lastSets";
+import { fullLoadOf } from "./fullLoad";
+import type { LastSet } from "./lastSets";
 import {
   loweringOf,
   type ProgramExercise,

@@ -77,7 +77,7 @@ export interface WorkoutExercise {
    *  lighter week, a race's weeks, an easier session): what a later swap
    *  or Add reads instead of the lighter one (`fullLoadOf`). Absent for a
    *  lift asked for at its own weight. */
-  lighterThan?: import("@/features/program/standInLoads").LighterThan;
+  lighterThan?: import("@/features/program/fullLoad").LighterThan;
 
   caloriesBurned: number;
   // Cardio-specific (optional)

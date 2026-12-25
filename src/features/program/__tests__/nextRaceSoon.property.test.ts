@@ -22,7 +22,7 @@ import { applySessionProgression } from "../sessionCompletion";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek } from "../programEngine";
 import type { ProgramExercise, ProgramState } from "../programTypes";
-import { planWeightOf } from "../standInLoads";
+import { planWeightOf } from "../fullLoad";
 import { raceBlockWeek } from "../weekPrescription";
 
 const EPS = 0.01;

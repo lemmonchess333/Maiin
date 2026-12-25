@@ -2,7 +2,7 @@ import type { Workout, WorkoutExercise } from "@/lib/savedWorkouts";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { ProgramExercise } from "./programTypes";
 import { followedWeight, sameWeight } from "./sessionSets";
-import { lighterThan, type LighterThan } from "./standInLoads";
+import { lighterThan, type LighterThan } from "./fullLoad";
 
 /** One set as Train's "Last:" line shows it. */
 export interface LastSet {
@@ -17,44 +17,6 @@ export interface LastSet {
   /** The lift's own weight, where the plan had it lighter that session:
    *  the same on every set of it (`WorkoutExercise.lighterThan`). */
   lighterThan?: LighterThan;
-}
-
-/** What a last session says a person lifts at the plan's own weight. */
-export interface FullLoad {
-  weight: number;
-  reps: number;
-  /** The session was on the way back to it, and what was lifted then. */
-  climbing?: { weight: number; reps: number; missed: boolean };
-}
-
-/**
- * The weight a last session stands for, and the reps it is for: the weight
- * most of its sets were lifted at with the fewest reps done at it, or the
- * lift's own behind it where the plan had it lighter that day (a lighter
- * week, a race's weeks, an easier session). What was lifted then can only
- * say more: a lighter session can move a weight up, never down
- * (`applySessionProgression`). Null with no sets.
- */
-export function fullLoadOf(
-  sets: readonly ({ weight: number; reps: number } & Pick<
-    LastSet,
-    "lighterThan"
-  >)[]
-): FullLoad | null {
-  const weight = followedWeight(sets);
-  if (weight === null) return null;
-  const reps = Math.min(
-    ...sets.filter((set) => sameWeight(set.weight, weight)).map((s) => s.reps)
-  );
-  const own = sets[0]?.lighterThan;
-  if (!own || weight >= own.weightKg) return { weight, reps };
-  return {
-    weight: own.weightKg,
-    reps: own.reps,
-    ...(own.climbing
-      ? { climbing: { weight, reps, missed: reps < own.reps } }
-      : {}),
-  };
 }
 
 /** A run of consecutive sets at one weight: "90 kg × 5, 5". */
