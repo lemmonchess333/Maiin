@@ -138,13 +138,30 @@ describe("controls draw that boundary", () => {
     const src = read("src/components/WorkoutSession.tsx");
     expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
     const quiet = read("src/components/ui/buttonClasses.ts").match(
-      /\n {2}(secondary|outline):\s*"([^"]*)"/g
+      /\n {2}(secondary|outline):\s*`([^`]*)`/g
     );
-    // Each on a card and on the page.
-    expect(quiet?.length).toBe(4);
+    expect(quiet?.length).toBe(2);
     for (const classes of quiet ?? [])
       // Dark keeps the outline variant's hairline.
       expect(classes).not.toMatch(/(?<!dark:)border-(?!transparent)/);
+  });
+
+  it("a quiet button takes its plate from the ground, white on the page and grey on a card", () => {
+    /* Asked for at the call, half the sheets left it out: Share was white
+       after a lift and grey after a run. */
+    const css = read("src/index.css");
+    const plate = (selector: string) =>
+      css
+        .slice(css.indexOf(`\n${selector}`))
+        .match(/--quiet-fill:\s*([^;]+);/)?.[1];
+    expect(plate(":root,\n.bg-background {")).toBe("hsl(var(--card))");
+    expect(plate(".bg-card,\n")).toBe("hsl(var(--fill))");
+    expect(plate(".dark,\n.dark .bg-background,")).toBe("hsl(var(--fill))");
+    const classes = read("src/components/ui/buttonClasses.ts");
+    expect(classes).toContain(
+      '"bg-[var(--quiet-fill)] shadow-[var(--quiet-shadow)]"'
+    );
+    expect(read("src/components/ui/Button.tsx")).not.toMatch(/\bon\?:/);
   });
 
   it("the reorder grip is not faded under 3:1", () => {

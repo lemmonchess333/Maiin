@@ -243,7 +243,6 @@ export default function UnifiedTrainWeekStrip({
               <Button
                 key={lift.index}
                 variant={active ? "neutral" : "secondary"}
-                on="page"
                 size="sm"
                 onClick={() => {
                   haptic("select");

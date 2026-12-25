@@ -10,7 +10,11 @@ import {
   type RaceEventDistance,
 } from "./spaceDefs";
 import type { RaceBrowseFilters } from "./raceBrowse";
-import { PRESS_BUTTON, optionTile } from "@/components/ui/buttonClasses";
+import {
+  PRESS_BUTTON,
+  QUIET_PLATE,
+  optionTile,
+} from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
 
 const catalogue = raceSpaceDefs();
@@ -46,7 +50,7 @@ const chip = (selected: boolean) =>
     PRESS_BUTTON,
     selected
       ? "bg-segment-selected text-segment-selected-foreground border border-transparent"
-      : "bg-card text-foreground surface-flat dark:bg-muted dark:chip-edge border border-transparent"
+      : cn(QUIET_PLATE, "text-foreground border border-transparent")
   );
 
 /**

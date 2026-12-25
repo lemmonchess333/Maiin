@@ -126,7 +126,6 @@ export default function YourRoutes() {
           {more && (
             <Button
               variant="secondary"
-              on="page"
               fullWidth
               loading={!settled}
               onClick={() => setLatest((count) => count + PAGE)}

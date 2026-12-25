@@ -309,7 +309,6 @@ export default function GymProfileSheet({
                 </Button>
                 <Button
                   variant="secondary"
-                  on="page"
                   fullWidth
                   disabled={!newName.trim()}
                   onClick={handleSaveCustom}

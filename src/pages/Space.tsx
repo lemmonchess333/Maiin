@@ -287,7 +287,6 @@ function RaceEventHeader({
               aria-label="Enter this race on the organiser’s website, outside Tropos"
               className={buttonClasses({
                 variant: "secondary",
-                on: "page",
                 className: "gap-2",
               })}
             >
@@ -302,7 +301,6 @@ function RaceEventHeader({
               rel="noopener noreferrer"
               className={buttonClasses({
                 variant: "secondary",
-                on: "page",
                 className: "gap-2",
               })}
             >
@@ -313,7 +311,6 @@ function RaceEventHeader({
           {!past && (
             <Button
               variant="secondary"
-              on="page"
               onClick={() => {
                 haptic("light");
                 navigate(
@@ -822,7 +819,6 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
                   memberPosts.length > 0 && (
                     <Button
                       variant="secondary"
-                      on="page"
                       className="rounded-full"
                       leftIcon={<PenLine className="size-4" />}
                       onClick={() => openComposer(false)}

@@ -649,7 +649,6 @@ export default function DayActionContent({
                   {!isRaceTemplate && (
                     <Button
                       variant="outline"
-                      on="page"
                       fullWidth
                       disabled={pending}
                       leftIcon={<Check className="size-4" />}
@@ -739,7 +738,6 @@ export default function DayActionContent({
                     <>
                       <Button
                         variant="outline"
-                        on="page"
                         fullWidth
                         disabled={pending}
                         onClick={() => setShowMovePicker((v) => !v)}
@@ -819,7 +817,6 @@ export default function DayActionContent({
             {(run.status === "skipped" || run.status === "race_no_show") && (
               <Button
                 variant="outline"
-                on="page"
                 fullWidth
                 disabled={pending}
                 leftIcon={<RotateCcw className="size-4" />}
@@ -904,7 +901,6 @@ export default function DayActionContent({
           {lift.status === "skipped" && lift.index !== null && (
             <Button
               variant="outline"
-              on="page"
               fullWidth
               disabled={pending}
               leftIcon={<RotateCcw className="size-4" />}

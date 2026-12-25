@@ -124,7 +124,6 @@ export default function CircuitFinish({
                   <Button
                     key={choice.effort}
                     variant="secondary"
-                    on="page"
                     aria-pressed={chosen}
                     disabled={saving}
                     onClick={() => {

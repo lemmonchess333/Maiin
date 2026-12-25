@@ -96,7 +96,6 @@ function YourYear({
       <div className="mt-auto pt-8">
         <Button
           variant="secondary"
-          on="page"
           fullWidth
           onClick={() => {
             haptic("light");

@@ -16,7 +16,7 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { SECONDARY_ON_PAGE } from "@/components/ui/buttonClasses";
+import { QUIET_PLATE } from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
@@ -61,7 +61,7 @@ const VARIANT_CLASSES: Record<ChoiceVariant, string> = {
   primary:
     "bg-primary-strong text-primary-foreground hover:bg-primary-strong/90 text-sm font-semibold",
   // On the sheet's own grey, where a grey plate had no edge in light.
-  secondary: `${SECONDARY_ON_PAGE} text-sm font-semibold`,
+  secondary: `${QUIET_PLATE} text-foreground hover:bg-[var(--quiet-hover)] text-sm font-semibold`,
   ghost: "text-muted-foreground hover:text-foreground text-sm font-medium",
   /* The running CTA, added when a second consumer surfaced it exactly as
      this file's header anticipated: FellBehindSheet is a run surface,

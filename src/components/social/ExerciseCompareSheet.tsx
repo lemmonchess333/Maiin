@@ -234,7 +234,7 @@ export default function ExerciseCompareSheet({
           </ProfileLink>
         </div>
 
-        <Button variant="secondary" on="page" fullWidth onClick={onClose}>
+        <Button variant="secondary" fullWidth onClick={onClose}>
           Close
         </Button>
       </div>

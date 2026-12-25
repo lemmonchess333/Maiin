@@ -295,7 +295,7 @@ describe("SegmentedControl", () => {
     expect(unselected).toContain("text-muted-foreground");
   });
 
-  it("wrapped, the unselected pills are muted and the selected one is filled", () => {
+  it("wrapped, the unselected pills are quiet plates and the selected one is filled", () => {
     render(
       <SegmentedControl
         options={DAYS}
@@ -309,7 +309,7 @@ describe("SegmentedControl", () => {
       "bg-segment-selected"
     );
     expect(screen.getByRole("radio", { name: "3" }).className).toContain(
-      "bg-muted"
+      "bg-[var(--quiet-fill)]"
     );
   });
 

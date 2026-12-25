@@ -34,7 +34,6 @@ export default function WorkoutCoachOffer({
         <div className="ml-auto flex items-center">
           <Button
             variant="secondary"
-            on="page"
             className="whitespace-nowrap"
             onClick={onAccept}
           >

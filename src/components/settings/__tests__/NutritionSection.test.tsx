@@ -779,7 +779,7 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
     expect(screen.queryByText(/^[−+].*kcal a day$/)).toBeNull();
     expect(screen.queryByText(/offset$/)).toBeNull();
     const reset = screen.getByRole("button", { name: "Reset to calculated" });
-    expect(reset).toHaveClass("bg-muted");
+    expect(reset).toHaveClass("bg-[var(--quiet-fill)]");
   });
 
   it("keeps the goal's offset label when no override is set", () => {

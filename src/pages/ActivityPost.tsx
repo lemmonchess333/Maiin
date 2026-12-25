@@ -270,7 +270,6 @@ function OwnPostPhotos({
     <div className="space-y-2">
       <Button
         variant="secondary"
-        on="page"
         fullWidth
         leftIcon={<Camera className="size-4" aria-hidden />}
         disabled={!online}

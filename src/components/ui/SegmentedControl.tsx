@@ -51,6 +51,7 @@ import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { QUIET_PLATE } from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 
 /** Horizontal drag threshold (px) before a track press enters thumb-scrub mode. */
@@ -430,9 +431,9 @@ function SegmentedControl<T extends string | number>({
                             "bg-segment-thumb segment-pill-surface"
                         )
                     : // Unselected: transparent on the shared track (fill), or
-                      // an individual muted pill when wrapped (no track behind).
+                      // a pill of its own when wrapped (no track behind).
                       layout === "wrap"
-                      ? "bg-muted text-muted-foreground"
+                      ? cn(QUIET_PLATE, "text-muted-foreground")
                       : "text-muted-foreground"
             )}
           >

@@ -158,7 +158,6 @@ export default function RouteSetupSection({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                on="page"
                 className="flex-1"
                 disabled={saving}
                 onClick={() => setSaveOpen(false)}
@@ -189,7 +188,6 @@ export default function RouteSetupSection({
         <div className="grid grid-cols-2 gap-2 @max-[18em]:grid-cols-1">
           <Button
             variant="secondary"
-            on="page"
             fullWidth
             leftIcon={<Route className="size-4" />}
             onClick={() => {

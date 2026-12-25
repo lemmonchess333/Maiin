@@ -644,6 +644,33 @@
   --achievement-strong: 45 92% 58%;
 }
 
+/* The quiet plate (`QUIET_PLATE`, buttonClasses.ts): a labelled button or a
+   loose chip takes its fill from the ground under it, so no call site has to
+   say which that is. White on light's grey page and on a sheet, grey on a
+   white card. Dark draws one plate on both. */
+:root,
+.bg-background {
+  --quiet-fill: hsl(var(--card));
+  --quiet-hover: hsl(var(--card) / 0.8);
+  --quiet-shadow: var(--ds-shadow-flat);
+}
+.bg-card,
+.food-day-card,
+.session-bleed-card,
+.ds-status-banner {
+  --quiet-fill: hsl(var(--fill));
+  --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
+  --quiet-shadow: 0 0 transparent;
+}
+.dark,
+.dark .bg-background,
+.dark .bg-card,
+.dark :is(.food-day-card, .session-bleed-card, .ds-status-banner) {
+  --quiet-fill: hsl(var(--fill));
+  --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
+  --quiet-shadow: var(--ds-shadow-chip);
+}
+
 /* Default border colour. Must live in @layer base so explicit
    `border-{color}` utilities (Tailwind's `utilities` layer) win the
    cascade. As an UNLAYERED rule this beat every border-color utility,

@@ -641,7 +641,6 @@ export default function TrainingBlockCard({
                 never the focus, the prescription, exercises or loads. */}
             <Button
               variant="secondary"
-              on="page"
               className="w-full"
               onClick={() => {
                 haptic("light");
@@ -661,7 +660,6 @@ export default function TrainingBlockCard({
                 screen reader — the confirm button included. */}
             <Button
               variant="secondary"
-              on="page"
               className="w-full"
               onClick={() => {
                 haptic("light");
@@ -806,7 +804,6 @@ export default function TrainingBlockCard({
             </Button>
             <Button
               variant="secondary"
-              on="page"
               className="w-full"
               loading={busy}
               onClick={() => {
@@ -827,7 +824,6 @@ export default function TrainingBlockCard({
             </Button>
             <Button
               variant="secondary"
-              on="page"
               className="w-full"
               loading={busy}
               onClick={() => {

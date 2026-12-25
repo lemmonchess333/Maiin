@@ -221,11 +221,7 @@ export default function WeeklyChallengeCard({
      the progress. */
   const actionStyle = leads
     ? { variant: "neutral" as const }
-    : {
-        variant: "secondary" as const,
-        /* It stands on the page, as the medal does. */
-        on: "page" as const,
-      };
+    : { variant: "secondary" as const };
   const done = Math.min(myWeeklyCount, target);
 
   return (

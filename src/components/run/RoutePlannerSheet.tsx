@@ -361,7 +361,6 @@ export default function RoutePlannerSheet({
           <div className="flex gap-2">
             <Button
               variant="outline"
-              on="page"
               className="flex-1"
               disabled={saving}
               onClick={() => setSaveOpen(false)}

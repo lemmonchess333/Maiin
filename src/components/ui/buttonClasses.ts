@@ -24,11 +24,18 @@ export type ButtonVariant =
 
 export type ButtonSize = "sm" | "md" | "lg";
 
-/** What a quiet button stands on. A grey fill is the button on a white
- *  card; on light's grey page the same button is a white plate, as iOS
- *  draws one. Dark draws both the same. It only changes the variants with
- *  no fill of their own (`secondary`, `outline`). */
-export type ButtonGround = "card" | "page";
+/** The quiet plate: a labelled button with no colour of its own, and a loose
+ *  chip not yet picked. A grey fill is the button on a white card; on
+ *  light's grey page, and on a sheet, which is that same grey, it is a
+ *  white plate, as iOS draws one. Dark draws both the same.
+ *
+ *  The ground sets it, not the call: `.bg-card` and `.bg-background` carry
+ *  the plate for what stands on them (`--quiet-fill`, index.css). It was a
+ *  prop, and half the sheets left it out, so "New food" was white in
+ *  Settings and grey on Food's sheet, and Share was white after a lift and
+ *  grey after a run. */
+export const QUIET_PLATE =
+  "bg-[var(--quiet-fill)] shadow-[var(--quiet-shadow)]";
 
 /** How far a thing gives under a finger, and how fast: a card by 2%, a
  *  button by 3%, a round one by 5%, each in 120 ms. A big surface moves
@@ -56,7 +63,7 @@ export const PRESS_PHOTO =
  *  card before it is picked too; dark keeps its quiet tile on a sheet. */
 export function optionTile(
   picked: boolean,
-  on: ButtonGround | "sheet"
+  on: "card" | "page" | "sheet"
 ): string {
   if (picked) return "border border-primary bg-card ring-1 ring-primary";
   return {
@@ -132,7 +139,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   // The same button as `neutral`, on purpose: the chrome is neutral
   // (DS10), so the generic filled button has one look under both names.
   primary: NEUTRAL,
-  secondary: "bg-muted text-foreground hover:bg-muted/80 chip-edge",
+  secondary: `${QUIET_PLATE} text-foreground hover:bg-[var(--quiet-hover)]`,
   destructive:
     "bg-destructive text-destructive-foreground hover:bg-destructive/90",
   // 10% red tint + the AA red TEXT step — soft "danger zone" actions that
@@ -142,11 +149,12 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   // hue at the lightness AA needs. The TINT stays the identity.
   "destructive-tinted":
     "bg-destructive/10 text-destructive-strong hover:bg-destructive/20 chip-edge",
-  ghost: "bg-transparent text-foreground hover:bg-muted",
+  // `ghost-word` only names it for `PageShell`: a word with no plate looks
+  // indented by its own padding when it ends a header.
+  ghost: "ghost-word bg-transparent text-foreground hover:bg-muted",
   // Light has no outlined buttons: a labelled button is told by its fill,
   // so this is the secondary pill there. Dark keeps the hairline.
-  outline:
-    "bg-muted text-foreground border border-transparent hover:bg-muted/80 dark:bg-transparent dark:border-border dark:hover:bg-muted",
+  outline: `${QUIET_PLATE} text-foreground border border-transparent hover:bg-[var(--quiet-hover)] dark:bg-transparent dark:shadow-none dark:border-border dark:hover:bg-muted`,
   // Filled coral CTA. The fill is --running-fill, NOT the bare identity:
   // the identity is under 4.5:1 with white on it. The identity itself still drives every
   // tint.
@@ -174,19 +182,6 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-lifting/10 text-lifting-strong hover:bg-lifting/12 chip-edge",
   neutral: NEUTRAL,
 };
-
-const ON_PAGE: Partial<Record<ButtonVariant, string>> & {
-  secondary: string;
-} = {
-  secondary:
-    "bg-card text-foreground surface-flat hover:bg-card/80 dark:bg-muted dark:chip-edge dark:hover:bg-muted/80",
-  outline:
-    "bg-card text-foreground surface-flat hover:bg-card/80 border border-transparent dark:bg-transparent dark:border-border dark:shadow-none dark:hover:bg-muted",
-};
-
-/** A quiet button on the page, or on a sheet, which is the page's own grey
- *  in light: for `ChoiceSheet`, which sizes its own rows. */
-export const SECONDARY_ON_PAGE = ON_PAGE.secondary;
 
 /**
  * Size → height + padding + text + icon gap. `md` is the canonical
@@ -222,20 +217,18 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 export function buttonClasses(opts?: {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  on?: ButtonGround;
   fullWidth?: boolean;
   className?: string;
 }): string {
   const {
     variant = "primary",
     size = "md",
-    on = "card",
     fullWidth = false,
     className,
   } = opts ?? {};
   return cn(
     BASE_CLASSES,
-    (on === "page" && ON_PAGE[variant]) || VARIANT_CLASSES[variant],
+    VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     fullWidth && "w-full",
     className

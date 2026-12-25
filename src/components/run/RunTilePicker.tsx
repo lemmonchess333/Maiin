@@ -202,7 +202,6 @@ export default function RunTilePicker({
           </Button>
           <Button
             variant="outline"
-            on="page"
             fullWidth
             leftIcon={<SlidersHorizontal className="size-4" />}
             onClick={onMoreOptions}

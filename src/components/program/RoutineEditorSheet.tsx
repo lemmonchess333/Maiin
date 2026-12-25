@@ -340,7 +340,6 @@ export default function RoutineEditorSheet({
 
             <Button
               variant="outline"
-              on="page"
               fullWidth
               leftIcon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => setPickerOpen(true)}

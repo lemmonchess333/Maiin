@@ -139,7 +139,7 @@ export default function CircleShareSheet({
             <p className="text-small text-muted-foreground">
               Couldn&rsquo;t load your circles.
             </p>
-            <Button variant="secondary" on="page" onClick={() => void reload()}>
+            <Button variant="secondary" onClick={() => void reload()}>
               Try again
             </Button>
           </div>

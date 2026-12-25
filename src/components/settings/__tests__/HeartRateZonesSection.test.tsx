@@ -146,7 +146,7 @@ describe("HeartRateZonesSection", () => {
     renderSection();
     const set = screen.getByRole("button", { name: "Set" });
     expect(set.className).toContain("min-h-[44px]");
-    expect(set.className).toContain("bg-muted");
+    expect(set.className).toContain("bg-[var(--quiet-fill)]");
   });
 
   it("draws Set max HR and its Save in the run coral at full size", () => {

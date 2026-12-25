@@ -1581,7 +1581,6 @@ export default function Home() {
               </p>
               <Button
                 variant="secondary"
-                on="page"
                 className="shrink-0"
                 loading={programRetrying}
                 onClick={retryTraining}

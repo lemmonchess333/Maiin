@@ -1819,7 +1819,6 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
-                      on="page"
                       size="md"
                       className="min-w-fit flex-1"
                       disabled={publishBusy}
@@ -1829,7 +1828,6 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
-                      on="page"
                       size="md"
                       className="min-w-fit flex-1"
                       disabled={publishBusy}

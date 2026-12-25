@@ -179,7 +179,6 @@ export default function RoutePreviewSheet({
           {showSave && (
             <Button
               variant="outline"
-              on="page"
               className="flex-1"
               loading={saving}
               onClick={handleSave}

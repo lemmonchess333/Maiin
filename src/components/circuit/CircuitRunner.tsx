@@ -201,7 +201,6 @@ export default function CircuitRunner({
         </Button>
         <Button
           variant="secondary"
-          on="page"
           size="lg"
           className="min-w-[120px] flex-1"
           onClick={onSkip}

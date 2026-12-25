@@ -270,7 +270,6 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           {next && (
             <Button
               variant="secondary"
-              on="page"
               fullWidth
               loading={more}
               onClick={() => void loadMore()}

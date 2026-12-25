@@ -3177,7 +3177,6 @@ export default function WorkoutSession({
               {finishEarlyOffered && (
                 <Button
                   variant="secondary"
-                  on="page"
                   aria-label="Finish workout"
                   onClick={() => {
                     haptic("medium");
@@ -4157,7 +4156,6 @@ export default function WorkoutSession({
           {/* Add exercise for today */}
           <Button
             variant="secondary"
-            on="page"
             fullWidth
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={openAddPicker}
@@ -4223,7 +4221,6 @@ export default function WorkoutSession({
           <div className="mx-4 mb-3 mt-3 flex justify-center">
             <Button
               variant="secondary"
-              on="page"
               leftIcon={<Timer className="size-4" aria-hidden="true" />}
               onClick={() => {
                 haptic("light");
@@ -4257,7 +4254,6 @@ export default function WorkoutSession({
             {lastCompleted && (
               <Button
                 variant="secondary"
-                on="page"
                 aria-label="Undo last set"
                 onClick={handleUndo}
                 leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}

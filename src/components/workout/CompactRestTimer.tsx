@@ -129,7 +129,6 @@ export default function CompactRestTimer({
           {!done && target - seconds > 0 && (
             <Button
               variant="secondary"
-              on="page"
               className={cn(
                 "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:hidden"
               )}
@@ -144,7 +143,6 @@ export default function CompactRestTimer({
           )}
           <Button
             variant="secondary"
-            on="page"
             className="whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:hidden"
             aria-label="Add 15 seconds of rest"
             onClick={() => {
@@ -156,7 +154,6 @@ export default function CompactRestTimer({
           </Button>
           <Button
             variant="secondary"
-            on="page"
             className="whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:px-[12px]"
             onClick={() => {
               haptic("light");
@@ -177,7 +174,6 @@ export default function CompactRestTimer({
             <Button
               key={preset.seconds}
               variant="secondary"
-              on="page"
               className="font-mono tabular-nums px-3 text-sm"
               onClick={() => {
                 haptic("select");

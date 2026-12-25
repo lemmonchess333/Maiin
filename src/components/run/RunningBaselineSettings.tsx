@@ -86,7 +86,7 @@ export default function RunningBaselineSettings({
         </p>
       </div>
       {value === null ? (
-        <Button variant="outline" on="page" onClick={() => onChange(empty)}>
+        <Button variant="outline" onClick={() => onChange(empty)}>
           Add starting point
         </Button>
       ) : !asking ? (
@@ -125,7 +125,7 @@ export default function RunningBaselineSettings({
                 : ""}
             </p>
           )}
-          <Button variant="outline" on="page" onClick={() => setEditing(true)}>
+          <Button variant="outline" onClick={() => setEditing(true)}>
             Change
           </Button>
         </div>
@@ -231,18 +231,13 @@ export default function RunningBaselineSettings({
           )}
           <div className="flex flex-wrap gap-2">
             {valid && (
-              <Button
-                variant="outline"
-                on="page"
-                onClick={() => setEditing(false)}
-              >
+              <Button variant="outline" onClick={() => setEditing(false)}>
                 Done
               </Button>
             )}
             {recentStart && (
               <Button
                 variant="outline"
-                on="page"
                 onClick={() => {
                   onChange(recentStart);
                   setEditing(false);

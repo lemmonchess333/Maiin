@@ -413,7 +413,6 @@ export default function PlateCalculatorSheet({
               <Button
                 key={plate}
                 variant="secondary"
-                on="page"
                 size="md"
                 aria-label={`Add ${plate} ${label} plate per side`}
                 onClick={() => handleAddPlate(plate)}
@@ -483,7 +482,7 @@ export default function PlateCalculatorSheet({
 
         {canApplyCustom ? (
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" on="page" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button
@@ -497,7 +496,7 @@ export default function PlateCalculatorSheet({
           </div>
         ) : canApplyNearest && baseBreakdown ? (
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" on="page" onClick={onClose}>
+            <Button variant="outline" onClick={onClose}>
               Done
             </Button>
             <Button
@@ -515,12 +514,7 @@ export default function PlateCalculatorSheet({
             </Button>
           </div>
         ) : (
-          <Button
-            variant="outline"
-            on="page"
-            className="w-full"
-            onClick={onClose}
-          >
+          <Button variant="outline" className="w-full" onClick={onClose}>
             Done
           </Button>
         )}

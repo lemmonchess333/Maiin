@@ -278,7 +278,6 @@ function ScheduleLayoutSheetBody({
               <Button
                 fullWidth
                 variant="secondary"
-                on="page"
                 disabled={saving}
                 onClick={() => setReviewing(false)}
               >
@@ -423,7 +422,6 @@ function ScheduleLayoutSheetBody({
             <div className="flex gap-2">
               <Button
                 variant="secondary"
-                on="page"
                 onClick={requestClose}
                 disabled={saving}
                 className={

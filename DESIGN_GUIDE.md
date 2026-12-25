@@ -105,16 +105,17 @@ or coloured `rgba()` into components.
   by accident; a change meant for dark changes the pinned file with it.
 - **An outline means "type here".** A field and a number box have the one 3:1
   edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
-  (`bg-muted`), or a white one standing on the page (`on="page"`), with no
-  outline: its word is what identifies it.
+  on a white card and a white one on the page or a sheet, with no outline:
+  its word is what identifies it. The ground sets which (`QUIET_PLATE`), so a
+  call site never says; an unpicked loose chip is the same plate.
 - **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
   light, under the one bold label. In a list of options, `optionTile(picked, on)`
   with an `OptionMark`: a white tile with a solid line and a filled mark.
   Not picked, it follows what it stands on, which every call names: white on
   the page (`"page"`: setup, the two Pro plans) and on a sheet (`"sheet"`),
   which is the page's own grey, and grey only inside a white card or dialog
-  (`"card"`). A loose chip is a filled pill (`FilterChip`), white before it is
-  picked on the page or a sheet and grey on a card, and the day you are on in a
+  (`"card"`). A loose chip is a filled pill (`FilterChip`), the quiet plate
+  before it is picked, and the day you are on in a
   week is a disc of ink. Never a sport's tint: it
   says "running" where it means "chosen".
 
