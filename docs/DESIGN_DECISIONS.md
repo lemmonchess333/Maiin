@@ -1314,7 +1314,7 @@ Asked whether anything else in the second set of mockups was better than ours (Â
 - **A run, a rest day and a free day keep the taller card.** A run says more, and on the short one its words covered the photograph; nothing is listed under it.
 - **A day done is filled in its sport's colour with a white tick** in Train's week and its past weeks (`doneDayFill`), half and half for a day of both, as Home fills its bars. The colours are the ones made for white on top (`--running-fill`, `--lifting-fill`), 4.5:1 or more in both themes. A dark tint with a dot under it read as switched off. A filled day has no dot; the day you are on keeps its own.
 - **On Food, what comes and goes is under the diary**: "What fits the rest of today" and the question about the daily target. Both arrived above it a moment after the page, so they also moved every meal down. The wheel, the week, the macros and the box to type in are where they were.
-- **The race banner on Together is 228 px,** from 280, so Circles starts sooner. It grows with its words.
+- **The race banner on Together is 228 px,** from 280, so Circles starts sooner. It grows with its words, and while the group's count is read it waits at the height it had last time.
 - **A pin stands beside the live run's main figure.** A tap on distance, pace or time has always swapped it, and only a screen reader was told.
 - **Settings, Social & privacy says who can follow**: "Approved only" or "Open to all". It was the one row of its kind with nothing beside it.
 - **Not taken:** two-line exercise rows, which drop the weight or last time, and the mockup's smaller calorie ring.
