@@ -66,6 +66,7 @@ const {
 // "who does exiting recovery return to?" rule on this side, and already
 // pinned to the client copy by a cross-test.
 const { resolveRecoveryExit } = require("./runModeResolution");
+const { offRecorded, todayFor } = require("./runsOff");
 // One-off run move (RUN-RESCHEDULE-01), pinned by a parity cross-test.
 const {
   computeRunMove,
@@ -1449,8 +1450,7 @@ function restoreWorkoutDay(state, command) {
  * the transaction-current profile and runPlan, so a client that believes it
  * still has a race cannot talk the server into preserving one.
  */
-function skipRecoveryEarly(state, profile, command) {
-  void command;
+function skipRecoveryEarly(state, profile, now) {
   const runPlan = isPlainObject(state.runPlan) ? state.runPlan : null;
   if (!runPlan || runPlan.phase !== "recovery") {
     failedPrecondition("You are not in a recovery window.");
@@ -1476,8 +1476,13 @@ function skipRecoveryEarly(state, profile, command) {
     // The race is done and no successor exists. Drop the plan wholesale —
     // `runPlan` is DELETED rather than set undefined (Firestore rejects
     // undefined), matching every other clear in this reducer.
+    // A pause said of it goes too, and leaves the days it held (D2).
     const { runPlan: _dropped, ...withoutPlan } = state;
-    return { state: { ...withoutPlan, runDays: [] }, profile: exit };
+    const runsOff = offRecorded(state, todayFor(profile, now));
+    return {
+      state: { ...withoutPlan, runDays: [], ...(runsOff ? { runsOff } : {}) },
+      profile: exit,
+    };
   }
 
   // Back-to-back: a newer future race was set during the window, so stay in
@@ -2742,7 +2747,7 @@ function applyProgramCommand({ state, profile, command, now }) {
   // here for the same reason completeWorkoutDay is: the plain switch below
   // returns state alone.
   if (validated.kind === "skipRecoveryEarly") {
-    const result = skipRecoveryEarly(current, profile || {}, validated);
+    const result = skipRecoveryEarly(current, profile || {}, now);
     return {
       state: { ...result.state, updatedAt: now },
       effects: { profile: result.profile },

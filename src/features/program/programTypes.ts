@@ -1235,7 +1235,8 @@ export interface ProgramState {
    * weeks are not read as missed once the runs are back (`runsOffInWeek`). `until` is
    * the day they came back, or the day something else was said. `lifts` says the
    * lifts waited with them, which only an illness makes them do. Written by
-   * `runPauseChange.ts`.
+   * `runPauseChange.ts`, and by whatever ends a plan with a pause on it
+   * (`keepingOffRecord`; functions/lib/runsOff.js).
    */
   runsOff?: { from: string; until: string; lifts?: true }[];
   /**

@@ -50,8 +50,9 @@ const PROGRAM_STATE_KEYS = new Set([
   // alone writes it, and no function reads it.
   "easyRaceOn",
   // D2: the stretches the plan held no runs, for the streak's rest days, and
-  // the run weekdays of the weeks gone by it gave no run on. The app alone
-  // writes both. The league reads `runsOff`, and the pause itself, only to
+  // the run weekdays of the weeks gone by it gave no run on. The app
+  // writes both, and the server `runsOff` where it ends a plan that holds a
+  // pause (runsOff.js). The league reads `runsOff`, and the pause itself, only to
   // keep a week's planned sessions from falling (`weekLostRuns`,
   // leagues.js); nothing it writes says why.
   "runsOff",

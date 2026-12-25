@@ -16,6 +16,7 @@
 const { utcDateString, parseUtcDate } = require("./dateUtils");
 const { isSameRace, resolveRecoveryExit } = require("./runModeResolution");
 const raceDayCompletion = require("./raceDayCompletion");
+const { offRecorded, todayFor } = require("./runsOff");
 
 const _utcDateString = utcDateString;
 const _parseUtcDate = parseUtcDate;
@@ -317,6 +318,14 @@ function _decideReconciliationActions(
       });
       orphanedGoalCleared = true;
     }
+  }
+
+  // D2: a pause that ends with its plan leaves the days it held, or the
+  // streak held through them is gone overnight (runsOff.js). The merge write
+  // replaces the array, so it is sent whole.
+  if (updatePayload.runPlan && updatePayload.runPlan.pause === null) {
+    const runsOff = offRecorded(programState, todayFor(profile, nowMs));
+    if (runsOff) updatePayload.runsOff = runsOff;
   }
 
   if (

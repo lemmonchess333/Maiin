@@ -105,7 +105,7 @@ import {
   unpaused,
   withoutPause,
 } from "./pausedRunWeek";
-import { runsAreOff } from "@/lib/runPause";
+import { keepingOffRecord, runsAreOff } from "@/lib/runPause";
 import { weekScheduleFor } from "@/lib/trainingResolver";
 import {
   starterRunPlan,
@@ -975,7 +975,13 @@ export function rollRunWeek(
     // The week left behind takes its easier week with it, and its lighter
     // week unless the lifts are already in the week reached
     // (`reductionWeek.ts`).
-    state: withoutPassedReductions(advanced, next.weekStart),
+    // A pause that ends here with its plan, a starter goal finished, leaves
+    // the days it held (`keepingOffRecord`).
+    state: keepingOffRecord(
+      rolling,
+      withoutPassedReductions(advanced, next.weekStart),
+      next.plannedFrom ?? next.weekStart
+    ),
     ...(runs.starterFinishedOn && {
       starterFinishedOn: runs.starterFinishedOn,
     }),
