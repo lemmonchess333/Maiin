@@ -18,7 +18,13 @@ import {
   seedFirestore,
 } from "@/test/firestoreHarness";
 import { useSessionsInFlight } from "../useSessionsInFlight";
-import { useWorkoutDraft, computeDraftIdentity } from "../useWorkoutDraft";
+import {
+  clearWorkoutDraft,
+  computeDraftIdentity,
+  useWorkoutDraft,
+} from "../useWorkoutDraft";
+import { holdSessionsInFlight } from "@/lib/sessionsInFlightHold";
+import { writeString } from "@/lib/localStore";
 import {
   writeStoredRun,
   clearStoredRun,
@@ -241,5 +247,78 @@ describe("useSessionsInFlight", () => {
     expect(result.current.drafts).toEqual([]);
     saveDraft("user-A");
     expect(result.current.drafts.map((d) => d.identity)).toEqual([IDENTITY]);
+  });
+
+  it("draws nothing again when something else is stored", () => {
+    saveDraft("user-A");
+    let draws = 0;
+    const { result } = renderHook(() => {
+      draws += 1;
+      return useSessionsInFlight("user-A");
+    });
+    const { drafts } = result.current;
+    draws = 0;
+    act(() => {
+      writeString("tropos-something-else", "1");
+    });
+    expect(draws).toBe(0);
+    // Anchored: the same write of a run is seen.
+    act(() => saveRun("user-A"));
+    expect(result.current.run).not.toBeNull();
+    expect(draws).toBeGreaterThan(0);
+    expect(drafts).toHaveLength(1);
+  });
+
+  describe("under a workout screen (holdSessionsInFlight)", () => {
+    it("waits while the workout saves its draft, and reads it as it closes", () => {
+      const { result } = renderHook(() => useSessionsInFlight("user-A"));
+      const release = holdSessionsInFlight();
+      saveDraft("user-A");
+      expect(result.current.drafts).toEqual([]);
+      act(() => release());
+      expect(result.current.drafts.map((d) => d.identity)).toEqual([IDENTITY]);
+    });
+
+    it("never offers back a workout finished after the app came back mid-way", () => {
+      const { result } = renderHook(() => useSessionsInFlight("user-A"));
+      const release = holdSessionsInFlight();
+      saveDraft("user-A");
+      // The phone unlocked during a rest: the draft is read then.
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(result.current.drafts).toHaveLength(1);
+      // Finished: storage is as it was before the workout began.
+      act(() => clearWorkoutDraft("user-A"));
+      act(() => release());
+      expect(result.current.drafts).toEqual([]);
+    });
+
+    it("gives an account that signs in meanwhile its own sessions", () => {
+      saveDraft("user-A");
+      const { result, rerender } = renderHook(
+        ({ uid }: { uid: string }) => useSessionsInFlight(uid),
+        { initialProps: { uid: "user-A" } }
+      );
+      const release = holdSessionsInFlight();
+      rerender({ uid: "user-B" });
+      expect(result.current.drafts).toEqual([]);
+      act(() => release());
+      expect(result.current.drafts).toEqual([]);
+    });
+
+    it("waits for the last of two workout screens", () => {
+      const { result } = renderHook(() => useSessionsInFlight("user-A"));
+      const first = holdSessionsInFlight();
+      const second = holdSessionsInFlight();
+      saveDraft("user-A");
+      act(() => {
+        first();
+        first();
+      });
+      expect(result.current.drafts).toEqual([]);
+      act(() => second());
+      expect(result.current.drafts).toHaveLength(1);
+    });
   });
 });

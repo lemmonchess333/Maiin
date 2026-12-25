@@ -1,11 +1,5 @@
 import { recentWaterSizes, rememberWaterSize } from "@/lib/recentWaterSizes";
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useSyncExternalStore,
-} from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { doc, onSnapshot, type Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
@@ -34,8 +28,10 @@ import { readJson, scopedKey } from "@/lib/localStore";
 import {
   keepStream,
   lingerStream,
+  onceEach,
   registerSharedStreamReset,
 } from "@/lib/sharedStreamRegistry";
+import { useSharedRead } from "@/hooks/useSharedRead";
 import { toast } from "@/lib/toast";
 export interface WaterLog {
   ml: number;
@@ -56,6 +52,11 @@ const EMPTY_WATER_SNAPSHOT: WaterStreamSnapshot = {
   receipts: {},
   readError: false,
 };
+
+const askingAgain = onceEach<WaterStreamSnapshot>(
+  (snapshot) => snapshot.readError,
+  (snapshot) => ({ ...snapshot, readError: false })
+);
 
 interface SharedWaterStream {
   key: string;
@@ -141,10 +142,14 @@ function subscribeWaterStream(
     sharedWaterStreams.set(key, stream);
   }
   const bound = stream;
-  const returning = keepStream(bound);
+  keepStream(bound);
   bound.listeners.add(listener);
-  // One that failed while no screen was on it is asked again.
-  if (!bound.unsubscribe || (returning && bound.snapshot.readError)) {
+  // A read that failed is asked again, whoever is still on it.
+  if (!bound.unsubscribe || bound.snapshot.readError) {
+    if (bound.snapshot.readError) {
+      bound.snapshot = askingAgain(bound.snapshot);
+      emitWaterStream(bound);
+    }
     attachWaterStream(bound);
   }
   return () => {
@@ -172,6 +177,12 @@ function getWaterStreamSnapshot(
   return (
     sharedWaterStreams.get(`${uid}/${day}`)?.snapshot ?? EMPTY_WATER_SNAPSHOT
   );
+}
+
+/** Opens a day's water before the card that reads it is drawn, and leaves
+ *  it open for as long as one a screen has just left. */
+export function warmWaterLog(uid: string, day: string): void {
+  subscribeWaterStream(uid, day, () => {})();
 }
 
 function retryWaterStream(uid: string | null, day: string) {
@@ -238,11 +249,7 @@ export function useWaterLog(date?: string) {
     () => getWaterStreamSnapshot(uid, day),
     [uid, day]
   );
-  const streamSnapshot = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getSnapshot
-  );
+  const streamSnapshot = useSharedRead(subscribe, getSnapshot, askingAgain);
   const snapshot = streamSnapshot.key === key ? streamSnapshot : null;
   const readError = streamSnapshot.readError;
   const pending = uid ? pendingWater(uid) : [];

@@ -32,7 +32,7 @@ export default function YourRoutes() {
   const unit = useDistanceUnit();
   const navigate = useNavigate();
   const [latest, setLatest] = useState(PAGE);
-  const { runs, settled, failed, refresh } = useSavedRuns({ latest });
+  const { runs, answered, failed, refresh } = useSavedRuns({ latest });
 
   const { drawn, without, metres, longestId } = useMemo(() => {
     const counted = runs.filter(isVolumeEligible);
@@ -52,7 +52,7 @@ export default function YourRoutes() {
   }, [runs]);
 
   const more = runs.length >= latest;
-  const waiting = !settled && drawn.length === 0 && !failed;
+  const waiting = !answered && drawn.length === 0 && !failed;
 
   return (
     <PageShell
@@ -108,7 +108,7 @@ export default function YourRoutes() {
         />
       ) : (
         <div className="space-y-3">
-          {settled && (
+          {answered && (
             <p className="text-sm text-muted-foreground">
               {joinFacts([
                 `${more ? "Latest " : ""}${plural(drawn.length, "route")}`,
@@ -120,14 +120,14 @@ export default function YourRoutes() {
           <RouteWall
             runs={drawn}
             /* The longest yet is only known once every run is read. */
-            longestId={settled && !more ? longestId : undefined}
+            longestId={answered && !more ? longestId : undefined}
             unit={unit}
           />
           {more && (
             <Button
               variant="secondary"
               fullWidth
-              loading={!settled}
+              loading={!answered}
               onClick={() => setLatest((count) => count + PAGE)}
             >
               Show more

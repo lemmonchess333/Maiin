@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  act,
   render,
   screen,
   fireEvent,
   waitFor,
   cleanup,
 } from "@testing-library/react";
+import { Activity } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 const h = vi.hoisted(() => ({
@@ -29,6 +31,20 @@ vi.mock("@/lib/toast", () => ({
   toast: { success: h.toastSuccess, error: h.toastError },
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
+const check = vi.hoisted(() => ({
+  uid: null as string | null,
+  over: () => {},
+}));
+vi.mock("@/lib/authLaunch", () => ({
+  uncheckedSession: () => check.uid,
+  onStoredSessionChecked: (listener: () => void) => {
+    check.over = () => {
+      check.uid = null;
+      listener();
+    };
+    return () => {};
+  },
+}));
 
 import VerifyEmailBanner from "../VerifyEmailBanner";
 
@@ -57,6 +73,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   h.unsent = false;
+  check.uid = null;
 });
 afterEach(cleanup);
 
@@ -76,6 +93,46 @@ describe("VerifyEmailBanner", () => {
 
   // The two absences below are anchored on the same render showing the
   // notice first, so "nothing rendered" can't pass by rendering nothing.
+  it("never arrives above what Home already shows: it waits for the next visit", () => {
+    h.user = emailUser();
+    check.uid = "u1";
+    const home = (mode: "visible" | "hidden") => (
+      <MemoryRouter>
+        <Activity mode={mode}>
+          <VerifyEmailBanner />
+        </Activity>
+      </MemoryRouter>
+    );
+    const view = render(home("visible"));
+    expect(screen.queryByRole("status")).toBeNull();
+    act(() => check.over());
+    expect(screen.queryByRole("status")).toBeNull();
+
+    view.rerender(home("hidden"));
+    view.rerender(home("visible"));
+    expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
+  });
+
+  it("is in place when someone who only looks at Home comes back to the app", () => {
+    h.user = emailUser();
+    check.uid = "u1";
+    show();
+    act(() => check.over());
+    expect(screen.queryByRole("status")).toBeNull();
+    const seen = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
+    seen.mockRestore();
+  });
+
+  it("asks at once when the check was over before Home was drawn", () => {
+    h.user = emailUser();
+    show();
+    expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
+  });
+
   it("asks nothing of a verified account", () => {
     h.user = emailUser();
     const view = show();

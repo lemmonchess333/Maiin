@@ -237,6 +237,18 @@ export function listWorkoutDrafts(uid: string): WorkoutDraft[] {
   return drafts.sort((a, b) => b.savedAt - a.savedAt);
 }
 
+/**
+ * The workout drafts stored for a uid, as one string that changes when any
+ * of them does. For telling whether `listWorkoutDrafts` would answer
+ * differently, without parsing them.
+ */
+export function workoutDraftsSignature(uid: string): string {
+  return keysWithPrefix(userKeyPrefix(uid))
+    .sort()
+    .map((key) => `${key}=${readString(key) ?? ""}`)
+    .join("\n");
+}
+
 /** Retire a server-acknowledged completion even after the user changes week. */
 export function clearCompletedWorkoutDraft(
   uid: string,

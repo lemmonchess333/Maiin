@@ -15,7 +15,11 @@ vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ useUid: () => "runner" }));
 
-import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
+import {
+  STREAM_LINGER_MAX,
+  dropLingeringStreams,
+  lingerStream,
+} from "@/lib/sharedStreamRegistry";
 import { useSavedRuns } from "../useSavedRuns";
 import {
   activeSharedSessionStreamCount,
@@ -207,18 +211,6 @@ describe("the same engine for workouts", () => {
   });
 });
 
-describe("a count or a sum waits for `settled`", () => {
-  it("is answered by the cache, and settled by the server", async () => {
-    setSnapshotMetadata("users/runner/runs", { fromCache: true });
-    const { result } = renderHook(() => useSavedRuns(WINDOW));
-    await waitFor(() => expect(result.current.answered).toBe(true));
-    expect(result.current.settled).toBe(false);
-
-    act(() => setSnapshotMetadata("users/runner/runs", { fromCache: false }));
-    await waitFor(() => expect(result.current.settled).toBe(true));
-  });
-});
-
 describe("shared ref-counted live session pool", () => {
   it("deduplicates concurrent subscribers with the same window and keeps the stream a while after the last unmounts", async () => {
     const first = renderHook(() => useSavedRuns(WINDOW));
@@ -270,7 +262,10 @@ describe("shared ref-counted live session pool", () => {
     expect(narrow.result.current.answered).toBe(true);
 
     // The wide stream is closed for good: narrow opens its own.
-    act(() => dropLingeringStreams(null));
+    act(() => {
+      for (let i = 0; i <= STREAM_LINGER_MAX; i++)
+        lingerStream({}, "runner", () => {});
+    });
     await waitFor(() => expect(narrow.result.current.answered).toBe(true));
     expect(activeSharedSessionStreamCount()).toBe(1);
     expect(narrow.result.current.runs.map((r) => r.id)).toEqual(["sep", "old"]);
@@ -300,8 +295,6 @@ describe("shared ref-counted live session pool", () => {
     expect(unfiredFailures()).toEqual([]);
     expect(result.current.wide.readFailed).toBe(true);
     expect(result.current.narrow.items.map((w) => w.id)).toEqual(["push"]);
-    // A total drawn from them stays up while they are asked for again.
-    expect(result.current.narrow.settled).toBe(true);
     await waitFor(() => expect(result.current.narrow.answered).toBe(true));
     expect(result.current.narrow.loading).toBe(false);
     expect(result.current.narrow.readFailed).toBe(false);
@@ -310,5 +303,83 @@ describe("shared ref-counted live session pool", () => {
     unmount();
     dropLingeringStreams(null);
     expect(activeSharedSessionStreamCount()).toBe(0);
+  });
+
+  it("lends the newest workouts to a narrower window while they are all there are", async () => {
+    seedFirestore({
+      "users/runner/workouts/old": savedWorkoutDoc("2026-08-01"),
+      "users/runner/workouts/new": savedWorkoutDoc("2026-09-10"),
+    });
+    const { result, unmount } = renderHook(() => ({
+      newest: useSavedSessions(SAVED_WORKOUTS, "runner", { latest: 3 }),
+      month: useSavedSessions(SAVED_WORKOUTS, "runner", {
+        since: "2026-09-01",
+      }),
+    }));
+    await waitFor(() => expect(result.current.month.answered).toBe(true));
+    expect(activeSharedSessionStreamCount()).toBe(1);
+    expect(result.current.month.items.map((w) => w.id)).toEqual(["new"]);
+
+    // Two more: the newest three are full and may have cut something off, so
+    // the month reads for itself and misses nothing.
+    await act(async () =>
+      seedFirestore({
+        "users/runner/workouts/a": savedWorkoutDoc("2026-09-11"),
+        "users/runner/workouts/b": savedWorkoutDoc("2026-09-12"),
+        "users/runner/workouts/c": savedWorkoutDoc("2026-09-13"),
+      })
+    );
+    await waitFor(() =>
+      expect(result.current.month.items.map((w) => w.id)).toEqual([
+        "c",
+        "b",
+        "a",
+        "new",
+      ])
+    );
+    expect(result.current.newest.items.map((w) => w.id)).toEqual([
+      "c",
+      "b",
+      "a",
+    ]);
+    expect(activeSharedSessionStreamCount()).toBe(2);
+    unmount();
+    dropLingeringStreams(null);
+  });
+
+  it("never draws a full stream's first answer as a wider window's", async () => {
+    seedFirestore(
+      Object.fromEntries(
+        ["01", "02", "03", "04", "05"].map((d) => [
+          `users/runner/workouts/${d}`,
+          savedWorkoutDoc(`2026-09-${d}`),
+        ])
+      )
+    );
+    const answers: string[][] = [];
+    const { result, unmount } = renderHook(() => {
+      const newest = useSavedSessions(SAVED_WORKOUTS, "runner", { latest: 2 });
+      const month = useSavedSessions(SAVED_WORKOUTS, "runner", {
+        since: "2026-09-01",
+      });
+      if (month.answered) answers.push(month.items.map((w) => w.id));
+      return { newest, month };
+    });
+    await waitFor(() => expect(result.current.month.answered).toBe(true));
+    expect(answers.length).toBeGreaterThan(0);
+    for (const ids of answers) expect(ids).toHaveLength(5);
+    unmount();
+    dropLingeringStreams(null);
+  });
+
+  it("keeps its rows as they are when the server only agrees with the cache", async () => {
+    setSnapshotMetadata("users/runner/runs", { fromCache: true });
+    const { result } = renderHook(() => useSavedRuns(WINDOW));
+    await waitFor(() => expect(result.current.answered).toBe(true));
+    const { runs } = result.current;
+    expect(runs).toHaveLength(1);
+    act(() => setSnapshotMetadata("users/runner/runs", { fromCache: false }));
+    await waitFor(() => expect(result.current.evidenceReady).toBe(true));
+    expect(result.current.runs).toBe(runs);
   });
 });

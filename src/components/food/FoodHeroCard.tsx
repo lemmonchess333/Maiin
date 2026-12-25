@@ -1,5 +1,5 @@
 import { formatDayMonthYear } from "@/utils/formatters";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
   useCalorieRingMode,
@@ -62,7 +62,7 @@ interface FoodHeroCardProps {
    other's on a shared phone. */
 const CELEBRATED_KEY_BASE = "tropos.food.celebratedDate";
 
-export default function FoodHeroCard({
+function FoodHeroCard({
   selectedDate,
   isToday,
   dailyTargets,
@@ -411,3 +411,7 @@ export default function FoodHeroCard({
     </>
   );
 }
+
+/* Memoised: Food draws again on every letter typed in its box, and this
+   changes only with the day's data. */
+export default memo(FoodHeroCard);

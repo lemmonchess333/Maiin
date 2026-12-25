@@ -1,3 +1,4 @@
+import { memo } from "react";
 import {
   useCalorieRingMode,
   setCalorieRingMode,
@@ -42,7 +43,7 @@ interface FoodMacroRowProps {
  * "Protein" beside its icon ran past an 85px column at 1.35x text on a
  * 320px phone.
  */
-export default function FoodMacroRow({
+function FoodMacroRow({
   dailyTargets,
   dailyTotals,
   drawIn = true,
@@ -96,3 +97,7 @@ export default function FoodMacroRow({
     </div>
   );
 }
+
+/* Memoised: Food draws again on every letter typed in its box, and this
+   changes only with the day's data. */
+export default memo(FoodMacroRow);

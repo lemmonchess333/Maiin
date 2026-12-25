@@ -1,19 +1,17 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { onSnapshot } from "firebase/firestore";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { subscribeQueuedWrites } from "@/lib/offlineQueue";
 import { subscribeProgramState } from "@/lib/programStateStore";
 import {
-  parseSavedRunDocs,
-  savedRunsQueries,
+  SAVED_RUNS,
   withQueuedRuns,
   type RunWindow,
   type SavedRun,
 } from "@/lib/savedRuns";
 import {
-  parseSavedWorkoutDocs,
-  savedWorkoutsQuery,
+  RECENT_WORKOUTS,
+  SAVED_WORKOUTS,
   withQueuedWorkouts,
   type Workout,
   type WorkoutWindow,
@@ -24,6 +22,10 @@ import {
   workoutToTimelineSession,
   type TrainingTimelineSession,
 } from "@/lib/foodTimelineSessions";
+import {
+  retryFailedSessions,
+  subscribeSavedSessions,
+} from "./useSavedSessions";
 import type { ProgramState } from "@/features/program/programTypes";
 
 // ── Subscription window ──────────────────────────────────────────────────
@@ -124,12 +126,20 @@ interface Entry {
   allSessions: TrainingTimelineSession[];
   listeners: Set<() => void>;
   stop: () => void;
+  /** Asks again for whatever failed to be read. */
+  retry: () => void;
 }
-// All target consumers share these three subscriptions and row projections.
+// All target consumers share these subscriptions and row projections.
 // Entries belong to one account/day and disappear with their last consumer.
+// Some consumers stay all session, so what failed is asked again when
+// another joins.
 const entries = new Map<string, Entry>();
 
-function subscribe(uid: string, today: string, notify: () => void): () => void {
+export function subscribeTrainingFuel(
+  uid: string,
+  today: string,
+  notify: () => void
+): () => void {
   const key = `${uid}/${today}`;
   let entry = entries.get(key);
   if (!entry) {
@@ -140,6 +150,7 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
       allSessions: [],
       listeners: new Set(),
       stop: () => {},
+      retry: () => {},
     };
     entries.set(key, entry);
     const owner = entry;
@@ -166,25 +177,41 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
     };
     // Read-only: migrations and automatic programme transitions remain owned
     // by useProgram, never by nutrition screens or the daily snapshot writer.
-    const unsubProgram = subscribeProgramState(
-      uid,
-      (snap) => publish({ program: snap.data }),
-      () => publish({ program: null })
-    );
+    let programFailed = false;
+    const readProgram = () =>
+      subscribeProgramState(
+        uid,
+        (snap) => publish({ program: snap.data }),
+        () => {
+          programFailed = true;
+          publish({ program: null });
+        }
+      );
+    let unsubProgram = readProgram();
     const runWindow = runWindowFor(today);
     const workoutWindow: WorkoutWindow = {
       since: (runWindow as { since: string }).since,
       cap: DOC_LIMIT,
     };
 
-    // Workouts and runs through their one readers, with what this phone
-    // has saved and not yet synced, so a session burns from the moment it
-    // is saved.
+    // Workouts and runs through the shared session streams, with what this
+    // phone has saved and not yet synced, so a session burns from the moment
+    // it is saved. The month's workouts are among the newest ones Home and
+    // Train hold, so that stream is opened first and this window borrows it;
+    // an account with more than it holds gets a read of its own.
     let savedWorkouts: Workout[] = [];
-    const unsubWorkouts = onSnapshot(
-      savedWorkoutsQuery(uid, workoutWindow),
-      (snap) => {
-        savedWorkouts = parseSavedWorkoutDocs(snap.docs);
+    const unsubNewest = subscribeSavedSessions(
+      SAVED_WORKOUTS,
+      uid,
+      RECENT_WORKOUTS,
+      () => {}
+    );
+    const unsubWorkouts = subscribeSavedSessions(
+      SAVED_WORKOUTS,
+      uid,
+      workoutWindow,
+      (rows) => {
+        savedWorkouts = rows;
         publish(
           {
             workouts: liftRows(uid, savedWorkouts, workoutWindow),
@@ -194,23 +221,13 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
         );
       }
     );
-
-    // Read event-day documents and the legacy completion window. A run
-    // synced days after it was recorded still burns on its original day.
     let savedRuns: SavedRun[] = [];
-    const runQueries = savedRunsQueries(uid, runWindow);
-    const runAnswers: Array<SavedRun[] | null> = runQueries.map(() => null);
-    const unsubRuns = runQueries.map((runQuery, index) =>
-      onSnapshot(runQuery, (snap) => {
-        runAnswers[index] = parseSavedRunDocs(snap.docs);
-        if (runAnswers.some((answer) => answer === null)) return;
-        savedRuns = [
-          ...new Map(
-            runAnswers.flatMap((answer) =>
-              (answer ?? []).map((run) => [run.id, run] as const)
-            )
-          ).values(),
-        ];
+    const unsubRuns = subscribeSavedSessions(
+      SAVED_RUNS,
+      uid,
+      runWindow,
+      (rows) => {
+        savedRuns = rows;
         publish(
           {
             runs: burnRows(uid, savedRuns, runWindow),
@@ -218,7 +235,7 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
           },
           { runs: runSessions(uid, savedRuns, runWindow) }
         );
-      })
+      }
     );
     const unsubQueue = subscribeQueuedWrites(() =>
       publish(
@@ -233,14 +250,25 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
       )
     );
 
+    owner.retry = () => {
+      if (programFailed) {
+        programFailed = false;
+        unsubProgram();
+        unsubProgram = readProgram();
+      }
+      retryFailedSessions(SAVED_WORKOUTS, uid, RECENT_WORKOUTS);
+      retryFailedSessions(SAVED_WORKOUTS, uid, workoutWindow);
+      retryFailedSessions(SAVED_RUNS, uid, runWindow);
+    };
     owner.stop = () => {
       active = false;
       unsubProgram();
       unsubWorkouts();
-      unsubRuns.forEach((unsubscribe) => unsubscribe());
+      unsubNewest();
+      unsubRuns();
       unsubQueue();
     };
-  }
+  } else entry.retry();
   entry.listeners.add(notify);
   const owner = entry;
   return () => {
@@ -257,7 +285,8 @@ export function useTrainingFuelData(
   today: string
 ): TrainingFuelData {
   const listen = useCallback(
-    (notify: () => void) => (uid ? subscribe(uid, today, notify) : () => {}),
+    (notify: () => void) =>
+      uid ? subscribeTrainingFuel(uid, today, notify) : () => {},
     [uid, today]
   );
   const snapshot = useCallback(
@@ -277,7 +306,8 @@ export function useTrainingTimelineSessions(
   selectedDate: string
 ): TrainingTimelineSession[] {
   const listen = useCallback(
-    (notify: () => void) => (uid ? subscribe(uid, today, notify) : () => {}),
+    (notify: () => void) =>
+      uid ? subscribeTrainingFuel(uid, today, notify) : () => {},
     [uid, today]
   );
   const snapshot = useCallback(
