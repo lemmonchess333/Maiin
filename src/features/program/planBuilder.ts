@@ -993,7 +993,10 @@ function pullUpsFromFive(
  * count stand after a rebuild (slice 4, F5). Each old day's state goes to
  * the new day of its name, else to the day in its place, else to the
  * first day left, so none is lost when a day was renamed or moved; a
- * shorter week holds as many as it has days.
+ * shorter week holds as many as it has days. Without a name to go by, a day
+ * goes to the one with its own main leg lift where there is one left, then to
+ * one with leg lifts as it has them or not, so an upper-body session done
+ * isn't counted as the week's squats, nor the week's deadlifts.
  */
 export function keepWeekProgress(
   before: readonly WorkoutDay[],

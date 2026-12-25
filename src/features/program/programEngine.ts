@@ -28,7 +28,12 @@ import { loadsTheLegs } from "./easierToday";
 import { easedBack, legBackIn } from "./easedBack";
 import { effortCueFor } from "./effortCue";
 import { restingFrom } from "./fullLoad";
-import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
+import {
+  isEasierStep,
+  stepOfferOf,
+  stepsFrom,
+  TOO_HARD_REPS,
+} from "./bodyweightSteps";
 import {
   pickExercise,
   pickAccessory,
@@ -2348,7 +2353,7 @@ export function generateProgram(
     saved: WorkoutDay[] | undefined,
     reference: WorkoutDay[]
   ): WorkoutDay[] | undefined => {
-    if (!saved || saved.length !== reference.length) return saved;
+    if (!saved || saved.length < reference.length) return saved;
     const byName = new Map<string, WorkoutDay[]>();
     for (const d of saved) {
       const list = byName.get(d.dayName);

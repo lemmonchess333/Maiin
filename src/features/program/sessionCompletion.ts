@@ -11,6 +11,7 @@ import {
   applySessionSets,
   backUpAStep,
   liftedLoad,
+  pastOfferedStep,
   withoutAddLoadPrompt,
 } from "./programEngine";
 import { readSessionSets, recordedReps } from "./sessionSets";
@@ -378,6 +379,7 @@ export function applySessionProgression(
                   settings.loadUnit ?? "kg",
                   session.prescription.bodyweightOnly === true
                 );
+                if (!swap) next = pastOfferedStep(next, baseline, read);
               } else {
                 // With auto-progression off there is no step and no success
                 // or failure accounting, but the plan still carries the load
