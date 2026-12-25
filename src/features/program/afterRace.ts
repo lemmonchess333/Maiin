@@ -144,7 +144,9 @@ function raceVerdict(
         (row.id && state.manualCompletions?.[row.id])))
   )
     return "run";
-  const isMarked = row?.status === "race_no_show";
+  const isMarked =
+    row?.status === "race_no_show" ||
+    (raceRun?.noShow && raceRun.targetDate === raceDay);
   if (
     row?.status === "skipped" ||
     ((runs || isMarked) && runsWereOff(state, raceDay))
@@ -237,6 +239,19 @@ export function raceRunBefore(
         runs
       )
     : null;
+}
+
+/** The race just run with what a plan built again would forget of it: that
+ *  the server found no run, which its row on the week said. */
+export function raceRunKnown(
+  state: RacedPlan,
+  race: NonNullable<ProgramState["raceRun"]>,
+  runs?: SavedRuns
+): NonNullable<ProgramState["raceRun"]> {
+  const { distance, targetDate } = race;
+  return raceVerdict(state, targetDate, runs) === "no-show"
+    ? { distance, targetDate, noShow: true }
+    : raceRunSaved(state, { distance, targetDate }, runs);
 }
 
 /** A race just run, known by a run saved that day where what was said would
@@ -373,12 +388,18 @@ export function weeksToNextRace(
   return weeks > 0 ? weeks : null;
 }
 
-/** The days after the plan's race with nothing heavy for the legs. Null with
- *  no race, or a race too short to have any. */
-export function legFreeWindow(
+/** The days after the plan's race with nothing heavy for the legs, as its
+ *  words name them. Null with no race that stands (`raceStands`), or one too
+ *  short to have any. */
+export const legFreeWindow = (
   state: RacedPlan | null | undefined
+): LegFreeWindow | null => legFreeAfter(raceBehind(state));
+
+/** The days a week after `race` is laid around, whether or not a run of it
+ *  was found (`raceVerdict`). */
+export function legFreeAfter(
+  race: { distance: string; targetDate: string } | null | undefined
 ): LegFreeWindow | null {
-  const race = raceBehind(state);
   const days = legFreeDays(race?.distance);
   if (!race?.targetDate || days === 0) return null;
   const raceDay = parseLocalDate(race.targetDate);
@@ -809,7 +830,7 @@ export function layRestAfterRace(
   return layAfterRace(
     workouts,
     dates.filter((date) => date > today || (date === today && !doneToday)),
-    legFreeWindow({ raceRun: week.raceRun }),
+    legFreeAfter(week.raceRun),
     week.smallPlates,
     week.unit,
     week.inPlace

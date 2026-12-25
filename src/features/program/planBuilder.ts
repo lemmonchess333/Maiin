@@ -127,7 +127,7 @@ import {
   raceLeftUnrun,
   raceNotRun,
   raceRunBefore,
-  raceStands,
+  raceRunKnown,
   stepsBackIn,
 } from "./afterRace";
 import { withLiftsAroundTodaysCarried } from "./carriedLifts";
@@ -1116,7 +1116,7 @@ export function freshLiftWeek(answers: FreshLiftAnswers): WorkoutDay[] {
 /** The race just run, for a plan saved on race day, in the week after or in
  *  the one its legs step back in: the next race can take its place on the
  *  run plan before the days it is counted for are over. None for a race that
- *  wasn't run (`raceStands`). */
+ *  wasn't run (`raceNotRun`). */
 export function raceRunKept(
   input: Pick<PlanBuilderInput, "existingState" | "preserveHistory"> &
     Partial<Pick<PlanBuilderInput, "currentDate" | "recentRuns">>
@@ -1124,8 +1124,9 @@ export function raceRunKept(
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (kept && legsStillBack(kept)) return kept.raceRun;
   if (kept?.raceWeek !== "race" && kept?.raceWeek !== "after") return undefined;
-  if (kept.raceRun || !input.currentDate)
-    return raceStands(kept, kept.raceRun, input.recentRuns) ?? undefined;
+  // The plan's own answer: `raceSaidSince` alone changes it.
+  if (kept.raceRun) return raceRunKnown(kept, kept.raceRun, input.recentRuns);
+  if (!input.currentDate) return undefined;
   const tomorrow = addLocalDays(parseLocalDate(input.currentDate), 1);
   return (
     raceRunBefore(kept, localDateString(tomorrow), input.recentRuns) ??
@@ -1368,6 +1369,11 @@ function raceFinalWeekOf(
 ): "taper" | "race" | "past" | null {
   const current = raceBlockWeek(run.runPlan);
   if (current === null) return null;
+  // A race gone by stays on the plan until it is logged or let go, and its
+  // plan built again has a week or two to run: with the lift days changed
+  // after a race not run, the week was a taper for it.
+  const raceDay = run.runPlan?.raceGoal?.targetDate;
+  if (raceDay && raceDay < firstLiftWeekKey(input)) return "past";
   const thisWeek = localWeekKey(parseLocalDate(input.currentDate));
   const leadIn = run.runPlan?.leadInWeek;
   const currentKey = leadIn

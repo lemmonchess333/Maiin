@@ -1397,8 +1397,15 @@ export interface ProgramState {
    * saved, or the recovery is skipped. Never a race that was not run
    * (`raceNotRun`). `saved` is a race known to be run by the run saved that
    * day, where what was said (its day skipped, the runs off) says otherwise.
+   * `noShow` is one nobody said anything of and the server found no run for,
+   * kept when the plan is built again without its day.
    */
-  raceRun?: { distance: string; targetDate: string; saved?: true };
+  raceRun?: {
+    distance: string;
+    targetDate: string;
+    saved?: true;
+    noShow?: true;
+  };
 
   /**
    * The race a plan left as not run (`raceNotRun`), until the week after it

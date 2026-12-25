@@ -150,7 +150,9 @@ describe("a race never run", () => {
     );
   });
 
-  it("gives the weights back on a rebuild once it is marked", () => {
+  it("keeps the light week to its end through a rebuild", () => {
+    // Nobody has said it wasn't run, so days built again are as light as the
+    // days they replace.
     const rebuilt = buildPlan({
       ...input,
       raceGoal: undefined,
@@ -160,9 +162,11 @@ describe("a race never run", () => {
       preserveHistory: true,
       rebuildLiftDays: true,
     } as PlanBuilderInput).programState;
-    expect(rebuilt.raceRun).toBeUndefined();
+    expect(rebuilt.raceRun).toEqual({ ...marked.raceRun, noShow: true });
+    expect(lastRaceWas(rebuilt)).toBe("not-run");
     for (const ex of legs(rebuilt))
-      expect(ex.weight).toBe(ex.preDeloadWeight ?? ex.weight);
+      if (ex.weight > 0) expect(ex.weight).toBeLessThan(ex.preDeloadWeight!);
+    expectOwnWeek(roll(rebuilt, SECOND));
   });
 });
 
