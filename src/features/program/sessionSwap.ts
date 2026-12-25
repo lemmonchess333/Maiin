@@ -23,7 +23,9 @@ import {
   stopsAtThreeSets,
   takesBodyweightFloor,
 } from "./roleTable";
-import { followedWeight, sameWeight } from "./sessionSets";
+import { fullLoadOf } from "./lastSets";
+import { loadGridFor } from "./loadSteps";
+import type { StartFrom } from "./setStartValues";
 import { planWeightOf, standInLoads } from "./standInLoads";
 import {
   weightAfterExerciseSwap,
@@ -47,6 +49,8 @@ export interface SessionSwap {
  * from the planned lift's (`weightAfterExerciseSwap`), and none of the
  * planned lift's history. In a slot the plan has made lighter it is as much
  * lighter too, with its own full weight kept behind it (`standInLoads`).
+ * Where its own last session was a lighter one, that full weight is the one
+ * the session kept behind it (`fullLoadOf`), never the lighter one lifted.
  */
 export function swappedForToday(
   slot: ProgramExercise,
@@ -58,7 +62,7 @@ export function swappedForToday(
      *  Train's Replace move it. Taken as it was, a deadlift last done 3 x 5
      *  at 105 kg started a Romanian deadlift's 3 x 8 at 105 (engine audit,
      *  30 November 2026, S2). */
-    lastSets?: readonly { weight: number; reps: number }[];
+    lastSets?: readonly StartFrom[];
     loadContext?: StartingLoadContext;
     /** The lifter's kit (Lift18), whose steps the weight lands on. The
      *  load context carries it only with a body weight known, so an lb
@@ -91,10 +95,9 @@ export function swappedForToday(
     from.loadContext,
     unit
   );
-  const preliminaryWeight =
-    from.lastWeight !== undefined && from.lastWeight > 0
-      ? from.lastWeight
-      : seeded.weight;
+  const last = from.lastSets?.length ? fullLoadOf(from.lastSets) : null;
+  const lastWeight = last?.weight ?? from.lastWeight ?? 0;
+  const preliminaryWeight = lastWeight > 0 ? lastWeight : seeded.weight;
 
   let reps = unitChanged ? (repUnit === "seconds" ? 30 : 10) : planned.reps;
   if (
@@ -135,29 +138,31 @@ export function swappedForToday(
   // weight is moved from its own last reps to those: kept as it was, a
   // deadlift last done 140 kg x 5 came in at 140 kg x 10. Not for a
   // bodyweight lift or a hold, whose last weight stands as it was.
-  const followed = from.lastSets?.length ? followedWeight(from.lastSets) : null;
-  const moved =
-    followed !== null &&
-    followed > 0 &&
+  const atSlotReps = (load: { weight: number; reps: number }) =>
+    load.weight > 0 &&
     repUnit !== "seconds" &&
     !isBodyweightExerciseId(replacementId)
       ? scaleLoadForReps(
-          followed,
-          Math.min(
-            ...from
-              .lastSets!.filter((set) => sameWeight(set.weight, followed))
-              .map((set) => set.reps)
-          ),
+          load.weight,
+          load.reps,
           unitChanged ? reps : (baseReps ?? reps),
           unit,
           { exerciseId: replacementId, smallPlates: from.smallPlates }
-        )
-      : null;
+        ) || load.weight
+      : load.weight;
+  const back = last?.climbing;
   const full =
-    (moved !== null && moved > 0 ? moved : null) ??
-    (from.lastWeight !== undefined && from.lastWeight > 0
-      ? from.lastWeight
-      : seeded.weight);
+    lastWeight > 0 ? (last ? atSlotReps(last) : lastWeight) : seeded.weight;
+  // On its way back up it goes on a step from the last session, or holds
+  // what was lifted where that fell short.
+  const climb = back && {
+    weight: back.missed
+      ? atSlotReps(back)
+      : loadGridFor(replacementId, from.smallPlates === true, unit).above(
+          atSlotReps(back)
+        ),
+    missed: back.missed,
+  };
   return normalizeExercise({
     name: getExerciseById(replacementId)?.name ?? replacementId,
     exerciseId: replacementId,
@@ -173,7 +178,8 @@ export function swappedForToday(
       },
       full,
       from.smallPlates === true,
-      unit
+      unit,
+      climb
     ),
     movementCategory: seeded.movementCategory,
     baseReps,

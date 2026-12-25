@@ -73,6 +73,11 @@ export interface WorkoutExercise {
    *  group, 2 for its second. Absent for an exercise done on its own, and
    *  on every workout before supersets. */
   superset?: number;
+  /** The lift's own weight, where the plan had it lighter that day (a
+   *  lighter week, a race's weeks, an easier session): what a later swap
+   *  or Add reads instead of the lighter one (`fullLoadOf`). Absent for a
+   *  lift asked for at its own weight. */
+  lighterThan?: import("@/features/program/standInLoads").LighterThan;
 
   caloriesBurned: number;
   // Cardio-specific (optional)

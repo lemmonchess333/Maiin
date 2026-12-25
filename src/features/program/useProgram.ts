@@ -1618,6 +1618,7 @@ export function useProgram() {
         setLogs: sessionData.setLogs,
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
+        planned: sessionData.prescription?.progressionBaseline,
         durationMinutes: sessionData.durationMinutes,
         bodyweightKg: profile?.weightKg ?? 0,
         title: day.dayName,

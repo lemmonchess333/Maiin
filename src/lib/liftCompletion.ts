@@ -32,6 +32,7 @@ import { createSessionShare, type SessionShareAction } from "@/lib/sessionPost";
 import { estimateLiftBurn } from "@/lib/workoutBurn";
 import type { ProgrammeCompletionContext } from "@/lib/workoutCompletion";
 import { liftPost, liftPostPreview, type LiftForPost } from "@/lib/liftPost";
+import { lighterThan } from "@/features/program/standInLoads";
 import type { LiftUnit } from "@/lib/liftLoad";
 import {
   liftPostMoments,
@@ -94,14 +95,16 @@ export function liftSessionDay(startedAt: number | undefined): string {
 /**
  * The exercises a session ran, as its saved workout records them: the sets
  * done (not warm-ups, which never reach a completion), the prescription
- * each was done against, the planned set count, any note, and the
- * superset it was done in (Mob1 call 2).
+ * each was done against, the planned set count, any note, the superset it
+ * was done in (Mob1 call 2), and the lift's own weight where the plan had it
+ * lighter (`lighterThan`). `planned` is the plan's lifts in the same order.
  */
 export function liftWorkoutExercises(
   ran: readonly ProgramExercise[],
   setLogs: readonly (readonly LoggedSet[] | undefined)[] | undefined,
   notes?: Readonly<Record<number, string>>,
-  supersets?: readonly SessionSuperset[]
+  supersets?: readonly SessionSuperset[],
+  planned?: readonly (ProgramExercise | undefined)[]
 ): WorkoutExercise[] {
   // D2: the planned pair on each set is the PRESCRIPTION, which
   // `applyProgression` scores the sets against and overwrites a moment
@@ -133,6 +136,7 @@ export function liftWorkoutExercises(
     // Trimmed, and left out when empty: an empty string reads as "there
     // is a note" to every reader that checks for one.
     const note = notes?.[index]?.trim();
+    const own = lighterThan(ex, planned?.[index]);
     return {
       exerciseId: ex.exerciseId,
       exerciseName: ex.name,
@@ -146,6 +150,7 @@ export function liftWorkoutExercises(
       // were done. `sets` stays done-only: every reader assumes that.
       plannedSetCount: ex.sets,
       ...(groups[index] !== undefined ? { superset: groups[index] } : {}),
+      ...(own ? { lighterThan: own } : {}),
       caloriesBurned: 0,
     };
   });
@@ -205,6 +210,9 @@ export interface FinishedLift {
   /** The exercises the session ran, in the set logs' order. */
   ran: readonly ProgramExercise[];
   setLogs: readonly (readonly LoggedSet[] | undefined)[] | undefined;
+  /** The plan's own lifts, in the same order, for a session that ran them
+   *  lighter ("Easier today"). */
+  planned?: readonly (ProgramExercise | undefined)[];
   exerciseNotes?: Readonly<Record<number, string>>;
   /** The session's supersets, by its exercises' slots (Mob1 call 2). */
   supersets?: readonly SessionSuperset[];
@@ -254,7 +262,8 @@ export async function completeLift(
     finished.ran,
     finished.setLogs,
     finished.exerciseNotes,
-    finished.supersets
+    finished.supersets,
+    finished.planned
   );
   // Without a bodyweight the burn is 0. The workout is saved anyway.
   if (!(finished.bodyweightKg > 0))

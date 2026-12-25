@@ -285,7 +285,16 @@ export function applySessionProgression(
               const swap = session.prescription.swaps?.find(
                 (entry) => entry.index === inputIndex
               );
-              if (swap && swap.keep !== true) return stored;
+              // Only the rest it was down for is over: the slot has been
+              // lifted in, so the next session is not its first back.
+              if (swap && swap.keep !== true)
+                return state.currentPhase !== "deload" &&
+                  readSessionSets(
+                    session.setLogs[inputIndex] ?? [],
+                    stored.sets
+                  )
+                  ? liftedSinceRest(stored)
+                  : stored;
               const sessionEx = session.prescription.exercises[inputIndex];
               if (
                 !swap &&

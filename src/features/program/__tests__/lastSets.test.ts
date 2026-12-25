@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  fullLoadOf,
   groupLastSets,
   lastSetsByExercise,
   lastSetsBySlot,
@@ -26,6 +27,47 @@ function exercise(exerciseId: string, sets: WorkoutSet[]): WorkoutExercise {
     caloriesBurned: 0,
   };
 }
+
+describe("a session the plan had lighter", () => {
+  const legs = exercise("leg-press", [set(62.5, 8), set(62.5, 8)]);
+  const own = { weightKg: 125, reps: 8 };
+
+  it("keeps the lift's own weight with its sets", () => {
+    const sets = lastSetsByExercise([
+      { exercises: [{ ...legs, lighterThan: own }] },
+    ]).get("leg-press")!;
+    expect(sets).toEqual([
+      { weightKg: 62.5, reps: 8, lighterThan: own },
+      { weightKg: 62.5, reps: 8, lighterThan: own },
+    ]);
+  });
+
+  it("reads it from what the session asked for, where it was saved before the record was kept", () => {
+    const asked = {
+      exerciseId: "leg-press",
+      instanceId: "a",
+      weight: 62.5,
+      preDeloadWeight: 125,
+      reps: 8,
+    };
+    const programmeCompletion = {
+      context: { progression: { prescription: { exercises: [asked] } } },
+    } as unknown as SavedProgrammeCompletion;
+    const sets = lastSetsByExercise([
+      { exercises: [legs], programmeCompletion },
+    ]).get("leg-press")!;
+    expect(sets[0].lighterThan).toEqual(own);
+  });
+
+  it("takes a session with neither at the weight lifted", () => {
+    const sets = lastSetsByExercise([{ exercises: [legs] }]).get("leg-press")!;
+    expect(sets[0]).toEqual({ weightKg: 62.5, reps: 8 });
+    expect(fullLoadOf([{ weight: 62.5, reps: 8 }])).toEqual({
+      weight: 62.5,
+      reps: 8,
+    });
+  });
+});
 
 describe("lastSetsByExercise", () => {
   it("keeps every set of the latest session, in order", () => {

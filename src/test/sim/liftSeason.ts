@@ -1671,6 +1671,14 @@ export function simulateLiftSeason(
                   last.map((set) => ({ weight: set.weightKg }))
                 )) ??
               undefined,
+            ...(last
+              ? {
+                  lastSets: last.map(({ weightKg, ...set }) => ({
+                    ...set,
+                    weight: weightKg,
+                  })),
+                }
+              : {}),
             loadContext: loadContextFrom(profile),
           }
         );
@@ -1917,7 +1925,13 @@ export function simulateLiftSeason(
       saved.unshift({
         id: workoutId,
         date,
-        exercises: liftWorkoutExercises(prescription.exercises, completionLogs),
+        exercises: liftWorkoutExercises(
+          prescription.exercises,
+          completionLogs,
+          undefined,
+          undefined,
+          prescription.progressionBaseline
+        ),
         // The completion the save records (`saveProgrammeCompletion`): the
         // slot each lift filled, which `lastSetsBySlot` reads.
         ...(progression
