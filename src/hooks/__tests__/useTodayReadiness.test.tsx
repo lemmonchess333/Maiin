@@ -168,7 +168,7 @@ describe("useTodayReadiness — bidirectional leg interference and feel sync", (
     ]);
   });
 
-  it("says yesterday's hard run from the phone's copy, before the server answers", async () => {
+  it("says yesterday's hard run once the server confirms it, as Train does", async () => {
     seedFirestore({
       "users/athlete-1/runs/r1": {
         date: YESTERDAY,
@@ -186,7 +186,12 @@ describe("useTodayReadiness — bidirectional leg interference and feel sync", (
 
     const { result } = renderHook(() => useTodayReadiness(squats));
     await flushSnapshots();
+    expect(result.current.lift?.reasons ?? []).toEqual([]);
 
+    act(() =>
+      setSnapshotMetadata("users/athlete-1/runs", { fromCache: false })
+    );
+    await flushSnapshots();
     expect(result.current.lift?.reasons.map((r) => r.kind)).toEqual([
       "hard_run_yesterday",
     ]);
