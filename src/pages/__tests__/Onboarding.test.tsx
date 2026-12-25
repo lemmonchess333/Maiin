@@ -550,6 +550,8 @@ describe("the days that suit them", () => {
     });
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    // The race has a screen of its own, and the days are asked on it.
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.queryByText(/back to back/)).toBeNull();
     fireEvent.click(
       within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.pick })
@@ -564,9 +566,11 @@ describe("the days that suit them", () => {
     fireEvent.click(
       within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.layItOut })
     );
-    fireEvent.change(screen.getByLabelText("Runs per week"), {
-      target: { value: "5" },
-    });
+    fireEvent.click(
+      within(
+        screen.getByRole("radiogroup", { name: "Runs per week" })
+      ).getByRole("radio", { name: "5" })
+    );
     expect(
       screen.getByText("Your first plan has 3 runs a week, with rest between.")
     ).toBeInTheDocument();
@@ -2029,9 +2033,10 @@ describe("a small week on more run days than it fills", () => {
       runningLongestMinutes: "30",
     });
     open();
-    const shape = screen.getByRole("region", { name: "Your week shape" });
-    const [, held] = /(\d) runs/.exec(shape.textContent ?? "")!;
-    expect(Number(held)).toBeLessThan(5);
+    const held = within(
+      screen.getByRole("region", { name: "Your week" })
+    ).getAllByRole("button", { name: /^\w{3}: run$/ }).length;
+    expect(held).toBeLessThan(5);
     expect(
       screen.getByText(new RegExp(`· ${held} runs a week(, building to \\d)?$`))
     ).toBeInTheDocument();
@@ -2064,6 +2069,7 @@ describe("a recent race at setup", () => {
     });
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(within(recentRace()!).getByRole("radio", { name: "10K" }));
     expect(
       within(recentRace()!).queryByRole("radiogroup", { name: "When was it?" })

@@ -32,7 +32,10 @@ const WEEK: ProgramState = {
 
 const paused = (kind: RunPauseKind): ProgramState => ({
   ...WEEK,
-  runPlan: { mode: "freeform", pause: { kind, since: "2026-12-14" } },
+  runPlan: {
+    mode: "race_prep",
+    pause: { kind, since: "2026-12-14", askedWeek: "2026-12-14" },
+  },
 });
 
 const STATES: [string, ProgramState][] = [
