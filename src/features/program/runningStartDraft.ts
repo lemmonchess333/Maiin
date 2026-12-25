@@ -7,10 +7,13 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 import { longRunDistanceLabel } from "@/lib/runLabels";
 import { isLongestRunKm } from "@/lib/sizingPace";
 import { RECENT_RUN_DAYS } from "./layoffDetection";
-import type { RaceDistance, RunPlan } from "./programTypes";
+import type { RaceDistance, RunPlan, ScheduledRunDay } from "./programTypes";
 import { continuingRacePlan } from "./racePlanContinuation";
 import type { RunningBaseline } from "./runningBaseline";
+import { ROLLING_SPECS, type RollingGoal } from "./rollingPlan";
 import { RACE_CONFIGS } from "./runPlanTiming";
+import { longRunKmOf } from "./rollingWeek";
+import { plannedMinutes } from "./sessionDose";
 import type { UsualRunning } from "./usualRunning";
 
 /* The run plan editor's starting points, beside the plan's own module
@@ -111,7 +114,7 @@ export function usualRunningSource(
   const weeks =
     ["one week", "two weeks", "three weeks"][usual.weeks - 1] ?? "four weeks";
   const read = usual.skippedRace
-    ? `From ${weeks} of training, leaving out your race’s taper and recovery.`
+    ? `From ${weeks} of training, leaving out the weeks around your race.`
     : usual.weeks >= 4
       ? "From the runs recorded here: the last four weeks, and your longest run in the last 30 days."
       : `From the runs recorded here, over ${weeks}.`;
@@ -125,7 +128,9 @@ export function usualRunningSource(
       ? ["Set lower for the weeks after a race."]
       : []),
     ...(held
-      ? ["The long run opens at the longest a plan for this race builds to."]
+      ? [
+          "Shorter than your last block’s long runs, because this plan needs less.",
+        ]
       : []),
   ].join(" ");
 }
@@ -170,25 +175,24 @@ function withLongestAtMost(
  * marathon runner who took three weeks off after the race opened the next
  * plan on a longer week than one who took two.
  *
- * The long run opens no longer than the longest a full plan for the new race
- * builds to (`peakLongKm`), or than the run they gave where that is longer:
+ * The long run opens no longer than `peakKm`, the longest the new plan
+ * builds to, or than the run they gave where that is longer:
  * a marathon runner's 24 km, held through a half's build, took its minutes
  * from the week's other runs. Null: nothing on record to start from.
  */
 export function newBlockStart(input: {
   usual: UsualRunning;
   given: RunningBaseline;
-  distance: RaceDistance;
+  peakKm: number;
   today: string;
 }): RunningBaseline | null {
-  const { given, today } = input;
+  const { given, peakKm, today } = input;
   const usual =
     input.usual.weeks < USUAL_WEEKS_NEEDED && input.usual.beforeBreak
       ? input.usual.beforeBreak
       : input.usual;
   const recorded = baselineFromRecentRunning(usual, today, given.experience);
   if (!recorded || usual.weeks < USUAL_WEEKS_NEEDED) return null;
-  const peakKm = RACE_CONFIGS[input.distance].peakLongKm;
   const longestGiven = given.longestRunKm ?? 0;
   const givenKm =
     longestGiven > 0 || !recorded.longestRunKm
@@ -238,16 +242,72 @@ export function newRaceStart(input: {
   return goal.targetDate === "" ||
     continuingRacePlan(input.runPlan, goal, today)
     ? null
-    : newBlockStart({ usual, given, distance: goal.distance, today });
+    : newBlockStart({
+        usual,
+        given,
+        peakKm: RACE_CONFIGS[goal.distance].peakLongKm,
+        today,
+      });
 }
 
-/** Where a new plan starts, for someone who has just run a block. */
-export function newBlockLine(
-  start: RunningBaseline,
-  unit: DistanceUnit
-): string {
-  const long = start.longestRunKm
-    ? longRunDistanceLabel(start.longestRunKm, unit)
-    : `${start.longestRunMinutes} min`;
-  return `Starts from your last block: long run ${long}, ${start.weeklyMinutes} min a week.`;
+/** The longest run a newly chosen Keep fit opens on, km, whatever block it
+ *  follows, unless the run they gave was longer: a marathon runner's 28 km
+ *  is more than keeping fit asks for. A Tropos heuristic. */
+const KEEP_FIT_OPENS_KM = 16;
+
+/**
+ * What an ongoing plan newly chosen in the run plan editor starts from (B7):
+ * the running on record, as a new race does. From the numbers typed at setup,
+ * someone who had built from 100 minutes a week to 210 was halved by a switch
+ * to Keep fit, under a card that says it starts from the running they do now.
+ */
+export function newOngoingStart(input: {
+  usual: UsualRunning;
+  given: RunningBaseline;
+  goal: RollingGoal;
+  today: string;
+}): RunningBaseline | null {
+  const { goal, ...rest } = input;
+  return newBlockStart({
+    ...rest,
+    peakKm:
+      goal === "keep_fit"
+        ? KEEP_FIT_OPENS_KM
+        : ROLLING_SPECS[goal].horizon.longKm,
+  });
+}
+
+/** The first whole week a plan holds, as the editor says it. */
+export interface FirstWeek {
+  minutes: number;
+  /** Its long run, km; null for a run by time or a week with none. */
+  longKm: number | null;
+  /** Every run is half an hour or less. */
+  shortRuns: boolean;
+}
+
+export function firstWeekOf(
+  week: readonly ScheduledRunDay[] | undefined,
+  easyPaceSPerKm: number | null | undefined
+): FirstWeek | null {
+  if (!week?.length) return null;
+  const long = longRunKmOf([...week]);
+  return {
+    minutes: Math.round(plannedMinutes(week, easyPaceSPerKm)),
+    longKm:
+      long > 0 && !week.some((run) => run.trainingBasis?.reason === "timed")
+        ? long
+        : null,
+    shortRuns: week.every((run) => plannedMinutes([run], easyPaceSPerKm) <= 30),
+  };
+}
+
+/** Where a new plan starts, for someone who has just run a block: read from
+ *  the first week the plan holds. It named the figures the plan is sized
+ *  from, a 20.3 km long run over a week of 18. */
+export function newBlockLine(week: FirstWeek, unit: DistanceUnit): string {
+  const long = week.longKm
+    ? `first long run ${longRunDistanceLabel(week.longKm, unit)}, `
+    : "";
+  return `Starts from your last block: ${long}about ${week.minutes} min in the first week.`;
 }

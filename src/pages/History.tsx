@@ -49,6 +49,7 @@ import { adherenceTone } from "@/lib/adherenceTone";
 import { buildDelta } from "@/lib/deltaFormat";
 import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { leadPlan } from "@/lib/performanceWeekBreakdown";
+import { runsThePlanHolds } from "@/lib/plannedRunDays";
 import TimeRangePills from "@/components/analytics/TimeRangePills";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -1475,7 +1476,11 @@ export default function History() {
                       /* The plan the score's adherence counted against
                        and this week's own count, so the lead says "3 of
                        5 planned sessions" only when the two agree. */
-                      plan={leadPlan(profile, weekPulse)}
+                      plan={leadPlan(
+                        profile,
+                        weekPulse,
+                        runsThePlanHolds(trainingFuel.program, range.todayKey)
+                      )}
                     />
                   </SectionErrorBoundary>
                   {/* Fitness and form, folded: a chart of the same

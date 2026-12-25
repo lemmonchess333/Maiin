@@ -1,25 +1,12 @@
+import type { ScheduledRunDay } from "@/features/program/programTypes";
 import {
-  recentRunning,
-  type DatedRun,
-} from "@/features/program/layoffDetection";
-import { profileNewRunnerUntil } from "@/features/program/newRunner";
-import type {
-  ProgramState,
-  ScheduledRunDay,
-} from "@/features/program/programTypes";
-import {
-  fitWeekToRunningBaseline,
   isRunningBaseline,
-  runningClimb,
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
 import { weekMinutesOf } from "@/features/program/sessionDose";
 import { starterRunSlots } from "@/features/program/starterPlan";
-import type { UserProfile } from "./auth";
-import { localWeekKey, parseLocalDate, weekPosition } from "./dateHelpers";
-import { planningEasyPaceSPerKm } from "./runPaces";
+import { parseLocalDate, weekPosition } from "./dateHelpers";
 import type { ScheduleDay } from "./scheduleUtils";
-import { statedPaceSPerKm } from "./sizingPace";
 import { RUN_TEMPLATES } from "./workoutTemplates";
 
 const DAY_NAMES = [
@@ -34,6 +21,7 @@ const DAY_NAMES = [
 
 /** The day that joins next, by how many runs the week fits. */
 const NEXT_RUN: Record<number, string> = {
+  1: "second",
   2: "third",
   3: "fourth",
   4: "fifth",
@@ -42,58 +30,63 @@ const NEXT_RUN: Record<number, string> = {
 };
 
 /**
- * B2: how many of `runDays` a week's minutes fit for now, where a run is 20
- * minutes or more. The plan's own fit of a plain week (`long_14k` over the
- * rest at 30 minutes), so the count is the one the plan holds: a week the
- * starting point holds is counted the same whatever its sessions.
+ * B2: the line that says a week runs fewer days than chosen, null where every
+ * day runs. Both numbers are read from the weeks the plan built, never from
+ * the minutes alone: a week with a faster session holds fewer runs than a
+ * plain one, and a card said three beside a week of two. Another run "joins"
+ * only where a later week holds more. A new runner's weeks are run-walk
+ * sessions on every day their plan takes, which `newRunnerDaysLine` says.
  */
-export function runsTheWeekFits(input: {
-  runningBaseline: RunningBaseline | null | undefined;
+export function runDaysForNowLine(input: {
+  /** Runs in each of the plan's weeks, the first whole one first, no race
+   *  week among them. */
+  runsAWeek: readonly number[];
+  /** The run days chosen. */
   runDays: number;
-  /** Local "YYYY-MM-DD", a day of the week asked about. */
+  newRunnerUntil?: string | null;
+  /** Local "YYYY-MM-DD". */
   today: string;
-  easyPaceSPerKm?: number | null;
-  /** The runs done, where they are read. */
-  recentRuns?: readonly DatedRun[] | null;
-}): number {
-  const { runningBaseline: start, runDays } = input;
-  if (!isRunningBaseline(start)) return runDays;
-  const weekKey = localWeekKey(parseLocalDate(input.today));
-  const pace = input.easyPaceSPerKm ?? statedPaceSPerKm(start);
-  const week = Array.from({ length: runDays }, (_, i): ScheduledRunDay => ({
-    dayIndex: i,
-    templateId: i === 0 ? "long_14k" : "easy_30",
-    type: i === 0 ? "long" : "easy",
-  }));
-  return fitWeekToRunningBaseline(
-    week,
-    start,
-    runningClimb(start, weekKey, {
-      easyPaceSPerKm: pace,
-      atRacePace: !!input.easyPaceSPerKm,
-      done: input.recentRuns?.length
-        ? recentRunning(input.recentRuns, weekKey, runDays)
-        : null,
-    }),
-    pace
-  ).length;
+}): string | null {
+  if (input.newRunnerUntil && input.today < input.newRunnerUntil) return null;
+  const [held = 0, ...later] = input.runsAWeek;
+  if (held === 0 || held >= input.runDays) return null;
+  const fits = `Your week fits ${held} ${held === 1 ? "run" : "runs"} for now.`;
+  return NEXT_RUN[held] && later.some((runs) => runs > held)
+    ? `${fits} A ${NEXT_RUN[held]} joins as your runs get longer.`
+    : fits;
 }
 
-/**
- * B2: the line that says a week runs fewer days than chosen, for the day
- * picker, null where every day fits. A new runner's weeks are run-walk
- * sessions on every day chosen.
- */
-export function runDaysForNowLine(
-  input: Parameters<typeof runsTheWeekFits>[0] & {
-    newRunnerUntil?: string | null;
-  }
-): string | null {
-  if (input.newRunnerUntil && input.today < input.newRunnerUntil) return null;
-  const fits = runsTheWeekFits(input);
-  return fits < input.runDays && NEXT_RUN[fits]
-    ? `Your week fits ${fits} runs for now. A ${NEXT_RUN[fits]} joins as your runs get longer.`
-    : null;
+/** The first whole week of weeks built from `today` on: the week a plan is
+ *  made in holds no run on the days before it. */
+export const wholeWeeksOf = <T>(weeks: readonly T[], today: string): T[] =>
+  weeks.slice(weekPosition(parseLocalDate(today).getDay()) === 0 ? 0 : 1);
+
+/** The layout a plan's week runs on: a day chosen that `week` holds no run
+ *  on is a rest day, or a lift alone. As it is for an empty week. */
+export function layoutThePlanRuns(
+  schedule: readonly ScheduleDay[],
+  week: readonly ScheduledRunDay[] | undefined
+): ScheduleDay[] {
+  if (!week?.length) return [...schedule];
+  const runs = new Set(week.map((run) => run.dayIndex));
+  return schedule.map((d) =>
+    runs.has(d.day) || d.type === "rest" || d.type === "lift"
+      ? d
+      : { ...d, type: d.type === "both" ? "lift" : "rest" }
+  );
+}
+
+/** "5 runs per week", or "2 runs a week, building to 5" for a plan whose
+ *  weeks hold fewer than the days chosen at first. */
+export function runsAWeekLine(
+  runsAWeek: readonly number[],
+  runDays: number
+): string {
+  const [held = runDays] = runsAWeek;
+  const most = Math.min(runDays, Math.max(held, ...runsAWeek));
+  if (held === 0 || held >= runDays) return `${runDays} runs per week`;
+  const now = `${held} ${held === 1 ? "run" : "runs"} a week`;
+  return most > held ? `${now}, building to ${most}` : now;
 }
 
 interface NewRunnerDays {
@@ -176,30 +169,4 @@ export function runDaysHoldLine(input: {
   return most > 0 && most < start.weeklyMinutes * HOLDS_THEIR_WEEK
     ? `${days} days hold about ${Math.round(most / 5) * 5} min a week. Add a day to keep more of your ${start.weeklyMinutes}.`
     : null;
-}
-
-/** The same line for the plan's card on Train: only in a week whose runs
- *  are fewer than the days chosen, so a taper or race week, which keeps
- *  every day, has none. */
-export function planRunDaysLine(input: {
-  profile: UserProfile;
-  programState: ProgramState | null;
-  recentRuns?: readonly DatedRun[] | null;
-  today: string;
-}): string | null {
-  const { profile, programState, today } = input;
-  const runDays = profile.weeklyRunDaysTarget ?? 0;
-  const weekKey = localWeekKey(parseLocalDate(today));
-  const planned = (programState?.runDays ?? []).filter(
-    (run) => run.weekKey === weekKey
-  ).length;
-  if (planned === 0 || planned >= runDays) return null;
-  return runDaysForNowLine({
-    runningBaseline: profile.runningBaseline,
-    runDays,
-    today,
-    easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
-    recentRuns: input.recentRuns,
-    newRunnerUntil: profileNewRunnerUntil(profile),
-  });
 }

@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { generateRacePlanV2, generateRollingPlan } from "../runScheduler";
-import { ROLLING_GOALS, rollingFirstTrialWeek } from "../rollingPlan";
+import { ROLLING_GOALS, ROLLING_SPECS } from "../rollingPlan";
 import {
   getPhaseForWeek,
   isRunStepBackWeek,
@@ -262,7 +262,7 @@ describe("the week of a rolling plan's first trial", () => {
         expect([goal, runDays, at < 0 ? null : at + 1]).toEqual([
           goal,
           runDays,
-          rollingFirstTrialWeek(goal),
+          ROLLING_SPECS[goal].timeTrials ? 2 : null,
         ]);
       }
   });

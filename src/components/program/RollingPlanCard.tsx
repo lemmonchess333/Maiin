@@ -11,7 +11,7 @@ import {
 } from "@/features/program/rollingPlan";
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import PlanCardRow from "./PlanCardRow";
-import { planRunDaysLine } from "@/lib/runDaysForNow";
+import { planRunDaysLine } from "@/lib/planRunDaysLine";
 import { rollingPlanLine } from "@/features/program/keepFitHold";
 import { keepFitQuestion } from "@/features/program/keepFitQuestion";
 import KeepFitHeld from "./KeepFitHeld";
@@ -47,12 +47,17 @@ export default function RollingPlanCard({
   /** Opens Adjust this week, as the race card's row does (D1). */
   onAdjustWeek: () => void;
 }) {
-  const runDaysLine = planRunDaysLine({
-    profile,
-    programState,
-    recentRuns,
-    today,
-  });
+  const runDaysLine = useMemo(
+    () =>
+      planRunDaysLine({
+        profile,
+        programState,
+        recentLayoff,
+        recentRuns,
+        today,
+      }),
+    [profile, programState, recentLayoff, recentRuns, today]
+  );
   const question = useMemo(
     () =>
       keepFitQuestion({

@@ -19,6 +19,8 @@ import {
 import {
   baselineFromRecentRunning,
   blankRunningStart,
+  firstWeekOf,
+  newOngoingStart,
   newRaceStart,
   usualRunningSource,
 } from "@/features/program/runningStartDraft";
@@ -38,7 +40,10 @@ import {
 } from "@/features/program/runTimeLimits";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import RunTuningSettings from "@/components/run/RunTuningSettings";
-import { rollingTuningEffect } from "@/features/program/rollingWeek";
+import {
+  rollingEditorWeeks,
+  rollingTuningEffect,
+} from "@/features/program/rollingWeek";
 import RunAvailabilitySettings from "@/components/run/RunAvailabilitySettings";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -854,35 +859,50 @@ export default function RunPlanSettings({
         (lifts && raceLegTrim !== saved.raceLegTrim) ||
         runTimeLimits.sessionMinutes !== saved.runTimeLimits.sessionMinutes ||
         runTimeLimits.longRunMinutes !== saved.runTimeLimits.longRunMinutes));
+  /** The plans that start from the running they do now. */
+  const takesStart = runMode === "race_prep" || runMode === "rolling";
+  const newOngoing =
+    runMode === "rolling" &&
+    (runMode !== saved.runMode || rollingGoal !== saved.rollingGoal);
   const fillsStart =
-    runMode === "race_prep" &&
+    takesStart &&
     planChanged &&
     runningBaseline === null &&
     !baselineRemoved &&
     !recentLoading;
   /* C2: a new race, or one moved past four weeks, starts where the plan
-     they leave had got to, not from the numbers given at setup. Changed or
-     taken away here, theirs stands. */
+     they leave had got to, not from the numbers given at setup, and so does
+     an ongoing goal newly chosen (B7). Changed or taken away here, theirs
+     stands. */
   const startUntouched =
     saved.runningBaseline !== null &&
     JSON.stringify(runningBaseline) === JSON.stringify(saved.runningBaseline);
   const lastBlockStart = useMemo(
     () =>
-      runMode === "race_prep" &&
-      planChanged &&
-      startUntouched &&
-      saved.runningBaseline !== null &&
-      recentContext !== null
-        ? newRaceStart({
-            usual: recentContext,
-            given: saved.runningBaseline,
-            runPlan: programState?.runPlan,
-            goal: { distance: raceDistance, targetDate: raceTargetDate },
-            today,
-          })
-        : null,
+      !startUntouched ||
+      saved.runningBaseline === null ||
+      recentContext === null
+        ? null
+        : newOngoing
+          ? newOngoingStart({
+              usual: recentContext,
+              given: saved.runningBaseline,
+              goal: rollingGoal,
+              today,
+            })
+          : runMode === "race_prep" && planChanged
+            ? newRaceStart({
+                usual: recentContext,
+                given: saved.runningBaseline,
+                runPlan: programState?.runPlan,
+                goal: { distance: raceDistance, targetDate: raceTargetDate },
+                today,
+              })
+            : null,
     [
       runMode,
+      rollingGoal,
+      newOngoing,
       planChanged,
       startUntouched,
       saved.runningBaseline,
@@ -911,9 +931,7 @@ export default function RunPlanSettings({
       ? null
       : shownBaseline;
   const baselineInvalid =
-    runMode === "race_prep" &&
-    draftBaseline !== null &&
-    !isRunningBaseline(draftBaseline);
+    takesStart && draftBaseline !== null && !isRunningBaseline(draftBaseline);
   const goalInvalid =
     runMode === "freeform" &&
     nonRaceGoal !== null &&
@@ -1018,17 +1036,17 @@ export default function RunPlanSettings({
   // B8: what each tuning choice changes in the plan as edited. Each choice is
   // a plan built, so the taps on the page come first.
   const tunedInput = useDeferredValue(plannerInput);
-  const tuningEffect = useMemo(() => {
-    if (runMode === "race_prep") return raceTuningEffect(tunedInput);
+  const ongoing = useMemo(() => {
     if (runMode !== "rolling" || !rollingGoal) return null;
     const plan = tunedInput.existingState?.runPlan;
-    const unit = tunedInput.distanceUnit;
-    return rollingTuningEffect({
+    return {
       runner: {
         tuning: tunedInput.tuning,
         easyPaceSPerKm: tunedInput.easyPaceSPerKm,
-        runningBaseline: saved.runningBaseline,
-        runTimeLimits: tunedInput.runTimeLimits,
+        runningBaseline: isRunningBaseline(tunedInput.runningBaseline)
+          ? tunedInput.runningBaseline
+          : null,
+        runTimeLimits: tunedInput.runTimeLimits ?? null,
         newRunnerUntil: tunedInput.newRunnerUntil,
         cameThroughStarter: tunedInput.cameThroughStarter,
       },
@@ -1048,10 +1066,28 @@ export default function RunPlanSettings({
       today: tunedInput.currentDate,
       recentLayoff: tunedInput.recentLayoff,
       recentRuns: tunedInput.recentRuns,
+    };
+  }, [runMode, rollingGoal, tunedInput]);
+  const tuningEffect = useMemo(() => {
+    if (runMode === "race_prep") return raceTuningEffect(tunedInput);
+    if (!ongoing) return null;
+    const unit = tunedInput.distanceUnit;
+    return rollingTuningEffect({
+      ...ongoing,
       distance: (km) =>
         `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`,
     });
-  }, [runMode, rollingGoal, tunedInput, saved.runningBaseline]);
+  }, [runMode, ongoing, tunedInput]);
+  /** The weeks the plan as edited holds, its first whole one first. */
+  const planWeeks = useMemo(
+    () =>
+      ongoing
+        ? rollingEditorWeeks(ongoing)
+        : runMode === "race_prep"
+          ? plannerState.wholeWeeks
+          : [],
+    [ongoing, runMode, plannerState.wholeWeeks]
+  );
 
   // B2: the runs a week of few minutes fits, under the days control. B5: or
   // that a race plan's days can't hold the week they run now.
@@ -1063,12 +1099,9 @@ export default function RunPlanSettings({
       today,
     }) ??
     runDaysForNowLine({
-      runningBaseline:
-        runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
+      runsAWeek: planWeeks.map((week) => week.length),
       runDays: weeklyRunDays,
       today,
-      easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
-      recentRuns: recentRunsDone,
       newRunnerUntil,
     });
   const runDaysNote =
@@ -1082,7 +1115,7 @@ export default function RunPlanSettings({
      there is nothing to save. */
   const dirty = addingRunning
     ? runLevel !== null
-    : (runMode === "race_prep" &&
+    : (takesStart &&
         JSON.stringify(draftBaseline) !==
           JSON.stringify(saved.runningBaseline)) ||
       (runMode === "freeform" &&
@@ -1262,8 +1295,7 @@ export default function RunPlanSettings({
         runFitness: profile.runFitness ?? null,
         runTimeLimits,
         // What the editor showed is what is saved (R5).
-        runningBaseline:
-          runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
+        runningBaseline: takesStart ? draftBaseline : saved.runningBaseline,
         ...(runMode === "race_prep"
           ? {
               raceGoal: {
@@ -1385,7 +1417,7 @@ export default function RunPlanSettings({
       await refreshProfile();
       // The start this save filled in is now theirs. Left as it was, the
       // page showed the old one again as an unsaved change.
-      if (runMode === "race_prep") setRunningBaseline(draftBaseline);
+      if (takesStart) setRunningBaseline(draftBaseline);
       toast.success(
         addingRunning
           ? "Running added"
@@ -1687,6 +1719,7 @@ export default function RunPlanSettings({
               </p>
               <RollingGoalPicker
                 value={rollingGoal}
+                runningBaseline={draftBaseline}
                 onChange={(next) => {
                   haptic();
                   setRollingGoal(next);
@@ -1882,7 +1915,7 @@ export default function RunPlanSettings({
             />
           )}
 
-          {runMode === "race_prep" && (
+          {takesStart && (
             <div id="running-starting-point">
               <RunningBaselineSettings
                 value={shownBaseline}
@@ -1890,7 +1923,11 @@ export default function RunPlanSettings({
                   setBaselineRemoved(next === null);
                   setRunningBaseline(next);
                 }}
-                preview={plannerState}
+                week={firstWeekOf(
+                  planWeeks[0],
+                  planningEasyPaceSPerKm(profile.runFitness)
+                )}
+                runWalkWeeks={!!newRunnerUntil && today < newRunnerUntil}
                 source={
                   recentContext !== null &&
                   shownBaseline !== null &&

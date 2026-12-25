@@ -799,6 +799,7 @@ describe("the plan around a pause", () => {
         trainingBasis: {
           reason: "trialOffer" as const,
           originalTemplateId: "time_trial_5k",
+          confirmedAt: rolling.date,
         },
       };
       const state = { ...rolling.state, runDays: [offered, ...rest] };

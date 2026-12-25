@@ -570,13 +570,17 @@ describe("RunPlanSettings", () => {
       move(35);
       expect(
         screen.getByText(
-          line("Starts from your last block: long run 12 km, 180 min a week.")
+          (_, node) =>
+            node?.tagName === "P" &&
+            /^Starts from your last block: first long run 1\d km, about 1[5-9]\d min in the first week\.$/.test(
+              node.textContent ?? ""
+            )
         )
       ).toBeInTheDocument();
       // They ran 15 km; a 10K's plan builds to 12.
       expect(
         screen.getByText(
-          /The long run opens at the longest a plan for this race builds to\./
+          /Shorter than your last block’s long runs, because this plan needs less\./
         )
       ).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: /Save .*plan/ }));

@@ -428,31 +428,14 @@ describe("someone building a routine keeps one faster session (B2)", () => {
   it("the line under the days says the runs a week holds", () => {
     const line = (minutes: number, longest: number, runDays: number) =>
       runDaysForNowLine({
-        runningBaseline: {
-          ...baseline,
-          weeklyMinutes: minutes,
-          longestRunMinutes: longest,
-          confirmedAt: "2026-03-08",
-        },
+        runsAWeek: race(minutes, longest, runDays).map((week) => week.length),
         runDays,
         today: START,
-        easyPaceSPerKm: 390,
       });
     expect(line(60, 25, 5)).toBe(
       "Your week fits 3 runs for now. A fourth joins as your runs get longer."
     );
     expect(line(60, 25, 3)).toBeNull();
     expect(line(200, 60, 5)).toBeNull();
-    // The count is the plan's own first week.
-    for (const minutes of [40, 60, 90, 120])
-      for (const longest of [20, 30, 40])
-        for (const days of [3, 5, 7]) {
-          const held = race(minutes, longest, days)[0].length;
-          const said = line(minutes, longest, days);
-          expect(
-            said ? Number(/fits (\d)/.exec(said)![1]) : days,
-            `${minutes}/${longest} on ${days}`
-          ).toBe(held);
-        }
   }, 60_000);
 });

@@ -452,6 +452,9 @@ export interface PerformanceProfile {
   /** Run days a week; wins over the legacy `weeklyRunsTarget`. */
   weeklyRunDaysTarget?: number;
   weeklyRunsTarget?: number;
+  /** B2: the runs the plan gave the days scored (`runsThePlanHolds`), where
+   *  its weeks held some: never more is asked than the plan did. */
+  runsInPlan?: number | null;
   targetCalories?: number | null;
   targetProtein?: number | null;
   goal?: string;
@@ -460,7 +463,8 @@ export interface PerformanceProfile {
 /**
  * The sessions the person planned a week: the lift days plus the run days.
  * `weeklyRunDaysTarget` wins over the legacy `weeklyRunsTarget`, as in
- * `getWeeklyRunTarget`. 0 when nothing is planned.
+ * `getWeeklyRunTarget`. 0 when nothing is planned. A plan whose weeks hold
+ * fewer runs than the days chosen (B2) is counted at the runs it holds.
  *
  * Whenever it is above 0 it is the number the score's adherence divided by
  * (`weeklySessionTarget` below, and the server's, pinned by
@@ -471,15 +475,19 @@ export interface PerformanceProfile {
 export function plannedSessionCount(
   profile: Pick<
     PerformanceProfile,
-    "weeklyWorkoutsTarget" | "weeklyRunDaysTarget" | "weeklyRunsTarget"
+    | "weeklyWorkoutsTarget"
+    | "weeklyRunDaysTarget"
+    | "weeklyRunsTarget"
+    | "runsInPlan"
   >
 ): number {
   const count = (v: unknown): number =>
     typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
-  const runs =
+  const chosen =
     typeof profile.weeklyRunDaysTarget === "number"
       ? count(profile.weeklyRunDaysTarget)
       : count(profile.weeklyRunsTarget);
+  const runs = Math.min(chosen, count(profile.runsInPlan) || chosen);
   return count(profile.weeklyWorkoutsTarget) + runs;
 }
 

@@ -41,9 +41,9 @@ import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
-  rollingFirstTrialWeek,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import { rollingSetupWeeks } from "@/features/program/rollingWeek";
 import AccountFormLead, {
   type AccountFormMessage,
 } from "@/components/auth/AccountFormLead";
@@ -80,9 +80,11 @@ import {
   raceRunDaysNote,
 } from "@/lib/raceGoalPlanner";
 import {
+  layoutThePlanRuns,
   newRunnerDaysLine,
   newRunnerWeek,
   runDaysForNowLine,
+  runsAWeekLine,
 } from "@/lib/runDaysForNow";
 import {
   adoptSignedOutDraft,
@@ -1202,24 +1204,14 @@ export default function Onboarding() {
   // Run21 (5): a long run's minutes at a confirmed easy pace, the one the
   // plan itself uses: a race typed here is the benchmark the save keeps.
   const easyPaceSPerKm = planningEasyPaceSPerKm(planRunFitness);
-  // B2: the runs a week of few minutes fits, under the days control.
-  const runsForNow = runDaysForNowLine({
-    runningBaseline: planRunningBaseline,
-    runDays: weeklyRunDays,
-    today: currentDate,
-    easyPaceSPerKm,
-    newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
-  });
   // C3: a new runner's plan spaces its runs, so the days picked can hold
-  // more than it takes. The day picker says so, and the draft week shows the
-  // days the plan runs on.
+  // more than it takes. The day picker says so.
   const newRunnerDaysInput = {
     weekSchedule: plan.weekSchedule,
     newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
     today: currentDate,
   };
   const newRunnerDays = newRunnerDaysLine(newRunnerDaysInput);
-  const shownWeek = newRunnerWeek(newRunnerDaysInput);
   const intervalPaceSPerKm = plannedIntervalPaceSPerKm(planRunFitness);
   // C1: a long run's minutes on a card, at the pace the plan sizes it at:
   // that one, or the longest run's typed here.
@@ -1240,6 +1232,7 @@ export default function Onboarding() {
         currentDate,
         liftDays: daysPerWeek,
         weeklyRunDays,
+        weekSchedule: plan.weekSchedule,
         newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
         runningBaseline: planRunningBaseline,
         runTimeLimits: profile?.runTimeLimits,
@@ -1252,12 +1245,52 @@ export default function Onboarding() {
       currentDate,
       daysPerWeek,
       weeklyRunDays,
+      plan.weekSchedule,
       runFrequency,
       planRunningBaseline,
       profile?.runTimeLimits,
       easyPaceSPerKm,
     ]
   );
+  /** The plan with no race date being saved, if any (Run24 (3)). */
+  const savedRollingGoal =
+    plan.programState.runPlan?.mode === "rolling"
+      ? (plan.programState.runPlan.rollingGoal ?? null)
+      : null;
+  /* B2: the weeks the plan holds, its first whole one first. A week of few
+     minutes runs fewer days than chosen: the days control says so, and the
+     draft week and the summary show the runs the plan has. */
+  const planWeeks = useMemo(
+    () =>
+      savedRollingGoal
+        ? rollingSetupWeeks(revealProfile, savedRollingGoal, currentDate)
+        : effectiveRunMode === "race_prep"
+          ? racePreview.wholeWeeks
+          : [],
+    [
+      savedRollingGoal,
+      revealProfile,
+      currentDate,
+      effectiveRunMode,
+      racePreview.wholeWeeks,
+    ]
+  );
+  const runsInWeeks = planWeeks.map((week) => week.length);
+  const runsForNow = runDaysForNowLine({
+    runsAWeek: runsInWeeks,
+    runDays: weeklyRunDays,
+    today: currentDate,
+    newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
+  });
+  const runsAWeek = runsAWeekLine(runsInWeeks, effectiveRunDays);
+  const firstTrialWeek =
+    planWeeks.findIndex((week) =>
+      week.some((run) => run.templateId === "time_trial_3k")
+    ) + 1 || null;
+  const shownWeek = newRunnerWeek({
+    ...newRunnerDaysInput,
+    weekSchedule: layoutThePlanRuns(plan.weekSchedule, planWeeks[0]),
+  });
   // B5: or that a race plan's days can't hold the week they run now.
   const runDaysNote =
     runsForNow ??
@@ -1308,7 +1341,8 @@ export default function Onboarding() {
   const usualDaysOnRunStep = trainingActivity !== "lifting";
   const fewestDays = fewestDaysFor(
     hasLifting ? daysPerWeek : 0,
-    effectiveRunDays
+    effectiveRunDays,
+    newRunnerDaysInput.newRunnerUntil !== null
   );
   const usualDaysHold =
     fewestDays === 0 ||
@@ -1875,11 +1909,6 @@ export default function Onboarding() {
       (template) =>
         template.id === (firstRun.userOverride || firstRun.templateId)
     );
-  /** The plan with no race date being saved, if any (Run24 (3)). */
-  const savedRollingGoal =
-    plan.programState.runPlan?.mode === "rolling"
-      ? (plan.programState.runPlan.rollingGoal ?? null)
-      : null;
   const freeRunning =
     runConfirmed &&
     runFrequency !== "none" &&
@@ -1890,12 +1919,12 @@ export default function Onboarding() {
     : runFrequency === "none"
       ? "No running selected"
       : (savedRollingGoal
-          ? `${ROLLING_GOAL_NAMES[savedRollingGoal]} · ${effectiveRunDays} runs per week`
+          ? `${ROLLING_GOAL_NAMES[savedRollingGoal]} · ${runsAWeek}`
           : effectiveRunMode === "freeform"
             ? "Just log runs · no scheduled runs"
             : effectiveRunMode === "starter"
               ? `${STARTER_GOAL_NAME} · ${effectiveRunDays} runs per week`
-              : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${effectiveRunDays} runs per week${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
+              : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${runsAWeek}${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
         (recentRaceBenchmark
           ? ` · ${recentRaceIsOld ? "past" : "recent"} ${raceWord(recentRaceDistance)} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
           : "");
@@ -2415,6 +2444,7 @@ export default function Onboarding() {
                       </p>
                       <RollingGoalPicker
                         value={rollingGoal}
+                        runningBaseline={planRunningBaseline ?? null}
                         onChange={setRollingGoal}
                       />
                       <label className="block text-sm">
@@ -2733,7 +2763,7 @@ export default function Onboarding() {
                                 runMode === "race_prep" && raceTargetDate
                                   ? racePreview.firstTrialWeek
                                   : savedRollingGoal
-                                    ? rollingFirstTrialWeek(savedRollingGoal)
+                                    ? firstTrialWeek
                                     : null
                               )}
                             </p>
@@ -2888,6 +2918,7 @@ export default function Onboarding() {
                 <p className="text-sm text-muted-foreground">{SEX_USE_LINE}</p>
                 <SegmentedControl<OnboardingDraft["gender"]>
                   ariaLabel="Sex"
+                  layout="wrap"
                   value={gender}
                   onChange={setGender}
                   options={[
@@ -3107,7 +3138,7 @@ export default function Onboarding() {
                       {firstRunTemplate
                         ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
                         : effectiveRunMode === "race_prep" || savedRollingGoal
-                          ? `${effectiveRunDays} runs per week · see your upcoming week in Train.`
+                          ? `${runsAWeek} · see your upcoming week in Train.`
                           : "Choose your route and pace. No scheduled runs or weekly quota."}
                     </InlineNumerals>
                   </p>

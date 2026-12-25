@@ -302,7 +302,11 @@ describe("a plan with no race date (B8)", () => {
       runner: {
         tuning: at("standard", "standard"),
         easyPaceSPerKm: 420,
-        runningBaseline: baseline({ days: 3, minutes: 90, experience: "new" }),
+        runningBaseline: baseline({
+          days: 3,
+          minutes: 90,
+          experience: "building",
+        }),
         runTimeLimits: null,
         newRunnerUntil: "2026-02-02",
       },

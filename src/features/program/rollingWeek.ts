@@ -217,6 +217,46 @@ export function rollingTuningEffect(input: {
   });
 }
 
+/** How far setup reads the plan it is about to save: past the climb of the
+ *  smallest starting point's runs. */
+const SETUP_WEEKS = 16;
+
+/** The plan the run plan editor is about to save, with no race date: its
+ *  weeks from the one `weekStart` starts, each one whole. */
+export const rollingEditorWeeks = (
+  input: Omit<Parameters<typeof rollingTuningEffect>[0], "distance">
+): ScheduledRunDay[][] => {
+  const weekStart = localWeekKey(parseLocalDate(input.today));
+  const { runner, today, ...rest } = input;
+  return generateRollingPlan({
+    ...runner,
+    ...rest,
+    currentDate: weekStart,
+    weekStart,
+    qualityFrom: input.qualityFrom ?? null,
+    weeks: SETUP_WEEKS,
+    recentRunsAsOf: today,
+  });
+};
+
+/** A plan with no race date as setup is about to save it: its first weeks,
+ *  each one whole, whatever day of the week it is made on. */
+export const rollingSetupWeeks = (
+  profile: UserProfile,
+  goal: RollingGoal,
+  today: string
+): ScheduledRunDay[][] =>
+  rollingWeeksFrom({
+    profile,
+    goal,
+    planWeek: 0,
+    weekStart: localWeekKey(parseLocalDate(today)),
+    count: SETUP_WEEKS,
+    recentLayoff: "none",
+    recentRuns: null,
+    recentRunsAsOf: today,
+  });
+
 /** How far into a goal's weeks a switch looks for the runner's level: past
  *  every goal's climb to its horizon. */
 const LEVEL_SEARCH_WEEKS = 30;

@@ -2,12 +2,19 @@ import { describe, expect, it } from "vitest";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { UserProfile } from "../auth";
 import {
+  rollingRunPlan,
+  rollingSetupWeeks,
+} from "@/features/program/rollingWeek";
+import { planRunDaysLine } from "../planRunDaysLine";
+import {
+  layoutThePlanRuns,
   newRunnerDaysLine,
   newRunnerWeek,
-  planRunDaysLine,
   runDaysForNowLine,
   runDaysHoldLine,
+  runsAWeekLine,
 } from "../runDaysForNow";
+import { generateSchedule } from "../scheduleUtils";
 
 const TODAY = "2026-03-11";
 const start = {
@@ -21,47 +28,102 @@ const start = {
 const LINE =
   "Your week fits 3 runs for now. A fourth joins as your runs get longer.";
 
-/** B2: the line under the days control, and on the plan's card. */
+/** B2: the line under the days control. The numbers are the plan's own: a
+ *  made-up week said three beside a week of two. */
 describe("a week that fits fewer runs than the days chosen", () => {
-  it("says so under the days control", () => {
-    const line = (runDays: number, more = {}) =>
-      runDaysForNowLine({
-        runningBaseline: start,
-        runDays,
-        today: TODAY,
-        ...more,
-      });
-    expect(line(5)).toBe(LINE);
-    expect(line(3)).toBeNull();
-    // No starting point, nothing to hold the week to.
-    expect(line(5, { runningBaseline: null })).toBeNull();
-    // A new runner's run-walk sessions keep every day.
-    expect(line(5, { newRunnerUntil: "2026-04-20" })).toBeNull();
-    // The days join as the running grows.
-    expect(line(5, { today: "2026-05-06" })).toBeNull();
+  const line = (runsAWeek: number[], runDays: number, more = {}) =>
+    runDaysForNowLine({ runsAWeek, runDays, today: TODAY, ...more });
+
+  it("says the runs it holds, and another only where a later week has it", () => {
+    expect(line([3, 3, 4], 5)).toBe(LINE);
+    expect(line([2, 2, 2, 2], 5)).toBe("Your week fits 2 runs for now.");
+    expect(line([1, 2], 2)).toBe(
+      "Your week fits 1 run for now. A second joins as your runs get longer."
+    );
+    expect(line([3, 4], 3)).toBeNull();
+    expect(line([], 5)).toBeNull();
+    // A new runner's plan has a line of its own.
+    expect(line([3], 5, { newRunnerUntil: "2026-04-20" })).toBeNull();
   });
 
-  it("says so on the plan's card, only where this week holds fewer", () => {
-    const card = (planned: number, weekKey = "2026-03-09") =>
-      planRunDaysLine({
-        profile: {
-          weeklyRunDaysTarget: 5,
-          runningBaseline: start,
-        } as unknown as UserProfile,
-        programState: {
-          runDays: Array.from({ length: planned }, (_, dayIndex) => ({
-            dayIndex,
-            templateId: "easy_20",
-            type: "easy",
-            weekKey,
-          })),
-        } as unknown as ProgramState,
-        today: TODAY,
-      });
-    expect(card(3)).toBe(LINE);
-    // A taper week keeps every day; a week not planned says nothing.
-    expect(card(5)).toBeNull();
-    expect(card(3, "2026-03-16")).toBeNull();
+  it("says the same under a plan's name", () => {
+    expect(runsAWeekLine([2, 2, 3, 5], 5)).toBe("2 runs a week, building to 5");
+    expect(runsAWeekLine([2, 2], 5)).toBe("2 runs a week");
+    expect(runsAWeekLine([5, 5], 5)).toBe("5 runs per week");
+    expect(runsAWeekLine([], 3)).toBe("3 runs per week");
+  });
+
+  it("draws the days the week runs on", () => {
+    const days = (["run", "both", "lift", "rest", "run"] as const).map(
+      (type, day) => ({ day, type })
+    );
+    const ran = [{ dayIndex: 4, templateId: "easy_30", type: "easy" as const }];
+    expect(layoutThePlanRuns(days, ran).map((d) => d.type)).toEqual([
+      "rest",
+      "lift",
+      "lift",
+      "rest",
+      "run",
+    ]);
+    expect(layoutThePlanRuns(days, [])).toEqual(days);
+  });
+});
+
+/** The line on Train and in setup beside the weeks the plan really holds. */
+describe("the number said is the number planned", () => {
+  const said = (text: string) => Number(/fits (\d)/.exec(text)?.[1]);
+  const GOALS = ["keep_fit", "build_10k"] as const;
+  const STARTS: ["regular" | "building", number, number][] = [
+    ["regular", 60, 30],
+    ["regular", 90, 45],
+    ["regular", 105, 40],
+    ["building", 60, 25],
+    ["building", 120, 45],
+  ];
+
+  it("in each week of a followed plan, on Train", () => {
+    let lines = 0;
+    for (const goal of GOALS)
+      for (const [experience, weeklyMinutes, longestRunMinutes] of STARTS)
+        for (const runDays of [3, 4, 5]) {
+          const profile = {
+            uid: "u",
+            runMode: "freeform",
+            runFrequency: "regular",
+            rollingGoal: goal,
+            weeklyRunDaysTarget: runDays,
+            weeklyWorkoutsTarget: 0,
+            weekSchedule: generateSchedule(0, runDays),
+            runningBaseline: {
+              ...start,
+              experience,
+              weeklyMinutes,
+              longestRunMinutes,
+              confirmedAt: "2026-03-09",
+            },
+          } as unknown as UserProfile;
+          const weeks = rollingSetupWeeks(profile, goal, "2026-03-09");
+          weeks.slice(0, 8).forEach((week, k) => {
+            const today = week[0].weekKey!;
+            const line = planRunDaysLine({
+              profile,
+              programState: {
+                runDays: week,
+                runPlan: rollingRunPlan(goal, k, today),
+              } as unknown as ProgramState,
+              recentLayoff: "none",
+              recentRuns: null,
+              today,
+            });
+            const name = `${goal} ${experience} ${weeklyMinutes} min, ${runDays} days, week ${k + 1}`;
+            if (week.length >= runDays) expect(line, name).toBeNull();
+            else {
+              lines += 1;
+              expect(said(line ?? ""), name).toBe(week.length);
+            }
+          });
+        }
+    expect(lines).toBeGreaterThan(20);
   });
 });
 

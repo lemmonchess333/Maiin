@@ -1,6 +1,10 @@
 import { useState } from "react";
 import RecentRunningContext from "./RecentRunningContext";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import {
   isRunningBaseline,
   longestRunKmIsOff,
@@ -9,6 +13,7 @@ import {
 import {
   blankRunningStart,
   newBlockLine,
+  type FirstWeek,
 } from "@/features/program/runningStartDraft";
 import type { RunPlan } from "@/features/program/programTypes";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -20,7 +25,6 @@ import {
   longestRunKmFromText,
   longestRunKmText,
 } from "@/lib/sizingPace";
-import type { RaceGoalPlannerState } from "@/lib/raceGoalPlanner";
 import Button from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -28,7 +32,7 @@ import Select from "@/components/ui/Select";
 import SectionHeading from "@/components/ui/SectionHeading";
 
 /**
- * The running a race plan starts from, in the run plan editor. A plan set
+ * The running a plan starts from, race or none, in the run plan editor. A plan set
  * up or changed with no starting point takes one from the runs recorded in
  * their usual training week, and a new race after a block takes that block's
  * (C2). The editor fills either in and says where it is from (`source`), with
@@ -41,7 +45,8 @@ import SectionHeading from "@/components/ui/SectionHeading";
 export default function RunningBaselineSettings({
   value,
   onChange,
-  preview,
+  week,
+  runWalkWeeks = false,
   source = null,
   fromLastBlock = false,
   plan = null,
@@ -50,7 +55,10 @@ export default function RunningBaselineSettings({
 }: {
   value: RunningBaseline | null;
   onChange: (value: RunningBaseline | null) => void;
-  preview: RaceGoalPlannerState;
+  /** The first whole week of the plan as edited; null where it has none. */
+  week: FirstWeek | null;
+  /** Its first weeks are a new runner's run and walk ones. */
+  runWalkWeeks?: boolean;
   /** Where the editor's own fill was read from, while it is untouched. */
   source?: string | null;
   /** That fill is where the block they are leaving had got to. */
@@ -82,6 +90,14 @@ export default function RunningBaselineSettings({
     });
   };
   const valid = isRunningBaseline(value);
+  /* A plan some weeks in runs more than it started from: that is the plan,
+     not too many run days. */
+  const hasGrown =
+    !!value &&
+    !!week &&
+    week.minutes > value.weeklyMinutes &&
+    localWeekKey(parseLocalDate(value.confirmedAt)) <
+      localWeekKey(parseLocalDate(today));
   const distanceOff = longestRunKmIsOff(value);
   const asking = value !== null && (editing || !valid);
   return (
@@ -102,8 +118,8 @@ export default function RunningBaselineSettings({
         <div className="space-y-2 text-xs text-muted-foreground leading-relaxed">
           <p className="text-sm text-foreground">
             <InlineNumerals>
-              {fromLastBlock
-                ? newBlockLine(value, unit)
+              {fromLastBlock && week
+                ? newBlockLine(week, unit)
                 : `Starting from ${
                     value.source === "recorded"
                       ? "your recent running"
@@ -118,17 +134,24 @@ export default function RunningBaselineSettings({
             </InlineNumerals>
           </p>
           {source && <p>{source}</p>}
-          {preview.status !== "empty" && preview.status !== "invalid" && (
+          {week && !fromLastBlock && (
             <p>
-              Previewed week: about{" "}
-              <span className="font-mono tabular-nums">
-                {Math.round(preview.firstWeekMinutes)}
-              </span>{" "}
-              min.
-              {preview.firstWeekMinutes > value.weeklyMinutes &&
-              !preview.runWalkWeeks
-                ? " This is more than your week: even the shortest runs on your run days add up past it. Fewer run days keep it closer."
-                : ""}
+              {hasGrown ? (
+                <InlineNumerals>
+                  {`Your plan has built from ${value.weeklyMinutes} to about ${week.minutes} min a week.`}
+                </InlineNumerals>
+              ) : (
+                <>
+                  Previewed week: about{" "}
+                  <span className="font-mono tabular-nums">{week.minutes}</span>{" "}
+                  min.
+                  {week.minutes > value.weeklyMinutes &&
+                  week.shortRuns &&
+                  !runWalkWeeks
+                    ? " This is more than your week: even the shortest runs on your run days add up past it. Fewer run days keep it closer."
+                    : ""}
+                </>
+              )}
             </p>
           )}
           <Button variant="outline" onClick={() => setEditing(true)}>
