@@ -299,10 +299,14 @@ export function PhotoHeroFrame({
     };
   }, [card, shown]);
   usePhotoCover(ref, words, card);
-  const cut = (src: string): CSSProperties | undefined =>
+  /** A lift's photograph on its short card, slid to its own cut. */
+  const cut = (src: string): { className?: string; style?: CSSProperties } =>
     brief && src in CARD_CUT
-      ? { objectPosition: `50% ${CARD_CUT[src]}%` }
-      : undefined;
+      ? {
+          className: "photo-hero__cut",
+          style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
+        }
+      : {};
   return (
     <div
       ref={ref}
@@ -319,7 +323,7 @@ export function PhotoHeroFrame({
           <img
             key={`under-${under}`}
             src={under}
-            style={cut(under)}
+            {...cut(under)}
             alt=""
             draggable={false}
             data-shown=""
@@ -334,7 +338,7 @@ export function PhotoHeroFrame({
               if (img?.complete && img.naturalWidth > 0) setShown(photo);
             }}
             src={photo}
-            style={cut(photo)}
+            {...cut(photo)}
             alt=""
             draggable={false}
             decoding="async"

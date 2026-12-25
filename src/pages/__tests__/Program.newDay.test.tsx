@@ -35,6 +35,7 @@ import {
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
+import { FIRST_LIFT_STEP, FIRST_WEIGHT_NOTE } from "@/lib/homeHero";
 import { WORKOUT } from "@/test/journeyScreens";
 
 vi.mock("firebase/firestore");
@@ -350,6 +351,23 @@ describe("Train on a new day", () => {
     });
     expect(start()).toBeNull();
     expect(dayCardSays("completed")).toBeInTheDocument();
+  });
+});
+
+describe("Train's photograph card", () => {
+  it("says a first session's step, and not the weight the list's first row has", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    renderTrain("/program?day=0");
+    await screen.findByRole("button", { name: WORKOUT.start });
+    const card = document.querySelector<HTMLElement>("[data-session-photo]")!;
+    const [first] = plan.workouts[0].exercises;
+    expect(card).toHaveTextContent(
+      first.weight > 0 ? FIRST_WEIGHT_NOTE : FIRST_LIFT_STEP
+    );
+    expect(card).not.toHaveTextContent(first.name);
+    expect(screen.getByText(first.name)).toBeInTheDocument();
   });
 });
 
