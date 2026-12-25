@@ -68,6 +68,26 @@ describe("the words", () => {
     );
   });
 
+  it("keeps a short figure whole, and lets one wider than its line break", () => {
+    render(
+      <SessionHero
+        sport="run"
+        title="5K time trial"
+        meta={["about 50 min", "Z5 166–184 bpm"]}
+      />
+    );
+    const fact = (text: string) =>
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent === text &&
+          !el.querySelector("[data-meta-separator]")
+      );
+    expect(fact("about 50 min")).toHaveClass("whitespace-nowrap");
+    expect(fact("Z5 166–184 bpm")).toHaveClass("min-w-0");
+    expect(fact("Z5 166–184 bpm")).not.toHaveClass("whitespace-nowrap");
+  });
+
   it("always has a line above the name", () => {
     const { container, rerender } = render(
       <SessionHero sport="rest" title="Rest day" />
