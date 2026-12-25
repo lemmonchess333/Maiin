@@ -488,6 +488,9 @@ describe("setup's activity level", () => {
     );
     expect(setup.activityLevel).not.toBe("light");
     expect(setup.line).toMatch(/^Set for 6 runs a week, about \d+\u00a0km\.$/);
+    expect(setup.typicalLine).toMatch(
+      /^Set for a typical week of your plan: 6 runs, about \d+\u00a0km\.$/
+    );
   });
 
   it("is the level the stored plan is read at, so Food asks nothing on day one", () => {
@@ -522,6 +525,6 @@ describe("setup's activity level", () => {
         today: TODAY,
         unit: "km",
       })
-    ).toEqual({ activityLevel: "moderate", line: null });
+    ).toEqual({ activityLevel: "moderate", line: null, typicalLine: null });
   });
 });

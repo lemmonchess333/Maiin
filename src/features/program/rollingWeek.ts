@@ -211,10 +211,7 @@ export function rollingTuningEffect(input: {
       input.goal === "keep_fit" &&
       runner.runningBaseline?.experience === "regular",
     runDays: input.weeklyRunDays,
-    longestRun: (weeks) => {
-      const km = Math.max(0, ...weeks.map(longRunKmOf));
-      return km > 0 ? input.distance(km) : null;
-    },
+    distance: input.distance,
   });
 }
 
