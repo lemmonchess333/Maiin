@@ -49,6 +49,10 @@ interface SettingsSectionProps {
    * is still loading) don't fire a view for a page that showed nothing.
    */
   section?: SettingsSectionId;
+  /** The text steps from before 24 December 2026 and 16px between groups.
+   *  Nutrition's, whose first screen the larger steps pushed down (owner,
+   *  25 December 2026). */
+  compact?: boolean;
   /** Optional. Empty when the consumer is rendering a defensive
    *  empty-chrome state (e.g. while the profile is still loading). */
   children?: ReactNode;
@@ -60,6 +64,7 @@ export default function SettingsSection({
   backTo = "/settings",
   backLabel = "Settings",
   section,
+  compact = false,
   children,
 }: SettingsSectionProps) {
   const navigate = useNavigate();
@@ -92,8 +97,10 @@ export default function SettingsSection({
     return () => observer.disconnect();
   }, []);
 
+  const rhythm = compact ? "space-y-4" : "space-y-6";
+
   return (
-    <div className="space-y-4 pb-8">
+    <div className={cn("space-y-4 pb-8", compact && "compact-type")}>
       {/* Sticky frosted iOS-style pushed nav bar: back control stays pinned
           above scrolling content and reveals the centered compact title once
           the large H1 scrolls off-screen. */}
@@ -149,12 +156,12 @@ export default function SettingsSection({
 
       {/* 24px between groups, 8 between a heading and its own card, so a
           heading belongs to what is under it. */}
-      <div className="space-y-6">
+      <div className={rhythm}>
         {section ? (
           <TrackSettingsSectionView section={section}>
             {/* The tracker's own div would otherwise swallow the gap
                 between this page's groups. */}
-            <div className="space-y-6">{children}</div>
+            <div className={rhythm}>{children}</div>
           </TrackSettingsSectionView>
         ) : (
           children

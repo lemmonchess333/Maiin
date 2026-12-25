@@ -188,7 +188,9 @@ takes it.
   quiet meta. Never mix `700` and `800` in the same tier.
 - **A size carries its own line height and tracking.** `tracking-tight` and
   `leading-tight` are not written beside one, and Tailwind's `text-lg` is not
-  used: 17 px is `text-base`, 20 px is `text-h3`, except the weekly challenge's name
+  used: 17 px is `text-base`, 20 px is `text-h3`. Three figures and names on the
+  screens the owner kept stay at its 18 px: a workout's weight and reps,
+  Nutrition's two burn figures and the weekly challenge's name
   (`designSystemInvariants.test.ts`).
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
@@ -245,8 +247,14 @@ A Settings page is groups of rows and nothing else (`SettingsGroup`,
 `SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
 row that opens a page of ours has a chevron right; one that opens under itself
 has a chevron down; one that leaves the app has none. What a page is for comes
-first and largest: Nutrition leads with the target in use. A mistake is said
-under its field, not in a toast (`settingsRows.test.ts`).
+first and largest. A mistake is said under its field, not in a toast
+(`settingsRows.test.ts`).
+
+Nutrition is the exception, kept as it was before the light pass (owner, 25
+December 2026, §14av): the calculator's card, then one card holding the goal
+weight, the sum it sets, the macros and the override, in quiet inner panels,
+16 px apart and at the smaller text steps (`compact-type`, `SettingsSection`'s
+`compact`).
 
 A sheet that sets how much of a food was eaten says what that comes to first:
 `PortionFigures`, the calories large with the three macros named under them, and

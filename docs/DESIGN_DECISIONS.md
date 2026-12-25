@@ -1247,3 +1247,12 @@ The owner compared fifteen screens before and after the light pass. Eleven are f
 - **What stays from the pass.** Its page, card and sport colours, the icons, the font files, the rise over the page and the rest coming up from behind the bar, the spoken name of each box ("Mark set 2 complete"), warm-ups left out of the strip's bars, Undo there for the whole rest, and the list fading under the header.
 - **The plates are the set in hand's.** The line used to give the working weight's plates all through the warm-ups. It says "Just the bar" for an empty bar, and "10 kg a side" for 40 kg.
 - **Not touched:** the empty workout, the finish, an exercise's own page, and the sheets a workout opens.
+
+### 14av. Settings, Nutrition keeps its earlier layout (owner, 25 December 2026)
+
+Shown fifteen screens before and after the light pass, the owner preferred Nutrition as it was. The pass had led with the target in use at 48 px and split the page into three groups, which put the goal weight at the foot of the first screen.
+
+- **The order is the earlier one**: the daily burn calculator in its own card; then one card with the goal weight and its stepper, the weekly pace, the phase and its offset, the base and target lines, the three macros and the override; then Your foods. The stepper's buttons are white with their outline, the inner panels are a shade off the card, and a macro's mark is its dot.
+- **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), with 16 px between cards. `SettingsSection`, `SettingsGroup` and `SettingsRow` take `compact` for it. The other Settings pages keep the app's steps.
+- **The target in use is said in the status line** when it is not the sum's last line: "In use now: 2,200 kcal." ends it, where the line had room, so nothing moves.
+- **What it took from the light pass**: the shared colours, Barlow, the back button and the pantry row's name, "steady weight" in place of "0.00 kg/wk", and a target that is no longer saved over by opening the page.

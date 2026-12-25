@@ -918,19 +918,45 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
-  it("text-lg does not appear (17 is text-base, 20 is text-h3) but in a workout's two set fields", () => {
-    /* Weight and reps keep the 18 px they had: the owner chose the
-       workout's earlier layout and sizes on 25 December 2026
-       (DESIGN_DECISIONS §14au). */
+  it("text-lg does not appear (17 is text-base, 20 is text-h3) but in a workout's two set fields and Nutrition's two burn figures", () => {
+    /* Weight and reps, and the calculator's BMR and TDEE, keep the 18 px
+       they had: the owner chose both screens' earlier layout and sizes on
+       25 December 2026 (DESIGN_DECISIONS §14au, §14av). */
     expect(
       offenders((src) =>
         classNameChunks(src)
           .filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
           .map(() => "text-lg")
+      ).sort()
+    ).toEqual([
+      ...Array<string>(2).fill("src/components/WorkoutSession.tsx: text-lg"),
+      ...Array<string>(2).fill(
+        "src/components/settings/NutritionSection.tsx: text-lg"
+      ),
+    ]);
+  });
+
+  it("the earlier text sizes are on the four screens the owner kept, and on no other", () => {
+    /* `compact-type` (index.css): a fifth screen at its sizes would be a
+       second type scale (DESIGN_GUIDE §5, 25 December 2026). */
+    expect(
+      offenders((src) => (/\bcompact-type\b/.test(src) ? ["compact-type"] : []))
+        .map((line) => line.split(": ")[0])
+        .sort()
+    ).toEqual([
+      "src/components/ProModal.tsx",
+      "src/components/WorkoutSession.tsx",
+      "src/components/settings/SettingsSection.tsx",
+      "src/components/social/views/CommunityView.tsx",
+      "src/pages/TrialOffer.tsx",
+      "src/pages/Upgrade.tsx",
+    ]);
+    /* `SettingsSection`'s own switch for them is Nutrition's alone. */
+    expect(
+      offenders((src) =>
+        /<SettingsSection\b[^>]*?\bcompact\b/.test(src) ? ["compact"] : []
       )
-    ).toEqual(
-      Array<string>(2).fill("src/components/WorkoutSession.tsx: text-lg")
-    );
+    ).toEqual(["src/pages/settings/SettingsNutrition.tsx: compact"]);
   });
 
   it("text-lg is in one shared class string: the weekly challenge's name", () => {

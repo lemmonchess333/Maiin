@@ -5,6 +5,10 @@
  * edges, and grey boxes that in light read as rows switched off. A page's
  * rows are `SettingsGroup`, `SettingsRow` and `SettingsItem`; this fails on
  * a page that starts a list of its own.
+ *
+ * Nutrition's quiet inner panels are the one exception: the owner wanted
+ * that page back at its earlier layout (25 December 2026, DESIGN_DECISIONS
+ * §14av).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -19,6 +23,12 @@ const HAND_MADE = [
   /<SectionHeading[^>]*className="[^"]*\bpx-1\b/,
 ];
 
+/** The goal weight's stepper, the phase line and the sum. */
+const OWNER_KEPT = {
+  file: "src/components/settings/NutritionSection.tsx",
+  panels: 3,
+};
+
 const files = DIRS.flatMap((dir) =>
   readdirSync(resolve(process.cwd(), dir))
     .filter((name) => name.endsWith(".tsx"))
@@ -32,6 +42,13 @@ describe("Settings' rows come from SettingsList", () => {
 
   it.each(files)("%s draws no rows of its own", (file) => {
     const src = readFileSync(resolve(process.cwd(), file), "utf8");
+    if (file === OWNER_KEPT.file) {
+      const panels = src.match(new RegExp(HAND_MADE[0], "g")) ?? [];
+      expect(panels).toHaveLength(OWNER_KEPT.panels);
+      for (const pattern of HAND_MADE.slice(1))
+        expect(src).not.toMatch(pattern);
+      return;
+    }
     for (const pattern of HAND_MADE) expect(src).not.toMatch(pattern);
   });
 });

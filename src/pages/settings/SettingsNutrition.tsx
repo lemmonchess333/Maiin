@@ -219,6 +219,7 @@ function SettingsNutritionForm({
       title="Nutrition"
       subtitle="Goal weight, calorie targets, activity level"
       section="nutrition"
+      compact
       backTo={backTo}
       backLabel={backLabel}
     >
@@ -243,8 +244,9 @@ function SettingsNutritionForm({
       />
       {/* The saved foods Log again offers, to correct or remove (F2d's
           "Settings → My pantry"). */}
-      <SettingsGroup title="Your foods">
+      <SettingsGroup compact title="Your foods">
         <SettingsRow
+          compact
           icon={Refrigerator}
           label="My foods & recipes"
           description="Custom foods, recipes, and foods you’ve logged"
