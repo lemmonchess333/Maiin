@@ -638,6 +638,10 @@ describe("todaySession — a run's dose", () => {
   it("is a long run's distance, and its minutes at a confirmed pace", () => {
     expect(dose("long_15k")).toBe("15 km");
     expect(dose("long_15k", confirmed)).toBe("15 km · about 100 min");
+    // In the unit its name is in ("Long 9.3 mi").
+    expect(
+      dose("long_15k", { ...confirmed, preferredDistanceUnit: "mi" })
+    ).toBe("9.3 mi · about 100 min");
   });
 
   // Deep dive D15: an interval session's minutes at the runner's own

@@ -28,7 +28,9 @@
  * runner's welcome back on Home; a Circle's invite code live and expired,
  * in both sheets that show it; and the In progress strip on Home and on
  * Train, for a programme workout and for a saved routine's; and an empty
- * workout's review, with the sheets that say when it started and name it.
+ * workout's review, with the sheets that say when it started and name it,
+ * and the exercise picker that starts it, with a kit, a muscle and an
+ * exercise picked.
  * And circuit mode: its picker, a circuit at work and at rest, its end
  * question and its finish.
  *
@@ -1347,7 +1349,58 @@ test.describe("large text", () => {
         exact: true,
       });
       await ready(page, add);
+      await measure(page, "empty-workout", width, found, () =>
+        // Its suggestions' names keep room for their longest word.
+        page
+          .getByRole("button", { name: /^Add (?!exercise$)/ })
+          .evaluateAll((rows) =>
+            rows.flatMap((row) => {
+              const name = row.querySelector<HTMLElement>(".break-words")!;
+              name.style.overflowWrap = "normal";
+              const cut = name.scrollWidth - name.clientWidth;
+              name.style.overflowWrap = "";
+              return cut > 1
+                ? [`"${name.textContent}" breaks a word, ${cut}px short`]
+                : [];
+            })
+          )
+      );
       await add.click();
+
+      // The exercise picker with a kit, a muscle and an exercise picked.
+      const picker = page.getByRole("dialog", { name: "Add exercise" });
+      await picker
+        .getByRole("combobox", { name: "Filter by equipment" })
+        .selectOption("Dumbbells");
+      const chest = picker.getByRole("button", { name: "Chest", exact: true });
+      await chest.click();
+      await picker.getByRole("checkbox").first().click();
+      await picker
+        .getByRole("button", { name: "Add 1 exercise", exact: true })
+        .waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(600);
+      // It covers the whole screen, so what is under it is not on show.
+      const under = (visibility: string) =>
+        page.evaluate((v) => {
+          document.getElementById("root")!.style.visibility = v;
+        }, visibility);
+      await under("hidden");
+      await measure(page, "exercise-picker", width, found, async () => {
+        const cut = await chest.evaluate(
+          (chip) =>
+            chip.getBoundingClientRect().height -
+            chip.parentElement!.clientHeight
+        );
+        return cut > 1
+          ? [`the muscles' row cuts its chips by ${Math.round(cut)}px`]
+          : [];
+      });
+      await under("");
+      await picker.getByRole("button", { name: "Clear selection" }).click();
+      await picker
+        .getByRole("combobox", { name: "Filter by equipment" })
+        .selectOption("Any kit");
+
       await page
         .getByRole("textbox", { name: "Search exercises" })
         .fill("Push-Ups");

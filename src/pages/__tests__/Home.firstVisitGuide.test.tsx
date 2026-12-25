@@ -25,6 +25,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 
 const h = vi.hoisted(() => ({
   profile: null as any,
@@ -583,6 +584,52 @@ describe("one first-week journey, whatever journey the account was stamped with"
     expect(
       screen.getByRole("button", { name: /Finish your first workout/ })
     ).toBeInTheDocument();
+  });
+
+  describe("its place as the app opens again", () => {
+    /** The app closed with the card on Home, then opened with the sessions
+     *  still to be counted, `daysOn` days later. */
+    function openAgain(daysOn = 0) {
+      const tall = vi
+        .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+        .mockReturnValue(196);
+      h.profile.runFrequency = "3x";
+      const first = renderHome();
+      expect(
+        screen.getByRole("region", { name: "Your first week" })
+      ).toBeInTheDocument();
+      first.unmount();
+      tall.mockRestore();
+      __resetRememberedHeightsForTests();
+      accountFrom(5, daysOn);
+      h.profile.runFrequency = "3x";
+      h.workoutsLoading = true;
+      return renderHome();
+    }
+    const held = (view: { container: HTMLElement }) =>
+      view.container.querySelector<HTMLElement>("[data-first-week-held]");
+
+    it("is held at its height until the sessions are counted", () => {
+      const view = openAgain();
+      expect(held(view)?.style.height).toBe("196px");
+
+      h.workoutsLoading = false;
+      view.rerender(homeAt());
+      expect(held(view)).toBeNull();
+      expect(
+        screen.getByRole("region", { name: "Your first week" })
+      ).toBeInTheDocument();
+    });
+
+    it("is not held once the week is over", () => {
+      expect(held(openAgain(9))).toBeNull();
+    });
+
+    it("is not held for an account this phone hasn't shown it to", () => {
+      h.profile.runFrequency = "3x";
+      h.workoutsLoading = true;
+      expect(held(renderHome())).toBeNull();
+    });
   });
 
   it("the calorie tip it replaced is gone", () => {

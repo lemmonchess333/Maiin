@@ -70,6 +70,8 @@ const CreateExerciseSheet = lazyRetry(
   () => import("@/components/program/CreateExerciseSheet")
 );
 
+const CLEARED_TOAST_ID = "picker-selection-cleared";
+
 function initialCategoryFor(exerciseId?: string): string {
   return (
     (exerciseId &&
@@ -160,6 +162,8 @@ export default function ExercisePicker({
   }>({ open: false });
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement>(null);
+  /** "Selection cleared" is up, with its Undo. */
+  const clearedToast = useRef(false);
   const progressPromptRef = useRef<HTMLParagraphElement>(null);
   const progressActionRef = useRef<HTMLButtonElement>(null);
   const hadProgressPrompt = useRef(false);
@@ -187,6 +191,15 @@ export default function ExercisePicker({
 
   useEffect(() => {
     if (open) searchRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  /* Its Undo is for the picks of this opening, so it goes with the picker. */
+  useEffect(() => {
+    if (!open) return;
+    return () => {
+      if (clearedToast.current) toast.dismiss(CLEARED_TOAST_ID);
+      clearedToast.current = false;
+    };
   }, [open]);
 
   useEffect(() => {
@@ -485,16 +498,51 @@ export default function ExercisePicker({
     navigate(`/history/exercise/${encodeURIComponent(name)}`);
   };
 
+  /* Close asks before it drops two picks or more, so this gives them back:
+     it is one tap, beside the list. */
   const clearSelection = () => {
     haptic("light");
     setShowDiscardConfirm(false);
     setSelectedIds(new Set());
+    if (newlySelectedCount < 2) return;
+    const cleared = selectedIds;
+    clearedToast.current = true;
+    toast("Selection cleared", {
+      id: CLEARED_TOAST_ID,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          if (savingRef.current) return;
+          haptic("light");
+          setSelectedIds((prev) => new Set([...cleared, ...prev]));
+        },
+      },
+    });
   };
 
-  const cancelSearch = () => {
+  const clearSearch = () => {
     setSearchQuery("");
-    searchRef.current?.blur();
+    searchRef.current?.focus({ preventScroll: true });
   };
+
+  /* Said when nothing matches. The kit stays on through a search, so it can
+     be what hides an exercise the library has: it is named, and a copy of
+     that exercise is not offered. */
+  const inLibrary = allExercises.find(
+    (e) => e.name.toLowerCase() === normalizedSearchQuery
+  );
+  const canCreate = allowCustom && !inLibrary;
+  const kitHides =
+    selectedEquipment !== "Any kit" &&
+    inLibrary?.equipment !==
+      EQUIPMENT_FILTERS.find((item) => item.label === selectedEquipment)?.match;
+  const nothingFound = kitHides
+    ? `The kit is set to ${selectedEquipment}. Try Any kit${canCreate ? ", or create it as a custom exercise" : ""}`
+    : canCreate
+      ? "Try a different search term or create it as a custom exercise"
+      : selectedCategory !== "All"
+        ? "Try a different search term or muscle group"
+        : "Try a different search term";
 
   return createPortal(
     <AnimatePresence>
@@ -620,7 +668,7 @@ export default function ExercisePicker({
                   <IconButton
                     aria-label="Clear search"
                     icon={<X className="size-4" />}
-                    onClick={cancelSearch}
+                    onClick={clearSearch}
                     className="absolute inset-y-0 right-0 text-muted-foreground"
                   />
                 )}
@@ -638,7 +686,7 @@ export default function ExercisePicker({
             {/* Filter pills */}
             <div
               data-no-page-swipe
-              className="flex overflow-x-auto gap-2 px-4 pb-2"
+              className="flex shrink-0 overflow-x-auto gap-2 px-4 pb-2"
               style={{ scrollbarWidth: "none" }}
             >
               {ALL_CATEGORIES.map((cat) => (
@@ -677,13 +725,9 @@ export default function ExercisePicker({
                     drawIn={false}
                     icon={Search}
                     headline="No exercises found"
-                    sub={
-                      allowCustom
-                        ? "Try a different search term or create it as a custom exercise"
-                        : "Try a different search term or equipment filter"
-                    }
+                    sub={nothingFound}
                   />
-                  {allowCustom && (
+                  {canCreate && (
                     <Button
                       variant="secondary"
                       fullWidth
@@ -983,17 +1027,32 @@ function PickerSections({
   onClear?: () => void;
 }) {
   const drawn = useDeferredValue(sections, firstRows(sections));
+  const first = useRef<HTMLElement>(null);
   return drawn.map((section, i) => (
-    <section key={section.id} className="space-y-2">
+    <section
+      key={section.id}
+      ref={i === 0 ? first : undefined}
+      tabIndex={i === 0 ? -1 : undefined}
+      aria-label={i === 0 ? section.title : undefined}
+      className="space-y-2"
+    >
       <SectionHeading
         size="compact"
         action={
           i === 0 && onClear ? (
+            /* Above the card of rows, which paints over the foot of its
+               tap area otherwise and took the tap. */
             <button
               type="button"
-              onClick={onClear}
+              onClick={(e) => {
+                /* The button goes with the last tick. A keyboard on it is
+                   handed the list, not dropped to the top of the page. */
+                if (e.currentTarget === document.activeElement)
+                  first.current?.focus({ preventScroll: true });
+                onClear();
+              }}
               style={{ visibility: canClear ? undefined : "hidden" }}
-              className="relative rounded-md text-sm font-semibold text-muted-foreground before:absolute before:-inset-x-2 before:-inset-y-[12px] before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="relative z-[1] rounded-md text-sm font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-[12px] before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Clear selection
             </button>

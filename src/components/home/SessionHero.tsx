@@ -191,7 +191,7 @@ function titleSize(title: string): number {
  *  about 0.76 em wide, and a W or an M a third of one more ("Women’s" ran
  *  2px past its line). */
 export function HeroTitle({
-  title,
+  title: name,
   as: Tag = "h2",
   shared = false,
 }: {
@@ -201,6 +201,9 @@ export function HeroTitle({
   /** `h1` where the photograph's name is the page's own title (a Space). */
   as?: "h1" | "h2";
 }) {
+  /* A distance stays with its unit: a long run in miles broke after
+     "12.4". */
+  const title = name.replace(/(\d) (km|mi)\b/g, "$1\u00a0$2");
   const size = shared
     ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
     : titleSize(title);

@@ -9,8 +9,9 @@ import type { Feel, Readiness } from "@/lib/readiness";
  * load (e.g. hard run or leg day yesterday) or Apple Health sleep/heart data
  * triggers a readiness signal, it states one calm word and the fact behind
  * it, and on a Steady or Go easy day ends with the easier session as a quiet
- * link. What that session changes is in the link's spoken name and on
- * Train's card: on the photograph it was a third line. Start stays the hero's one filled button (DESIGN_GUIDE §14m rule 21).
+ * link. What that session changes is in the link's spoken name, and for a
+ * lift on Train's card too: on the photograph it was a third line. Start
+ * stays the hero's one filled button (DESIGN_GUIDE §14m rule 21).
  */
 export default function ReadinessStrip({
   readiness,
