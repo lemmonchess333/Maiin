@@ -22,6 +22,13 @@ const OTHERS: readonly Row[] = [
 export const GROUP = 20;
 export const MOVE_UP = promotionCount(GROUP);
 
+/** The time left as Together's row says it, on the Friday evening and at
+ *  Saturday noon: from under two days out it counts hours. */
+export const TIME_LEFT = {
+  friday: "2 days left",
+  saturday: "36 hours left",
+} as const;
+
 export function standings(done: number, planned: number) {
   const rows = [...OTHERS, { uid: "You", done, planned, reachedAt: 6 }];
   return rankStandings(

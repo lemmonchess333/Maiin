@@ -14,6 +14,7 @@ import {
   screen,
   within,
 } from "@testing-library/react";
+import { leagueWeekEnd } from "@/features/league/league";
 import { raceSpaceDefs } from "@/features/spaces/spaceDefs";
 import { DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { MIN_SEGMENT_METRES, STRETCH_REFUSALS } from "@/lib/segments";
@@ -29,6 +30,8 @@ import {
   TOO_SHORT,
   boardFor,
 } from "@/website/social/stretch";
+import { TIME_LEFT } from "@/website/social/standings";
+import { timeLeftWords } from "@/utils/formatters";
 import WhoSees from "@/website/social/WhoSees";
 
 interface ChallengeDef {
@@ -129,6 +132,13 @@ describe("the page’s parts, worked", () => {
     fireEvent.change(days, { target: { value: "20" } });
     expect(won()).toBe(3);
     expect(screen.getByRole("status")).toHaveTextContent("all three");
+  });
+
+  it("says the time left in the league as the app’s row does", () => {
+    const end = leagueWeekEnd("2027-02-08").getTime();
+    const left = (day: number, hour: number) =>
+      timeLeftWords(end - new Date(2027, 1, day, hour).getTime());
+    expect(TIME_LEFT).toEqual({ friday: left(12, 20), saturday: left(13, 12) });
   });
 
   it("moves you up the league with a planned session, by the app’s rule", () => {

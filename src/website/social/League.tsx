@@ -10,14 +10,19 @@ import {
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { sessionOn, WEEK6 } from "@/website/home/facts";
 import Segmented from "@/website/parts/Segmented";
-import { GROUP, MOVE_UP, standings } from "@/website/social/standings";
+import {
+  GROUP,
+  MOVE_UP,
+  standings,
+  TIME_LEFT,
+} from "@/website/social/standings";
 
 const PLANNED = WEEK6.days.reduce(
   (sum, day) => sum + day.sessions.filter((s) => s.kind !== "rest").length,
   0
 );
 
-type When = "friday" | "saturday";
+type When = keyof typeof TIME_LEFT;
 
 /** A week's league, scored on each person's own plan: the row of someone
  *  who planned three and did three is above six of seven. */
@@ -86,8 +91,7 @@ export default function League() {
             <p className="min-w-0 flex-1">
               <b className="block text-lg">Weekly league</b>
               <span className="text-muted-foreground" role="status">
-                {ordinal(you?.rank ?? 0)} of {GROUP} ·{" "}
-                {when === "friday" ? "2 days left" : "1 day left"}
+                {ordinal(you?.rank ?? 0)} of {GROUP} · {TIME_LEFT[when]}
               </span>
             </p>
           </div>
