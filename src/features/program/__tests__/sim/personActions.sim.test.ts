@@ -114,12 +114,16 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   /* Eng1 call 9 moved these both ways, as build-plan defect 7's trial
      found: the deadlift and squat stalls go; bench, Romanian deadlift and
      seated calf raise stalls come, and two demanding runs fall back to
-     back (`back-to-back`) on the order the sized days take. */
+     back (`back-to-back`) on the order the sized days take. The spaced week
+     (24 December 2026, `withLiftsSpaced`) puts a day between those runs and
+     the seated calf raise stall goes; the back squat and front squat hold
+     their numbers through the race build instead, and the squat still ends
+     the season where it did (100 to 109.7 kg, was 109.6). */
   "hybrid-lighter-week": [
-    "back-to-back",
     "lift:stall:bench-press",
+    "lift:stall:front-squat",
     "lift:stall:romanian-deadlift",
-    "lift:stall:seated-calf-raise",
+    "lift:stall:squat",
     "spike",
     "volume-jump",
   ],

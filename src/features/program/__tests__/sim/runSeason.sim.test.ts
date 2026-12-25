@@ -90,6 +90,13 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
  *   8 × 400 m held 90 of 182 (`taper-cut`). Sub-3:30 keeps its
  *   `volume-jump` with a second quality day.
  * - F4 `lift:misses`: the lifting side's, on a hybrid.
+ *
+ * Since 24 December 2026 a new plan's lifts sit no further in a row than
+ * they must (`withLiftsSpaced`), so three lifts and four runs run Tuesday
+ * and Thursday where they ran Tuesday and Wednesday. The medium-long and the
+ * quality are a day apart, and the year-out marathon's and the 3-4-day
+ * hybrids' `back-to-back` is gone with them. The strength each season ends on
+ * is within half a point of what it was, and the race within seconds.
  */
 const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "couch-to-5k": ["spike", "volume-jump"],
@@ -97,15 +104,11 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "sub-3-30": ["spike", "volume-jump"],
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],
-  // Eng1 call 9: the order the sized days take brings a squat stall.
-  "year-out-marathon": [
-    "back-to-back",
-    "lift:stall:squat",
-    "spike",
-    "volume-jump",
-  ],
-  "hybrid-3-4-trim": ["back-to-back", "spike", "volume-jump"],
-  "hybrid-3-4-no-trim": ["back-to-back", "spike", "volume-jump"],
+  // The spaced week moves the holds: the squat's, which Eng1 call 9 brought,
+  // is gone here, and the trimmed hybrid's bench waits through its race build.
+  "year-out-marathon": ["spike", "volume-jump"],
+  "hybrid-3-4-trim": ["lift:stall:bench-press", "spike", "volume-jump"],
+  "hybrid-3-4-no-trim": ["spike", "volume-jump"],
   "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike"],
   "hybrid-2-3-no-trim": ["lift:misses:overhead-press", "spike"],
   /* Run24 (3): a plan with no race date, build to 10K on four runs. Its
