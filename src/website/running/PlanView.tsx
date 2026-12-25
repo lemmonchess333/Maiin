@@ -13,16 +13,16 @@ const OPENS_AT: Record<PlanKey, "hard" | "long"> = {
   marathon: "long",
 };
 
-function opening(plan: SitePlan): PlanPlace {
-  const kind = OPENS_AT[plan.key];
-  if (kind === "hard") return { week: 6, day: "tue" };
-  const week = plan.plan.find((w) =>
-    w.days.some(
-      (d) =>
-        d.sessions[0].kind === "long" && d.sessions[0].km === plan.longestKm
-    )
-  );
-  return { week: week?.week ?? 1, day: "sat" };
+function opening({ key, plan, longestKm }: SitePlan): PlanPlace {
+  const kind = OPENS_AT[key];
+  for (const { week, days } of kind === "hard" ? [plan[5]] : plan) {
+    const day = days.find(
+      ({ sessions: [first] }) =>
+        first.kind === kind && (kind === "hard" || first.km === longestKm)
+    );
+    if (day) return { week, day: day.key };
+  }
+  throw new Error(`the ${key} plan has no ${kind} run to open at`);
 }
 
 const KEY = [

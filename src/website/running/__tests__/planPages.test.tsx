@@ -26,6 +26,7 @@ import RacePlans from "@/website/pages/RacePlans";
 import Running from "@/website/pages/Running";
 import GhostRace from "@/website/running/GhostRace";
 import RaceDayLine from "@/website/running/RaceDayLine";
+import PlanView from "@/website/running/PlanView";
 import WeekByWeek from "@/website/running/WeekByWeek";
 import { formatClock } from "@/utils/formatters";
 
@@ -42,6 +43,19 @@ const PLANS = [PLAN_5K, PLAN_10K, PLAN_HALF, PLAN_MARATHON];
 const NEVER = /taper|eases? off|lighter before|rested on race day|!|—|'/i;
 
 describe("the race plan pages", () => {
+  it.each([
+    { plan: PLAN_5K, kind: "hard" },
+    { plan: PLAN_10K, kind: "hard" },
+    { plan: PLAN_HALF, kind: "long" },
+    { plan: PLAN_MARATHON, kind: "long" },
+  ])("$plan.key opens on a $kind run, with one Tab stop", ({ plan, kind }) => {
+    const { container } = show(<PlanView plan={plan} />);
+    const stops = container.querySelectorAll('button[tabindex="0"]');
+    expect(stops).toHaveLength(1);
+    expect(stops[0]).toHaveAttribute("data-kind", kind);
+    expect(stops[0]).toHaveAttribute("aria-pressed", "true");
+  });
+
   it.each(PLANS)("$key prints every session of the plan as words", (plan) => {
     const { container } = show(<WeekByWeek plan={plan} />);
     const weeks = container.querySelectorAll("details");
