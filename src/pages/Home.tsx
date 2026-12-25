@@ -1153,6 +1153,10 @@ export default function Home() {
     maintenanceReconciling ||
     raceWeekBuilding ||
     (firstWeekLifts && workoutsLoading);
+  // The kicker beside the date is the hero's, so it waits with it: "Your
+  // first workout" is not said before the workouts say so.
+  const headerKicker =
+    !heroPlaceholder && !trainingUnavailable ? kicker : undefined;
   const showWeekStrip =
     !programLoading &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
@@ -1423,20 +1427,26 @@ export default function Home() {
          app's first page, small, and is where the launch animation sets
          its mark down. */
       eyebrow={
-        <span className="inline-flex flex-wrap items-center gap-x-1.5">
+        <span className="inline-flex flex-wrap items-center gap-x-1">
           <BrandMark />
           {/* The date holds together ("Mon 23 Nov"): at large text the
               header row wraps the streak and avatar under it instead of
-              stacking the date a word to a line beside them. */}
-          <span className="font-bold text-foreground whitespace-nowrap">
-            {formatShortWeekdayDayMonth(today)}
+              stacking the date a word to a line beside them. The dot stays
+              with it, so a long kicker ("Recovery week 1 of 4") that takes
+              the next line never starts with one. */}
+          <span className="ml-0.5 whitespace-nowrap">
+            <span className="font-bold text-foreground">
+              {formatShortWeekdayDayMonth(today)}
+            </span>
+            {headerKicker && (
+              <span aria-hidden="true" className="ml-1.5">
+                ·
+              </span>
+            )}
           </span>
-          {/* The kicker is the hero's, so it waits with it: "Your first
-              workout" is not said before the workouts say so. */}
-          {kicker && !heroPlaceholder && !trainingUnavailable && (
+          {headerKicker && (
             <span>
-              <span aria-hidden="true">· </span>
-              <InlineNumerals>{kicker}</InlineNumerals>
+              <InlineNumerals>{headerKicker}</InlineNumerals>
             </span>
           )}
         </span>

@@ -717,7 +717,7 @@ export default function HeroDrillDownSheet({
                   fallback={
                     <p
                       aria-hidden="true"
-                      className="min-h-[1lh] text-xs leading-relaxed pt-1"
+                      className="min-h-[1lh] text-xs pt-1"
                     />
                   }
                 >
