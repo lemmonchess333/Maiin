@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type { FlightPlayer } from "@/hooks/useFlightPlayer";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import type { PlannedFlight } from "@/lib/flyover/flight";
@@ -24,6 +32,24 @@ export type FlightVideo =
   | { state: "making"; percent: number }
   | { state: "ready" };
 
+/** The two buttons that stand in for each other: the one that asks for a
+ *  video, and the one that stops it. */
+export interface VideoButtons {
+  shareRef: RefObject<HTMLButtonElement | null>;
+  cancelRef: RefObject<HTMLButtonElement | null>;
+}
+
+/** Whether focus is on this button, which is about to go, or is nowhere: a
+ *  tap on a phone puts it on no button. Anywhere else, it is left there. */
+const focusGoesWith = (button: HTMLButtonElement | null) => {
+  const { activeElement } = document;
+  return (
+    activeElement === button ||
+    activeElement === document.body ||
+    activeElement?.getAttribute("role") === "dialog"
+  );
+};
+
 /**
  * Makes a video of the flight (`flyover/film.ts`) and shares it. Making one
  * has the map until it is done, cancelled, or left: a phone stops drawing
@@ -40,6 +66,17 @@ export function useFlightVideo({
   const [file, setFile] = useState<File | null>(null);
   /** The one being made. Aborted, it has given the map back already. */
   const making = useRef<AbortController | null>(null);
+  const shareRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  /* Each button goes as the other comes, and focus went with it to the page
+     behind: past the dialog's own keeping, for a keyboard and for a voice. */
+  const refocus = useRef(false);
+  const busy = percent !== null;
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    (busy ? cancelRef : shareRef).current?.focus({ preventScroll: true });
+  }, [busy]);
   // A phone that locks itself halfway has left the app.
   const screenOn = useWakeLock({ onNative: true });
 
@@ -51,6 +88,7 @@ export function useFlightVideo({
 
   /** However it ended, the flight goes on from where it was. */
   const over = () => {
+    refocus.current = focusGoesWith(cancelRef.current);
     drop();
     setPercent(null);
     void screenOn.release();
@@ -80,6 +118,7 @@ export function useFlightVideo({
     const { signal } = mine;
     making.current = mine;
     haptic("select");
+    refocus.current = focusGoesWith(shareRef.current);
     setFile(null);
     setPercent(0);
     void screenOn.request();
@@ -137,6 +176,8 @@ export function useFlightVideo({
           : { state: "none" };
   return {
     video,
+    shareRef,
+    cancelRef,
     /** Makes one, or shares the one there is. */
     share: () => void (file ? give(file) : make()),
     cancel,

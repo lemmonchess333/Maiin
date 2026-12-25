@@ -15,6 +15,7 @@ import {
   formatDayMonthYearLong,
   formatTimeOfDay,
 } from "@/utils/formatters";
+import { clamp } from "./curves";
 import { setOffAt } from "./light";
 
 /** The run as its own page has it: what the count lands on. */
@@ -34,19 +35,29 @@ export type FlightPlace = Pick<
 
 export interface Figure {
   say: (at: FlightPlace) => string;
+  /** How far it has come in there, 0 to 1. Until it has something to say its
+   *  room is kept, and what `say` gives is as wide as it will be. */
+  shown: (at: FlightPlace) => number;
   label: string;
 }
 
-/** A pace over less road than this is a wobble of the phone's position. */
+/** A pace over less road than this is a wobble of the phone's position, and
+ *  no climb at all is a figure for nothing. Each comes in over as much
+ *  again. */
 const PACE_FROM_M = 100;
+const CLIMB_FROM_M = 1;
+const from = (least: number, is: number, { progress }: FlightPlace) =>
+  progress >= 1 ? 1 : clamp(is / least - 1, 0, 1);
+const always = () => 1;
 
 /** Their pace over all of the run so far, and at its end the run's own. */
 function averageSoFar(
   { avgPaceSecPerKm }: RunTotals,
   { progress, distM, elapsedSec }: FlightPlace
 ): number {
-  if (progress >= 1) return avgPaceSecPerKm;
-  return distM < PACE_FROM_M ? 0 : elapsedSec / (distM / 1000);
+  return progress >= 1 || distM < PACE_FROM_M
+    ? avgPaceSecPerKm
+    : elapsedSec / (distM / 1000);
 }
 
 /** The figures under the distance. `pace` is their average so far, or how
@@ -60,6 +71,7 @@ export function flightFigures(
   return [
     {
       say: ({ elapsedSec }) => formatClock(Math.round(elapsedSec)),
+      shown: always,
       label: "time",
     },
     ...(avgPaceSecPerKm > 0
@@ -68,10 +80,12 @@ export function flightFigures(
             ? {
                 say: (at: FlightPlace) =>
                   paceMinSec(averageSoFar(run, at), unit),
+                shown: (at: FlightPlace) => from(PACE_FROM_M, at.distM, at),
                 label: perUnit,
               }
             : {
                 say: (at: FlightPlace) => paceMinSec(at.paceSecPerKm, unit),
+                shown: always,
                 label: `${perUnit} now`,
               },
         ]
@@ -81,6 +95,8 @@ export function flightFigures(
           {
             say: ({ climbShare }: FlightPlace) =>
               elevationLabel(climbM * climbShare, unit),
+            shown: (at: FlightPlace) =>
+              from(CLIMB_FROM_M, climbM * at.climbShare, at),
             label: "up",
           },
         ]

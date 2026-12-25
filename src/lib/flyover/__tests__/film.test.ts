@@ -15,9 +15,12 @@ const encoder = vi.hoisted(() => ({
   asked: [] as { size: FilmSize; mostMs?: number }[],
   /** Pictures of each film it takes. */
   takes: Infinity,
+  /** What it is told of each: how long the map was waited for, ms. */
+  waited: [] as number[],
 }));
 const video = vi.hoisted(() => ({
-  drawn: [] as { width: number; words: FilmWords }[],
+  /** Each picture: its words, and what is left over it of the cover. */
+  drawn: [] as { width: number; words: FilmWords; left: number }[],
   recorder: null as null | Record<string, unknown>,
 }));
 
@@ -31,6 +34,7 @@ vi.mock("@/lib/basemap", () => ({
 }));
 vi.mock("@/lib/flyoverVideoExport", () => ({
   FLYOVER_VIDEO_WIDTH: 720,
+  FLYOVER_VIDEO_HEIGHT: 1280,
   flyoverVideoFilename: (title: string, ext: string) => `${title}.${ext}`,
   createFlyoverVideoRecorder: () => video.recorder,
   drawFlyoverExportFrame: (
@@ -38,8 +42,9 @@ vi.mock("@/lib/flyoverVideoExport", () => ({
     width: number,
     _height: number,
     _map: unknown,
-    words: FilmWords
-  ) => video.drawn.push({ width, words }),
+    words: FilmWords,
+    over: { strength: number }
+  ) => video.drawn.push({ width, words, left: over.strength }),
 }));
 vi.mock("../warm", () => ({ fetchWay: vi.fn() }));
 vi.mock("../filmEncoder", async (importOriginal) => ({
@@ -53,7 +58,7 @@ vi.mock("../filmEncoder", async (importOriginal) => ({
     encoder.asked.push({ size, mostMs });
     for (let i = 0; i < Math.min(count, encoder.takes); i++) {
       if (signal.aborted) return null;
-      await draw(i, {} as CanvasRenderingContext2D);
+      encoder.waited.push(await draw(i, {} as CanvasRenderingContext2D));
       // The page has a turn after each, as it does from the real one.
       await new Promise<void>((done) => {
         const { port1, port2 } = new MessageChannel();
@@ -125,6 +130,9 @@ function lentMap(over: Record<string, unknown> = {}) {
   };
 }
 
+/** Pictures before the film's own first: the video's cover, 0.7 s of it. */
+const COVER = 21;
+
 const PHONE = frameFor(393, 852, { headPx: 103, footPx: 180 });
 function landed(): PlannedFlight {
   const flight = planFlight(
@@ -192,6 +200,7 @@ beforeEach(() => {
     says: [MP4],
     asked: [],
     takes: Infinity,
+    waited: [],
   });
   video.drawn = [];
   video.recorder = null;
@@ -199,17 +208,36 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("filming a flight", () => {
+  it("opens on the finished run, and dissolves from it into the start", async () => {
+    const stage = lentMap();
+    await film(stage).file;
+    const of = (i: number) => ({
+      distance: video.drawn[i].words.distanceValue,
+      caption: video.drawn[i].words.captionStrength,
+      left: video.drawn[i].left,
+    });
+    expect(of(0)).toEqual({ distance: "5.00", caption: 1, left: 0 });
+    expect(of(COVER - 1)).toEqual({ distance: "5.00", caption: 1, left: 0 });
+    expect(of(COVER)).toEqual({ distance: "0.00", caption: 0, left: 1 });
+    const left = video.drawn.slice(COVER).map((picture) => picture.left);
+    expect(left).toEqual([...left].sort((a, b) => b - a));
+    expect(left[7]).toBeGreaterThan(0.3);
+    expect(left[7]).toBeLessThan(0.7);
+    expect(left[14]).toBe(0);
+  });
+
   it("draws every picture at its own time, to the end of its rest", async () => {
     const stage = lentMap();
     const { file, shares, flight } = film(stage);
     expect((await file)?.name).toBe("Tempo 5K.mp4");
-    // The film, and 1.8 s over the whole route, thirty to a second.
+    // Its cover, the film, and 1.8 s over the whole route, thirty to a
+    // second.
     const { durationMs } = flight.film(PHONE).shots;
-    expect(video.drawn.length).toBeGreaterThan(290);
-    expect(video.drawn.length).toBeCloseTo((durationMs + 1_800) * 0.03, -1);
-    const distances = video.drawn.map(({ words }) =>
-      Number(words.distanceValue)
-    );
+    expect(video.drawn.length).toBeGreaterThan(310);
+    expect(video.drawn.length).toBeCloseTo((durationMs + 2_500) * 0.03, -1);
+    const distances = video.drawn
+      .slice(COVER)
+      .map(({ words }) => Number(words.distanceValue));
     expect(distances[0]).toBe(0);
     expect(distances.at(-1)).toBe(5);
     expect(distances).toEqual([...distances].sort((a, b) => a - b));
@@ -221,10 +249,50 @@ describe("filming a flight", () => {
     const stage = lentMap();
     stage.ribbon.moveTo.mockImplementation((m) => stage.did.push(`run ${m}`));
     stage.ribbon.cut.mockImplementation(() => stage.did.push("cut"));
-    encoder.takes = 2;
+    encoder.takes = COVER + 2;
     await film(stage).file;
-    expect(stage.did.slice(0, 3)).toEqual(["run 0", "cut", "draw"]);
-    expect(stage.ribbon.cut).toHaveBeenCalledTimes(1);
+    expect(stage.did.slice(0, 5)).toEqual([
+      "run 5000",
+      "cut",
+      "draw",
+      "run 5000",
+      "draw",
+    ]);
+    expect(stage.did.slice(COVER * 2 + 1, COVER * 2 + 6)).toEqual([
+      "run 0",
+      "cut",
+      "draw",
+      "run 0",
+      "draw",
+    ]);
+    expect(stage.ribbon.cut).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the day it was run, and never when they were out", async () => {
+    await film(lentMap()).file;
+    const days = new Set(video.drawn.map(({ words }) => words.day));
+    expect(days.size).toBe(1);
+    const [day] = days;
+    expect(day).toMatch(/^\d{1,2} \p{L}+( \d{4})?$/u);
+    expect(JSON.stringify(video.drawn.map(({ words }) => words))).not.toMatch(
+      /\d{2}:\d{2} *(am|pm)|, \d{2}:\d{2}/i
+    );
+  });
+
+  it("keeps the camera still under Reduce Motion, and only the line moves", async () => {
+    const stage = lentMap();
+    Object.assign(stage.lent, { still: true });
+    const { file, flight } = film(stage);
+    await file;
+    // The last is the screen's own view, given back.
+    const views = stage.map.jumpTo.mock.calls
+      .slice(0, -1)
+      .map(([view]) => JSON.stringify(view));
+    expect(views.length).toBeGreaterThan(0);
+    expect(new Set(views).size).toBe(1);
+    const lengths = stage.ribbon.moveTo.mock.calls.map(([distM]) => distM);
+    expect(new Set(lengths).size).toBeGreaterThan(200);
+    expect(lengths.at(-1)).toBe(flight.track.totalDistM);
   });
 
   it("says the run in the finish's words, with the map's credit", async () => {
@@ -248,7 +316,9 @@ describe("filming a flight", () => {
   it("brings a caption in and takes it out over a few pictures", async () => {
     const stage = lentMap();
     await film(stage).file;
-    const strengths = video.drawn.map(({ words }) => words.captionStrength);
+    const strengths = video.drawn
+      .slice(COVER)
+      .map(({ words }) => words.captionStrength);
     expect(strengths[0]).toBe(0);
     const steps = strengths.slice(1).map((now, i) => now - strengths[i]);
     // 150 ms in and 250 ms out, at 33 ms a picture.
@@ -283,13 +353,13 @@ describe("filming a flight", () => {
     // From the top again, at the size it will be.
     expect(video.drawn[15]).toMatchObject({
       width: 720,
-      words: { distanceValue: "0.00" },
+      words: { distanceValue: "5.00" },
     });
   });
 
   it("waits for the tiles of a picture, and draws it with them", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
-    encoder.takes = 1;
+    encoder.takes = 2;
     let loaded = false;
     const stage = lentMap({ areTilesLoaded: () => loaded });
     const { file } = film(stage);
@@ -298,19 +368,51 @@ describe("filming a flight", () => {
     loaded = true;
     stage.say("data");
     await vi.advanceTimersByTimeAsync(1);
-    expect(video.drawn).toHaveLength(1);
+    expect(video.drawn.length).toBeGreaterThan(0);
     expect(stage.did.length).toBeGreaterThan(2);
     await file;
-    // A tile that never comes holds a picture for a second and a half.
+    // A tile that never comes holds the cover for five seconds, and any other
+    // picture for one and a half.
+    video.drawn = [];
     encoder.says = [MP4];
     const never = lentMap({ areTilesLoaded: () => false });
     const held = film(never).file;
-    await vi.advanceTimersByTimeAsync(1_400);
-    expect(video.drawn).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(video.drawn).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(200);
+    expect(video.drawn).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(video.drawn).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(400);
     expect(video.drawn).toHaveLength(2);
     await held;
     expectGivenBack(never);
+  });
+
+  it("waits twenty seconds in all, however few tiles ever come", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    const never = lentMap({ areTilesLoaded: () => false });
+    let done = false;
+    const { file } = film(never);
+    void file.then(() => (done = true));
+    for (let i = 0; !done && i < 5_000; i++)
+      await vi.advanceTimersByTimeAsync(50);
+    expect(done).toBe(true);
+    expect(video.drawn.length).toBeGreaterThan(310);
+    const waited = encoder.waited.reduce((sum, ms) => sum + ms, 0);
+    expect(waited).toBeGreaterThan(15_000);
+    expect(waited).toBeLessThan(21_000);
+  });
+
+  it("tells the encoder what it waited for the map, and not what it drew", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    encoder.takes = 1;
+    // Three tenths of a second to draw, and the tiles are there.
+    const slow = lentMap({
+      redraw: () => vi.advanceTimersByTime(300),
+    });
+    await film(slow).file;
+    expect(encoder.waited).toEqual([0]);
   });
 
   it("starts the map's clock again when it is cancelled, or fails", async () => {
@@ -356,11 +458,15 @@ describe("filming a flight", () => {
     expect(stage.map.jumpTo).not.toHaveBeenCalled();
   });
 
-  it("is recorded as it plays where nothing encodes it", async () => {
+  it("is recorded as it plays where the encoder gives up", async () => {
+    // Part way, with the map's clock stopped at the last picture it took.
     encoder.says = [null, null];
-    encoder.takes = 0;
+    encoder.takes = 20;
     const clip = new File(["clip"], "clip.mp4");
-    const drawFrame = vi.fn();
+    const clocks: (number | null)[] = [];
+    const drawFrame = vi.fn((_map: unknown, _words: FilmWords) =>
+      clocks.push(mapClock.stoppedAt)
+    );
     const cancel = vi.fn();
     video.recorder = { drawFrame, cancel, stop: () => Promise.resolve(clip) };
     let at = 0;
@@ -375,8 +481,9 @@ describe("filming a flight", () => {
       distanceValue: "5.00",
       creditText: "OpenFreeMap © OpenMapTiles",
     });
-    // By the map's own clock, which was never stopped for it.
-    expect(mapClock.stoppedAt).toBeNull();
+    // By the map's own clock, going: the posts and the landing fade by it.
+    expect(clocks.length).toBeGreaterThan(5);
+    expect(new Set(clocks)).toEqual(new Set([null]));
     expectGivenBack(stage);
 
     // And with nothing to record it either, there is no video.

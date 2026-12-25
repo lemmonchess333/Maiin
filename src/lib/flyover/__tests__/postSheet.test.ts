@@ -23,8 +23,8 @@ afterEach(() => vi.restoreAllMocks());
 
 const INK = { edge: "#FFFFFF", best: "#FFC44D" };
 const POSTS = [
-  { distM: 1_000, text: "1", best: false },
-  { distM: 2_000, text: "2", best: true },
+  { distM: 1_000, text: "1", best: false, rests: true },
+  { distM: 2_000, text: "2", best: true, rests: true },
 ];
 
 describe("the posts' pictures", () => {

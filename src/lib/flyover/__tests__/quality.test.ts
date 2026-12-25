@@ -45,6 +45,18 @@ describe("QualityWatch", () => {
     expect(fly(watch, 30, () => 60)).toBe(1);
   });
 
+  it("watches the landing by the sway's own thirty, and lets go once", () => {
+    const land = (watch: QualityWatch, frames: number, gap: number) =>
+      Array.from({ length: frames }, () => watch.land(gap)).filter(Boolean)
+        .length;
+    const watch = new QualityWatch();
+    expect(land(watch, 300, THIRTY)).toBe(0);
+    expect(watch.quality).toBe("full");
+    // The whole route is more than it can draw.
+    expect(land(watch, 300, 90)).toBe(1);
+    expect(watch.quality).toBe("lean");
+  });
+
   it("does not take a page busy loading a map for Low Power Mode", () => {
     const watch = new QualityWatch();
     rest(watch, (i) => (i % 3 === 0 ? SIXTY : 80));

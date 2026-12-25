@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/Button";
 import FlightFoot from "@/components/run/FlightFoot";
 import FlightHead from "@/components/run/FlightHead";
 import FlightVideoMaking from "@/components/run/FlightVideoMaking";
-import type { FlightVideo } from "@/hooks/useFlightVideo";
+import type { FlightVideo, VideoButtons } from "@/hooks/useFlightVideo";
 import type { FlightClock } from "@/lib/flyover/clock";
 import type { FlightPlace, RunTotals } from "@/lib/flyover/figures";
 import type { FlightCaption } from "@/lib/flyover/moments";
+import { cn } from "@/lib/utils";
 
 interface FinishFlightHudProps {
   title: string;
@@ -22,6 +23,8 @@ interface FinishFlightHudProps {
   /** The flight has landed: Skip gives way to what comes next. */
   landed: boolean;
   video: FlightVideo;
+  shareRef?: VideoButtons["shareRef"];
+  cancelRef?: VideoButtons["cancelRef"];
   onVideo: () => void;
   onCancelVideo: () => void;
   /** To the finish screen: skipping the flight, or after it. */
@@ -45,11 +48,14 @@ export default function FinishFlightHud({
   shape,
   landed,
   video,
+  shareRef,
+  cancelRef,
   onVideo,
   onCancelVideo,
   onLeave,
   onSave,
 }: FinishFlightHudProps) {
+  const ready = video.state === "ready";
   return (
     <>
       <FlightHead title={title} when={when}>
@@ -76,19 +82,36 @@ export default function FinishFlightHud({
           {video.state === "making" ? (
             <FlightVideoMaking
               percent={video.percent}
+              cancelRef={cancelRef}
               onCancel={onCancelVideo}
             />
           ) : landed ? (
             <>
-              <span role="status" className="sr-only">
-                {video.state === "ready" ? "Your video is ready to share." : ""}
-              </span>
+              {/* On an iPhone the making outlasts the tap that asked for
+                  it, so the share sheet waits for another: without a word
+                  the count went to 100% and nothing happened. */}
+              <p
+                role="status"
+                className={
+                  ready
+                    ? "-mb-[4px] w-full text-sm/[16px] font-medium"
+                    : "sr-only"
+                }
+              >
+                {ready ? "Your video is ready to share." : ""}
+              </p>
               {video.state !== "none" && (
                 <Button
+                  ref={shareRef}
                   variant="ghost"
                   leftIcon={<Share2 className="size-4" aria-hidden="true" />}
                   onClick={onVideo}
-                  className="pointer-events-auto min-w-fit flex-1 bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
+                  className={cn(
+                    "pointer-events-auto min-w-fit flex-1",
+                    ready
+                      ? "bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                      : "bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"
+                  )}
                 >
                   Share video
                 </Button>

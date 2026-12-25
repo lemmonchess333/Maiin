@@ -1,14 +1,16 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import FlightCaptionLine from "@/components/run/FlightCaptionLine";
 import FlightText from "@/components/run/FlightText";
 import { distanceUnitLabel } from "@/lib/distanceUnits";
 import type { FlightClock } from "@/lib/flyover/clock";
 import {
   flightFigures,
+  type Figure,
   type FlightPlace,
   type RunTotals,
 } from "@/lib/flyover/figures";
 import type { FlightCaption } from "@/lib/flyover/moments";
+import { useOnFlightClock } from "@/hooks/useFlightClock";
 import { flightFigureScale } from "@/lib/runFlyover";
 import { distanceValue } from "@/lib/runLabels";
 import { cn } from "@/lib/utils";
@@ -42,6 +44,35 @@ const SCRIM = `linear-gradient(transparent, ${[
 ]
   .map((stop) => `hsl(var(--stage) / ${stop}`)
   .join(", ")})`;
+
+/** One of the figures under the distance. It fades in where it has something
+ *  to say, in room kept for it, so none of the others move. */
+function RunningFigure({
+  figure: { say, shown, label },
+  clock,
+  now,
+  className,
+}: Pick<FlightFootProps, "clock" | "now"> & {
+  figure: Figure;
+  className: string | false;
+}) {
+  const ref = useRef<HTMLLIElement>(null);
+  useOnFlightClock(clock, () => {
+    const opacity = String(shown(now()));
+    if (ref.current && ref.current.style.opacity !== opacity)
+      ref.current.style.opacity = opacity;
+  });
+  return (
+    <li ref={ref} className={cn("whitespace-nowrap", className)}>
+      <FlightText
+        clock={clock}
+        say={() => say(now())}
+        className="font-mono font-bold tabular-nums text-stage-foreground"
+      />{" "}
+      {label}
+    </li>
+  );
+}
 
 /**
  * The foot of a flight, the same in the finish and in the player: what is
@@ -91,18 +122,14 @@ export default function FlightFoot({
         <span className="text-xl font-bold">{distanceUnitLabel(unit)}</span>
       </p>
       <ul className="mt-[6px] flex flex-wrap gap-x-[24px] text-base text-stage-muted">
-        {flightFigures(run, pace).map(({ say, label }, i) => (
-          <li
-            key={label}
-            className={cn("whitespace-nowrap", i >= stays && givesWay)}
-          >
-            <FlightText
-              clock={clock}
-              say={() => say(now())}
-              className="font-mono font-bold tabular-nums text-stage-foreground"
-            />{" "}
-            {label}
-          </li>
+        {flightFigures(run, pace).map((figure, i) => (
+          <RunningFigure
+            key={figure.label}
+            figure={figure}
+            clock={clock}
+            now={now}
+            className={i >= stays && givesWay}
+          />
         ))}
       </ul>
       {children}

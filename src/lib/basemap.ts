@@ -250,7 +250,7 @@ const TERRAIN_HILLSHADE_LAYER_ID = "tropos-terrain-hillshade";
 const TERRAIN_DEM_TILES =
   "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const TERRAIN_DEM_ATTRIBUTION = "Elevation © AWS Open Data / Mapzen";
-const TERRAIN_EXAGGERATION = 1.35;
+export const TERRAIN_EXAGGERATION = 1.35;
 
 /**
  * Enable or disable real 3D elevation terrain and its hillshading (`shade`)

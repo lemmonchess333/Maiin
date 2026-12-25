@@ -32,6 +32,8 @@ const RESTING_FRAMES = 20;
  *  the middle one may be. */
 const FLYING_FRAMES = 30;
 const LATE = 1.6;
+/** Landed, the camera moves thirty times a second and no more (`SWAY`). */
+const SWAYING_MS = 32;
 
 const middle = (gaps: readonly number[]) =>
   [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
@@ -42,6 +44,7 @@ export class QualityWatch {
   private usual = FRAME_MS;
   private resting: number[] = [];
   private flying: number[] = [];
+  private landed: number[] | null = [];
 
   /** A frame while the map loads. A page kept busy by it is late now and
    *  then; one that is held back is late every time. */
@@ -63,6 +66,21 @@ export class QualityWatch {
     if (this.flying.length < FLYING_FRAMES) return false;
     const late = middle(this.flying) > this.usual * LATE;
     this.flying = [];
+    if (!late || this.quality === "least") return false;
+    this.quality = NEXT[this.quality];
+    return true;
+  }
+
+  /** A frame of the landing and of the sway after it, true as above. The
+   *  whole route is the heaviest picture of the film, so a phone that kept
+   *  up in flight may not here. Once: nobody watches it for the frames. */
+  land(gapMs: number): boolean {
+    if (!this.landed) return false;
+    this.landed.push(gapMs);
+    if (this.landed.length < FLYING_FRAMES) return false;
+    const usual = Math.max(this.usual, SWAYING_MS);
+    const late = middle(this.landed) > usual * LATE;
+    this.landed = late ? null : [];
     if (!late || this.quality === "least") return false;
     this.quality = NEXT[this.quality];
     return true;

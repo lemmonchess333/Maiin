@@ -219,6 +219,19 @@ describe("the ribbon's shape", () => {
     expect(g.pieces).toHaveLength(2);
   });
 
+  it("goes on over the 180th meridian as over any other", () => {
+    const across = [179.998, 179.999, -180, -179.999].map((lon, i) => ({
+      lat: -16.8,
+      lon,
+      distM: i * 106,
+    }));
+    const { line } = buildRibbonGeometry(across);
+    const easts = [...line.x].slice(0, line.count);
+    // 320 m of road, and not once round the world.
+    expect(Math.max(...easts)).toBeCloseTo(319.3, 0);
+    expect(Math.min(...easts)).toBe(0);
+  });
+
   it("finds the runner's place on the line it drew", () => {
     const g = buildRibbonGeometry(
       route([

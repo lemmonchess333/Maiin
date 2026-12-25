@@ -16,8 +16,11 @@ const CITY: readonly (readonly [reach: number, tiles: number])[] = [
   [1.2, 14],
   [2.4, 13],
 ];
-/** Between how the camera flies, at 70 degrees, and how it rests, at 56. */
-const MOST_TILT = (60 * Math.PI) / 180;
+/** Looked at from above is no more tilted than this. Over the whole route the
+ *  camera is as low as it flies, so what tells it there is how far up it is:
+ *  within this of the zoom it rests at. */
+const MOST_TILT = { flying: 60, resting: 72 };
+const ABOUT_REST = 0.5;
 
 /** The city stands from this zoom on down: a 10 km loop, seen whole, is a
  *  city it was run in and not a street plan. It is the ground a screen can
@@ -32,9 +35,11 @@ export const cityFromZoom = (width: number, height: number): number =>
  *  flight, at half as many frames, and most of them have just been flown
  *  over. */
 export const withTheCity =
-  (usual: TileZoom, cityFrom: number): TileZoom =>
+  (usual: TileZoom, cityFrom: number, restZoom: () => number): TileZoom =>
   (zoom, across, down, toCentre, lens) => {
-    const fromAbove = down > toCentre * Math.cos(MOST_TILT);
+    const most =
+      zoom < restZoom() + ABOUT_REST ? MOST_TILT.resting : MOST_TILT.flying;
+    const fromAbove = down > toCentre * Math.cos((most * Math.PI) / 180);
     const asked = usual(zoom, across, down, toCentre, lens);
     if (zoom < cityFrom || !fromAbove) return asked;
     const off = Math.hypot(across, down) / toCentre;
@@ -42,10 +47,19 @@ export const withTheCity =
     return Math.max(asked, city?.[1] ?? 0);
   };
 
-export function keepTheCity(map: maplibregl.Map, cityFrom: number) {
+/** `restZoom` is asked for each time: another speed is another film. */
+export function keepTheCity(
+  map: maplibregl.Map,
+  cityFrom: number,
+  restZoom: () => number
+) {
   // MapLibre's own two numbers, for its own rule to add to.
   map.setSourceTileLodParams(9.314, 3, "basemap");
   const source = map.getSource("basemap");
   if (source?.calculateTileZoom)
-    source.calculateTileZoom = withTheCity(source.calculateTileZoom, cityFrom);
+    source.calculateTileZoom = withTheCity(
+      source.calculateTileZoom,
+      cityFrom,
+      restZoom
+    );
 }

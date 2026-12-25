@@ -78,9 +78,11 @@ describe("one run's flight", () => {
     expect(said()).toBeNull();
     clock.set(shots.msAtDistance(1_000) + 20);
     expect(said()).toBe("Km 1 5:10");
-    clock.set(shots.msAtDistance(1_000) + 1_350);
+    // For long enough to read, and gone before the next is half way: one
+    // that is always there is news to nobody.
+    clock.set(shots.msAtDistance(1_000) + 850);
     expect(said()).toBe("Km 1 5:10");
-    clock.set(shots.msAtDistance(1_000) + 1_450);
+    clock.set(shots.msAtDistance(1_500));
     expect(said()).toBeNull();
     // The fastest is called that at its own post too.
     clock.set(shots.msAtDistance(3_000) + 20);

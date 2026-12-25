@@ -44,6 +44,25 @@ const MIN_PACE_SEC_PER_KM = 150; // 2:30 /km
 const MAX_PACE_SEC_PER_KM = 1200; // 20:00 /km
 const PACE_WINDOW_METRES = 100;
 
+/**
+ * The route with no jump in it where it crosses the 180th meridian: past
+ * there its longitudes go on, 180.01 and not -179.99. Taken as they come,
+ * the runner went the long way round the world for one step, and the line
+ * was cut into two and a half million pieces to follow them.
+ */
+export function acrossTheDateLine<T extends { lon: number }>(points: T[]): T[] {
+  let turns = 0;
+  const unwound = points.map((p, i) => {
+    if (i > 0) {
+      const step = p.lon - points[i - 1].lon;
+      if (step > 180) turns -= 360;
+      else if (step < -180) turns += 360;
+    }
+    return turns === 0 ? p : { ...p, lon: p.lon + turns };
+  });
+  return unwound.some((p, i) => p !== points[i]) ? unwound : points;
+}
+
 /** Whole completed laps (km or miles) at distance `distM`. */
 export function completedLapsAt(distM: number, unit: DistanceUnit): number {
   const lap = lapMetresFor(unit);
@@ -62,12 +81,13 @@ export function completedLapsAt(distM: number, unit: DistanceUnit): number {
  * - Returns `null` for routes with fewer than 2 points or under 15 m.
  */
 export function buildFlyoverTrack(
-  points: GPSPoint[],
+  raw: GPSPoint[],
   totalDurationSec?: number,
   fallbackAvgPaceSecPerKm?: number,
   totalDistanceM?: number
 ): FlyoverTrack | null {
-  if (!points || points.length < 2) return null;
+  if (!raw || raw.length < 2) return null;
+  const points = acrossTheDateLine(raw);
 
   const dists: number[] = [0];
   let totalDistM = 0;

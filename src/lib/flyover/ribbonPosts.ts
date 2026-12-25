@@ -5,6 +5,7 @@
  */
 import { now } from "maplibre-gl";
 import { logger } from "@/lib/logger";
+import { mix, smoothstep } from "./curves";
 import { compileProgram, type GlProgram } from "./glProgram";
 import type { FlightPost } from "./moments";
 import {
@@ -22,13 +23,24 @@ const NEXT_ALPHA = 0.45;
  *  a slow turn would have it blinking. */
 const APART_PX = 34;
 const BACK_PX = 42;
+/** And over the whole route, where they stand still to be looked at. */
+const APART_AT_REST_PX = 60;
 /** And a number this near the runner is one they stand on. */
-const RUNNER_PX = 22;
-const RUNNER_BACK_PX = 28;
+const RUNNER_PX = 34;
+const RUNNER_BACK_PX = 40;
+/** With less than this of one left to see in the haze it is a smudge, and it
+ *  goes. What the haze leaves is `clearAt` in the shaders. */
+const CLEAR_ENOUGH = 0.45;
+const CLEAR_BACK = 0.55;
 /** Coming and going, ms, and the most of it one frame does: the first after
- *  a rest is a long time after the last. */
-const FADE_MS = 220;
+ *  a rest is a long time after the last. Quick, and out of the ground by its
+ *  last tenth: a long fade had a crowd of them half there. */
+const FADE_MS = 120;
 const LONGEST_FRAME_MS = 64;
+const COMES_AT = 0.9;
+/** Landed, they draw in to this much of their size over the last of it. */
+const AT_REST = 0.8;
+const RESTS_FROM = 0.4;
 /** Behind a building a post dims with the line it stands on. */
 const HIDDEN_SHARE = 0.5;
 
@@ -40,10 +52,15 @@ export interface ScreenPlace {
 const between = (a: ScreenPlace, b: ScreenPlace) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
+/** What the haze leaves of one `far` times as far off as what the camera
+ *  looks at. */
+const clearAt = (far: number) => 1 - 0.88 * smoothstep((far - 1.5) / 2.5);
+
 /**
  * How strongly each post stands, 0 to 1. `places` is where their feet are
  * on the screen, null for one with nowhere to stand; `shown` is what each
- * was before; `runner` is where they are.
+ * was before; `runner` is where they are, and `resting` is the flight over
+ * its whole route, where only the few that rest there stand.
  * Where two are in each other's way the fastest kilometre's stays, then the
  * one nearest the runner.
  */
@@ -52,11 +69,18 @@ export function postStrengths(
   headM: number,
   places: readonly (ScreenPlace | null)[],
   shown: readonly number[],
-  runner: ScreenPlace | null = null
+  runner: ScreenPlace | null = null,
+  resting = false
 ): number[] {
   const next = posts.findIndex((post) => post.distM > headM);
   const strengths = posts.map((post, i) =>
-    post.distM <= headM ? 1 : i === next ? NEXT_ALPHA : 0
+    post.distM <= headM
+      ? resting && !post.rests
+        ? 0
+        : 1
+      : i === next
+        ? NEXT_ALPHA
+        : 0
   );
   const kept: ScreenPlace[] = [];
   posts
@@ -65,8 +89,9 @@ export function postStrengths(
     .sort((a, b) => Number(b.post.best) - Number(a.post.best) || a.off - b.off)
     .forEach(({ i }) => {
       const place = places[i];
-      const [room, runnerRoom] =
+      const [near, runnerRoom] =
         shown[i] > 0 ? [APART_PX, RUNNER_PX] : [BACK_PX, RUNNER_BACK_PX];
+      const room = resting ? APART_AT_REST_PX : near;
       const stands =
         place &&
         !kept.some((other) => between(other, place) < room) &&
@@ -97,6 +122,8 @@ export interface PostView {
   headM: number;
   /** The part of the screen the words leave, CSS pixels from its top. */
   room: { top: number; bottom: number };
+  /** 0 in flight, 1 once the landing has had its second. */
+  landing: number;
   /** Metres east, south and up of a distance along the run. */
   standing: (distM: number) => [number, number, number];
 }
@@ -163,7 +190,13 @@ export class RibbonPosts {
     if (this.drawn) this.give(gl, held, this.drawn);
     if (!this.ready) return false;
 
-    const { ratio, matrix, room } = view;
+    const { ratio, matrix, room, landing } = view;
+    const resting = landing >= RESTS_FROM;
+    const size = mix(
+      1,
+      AT_REST,
+      smoothstep((landing - RESTS_FROM) / (1 - RESTS_FROM))
+    );
     /** Where a place along the run is: on the map, on the screen, and how
      *  far off, which is negative behind the camera. */
     const seen = (distM: number) => {
@@ -188,13 +221,19 @@ export class RibbonPosts {
         posts,
         view.headM,
         // Behind the words one is a smudge.
-        standing.map((post) =>
-          post.w > 0 && post.y - POST_HEIGHT > room.top && post.y < room.bottom
+        standing.map((post, i) =>
+          post.w > 0 &&
+          post.y - POST_HEIGHT > room.top &&
+          post.y < room.bottom &&
+          ((resting && posts[i].best) ||
+            clearAt(post.w / view.far) >=
+              (this.shown[i] > 0 ? CLEAR_ENOUGH : CLEAR_BACK))
             ? post
             : null
         ),
         this.shown,
-        runner.w > 0 ? runner : null
+        runner.w > 0 ? runner : null,
+        resting
       )
     );
 
@@ -209,7 +248,6 @@ export class RibbonPosts {
     gl.uniform1f(into("u_lift"), view.lift);
     gl.uniform1f(into("u_far"), view.far);
     gl.uniform1f(into("u_focal"), view.focal);
-    gl.uniform2f(into("u_size"), POST_WIDTH * ratio, POST_HEIGHT * ratio);
     gl.uniform1i(into("u_sheet"), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, held.sheet);
@@ -218,6 +256,12 @@ export class RibbonPosts {
       .filter((i) => this.shown[i] > 0 && standing[i].w > 0)
       .sort((a, b) => standing[b].w - standing[a].w);
     for (const i of order) {
+      const grown = size * ratio * mix(COMES_AT, 1, this.shown[i]);
+      gl.uniform2f(into("u_size"), POST_WIDTH * grown, POST_HEIGHT * grown);
+      // Over the whole route the fastest kilometre's is never dimmed: it is
+      // what the words under it are about.
+      const whole = resting && posts[i].best;
+      gl.uniform1f(into("u_whole"), whole ? 1 : 0);
       gl.uniform3fv(into("u_at"), standing[i].at);
       gl.uniform2f(into("u_cell"), i / posts.length, (i + 1) / posts.length);
       for (const hidden of [true, false]) {
@@ -225,7 +269,7 @@ export class RibbonPosts {
         gl.uniform1f(into("u_bias"), hidden ? 0 : 2e-5);
         gl.uniform1f(
           into("u_alpha"),
-          this.shown[i] * (hidden ? HIDDEN_SHARE : 1)
+          this.shown[i] * (hidden && !whole ? HIDDEN_SHARE : 1)
         );
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }

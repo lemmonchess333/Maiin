@@ -7,7 +7,7 @@ import FlightText from "@/components/run/FlightText";
 import FlightTimeline from "@/components/run/FlightTimeline";
 import FlightVideoMaking from "@/components/run/FlightVideoMaking";
 import type { FlightPlayer } from "@/hooks/useFlightPlayer";
-import type { FlightVideo } from "@/hooks/useFlightVideo";
+import type { FlightVideo, VideoButtons } from "@/hooks/useFlightVideo";
 import type { PlannedFlight } from "@/lib/flyover/flight";
 import type { FlightCaption } from "@/lib/flyover/moments";
 import { gapWords, type GhostChoice, type GhostRace } from "@/lib/runGhost";
@@ -34,6 +34,8 @@ interface PlayerHudProps {
   /** Reduce Motion: nothing plays. */
   still: boolean;
   video: FlightVideo;
+  shareRef: VideoButtons["shareRef"];
+  cancelRef: VideoButtons["cancelRef"];
   onVideo: () => void;
   onCancelVideo: () => void;
   onClose: () => void;
@@ -64,6 +66,8 @@ export default function PlayerHud({
   ghost,
   still,
   video,
+  shareRef,
+  cancelRef,
   onVideo,
   onCancelVideo,
   onClose,
@@ -84,6 +88,7 @@ export default function PlayerHud({
         </span>
         {(video.state === "offered" || video.state === "ready") && (
           <Button
+            ref={shareRef}
             variant="ghost"
             disabled={phase === "loading"}
             onClick={onVideo}
@@ -180,6 +185,7 @@ export default function PlayerHud({
           <div className="mt-[12px]">
             <FlightVideoMaking
               percent={video.percent}
+              cancelRef={cancelRef}
               onCancel={onCancelVideo}
             />
           </div>

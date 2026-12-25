@@ -14,6 +14,20 @@ export interface Sun {
   altitude: number;
 }
 
+/** What a light asks of the line drawn in it: by day the city is paler than
+ *  the line's own light, which then washes it out. */
+export interface LineLook {
+  /** How much of what lies under it goes dark, 0 to 1: a pale roof gives it
+   *  less to stand out on than a dark street. */
+  casing: number;
+  /** How much light it gives off. */
+  light: number;
+  /** How pale it is down its middle. */
+  ridge: number;
+  /** How long the pale end behind the runner is, times its usual length. */
+  tail: number;
+}
+
 export interface Palette {
   ground: string;
   grass: string;
@@ -41,9 +55,8 @@ export interface Palette {
   /** How many are out and how many are lit, 0 to 1. */
   stars: number;
   windows: number;
-  /** How much of what lies under the line goes dark, 0 to 1: a pale roof
-   *  gives the line less to stand out on than a dark street. */
-  casing: number;
+  /** How the run's line is drawn in it. */
+  line: LineLook;
 }
 
 export interface FlightLight extends Palette {
@@ -81,12 +94,12 @@ export const LIGHTS: Record<LightName, Palette> = {
     glow: "#5A5FA8",
     stars: 1,
     windows: 1,
-    casing: 0.35,
+    line: { casing: 0.35, light: 0.5, ridge: 0.34, tail: 1 },
   },
   dawn: {
-    ground: "#2B3354",
-    grass: "#2C4C58",
-    wood: "#24414C",
+    ground: "#2B3B55",
+    grass: "#2D4857",
+    wood: "#263F4D",
     water: "#34486F",
     roadMinor: "#444E7A",
     roadMajor: "#6C76A6",
@@ -101,47 +114,47 @@ export const LIGHTS: Record<LightName, Palette> = {
     glow: "#FFB48A",
     stars: 0.25,
     windows: 0.35,
-    casing: 0.57,
+    line: { casing: 0.8, light: 0.2, ridge: 0.3, tail: 1 },
   },
   day: {
-    ground: "#35475A",
-    grass: "#33594C",
-    wood: "#294A40",
+    ground: "#36494D",
+    grass: "#375848",
+    wood: "#2E4C41",
     water: "#1F5273",
-    roadMinor: "#495E74",
-    roadMajor: "#71879C",
-    path: "#566B80",
-    walls: ["#8E9196", "#A09F9F", "#B2ADA6", "#C4BCB0"],
+    roadMinor: "#42545D",
+    roadMajor: "#71858F",
+    path: "#54686F",
+    walls: ["#575F69", "#626971", "#73767C", "#888887"],
     sunlight: "#FFEAC8",
     sunPower: 0.5,
     skylight: "#B6C8DC",
-    high: "#3F78A6",
-    horizon: "#B5D6E8",
-    away: "#93BBD6",
+    high: "#4C8AB9",
+    horizon: "#CFE5EF",
+    away: "#AACDE2",
     glow: "#FFF6DE",
     stars: 0,
     windows: 0,
-    casing: 0.64,
+    line: { casing: 0.84, light: 0.08, ridge: 0.3, tail: 0.6 },
   },
   golden: {
-    ground: "#3F3A42",
-    grass: "#444B3F",
-    wood: "#394236",
+    ground: "#46443F",
+    grass: "#4F533C",
+    wood: "#424733",
     water: "#2E4560",
     roadMinor: "#5A4E60",
     roadMajor: "#8A7480",
     path: "#66586A",
-    walls: ["#9A8E98", "#AE9C9C", "#CBAE9C", "#E6C6A2"],
+    walls: ["#6F666F", "#807472", "#9A8173", "#B59A7C"],
     sunlight: "#FFCF98",
     sunPower: 0.58,
     skylight: "#B2AEC8",
-    high: "#5B6C96",
+    high: "#6C7FA8",
     horizon: "#FFC078",
-    away: "#B79AA6",
+    away: "#E3B79A",
     glow: "#FFB255",
     stars: 0,
     windows: 0.15,
-    casing: 0.64,
+    line: { casing: 0.82, light: 0.12, ridge: 0.28, tail: 0.7 },
   },
   dusk: {
     ground: "#2A2350",
@@ -161,7 +174,7 @@ export const LIGHTS: Record<LightName, Palette> = {
     glow: "#FF9E59",
     stars: 0.5,
     windows: 0.7,
-    casing: 0.58,
+    line: { casing: 0.58, light: 0.5, ridge: 0.34, tail: 1 },
   },
 };
 

@@ -39,7 +39,8 @@ export const SPEEDS = [1, 2, 0.5] as const;
 /** The longest one frame moves the film, ms: a phone that stopped for a
  *  second goes on from where it was, and does not skip. */
 const LONGEST_FRAME_MS = 80;
-/** The sway is too slow to need more: thirty frames a second. */
+/** The sway is too slow to need more: thirty frames a second, which is
+ *  what `QualityWatch.land` goes by. */
 const SWAY_FRAME_MS = 32;
 /** A finger that has gone this far is moving the map, px. */
 const DRAG_PX = 8;
@@ -213,7 +214,7 @@ export function useFlightPlayer({
       const flying = act.current === "flying";
       const landing =
         act.current === "landed" && camera.mode === "follow" && clock.ms < end;
-      if (flying) onFlightFrame(gapMs);
+      if (flying || landing) onFlightFrame(gapMs, landing);
       if (flying || landing)
         clock.set(
           Math.min(

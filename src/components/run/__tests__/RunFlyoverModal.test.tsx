@@ -65,17 +65,22 @@ vi.mock("@/lib/flyoverVideoSupport", () => ({
    hand, unless a test holds it back. */
 const warm = vi.hoisted(() => ({
   held: false,
-  readAhead:
-    vi.fn<
-      (map: unknown, film: unknown, limitMs: number, onWarm: () => void) => void
-    >(),
+  readAhead: vi.fn<(map: unknown, film: unknown) => void>(),
+  fetchFrom: vi.fn(),
+  warm: vi.fn<(limitMs: number, onWarm: () => void) => void>(),
   stop: vi.fn(),
 }));
 vi.mock("@/lib/flyover/warm", () => ({
-  readAhead: (...args: Parameters<typeof warm.readAhead>) => {
-    warm.readAhead(...args);
-    if (!warm.held) args[3]();
-    return warm.stop;
+  readAhead: (map: unknown, film: unknown) => {
+    warm.readAhead(map, film);
+    return {
+      fetchFrom: warm.fetchFrom,
+      warm: (limitMs: number, onWarm: () => void) => {
+        warm.warm(limitMs, onWarm);
+        if (!warm.held) onWarm();
+      },
+      stop: warm.stop,
+    };
   },
   fetchWay: vi.fn(),
 }));
@@ -970,27 +975,31 @@ describe("RunFlyoverModal: the finish's flight", () => {
     shareFileMock.mockResolvedValue("blocked");
     renderFinish();
     fly(24_000);
+    expect(screen.getByRole("button", { name: "Share video" })).not.toHaveClass(
+      "bg-stage-foreground"
+    );
     fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     expect(screen.getByText(/Making your video/)).toBeInTheDocument();
     await waitFor(() => expect(frames.size).toBeGreaterThan(0));
     fly(24_000);
     await waitFor(() => expect(shareFileMock).toHaveBeenCalledWith(clip));
     // What the screen says: the run's distance, its pace and its climb.
-    expect(recorderMocks.drawFrame).toHaveBeenLastCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        distanceValue: "5.00",
-        figures: [
-          { figure: "25:00", label: "time" },
-          { figure: "5:00", label: "/km" },
-          { figure: "22 m", label: "up" },
-        ],
-      })
-    );
+    expect(recorderMocks.drawFrame.mock.lastCall![1]).toMatchObject({
+      distanceValue: "5.00",
+      figures: [
+        { figure: "25:00", label: "time" },
+        { figure: "5:00", label: "/km" },
+        { figure: "22 m", label: "up" },
+      ],
+    });
     expect(toastMock.success).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText("Your video is ready to share.")
-    ).toBeInTheDocument();
+    // An iPhone may want another tap before it shows the share sheet, so the
+    // screen says so for everyone, and the button to tap stands out.
+    const ready = await screen.findByText("Your video is ready to share.");
+    expect(ready).not.toHaveClass("sr-only");
+    expect(screen.getByRole("button", { name: "Share video" })).toHaveClass(
+      "bg-stage-foreground"
+    );
     expect(screen.getByRole("button", { name: "Save run" })).toBeEnabled();
   });
 
@@ -1002,8 +1011,9 @@ describe("RunFlyoverModal: the finish's flight", () => {
     fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     await waitFor(() => expect(frames.size).toBeGreaterThan(0));
     mapMock.jumpTo.mockClear();
-    // The film of a 5 km run is 10.5 s, and it rests for 1.8 s at its end.
-    fly(12_000);
+    // Its cover is 0.7 s, the film of a 5 km run is 10.5 s, and it rests for
+    // 1.8 s at its end.
+    fly(12_700);
     expect(recorderMocks.stop).not.toHaveBeenCalled();
     fly(1_000);
     expect(recorderMocks.stop).toHaveBeenCalledTimes(1);
@@ -1054,6 +1064,62 @@ describe("RunFlyoverModal: the finish's flight", () => {
     expect(ribbon().headM).toBe(5_000);
   });
 
+  it("keeps the phone awake while it makes one, and lets it sleep after", async () => {
+    exportSupport.value = true;
+    const lock = { addEventListener: vi.fn(), release: vi.fn(async () => {}) };
+    const request = vi.fn(async () => lock);
+    vi.stubGlobal("navigator", { ...navigator, wakeLock: { request } });
+    renderFinish();
+    fly(24_000);
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
+    expect(request).toHaveBeenCalledWith("screen");
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    expect(lock.release).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(lock.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the video when the phone takes the drawing away, and says so", async () => {
+    exportSupport.value = true;
+    renderFinish();
+    fly(24_000);
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    fly(1_000);
+    const lost = mapMock.on.mock.calls.filter(
+      ([event]) => event === "webglcontextlost"
+    );
+    expect(lost).toHaveLength(1);
+    act(() => lost[0][1]());
+    expect(recorderMocks.cancel).toHaveBeenCalledTimes(1);
+    expect(toastMock.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Making your video/)).toBeNull();
+    await act(async () => {});
+    expect(shareFileMock).not.toHaveBeenCalled();
+  });
+
+  it("hands focus from Share video to Cancel, and back", async () => {
+    exportSupport.value = true;
+    renderFinish();
+    fly(24_000);
+    const share = () => screen.getByRole("button", { name: "Share video" });
+    share().focus();
+    fireEvent.click(share());
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    expect(document.activeElement).toBe(cancel);
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    fireEvent.click(cancel);
+    expect(document.activeElement).toBe(share());
+    // Somewhere else by the time it ends, it is left there.
+    fireEvent.click(share());
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    const out = screen.getByRole("button", { name: "Details" });
+    out.focus();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(out);
+  });
+
   it("stops the video when the app is left, keeps nothing, and says so", async () => {
     exportSupport.value = true;
     renderFinish();
@@ -1083,8 +1149,8 @@ describe("RunFlyoverModal: the finish's flight", () => {
     const { finish } = renderFinish();
     // The finish is told at once: it waits only so long for a map.
     expect(finish.onReady).toHaveBeenCalledTimes(1);
-    const [, film, limitMs, onWarm] = warm.readAhead.mock.lastCall!;
-    expect(film).toHaveProperty("shots");
+    expect(warm.readAhead.mock.lastCall![1]).toHaveProperty("shots");
+    const [limitMs, onWarm] = warm.warm.mock.lastCall!;
     expect(limitMs).toBeLessThanOrEqual(1_200);
     fly(2_000);
     expect(distance()).toBe("0.00");
@@ -1097,6 +1163,30 @@ describe("RunFlyoverModal: the finish's flight", () => {
     )![1];
     act(() => restored());
     expect(warm.readAhead).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts to read as soon as the map knows where its tiles are", () => {
+    warm.held = true;
+    renderFinish();
+    const onSource = mapMock.on.mock.calls.find(
+      ([event]) => event === "sourcedata"
+    )![1] as (e: object) => void;
+    warm.fetchFrom.mockClear();
+    onSource({
+      sourceId: "basemap",
+      sourceDataType: "content",
+    });
+    expect(warm.fetchFrom).not.toHaveBeenCalled();
+    onSource({ sourceId: "basemap", sourceDataType: "metadata" });
+    expect(warm.fetchFrom).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws a frame for each move of the camera and no more", () => {
+    renderFinish();
+    // MapLibre fades its labels in for 300 ms after every move, and goes on
+    // drawing for as long. There are none, and the sway was drawn at sixty
+    // frames a second for the 48 seconds of it, not at its thirty.
+    expect(mapMock.made.mock.lastCall![0]).toMatchObject({ fadeDuration: 0 });
   });
 
   it("stops reading ahead when it is closed", () => {

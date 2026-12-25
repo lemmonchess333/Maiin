@@ -42,8 +42,10 @@ export class FilmSet {
     clamped: boolean;
     pixels: number;
   };
-  /** Nothing of the film has been drawn yet. */
-  private fresh = true;
+  /** The time of the film drawn last; none of it at its top. */
+  private drawnMs = Infinity;
+  /** The map's time in the last picture that was a new one. */
+  private cutAtMs: number | null = null;
   private left = false;
 
   readonly reel: Reel;
@@ -96,8 +98,7 @@ export class FilmSet {
     this.lent.map.setPixelRatio(width / this.reel.frame!.width);
     this.camera = this.newCamera();
     this.ground = new SteadyGround();
-    this.ground.cut();
-    this.fresh = true;
+    this.drawnMs = Infinity;
   }
 
   /** Draws `ms` of the film, as the map draws `atMs` of its own clock. */
@@ -106,10 +107,19 @@ export class FilmSet {
     const { map, ribbon } = this.lent;
     reel.clock.set(ms);
     ribbon.moveTo(reel.now().distM);
-    // Not until the run is where it opens: the map may have drawn itself in
-    // between, with the posts of the landing it came from.
-    if (this.fresh) ribbon.cut();
-    this.fresh = false;
+    // Back to an earlier time is another picture, with nothing carried into
+    // it. Not until the run is where it opens: the map may have drawn itself
+    // in between, with the posts of the landing it came from.
+    if (ms < this.drawnMs) {
+      camera.cut();
+      this.cutAtMs = atMs;
+    }
+    this.drawnMs = ms;
+    // Drawn again, with more of its ground, it is the same new picture.
+    if (atMs === this.cutAtMs) {
+      ribbon.cut();
+      ground.cut();
+    }
     const pose = camera.look(reel.shots.at(ms), atMs);
     if (pose) placeCamera(map, reel, camera, ground, pose, atMs);
     map.redraw();
@@ -119,6 +129,11 @@ export class FilmSet {
    *  and `leave` starts it again. */
   stopClock(atMs: number) {
     setNow(atMs);
+  }
+
+  /** And lets it go on, for a film that is recorded as it plays. */
+  runClock() {
+    restoreNow();
   }
 
   /** Hands the map back as it was, drawn. */

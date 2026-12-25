@@ -5,7 +5,7 @@
  * word where a face has not loaded.
  */
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
-import { clamp } from "./curves";
+import { clamp, mix } from "./curves";
 import { frameFor, type FlightFrame } from "./framing";
 import { LINE } from "./light";
 import type { FlightCaption } from "./moments";
@@ -33,8 +33,12 @@ export interface FilmWords {
   /** What is worth saying at this moment, and how far it has faded in. */
   caption: FlightCaption | null;
   captionStrength: number;
-  /** The time, pace and climb, each with what it is. */
-  figures: { figure: string; label: string }[];
+  /** 1 while the distance counts, each digit in as much room, and 0 once it
+   *  stands still and is set as the face has it. */
+  counting: number;
+  /** The time, pace and climb, each with what it is, and how far it has
+   *  come in. */
+  figures: { figure: string; label: string; strength: number }[];
   /** How far along the run it is, 0 to 1, and the run as a shape. */
   progress: number;
   shape: RunShape;
@@ -56,7 +60,7 @@ const stage = (strength: number) =>
  *  lays over it: whose it is, and the way out. */
 const SIDE = 28;
 const WIDE = FILM_BOX.width - 2 * SIDE;
-const HEAD = { top: 56, line: 22, day: 19, fade: 92 };
+const HEAD = { top: 56, line: 22, day: 19, fade: 60, dark: 0.5 };
 const BRAND = { mark: 13, gap: 6, room: 84 };
 /** Down from the top, each line's own foot. */
 const FOOT = {
@@ -117,18 +121,40 @@ function linesOf(ctx: Ctx, text: string, width: number, most = Infinity) {
 /** A figure with as much room for each of its digits, so a count does not
  *  shake as it goes. The face has figures cut for that, narrower than its 4,
  *  and a canvas has no way to ask for them: the room is between the two.
- *  Returns where it ends. */
-function drawFigure(ctx: Ctx, text: string, x: number, y: number, tight = 0) {
+ *  `counting` is how much of that each keeps, 0 to 1. The first stands at the
+ *  very edge, whatever it is: a 1 in the middle of its room was a margin of
+ *  its own. Returns where it ends. */
+function drawFigure(
+  ctx: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  { tight = 0, counting = 1 } = {}
+) {
   const wide = (s: string) => ctx.measureText(s).width;
   const widths = [..."0123456789"].map(wide).sort((a, b) => a - b);
   const digit = (widths[5] + widths[9]) / 2;
-  for (const letter of text) {
+  [...text].forEach((letter, i) => {
     const own = wide(letter);
-    const cell = /\d/.test(letter) ? digit : own;
-    ctx.fillText(letter, x + (cell - own) / 2, y);
+    const cell = /\d/.test(letter) ? mix(own, digit, counting) : own;
+    ctx.fillText(
+      letter,
+      i === 0
+        ? x + (ctx.measureText(letter).actualBoundingBoxLeft || 0)
+        : x + (cell - own) / 2,
+      y
+    );
     x += cell + tight;
-  }
+  });
   return x - tight;
+}
+
+/** Soft and close: it holds the words off a pale sky without a box. */
+function castShadow(ctx: Ctx) {
+  const scale = ctx.getTransform().a;
+  ctx.shadowColor = stage(0.6);
+  ctx.shadowBlur = 6 * scale;
+  ctx.shadowOffsetY = scale;
 }
 
 /** Down from full to nothing by way of the middle, not all at one rate: the
@@ -149,12 +175,14 @@ function drawHead(ctx: Ctx, { title, day }: FilmWords) {
 
   const end = foot + HEAD.fade;
   const dark = ctx.createLinearGradient(0, 0, 0, end);
-  dark.addColorStop(0, stage(0.55));
+  dark.addColorStop(0, stage(HEAD.dark));
   for (const [down, left] of EASED)
-    dark.addColorStop((foot + down * HEAD.fade) / end, stage(0.55 * left));
+    dark.addColorStop((foot + down * HEAD.fade) / end, stage(HEAD.dark * left));
   ctx.fillStyle = dark;
   ctx.fillRect(0, 0, FILM_BOX.width, end);
 
+  ctx.save();
+  castShadow(ctx);
   ctx.fillStyle = INK;
   lines.forEach((line, i) =>
     ctx.fillText(line, SIDE, HEAD.top + i * HEAD.line + 17)
@@ -164,6 +192,7 @@ function drawHead(ctx: Ctx, { title, day }: FilmWords) {
     ctx.fillText(day, SIDE, foot - 4);
   }
   drawBrand(ctx, FILM_BOX.width - SIDE, HEAD.top + 16);
+  ctx.restore();
 }
 
 /** The mark and the name, to the right of the title. */
@@ -213,19 +242,16 @@ function drawFoot(ctx: Ctx, words: FilmWords) {
   ctx.fillStyle = INK;
   const size = SIZE.distance * words.figureScale;
   ctx.font = font(700, size);
-  const ends = drawFigure(
-    ctx,
-    words.distanceValue,
-    // The space a digit keeps on its left is seen at this size.
-    SIDE - size * 0.03,
-    FOOT.distance,
-    size * -0.02
-  );
+  const ends = drawFigure(ctx, words.distanceValue, SIDE, FOOT.distance, {
+    tight: size * -0.02,
+    counting: words.counting,
+  });
   ctx.font = font(700, SIZE.unit);
   ctx.fillText(words.distanceUnit, ends + 7, FOOT.distance);
 
   let x = SIDE;
-  for (const { figure, label } of words.figures) {
+  for (const { figure, label, strength } of words.figures) {
+    ctx.globalAlpha = strength;
     ctx.font = font(700, FIGURE.size);
     ctx.fillStyle = INK;
     x = drawFigure(ctx, figure, x, FOOT.figures) + 4;
@@ -234,6 +260,7 @@ function drawFoot(ctx: Ctx, words: FilmWords) {
     ctx.fillText(label, x, FOOT.figures);
     x += ctx.measureText(label).width + FIGURE.gap;
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawShape(ctx: Ctx, { shape, parts, progress }: FilmWords) {
@@ -315,7 +342,7 @@ export function filmFrameFor(title: string): FlightFrame {
   }
   return frameFor(FILM_BOX.width, FILM_BOX.height, {
     headPx: HEAD.top + lines * HEAD.line + HEAD.day,
-    // The end of a run stands clear of the line that names its best.
-    footPx: FILM_BOX.height - CAPTION_TOP + 12,
+    footPx: FILM_BOX.height - CAPTION_TOP,
+    sidePx: SIDE,
   });
 }

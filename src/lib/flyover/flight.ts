@@ -4,6 +4,7 @@
  */
 import type { GPSPoint } from "@/lib/gps";
 import {
+  acrossTheDateLine,
   buildFlyoverTrack,
   sampleFlyover,
   type FlyoverSample,
@@ -25,7 +26,7 @@ import {
   type FlightMoment,
 } from "./moments";
 import { shapeOf } from "./shape";
-import { planShots, type FlightShots } from "./shots";
+import { FILM_SWAY_DEG, planShots, type FlightShots } from "./shots";
 
 /** The run as it is flown. Its totals are its page's: the route is flown
  *  without its private ends, so its own length and climb are less. */
@@ -47,10 +48,14 @@ export interface FlightView {
   padding: { top: number; bottom: number; left: number; right: number };
 }
 
-/** A lap's time stands for this long after it is passed, and only in a film
- *  slow enough for each to be read before the next. */
+/** A lap's time stands for this long after it is passed, and for no more
+ *  than this much of the next, or there is always one there and none is news.
+ *  Only in a film slow enough for each to be read. */
 const LAP_SHOWN_MS = 1_400;
-const LAPS_APART_MS = 1_100;
+const LAP_SHOWN_SHARE = 0.4;
+const LAPS_APART_MS = 1_250;
+/** The fastest is said while it is gold on the road, and then let go. */
+const BEST_LINGERS_MS = 300;
 
 /** What the flight is before the screen has been measured for it: over the
  *  route's first point. Nothing is drawn from it. */
@@ -137,9 +142,15 @@ function createReel(
       const lap = Math.floor(distM / lapM);
       // Gold in the words for as long as it is gold on the road.
       if (held || lap + 1 === fastest) return laps[lap] ?? null;
-      if (lap === 0 || (lapM / shots.cruiseMps) * 1000 < LAPS_APART_MS)
-        return null;
-      return ms - shots.msAtDistance(lap * lapM) < LAP_SHOWN_MS
+      if (lap === 0) return null;
+      const lapMs = (lapM / shots.cruiseMps) * 1000;
+      const shownMs =
+        lap === fastest
+          ? BEST_LINGERS_MS
+          : lapMs < LAPS_APART_MS
+            ? 0
+            : Math.min(LAP_SHOWN_MS, lapMs * LAP_SHOWN_SHARE);
+      return ms - shots.msAtDistance(lap * lapM) < shownMs
         ? (laps[lap - 1] ?? null)
         : null;
     },
@@ -151,9 +162,11 @@ export type Reel = ReturnType<typeof createReel>;
 /** Null for a route too short to fly. `finish` is the flight a run's finish
  *  opens on; `still` (Reduce Motion) starts at its end. */
 export function planFlight(
-  run: FlownRun,
+  flown: FlownRun,
   { finish, still }: { finish: boolean; still: boolean }
 ) {
+  // The ghost is found on these points, so they go on as the track does.
+  const run = { ...flown, points: acrossTheDateLine(flown.points) };
   const track = buildFlyoverTrack(
     run.points,
     run.durationSec,
@@ -165,14 +178,14 @@ export function planFlight(
   const moments = momentsOf(track, run.splits, run.unit);
   const fastest = fastestLap(run.splits);
   const best = fastest && lapStretch(fastest, run.unit);
-  const flown: FlownTrack = {
+  const asFlown: FlownTrack = {
     track,
     lapM: lapMetresFor(run.unit),
     moments,
     laps: captionsFor(run.splits, run.unit),
     fastest: fastest?.km ?? null,
   };
-  const reel = createReel(flown, createFlightClock(still ? 1 : 0));
+  const reel = createReel(asFlown, createFlightClock(still ? 1 : 0));
   const { clock, now, load } = reel;
   return Object.assign(reel, {
     run,
@@ -197,11 +210,12 @@ export function planFlight(
     /** The film a video is made of, whichever flight asked for it. The one
      *  on the screen stays where it is. */
     film(onFrame: FlightFrame): Reel {
-      const film = createReel(flown, createFlightClock());
+      const film = createReel(asFlown, createFlightClock());
       const shots = planShots(track, {
         kind: "finish",
         frame: onFrame,
         moments,
+        swayDeg: FILM_SWAY_DEG,
       });
       film.load(shots, onFrame, 0);
       return film;

@@ -43,10 +43,16 @@ import { readAhead } from "@/lib/flyover/warm";
 import { FINISH_FLIGHT_WAIT_MS } from "@/lib/finishFlight";
 import { logger } from "@/lib/logger";
 
+/** Tiles out of view that are kept: enough for a bend taken twice. Of a
+ *  dense city each is 3 MB on the graphics chip, and a flight over one held
+ *  90 MB of them after it had landed. A replay finds them in the phone's own
+ *  cache. */
+const KEPT_TILES = 12;
 /** A phone's third pixel is lost on a moving map, and costs twice the work. */
 const MAX_PIXEL_RATIO = 2;
 /** The dark is this much longer at most for tiles read ahead, ms: less of
- *  it for a finish, which someone is waiting to see. */
+ *  it for a finish, which someone is waiting to see. Tiles the phone has
+ *  already take a part of it. */
 const WARM_MS = 1_500;
 const FINISH_WARM_MS = 1_200;
 
@@ -78,7 +84,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
   ready: boolean;
   /** A frame of the flight took this long, ms: a phone that falls behind
    *  has less of the light to draw. */
-  onFlightFrame: (gapMs: number) => void;
+  onFlightFrame: (gapMs: number, landing: boolean) => void;
   /** For a video, which waits for every picture: all of the light, and the
    *  posts kept in its own frame. Null when it is done. */
   dress: (frame: FlightFrame | null) => void;
@@ -95,8 +101,9 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     applyQuality.current();
   }, []);
   const onFlightFrame = useCallback(
-    (gapMs: number) => {
-      if (watch.fly(gapMs)) applyQuality.current();
+    (gapMs: number, landing: boolean) => {
+      if (landing ? watch.land(gapMs) : watch.fly(gapMs))
+        applyQuality.current();
     },
     [watch]
   );
@@ -148,8 +155,11 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
         // ones and read again: the camera rises and falls across the zoom
         // where that happens, and a tile being read is a hole in the city.
         zoomLevelsToOverscale: 8,
-        // The flight comes back over ground it has flown.
-        maxTileCacheZoomLevels: 20,
+        maxTileCacheSize: KEPT_TILES,
+        // There are no labels to fade in. MapLibre keeps drawing for as long
+        // as they would after every move, which made the sway sixty frames a
+        // second and not its thirty.
+        fadeDuration: 0,
         canvasContextAttributes: {
           // Kept, it is a copy of the screen on every frame. What reads the
           // picture (a still, a video) does so in the task that drew it.
@@ -193,7 +203,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     });
     const ribbon = new RibbonLayer(track.points, {
       ink: LINE,
-      casing: light.casing,
+      look: light.line,
       cruiseMps: flight.shots.cruiseMps,
       still,
       best: flight.best,
@@ -229,7 +239,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       const source = map.getSource("basemap") as
         { reparseOverscaled?: boolean } | undefined;
       if (source?.reparseOverscaled) source.reparseOverscaled = false;
-      keepTheCity(map, cityFrom);
+      keepTheCity(map, cityFrom, () => flight.shots.rest.zoom);
       map.addLayer(sky, map.getStyle().layers[0].id);
       map.addLayer(
         sky.haze(),
@@ -238,7 +248,12 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
           : FLYOVER_BUILDINGS_ID
       );
     };
-    let stopReading = () => {};
+    // A picture that stands still has its tiles when it has loaded, and a
+    // map made again is one somebody is looking at.
+    const ahead = still || made > 0 ? null : readAhead(map, flight);
+    const onSource = (e: maplibregl.MapSourceDataEvent) => {
+      if (e.sourceDataType === "metadata") ahead?.fetchFrom();
+    };
     const onLoad = () => {
       map.addLayer(ribbon);
       if (ribbon.failed) {
@@ -252,16 +267,14 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       applyQuality.current();
       latest.current.onDrawn();
       const show = () => setReady(true);
-      // A picture that stands still has its tiles when it has loaded, and a
-      // map made again is one somebody is looking at.
-      if (still || made > 0) return show();
+      if (!ahead) return show();
       const limitMs = finish
         ? Math.min(
             FINISH_WARM_MS,
             askedMs + FINISH_FLIGHT_WAIT_MS - performance.now()
           )
         : WARM_MS;
-      stopReading = readAhead(map, flight, limitMs, show);
+      ahead.warm(limitMs, show);
     };
     // A phone short of memory takes the drawing away from an app left in
     // the background. MapLibre brings its layers back, without ours and
@@ -276,13 +289,14 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
         layGround(map, null);
     };
     map.on("style.load", onStyle);
+    map.on("sourcedata", onSource);
     map.on("webglcontextrestored", onRestored);
     map.on("error", onError);
     if (map.loaded()) onLoad();
     else map.once("load", onLoad);
 
     return () => {
-      stopReading();
+      ahead?.stop();
       stopWatching();
       removeCredit();
       map.remove();

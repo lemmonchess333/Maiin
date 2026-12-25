@@ -12,6 +12,14 @@ export const DT = 1 / HZ;
 export const clamp = (x: number, low: number, high: number) =>
   Math.max(low, Math.min(high, x));
 
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** 0 to 1, gently at each end: what the shaders have of their own. */
+export function smoothstep(x: number): number {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 /** 0 to 1 with no speed and no push at either end (Perlin's). */
 export function smoother(x: number): number {
   const t = clamp(x, 0, 1);

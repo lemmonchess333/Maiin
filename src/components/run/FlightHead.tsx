@@ -8,15 +8,16 @@ interface FlightHeadProps {
   children: ReactNode;
 }
 
-/** Dark enough behind the words for white in any light of the day, and then
- *  gone over the sky under them: slowly, and not all at one rate, or the eye
- *  finds a band across a sunset where it stops. */
+/** Dark enough behind the words, with the shadow they cast, for white in any
+ *  light of the day, and then gone over the sky under them: a sunset is why
+ *  the map is in this light, and half dark it was a brown one. Not all at one
+ *  rate, or the eye finds a band across it where it stops. */
 const SCRIM = `linear-gradient(${[
-  "0.55) calc(100% - 92px)",
-  "0.47) calc(100% - 74px)",
-  "0.29) calc(100% - 50px)",
-  "0.11) calc(100% - 24px)",
-  "0.03) calc(100% - 9px)",
+  "0.5) calc(100% - 60px)",
+  "0.42) calc(100% - 48px)",
+  "0.26) calc(100% - 32px)",
+  "0.1) calc(100% - 16px)",
+  "0.03) calc(100% - 6px)",
   "0)",
 ]
   .map((stop) => `hsl(var(--stage) / ${stop}`)
@@ -34,10 +35,10 @@ export default function FlightHead({ title, when, children }: FlightHeadProps) {
     >
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 -bottom-[52px] -z-10"
+        className="absolute inset-x-0 top-0 -bottom-[20px] -z-10"
         style={{ backgroundImage: SCRIM }}
       />
-      <div className="min-w-0 grow basis-[6rem] pt-[3px]">
+      <div className="min-w-0 grow basis-[6rem] pt-[3px] [text-shadow:0_1px_6px_hsl(var(--stage)/0.6)]">
         <h2 dir="auto" className="line-clamp-2 text-base/[1.25] font-bold">
           {title}
         </h2>

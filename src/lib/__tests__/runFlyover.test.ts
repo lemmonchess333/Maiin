@@ -72,6 +72,21 @@ describe("runFlyover kinematics & sampling", () => {
     expect(trailTo(track!, 1)).toHaveLength(2);
   });
 
+  it("flies a run over the 180th meridian in one piece", () => {
+    // Taveuni, in Fiji, which the line goes through: 640 m from side to side.
+    const lons = [179.998, 179.999, -180, -179.999, -179.998, 179.999];
+    const track = buildFlyoverTrack(
+      lons.map((lon, i) => pt(-16.8, lon, i * 30_000)),
+      150,
+      300
+    )!;
+    const seen = track.points.map(({ lon }) => lon);
+    seen
+      .slice(1)
+      .forEach((lon, i) => expect(Math.abs(lon - seen[i])).toBeLessThan(0.01));
+    expect(sampleFlyover(track, 0.4).lon).toBeCloseTo(180, 2);
+  });
+
   it("counts completed laps in km and miles accurately", () => {
     expect(completedLapsAt(999, "km")).toBe(0);
     expect(completedLapsAt(1000, "km")).toBe(1);

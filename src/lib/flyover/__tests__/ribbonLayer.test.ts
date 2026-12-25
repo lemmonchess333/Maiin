@@ -29,6 +29,7 @@ vi.mock("../postSheet", () => ({
 import { rgb } from "../light";
 import { RibbonLayer } from "../ribbonLayer";
 
+const LOOK = { casing: 0.55, light: 0.4, ridge: 0.3, tail: 1 };
 const INK = {
   trail: "#FF5D7A",
   tail: "#FFF1DE",
@@ -158,7 +159,7 @@ describe("the ribbon's layer", () => {
   it("uploads the run once: a frame moves one number", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame, map } = onMap(layer);
@@ -178,7 +179,7 @@ describe("the ribbon's layer", () => {
   it("dims the line behind a building and never hides it", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame } = onMap(layer);
@@ -201,7 +202,7 @@ describe("the ribbon's layer", () => {
   it("lights the line once, however often it passes the same place", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame } = onMap(layer);
@@ -230,7 +231,7 @@ describe("the ribbon's layer", () => {
   it("draws the runner last, whatever stands in front", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame } = onMap(layer);
@@ -252,7 +253,7 @@ describe("the ribbon's layer", () => {
   it("draws no ghost when there is none", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame } = onMap(layer);
@@ -264,7 +265,7 @@ describe("the ribbon's layer", () => {
   it("asks only for the stretches there is something to draw of", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame } = onMap(layer);
@@ -286,7 +287,7 @@ describe("the ribbon's layer", () => {
   it("lays the line on the hills, and again only when their shape changes", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame, asked, heard, view } = onMap(layer, { hills: () => 420 });
@@ -313,7 +314,7 @@ describe("the ribbon's layer", () => {
   it("cools its warm end once it has landed, and then rests", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { frame, map } = onMap(layer);
@@ -322,7 +323,8 @@ describe("the ribbon's layer", () => {
     mapClock.ms = 1_000;
     layer.moveTo(1_999);
     expect(heat()).toBe(1);
-    layer.moveTo(2_000);
+    // The line's length and the runner's are summed up apart.
+    layer.moveTo(2_000 - 1e-9);
     expect(heat()).toBe(1);
     mapClock.ms = 1_500;
     map.triggerRepaint.mockClear();
@@ -340,7 +342,7 @@ describe("the ribbon's layer", () => {
   it("opens cool where nothing may move", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
       still: true,
     });
@@ -356,7 +358,7 @@ describe("the ribbon's layer", () => {
   it("says so when the phone will not compile it, and draws nothing", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const gl = recordingGl({
@@ -371,7 +373,7 @@ describe("the ribbon's layer", () => {
   it("gives back what it holds, and can be put on the map again", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
     });
     const { map, heard, gl, frame } = onMap(layer);
@@ -405,7 +407,7 @@ function given(calls: Call[], what: Drawn["what"], uniform: string) {
 
 describe("the fastest kilometre", () => {
   const layerWith = (best: { fromM: number; toM: number } | null) =>
-    new RibbonLayer(ROUTE, { ink: INK, casing: 0.55, cruiseMps: 200, best });
+    new RibbonLayer(ROUTE, { ink: INK, look: LOOK, cruiseMps: 200, best });
 
   it("has its own light, once they have got to it", () => {
     const layer = layerWith({ fromM: 600, toM: 900 });
@@ -459,6 +461,7 @@ describe("the posts on the map", () => {
     distM,
     text: String(distM / 500),
     best,
+    rests: true,
   });
   const posted = (
     still = false,
@@ -466,7 +469,7 @@ describe("the posts on the map", () => {
   ) => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
-      casing: 0.55,
+      look: LOOK,
       cruiseMps: 200,
       still,
       room,
@@ -523,7 +526,8 @@ describe("the posts on the map", () => {
       return seen(frame()).length;
     };
     // The whole route is at one height, far up out of this picture.
-    expect(await seenIn({ top: -Infinity, bottom: Infinity })).toBe(4);
+    // With room for three of the four.
+    expect(await seenIn({ top: -Infinity, bottom: Infinity })).toBe(3);
     expect(await seenIn({ top: 60, bottom: 600 })).toBe(0);
   });
 

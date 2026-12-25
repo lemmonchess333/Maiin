@@ -50,13 +50,18 @@ describe("flyoverStyle", () => {
   });
 
   it("fades the city in within a sliver of zoom", () => {
-    for (const layer of scene("day", NOON).layers) {
-      if (layer.type !== "fill-extrusion") continue;
-      expect(layer.minzoom).toBe(12.6);
-      const opacity = layer.paint?.["fill-extrusion-opacity"] as number[];
-      // Part way there is drawn twice: only ever on the way through.
-      expect([opacity[3], opacity[5]]).toEqual([12.6, 12.75]);
-    }
+    const fade = (id: string) => {
+      const layer = scene("day", NOON).layers.find((l) => l.id === id)!;
+      const opacity = (layer as FillExtrusionLayerSpecification).paint?.[
+        "fill-extrusion-opacity"
+      ] as number[];
+      return [layer.minzoom, opacity[3], opacity[5]];
+    };
+    // Part way there is drawn twice: only ever on the way through.
+    expect(fade(FLYOVER_BUILDINGS_ID)).toEqual([12.6, 12.6, 12.75]);
+    // Seen from over a whole route a shadow is a pixel or two, and they were
+    // over half of all that was drawn there.
+    expect(fade(FLYOVER_SHADOWS_ID)).toEqual([14, 14, 14.6]);
   });
 
   /** The slide of a metre of height at a zoom, in metres east and south. */

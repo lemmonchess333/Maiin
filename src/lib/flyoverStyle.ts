@@ -89,6 +89,10 @@ const buildings = ({
 
 /** Shorter than this and the sun is behind the houses across the road. */
 const SHADOWS_FROM_DEG = 3;
+/** By zoom: gone before the camera is up over the whole route. From there
+ *  they are a pixel or two each, and the city drawn twice over for them was
+ *  more than half the work of a picture that stays up. */
+const SHADOWS_ZOOM = { from: 14, full: 14.6 };
 /** How long a shadow gets, times its building's height. */
 const LONGEST_SHADOW = 3;
 
@@ -100,7 +104,7 @@ const LONGEST_SHADOW = 3;
 export function flyoverShadows(
   scene: FlyoverScene
 ): FillExtrusionLayerSpecification {
-  const { light, lat, cityFrom } = scene;
+  const { light, lat } = scene;
   const { azimuth, altitude } = light.sun;
   const slide = Math.min(
     LONGEST_SHADOW,
@@ -123,9 +127,18 @@ export function flyoverShadows(
   const layer: FillExtrusionLayerSpecification = {
     ...city,
     id: FLYOVER_SHADOWS_ID,
+    minzoom: SHADOWS_ZOOM.from,
     paint: {
       "fill-extrusion-color": "#0A0A14",
-      "fill-extrusion-opacity": solid(cityFrom, 0.4),
+      "fill-extrusion-opacity": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        SHADOWS_ZOOM.from,
+        0,
+        SHADOWS_ZOOM.full,
+        0.4,
+      ],
       "fill-extrusion-height": paint?.["fill-extrusion-height"],
       "fill-extrusion-base": 0,
       "fill-extrusion-translate-anchor": "map",
@@ -216,7 +229,17 @@ export function flyoverStyle(scene: FlyoverScene): StyleSpecification {
             light.wood,
             light.grass,
           ],
-          "fill-opacity": 0.9,
+          // From high up there is no telling a wood from a field, and in
+          // full they are a camouflage the line is lost in.
+          "fill-opacity": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            11.5,
+            0.45,
+            13,
+            0.9,
+          ],
         },
       },
       {

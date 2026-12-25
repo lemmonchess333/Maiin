@@ -64,8 +64,10 @@ export interface RibbonGeometry {
 
 /** What MapLibre holds the Earth to be. */
 const EARTH_M = 2 * Math.PI * 6_371_008.8;
-/** No further apart than this, so the line lies on the hills. */
+/** No further apart than this, so the line lies on the hills, and no more
+ *  of them than this between two fixes: 6 km apart, they are not a road. */
 const STEP_M = 15;
+const MOST_STEPS = 400;
 /** A fix this near the line between its neighbours is dropped. GPS wanders
  *  by more, and a line wider than its own steps folds over itself. */
 const STRAIGHT_M = 1;
@@ -102,7 +104,13 @@ const metresFrom = (
   place: { lat: number; lon: number }
 ) => {
   const { x, y } = toWorld(place);
-  return { x: (x - origin.x) / metre, y: (y - origin.y) / metre };
+  const east = x - origin.x;
+  // The world goes round: on its nearest side. A ghost comes with its own
+  // longitude, which past the 180th meridian is not the line's.
+  return {
+    x: (east - Math.round(east)) / metre,
+    y: (y - origin.y) / metre,
+  };
 };
 
 const apart = (a: Place, b: Place) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -202,7 +210,10 @@ function trace(places: Place[]): Place[] {
   return rounded.flatMap((b, i) => {
     if (i === 0) return [b];
     const a = rounded[i - 1];
-    const steps = Math.max(1, Math.ceil(apart(a, b) / STEP_M));
+    const steps = Math.min(
+      MOST_STEPS,
+      Math.max(1, Math.ceil(apart(a, b) / STEP_M))
+    );
     return Array.from({ length: steps }, (_, k) =>
       between(a, b, (k + 1) / steps)
     );

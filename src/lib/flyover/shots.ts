@@ -26,6 +26,7 @@ import {
 } from "./curves";
 import {
   DEGREE_M,
+  HILLS_TALLER,
   between,
   cameraPx,
   fitWhole,
@@ -39,7 +40,7 @@ import {
   type Place,
   type Pose,
 } from "./framing";
-import { inTheMiddle, type FlightMoment } from "./moments";
+import { HILLS_FROM_M, inTheMiddle, type FlightMoment } from "./moments";
 import { speedsOf } from "./pacing";
 
 const RAD = Math.PI / 180;
@@ -54,13 +55,20 @@ export const MAX_RISE = 2;
 
 /** Low enough for the horizon to be in the picture, and the sky over it. */
 const CHASE_PITCH = 70;
-/** At 42 the whole route is a street plan. At 56 the city stands on it. */
-export const REST_PITCH = 56;
+/** At 42 the whole route is a street plan, and at 56 the city stands on it
+ *  with nothing over it. From here there is a sky. A route that comes to a
+ *  thin line of the picture is looked at from further up. */
+export const REST_PITCH = 68;
+const REST_PITCHES = [REST_PITCH, 65, 62];
+/** Its least share of the picture's height. */
+const TALL_ENOUGH = 0.2;
 
 /** Landed, the camera sways once each way about the route and stops: a
- *  phone left on a table has nothing to keep warm for. */
+ *  phone left on a table has nothing to keep warm for. A video rests for two
+ *  seconds, and leaves next to no room for it. */
 export const SWAY_MS = 48_000;
-export const SWAY_DEG = 12;
+export const SWAY_DEG = 7;
+export const FILM_SWAY_DEG = 1.5;
 
 /** `finish` opens a run's finish and is every video; `player` is the one
  *  opened from the run's map, which opens on the whole route. */
@@ -120,21 +128,30 @@ interface Script {
   count: number;
   /** It opens over the whole route. */
   opensWide: boolean;
+  /** It opens some way over the runner. */
+  opensOver: boolean;
   setOff: { at: number; over: number };
   /** The runner is at the end of the run. */
   arrive: number;
   hold: number;
 }
 
-function scriptFor(kind: FlightKind, km: number, speed: number): Script {
+function scriptFor(
+  kind: FlightKind,
+  km: number,
+  speed: number,
+  wide: boolean
+): Script {
   const count = Math.round(Math.max(5, filmSeconds(kind, km) / speed) * HZ) + 1;
   // Played again faster or slower, it has been seen once: no opening.
-  const opensWide = kind === "player" && speed === 1;
+  const opens = kind === "finish" || speed === 1;
+  const opensWide = kind === "player" && opens && wide;
   const end = (count - 1) * DT;
   return {
     end,
     count,
     opensWide,
+    opensOver: opens && !opensWide,
     setOff: opensWide ? { at: 1.8, over: 1.4 } : { at: 0.5, over: 1.3 },
     // The count is final a second before the camera stops: it is read while
     // the picture is still opening.
@@ -468,12 +485,71 @@ export interface FlightOptions {
   /** 2 is half as long. The camera keeps to the same limits: a plan played
    *  faster would turn faster. */
   speed?: number;
+  /** How far either side of its rest it sways. */
+  swayDeg?: number;
 }
 
-export function planShots(
+/** How far round from the way they set off it may open, degrees: a turn it
+ *  can still make in its first five seconds. From behind the runner a long
+ *  route is seen end on, and a coast was a dot on the horizon. */
+const OPENS_WITHIN = 80;
+/** It opens no further out than it will rest by more than this. */
+const OPENS_OUT = 0.45;
+/** And a finish, or a run that has no such view, opens this far over the
+ *  runner. */
+const OPENS_OVER = 1.2;
+
+/** The route's heights over its own middle, as the map draws them, for the
+ *  whole of it to fit: at most this many. */
+const HEIGHTS = 150;
+
+/** The outermost places, or on hills a good many of them all: a hull knows
+ *  nothing of height. */
+function whatToFit(
+  { points, reliefM }: FlyoverTrack,
+  places: readonly Place[]
+): readonly Place[] {
+  if (reliefM < HILLS_FROM_M) return outline(places);
+  const every = Math.max(1, Math.ceil(places.length / HEIGHTS));
+  const kept = places
+    .map(([east, north], i): Place => [
+      east,
+      north,
+      (points[i].altitude ?? NaN) * HILLS_TALLER,
+    ])
+    .filter((place, i) => i % every === 0 && Number.isFinite(place[2]));
+  return kept.length > 2 ? kept : outline(places);
+}
+
+/** How high the ground is about here, going by the run's own heights. */
+function groundAt(places: readonly Place[], east: number, north: number) {
+  let [sum, shares] = [0, 0];
+  for (const [e, n, up = 0] of places) {
+    const share = 1 / ((e - east) ** 2 + (n - north) ** 2 + 1e4);
+    sum += up * share;
+    shares += share;
+  }
+  return sum / shares;
+}
+
+export const planShots = (
   track: FlyoverTrack,
-  { kind, frame, moments: wanted = [], speed = 1 }: FlightOptions
-): FlightShots {
+  options: FlightOptions
+): FlightShots => plan(track, options, true) ?? plan(track, options, false)!;
+
+/** `wide` is a player that opens on the whole route. Null where no such view
+ *  is near enough the way the runner sets off to come down from. */
+function plan(
+  track: FlyoverTrack,
+  {
+    kind,
+    frame,
+    moments: wanted = [],
+    speed = 1,
+    swayDeg = SWAY_DEG,
+  }: FlightOptions,
+  opensOnAll: boolean
+): FlightShots | null {
   const { points, totalDistM } = track;
   const { lat: lat0, lon: lon0 } = points[0];
   const degreeX = DEGREE_M * Math.cos(lat0 * RAD);
@@ -482,8 +558,8 @@ export function planShots(
     (p.lat - lat0) * DEGREE_M,
   ]);
   const km = totalDistM / 1000;
-  const script = scriptFor(kind, km, speed);
-  const { count, end, arrive, opensWide } = script;
+  const script = scriptFor(kind, km, speed, opensOnAll);
+  const { count, end, arrive, opensWide, opensOver } = script;
   const over = (at: (t: number, i: number) => number) =>
     Float64Array.from({ length: count }, (_, i) => at(i * DT, i));
 
@@ -504,9 +580,9 @@ export function planShots(
       (1 - smoother((t - (end - 2)) / 1.5))
   );
   const lapped = trust.reduce((sum, x) => sum + x, 0) / count < 0.35;
-  const edge = outline(places);
+  const edge = whatToFit(track, places);
   if (lapped) {
-    if (totalDistM > LAPS * roundThe(edge)) {
+    if (totalDistM > LAPS * roundThe(outline(places))) {
       // It stands over the middle of the track. The runner's path, calmed,
       // comes to nearly that by itself, but not as they slow to a stop: it
       // wandered off to where they were and back again.
@@ -523,31 +599,76 @@ export function planShots(
   const free =
     steer(heading, trust, drift) ?? new Float64Array(count).fill(heading[0]);
 
-  const fit = (bearing: number): Fit =>
-    fitWhole(edge, bearing, REST_PITCH, frame, SWAY_DEG);
+  let restPitch = REST_PITCH;
+  const fit = (bearing: number): Fit => {
+    let at = fitWhole(edge, bearing, restPitch, frame, swayDeg);
+    // Heights are over the ground it looks at, which is where it fits.
+    if (edge[0].length > 2)
+      for (let i = 0; i < 3; i++) {
+        const ground = groundAt(edge, at.east, at.north);
+        at = fitWhole(
+          edge.map(([e, n, up = 0]): Place => [e, n, up - ground]),
+          bearing,
+          restPitch,
+          frame,
+          swayDeg
+        );
+      }
+    return at;
+  };
   const poseOf = (at: Fit, bearing: number): Pose => ({
     lon: lon0 + at.east / degreeX,
     lat: lat0 + at.north / DEGREE_M,
     zoom: zoomFor(at.pxM, lat0),
     bearing,
-    pitch: REST_PITCH,
+    pitch: restPitch,
   });
+  /** How much of the picture's height the route has. */
+  const tallness = (at: Fit, bearing: number) => {
+    const ups = edge.map(
+      ([east, north]) =>
+        onScreen(east - at.east, north - at.north, {
+          bearing,
+          pitch: restPitch,
+          pxM: at.pxM,
+          cameraPx: cameraPx(frame.height),
+        })?.up ?? 0
+    );
+    return (Math.max(...ups) - Math.min(...ups)) / frame.height;
+  };
 
-  // Where it may rest, best first: the way round that fills the picture
-  // best, near the way it arrives, with north up where that costs little.
+  /** The ways round to look at the whole of it, best first: the one that
+   *  fills the picture best, near `about`, with north up where that costs
+   *  little. */
+  const waysRound = (about: number, most: number, turnCost: number) => {
+    const turns: { turn: number; favour: number }[] = [];
+    for (let turn = -most; turn <= most; turn += 10)
+      turns.push({ turn, favour: 0 });
+    const toNorth = turnBetween(about, 0);
+    if (Math.abs(toNorth) <= most) turns.push({ turn: toNorth, favour: 0.15 });
+    return turns
+      .map(({ turn, favour }) => {
+        const bearing = about + turn;
+        const at = fit(bearing);
+        const tall = tallness(at, bearing);
+        const score =
+          Math.log2(at.size) -
+          turnCost * (turn / 70) ** 2 -
+          2 * Math.max(0, 1 - tall / TALL_ENOUGH) +
+          favour;
+        return { at, bearing, score, tall };
+      })
+      .sort((a, b) => b.score - a.score);
+  };
+
+  // Where it may rest, near the way it arrives.
   const arrivesAt = free[Math.round(arrive / DT)];
-  const rests = Array.from({ length: 15 }, (_, i) => (i - 7) * 10).map(
-    (turn) => ({ turn, favour: 0 })
-  );
-  const toNorth = turnBetween(arrivesAt, 0);
-  if (Math.abs(toNorth) <= 70) rests.push({ turn: toNorth, favour: 0.15 });
-  const choices = rests
-    .map(({ turn, favour }) => {
-      const at = fit(arrivesAt + turn);
-      const score = Math.log2(at.size) - 0.35 * (turn / 70) ** 2 + favour;
-      return { at, bearing: arrivesAt + turn, score };
-    })
-    .sort((a, b) => b.score - a.score);
+  let choices: ReturnType<typeof waysRound> = [];
+  for (const pitch of REST_PITCHES) {
+    restPitch = pitch;
+    choices = waysRound(arrivesAt, 70, 0.35);
+    if (choices[0].tall >= TALL_ENOUGH) break;
+  }
 
   // The look point's speed and not the runner's: round a track the runner
   // is quick and the camera hardly moves.
@@ -563,6 +684,14 @@ export function planShots(
       0.45 * Math.log2(Math.hypot(v / fastest, 0.35) / Math.hypot(1, 0.35))
   );
 
+  // Where it may open, near the way they set off, and about as close.
+  const openings = opensWide
+    ? waysRound(free[0], OPENS_WITHIN, 0.12).filter(
+        ({ at }) => at.pxM >= choices[0].at.pxM * 2 ** -OPENS_OUT
+      )
+    : [];
+  if (opensWide && openings.length === 0) return null;
+
   const swing =
     ((Math.abs(cruiseZoom - zoomFor(choices[0].at.pxM, lat0)) + 0.6) *
       SMOOTHER_PEAK) /
@@ -575,7 +704,7 @@ export function planShots(
           (1 - straight[i]) *
           smoother((t - 1) / 2) *
           (1 - smoother((t - (end - 2.5)) / 2));
-      if (kind === "finish") pitch -= 22 * (1 - smoother(t / 2.2));
+      if (opensOver) pitch -= 22 * (1 - smoother(t / 2.2));
       for (const { kind: what, sec } of moments)
         pitch +=
           (what === "summit" ? 3 : 1.5) *
@@ -602,33 +731,46 @@ export function planShots(
 
     // The bearing again, knowing where it will rest: the turn is spent over
     // the whole flight and not saved for its end.
-    const resting = (i: number) => i * DT > end - 0.2;
-    const follow = trust.map((x, i) => (resting(i) ? 1e5 : x * (1 - away[i])));
+    const turned = (from: number | null, to: number | null) => {
+      const held = (i: number) =>
+        i * DT < 0.2 ? from : i * DT > end - 0.2 ? to : null;
+      return steer(
+        heading.map((x, i) => held(i) ?? x),
+        trust.map((x, i) => (held(i) === null ? x * (1 - away[i]) : 1e5)),
+        drift
+      );
+    };
+    let opensAt: number | null = null;
+    let open: Float64Array | null = null;
+    for (const { bearing: from } of openings.slice(0, 5)) {
+      open = turned(from, null);
+      if (!open) continue;
+      opensAt = from;
+      break;
+    }
+    if (opensWide && !open) return null;
     let bearing: Float64Array | null = null;
     let rest = choices[0];
     for (const choice of choices) {
-      bearing = steer(
-        heading.map((x, i) => (resting(i) ? choice.bearing : x)),
-        follow,
-        drift
-      );
+      bearing = turned(opensAt, choice.bearing);
       if (bearing) {
         rest = choice;
         break;
       }
     }
     if (!bearing) {
-      bearing = free;
-      rest = { ...rest, at: fit(free[count - 1]), bearing: free[count - 1] };
+      bearing = open ?? free;
+      const ends = bearing[count - 1];
+      rest = { ...rest, at: fit(ends), bearing: ends };
     }
     // Within a hair of the one asked for, and where the sway starts from.
     const wide = poseOf(rest.at, bearing[count - 1]);
     const opening = opensWide ? poseOf(fit(bearing[0]), bearing[0]) : wide;
 
     const zoom = chaseZoom(road, bearing, chasePitch, bySpeed, frame, lat0);
-    if (kind === "finish")
+    if (opensOver)
       zoom.forEach((_, i) => {
-        zoom[i] -= 1.2 * (1 - smoother((i * DT) / 2.2));
+        zoom[i] -= OPENS_OVER * (1 - smoother((i * DT) / 2.2));
       });
     const poses = Array.from(away, (share, i) =>
       between(
@@ -667,6 +809,7 @@ export function planShots(
     return { poses, rest: wide };
   };
   let made = compose(1);
+  if (!made) return null;
   for (let round = 0, stretch = 1; round < 3; round++) {
     const rise = peak(
       rateOf(
@@ -678,7 +821,7 @@ export function planShots(
     );
     if (rise <= MAX_RISE) break;
     stretch *= Math.min(1.4, (rise / MAX_RISE) * 1.05);
-    made = compose(stretch);
+    made = compose(stretch) ?? made;
   }
 
   const { poses, rest } = made;
@@ -710,7 +853,7 @@ export function planShots(
       if (ms >= durationMs)
         return {
           ...rest,
-          bearing: rest.bearing + swayAt((ms - durationMs) / 1000),
+          bearing: rest.bearing + swayDeg * swayAt((ms - durationMs) / 1000),
           distM: totalDistM,
         };
       const sec = ms / 1000;
@@ -738,8 +881,8 @@ export function planShots(
   };
 }
 
-/** Degrees either side of the resting shot, `sec` after it is reached: one
- *  whole wave, its clock let go and brought to rest over four seconds so
+/** How far either side of the resting shot, -1 to 1, `sec` after it is
+ *  reached: one whole wave, its clock let go and brought to rest over four seconds so
  *  that it never starts or stops with a jerk. */
 function swayAt(sec: number): number {
   const whole = SWAY_MS / 1000;
@@ -750,7 +893,7 @@ function swayAt(sec: number): number {
     sec < whole / 2
       ? gone(sec) / (whole - ease)
       : 1 - gone(whole - sec) / (whole - ease);
-  return SWAY_DEG * Math.sin(2 * Math.PI * waves);
+  return Math.sin(2 * Math.PI * waves);
 }
 
 /** The runner stays inside this much of the frame, either side of the look

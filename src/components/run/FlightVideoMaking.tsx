@@ -1,11 +1,14 @@
+import type { Ref } from "react";
 import { Button } from "@/components/ui/Button";
 
 /** A video of the flight on its way, and the way to stop it. */
 export default function FlightVideoMaking({
   percent,
+  cancelRef,
   onCancel,
 }: {
   percent: number;
+  cancelRef?: Ref<HTMLButtonElement>;
   onCancel: () => void;
 }) {
   return (
@@ -19,6 +22,7 @@ export default function FlightVideoMaking({
         <span className="font-mono font-semibold tabular-nums">{percent}%</span>
       </p>
       <Button
+        ref={cancelRef}
         variant="ghost"
         onClick={onCancel}
         className="pointer-events-auto bg-stage-foreground/15 text-stage-foreground hover:bg-stage-foreground/25"

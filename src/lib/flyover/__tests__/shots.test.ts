@@ -188,6 +188,22 @@ describe("the flight's camera, over runs of every shape", () => {
     }
   }, 30_000);
 
+  it("gives a route its share of the picture, however flat it lies", () => {
+    // Long and thin, seen from low down, is a line across the screen: the
+    // camera comes round to it, or up.
+    for (const { name, track } of everyShape(24, [2, 42.195])) {
+      const frame = FRAMES.finish;
+      const { rest } = planShots(track, { kind: "finish", frame });
+      const ups = track.points.map(
+        (point) => seen(point, rest, frame, track.points[0].lat)!.up
+      );
+      const tall = (Math.max(...ups) - Math.min(...ups)) / frame.height;
+      expect(rest.pitch, name).toBeGreaterThanOrEqual(62);
+      if (rest.pitch > 62) expect(tall, name).toBeGreaterThan(0.19);
+      expect(tall, name).toBeGreaterThan(0.1);
+    }
+  }, 30_000);
+
   it("stands as near as the route allows", () => {
     const track = trackOf(loop(10_000), 10_000);
     const frame = FRAMES.finish;
@@ -255,7 +271,11 @@ describe("the film's own time", () => {
   it("starts the player over the whole route, and the finish near the runner", () => {
     const wide = plan("player");
     const near = plan("finish");
-    expect(wide.at(300).pitch).toBeCloseTo(REST_PITCH, 0);
+    expect(wide.rest.pitch).toBeLessThanOrEqual(REST_PITCH);
+    expect(wide.rest.pitch).toBeGreaterThanOrEqual(62);
+    expect(wide.at(300).pitch).toBeCloseTo(wide.rest.pitch, 0);
+    // About as near as it will rest: a coast opened as a dot on the horizon.
+    expect(wide.rest.zoom - wide.at(0).zoom).toBeLessThan(0.45 + 1e-6);
     expect(wide.at(300).zoom).toBeCloseTo(
       wide.whole(wide.at(0).bearing).zoom,
       2

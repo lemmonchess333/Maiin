@@ -60,13 +60,15 @@ float depthAt(vec4 p, float reach) {
 }
 `;
 
-export const LINE_VERTEX = `${COMMON}${LINE_SIZE}
+export const LINE_VERTEX = `${COMMON}${LINE_SIZE}${INK}
 layout(location=0) in vec4 a_prev;  // metres east, metres south, distance, edge
 layout(location=1) in vec4 a_pos;
 layout(location=2) in vec4 a_next;
 layout(location=3) in float z_prev;
 layout(location=4) in float z_pos;
 layout(location=5) in float z_next;
+uniform float u_rest;     // 1 once the flight rests over the whole route
+uniform float u_goldPx;
 out float v_dist, v_side, v_end, v_half, v_clear;
 void main() {
   vec4 p = u_matrix * vec4(a_pos.xy, z_pos + u_lift, 1.0);
@@ -93,9 +95,12 @@ void main() {
   v_end = edge > 1.5 ? 1.0 : 0.0;
   float beyond = edge > 2.5 ? 1.0 : (edge > 1.5 ? -1.0 : 0.0);
 
-  // Half the width, and one px to spare for the soft edge.
+  // Half the width, and one px to spare for the soft edge. At rest the
+  // fastest kilometre is a stretch of a thin line and has to be found on it.
   float w = max(p.w, 0.0);
-  float reach = 0.5 * widthAt(w) + w;
+  float gold = u_rest * bestAt(a_pos.z);
+  float wide = max(widthAt(w) * (1.0 + 0.4 * gold), u_goldPx * gold * w);
+  float reach = 0.5 * wide + w;
   v_half = reach / max(p.w, 1.0);
   p.xy += (n * v_side * miter + t * beyond) * reach / middle;
   v_clear = clearAt(p.w);
@@ -113,6 +118,7 @@ uniform float u_head;     // how far the runner has got, metres
 uniform float u_tail;     // how long the warm end behind them is, metres
 uniform float u_heat;     // how warm it is, 0 once the flight has landed
 uniform float u_alpha;
+uniform float u_ridge;    // how pale it is down its middle
 in float v_dist, v_side, v_end, v_half, v_clear;
 out vec4 o;
 void main() {
@@ -125,7 +131,7 @@ void main() {
   vec3 c = vec3(1.0);
   if (!u_ahead) {
     float heat = u_heat * exp(-behind / u_tail);
-    float ridge = 0.34 * (1.0 - smoothstep(0.1, 0.85, r));
+    float ridge = u_ridge * (1.0 - smoothstep(0.1, 0.85, r));
     c = mix(inkAt(v_dist, heat * 0.95), c, ridge);
   }
   o = vec4(c, 1.0) * inside * u_alpha * v_clear;
@@ -146,7 +152,14 @@ export const GLOW_VERTEX = `${COMMON}${LINE_SIZE}${INK}
 // line is, and further along a slope this shallow than it looks. Raised by
 // as little as the line, the light had teeth along that side.
 const float RAISED = 8.0;
-uniform float u_head, u_spread;
+uniform float u_head;
+uniform vec2 u_spread;   // the light's width in the line's: a thin one, a wide
+// Close by, the line is wide enough to be seen for itself.
+float lightAt(float w) {
+  float px = widthAt(w) / w;
+  return 0.5 * px * mix(u_spread.x, u_spread.y,
+    smoothstep(0.5, 1.0, px / u_maxPx));
+}
 uniform bool u_part;     // the fastest kilometre's light, or all the rest
 layout(location=0) in vec4 a_from;  // one stretch between two points
 layout(location=1) in vec4 a_to;
@@ -180,7 +193,7 @@ void main() {
   vec2 pa = (a.xy / a.w * 0.5 + 0.5) * u_viewport;
   vec2 pb = (b.xy / b.w * 0.5 + 0.5) * u_viewport;
   v_ends = vec4(pa, pb);
-  v_reach = 0.5 * u_spread * vec2(widthAt(a.w) / a.w, widthAt(b.w) / b.w);
+  v_reach = vec2(lightAt(a.w), lightAt(b.w));
   v_clear = vec2(clearAt(a.w), clearAt(b.w));
   v_along = vec2(a_from.z, mix(a_from.z, a_to.z, run));
 
@@ -307,9 +320,10 @@ export const POST_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D u_sheet;
 uniform float u_alpha;
+uniform float u_whole;    // 1 for one the distance does not dim
 in vec2 v_uv;
 in float v_clear;
 out vec4 o;
 void main() {
-  o = texture(u_sheet, v_uv) * u_alpha * v_clear;
+  o = texture(u_sheet, v_uv) * u_alpha * max(v_clear, u_whole);
 }`;

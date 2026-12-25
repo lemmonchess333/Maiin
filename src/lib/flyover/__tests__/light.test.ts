@@ -127,13 +127,14 @@ describe("the five looks", () => {
     const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
     return (high + 0.05) / (low + 0.05);
   };
-  /** The line's middle, as `ribbonShaders.ts` draws it, in the run's colour
-   *  and in its fastest kilometre's. */
-  const lines = [LINE.trail, LINE.best].map((ink) =>
-    blend(rgb(ink), [1, 1, 1], 0.3)
-  );
-  const least = (under: Rgb) =>
-    Math.min(...lines.map((line) => contrast(line, under)));
+  /** Against the line's middle, as `ribbonShaders.ts` draws it, in the
+   *  run's colour and in its fastest kilometre's. */
+  const least = ({ line: { ridge } }: Palette, under: Rgb) =>
+    Math.min(
+      ...[LINE.trail, LINE.best].map((ink) =>
+        contrast(blend(rgb(ink), [1, 1, 1], ridge * 0.9), under)
+      )
+    );
   const looks = Object.entries(LIGHTS) as [string, Palette][];
 
   it.each(looks)("%s: the line stands out on the open ground", (_, look) => {
@@ -144,13 +145,13 @@ describe("the five looks", () => {
       "water",
       "roadMinor",
     ] as const)
-      expect(least(rgb(look[under])), under).toBeGreaterThanOrEqual(3);
+      expect(least(look, rgb(look[under])), under).toBeGreaterThanOrEqual(3);
   });
 
   it.each(looks)("%s: and on what is paler, darkened under it", (_, look) => {
     for (const under of [look.roadMajor, ...look.walls])
       expect(
-        least(blend(rgb(under), [0, 0, 0], look.casing)),
+        least(look, blend(rgb(under), [0, 0, 0], look.line.casing)),
         under
       ).toBeGreaterThanOrEqual(4);
   });

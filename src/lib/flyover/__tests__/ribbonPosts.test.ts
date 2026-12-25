@@ -8,6 +8,7 @@ const post = (distM: number, best = false) => ({
   distM,
   text: String(distM / 1_000),
   best,
+  rests: distM % 2_000 === 0,
 });
 const FIVE = [1_000, 2_000, 3_000, 4_000, 5_000].map((d) => post(d));
 /** In a row up the screen, well apart. */
@@ -43,6 +44,15 @@ describe("which posts stand", () => {
     // Standing, it stays at 38 px; gone, it waits for more room.
     expect(postStrengths(FIVE, 5_000, places, [1, 1, 1, 1, 1])[0]).toBe(1);
     expect(postStrengths(FIVE, 5_000, places, [0, 1, 1, 1, 1])[0]).toBe(0);
+  });
+
+  it("are fewer over the whole route, and further apart", () => {
+    const over = (places: typeof APART) =>
+      postStrengths(FIVE, 5_000, places, none, null, true);
+    expect(over(APART)).toEqual([0, 1, 0, 1, 0]);
+    // Room enough in flight, and a clutter where the route is the picture.
+    const closer = FIVE.map((_, i) => ({ x: 0, y: i * 25 }));
+    expect(over(closer)).toEqual([0, 0, 0, 1, 0]);
   });
 
   it("leave out a number the runner stands on", () => {

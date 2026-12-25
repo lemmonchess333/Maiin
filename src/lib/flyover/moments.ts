@@ -59,6 +59,13 @@ export function fastestLap(
   return best.paceSeconds <= average * (1 - FASTER_BY) ? best : null;
 }
 
+/**
+ * Where a lap is on the flight, by what the flight counts there. With private
+ * ends cut off, the count is stretched over the road that is left, so gold
+ * can lie a couple of hundred metres from the road it was run on. The posts,
+ * the timeline and the words are stretched with it, and all say the same;
+ * nothing in the route says how much of it was cut, or from which end.
+ */
 export function lapStretch({ km }: FlightSplit, unit: DistanceUnit): Stretch {
   const lapM = lapMetresFor(unit);
   return { fromM: (km - 1) * lapM, toM: km * lapM };
@@ -164,13 +171,19 @@ export interface FlightPost {
   text: string;
   /** The fastest kilometre ends here. */
   best: boolean;
+  /** It is still there once the flight rests over the whole route. */
+  rests: boolean;
 }
 
 const MOST_POSTS = 12;
+/** With the whole route in one picture, as few as give its scale. */
+const MOST_AT_REST = 5;
+const STEPS = [1, 2, 5, 10, 20, 50, 100];
 
 /** A post at every lap, or at every second, fifth or tenth of them: more
- *  than a dozen is a fence. They stand where the count says that distance,
- *  so the two always agree. */
+ *  than a dozen is a fence. The fastest kilometre always has its own, and
+ *  those a lap either side of it make room. They stand where the count says
+ *  that distance, so the two always agree. */
 export function postsFor(
   totalDistM: number,
   unit: DistanceUnit,
@@ -179,15 +192,27 @@ export function postsFor(
   const lapM = lapMetresFor(unit);
   // A run of 5.00 km is a few centimetres short of it as often as not.
   const laps = Math.floor((totalDistM + 1) / lapM);
-  const every =
-    [1, 2, 5, 10, 20, 50, 100].find((n) => laps / n < MOST_POSTS + 1) ?? laps;
-  return Array.from({ length: Math.floor(laps / every) }, (_, i) => {
-    const lap = (i + 1) * every;
-    const distM = Math.min(totalDistM, lap * lapM);
-    return {
-      distM,
-      text: String(lap),
-      best: fastest !== null && Math.abs(fastest.toM - distM) < 1,
-    };
-  });
+  const every = STEPS.find((n) => laps / n < MOST_POSTS + 1) ?? laps;
+  const best = fastest && Math.round(fastest.toM / lapM);
+  const standing = Array.from(
+    { length: Math.floor(laps / every) },
+    (_, i) => (i + 1) * every
+  );
+  if (best && best <= laps && !standing.includes(best)) {
+    standing.push(best);
+    standing.sort((a, b) => a - b);
+  }
+  const numbered = standing.filter(
+    (lap) => lap === best || every === 1 || !best || Math.abs(lap - best) > 1
+  );
+  const atRest = (n: number) =>
+    numbered.filter((lap) => lap === best || lap % n === 0);
+  const resting =
+    STEPS.map(atRest).find((some) => some.length <= MOST_AT_REST) ?? [];
+  return numbered.map((lap) => ({
+    distM: Math.min(totalDistM, lap * lapM),
+    text: String(lap),
+    best: lap === best,
+    rests: resting.includes(lap),
+  }));
 }

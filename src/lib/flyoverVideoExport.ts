@@ -35,14 +35,23 @@ export function flyoverVideoFilename(
   return slug ? `tropos-flyover-${slug}.${ext}` : `tropos-flyover.${ext}`;
 }
 
+/** A picture the next one is dissolved out of, and how much of it is left,
+ *  0 to 1. */
+export interface PictureOver {
+  picture: HTMLCanvasElement | null;
+  strength: number;
+}
+
 /** One picture of the video: the map, which is drawn in the video's own
- *  shape, under its words. */
+ *  shape, under its words, and what is left of the picture before a cut over
+ *  both. */
 export function drawFlyoverExportFrame(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   mapCanvas: HTMLCanvasElement | null,
-  words: FilmWords
+  words: FilmWords,
+  over?: PictureOver
 ): void {
   ctx.fillStyle = THEME.bg;
   ctx.fillRect(0, 0, width, height);
@@ -57,12 +66,20 @@ export function drawFlyoverExportFrame(
   ctx.scale(width / FILM_BOX.width, height / FILM_BOX.height);
   drawFilmWords(ctx, words);
   ctx.restore();
+  if (!over?.picture || over.strength <= 0) return;
+  ctx.globalAlpha = over.strength;
+  ctx.drawImage(over.picture, 0, 0, width, height);
+  ctx.globalAlpha = 1;
 }
 
 export interface FlyoverVideoRecorder {
   readonly mimeType: string;
   readonly ext: "mp4" | "webm";
-  drawFrame(mapCanvas: HTMLCanvasElement | null, words: FilmWords): void;
+  drawFrame(
+    mapCanvas: HTMLCanvasElement | null,
+    words: FilmWords,
+    over?: PictureOver
+  ): void;
   stop(): Promise<File | null>;
   cancel(): void;
 }
@@ -155,14 +172,15 @@ export function createFlyoverVideoRecorder(
   return {
     mimeType: mime.mimeType,
     ext: mime.ext,
-    drawFrame(mapCanvas, words) {
+    drawFrame(mapCanvas, words, over) {
       if (cancelled || stopped) return;
       drawFlyoverExportFrame(
         ctx,
         FLYOVER_VIDEO_WIDTH,
         FLYOVER_VIDEO_HEIGHT,
         mapCanvas,
-        words
+        words,
+        over
       );
     },
     async stop() {

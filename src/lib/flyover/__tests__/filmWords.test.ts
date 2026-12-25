@@ -5,8 +5,12 @@ import {
   filmFrameFor,
   type FilmWords,
 } from "../filmWords";
+import { planFlight } from "../flight";
+import { cameraPx, DEGREE_M, onScreen, pxPerMetre } from "../framing";
 import { LINE } from "../light";
 import { flownParts, SHAPE_STEPS } from "../shape";
+import type { GPSPoint } from "@/lib/gps";
+import { fixesOf, loop, outAndBack, walk } from "./flightRoutes";
 
 interface Said {
   text: string;
@@ -42,6 +46,7 @@ function paper() {
     restore: none,
     translate: none,
     scale: none,
+    getTransform: () => ({ a: 3 }),
     fillRect: none,
     beginPath: none,
     closePath: none,
@@ -81,9 +86,10 @@ const words = (over: Partial<FilmWords> = {}): FilmWords => ({
   figureScale: 1,
   caption: { kind: "fastest", label: "Fastest km", figure: "4:11" },
   captionStrength: 1,
+  counting: 1,
   figures: [
-    { figure: "22:15", label: "time" },
-    { figure: "4:27", label: "/km" },
+    { figure: "22:15", label: "time", strength: 1 },
+    { figure: "4:27", label: "/km", strength: 1 },
   ],
   progress: 0.62,
   shape: {
@@ -104,6 +110,50 @@ const line = (said: Said[], y: number) =>
     .filter((s) => s.y === y)
     .map(({ text }) => text)
     .join("");
+
+/** Where a place along the run is in a film's last picture. */
+function ending(points: GPSPoint[], distanceM: number) {
+  const flight = planFlight(
+    {
+      points,
+      distanceM,
+      durationSec: distanceM * 0.3,
+      avgPaceSecPerKm: 300,
+      climbM: 0,
+      unit: "km",
+    },
+    { finish: true, still: false }
+  )!;
+  const { shots, frame } = flight.film(filmFrameFor("Tempo 8K"));
+  const { rest } = shots;
+  const [{ lat: lat0 }] = flight.track.points;
+  const heights = flight.track.points.map(({ altitude }) => altitude ?? 0);
+  // The camera looks at the ground, which is about as high as the run there.
+  const off = flight.track.points.map(({ lat, lon }) =>
+    Math.hypot(lat - rest.lat, (lon - rest.lon) * 0.62)
+  );
+  const ground = heights[off.indexOf(Math.min(...off))];
+  return flight.track.points.map((point, i) => {
+    // Up a hill it is seen where the ground behind it would be.
+    const behind =
+      (heights[i] - ground) * 1.35 * Math.tan((rest.pitch * Math.PI) / 180);
+    const [east, north] = [
+      (point.lon - rest.lon) * DEGREE_M * Math.cos((lat0 * Math.PI) / 180),
+      (point.lat - rest.lat) * DEGREE_M,
+    ];
+    const way = (rest.bearing * Math.PI) / 180;
+    const { right, up } = onScreen(
+      east + behind * Math.sin(way),
+      north + behind * Math.cos(way),
+      {
+        ...rest,
+        pxM: pxPerMetre(rest.zoom, lat0),
+        cameraPx: cameraPx(frame!.height),
+      }
+    )!;
+    return { x: frame!.width / 2 + right, y: frame!.anchor - up };
+  });
+}
 
 describe("the film's own words", () => {
   it("say the run, its day, how far, and what goes with it", () => {
@@ -138,9 +188,9 @@ describe("the film's own words", () => {
       distanceValue: "42.20",
       figureScale: 0.84,
       figures: [
-        { figure: "3:51:08", label: "time" },
-        { figure: "5:28", label: "/km" },
-        { figure: "1,240 m", label: "up" },
+        { figure: "3:51:08", label: "time", strength: 1 },
+        { figure: "5:28", label: "/km", strength: 1 },
+        { figure: "1,240 m", label: "up", strength: 1 },
       ],
     });
     for (const { text, x, y, font } of said) {
@@ -171,6 +221,28 @@ describe("the film's own words", () => {
       draw({ distanceValue }).said.find(({ text }) => text === "km")!.x;
     // A 1 is narrower than a 4, and the unit would shake beside them.
     expect(unitAt("1.11")).toBe(unitAt("4.44"));
+  });
+
+  it("close the count up once it is over, as the face is cut", () => {
+    const gaps = (counting: number) => {
+      const { said } = draw({ distanceValue: "11.38", counting });
+      const digits = said.filter((s) => s.y === 502 && /[\d.]/.test(s.text));
+      return digits.slice(1).map(({ x }, i) => x - digits[i].x);
+    };
+    // A 1 has the room of the other digits while it runs, and its own after.
+    expect(gaps(1)[1]).toBeGreaterThan(gaps(0)[1] + 5);
+    // Its first letter is at the edge all the same.
+    for (const counting of [0, 1])
+      expect(draw({ distanceValue: "11.38", counting }).said).toContainEqual(
+        expect.objectContaining({ text: "1", x: 28 })
+      );
+  });
+
+  it("bring in a figure once the run has one", () => {
+    const { said } = draw({
+      figures: [{ figure: "0 m", label: "up", strength: 0.25 }],
+    });
+    expect(said.find(({ text }) => text === "up")!.strength).toBe(0.25);
   });
 
   it("fade a caption, and are gold for the fastest alone", () => {
@@ -207,6 +279,35 @@ describe("the film's own words", () => {
     expect(lines.length).toBeGreaterThan(1);
     expect(lines.map(({ text }) => text).join(" ")).toBe(credit);
     expect(lines.every(({ maxWidth }) => maxWidth === undefined)).toBe(true);
+  });
+
+  it("are clear of the whole run in the last picture", () => {
+    // Up to here from the foot the shade under the words is seen on a white
+    // dot, which was a grey one on the hills' finish.
+    const shadeFrom = 410 - 0.84 * 56;
+    const hill = (d: number) => 80 + 430 * Math.sin((Math.PI * d) / 12_000);
+    const runs: [string, GPSPoint[], number][] = [
+      ["round a city", fixesOf(loop(10_000)), 10_000],
+      ["over a hill", fixesOf(loop(12_000), { heightAt: hill }), 12_000],
+      [
+        "a hill and back",
+        fixesOf(outAndBack(12_000), { heightAt: hill }),
+        12_000,
+      ],
+      [
+        "along a coast",
+        fixesOf(walk(21_100, (d) => 150 + 40 * Math.sin(d / 900))),
+        21_100,
+      ],
+      ["round a park", fixesOf(loop(3_000)), 3_000],
+    ];
+    for (const [name, points, distanceM] of runs)
+      for (const { x, y } of ending(points, distanceM)) {
+        expect(y, name).toBeLessThan(shadeFrom);
+        expect(y, name).toBeGreaterThan(97);
+        expect(x, name).toBeGreaterThan(20);
+        expect(x, name).toBeLessThan(FILM_BOX.width - 20);
+      }
   });
 
   it("leave the picture the middle, which the camera is planned for", () => {

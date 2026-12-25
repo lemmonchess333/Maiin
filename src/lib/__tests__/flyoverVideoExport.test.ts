@@ -37,6 +37,7 @@ function makeMockCtx() {
     restore: vi.fn(),
     translate: vi.fn(),
     scale: vi.fn((...by: unknown[]) => scales.push(by)),
+    getTransform: () => ({ a: 2 }),
     measureText: vi.fn((text: string) => ({ width: text.length * 4 })),
     fillText: vi.fn((text: string) => fillTexts.push(text)),
   };
@@ -61,9 +62,10 @@ const WORDS: FilmWords = {
   figureScale: 1,
   caption: { kind: "fastest", label: "Fastest km", figure: "4:11" },
   captionStrength: 1,
+  counting: 1,
   figures: [
-    { figure: "22:15", label: "time" },
-    { figure: "4:27", label: "/km" },
+    { figure: "22:15", label: "time", strength: 1 },
+    { figure: "4:27", label: "/km", strength: 1 },
   ],
   progress: 0.62,
   shape: { kind: "rail", heights: Array(121).fill(0.5) },

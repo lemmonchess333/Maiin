@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  HILLS_TALLER,
   between,
   cameraPx,
   fitWhole,
@@ -14,6 +15,7 @@ import {
   type Place,
   type Pose,
 } from "../framing";
+import { TERRAIN_EXAGGERATION } from "@/lib/basemap";
 import { seeded } from "./flightRoutes";
 
 const PHONE = frameFor(393, 852, { headPx: 103, footPx: 180 });
@@ -24,12 +26,13 @@ function taken(
   places: readonly Place[],
   fit: Fit,
   bearing: number,
-  frame: FlightFrame
+  frame: FlightFrame,
+  pitch = 56
 ) {
   const spots = places.map(([east, north]) =>
     onScreen(east - fit.east, north - fit.north, {
       bearing,
-      pitch: 56,
+      pitch,
       pxM: fit.pxM,
       cameraPx: cameraPx(frame.height),
     })!
@@ -47,7 +50,12 @@ function taken(
 const free = (frame: FlightFrame) => ({
   side: frame.width / 2 - 36,
   up: frame.anchor - frame.top - 40,
-  down: frame.height - frame.bottom - frame.anchor,
+  // Clear of the shade the words at the foot stand on.
+  down:
+    frame.height -
+    frame.bottom -
+    frame.anchor -
+    Math.min(50, 0.17 * (frame.height - frame.bottom - frame.top)),
 });
 
 describe("the part of the screen the words leave free", () => {
@@ -63,6 +71,10 @@ describe("the part of the screen the words leave free", () => {
     const large = frameFor(320, 568, { headPx: 400, footPx: 500 });
     expect(large.height - large.top - large.bottom).toBeGreaterThan(80);
   });
+});
+
+it("stands the hills as tall as the map draws them", () => {
+  expect(HILLS_TALLER).toBe(TERRAIN_EXAGGERATION);
 });
 
 describe("the closest view of the whole route", () => {
@@ -105,6 +117,42 @@ describe("the closest view of the whole route", () => {
           expect(Math.abs(box.high - up + down + box.low)).toBeLessThan(1.5);
         }
     });
+
+  it("has the top of a hill in it, and not only the ground under it", () => {
+    const tall = 900;
+    const hill: Place[] = [
+      [0, 0, -tall / 2],
+      [1_200, 2_600, tall / 2],
+      [-900, 3_000, 0],
+    ];
+    for (const pitch of [62, 68]) {
+      const fit = fitWhole(hill, 0, pitch, PHONE, 0);
+      const { side, up, down } = free(PHONE);
+      const lean = Math.tan((pitch * Math.PI) / 180);
+      // Where the ground behind it would be seen in the same place.
+      const box = taken(
+        hill.map(([east, north, over = 0]): Place => [
+          east,
+          north + over * lean,
+        ]),
+        fit,
+        0,
+        PHONE,
+        pitch
+      );
+      expect(box.high).toBeLessThan(up + 0.5);
+      expect(box.low).toBeGreaterThan(-down - 0.5);
+      expect(Math.max(box.right, -box.left)).toBeLessThan(side + 0.5);
+      const flat = fitWhole(
+        hill.map(([east, north]): Place => [east, north]),
+        0,
+        pitch,
+        PHONE,
+        0
+      );
+      expect(fit.pxM).not.toBeCloseTo(flat.pxM, 2);
+    }
+  });
 
   it("holds it there as it sways", () => {
     const random = seeded(4);

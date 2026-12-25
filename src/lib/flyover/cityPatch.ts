@@ -171,17 +171,20 @@ vec3 water(vec3 c) {
   vec2 ahead = normalize(d.xy + 1e-5);
   // Waves lie across the line of sight, and those far off are too small to
   // be drawn one by one.
-  vec2 q = vec2(dot(at, ahead) * 0.05, dot(at, vec2(-ahead.y, ahead.x)) * 0.014);
-  float near = 1.0 / (1.0 + reach / 2500.0);
-  float wave = ripple(q * 2.0 + t_time * 0.25)
-    + 0.5 * ripple(q * 5.3 - t_time * 0.4) * near;
+  vec2 q = vec2(dot(at, ahead) * 0.12, dot(at, vec2(-ahead.y, ahead.x)) * 0.035);
+  float near = 1.0 / (1.0 + reach / 900.0);
+  float wave = (ripple(q * 2.0 + t_time * 0.25)
+    + 0.5 * ripple(q * 5.3 - t_time * 0.4) * near) / 1.5;
+  // From up over the whole route no wave is to be seen, only the light on
+  // them all: drawn there, they were smears across a river.
+  float calm = smoothstep(350.0, 750.0, t_camera.z);
+  float lit = mix(0.5, smoothstep(0.35, 0.65, wave), 0.4 * (1.0 - calm));
   float sunward = max(dot(ahead, normalize(t_sun.xy + 1e-5)), 0.0);
   float shallow = pow(1.0 - abs(d.z), 4.0);
-  float path = pow(sunward, 90.0) * smoothstep(0.15, 0.75, wave) * 0.9
-    + pow(sunward, 10.0) * 0.16;
+  float path = pow(sunward, 180.0) * lit * 0.9 + pow(sunward, 16.0) * 0.12;
   return mix(c, ${glslColor(rgb(light.high))}, shallow * 0.35)
     + ${glslColor(rgb(light.glow))} * path * (0.35 + 0.65 * shallow) * 0.8
-    + (wave - 0.75) * 0.018;
+    + (wave - 0.5) * 0.024 * (1.0 - calm);
 }`
     ),
   };

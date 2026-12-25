@@ -58,63 +58,77 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const tiles = () => asked.map((url) => Number(url.split("/").at(-1)));
+
 describe("what is read before a flight", () => {
-  it("is the first third of it, and it starts where it opens", () => {
+  it("is all of the way, the first seconds first, and each tile once", async () => {
     const { map, seen, at } = mapThat(() => true);
-    const onWarm = vi.fn();
-    readAhead(map, reel, 1_500, onWarm);
-    vi.advanceTimersByTime(1_400);
-    expect(onWarm).toHaveBeenCalledTimes(1);
-    // On along the film, each place drawn, and back to where it opens.
-    const way = seen.slice(0, -1);
-    expect(way).toEqual([...way].sort((a, b) => a - b));
-    expect(way.at(-1)).toBeCloseTo(3, 6);
-    expect(way.length).toBeGreaterThanOrEqual(6);
+    const ahead = readAhead(map, reel);
+    ahead.fetchFrom();
+    // Nothing is drawn for it, and the map is where it was.
+    expect(seen).toEqual([]);
     expect(at()).toBe(0);
-  });
-
-  it("never keeps the flight waiting past its limit", () => {
-    const { map, at } = mapThat((y) => y < 1);
-    const onWarm = vi.fn();
-    readAhead(map, reel, 1_200, onWarm);
-    vi.advanceTimersByTime(1_190);
-    expect(onWarm).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(20);
-    expect(onWarm).toHaveBeenCalledTimes(1);
-    expect(at()).toBe(0);
-    vi.advanceTimersByTime(20_000);
-    expect(onWarm).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not wait at all with no time left to", () => {
-    const { map, at } = mapThat(() => false);
-    const onWarm = vi.fn();
-    readAhead(map, reel, 0, onWarm);
-    vi.advanceTimersByTime(1);
-    expect(onWarm).toHaveBeenCalledTimes(1);
-    expect(at()).toBe(0);
-  });
-
-  it("asks for the rest of the way, four at a time, and not twice", async () => {
-    const { map } = mapThat(() => true);
-    readAhead(map, reel, 1_500, vi.fn());
     // One that does not come stops none of the others.
     await vi.advanceTimersByTimeAsync(5_000);
-    const tiles = asked.map((url) => Number(url.split("/").at(-1)));
-    // 0 to 4 are what the map itself reads on its visits.
-    expect(tiles).toEqual([5, 6, 7, 8, 9, 10]);
-    expect(most).toBe(4);
+    // 0 and 1 are where it opens, and the map asks for those itself.
+    expect(tiles()).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(most).toBe(6);
+    // The hills say later where theirs are.
+    ahead.fetchFrom();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(asked).toHaveLength(9);
+  });
+
+  it("is drawn in the dark on the way down, and no further", async () => {
+    const { map, seen, at } = mapThat(() => true);
+    const onWarm = vi.fn();
+    const ahead = readAhead(map, reel);
+    ahead.fetchFrom();
+    ahead.warm(1_500, onWarm);
+    // Gone to before its tiles are here, the map would ask for them too.
+    await vi.advanceTimersByTimeAsync(90);
+    expect(seen).toEqual([]);
+    await vi.advanceTimersByTimeAsync(160);
+    // Off as soon as it is ready, whatever is still to come further on.
+    expect(onWarm).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveLength(4);
+    [1.4, 2.2, 3, 0].forEach((y, i) => expect(seen[i]).toBeCloseTo(y, 6));
+    expect(at()).toBe(0);
+  });
+
+  it("never keeps the flight waiting past its limit", async () => {
+    const { map, at } = mapThat((y) => y < 2);
+    const onWarm = vi.fn();
+    readAhead(map, reel).warm(1_200, onWarm);
+    await vi.advanceTimersByTimeAsync(1_190);
+    expect(onWarm).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(onWarm).toHaveBeenCalledTimes(1);
+    expect(at()).toBe(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(onWarm).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not wait at all with no time left to", async () => {
+    const { map, at } = mapThat(() => false);
+    const onWarm = vi.fn();
+    readAhead(map, reel).warm(0, onWarm);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onWarm).toHaveBeenCalledTimes(1);
+    expect(at()).toBe(0);
   });
 
   it("stops for a flight that is closed", async () => {
     const { map } = mapThat(() => false);
     const onWarm = vi.fn();
-    const stop = readAhead(map, reel, 1_500, onWarm);
+    const ahead = readAhead(map, reel);
+    ahead.fetchFrom();
+    ahead.warm(1_500, onWarm);
     await vi.advanceTimersByTimeAsync(50);
-    stop();
+    ahead.stop();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(onWarm).not.toHaveBeenCalled();
-    expect(asked).toHaveLength(4);
+    expect(asked).toHaveLength(6);
   });
 
   it("is all of the way for a video, whose map waits for each", async () => {

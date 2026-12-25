@@ -55,8 +55,25 @@ describe("the flight's figures", () => {
     expect(said(1, "average")).toEqual(["50:00 time", "5:01 /km", "64 m up"]);
   });
 
-  it("start at nothing, with no pace until there is some road to it", () => {
-    expect(said(0, "average")).toEqual(["0:00 time", "--:-- /km", "0 m up"]);
+  it("start with the time alone, and the rest once there is some to say", () => {
+    const shown = (progress: number, pace: "average" | "now" = "average") =>
+      flightFigures(run, pace).map((figure) =>
+        figure.shown(sampleFlyover(track, progress))
+      );
+    expect(shown(0)).toEqual([1, 0, 0]);
+    expect(shown(0.0099)).toEqual([1, 0, expect.any(Number)]);
+    expect(shown(0.02)[1]).toBe(1);
+    expect(shown(0.05)).toEqual([1, 1, 1]);
+    expect(shown(1)).toEqual([1, 1, 1]);
+    // The pace there and then is one from the first step.
+    expect(shown(0, "now")[1]).toBe(1);
+    // Their room is that of a figure, and no figure is ever dashes.
+    expect(said(0, "average")).toEqual(["0:00 time", "5:01 /km", "0 m up"]);
+    // A run that hardly climbs still ends on what it climbed.
+    const flat = { ...run, climbM: 1 };
+    expect(
+      flightFigures(flat, "average")[2].shown(sampleFlyover(track, 1))
+    ).toBe(1);
   });
 
   it("say the pace so far in a finish, and the pace there in the player", () => {

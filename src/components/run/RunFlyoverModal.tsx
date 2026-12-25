@@ -135,7 +135,7 @@ function Flyover({
   );
   const when = saidWhen(run.points, finish !== undefined);
 
-  const { video, share, cancel, drop } = useFlightVideo({
+  const { video, shareRef, cancelRef, share, cancel, drop } = useFlightVideo({
     flight,
     title,
     player,
@@ -198,6 +198,8 @@ function Flyover({
           }
           landed={phase === "landed"}
           video={video}
+          shareRef={shareRef}
+          cancelRef={cancelRef}
           onVideo={share}
           onCancelVideo={cancel}
           onLeave={close}
@@ -229,6 +231,8 @@ function Flyover({
         ghost={ghost}
         still={still}
         video={video}
+        shareRef={shareRef}
+        cancelRef={cancelRef}
         onVideo={share}
         onCancelVideo={cancel}
         onClose={close}

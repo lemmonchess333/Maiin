@@ -4,19 +4,24 @@
  * the screen the words leave free. MapLibre's own fit forgets the tilt, and
  * stands half to one zoom level further off than it need.
  */
-import { clamp } from "./curves";
+import { clamp, mix } from "./curves";
 
 const RAD = Math.PI / 180;
 /** Metres to a degree of latitude. */
 export const DEGREE_M = 111_195;
 const EARTH_ROUND_M = 40_075_016.7;
 
+/** The map draws hills this much taller than they are, which is its own
+ *  `TERRAIN_EXAGGERATION`: the map's file is too much to read here. */
+export const HILLS_TALLER = 1.35;
+
 /** The lens, as tall as it sees. MapLibre's own 37 degrees is a long one: it
  *  flattens a city, and shows no sky from here. */
 export const LENS_DEG = 50;
 
-/** Metres east and north of the route's first point. */
-export type Place = readonly [east: number, north: number];
+/** Metres east and north of the route's first point, and how far over the
+ *  ground the camera looks at, on a route with hills. */
+export type Place = readonly [east: number, north: number, up?: number];
 
 /** The screen, and the part of it the words leave free. CSS pixels. */
 export interface FlightFrame {
@@ -28,6 +33,8 @@ export interface FlightFrame {
   bottom: number;
   /** How far down the screen the camera's look point is. */
   anchor: number;
+  /** The whole route keeps this far from each side. */
+  side: number;
 }
 
 /** The look point is two thirds of the way down what is free: two thirds
@@ -37,18 +44,27 @@ export const UNDER_TITLE_PX = 12;
 /** At rest the route keeps clear of the title by this much more, which is a
  *  post standing on its furthest point. */
 const REST_CLEAR_PX = 40;
+/** And of the words at the foot by the shade they stand on, which goes on
+ *  this far over them: a white dot in it was a grey one. No more than this
+ *  much of what is free, which the largest text leaves little of. */
+const SHADE_PX = 50;
+const SHADE_MOST = 0.17;
 const SIDE_PX = 36;
+/** No part of it further off than this many times as far as what the camera
+ *  looks at: the haze starts there, and past it the ground does not reach
+ *  the horizon. */
+const FURTHEST = 2.2;
 /** The most of the screen each may take from the picture: with the largest
  *  text on the smallest phone the words would leave none. */
 const HEAD_MOST = 0.3;
 const FOOT_MOST = 0.55;
 
 /** The frame for a screen whose words take `headPx` at its top and `footPx`
- *  at its foot. */
+ *  at its foot, and stand `sidePx` in from its sides. */
 export function frameFor(
   width: number,
   height: number,
-  words: { headPx: number; footPx: number }
+  words: { headPx: number; footPx: number; sidePx?: number }
 ): FlightFrame {
   const top = Math.min(words.headPx + UNDER_TITLE_PX, height * HEAD_MOST);
   const bottom = Math.min(words.footPx, height * FOOT_MOST);
@@ -58,6 +74,7 @@ export function frameFor(
     top,
     bottom,
     anchor: top + LOOK_ROOM * (height - top - bottom),
+    side: words.sidePx ?? SIDE_PX,
   };
 }
 
@@ -150,17 +167,26 @@ export function fitWhole(
   swayDeg: number
 ): Fit {
   const far = cameraPx(frame.height);
-  const side = frame.width / 2 - SIDE_PX;
-  const up = frame.anchor - frame.top - REST_CLEAR_PX;
-  const down = frame.height - frame.bottom - frame.anchor;
   const sin = Math.sin(pitch * RAD);
   const cos = Math.cos(pitch * RAD);
+  const side = frame.width / 2 - frame.side;
+  const up = Math.min(
+    frame.anchor - frame.top - REST_CLEAR_PX,
+    ((far * cos) / sin) * (1 - 1 / FURTHEST)
+  );
+  const free = frame.height - frame.bottom - frame.top;
+  const down =
+    frame.height -
+    frame.bottom -
+    frame.anchor -
+    Math.min(SHADE_PX, SHADE_MOST * free);
   const turnE = Math.cos(bearing * RAD);
   const turnN = Math.sin(bearing * RAD);
-  /** Metres right of the route's first point and ahead of it, as it looks. */
-  const seen = places.map(([east, north]): Place => [
+  /** Metres right of the route's first point and ahead of it, as it looks.
+   *  A place up a hill is seen where the ground behind it would be. */
+  const seen = places.map(([east, north, over = 0]): Place => [
     east * turnE - north * turnN,
-    east * turnN + north * turnE,
+    east * turnN + north * turnE + (over * sin) / cos,
   ]);
 
   /** Swaying one way is the route turning the other, about the look point. */
@@ -249,7 +275,6 @@ export function between(from: Pose, to: Pose, share: number): Pose {
     Math.abs(levels) < 1e-3
       ? share
       : Math.expm1(share * levels) / Math.expm1(levels);
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
   return {
     lon: mix(from.lon, to.lon, across),
     lat: mix(from.lat, to.lat, across),

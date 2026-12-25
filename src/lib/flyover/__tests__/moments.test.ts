@@ -160,11 +160,40 @@ describe("the kilometre posts", () => {
     expect(posts[2].distM).toBeCloseTo(3 * METRES_PER_MILE, 6);
   });
 
+  const golds = (posts: ReturnType<typeof postsFor>) =>
+    posts.filter((p) => p.best).map((p) => p.text);
+
   it("mark the one the fastest kilometre ends at", () => {
-    expect(
-      postsFor(5_000, "km", { fromM: 2_000, toM: 3_000 })
-        .filter((p) => p.best)
-        .map((p) => p.text)
-    ).toEqual(["3"]);
+    expect(golds(postsFor(5_000, "km", { fromM: 2_000, toM: 3_000 }))).toEqual([
+      "3",
+    ]);
+  });
+
+  it("have one there whatever the others count by", () => {
+    // A half marathon's stand every second kilometre, and its best was 17.
+    const posts = postsFor(21_100, "km", { fromM: 16_000, toM: 17_000 });
+    expect(golds(posts)).toEqual(["17"]);
+    expect(posts.map((p) => p.text)).toEqual([
+      "2",
+      "4",
+      "6",
+      "8",
+      "10",
+      "12",
+      "14",
+      "17",
+      "20",
+    ]);
+  });
+
+  it("leave five at most when the camera has landed, the gold one of them", () => {
+    for (const km of [1, 3, 8, 10, 12, 21.1, 42.2, 161]) {
+      const best = { fromM: 0, toM: 1_000 };
+      const posts = postsFor(km * 1_000, "km", best);
+      const rest = posts.filter((p) => p.rests);
+      expect(rest.length, `${km} km`).toBeLessThanOrEqual(5);
+      expect(rest.length, `${km} km`).toBeGreaterThan(0);
+      expect(golds(rest), `${km} km`).toEqual(["1"]);
+    }
   });
 });
