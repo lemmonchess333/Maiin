@@ -52,6 +52,16 @@ const WEB_BILLING_STORE = "rc_billing";
 const WEB_STORES = new Set(["rc_billing", "stripe", "paddle"]);
 const APPLE_STORES = new Set(["app_store", "mac_app_store"]);
 
+/** The hosts RevenueCat's customer portal is reached on, where a purchase
+ *  made here is cancelled. The website follows no other: its own list, with
+ *  where each one comes from, is in src/website/account/webAccountApi.ts,
+ *  held to this one by accountParts.test.ts. */
+const PORTAL_HOSTS = new Set([
+  "api.revenuecat.com",
+  "billing.revenuecat.com",
+  "pay.rev.cat",
+]);
+
 /** What the website sells, and what it costs, in pounds: RevenueCat's v1
  *  subscriber documents no price, and a reminder has to name one. Held to
  *  the site's own price by src/lib/__tests__/webPlanInformation.cross.test.ts. */
@@ -112,6 +122,12 @@ function openPayment({ store, status, active, endsAtMs, nowMs }) {
     return null;
   if (status === "billing") return "failed";
   return status === "ended" ? "due" : null;
+}
+
+/** Whether a subscription (readSubscriptions) can still take a payment: it
+ *  renews, or its last renewal is still being tried. */
+function canCharge(subscription) {
+  return subscription.willRenew || subscription.payment !== null;
 }
 
 /**
@@ -385,13 +401,12 @@ function planBillingConflict({ stored, subscriptions, planConflict, storedSource
 function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
   if (!hasProfile) return { hasProfile: false, tier: "free", source: "none" };
   const pro = tier === "pro";
-  const charges = (s) => s.willRenew || s.payment !== null;
   const shown = subscriptions.filter((s) =>
     pro ? s.active || s.payment !== null : s.payment !== null && !s.active
   );
   const isWeb = (s) => WEB_STORES.has(s.store);
   const isApple = (s) => APPLE_STORES.has(s.store);
-  const rank = (s) => (charges(s) ? 2 : 0) + (isWeb(s) ? 1 : 0);
+  const rank = (s) => (canCharge(s) ? 2 : 0) + (isWeb(s) ? 1 : 0);
   const [main] = [...shown].sort(
     (a, b) => rank(b) - rank(a) || b.endsAtMs - a.endsAtMs
   );
@@ -406,7 +421,7 @@ function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
       : {}),
     expiresAt: isoOrNull(s.endsAtMs),
   });
-  const charging = shown.filter(charges);
+  const charging = shown.filter(canCharge);
   const second = charging.length > 1 && charging.some(isWeb);
   const apple = charging.find(isApple);
   return {
@@ -423,10 +438,12 @@ function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
 module.exports = {
   WEB_BILLING_STORE,
   WEB_STORES,
+  PORTAL_HOSTS,
   WEB_YEARLY_PRICE,
   EARLY_REMINDER_DAYS,
   LATE_REMINDER_DAYS,
   NOTICES,
+  canCharge,
   readSubscriptions,
   planWebSubscription,
   owedNotices,

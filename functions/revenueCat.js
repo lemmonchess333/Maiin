@@ -550,6 +550,11 @@ const MANAGE_RATE_LIMIT = {
 const NO_MANAGEMENT_URL =
   "There's no subscription on this account to manage here. A subscription bought in the App Store is managed in your iPhone's Settings, under your name, then Subscriptions.";
 
+/** For somebody whose website subscription can still charge them when
+ *  RevenueCat gave no link to it. Said on troposfit.com and in the app. */
+const WEB_CANCEL_BY_EMAIL =
+  "Write to support@troposfit.com and we’ll cancel the subscription you bought on the website.";
+
 /** RevenueCat's link for managing the subscriber's subscription, https
  *  only, or null. For a purchase on the web (RevenueCat Billing) it is the
  *  customer portal, where they cancel or change their card. */
@@ -565,11 +570,27 @@ function readManagementUrl(response) {
   }
 }
 
+/** Whether a link opens RevenueCat's own portal, where a website purchase is
+ *  cancelled, and not another store's page. */
+function opensWebPortal(url) {
+  if (!url) return false;
+  const { hostname, username } = new URL(url);
+  return webSubscription.PORTAL_HOSTS.has(hostname) && username === "";
+}
+
 /**
  * The web's Manage subscription (owner, 13 Nov 2026: web sales through
  * RevenueCat Billing on Stripe). The person's own subscriber is read from
  * RevenueCat and its management link returned; nothing comes from the
  * request. It replaces the never-built createStripeBillingPortal.
+ *
+ * RevenueCat gives one link for the whole customer: the store of the active
+ * subscription that ends last, and none when nothing is active
+ * (https://www.revenuecat.com/docs/api-v1/customers). So somebody paying
+ * Apple as well would be sent to Apple's page to stop the website's
+ * payment, and somebody whose renewal was refused gets nothing. While a
+ * website subscription can still charge, only a link to the portal is
+ * handed back, and otherwise the sentence that says who will cancel it.
  */
 async function handleManagementUrl(context, deps) {
   const { db, apiKey, fetchImpl, logger } = deps;
@@ -609,6 +630,20 @@ async function handleManagementUrl(context, deps) {
     );
   }
   const url = readManagementUrl(response);
+  const webCharges = webSubscription
+    .readSubscriptions(response, {
+      sandboxAllowed: entitlement.isSandboxAllowedUid(uid),
+    })
+    .some(
+      (s) =>
+        webSubscription.WEB_STORES.has(s.store) && webSubscription.canCharge(s)
+    );
+  if (webCharges && !opensWebPortal(url)) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      WEB_CANCEL_BY_EMAIL
+    );
+  }
   if (!url) {
     throw new functions.https.HttpsError(
       "failed-precondition",
@@ -685,6 +720,7 @@ exports._internals = {
   handleWebAccount,
   MANAGE_RATE_LIMIT,
   NO_MANAGEMENT_URL,
+  WEB_CANCEL_BY_EMAIL,
   readManagementUrl,
   handleManagementUrl,
 };

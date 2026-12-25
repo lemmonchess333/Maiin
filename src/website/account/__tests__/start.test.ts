@@ -5,6 +5,7 @@ import {
   type AccountParts,
   type AccountView,
 } from "@/website/account/start";
+import { AccountApiError } from "@/website/account/webAccountApi";
 import type { SiteUser } from "@/website/account/signedIn";
 import type { WebAccount } from "@/website/account/webCheckoutState";
 
@@ -220,4 +221,18 @@ it("asks for the management link on the press, and says so when there is none", 
   controls.manage();
   await settle();
   expect(now().problem).toMatch(/^Couldn’t open your subscription/);
+});
+
+it("shows the server's own words to somebody whose payment was refused", async () => {
+  answer.mockResolvedValue({ ...web, willRenew: false, payment: "failed" });
+  start("account");
+  tell(sam);
+  await settle();
+  parts.getManagementLink = vi
+    .fn()
+    .mockRejectedValue(new AccountApiError("no link", "Write to support."));
+  controls.manage();
+  await settle();
+  expect(now().state.s).toBe("unpaid");
+  expect(now().problem).toBe("Write to support.");
 });

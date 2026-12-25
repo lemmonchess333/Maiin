@@ -11,6 +11,7 @@ import { signInProblem } from "@/website/account/signInWords";
 import {
   getManagementLink,
   getWebAccount,
+  PORTAL_HOSTS,
   isPortalLink,
   readWebAccount,
 } from "@/website/account/webAccountApi";
@@ -131,6 +132,11 @@ describe("the server's answers", () => {
       null,
     ])
       expect(isPortalLink(wrong)).toBe(false);
+    // The server hands back a link on the same hosts and no other.
+    const server = createRequire(import.meta.url)(
+      "../../../../functions/lib/webSubscription.js"
+    );
+    expect([...server.PORTAL_HOSTS].sort()).toEqual([...PORTAL_HOSTS].sort());
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ result: { url: "https://evil.example" } }))
     );

@@ -332,12 +332,8 @@ export function startAccount(
         .then((url) => parts.go(url))
         .catch((error: unknown) => {
           busy = null;
-          // The server's own words are for somebody with nothing to manage,
-          // which a subscriber whose payment was refused is not.
           problem =
-            (current().s !== "unpaid" &&
-              error instanceof AccountApiError &&
-              error.forPerson) ||
+            (error instanceof AccountApiError && error.forPerson) ||
             "Couldn’t open your subscription. Try again, or write to support@troposfit.com and we’ll do it for you.";
           show();
         });

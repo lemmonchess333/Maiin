@@ -118,8 +118,10 @@ export async function getWebAccount(token: string): Promise<WebAccount> {
  * RevenueCat's API v2 reference has `billing.revenuecat.com` for the
  * authenticated link. No page of its docs names the first, so a sandbox
  * purchase has to prove it (docs/qa/pre-launch-backlog.md, "Cancel it").
+ * The server hands back no other (`PORTAL_HOSTS`,
+ * functions/lib/webSubscription.js).
  */
-const PORTAL_HOSTS = new Set([
+export const PORTAL_HOSTS = new Set([
   "api.revenuecat.com",
   "billing.revenuecat.com",
   "pay.rev.cat",
