@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import { safeMerge } from "@/lib/offlineQueue";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
 import {
+  RECENT_WORKOUTS,
   SAVED_WORKOUTS,
   type Workout,
   type WorkoutWindow,
@@ -61,7 +62,7 @@ export { workoutTitle } from "@/lib/workoutLabels";
 
 /**
  * Read coverage for the workouts subscription.
- *  - "recent"   (default) — the newest RECENT_WORKOUT_LIMIT workouts. Correct
+ *  - "recent"   (default) — the newest workouts (`RECENT_WORKOUTS`). Correct
  *    for Home / Programme / feed surfaces that only need latest state.
  *  - "complete" — every workout document, newest-first. Required by the
  *    surfaces that promise LIFETIME data (History, ExerciseHistory), which
@@ -73,10 +74,8 @@ export interface UseWorkoutsOptions {
   coverage?: WorkoutCoverage;
 }
 
-const RECENT_WORKOUT_LIMIT = 50;
-
 const COVERAGE_WINDOW: Record<WorkoutCoverage, WorkoutWindow> = {
-  recent: { latest: RECENT_WORKOUT_LIMIT },
+  recent: RECENT_WORKOUTS,
   complete: { all: true },
 };
 

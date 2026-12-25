@@ -69,6 +69,8 @@ import type { NotificationPreferences } from "@/lib/notificationPreferences";
 import type { ProChange } from "@/lib/proChange";
 import type { EmailConsentRecord } from "@/lib/emailConsent";
 import { auth } from "./firebaseApp";
+import { onStoredSessionChanged } from "@/lib/authLaunch";
+import { useSessionUnchecked } from "@/hooks/useSessionUnchecked";
 import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import { logger } from "./logger";
 import { traceBoot } from "@/lib/bootTrace";
@@ -2195,23 +2197,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [signIn, signUp, signInWithGoogle, signInWithApple, signOutUser]
   );
 
-  const profileLoad: ProfileLoad =
-    loading || leavingForReload
-      ? "loading"
-      : profile
-        ? "ready"
-        : user && profileReadFailed
-          ? "failed"
-          : "missing";
+  /* A phone still signed in to an account deleted elsewhere hears from
+     Firestore that the profile is missing before Auth says the account is
+     gone, and opened on setup. An account opened from the phone's store is
+     not without a profile until its check is over. */
+  const unchecked = useSessionUnchecked(user?.uid);
+  const waiting =
+    loading ||
+    leavingForReload ||
+    (unchecked && !profile && !profileReadFailed);
+
+  const profileLoad: ProfileLoad = waiting
+    ? "loading"
+    : profile
+      ? "ready"
+      : user && profileReadFailed
+        ? "failed"
+        : "missing";
+
+  /* The launch's check of the stored session changes the account in place
+     (`authLaunch.ts`): draw what reads its address or its verification
+     again, and settle an email change the check has just shown landed. */
+  const [accountChecks, setAccountChecks] = useState(0);
+  useEffect(
+    () =>
+      onStoredSessionChanged(() => {
+        if (emailChangeLanded(auth.currentUser?.email ?? null))
+          clearEmailChange();
+        setAccountChecks((n) => n + 1);
+      }),
+    []
+  );
 
   const identityValue = useMemo<AuthIdentityContextType>(
     () => ({
       user,
-      loading: loading || leavingForReload,
+      loading: waiting,
       profileLoad,
       watchAccountCleanup,
     }),
-    [user, loading, leavingForReload, profileLoad, watchAccountCleanup]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `accountChecks` stands for what the check changed inside `user`
+    [user, accountChecks, waiting, profileLoad, watchAccountCleanup]
   );
 
   const actionsValue = useMemo<AuthActionsContextType>(
@@ -2238,7 +2264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       profileLoad,
-      loading: loading || leavingForReload,
+      loading: waiting,
       ...credentialActions,
       resetPassword,
       fetchSignInMethods,
@@ -2251,8 +2277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       profile,
       profileLoad,
-      loading,
-      leavingForReload,
+      waiting,
       credentialActions,
       resetPassword,
       fetchSignInMethods,

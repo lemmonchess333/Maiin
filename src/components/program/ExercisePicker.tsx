@@ -17,6 +17,8 @@ import {
   useRef,
   useEffect,
   useCallback,
+  useDeferredValue,
+  memo,
   Suspense,
 } from "react";
 import { createPortal } from "react-dom";
@@ -30,6 +32,7 @@ import type { Exercise } from "@/lib/exercises";
 import { Search, X, Plus, Check, ArrowLeftRight, Pencil } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { haptic } from "@/lib/haptic";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { useWorkouts } from "@/hooks/useWorkouts";
@@ -277,6 +280,45 @@ export default function ExercisePicker({
     );
   }, [closest, current, filteredExercises, normalizedSearchQuery]);
 
+  const sections = useMemo<PickerSection[]>(
+    () =>
+      [
+        {
+          id: "recent",
+          title: "Recent",
+          rows:
+            !normalizedSearchQuery &&
+            selectedCategory === "All" &&
+            selectedEquipment === "Any kit"
+              ? recent.filter((e) => e.id !== current?.id)
+              : [],
+        },
+        {
+          id: "closest",
+          title: `Closest to ${current?.name ?? ""}`,
+          rows: closest,
+        },
+        {
+          id: "all",
+          title: normalizedSearchQuery
+            ? listed.length === 1
+              ? "1 result"
+              : `${listed.length} results`
+            : `${selectedCategory === "All" ? "All exercises" : selectedCategory} (${listed.length})`,
+          rows: listed,
+        },
+      ].filter((section) => section.rows.length > 0),
+    [
+      closest,
+      current,
+      listed,
+      normalizedSearchQuery,
+      recent,
+      selectedCategory,
+      selectedEquipment,
+    ]
+  );
+
   const newlySelectedCount = useMemo(() => {
     return [...selectedIds].filter((id) => !preExistingIds.has(id)).length;
   }, [selectedIds, preExistingIds]);
@@ -338,6 +380,13 @@ export default function ExercisePicker({
       });
     }
   };
+
+  /* The rows' two actions keep one identity, so a tick or a letter typed
+     draws the rows it changes and not the whole library. */
+  const pickRow = useLatestCallback(
+    (exercise: Exercise) => void commitPick(exercise)
+  );
+  const toggleRow = useLatestCallback(toggleSelection);
 
   const handleAddSelected = async (includeId?: string) => {
     if (savingRef.current) return;
@@ -612,64 +661,21 @@ export default function ExercisePicker({
               ))}
             </div>
 
-            {/* One card of rows a section, as every list in the app is; each
-                row was a card of its own. Recent leads when browsing All,
-                and what stands closest leads a swap. */}
             <div className="flex-1 space-y-4 overflow-y-auto min-h-0 px-4 pb-28 pt-2">
-              {[
-                {
-                  id: "recent",
-                  title: "Recent",
-                  rows:
-                    !normalizedSearchQuery &&
-                    selectedCategory === "All" &&
-                    selectedEquipment === "Any kit"
-                      ? recent.filter((e) => e.id !== current?.id)
-                      : [],
-                },
-                {
-                  id: "closest",
-                  title: `Closest to ${current?.name ?? ""}`,
-                  rows: closest,
-                },
-                {
-                  id: "all",
-                  title: normalizedSearchQuery
-                    ? listed.length === 1
-                      ? "1 result"
-                      : `${listed.length} results`
-                    : `${selectedCategory === "All" ? "All exercises" : selectedCategory} (${listed.length})`,
-                  rows: listed,
-                },
-              ]
-                .filter((section) => section.rows.length > 0)
-                .map((section) => (
-                  <section key={section.id} className="space-y-2">
-                    <SectionHeading size="compact">
-                      {section.title}
-                    </SectionHeading>
-                    <div className="overflow-hidden rounded-xl bg-card surface-flat">
-                      {section.rows.map((exercise) => (
-                        <ExerciseRow
-                          key={exercise.id}
-                          exercise={exercise}
-                          isSelected={isSelected(exercise.id)}
-                          isRemoving={
-                            saving ||
-                            removingIds.has(exercise.id) ||
-                            (preExistingIds.has(exercise.id) &&
-                              !onRemoveExercise)
-                          }
-                          isCurrent={exercise.id === currentExerciseId}
-                          pickAction={pickAction}
-                          onPick={commitPick}
-                          onToggle={toggleSelection}
-                          onOpen={setDetail}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
+              <PickerSections
+                sections={sections}
+                isSelected={isSelected}
+                isBusy={(id) =>
+                  saving ||
+                  removingIds.has(id) ||
+                  (preExistingIds.has(id) && !onRemoveExercise)
+                }
+                currentExerciseId={currentExerciseId}
+                pickAction={pickAction}
+                onPick={pickRow}
+                onToggle={toggleRow}
+                onOpen={setDetail}
+              />
               {filteredExercises.length === 0 && (
                 <div className="space-y-3">
                   <EmptyState
@@ -929,12 +935,81 @@ export default function ExercisePicker({
   );
 }
 
+interface PickerSection {
+  id: string;
+  title: string;
+  rows: Exercise[];
+}
+
+/** More rows than a phone shows at once. */
+const FIRST_ROWS = 16;
+
+/** The sections cut to what the sheet opens on. */
+function firstRows(sections: PickerSection[]): PickerSection[] {
+  let left = FIRST_ROWS;
+  return sections.map((section) => {
+    const rows = section.rows.slice(0, left);
+    left -= rows.length;
+    return { ...section, rows };
+  });
+}
+
+/** The picker's list: one card of rows a section, as every list in the app
+ *  is; each row was a card of its own. Recent leads when browsing All, and
+ *  what stands closest leads a swap.
+ *
+ *  The library is over 150 rows. The sheet opens on the first of them and
+ *  the rest follow once it is up, and a letter typed shows in the field
+ *  before the rows it leaves are drawn. */
+function PickerSections({
+  sections,
+  isSelected,
+  isBusy,
+  currentExerciseId,
+  pickAction,
+  onPick,
+  onToggle,
+  onOpen,
+}: {
+  sections: PickerSection[];
+  isSelected: (id: string) => boolean;
+  /** A row whose circle cannot be tapped now. */
+  isBusy: (id: string) => boolean;
+  currentExerciseId?: string;
+  pickAction?: string;
+  onPick: (exercise: Exercise) => void;
+  onToggle: (id: string) => void;
+  onOpen: (exercise: Exercise) => void;
+}) {
+  const drawn = useDeferredValue(sections, firstRows(sections));
+  return drawn.map((section) => (
+    <section key={section.id} className="space-y-2">
+      <SectionHeading size="compact">{section.title}</SectionHeading>
+      <div className="overflow-hidden rounded-xl bg-card surface-flat">
+        {section.rows.map((exercise) => (
+          <ExerciseRow
+            key={exercise.id}
+            exercise={exercise}
+            isSelected={isSelected(exercise.id)}
+            isRemoving={isBusy(exercise.id)}
+            isCurrent={exercise.id === currentExerciseId}
+            pickAction={pickAction}
+            onPick={onPick}
+            onToggle={onToggle}
+            onOpen={onOpen}
+          />
+        ))}
+      </div>
+    </section>
+  ));
+}
+
 /** One picker row: the exercise's picture (`ExerciseThumb`, as on Train's
  *  list, so the drawing where there is one and the category's muscles
  *  where there is not), name and meta, and a circle that fills once
  *  it is picked. Tapping the picture or the name opens the exercise's form. With
  *  a `pickAction` the circle does that action rather than ticking. */
-function ExerciseRow({
+const ExerciseRow = memo(function ExerciseRow({
   exercise,
   isSelected,
   isRemoving = false,
@@ -1020,4 +1095,4 @@ function ExerciseRow({
       )}
     </div>
   );
-}
+});

@@ -7,6 +7,14 @@
  * itself in, Progress showed its placeholders, and the numbers a person had
  * just been looking at were gone and back. Now it stays open for a few
  * minutes, live, and the next screen that asks is answered at once.
+ *
+ * Two rules every pool keeps, since some readers (the launch's warm reads,
+ * the daily snapshot) stay on a stream all session
+ * (`sharedReadsForEveryReader.test.tsx`):
+ *  - a read that failed is asked again by the next reader to join, whoever
+ *    has been on it since; it never waits for the last one to leave, and it
+ *    is loading from then on, not failed (`useSharedRead`);
+ *  - a refresh one reader asks for is loading for that reader alone.
  */
 const resetters = new Set<() => void>();
 
@@ -19,21 +27,19 @@ export const STREAM_LINGER_MS = 300_000;
  *  recent few are worth holding open. */
 export const STREAM_LINGER_MAX = 12;
 
-/** How long an answer from this phone's cache is held back while the server's
- *  is on its way. A phone new to the account has some of its data cached, so
- *  the first answer said "19 of 30 days logged", then 20, then 26. */
-export const CACHED_ANSWER_WAIT_MS = 4_000;
-
-/** Whether an answer is worth drawing as the answer: the server's, or the
- *  cache's when no other is coming. */
-export function answerIsFinal(fromCache: boolean | undefined): boolean {
-  return !fromCache || (typeof navigator !== "undefined" && !navigator.onLine);
-}
-
 interface Lingering {
   uid: string;
   timer: ReturnType<typeof setTimeout>;
   close: (forced: boolean) => void;
+}
+
+/** Whose streams may be open: the account last announced, null when signed
+ *  out, undefined until anyone has been. */
+let owner: string | null | undefined;
+
+/** The account has been left: nothing is to be opened, or kept, for it. */
+export function isDepartedAccount(uid: string): boolean {
+  return owner !== undefined && owner !== uid;
 }
 
 /** Oldest first, as a Map keeps them. */
@@ -57,6 +63,12 @@ export function lingerStream(
   close: (forced: boolean) => void
 ) {
   keepStream(stream);
+  // A screen of the account just left, going after the sweep that closed the
+  // rest, or a stream one of those was holding.
+  if (isDepartedAccount(uid)) {
+    close(true);
+    return;
+  }
   lingering.set(stream, {
     uid,
     timer: setTimeout(() => closeNow(stream, false), STREAM_LINGER_MS),
@@ -79,8 +91,27 @@ export function keepStream(stream: object): boolean {
 /** Signed out, or another account: nothing read for anyone else stays open.
  *  Called as the account changes, before a screen draws the new one. */
 export function dropLingeringStreams(exceptUid: string | null) {
+  owner = exceptUid;
   for (const [stream, held] of [...lingering])
     if (held.uid !== exceptUid) closeNow(stream, true);
+}
+
+/**
+ * A failed snapshot as one still loading, for a read being asked again: one
+ * object for each, so nothing is drawn twice for it. Any other snapshot is
+ * handed back as it is.
+ */
+export function onceEach<S extends object>(
+  failed: (snapshot: S) => boolean,
+  asLoading: (snapshot: S) => S
+): (snapshot: S) => S {
+  const made = new WeakMap<S, S>();
+  return (snapshot) => {
+    if (!failed(snapshot)) return snapshot;
+    let loading = made.get(snapshot);
+    if (!loading) made.set(snapshot, (loading = asLoading(snapshot)));
+    return loading;
+  };
 }
 
 export function registerSharedStreamReset(reset: () => void): void {
@@ -90,7 +121,7 @@ export function registerSharedStreamReset(reset: () => void): void {
 /** Every pool emptied at once, readers or not: test teardown
  *  (`resetFirestore`), for a hook an earlier test never unmounted. */
 export function resetSharedStreams(): void {
-  for (const { timer } of lingering.values()) clearTimeout(timer);
-  lingering.clear();
+  for (const stream of [...lingering.keys()]) closeNow(stream, true);
   for (const reset of resetters) reset();
+  owner = undefined;
 }

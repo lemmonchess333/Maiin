@@ -28,6 +28,7 @@ import {
   type LiftFinish,
   type LiftFinishEvent,
 } from "@/lib/liftFinish";
+import { holdSessionsInFlight } from "@/lib/sessionsInFlightHold";
 import { formatClock, formatDayMonthYear } from "@/utils/formatters";
 import {
   showsRpeByDefault,
@@ -100,6 +101,9 @@ import {
 } from "@/features/program/bodyweightSteps";
 import CoachVoiceSheet from "@/components/run/CoachVoiceSheet";
 import EditSetSheet from "@/components/workout/EditSetSheet";
+import RestAnnouncer, {
+  type RestAnnouncerHandle,
+} from "@/components/workout/RestAnnouncer";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import { sessionRecords } from "@/features/program/sessionRecords";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -1262,6 +1266,9 @@ export default function WorkoutSession({
     };
   }, [sessionUid]);
 
+  // Home and Train, under this screen, read the draft again as it closes.
+  useEffect(() => holdSessionsInFlight(), []);
+
   const reduceMotion = useReducedMotion();
   /* The session's own screen, once drawn: the app under it is out of
      reach (the tab bar, Train, the page's scroll) while it is up. */
@@ -1656,14 +1663,10 @@ export default function WorkoutSession({
     );
   }, []);
 
-  /* What the rest timer says to a screen reader, held here in a region
-     that is always on the page (the card's own would arrive with its
-     words in it). Each line is a node of its own, so a second rest of the
-     same length is still read out. */
-  const [restWords, setRestWords] = useState({ line: 0, words: "" });
+  /* What the rest timer says to a screen reader (`RestAnnouncer`). */
+  const announcer = useRef<RestAnnouncerHandle>(null);
   const announceRest = useCallback(
-    (words: string) =>
-      setRestWords((spoken) => ({ line: spoken.line + 1, words })),
+    (words: string) => announcer.current?.say(words),
     []
   );
 
@@ -4305,9 +4308,7 @@ export default function WorkoutSession({
           </AnimatePresence>
         </div>
 
-        <p role="status" className="sr-only">
-          <span key={restWords.line}>{restWords.words}</span>
-        </p>
+        <RestAnnouncer ref={announcer} />
 
         {/* Manual rest trigger when Auto-start rest timer is off. */}
         {!rest && !autoRest && currentSets.some((st) => st.completed) && (

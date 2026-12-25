@@ -66,11 +66,14 @@ import { lazyRetry } from "@/lib/lazyRetry";
 /** The iPhone's own tab bar: loaded only where it is drawn. */
 const NativeTabBar = lazyRetry(() => import("@/components/NativeTabBar"));
 import { completeTabSwitch } from "@/lib/perfTelemetry";
+import { warmTabs } from "@/lib/preloadTab";
 
 /** Mounted inside `<Suspense>` beside `<Outlet />`, so its effect runs only
  *  after any lazy tab chunk resolves and the destination page commits. */
 function TabPaintBeacon({ pathname }: { pathname: string }) {
   useEffect(() => completeTabSwitch(pathname), [pathname]);
+  // The first page is drawn, so the other tabs' code can start to come.
+  useEffect(() => warmTabs(tabs.map((tab) => tab.to)), []);
   return null;
 }
 

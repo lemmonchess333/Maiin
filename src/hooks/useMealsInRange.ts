@@ -15,7 +15,7 @@
  * Meals are filtered to ACTIVE here, matching `useMeals().meals` — a
  * soft-deleted meal is not part of what you ate.
  */
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo } from "react";
 import {
   collection,
   onSnapshot,
@@ -32,12 +32,12 @@ import {
 } from "@/lib/dateHelpers";
 import { activeMealDocs } from "@/lib/mealTotals";
 import {
-  CACHED_ANSWER_WAIT_MS,
-  answerIsFinal,
   keepStream,
   lingerStream,
+  onceEach,
   registerSharedStreamReset,
 } from "@/lib/sharedStreamRegistry";
+import { useSharedRead } from "@/hooks/useSharedRead";
 import { parseMealDoc, type Meal } from "@/hooks/useMeals";
 import { useLocalDateKey } from "./useLocalDateKey";
 
@@ -62,6 +62,11 @@ const SIGNED_OUT_RANGE: MealsRangeSnapshot = {
   meals: EMPTY,
   failed: false,
 };
+
+const askingAgain = onceEach<MealsRangeSnapshot>(
+  (snapshot) => snapshot.failed,
+  () => PENDING_RANGE
+);
 
 interface SharedMealsRangeStream {
   key: string;
@@ -105,25 +110,12 @@ function attachMealsRange(
     where("date", ">=", stream.sinceKey),
     orderBy("date", "desc")
   );
-  /* With the metadata changes, the server saying "the cache was right" is
-     an answer too, and arrives as one. */
-  let wait: ReturnType<typeof setTimeout> | undefined;
-  const stop = onSnapshot(
+  stream.unsubscribe = onSnapshot(
     q,
-    { includeMetadataChanges: true },
     (snapshot) => {
       if (stream.gen !== myGen) return;
-      const final =
-        stream.snapshot.answered || answerIsFinal(snapshot.metadata?.fromCache);
-      if (final) clearTimeout(wait);
-      else
-        wait ??= setTimeout(() => {
-          if (stream.gen !== myGen) return;
-          stream.snapshot = { ...stream.snapshot, answered: true };
-          emitMealsRange(stream);
-        }, CACHED_ANSWER_WAIT_MS);
       stream.snapshot = {
-        answered: final,
+        answered: true,
         meals: activeMealDocs(
           snapshot.docs.map((d) =>
             parseMealDoc(d.id, d.data() as Record<string, unknown>)
@@ -135,7 +127,6 @@ function attachMealsRange(
     },
     (err) => {
       if (stream.gen !== myGen) return;
-      clearTimeout(wait);
       // Settle EMPTY with failed: true so Progress shows an explicit error
       // + Retry rather than spinning forever or faking zero logged meals.
       logger.error("[useMealsInRange] subscription failed", err);
@@ -143,10 +134,6 @@ function attachMealsRange(
       emitMealsRange(stream);
     }
   );
-  stream.unsubscribe = () => {
-    clearTimeout(wait);
-    stop();
-  };
 }
 
 function subscribeMealsRange(
@@ -170,11 +157,11 @@ function subscribeMealsRange(
     sharedMealsRangeStreams.set(key, stream);
   }
   const bound = stream;
-  const returning = keepStream(bound);
+  keepStream(bound);
   bound.listeners.add(listener);
-  // One that failed while no screen was on it is asked again.
-  if (!bound.unsubscribe || (returning && bound.snapshot.failed)) {
-    attachMealsRange(bound, false);
+  // A read that failed is asked again, whoever is still on it.
+  if (!bound.unsubscribe || bound.snapshot.failed) {
+    attachMealsRange(bound, bound.snapshot.failed);
   }
   return () => {
     bound.listeners.delete(listener);
@@ -233,7 +220,7 @@ export function useMealsInRange(
   const retry = useCallback(() => {
     retryMealsRange(uid, sinceKey);
   }, [uid, sinceKey]);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSharedRead(subscribe, getSnapshot, askingAgain);
 
   if (!uid) return { meals: EMPTY, loading: false, failed: false, retry: NOOP };
   return {

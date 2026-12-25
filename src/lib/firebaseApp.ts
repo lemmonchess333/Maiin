@@ -24,6 +24,7 @@ import {
   indexedDBLocalPersistence,
   initializeAuth,
 } from "firebase/auth";
+import { openOnStoredSession } from "@/lib/authLaunch";
 import { isNativePlatform } from "@/lib/platform";
 import { traceBoot } from "@/lib/bootTrace";
 import { logger } from "@/lib/logger";
@@ -87,6 +88,9 @@ initAnalytics(app);
 export const auth = isNativePlatform()
   ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
   : getAuth(app);
+// Who is signed in is what the phone has stored; the server is asked straight
+// after, not before the app may open (authLaunch.ts).
+openOnStoredSession(auth);
 traceBoot(`Sign-in set up (${isNativePlatform() ? "iPhone app" : "web"})`);
 
 // Emulator wiring for AUTH only; the data services connect in `firebase.ts`

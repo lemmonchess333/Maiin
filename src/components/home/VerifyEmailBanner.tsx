@@ -11,6 +11,12 @@
  * address verified, which the App-level gate rechecks on every return to
  * the app, so tapping the link in Mail and coming back is enough. "Not now"
  * hides it for this account on this device; the compose sheets still ask.
+ *
+ * Whether to ask is settled before Home is drawn, once for each visit. While
+ * the launch's check of the stored account is still on its way the answer may
+ * be out of date, so that visit does not ask: a banner that arrived with the
+ * check would push the cards under it down as a finger reached for them, and
+ * one drawn before it asked people who had verified with the app closed.
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,6 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { useSettledVisit } from "@/hooks/useSettledVisit";
 import {
   resendVerificationErrorMessage,
   sendVerificationEmail,
@@ -33,6 +40,7 @@ const VERIFY_EMAIL_DISMISS_KEY = "home-verify-email-v1";
 export default function VerifyEmailBanner() {
   const { user } = useAuth();
   const gate = useEmailVerificationGate(user);
+  const asks = useSettledVisit(gate.needsVerification);
   const { dismissed, dismiss } = useDismissOnce(VERIFY_EMAIL_DISMISS_KEY);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -41,7 +49,8 @@ export default function VerifyEmailBanner() {
     user ? verificationSendFailed(user.uid) : false
   );
 
-  if (!gate.needsVerification || dismissed || !user?.email) return null;
+  if (!gate.needsVerification || !asks || dismissed || !user?.email)
+    return null;
 
   const resend = async () => {
     setSending(true);

@@ -71,6 +71,27 @@ interface DailyLogsValue {
   weeklyDayMap: Map<string, WeeklyDayEntry>;
 }
 
+/** Whether two answers hold the same days. Food writes the day's meal count
+ *  each time it opens, the same count with a new `createdAt`, which nothing
+ *  here shows, and every reader was drawn again for it. */
+function sameLogs(a: readonly DailyLog[], b: readonly DailyLog[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((log, i) => {
+      const other = b[i];
+      return (
+        log.id === other.id &&
+        log.date === other.date &&
+        log.workouts === other.workouts &&
+        log.meals === other.meals &&
+        log.hasPR === other.hasPR &&
+        log.weightKg === other.weightKg &&
+        log.notes === other.notes
+      );
+    })
+  );
+}
+
 const DailyLogsContext = createContext<DailyLogsValue | null>(null);
 
 export function DailyLogsProvider({ children }: { children: ReactNode }) {
@@ -102,7 +123,7 @@ export function DailyLogsProvider({ children }: { children: ReactNode }) {
         const data = snapshot.docs.map((d) =>
           parseDailyLog(d.id, d.data())
         ) as DailyLog[];
-        setLogs(data);
+        setLogs((shown) => (sameLogs(shown, data) ? shown : data));
         setLoading(false);
       },
       (error) => {

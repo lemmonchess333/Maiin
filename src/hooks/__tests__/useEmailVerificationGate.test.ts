@@ -52,7 +52,33 @@ function fakeUser(opts: {
   return user as unknown as User & typeof user;
 }
 
+const check = vi.hoisted(() => ({
+  uid: null as string | null,
+  listeners: new Set<() => void>(),
+}));
+vi.mock("@/lib/authLaunch", () => ({
+  uncheckedSession: () => check.uid,
+  onStoredSessionChecked: (listener: () => void) => {
+    check.listeners.add(listener);
+    return () => check.listeners.delete(listener);
+  },
+}));
+
 describe("useEmailVerificationGate", () => {
+  it("asks no one to verify until the launch has checked the stored account", async () => {
+    const user = fakeUser({ verifiedAfterReload: false });
+    check.uid = user.uid;
+    const { result } = renderHook(() => useEmailVerificationGate(user, true));
+    expect(result.current.needsVerification).toBe(false);
+    // Nor asks the server again beside the check that is on its way.
+    expect(user.reload).not.toHaveBeenCalled();
+    await act(async () => {
+      check.uid = null;
+      for (const listener of [...check.listeners]) listener();
+    });
+    expect(result.current.needsVerification).toBe(true);
+  });
+
   it("checks again when the iPhone app returns from Mail and removes the listener", async () => {
     const user = fakeUser({ verifiedAfterReload: false });
     const { result, unmount } = renderHook(() =>
