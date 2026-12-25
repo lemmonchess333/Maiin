@@ -642,6 +642,15 @@ own week: no `raceRun`, no legs at half weight, no `back` week
 says the race was run. Someone who said nothing and saved nothing keeps the
 light week, since they may have run it without the app.
 
+STATUS 2026-12-25 (Lift4 (10)): a save that moves the race out of reach of the
+week's lifts gives them back at once, in race week and in the taper alike:
+every session, its own sets and weights, and no week after a race. Only taking
+the race away did, so moving it by six weeks left race week's one short session
+and then a week to recover from a race nobody had run. A race moved by days
+keeps its final weeks, and one that leaves race week for the week before it has
+that week's sessions back at the taper's sets (`buildPlan`,
+`raceFinalWeekOf`).
+
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
 sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls

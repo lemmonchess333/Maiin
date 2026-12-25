@@ -1110,15 +1110,13 @@ function raceRunKept(
   return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
 }
 
-/** Whether a save takes away the race whose final weeks the plan is in:
- *  a race plan in its taper or race week kept, the race not run yet, and no
- *  race plan saved. */
-function leftRaceFinalWeeks(input: PlanBuilderInput): boolean {
+/** The race's final week a save finds the plan in, its race not run yet:
+ *  a race plan in its taper or race week kept. */
+function finalWeekKept(input: PlanBuilderInput): "taper" | "race" | null {
   const kept = input.preserveHistory ? input.existingState : undefined;
-  if (kept?.raceWeek !== "taper" && kept?.raceWeek !== "race") return false;
-  if (kept.runPlan?.mode !== "race_prep") return false;
-  if (raceRunKept(input)) return false;
-  return !(input.runMode === "race_prep" && input.raceGoal);
+  if (kept?.raceWeek !== "taper" && kept?.raceWeek !== "race") return null;
+  if (kept.runPlan?.mode !== "race_prep" || raceRunKept(input)) return null;
+  return kept.raceWeek;
 }
 
 /** A race's final week given back: each lift at its own sets and weight,
@@ -1255,14 +1253,24 @@ function withSwapsLighter(
  * the rollover would have; a no gives back what a trim took. Not inside a
  * lighter week, a race's final weeks or the first week back, which have
  * fewer sets already. A week kept (`preserveHistory`) keeps which race week
- * it is.
+ * it is, unless the save left the race's final weeks (`raceGone`): the week
+ * is then an ordinary one of the plan saved.
  */
 function raceLegTrimNow(
   input: PlanBuilderInput,
   workouts: WorkoutDay[],
-  runPlan: RunPlan | undefined
+  runPlan: RunPlan | undefined,
+  raceGone: boolean
 ): { workouts: WorkoutDay[]; raceWeek: ProgramState["raceWeek"] } {
-  const kept = input.preserveHistory ? input.existingState : undefined;
+  const existing = input.preserveHistory ? input.existingState : undefined;
+  const kept =
+    existing && raceGone
+      ? {
+          ...existing,
+          raceWeek: undefined,
+          currentPhase: "progression" as const,
+        }
+      : existing;
   const raceWeek = kept?.raceWeek;
   const trim =
     input.raceLegTrim === true &&
@@ -1287,45 +1295,51 @@ function raceLegTrimNow(
  * session is the first of them, and the week is the race's, so the week
  * after it is lighter too.
  *
- * The race's week is read for the lift week (`firstLiftWeekKey`), which is
- * not always the run plan's current week: a plan made from a Thursday on
- * starts its runs on the Monday after (`leadInWeek`, or a week with no run
- * day left), and an existing plan's lifts can be in this week then.
+ * Which of them the lift week is (`firstLiftWeekKey`), which is not always
+ * the run plan's current week: a plan made from a Thursday on starts its runs
+ * on the Monday after (`leadInWeek`, or a week with no run day left), and an
+ * existing plan's lifts can be in this week then. "past" is a lift week after
+ * the race's; null none of them, or no race.
  */
-function raceFinalWeekNow(
+function raceFinalWeekOf(
   input: PlanBuilderInput,
-  workouts: WorkoutDay[],
-  run: { runPlan: RunPlan | undefined; runDays: readonly ScheduledRunDay[] },
-  settings: Pick<ProgramSettings, "smallPlates" | "loadUnit">
-): { workouts: WorkoutDay[]; raceWeek?: "taper" | "race" } {
+  run: { runPlan: RunPlan | undefined; runDays: readonly ScheduledRunDay[] }
+): "taper" | "race" | "past" | null {
   const current = raceBlockWeek(run.runPlan);
-  if (current === null) return { workouts };
+  if (current === null) return null;
   const thisWeek = localWeekKey(parseLocalDate(input.currentDate));
   const leadIn = run.runPlan?.leadInWeek;
   const currentKey = leadIn
     ? localDateString(addLocalDays(parseLocalDate(leadIn), 7))
-    : (run.runDays.find((day) => day.weekKey)?.weekKey ?? thisWeek);
+    : (run.runDays.find((day) => day.weekKey)?.weekKey ??
+      // The runs off (D2): the week they would be in.
+      run.runPlan?.emptyRunWeekKey ??
+      thisWeek);
   const weekIndex =
     current.weekIndex + wholeWeeksBetween(currentKey, firstLiftWeekKey(input));
   // A lift week past the race is the week after it, which the rollover
   // gives from the race week it leaves.
-  if (weekIndex >= current.totalWeeks) return { workouts };
+  if (weekIndex >= current.totalWeeks) return "past";
   const raceWeek = raceLiftWeek({ ...current, weekIndex }, undefined);
-  if (raceWeek === null || raceWeek === "after") return { workouts };
+  return raceWeek === "after" ? null : raceWeek;
+}
+
+/** The days still to do as the race's final week has them. */
+function inFinalWeek(
+  workouts: WorkoutDay[],
+  raceWeek: "taper" | "race",
+  settings: Pick<ProgramSettings, "smallPlates" | "loadUnit">
+): WorkoutDay[] {
   const lighter = workouts.map((day) =>
     day.completed || day.skipped === true ? day : applyDeload([day])[0]
   );
-  return {
-    workouts:
-      raceWeek === "race"
-        ? raceWeekSession(
-            lighter,
-            settings.smallPlates === true,
-            settings.loadUnit ?? "kg"
-          )
-        : lighter,
-    raceWeek,
-  };
+  return raceWeek === "race"
+    ? raceWeekSession(
+        lighter,
+        settings.smallPlates === true,
+        settings.loadUnit ?? "kg"
+      )
+    : lighter;
 }
 
 /** Builds runDays + runPlan for the requested mode. Pure (relies on
@@ -1796,10 +1810,24 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     input,
     plannedQualityRunDays(firstFullWeek ?? runDays)
   );
+  // The race's final weeks left behind: its race taken away (F7), or moved
+  // out of reach of this week. The week goes back to the plan's own sessions,
+  // as the week after a lighter one does (`resetToBaseSets`), with the days
+  // race week rested to do again; it stayed in race week, two lifts rested
+  // and one at half weight, and the week after was one to recover from a race
+  // nobody had run (engine audit, 30 November 2026). A race moved by days
+  // keeps its final weeks: race week turned taper week has its days back too,
+  // at the taper's sets.
+  const finalWeek = raceFinalWeekOf(input, { runPlan, runDays });
+  const wasFinalWeek = finalWeekKept(input);
+  const raceGone = wasFinalWeek !== null && finalWeek === null;
   const { workouts: trimmedWorkouts, raceWeek: trimWeek } = raceLegTrimNow(
     input,
-    workouts,
-    runPlan
+    raceGone || (wasFinalWeek === "race" && finalWeek === "taper")
+      ? backFromRaceWeek(workouts)
+      : workouts,
+    runPlan,
+    raceGone
   );
   // A plan the person has keeps its settings; a new one takes "I have small
   // plates" from the "what do you have?" list (Lift4 (11)).
@@ -1810,23 +1838,12 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
       : {}),
     ...(input.loadUnit !== undefined ? { loadUnit: input.loadUnit } : {}),
   };
-  const raceFinal = raceFinalWeekNow(
-    input,
-    trimmedWorkouts,
-    { runPlan, runDays },
-    settings
-  );
-  // A race's final weeks with no race left: the save took the race away
-  // (F7). The week goes back to the plan's own sessions, as the week after
-  // a lighter one does (`resetToBaseSets`), with the days race week rested
-  // to do again; it stayed in race week, two lifts rested and one at half
-  // weight, the week after at two sets and normal only a fortnight on
-  // (engine audit, 30 November 2026).
-  const raceGone = leftRaceFinalWeeks(input);
-  const weekWorkouts = raceGone
-    ? backFromRaceWeek(raceFinal.workouts)
-    : raceFinal.workouts;
-  const raceWeek = raceGone ? undefined : (raceFinal.raceWeek ?? trimWeek);
+  const lighterWeek =
+    finalWeek === "taper" || finalWeek === "race" ? finalWeek : null;
+  const weekWorkouts = lighterWeek
+    ? inFinalWeek(trimmedWorkouts, lighterWeek, settings)
+    : trimmedWorkouts;
+  const raceWeek = lighterWeek ?? trimWeek;
   const raceRun = raceRunKept(input);
   const profileUpdates = buildProfileUpdates(input, weekSchedule);
 
@@ -1880,7 +1897,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
        from primaryGoal at the display layer (Home) and from
        trainingSignals for nutrition; currentPhase encodes lifecycle
        only. */
-    currentPhase: raceFinal.raceWeek
+    currentPhase: lighterWeek
       ? "deload"
       : raceGone
         ? "progression"

@@ -10,11 +10,18 @@
  * Dates are fixed: `buildPlan` takes its day as `currentDate`.
  */
 import { describe, expect, it } from "vitest";
+import type { UserProfile } from "@/lib/auth";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import { advanceWeek } from "../programEngine";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import type { ProgramState, WorkoutDay } from "../programTypes";
 import { raceBlockWeek } from "../weekPrescription";
+import { rollLiftWeeks, rollRunWeeks } from "../weekRollover";
 
 /** The week of Monday 11 May 2026. */
 const MONDAY = "2026-05-11";
@@ -181,5 +188,184 @@ describe("a first plan made late in the week", () => {
     expect(made("2026-05-31").raceWeek).toBe("taper");
     // Five weeks out, nothing changes.
     expect(made("2026-06-21").raceWeek).toBeUndefined();
+  });
+});
+
+describe("a race moved from its final weeks", () => {
+  const shift = (day: string, days: number) =>
+    localDateString(addLocalDays(parseLocalDate(day), days));
+  /** Ten weeks from Monday's plan, a Sunday. */
+  const RACE = shift(MONDAY, 9 * 7 + 6);
+  const RACE_WEEK = shift(RACE, -6);
+  const racing: PlanBuilderInput = {
+    ...lifting,
+    runMode: "race_prep",
+    weeklyRunDays: 3,
+    raceGoal: { distance: "marathon", targetDate: RACE },
+  };
+  const profileFor = (targetDate: string) =>
+    ({
+      runMode: "race_prep",
+      raceGoal: { distance: "marathon", targetDate },
+      weekSchedule: SCHEDULE,
+      weeklyRunDaysTarget: 3,
+      weeklyWorkoutsTarget: 3,
+      experience: "intermediate",
+    }) as unknown as UserProfile;
+  const roll = (state: ProgramState, targetDate: string, day: string) => {
+    const profile = profileFor(targetDate);
+    return rollLiftWeeks(
+      rollRunWeeks(state, profile, day, "none", []).state,
+      profile,
+      day,
+      []
+    ).state;
+  };
+  const made = buildPlan(racing).programState;
+  /** The plan on the Monday `weeksBefore` race week, no lift done yet. */
+  const onMonday = (weeksBefore: number) => {
+    let state = made;
+    const day = shift(RACE_WEEK, -7 * weeksBefore);
+    for (
+      let monday = shift(MONDAY, 7);
+      monday <= day;
+      monday = shift(monday, 7)
+    )
+      state = roll(state, RACE, monday);
+    return { state, day };
+  };
+  /** The race moved `days` on, saved on that Monday's Tuesday. */
+  const moved = (
+    from: { state: ProgramState; day: string },
+    days: number,
+    over: Partial<PlanBuilderInput> = {}
+  ) =>
+    buildPlan({
+      ...racing,
+      raceGoal: { distance: "marathon", targetDate: shift(RACE, days) },
+      currentDate: shift(from.day, 1),
+      existingState: from.state,
+      preserveHistory: true,
+      recentRuns: [],
+      ...over,
+    }).programState;
+  const loads = (state: ProgramState) =>
+    state.workouts
+      .map((day) =>
+        [
+          day.dayName,
+          ...day.exercises.map(
+            (ex) => `${ex.exerciseId} ${ex.weight} x ${ex.sets}`
+          ),
+        ].join(", ")
+      )
+      .sort();
+  const own = loads(made);
+  const isWhole = (state: ProgramState) => {
+    expect(state.raceWeek).toBeUndefined();
+    expect(state.currentPhase).toBe("progression");
+    expect(state.workouts.some((day) => day.skipped)).toBe(false);
+    expect(loads(state)).toEqual(own);
+  };
+
+  describe.each([
+    { week: "race week", weeksBefore: 0, marked: "race" },
+    { week: "taper week", weeksBefore: 1, marked: "taper" },
+  ])("in $week", ({ weeksBefore, marked }) => {
+    const from = onMonday(weeksBefore);
+    const nextMonday = shift(from.day, 7);
+
+    it("starts lighter", () => {
+      expect(from.state.raceWeek).toBe(marked);
+      expect(loads(from.state)).not.toEqual(own);
+    });
+
+    it.each([6 * 7, 12 * 7])(
+      "gives the lifts back at once when it moves %i days on",
+      (days) => {
+        const state = moved(from, days);
+        expect(state.runPlan?.raceGoal?.targetDate).toBe(shift(RACE, days));
+        isWhole(state);
+        // And the next Monday is no week after a race.
+        const next = roll(state, shift(RACE, days), nextMonday);
+        expect(next.raceWeek).toBeUndefined();
+        expect(next.raceRun).toBeUndefined();
+        expect(loads(next)).toEqual(own);
+      }
+    );
+
+    it("does the same for someone ill, whose runs are off", () => {
+      const pause = {
+        kind: "ill",
+        since: from.day,
+        askedWeek: from.day,
+      } as const;
+      const ill: ProgramState = {
+        ...from.state,
+        runDays: [],
+        runPlan: {
+          ...from.state.runPlan!,
+          pause,
+          emptyRunWeekKey: from.day,
+        },
+      };
+      const state = moved({ state: ill, day: from.day }, 6 * 7);
+      expect(state.runPlan?.pause?.kind).toBe("ill");
+      isWhole(state);
+      const next = roll(state, shift(RACE, 6 * 7), nextMonday);
+      expect(loads(next)).toEqual(own);
+    });
+
+    it("trims the legs instead where that was the answer at race setup", () => {
+      // Three weeks to race week: the last week the trim is on.
+      const days = (3 - weeksBefore) * 7;
+      isWhole(moved(from, days));
+      const state = moved(from, days, { raceLegTrim: true });
+      expect(state.raceWeek).toBe("build");
+      expect(state.currentPhase).toBe("progression");
+    });
+
+    it("keeps its final weeks when it moves 3 days on", () => {
+      const state = moved(from, 3);
+      const race = shift(RACE, 3);
+      // The race is in the week after: this one is a taper week, with every
+      // session of it back and at the taper's sets.
+      expect(state.raceWeek).toBe("taper");
+      expect(state.currentPhase).toBe("deload");
+      expect(state.workouts.some((day) => day.skipped)).toBe(false);
+      for (const day of state.workouts) {
+        expect(setsOf(day)).toEqual(baseOf(day).map(half));
+        for (const ex of day.exercises)
+          expect(ex.preDeloadWeight ?? ex.weight).toBe(ex.weight);
+      }
+      const next = roll(state, race, nextMonday);
+      expect(next.raceWeek).toBe(weeksBefore === 0 ? "race" : "taper");
+    });
+  });
+
+  it("reads its own week on a Sunday whose runs are off and planned next week", () => {
+    // Saved after the week's last run day, the plan holds next week, the
+    // first of the taper; with no run in it, it was read as this one's.
+    const { state, day } = onMonday(3);
+    expect(state.raceWeek).toBeUndefined();
+    const ill: ProgramState = {
+      ...state,
+      runDays: [],
+      runPlan: {
+        ...state.runPlan!,
+        pause: { kind: "ill", since: day, askedWeek: day },
+        emptyRunWeekKey: day,
+      },
+    };
+    const saved = buildPlan({
+      ...racing,
+      currentDate: shift(day, 6),
+      existingState: ill,
+      preserveHistory: true,
+      recentRuns: [],
+    }).programState;
+    expect(saved.runPlan?.emptyRunWeekKey).toBe(shift(day, 7));
+    expect(saved.raceWeek).toBeUndefined();
+    expect(saved.currentPhase).toBe("progression");
   });
 });

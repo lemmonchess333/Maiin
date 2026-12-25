@@ -335,7 +335,7 @@ describe("a marathon that went by with the runs off", () => {
     expect(legLoads(later).sort()).toEqual([...ownLegs].sort());
   });
 
-  it("keeps no race behind it when the next one is saved on race day", () => {
+  it("gives the lifts back when the next race is saved on race day", () => {
     const paused = said(saidOn, saidOn.state, "stopped", plus(AFTER, -21));
     const inRaceWeek = openedTo(paused, LAST_WEEK);
     const save = (runs: readonly DatedRun[]) => {
@@ -361,6 +361,13 @@ describe("a marathon that went by with the runs off", () => {
     };
     const saved = save([]);
     expect(saved.raceRun).toBeUndefined();
+    expect(saved.raceWeek).toBeUndefined();
+    expect(saved.currentPhase).toBe("progression");
+    expect(saved.workouts.some((day) => day.skipped)).toBe(false);
+    for (const ex of saved.workouts.flatMap((day) => day.exercises)) {
+      expect(ex.sets, ex.exerciseId).toBe(ex.baseSets ?? ex.sets);
+      expect(ex.preDeloadWeight, ex.exerciseId).toBeUndefined();
+    }
     expect(save([{ date: RACE, distance: 42_300 }]).raceRun).toEqual({
       distance: "marathon",
       targetDate: RACE,
