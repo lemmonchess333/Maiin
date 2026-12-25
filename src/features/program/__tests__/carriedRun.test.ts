@@ -15,8 +15,18 @@ import {
   type CarryRun,
   type CarryState,
 } from "../carriedRun";
-import { recentRunning } from "../layoffDetection";
+import { recentRunning, type DatedRun } from "../layoffDetection";
+import { buildPlan } from "../planBuilder";
 import type { ProgramState, RunPlan, ScheduledRunDay } from "../programTypes";
+import { plannedRunMinutes } from "../runTimeLimits";
+import { nextRunWeek } from "../weekRollover";
+import type { UserProfile } from "@/lib/auth";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { claimMapFor } from "@/lib/runClaims";
 import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { canRescheduleRun } from "@/lib/runReschedule";
@@ -431,5 +441,125 @@ describe("Monday's Do Sunday's long run today", () => {
       recentRunning(saved, "2026-06-22", 3, day).longestKm;
     expect(longest("2026-06-24")).toBe(12);
     expect(longest("2026-06-25")).toBe(5);
+  });
+});
+
+describe("the weeks after the one it is done in", () => {
+  const plus = (day: string, days: number) =>
+    localDateString(addLocalDays(parseLocalDate(day), days));
+
+  type Runner = { days: number; weekly: number; longest: number };
+
+  /** Nine weeks of a half-marathon plan from Monday 2 November 2026, every run
+   *  done, and week 4's Sunday long run done on the Monday or on its day. */
+  function weeksOf(runner: Runner, onTheMonday: boolean): string[][] {
+    const start = "2026-11-02";
+    const made = buildPlan({
+      primaryGoal: "general",
+      nutritionPhase: "recomp",
+      experience: "intermediate",
+      liftDays: 3,
+      preferredSplit: "full_body",
+      runMode: "race_prep",
+      weeklyRunDays: runner.days,
+      equipment: "full_gym",
+      injuries: [],
+      currentDate: start,
+      raceGoal: { distance: "half", targetDate: "2027-02-07" },
+      runningBaseline: {
+        version: 1,
+        experience: "regular",
+        weeklyMinutes: runner.weekly,
+        longestRunMinutes: runner.longest,
+        confirmedAt: start,
+        source: "recorded",
+      },
+    });
+    const profile = {
+      uid: "u",
+      ...made.profileUpdates,
+    } as unknown as UserProfile;
+    let state = made.programState as ProgramState;
+    const runs: DatedRun[] = [];
+    const weeks: string[][] = [];
+    for (let k = 0; k < 9; k++) {
+      const monday = plus(start, 7 * k);
+      if (k === 4 && onTheMonday) {
+        const id = state.runWeekHistory
+          ?.at(-1)
+          ?.runDays.find((rd) => rd.date === plus(monday, -1))?.id;
+        const carried = carriedToMonday(
+          state,
+          id!,
+          monday,
+          made.weekSchedule,
+          lighterAfterCarry(state, monday)
+        );
+        expect(carried).not.toBeNull();
+        state = carried!;
+      }
+      weeks.push(state.runDays!.map((rd) => `${rd.dayIndex} ${rd.templateId}`));
+      for (const rd of state.runDays!) {
+        if (k === 3 && onTheMonday && rd.date === plus(monday, 6)) continue;
+        const template = RUN_TEMPLATES.find((t) => t.id === rd.templateId)!;
+        const duration = plannedRunMinutes(template, 360) * 60;
+        runs.push({
+          date: rd.date,
+          templateId: rd.templateId,
+          activityType: rd.type,
+          duration,
+          distance: (duration / 360) * 1000,
+        });
+      }
+      const next = plus(monday, 7);
+      const week = nextRunWeek(
+        state,
+        { weekStart: next, date: next },
+        profile,
+        "none",
+        [...runs].reverse().slice(0, 20)
+      );
+      state = {
+        ...state,
+        ...week,
+        runWeekHistory: [
+          ...(state.runWeekHistory ?? []),
+          { weekKey: monday, runDays: state.runDays! },
+        ].slice(-4),
+      };
+    }
+    return weeks;
+  }
+
+  const minutesOf = (week: string[]) =>
+    week.reduce((sum, run) => {
+      const id = run.split(" ")[1];
+      return (
+        sum +
+        plannedRunMinutes(
+          RUN_TEMPLATES.find((t) => t.id === id)!,
+          360
+        )
+      );
+    }, 0);
+
+  it("are those of someone who ran it on its Sunday", () => {
+    const runner = { days: 4, weekly: 150, longest: 60 };
+    const [monday, sunday] = [weeksOf(runner, true), weeksOf(runner, false)];
+    // The week it is done in is its own.
+    expect(monday[4]).not.toEqual(sunday[4]);
+    expect(monday.slice(5)).toEqual(sunday.slice(5));
+  });
+
+  // The lighter week can leave the climb a little behind, never ahead.
+  it.each<Runner>([
+    { days: 4, weekly: 200, longest: 75 },
+    { days: 5, weekly: 200, longest: 75 },
+    { days: 5, weekly: 240, longest: 90 },
+  ])("are never longer than theirs: %o", (runner) => {
+    const [monday, sunday] = [weeksOf(runner, true), weeksOf(runner, false)];
+    monday.slice(5).forEach((week, i) => {
+      expect(minutesOf(week)).toBeLessThanOrEqual(minutesOf(sunday[5 + i]));
+    });
   });
 });
