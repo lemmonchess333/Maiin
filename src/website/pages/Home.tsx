@@ -25,7 +25,14 @@ import Sunday from "@/website/home/Sunday";
 import Thursday from "@/website/home/Thursday";
 import Tuesday from "@/website/home/Tuesday";
 import Wednesday from "@/website/home/Wednesday";
-import { EXAMPLE, WEEK6, capital, inWords, raceIn } from "@/website/home/facts";
+import {
+  EXAMPLE,
+  PLAN_PAGE,
+  WEEK6,
+  capital,
+  inWords,
+  raceIn,
+} from "@/website/home/facts";
 import { grouped } from "@/website/parts/grouped";
 import later from "@/website/parts/later";
 import Segmented from "@/website/parts/Segmented";
@@ -107,6 +114,11 @@ function Week() {
           plan={drawn.race}
           week={drawn.week}
           label={label}
+          to={
+            drawn.race === "10k"
+              ? undefined
+              : sitePage(PLAN_PAGE[drawn.race]).path
+          }
           foodLeft={grouped(FOOD_LEFT.kcal)}
           swapped={swapped}
         />

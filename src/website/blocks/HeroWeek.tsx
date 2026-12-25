@@ -8,6 +8,7 @@ import type {
   SiteExercise,
   SiteSession,
 } from "@/website/data/types";
+import SiteLink from "@/website/chrome/SiteLink";
 import SportPhoto from "@/website/parts/SportPhoto";
 import { DAY_NAME, DAY_SHORT } from "@/website/parts/weekDays";
 import route from "@/website/home/art/route.svg?no-inline";
@@ -149,7 +150,8 @@ function openDay(
 
 /**
  * Week 6 of a plan across the top of Home. Each day is a link to its place
- * on the page. On a wide page one day is open, Monday first and then the
+ * on the page, which tells the 10K week, or for another race to that
+ * plan's own page (`to`). On a wide page one day is open, Monday first and then the
  * one under the pointer or the focus; on a phone Monday is the cover and
  * the rest are rows.
  */
@@ -157,6 +159,7 @@ export default function HeroWeek({
   plan,
   week,
   label,
+  to,
   foodLeft,
   swapped,
 }: {
@@ -164,6 +167,8 @@ export default function HeroWeek({
   week: HeroPlanWeek;
   /** "Week 6 of a 10K plan" */
   label: string;
+  /** The plan's page, for a week this page does not tell. */
+  to?: string;
   /** Friday's kcal left, grouped. */
   foodLeft: string;
   /** The race has been changed, so the days swap and are not laid out. */
@@ -195,6 +200,52 @@ export default function HeroWeek({
         const name = second
           ? `${session.name} and ${second.name}`
           : session.name;
+        const card = (
+          <>
+            <span className="sr-only">
+              {DAY_NAME[day.key]}, {name}
+              {session.minutes > 0 && `, ${String(session.minutes)} min`}
+              {to && ". The whole plan"}
+            </span>
+            <SportPhoto
+              name={picture.name}
+              alt=""
+              focus={picture.focus}
+              tint={
+                session.kind === "lift"
+                  ? "lift"
+                  : session.kind === "rest"
+                    ? undefined
+                    : "run"
+              }
+              priority={i === 0}
+              sizes={
+                i === 0
+                  ? "(min-width: 1200px) 392px, 100vw"
+                  : "(min-width: 1200px) 392px, (min-width: 768px) 33vw, 180px"
+              }
+            />
+            <span className="hero-day-name" aria-hidden="true">
+              {DAY_SHORT[day.key]}
+              <span>{DAY_NAME[day.key].slice(3)}</span>
+            </span>
+            <span className="hero-day-words" aria-hidden="true">
+              <span className="hero-day-short">
+                <span className="site-session">
+                  {titleOf(session)}
+                  {second && ` + ${titleOf(second)}`}
+                </span>
+                <span className="hero-day-line">{line}</span>
+              </span>
+              <span className="hero-day-more">
+                <span className="site-session">{titleOf(session)}</span>
+                <span className="hero-day-detail">
+                  {openDay(day.key, session, foodLeft)}
+                </span>
+              </span>
+            </span>
+          </>
+        );
         return (
           <li
             key={`${plan}-${day.key}`}
@@ -208,49 +259,11 @@ export default function HeroWeek({
             }}
             onFocus={() => setOpen(day.key)}
           >
-            <a href={`#${DAY_NAME[day.key].toLowerCase()}`}>
-              <span className="sr-only">
-                {DAY_NAME[day.key]}, {name}
-                {session.minutes > 0 && `, ${String(session.minutes)} min`}
-              </span>
-              <SportPhoto
-                name={picture.name}
-                alt=""
-                focus={picture.focus}
-                tint={
-                  session.kind === "lift"
-                    ? "lift"
-                    : session.kind === "rest"
-                      ? undefined
-                      : "run"
-                }
-                priority={i === 0}
-                sizes={
-                  i === 0
-                    ? "(min-width: 1200px) 392px, 100vw"
-                    : "(min-width: 1200px) 392px, (min-width: 768px) 33vw, 180px"
-                }
-              />
-              <span className="hero-day-name" aria-hidden="true">
-                {DAY_SHORT[day.key]}
-                <span>{DAY_NAME[day.key].slice(3)}</span>
-              </span>
-              <span className="hero-day-words" aria-hidden="true">
-                <span className="hero-day-short">
-                  <span className="site-session">
-                    {titleOf(session)}
-                    {second && ` + ${titleOf(second)}`}
-                  </span>
-                  <span className="hero-day-line">{line}</span>
-                </span>
-                <span className="hero-day-more">
-                  <span className="site-session">{titleOf(session)}</span>
-                  <span className="hero-day-detail">
-                    {openDay(day.key, session, foodLeft)}
-                  </span>
-                </span>
-              </span>
-            </a>
+            {to ? (
+              <SiteLink to={to}>{card}</SiteLink>
+            ) : (
+              <a href={`#${DAY_NAME[day.key].toLowerCase()}`}>{card}</a>
+            )}
           </li>
         );
       })}

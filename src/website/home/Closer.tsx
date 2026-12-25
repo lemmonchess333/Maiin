@@ -3,12 +3,18 @@ import { ArrowRight } from "lucide-react";
 import { formatDuration } from "@/utils/formatters";
 import SiteLink from "@/website/chrome/SiteLink";
 import { PLAN_FACTS } from "@/website/data/planFacts";
-import type { PlanKey, PlannerWeek } from "@/website/data/types";
-import { WEEK6, capital, inWords, raceIn } from "@/website/home/facts";
+import type { PlannerWeek } from "@/website/data/types";
+import {
+  PLAN_PAGE,
+  WEEK6,
+  capital,
+  inWords,
+  raceIn,
+} from "@/website/home/facts";
 import Segmented from "@/website/parts/Segmented";
 import TwoTone from "@/website/parts/TwoTone";
 import WeekRow from "@/website/parts/WeekRow";
-import { sitePage, type SitePageKey } from "@/website/sitePages";
+import { sitePage } from "@/website/sitePages";
 
 const RACES = [
   { value: "5k", label: "5K" },
@@ -25,13 +31,6 @@ const LIFTS = [
   { value: "4", label: "4" },
 ] as const;
 type Lifts = (typeof LIFTS)[number]["value"];
-
-const PAGE: Record<PlanKey, SitePageKey> = {
-  "5k": "plan5k",
-  "10k": "plan10k",
-  half: "planHalf",
-  marathon: "planMarathon",
-};
 
 interface Drawn {
   race: Race;
@@ -134,8 +133,9 @@ export default function Closer() {
           </p>{" "}
           <SiteLink
             to={
-              sitePage(drawn.race === "none" ? "lifting" : PAGE[drawn.race])
-                .path
+              sitePage(
+                drawn.race === "none" ? "lifting" : PLAN_PAGE[drawn.race]
+              ).path
             }
             className="site-link"
           >

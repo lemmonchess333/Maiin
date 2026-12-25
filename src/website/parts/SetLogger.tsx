@@ -1,5 +1,5 @@
 import "./SetLogger.css";
-import type { ReactNode, Ref } from "react";
+import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { clsx } from "clsx";
 import type { SiteExercise } from "@/website/data/types";
@@ -55,6 +55,20 @@ export default function SetLogger({
   const { sets, logged } = log;
   const scripted = useInBrowser();
   const done = logged >= sets;
+  // The button and "Start the sets again" take each other's place, so the
+  // focus goes to the one that is there: a hidden one would drop it.
+  const logButton = useRef<HTMLButtonElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const hadFocus = useRef(false);
+  const press = (button: HTMLButtonElement, act: () => void) => {
+    hadFocus.current = document.activeElement === button;
+    act();
+  };
+  useEffect(() => {
+    if (!hadFocus.current) return;
+    hadFocus.current = false;
+    (done ? again : logButton).current?.focus({ preventScroll: true });
+  }, [done, logged]);
   const weight = exercise.kg > 0 ? String(exercise.kg) : "Body";
   return (
     <div ref={ref} className={clsx("site-card set-log", className)}>
@@ -126,9 +140,10 @@ export default function SetLogger({
       </table>
       <div className="set-log-foot">
         <button
+          ref={logButton}
           type="button"
           className="site-button w-full"
-          onClick={log.log}
+          onClick={(event) => press(event.currentTarget, log.log)}
           data-off={done ? "" : undefined}
         >
           Log set {Math.min(logged + 1, sets)}
@@ -153,13 +168,14 @@ export default function SetLogger({
             )}
           </p>
           <button
+            ref={again}
             type="button"
             aria-label="Start the sets again"
             className={clsx(
               "-mt-2 -mr-2 grid size-11 shrink-0 place-items-center rounded-[14px] text-muted-foreground",
               !scripted && "invisible"
             )}
-            onClick={log.restart}
+            onClick={(event) => press(event.currentTarget, log.restart)}
           >
             <RotateCcw className="size-[18px]" aria-hidden="true" />
           </button>

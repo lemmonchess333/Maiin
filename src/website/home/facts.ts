@@ -1,5 +1,6 @@
 /** The week Home tells, read once: each chapter takes its own day. */
-import type { DayKey, SiteSession } from "@/website/data/types";
+import type { DayKey, PlanKey, SiteSession } from "@/website/data/types";
+import type { SitePageKey } from "@/website/sitePages";
 import { WEEK6 } from "@/website/data/week";
 
 export * from "@/website/data/week";
@@ -9,6 +10,14 @@ export function sessionOn(key: DayKey): SiteSession {
   if (!day) throw new Error(`The told week has no ${key}.`);
   return day.sessions[0];
 }
+
+/** Each race plan's own page. */
+export const PLAN_PAGE: Readonly<Record<PlanKey, SitePageKey>> = {
+  "5k": "plan5k",
+  "10k": "plan10k",
+  half: "planHalf",
+  marathon: "planMarathon",
+};
 
 const WORDS = [
   "no",

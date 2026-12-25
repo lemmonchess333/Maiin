@@ -45,10 +45,27 @@ describe("the set log", () => {
       "Reps go up first, then the weight."
     );
   });
+
+  it("keeps a keyboard's place as its two buttons take turns", () => {
+    render(<Log />);
+    const again = screen.getByRole("button", { name: /again/ });
+    again.focus();
+    fireEvent.click(again);
+    const next = screen.getByText("Log set 1");
+    expect(next).toHaveFocus();
+    for (const _ of [1, 2, 3]) fireEvent.click(next);
+    expect(again).toHaveFocus();
+  });
+
+  it("takes no focus from elsewhere on the page", () => {
+    render(<Log />);
+    fireEvent.click(screen.getByRole("button", { name: /again/ }));
+    expect(document.body).toHaveFocus();
+  });
 });
 
 describe("the week on Home", () => {
-  it("is laid out again for another race, each day still a link to its place", async () => {
+  it("is laid out again for another race, each day then a link to that plan's page", async () => {
     render(
       <MemoryRouter>
         <Home />
@@ -68,7 +85,12 @@ describe("the week on Home", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /^Sunday, Long 16 km/ })
-    ).toHaveAttribute("href", "#sunday");
+    ).toHaveAttribute("href", "/race-plans/marathon");
+    // The page tells the 10K week alone, so nothing else leads into it.
+    const [strip] = screen.getAllByRole("list", {
+      name: "Week 6 of a marathon plan",
+    });
+    expect(strip.querySelectorAll('a[href^="#"]')).toHaveLength(0);
     expect(
       screen.getByText(/The first week of this plan is free/)
     ).toBeInTheDocument();
