@@ -202,6 +202,13 @@ describe("Swap for today, after a session the plan had lighter", () => {
     expect(done.lowered).toBeUndefined();
   });
 
+  it("is a plate lighter, not a tenth, for a slot a plate lighter", () => {
+    // A taper holds a lift at the last weight lifted, a plate under its own.
+    const taper = slot({ weight: 67.5, preDeloadWeight: 70 });
+    const swapped = swappedForToday(taper, "deadlift", rows(100, {}));
+    expect(swapped).toMatchObject({ weight: 97.5, preDeloadWeight: 100 });
+  });
+
   it("is not lighter for a slot the plan lowered for misses", () => {
     const swapped = swappedForToday(
       back(62.5, "misses"),

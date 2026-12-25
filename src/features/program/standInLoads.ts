@@ -47,6 +47,15 @@ export function standInLoads(
   if (!(full > 0) || !(own > ex.weight))
     return { weight: climb?.missed ? Math.min(full, climb.weight) : full };
   const grid = loadGridFor(to.exerciseId, smallPlates, unit);
+  // Not for a slot a plate lighter in a taper, or further up its climb.
+  const steppedBack =
+    loadsTheLegs(to) &&
+    ex.weight <=
+      lighterBy(
+        loadGridFor(ex.exerciseId, smallPlates, unit),
+        own,
+        EASE_BACK_SHARE
+      );
   const lighter = (from: number) => {
     if (from >= own) return full;
     const share = grid.nearest((full * from) / own);
@@ -54,7 +63,7 @@ export function standInLoads(
       lowerWithinKit(
         to.exerciseId,
         full,
-        loadsTheLegs(to)
+        steppedBack
           ? Math.min(share, lighterBy(grid, full, EASE_BACK_SHARE))
           : share,
         unit
