@@ -1,5 +1,7 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
+import { easyWeeksIn } from "@/features/program/recoveryRace";
 import { returnWeekOf } from "@/features/program/returnWeek";
+import { easyWeeksBanner } from "@/lib/easyWeeksAfterRace";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
@@ -192,6 +194,7 @@ import {
 } from "@/features/program/layoffDetection";
 import {
   isRoadDistance,
+  raceCalendarWeeks,
   sizesLongRunsInTime,
 } from "@/features/program/runPlanTiming";
 import {
@@ -766,6 +769,8 @@ export default function ProgrammeRunSection({
   // Their recent running is from before the break, for as long as the plan
   // holds the return.
   const easedBack = !!comingBack && returnWeeks(comingBack.daysOff) > 1;
+  // The weeks a race plan keeps easy after a marathon or longer.
+  const easyWeeks = easyWeeksBanner(programState?.runPlan, todayKeyDerivation);
   const raceCockpitVM = useMemo(
     () =>
       buildRaceCockpitViewModel({
@@ -775,6 +780,11 @@ export default function ProgrammeRunSection({
         shortBase: programState?.runPlan?.shortBase,
         compressed: raceCompressed,
         belowFloor: raceBelowFloor,
+        easyWeeks: easyWeeksIn(
+          programState?.runPlan?.recoveryRace,
+          raceGoal?.targetDate ?? "",
+          programState?.runPlan?.totalWeeks ?? 0
+        ),
         todayKey: todayKeyDerivation,
       }),
     [
@@ -782,6 +792,7 @@ export default function ProgrammeRunSection({
       programState?.runPlan?.currentWeek,
       programState?.runPlan?.totalWeeks,
       programState?.runPlan?.shortBase,
+      programState?.runPlan?.recoveryRace,
       raceCompressed,
       raceBelowFloor,
       todayKeyDerivation,
@@ -1544,6 +1555,16 @@ export default function ProgrammeRunSection({
         />
       )}
 
+      {/* The same, once the next race is booked: the plan is that race's,
+          and its first weeks stay easy. */}
+      {currentMode === "race_prep" && raceGoal && !inRecovery && easyWeeks && (
+        <Banner
+          variant="info"
+          title={easyWeeks.title}
+          description={easyWeeks.description}
+        />
+      )}
+
       {/* Run9's starter goal reached: a plain Done and the next goal,
           offered once, the same card Home shows. */}
       {starterDoneShowing && profile.starterGoal?.startedOn && (
@@ -2295,6 +2316,7 @@ export default function ProgrammeRunSection({
               phaseLabel={raceCockpitVM.phaseLabel}
               inTaper={raceCockpitVM.inTaper}
               returning={firstWeekBack}
+              recovering={easyWeeks !== null}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work
@@ -2535,6 +2557,20 @@ export default function ProgrammeRunSection({
                   targetDate: raceGoal.targetDate,
                 }
               : null
+          }
+          easyWeeksLeft={
+            raceGoal
+              ? easyWeeksIn(
+                  programState?.runPlan?.recoveryRace,
+                  raceGoal.targetDate,
+                  raceCalendarWeeks(
+                    parseLocalDate(
+                      localWeekKey(parseLocalDate(todayKeyDerivation))
+                    ),
+                    parseLocalDate(raceGoal.targetDate)
+                  )
+                )
+              : 0
           }
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}

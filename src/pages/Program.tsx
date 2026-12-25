@@ -64,7 +64,13 @@ import { blockOfferBlockedByRace } from "@/features/program/represcribe";
 import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import WeekPhaseRow from "@/components/program/WeekPhaseRow";
 import type { RaceDistance } from "@/features/program/programTypes";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { isRecoveryRunDay } from "@/lib/runSessionExplainer";
 import { buildWeekPlanIcs, icsFile } from "@/lib/planCalendarIcs";
 import { shareFile } from "@/lib/shareFile";
 import {
@@ -1021,6 +1027,9 @@ function ProgramInner() {
     return null;
   })();
 
+  const nextMonday = localDateString(
+    addLocalDays(parseLocalDate(localWeekKey(parseLocalDate(todayKey))), 7)
+  );
   const deloadBannerNode = (
     <TrackProgrammeSectionView section="deload_banner">
       <DeloadBanner
@@ -1036,6 +1045,7 @@ function ProgramInner() {
         legFree={lightLegsBeforeLine(programState) ?? legFreeLine(programState)}
         nextWeek={weekAfterNextLine(programState)}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
+        runsStayEasy={isRecoveryRunDay(programState.runPlan, nextMonday)}
         returning={
           returnWeekOf(
             programState.runPlan?.comingBack,

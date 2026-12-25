@@ -351,6 +351,14 @@ describe("the first week back from a break (A2)", () => {
     expect(screen.queryByText(/Taper week/)).not.toBeInTheDocument();
   });
 
+  it("a week kept easy after a marathon is a recovery week, taper or not", () => {
+    renderCard({ inTaper: true, recovering: true, daysToRace: 12 });
+    expect(screen.getByText(/Recovery week/).textContent).toBe(
+      "Recovery week · race in 12 days"
+    );
+    expect(screen.queryByText(/Taper week/)).not.toBeInTheDocument();
+  });
+
   it("the taper's week keeps its own words", () => {
     renderCard({ inTaper: true, daysToRace: 12 });
     expect(screen.getByText(/Taper week/)).toBeInTheDocument();

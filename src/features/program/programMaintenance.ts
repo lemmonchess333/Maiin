@@ -1,3 +1,4 @@
+import { easingBackFrom } from "./recoveryRace";
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
@@ -177,6 +178,7 @@ export function raceWeekNeedsBuilding(
 ): boolean {
   if (profile.runMode !== "race_prep" || !profile.raceGoal) return false;
   if (!state.runDays) return true;
+  const thisWeek = localWeekKey(parseLocalDate(today));
   const raceAhead =
     raceIsInFuture(profile.raceGoal, today) &&
     !isInRecoveryOn(state.runPlan, today);
@@ -185,12 +187,17 @@ export function raceWeekNeedsBuilding(
   if (
     raceAhead &&
     state.runDays.length === 0 &&
-    state.runPlan?.phase !== "recovery"
+    state.runPlan?.phase !== "recovery" &&
+    // The week off after a marathon has none, and is built already.
+    !(
+      state.runPlan?.emptyRunWeekKey === thisWeek &&
+      easingBackFrom(state.runPlan, thisWeek)
+    )
   )
     return true;
   return (
     raceAhead &&
-    state.runDays[0]?.weekKey === localWeekKey(parseLocalDate(today)) &&
+    state.runDays[0]?.weekKey === thisWeek &&
     areRaceRunDaysStale({
       runDays: state.runDays,
       raceGoal: profile.raceGoal,

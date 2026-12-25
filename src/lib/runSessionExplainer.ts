@@ -11,6 +11,10 @@
  * plan context is missing (freeform runs, extras, legacy docs).
  */
 import {
+  easingBackFrom,
+  type RaceBehind,
+} from "@/features/program/recoveryRace";
+import {
   getPhaseForWeek,
   isRoadDistance,
   isUltraDistance,
@@ -22,6 +26,7 @@ import {
   isTimeTrialTemplateId,
   RUN_TEMPLATES,
 } from "@/lib/workoutTemplates";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { longRunDistanceLabel } from "@/lib/runLabels";
 
@@ -66,20 +71,31 @@ export interface SessionExplainerInput {
  * Whether a run on `dateKey` belongs to the recovery after race day: the
  * plan is recovering on that day (`isInRecoveryOn`) and the day comes
  * after the race. A day of race week before the race is race week's still,
- * however the plan stands now.
+ * however the plan stands now. So does one in the two weeks a plan for the
+ * next race keeps easy after a marathon or longer (`easingBackFrom`).
  */
 export function isRecoveryRunDay(
   runPlan:
     | {
+        mode?: string | null;
         phase?: string | null;
         recoveryEndDate?: string | null;
         raceGoal?: { targetDate?: string } | null;
+        recoveryRace?: RaceBehind | null;
       }
     | null
     | undefined,
   dateKey: string | null | undefined
 ): boolean {
-  if (!dateKey || !isInRecoveryOn(runPlan, dateKey)) return false;
+  if (!dateKey) return false;
+  // A plan for the next race, in the weeks it keeps easy after a marathon.
+  const race = easingBackFrom(runPlan, localWeekKey(parseLocalDate(dateKey)));
+  if (race)
+    return (
+      dateKey > race.targetDate &&
+      dateKey < (runPlan?.raceGoal?.targetDate ?? "9999")
+    );
+  if (!isInRecoveryOn(runPlan, dateKey)) return false;
   const raceDay = runPlan?.raceGoal?.targetDate;
   return !raceDay || dateKey > raceDay;
 }

@@ -190,7 +190,10 @@ describe("the leg lifts before a race", () => {
         const back = planOf(after(week).workouts).flat();
         const as = (id: string) =>
           Number(
-            own.find((x) => x.startsWith(`${id} `))?.split(" ").at(-1) ?? 0
+            own
+              .find((x) => x.startsWith(`${id} `))
+              ?.split(" ")
+              .at(-1) ?? 0
           );
         // Never under the plan's own, whatever the light session logged.
         for (const line of back) {

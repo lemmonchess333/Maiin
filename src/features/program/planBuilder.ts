@@ -125,6 +125,7 @@ import {
   liftDatesOf,
   raceRunBefore,
 } from "./afterRace";
+import { raceBehindPlan } from "./recoveryRace";
 import { layBeforeRace, withLegsAsPlanned } from "./beforeRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
@@ -1536,6 +1537,15 @@ function buildRunPlan(
       };
     }
     const raceGoal = input.raceGoal;
+    // The marathon or ultra just run, whose first weeks after stay easy
+    // whatever is booked next.
+    const raceBehind = input.preserveHistory
+      ? raceBehindPlan(
+          input.existingState?.runPlan,
+          raceGoal.targetDate,
+          input.currentDate
+        )
+      : null;
     // A2: a plan made or changed in a return keeps its easier weeks.
     const recentRuns = input.recentRuns ?? null;
     const coming = readReturn(
@@ -1554,7 +1564,11 @@ function buildRunPlan(
     );
     // Run19: the week from today, or next week's when none of its run days
     // is left (`raceWeekFromToday`).
-    const { plan: racePlan, runDays } = raceWeekFromToday(
+    const {
+      plan: racePlan,
+      runDays,
+      weekStart: runWeekStart,
+    } = raceWeekFromToday(
       (from) =>
         generateRacePlanV2({
           weekSchedule,
@@ -1575,6 +1589,7 @@ function buildRunPlan(
           blockInputs: continued?.blockInputs,
           shortBase: continued?.shortBase,
           recentRuns: input.recentRuns,
+          raceBehind,
           ...coming,
         }),
       { currentDate: input.currentDate, weekStart },
@@ -1594,6 +1609,7 @@ function buildRunPlan(
       shortBase: _keptShortBase,
       comingBack: _keptComingBack,
       doneByHand: _keptMarks,
+      recoveryRace: _keptRaceBehind,
       ...kept
     } = continued ?? {};
     return {
@@ -1626,6 +1642,12 @@ function buildRunPlan(
         ...(comingBack ? { comingBack } : {}),
         ...(marked.length > 0 ? { doneByHand: marked } : {}),
         ...(startedOn ? { startedOn } : {}),
+        ...(raceBehind ? { recoveryRace: raceBehind } : {}),
+        // The rollover moves the plan on from its runs' week: a week off
+        // after a marathon has none, and says which it is itself.
+        ...(raceBehind && runDays.length === 0
+          ? { emptyRunWeekKey: runWeekStart }
+          : {}),
       },
     };
   }

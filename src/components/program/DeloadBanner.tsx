@@ -61,6 +61,9 @@ interface DeloadBannerProps {
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
    *  when a session not done is skipped, so the banner says why. */
   raceRest?: boolean;
+  /** In a run-only plan's week after a race: next week is still recovery,
+   *  or one the plan keeps easy (`easingBackFrom`). */
+  runsStayEasy?: boolean;
   /** PROGRAM-DELOAD-01: applies the deload to the active week (the
    *  server `applyDeloadWeek` command). Resolves true on success —
    *  the banner fires the reserved `action: 'applied'` telemetry;
@@ -122,6 +125,7 @@ export default function DeloadBanner({
   legFree = null,
   nextWeek = null,
   raceRest = false,
+  runsStayEasy = false,
   returning = false,
   onApply,
   dismissed: dismissedProp,
@@ -166,7 +170,9 @@ export default function DeloadBanner({
               : raceWeek === "after"
                 ? {
                     title: "Recovery",
-                    body: "Easy recovery mileage this week after the race. The full plan is back next week.",
+                    body: runsStayEasy
+                      ? "Recovery this week after the race, and next week is easy too."
+                      : "Easy recovery mileage this week after the race. The full plan is back next week.",
                   }
                 : {
                     title: "Lighter week",

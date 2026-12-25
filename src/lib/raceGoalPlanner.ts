@@ -1,3 +1,5 @@
+import { easyWeeksPreviewLine } from "@/lib/easyWeeksAfterRace";
+import { raceBehindPlan } from "@/features/program/recoveryRace";
 import {
   longRunKmHeld,
   type RunningBaseline,
@@ -526,6 +528,12 @@ export function getRaceGoalPlannerState(
     { distance, targetDate },
     input.currentDate
   );
+  // The easy weeks after a marathon or longer, as the save builds them.
+  const raceBehind = raceBehindPlan(
+    input.existingState?.runPlan,
+    targetDate,
+    input.currentDate
+  );
   // A2: a return's easier weeks, as the save builds them.
   const coming = readReturn(
     input.recentRuns ?? null,
@@ -557,6 +565,7 @@ export function getRaceGoalPlannerState(
       blockInputs: continued?.blockInputs,
       shortBase: continued?.shortBase,
       recentRuns: input.recentRuns,
+      raceBehind,
       ...coming,
     });
   // The week the save plans (Run19): from today, over a continuing plan's
@@ -774,6 +783,13 @@ export function getRaceGoalPlannerState(
         `Too soon for a full ${lower} build. ${givesItTime} Tropos can create a mostly-easy plan: easy running only, no quality sessions.${hasLong ? ` The longest run before race week is ${longest}.` : ""}`;
     ctaLabel = "Save mostly-easy plan";
   }
+
+  const easyLine = easyWeeksPreviewLine(
+    raceBehind,
+    targetDate,
+    input.currentDate
+  );
+  if (easyLine) statusDescription = `${easyLine} ${statusDescription}`;
 
   return {
     status,
