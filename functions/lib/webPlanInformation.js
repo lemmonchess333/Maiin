@@ -96,6 +96,7 @@ function webPlanInformation({ yearly, sellerAddress = "" }) {
       title: "How to cancel the renewal",
       paragraphs: [
         `Go to ${WEB_ACCOUNT_URL}, sign in and open “Cancel, change card or get invoices”. You can do it at any time and you don’t have to give notice. Cancel before the renewal day and you won’t pay again. Pro stays on until the year you have paid for ends.`,
+        `If your account page has no button to cancel, which can happen after a renewal payment has failed, use the link in the payment emails sent to the address you paid with. Or write to ${SUPPORT_EMAIL} and we’ll cancel it for you.`,
         "Deleting your Tropos account or the app does not cancel the subscription, so cancel it first.",
       ],
     },

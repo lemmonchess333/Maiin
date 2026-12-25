@@ -49,7 +49,11 @@ function WebsitePurchases() {
           <a href="/account" className="underline">
             troposfit.com/account
           </a>
-          . Pro stays active until the end of the year you have paid for.
+          . Pro stays active until the end of the year you have paid for. If
+          that page has no button to cancel, which can happen after a renewal
+          payment has failed, use the link in the payment emails sent to the
+          address you paid with, or write to support@troposfit.com and we’ll
+          cancel it for you.
         </li>
         <li>
           You can cancel for a full refund within 14 days of subscribing, and

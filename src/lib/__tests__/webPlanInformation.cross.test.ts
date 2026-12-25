@@ -4,6 +4,7 @@
  * law asks for the same information in both, so this holds them to the same
  * words, and both to the app's own price and its own list of what Pro adds.
  */
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
@@ -48,6 +49,22 @@ describe("the website plan's information", () => {
     );
     expect(text).toContain(ADDRESS);
     expect(text).not.toMatch(/!|\u2014|VAT/);
+  });
+
+  it("says how to cancel when the account page has no button for it", () => {
+    // The page shows one only where RevenueCat gives a link (`portal`,
+    // webAccountAnswer): after a refused renewal there is none.
+    const { paragraphs } = webPlanInformation().find(
+      ({ id }) => id === "cancel"
+    )!;
+    const terms = readFileSync("src/pages/TermsOfService.tsx", "utf8").replace(
+      /\s+/g,
+      " "
+    );
+    for (const text of [paragraphs.join(" "), terms])
+      expect(text).toMatch(
+        /has no button to cancel.*link in the payment emails.*support@troposfit\.com and we’ll cancel it/
+      );
   });
 
   it("gives every section its own id, for the page's links", () => {
