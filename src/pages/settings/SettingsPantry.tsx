@@ -243,7 +243,7 @@ function PantryFoodSheet({
               onDelete();
             }}
           >
-            Remove from pantry
+            Remove from My foods
           </Button>
         </div>
         <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-4">

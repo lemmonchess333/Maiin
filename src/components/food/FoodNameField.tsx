@@ -52,7 +52,7 @@ export default function FoodNameField({
           role="alert"
           className="text-sm text-destructive-strong"
         >
-          {taken} is already in your pantry.
+          {taken} is already in My foods.
         </p>
       )}
     </div>

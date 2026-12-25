@@ -1134,7 +1134,7 @@ export default function FoodAnalyzer({
       setBarcodeError(null);
       setBarcodeResult(pantryProduct(pantryHit, code));
       setCameraOpen(false);
-      toast.success("Found in your pantry");
+      toast.success("Found in My foods");
       return undefined;
     }
 

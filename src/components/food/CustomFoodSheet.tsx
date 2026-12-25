@@ -175,7 +175,7 @@ export default function CustomFoodSheet({
         description={
           initial
             ? initial.name
-            : "Saved in your pantry so you can log it in a tap."
+            : "Saved in My foods so you can log it in a tap."
         }
         dismissible={!saving}
         maxHeight="max-h-[85dvh]"
@@ -237,8 +237,8 @@ export default function CustomFoodSheet({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Figures are for one serving. Custom foods stay in your pantry and
-            are never pruned.
+            Figures are for one serving. Custom foods stay in My foods and are
+            never pruned.
           </p>
           {onDelete && (
             <Button
@@ -251,7 +251,7 @@ export default function CustomFoodSheet({
                 onDelete();
               }}
             >
-              Remove from pantry
+              Remove from My foods
             </Button>
           )}
         </div>

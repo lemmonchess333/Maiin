@@ -142,7 +142,7 @@ describe("SettingsPantry", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Mocha is already in your pantry."
+      "Mocha is already in My foods."
     );
     expect(screen.getByLabelText("Name")).toBeInvalid();
     expect(api.toast.error).not.toHaveBeenCalled();
@@ -161,7 +161,9 @@ describe("SettingsPantry", () => {
   it("removes a food with Undo", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Mocha/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove from pantry" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove from My foods" })
+    );
     await waitFor(() =>
       expect(api.removeFavourite).toHaveBeenCalledWith("mocha")
     );
