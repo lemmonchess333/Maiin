@@ -105,7 +105,7 @@ export function stateWords(
         };
       return {
         title: "Your renewal payment didn’t go through",
-        lede: `${pro} It is tried again for up to 30 days, so don’t pay again. Change the card, or cancel and nothing more is taken.`,
+        lede: `${pro} It is tried again for up to 30 days, so don’t pay again.${state.proOn ? " Change the card, or cancel and nothing more is taken." : ""}`,
       };
     }
     case "hasOther":

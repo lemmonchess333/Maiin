@@ -107,8 +107,23 @@ export async function getWebAccount(token: string): Promise<WebAccount> {
   return readWebAccount(await call("getWebAccount", {}, token));
 }
 
-/** The hosts RevenueCat's customer portal is on. */
-const PORTAL_HOSTS = new Set(["billing.revenuecat.com", "pay.rev.cat"]);
+/**
+ * The hosts RevenueCat's customer portal is reached on.
+ *
+ * A purchase's own `management_url` is on `api.revenuecat.com`
+ * (`/rcbilling/v1/customerportal/{id}/portal`), and the page it opens is on
+ * `billing.revenuecat.com`: a customer's post of January 2026, answered by
+ * RevenueCat's staff,
+ * https://community.revenuecat.com/sdks-51/rc-web-billing-get-management-url-with-token-directly-7296.
+ * RevenueCat's API v2 reference has `billing.revenuecat.com` for the
+ * authenticated link. No page of its docs names the first, so a sandbox
+ * purchase has to prove it (docs/qa/pre-launch-backlog.md, "Cancel it").
+ */
+const PORTAL_HOSTS = new Set([
+  "api.revenuecat.com",
+  "billing.revenuecat.com",
+  "pay.rev.cat",
+]);
 
 /** A management link the page may follow: https, on RevenueCat's own
  *  hosts, and nothing else a wrong answer could name. */

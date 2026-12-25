@@ -115,7 +115,13 @@ describe("the server's answers", () => {
   });
 
   it("follows a management link only to RevenueCat, over https", async () => {
-    expect(isPortalLink("https://billing.revenuecat.com/p/1")).toBe(true);
+    for (const portal of [
+      // What management_url holds for a purchase here, and what an
+      // authenticated link is (webAccountApi.ts, PORTAL_HOSTS).
+      "https://api.revenuecat.com/rcbilling/v1/customerportal/tx_1/portal",
+      "https://billing.revenuecat.com/app1/sub1?token=t",
+    ])
+      expect(isPortalLink(portal)).toBe(true);
     for (const wrong of [
       "http://billing.revenuecat.com/p/1",
       "https://billing.revenuecat.com.evil.example/",

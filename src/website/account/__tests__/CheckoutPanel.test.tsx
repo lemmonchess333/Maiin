@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import CheckoutPanel from "@/website/account/CheckoutPanel";
 import type { AccountControls, AccountView } from "@/website/account/start";
 import type { CheckoutState } from "@/website/account/webCheckoutState";
@@ -114,9 +114,9 @@ describe("a renewal that was refused", () => {
     }
   });
 
-  it("has the way to cancel on both pages, and none to pay", () => {
+  it("opens the subscription while Pro is on, on both pages, with none to pay", () => {
     for (const page of ["buy", "account"] as const) {
-      const { controls } = draw(refused(false), page);
+      const { controls } = draw(refused(true), page);
       const buttons = screen.getAllByRole("button", {
         name: "Change card or cancel",
       });
@@ -124,6 +124,21 @@ describe("a renewal that was refused", () => {
       expect(controls.manage).toHaveBeenCalledOnce();
       expect(screen.queryByRole("link", { name: /See Pro/ })).toBeNull();
       expect(screen.queryByRole("button", { name: /payment/ })).toBeNull();
+    }
+  });
+
+  it("once Pro is off, names the ways that work and offers no button with no link behind it", () => {
+    for (const isRefused of [true, false]) {
+      const { text } = draw({
+        ...refused(false),
+        refused: isRefused,
+      } as CheckoutState);
+      expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
+      expect(text).toContain(
+        "To change your card or cancel, use the link in the payment emails sent to the address you paid with."
+      );
+      expect(text).toContain("we’ll cancel it for you. Write to support@");
+      cleanup();
     }
   });
 });

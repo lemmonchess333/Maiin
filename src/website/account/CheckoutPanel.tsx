@@ -330,15 +330,28 @@ export default function CheckoutPanel({
               apple()
             ) : (
               <>
-                {!state.refused && (
+                {!state.refused && again}
+                {state.refused && state.proOn ? (
                   <>
-                    {again}
-                    <div className="mt-3" />
+                    {portal("Change card or cancel")}
+                    <Problem>{problem}</Problem>
+                    <Support>If it doesn’t look right, write to</Support>
+                  </>
+                ) : (
+                  // RevenueCat gives no link once nothing is active
+                  // (`management_url` is null), so no button promises one.
+                  // Its payment emails carry their own.
+                  <>
+                    <p className="account-aside">
+                      To change your card or cancel, use the link in the payment
+                      emails sent to the address you paid with.
+                    </p>
+                    <Support>
+                      Can’t find it, or it doesn’t work? Tell us and we’ll
+                      cancel it for you. Write to
+                    </Support>
                   </>
                 )}
-                {portal("Change card or cancel", !state.refused)}
-                <Problem>{problem}</Problem>
-                <Support>If it doesn’t look right, write to</Support>
               </>
             )}
           </>
