@@ -128,6 +128,7 @@ import { isRaceRestDay } from "@/features/program/raceRest";
 import {
   afterRaceOrder,
   legFreeWindow,
+  openingOrder,
   raceNotRun,
 } from "@/features/program/afterRace";
 import { opensAroundCarried } from "@/features/program/carriedLifts";
@@ -903,7 +904,7 @@ export function liftsOpeningNextWeek(
 ): { date: string; lift: LayoutLift }[] {
   const plan = programState?.workouts ?? [];
   if (plan.length === 0) return [];
-  const lead = week.stillToDo[0]?.index ?? 0;
+  const lead = week.stillToDo[0]?.index ?? -1;
   const isLiftDay = liftDayTest(profile);
   const startKey = startDayKey(profile?.createdAt);
   const nextWeek = weekDays(
@@ -914,7 +915,11 @@ export function liftsOpeningNextWeek(
       !beforeStart(d, startKey) &&
       !isRaceRestDay(programState?.runPlan, d)
   );
-  const rotated = plan.map((_, k) => (lead + k) % plan.length);
+  const rotated = openingOrder(
+    plan,
+    lead,
+    lead !== 0 || plan.some((day) => day.completed)
+  );
   const saved = week.entries.flatMap((entry) =>
     entry.sport === "run" && entry.savedRunId !== null
       ? [{ date: entry.doneOn ?? entry.date }]

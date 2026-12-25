@@ -419,7 +419,11 @@ export function carryUndone<S extends CarryState>(
   state: S,
   runDayId: string,
   today: string,
-  weekSchedule: Schedule
+  weekSchedule: Schedule,
+  /** Whether the lifts may go back to the plan's order, as in
+   *  `carriedToMonday`. Where they may not, the next rollover puts them
+   *  back. */
+  movesLifts = false
 ): S | null {
   const live = state.runDays ?? [];
   const run = live.find((rd) => rd.id === runDayId);
@@ -441,7 +445,7 @@ export function carryUndone<S extends CarryState>(
   const { inPlaceOf } = run.carried;
   return withFlag(
     {
-      ...withLiftsBack(state),
+      ...(movesLifts ? withLiftsBack(state) : state),
       runDays: [
         ...notLighter(
           live.filter((rd) => rd !== run),

@@ -268,10 +268,7 @@ import {
   SYMPTOM_FREE_DAYS,
 } from "@/features/program/nearRace";
 import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
-import {
-  liftBesideCarried,
-  liftBesideCarriedLine,
-} from "@/features/program/carriedLifts";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import { movedToTomorrow } from "@/features/program/carriedRun";
 import EasyRaceCard from "./EasyRaceCard";
 import LongRunNotice from "./LongRunNotice";
@@ -426,6 +423,11 @@ export default function ProgrammeRunSection({
 }: ProgrammeRunSectionProps) {
   const navigate = useNavigate();
   const todayKeyDerivation = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(
+    programState,
+    profile,
+    todayKeyDerivation
+  );
   // A run's own page (TrainWk1 call 2): the run, why it is in the week,
   // change it for the day, move, skip, mark as done. Opened from the card's
   // ⋯, where the day's sheet opened, and back to this tab and day.
@@ -1606,13 +1608,7 @@ export default function ProgrammeRunSection({
         <LongRunNotice
           offer={planLocked ? null : longRunOffer}
           moved={movedToTomorrow(programState, todayKeyDerivation)}
-          liftLine={liftBesideCarriedLine(
-            liftBesideCarried(
-              programState,
-              todayKeyDerivation,
-              profile.weekSchedule
-            )
-          )}
+          liftLine={mondayLift}
           unit={unit}
           onCarry={carryRunToMonday}
           onUndo={undoCarriedRun}

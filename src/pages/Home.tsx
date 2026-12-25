@@ -70,10 +70,7 @@ import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
 import { weekDays } from "@/lib/trainingWeek";
 import LongRunNotice from "@/components/program/LongRunNotice";
-import {
-  liftBesideCarried,
-  liftBesideCarriedLine,
-} from "@/features/program/carriedLifts";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import { movedToTomorrow } from "@/features/program/carriedRun";
 import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
@@ -280,6 +277,7 @@ export default function Home() {
   // tomorrow's session all read it, so an app resumed the next morning
   // names the new day rather than the one it was opened on.
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   // Run24 (3): a plan with no race date's weeks, for each run's reason on
   // the day peek and the day's sheet.
   const rollingContexts = useRollingSessionContexts({
@@ -1563,13 +1561,7 @@ export default function Home() {
                           <LongRunNotice
                             offer={mondayOffer}
                             moved={longRunMoved}
-                            liftLine={liftBesideCarriedLine(
-                              liftBesideCarried(
-                                programState,
-                                todayKey,
-                                profile?.weekSchedule
-                              )
-                            )}
+                            liftLine={mondayLift}
                             unit={resolveDistanceUnit(
                               profile?.preferredDistanceUnit
                             )}

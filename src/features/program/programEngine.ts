@@ -1,4 +1,5 @@
 import type {
+  ScheduledRunDay,
   DayRole,
   Experience,
   GoalProfile,
@@ -100,6 +101,7 @@ import {
   withLightLegs,
   withPlacesBack,
 } from "./afterRace";
+import { opensAroundCarried, withLiftsAroundCarried } from "./carriedLifts";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
@@ -3482,6 +3484,9 @@ export function advanceWeek(
      *  (`plannedQualityRunDays` on the run days the rollover just built),
      *  so the reorder weighs the quality runs that week holds. */
     qualityRunDays?: readonly number[];
+    /** The week's runs, where Sunday's long run is done on its Monday: its
+     *  lifts are ordered around it (`carriedLifts.ts`). */
+    carriedRunDays?: readonly ScheduledRunDay[];
     /** The saved runs, null or absent when they weren't read: whether the
      *  race of the week left was run (`raceNotRun`). */
     recentRuns?: readonly { date?: string }[] | null;
@@ -3700,6 +3705,8 @@ export function advanceWeek(
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
+  // Said on the Sunday, before the week's runs are known to order it by.
+  const besideCarried = workouts[opensAroundCarried(workouts)];
   /* Pgm9 STATUS (owner): the rollover's reorder, with two fixes. Where
      the week has a lift on the eve of the long run or of a real quality
      run, a rotated week is ordered as setup orders one, its opening
@@ -3751,6 +3758,19 @@ export function advanceWeek(
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );
+  }
+
+  if (options.carriedRunDays && nextWeekKey && raceWeek !== "after") {
+    workouts = withLiftsAroundCarried(
+      {
+        workouts,
+        runDays: [...options.carriedRunDays],
+        ...(raceWeek ? { raceWeek } : {}),
+      },
+      nextWeekKey,
+      schedule ?? [],
+      workouts.indexOf(besideCarried)
+    ).workouts;
   }
 
   // The retired keys a stored plan may carry (App1 Q24: the fatigue

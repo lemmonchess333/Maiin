@@ -3,11 +3,16 @@
  * the default week, whose long run is on Sunday and whose first lift is on
  * Monday). On plans as setup makes them.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
   weekPosition,
 } from "@/lib/dateHelpers";
@@ -16,6 +21,10 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { liftWeekDayNames } from "@/lib/liftDayLabel";
 import { isLongScheduledRun } from "@/lib/runSpacing";
+import {
+  completionLandsOn,
+  workoutCompletionDayIdentity,
+} from "@/lib/workoutCompletion";
 import { generateSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
 import {
   liftBesideCarried,
@@ -24,7 +33,9 @@ import {
 } from "../carriedLifts";
 import { carriedToMonday, carryUndone } from "../carriedRun";
 import { isLowerBodyDay } from "../easierToday";
+import { liftPlanInput, savedLiftPlan } from "../liftPlanInput";
 import { backToBackPairs, sessionsBeforeLongRuns } from "../overlapModel";
+import { buildPlan } from "../planBuilder";
 import { generateProgram } from "../programEngine";
 import type { ProgramState, WorkoutDay } from "../programTypes";
 import { longRunDaysOf } from "../runPlacement";
@@ -159,8 +170,38 @@ describe("upper and lower days, four lifts, the long run on Sunday", () => {
     expect(said(home, own, MONDAY)).toBe(said(home, opensOnLegs, SUNDAY));
     const taken = carriedToMonday(own, run, MONDAY, schedule, [], true)!;
     expect(opening(taken)[0]).toBe(false);
-    const back = carryUndone(taken, run, MONDAY, schedule)!;
+    const back = carryUndone(taken, run, MONDAY, schedule, true)!;
     expect(back.workouts).toEqual(own.workouts);
+  });
+
+  it("moves no lift under one open on the phone, there or back", () => {
+    const run = longOn(opensOnLegs, SUNDAY);
+    const taken = carriedToMonday(own, run, MONDAY, schedule, [], true)!;
+    const startedAs = {
+      weekNumber: taken.weekNumber,
+      dayIndex: 0,
+      dayIdentity: workoutCompletionDayIdentity(taken.workouts[0])!,
+      liftWeekKey: taken.liftWeekKey,
+    };
+    const lands = (state: ProgramState) =>
+      completionLandsOn(state, startedAs, "w1");
+    expect(lands(taken)).toBe(true);
+    const back = carryUndone(taken, run, MONDAY, schedule)!;
+    expect(back.runDays!.some((rd) => rd.carried)).toBe(false);
+    expect(back.workouts).toEqual(taken.workouts);
+    expect(lands(back)).toBe(true);
+    // Moved, its finish would find another session in its place.
+    expect(lands(carryUndone(taken, run, MONDAY, schedule, true)!)).toBe(false);
+    // The next rollover gives the plan's order back all the same.
+    const next = plus(MONDAY, 7);
+    expect(names(roll(home, done(back), next))).toEqual(
+      names(roll(home, done(own), next))
+    );
+    // And the offer says the lift stays, as it will.
+    const offer = (underWay: boolean) =>
+      liftBesideCarriedLine(liftBesideCarried(own, MONDAY, schedule, underWay));
+    expect(offer(false)).toMatch(/^Monday’s lift becomes Upper/);
+    expect(offer(true)).toMatch(/^Monday’s lift stays: Lower [AB]/);
   });
 
   it("gives the plan's order back at the next rollover", () => {
@@ -235,6 +276,178 @@ describe.each([
     expect(monday.workouts).toEqual(roll(home, all, MONDAY).workouts);
     // The one named on Sunday is the one that is there on Monday.
     expect(said(home, roll(home, all, MONDAY), MONDAY)).toBe(line);
+  });
+
+  it("names the session still to do on Monday in a week started early", () => {
+    const early = { ...home.state, liftWeekKey: MONDAY };
+    const saturday = done(early, 1);
+    const [, second] = liftWeekDayNames(names(early));
+    expect(said(home, saturday, SUNDAY)).toBe(
+      `Monday’s lift stays: ${second}, which works your legs.`
+    );
+    const monday = roll(home, carriedOn(home, saturday, SUNDAY), MONDAY);
+    expect(monday.workouts).toEqual(saturday.workouts);
+    // On the Monday, one done is that day's.
+    expect(said(home, saturday, MONDAY)).toBeNull();
+  });
+});
+
+describe("lifts built again on the Monday the long run is on", () => {
+  it.each([
+    { lifts: 4, runs: 2, to: 4 },
+    { lifts: 6, runs: 3, to: 6 },
+    { lifts: 5, runs: 3, to: 6 },
+  ])(
+    "$lifts lifts and $runs runs, now $to: no leg session goes back beside it",
+    ({ lifts, runs, to }) => {
+      const home = setUp(lifts, runs);
+      const { profile } = home;
+      const all = done(home.state);
+      const plan = roll(home, all, MONDAY);
+      const long = longOn(all, SUNDAY);
+      const carried = carriedToMonday(
+        plan,
+        long,
+        MONDAY,
+        profile.weekSchedule!
+      )!;
+      const saved = savedLiftPlan(profile);
+      const save = (state: ProgramState, today = MONDAY) =>
+        buildPlan({
+          ...liftPlanInput({
+            profile,
+            programState: state,
+            saved,
+            draft: { ...saved, liftDays: to, sessionMinutes: 45 },
+            recentLayoff: "none",
+            recentRuns: [],
+            rebuildLiftDays: true,
+          }),
+          currentDate: today,
+        });
+      const opensOnLegs = (state: ProgramState) =>
+        isLowerBodyDay(state.workouts[0]);
+      const rebuilt = save(carried);
+      const monday = rebuilt.weekSchedule.find((d) => d.day === 1)!.type;
+      expect(monday === "lift" || monday === "both").toBe(true);
+      expect(
+        rebuilt.programState.runDays!.some(
+          (run) => run.carried && run.date === MONDAY
+        )
+      ).toBe(true);
+      expect(opensOnLegs(rebuilt.programState)).toBe(false);
+      // Done already, or on a later day, the Monday has gone by, and the
+      // plan opens as it is built, on legs.
+      const ran = {
+        ...carried,
+        manualCompletions: { [long]: { completedAt: 1 } },
+      } as unknown as ProgramState;
+      expect(opensOnLegs(save(ran).programState)).toBe(true);
+      expect(opensOnLegs(save(carried, plus(MONDAY, 1)).programState)).toBe(
+        true
+      );
+    }
+  );
+
+  it("leaves the days alone when a save keeps them", () => {
+    const home = setUp(4, 2);
+    const plan = roll(home, done(home.state), MONDAY);
+    // Put there with a lift open, so its week never moved.
+    const under = carriedToMonday(
+      roll(home, done(home.state), MONDAY),
+      longOn(done(home.state), SUNDAY),
+      MONDAY,
+      home.profile.weekSchedule!
+    )!;
+    expect(names(under)).toEqual(names(plan));
+    const saved = savedLiftPlan(home.profile);
+    const kept = buildPlan({
+      ...liftPlanInput({
+        profile: home.profile,
+        programState: under,
+        saved,
+        draft: saved,
+        recentLayoff: "none",
+        recentRuns: [],
+      }),
+      currentDate: MONDAY,
+    }).programState;
+    expect(names(kept)).toEqual(names(plan));
+  });
+});
+
+describe("what Sunday says of Monday's lift, whatever the week left undone", () => {
+  it.each([
+    // The weeks setup makes with a long run on Sunday and a lift on Monday.
+    [4, 2],
+    [5, 3],
+    [6, 2],
+    [6, 3],
+  ])("%i lifts and %i runs: the session Monday opens with", (lifts, runs) => {
+    const home = setUp(lifts, runs);
+    const { profile } = home;
+    const tomorrow = (programState: ProgramState, sunday: string) =>
+      liftsOpeningNextWeek(
+        layOutWeek({
+          weekKey: localWeekKey(parseLocalDate(sunday)),
+          today: sunday,
+          profile,
+          programState,
+          workouts: [],
+          runs: [],
+          claimMap: new Map(),
+        }),
+        profile,
+        programState
+      )[0];
+    let sundaysNamed = 0;
+    // Over two Sundays running, so the second is read off a week whose order
+    // the first has already moved.
+    let start = home.state;
+    let sunday = SUNDAY;
+    for (let week = 0; week < 2; week++) {
+      let carriedWeek: ProgramState | null = null;
+      for (let mask = 0; mask < 1 << lifts; mask++) {
+        const left: ProgramState = {
+          ...start,
+          workouts: start.workouts.map((day, i) => ({
+            ...day,
+            completed: (mask & (1 << i)) !== 0,
+          })),
+        };
+        const long = left.runDays!.find(
+          (rd) => rd.date === sunday && isLongScheduledRun(rd)
+        );
+        if (!long) continue;
+        const waiting = carriedToMonday(
+          left,
+          long.id!,
+          sunday,
+          profile.weekSchedule!
+        );
+        if (!waiting) continue;
+        const monday = roll(home, waiting, plus(sunday, 1));
+        carriedWeek = monday;
+        const label = `week ${week}, done ${mask.toString(2)}`;
+        const named = liftWeekDayNames(names(monday))[0];
+        const beside = liftBesideCarried(left, sunday, profile.weekSchedule);
+        if (beside) {
+          sundaysNamed += 1;
+          expect(beside.instead ?? beside.lift, label).toBe(named);
+        }
+        // And Home's "tomorrow", where Monday has a lift.
+        const next = tomorrow(waiting, sunday);
+        if (next?.date === plus(sunday, 1))
+          expect(
+            liftWeekDayNames(names(left))[next.lift.index!],
+            `${label}, Home`
+          ).toBe(named);
+      }
+      if (!carriedWeek) break;
+      start = carriedWeek;
+      sunday = plus(sunday, 7);
+    }
+    expect(sundaysNamed).toBeGreaterThan(0);
   });
 });
 

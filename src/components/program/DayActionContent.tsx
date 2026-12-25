@@ -93,10 +93,7 @@ import {
   movedToTomorrow,
   type LongRunOffer,
 } from "@/features/program/carriedRun";
-import {
-  liftBesideCarried,
-  liftBesideCarriedLine,
-} from "@/features/program/carriedLifts";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import LongRunNotice from "@/components/program/LongRunNotice";
 import {
   resolveTrainingDayForDate,
@@ -239,6 +236,7 @@ export default function DayActionContent({
 }: DayActionContentProps) {
   const unit = useDistanceUnit();
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   // RUN-RESCHEDULE-01: reveal the destination-day picker inline.
   const [showMovePicker, setShowMovePicker] = useState(false);
   // Mark as done, on a run-walk session, asks how it went first.
@@ -336,9 +334,6 @@ export default function DayActionContent({
       ? longRunOffer
       : null;
   const mondayType = profile?.weekSchedule?.find((d) => d.day === 1)?.type;
-  const mondayLift = liftBesideCarriedLine(
-    liftBesideCarried(programState, todayKey, profile?.weekSchedule)
-  );
   const carried = run.runDay?.carried;
   // A mark that counts a saved run asks nothing: that run has its answer.
   const markAsksRanAll =

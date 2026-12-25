@@ -506,6 +506,26 @@ export function layAfterRace(
 }
 
 /**
+ * The order the next week opens in, as indexes into `workouts`: the plan's
+ * own where this week moved it (`withPlacesBack`), from the session at
+ * `upNext`. What a line read before the rollover names (`carriedLifts.ts`,
+ * `liftsOpeningNextWeek`).
+ */
+export function openingOrder(
+  workouts: readonly WorkoutDay[],
+  upNext: number,
+  weekWasTrained: boolean
+): number[] {
+  const places = workouts.map((day, i) => day.placeBeforeRace ?? i);
+  const isMoved = workouts.some((day) => day.placeBeforeRace !== undefined);
+  const order = places
+    .map((_, i) => i)
+    .sort((a, b) => places[a] - places[b] || a - b);
+  const lead = isMoved && !weekWasTrained ? 0 : order.indexOf(upNext);
+  return lead > 0 ? [...order.slice(lead), ...order.slice(0, lead)] : order;
+}
+
+/**
  * The plan's own order again, after a week `layAfterRace` moved, and where
  * the session at `upNext` is in it: the one the week didn't reach still
  * opens the next (Lift4 (11)). A week with nothing done opens as the plan

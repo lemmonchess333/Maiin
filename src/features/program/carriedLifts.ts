@@ -26,8 +26,8 @@ import {
   localDateString,
 } from "@/lib/dateHelpers";
 import { liftWeekDayNames } from "@/lib/liftDayLabel";
-import type { ScheduleDay } from "@/lib/scheduleUtils";
-import { liftDatesOf } from "./afterRace";
+import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
+import { liftDatesOf, openingOrder } from "./afterRace";
 import { isLowerBodyDay } from "./easierToday";
 import { nextUpIndex } from "./nextUpCursor";
 import type { ProgramState, WorkoutDay } from "./programTypes";
@@ -39,7 +39,7 @@ export type CarriedLiftsState = Partial<
     "workouts" | "nextWorkoutOverride" | "raceWeek" | "liftWeekKey" | "runDays"
   >
 >;
-type Schedule = readonly Pick<ScheduleDay, "day" | "type">[];
+type Schedule = ReadonlyArray<{ day: number; type: string }>;
 
 const toDo = (day: WorkoutDay) => !day.completed && day.skipped !== true;
 
@@ -61,13 +61,15 @@ function longRunEves(
  * where another can go there; the fewest on the eve of the week's own long
  * run or on two days running, which the plan's order is chosen by
  * (`orderForAdjacency`); then as few places changed as can be. Sessions with
- * leg lifts keep their order among themselves, and so do the others.
+ * leg lifts keep their order among themselves, and so do the others, but for
+ * the one at `opensWith`, which goes first of them.
  */
 function orderAroundCarried(
   workouts: readonly WorkoutDay[],
   monday: string,
   weekSchedule: Schedule,
-  runDays: CarriedLiftsState["runDays"]
+  runDays: CarriedLiftsState["runDays"],
+  opensWith?: number
 ): number[] | null {
   // With no stored layout, which day the first lift is on is not known.
   if (weekSchedule.length === 0) return null;
@@ -84,6 +86,8 @@ function orderAroundCarried(
   const wasLegs = workouts.map(isLowerBodyDay);
   const legs = workouts.flatMap((_, i) => (wasLegs[i] ? [i] : []));
   const others = workouts.flatMap((_, i) => (wasLegs[i] ? [] : [i]));
+  const named = others.indexOf(opensWith ?? -1);
+  if (named > 0) others.unshift(...others.splice(named, 1));
   let best: { slots: boolean[]; cost: number[] } | null = null;
   // Which places take a session with leg lifts: at most seven, so 128 to try.
   for (let mask = 0; mask < 1 << n; mask++) {
@@ -136,7 +140,10 @@ function isWhole(state: CarriedLiftsState, monday: string): boolean {
 export function withLiftsAroundCarried<S extends CarriedLiftsState>(
   state: S,
   monday: string,
-  weekSchedule: Schedule
+  weekSchedule: Schedule,
+  /** The session Sunday said Monday takes, as an index into its lifts, where
+   *  the rollover has ordered the week since (`advanceWeek`). */
+  opensWith?: number
 ): S {
   if (!isWhole(state, monday)) return state;
   const workouts = state.workouts!;
@@ -144,7 +151,8 @@ export function withLiftsAroundCarried<S extends CarriedLiftsState>(
     workouts,
     monday,
     weekSchedule,
-    state.runDays
+    state.runDays,
+    opensWith
   );
   if (!order) return state;
   return {
@@ -154,6 +162,26 @@ export function withLiftsAroundCarried<S extends CarriedLiftsState>(
       placeBeforeRace: from,
     })),
   };
+}
+
+/**
+ * The same for a week whose lifts have just been built again (new lift days,
+ * a new session length, a reset) on the Monday a carried long run is still to
+ * do on: built again it opens as the plan does, on a leg session or not.
+ */
+export function withLiftsAroundTodaysCarried<
+  S extends CarriedLiftsState & Pick<ProgramState, "manualCompletions">,
+>(state: S, today: string, weekSchedule: Schedule): S {
+  const isStillToDo = state.runDays?.some(
+    (run) =>
+      run.carried &&
+      run.date === today &&
+      getScheduledRunStatus(run) === "planned" &&
+      !(run.id && state.manualCompletions?.[run.id])
+  );
+  return isStillToDo
+    ? withLiftsAroundCarried(state, today, weekSchedule)
+    : state;
 }
 
 /** The plan's own order again, once the long run has left Monday; as it is
@@ -187,12 +215,14 @@ export interface LiftBesideCarried {
  * What the offer and the confirmation say of Monday's lift; null when Monday
  * has none, or one with no leg lifts. `today` is the run's Sunday or the
  * Monday after it: on the Sunday the week isn't built, and this is the order
- * the rollover opens it in.
+ * the rollover opens it in. On the Monday no lift moves while one is
+ * `underWay`, open on the phone or not saved yet, so the offer says it stays.
  */
 export function liftBesideCarried(
   state: CarriedLiftsState | null | undefined,
   today: string,
-  weekSchedule: Schedule | null | undefined
+  weekSchedule: Schedule | null | undefined,
+  underWay = false
 ): LiftBesideCarried | null {
   const plan = state?.workouts ?? [];
   if (!state || plan.length === 0 || !weekSchedule?.length) return null;
@@ -208,17 +238,29 @@ export function liftBesideCarried(
   const up = nextUpIndex(state as Pick<ProgramState, "workouts">);
   if (!isNextWeek) {
     if (up < 0 || !isLowerBodyDay(plan[up])) return null;
-    // One done today is Monday's; the next up is for another day.
-    if (state.liftWeekKey === monday && plan.some((day) => day.completed))
+    // On the Monday, one done is that day's, and the next up is for another.
+    // Done by the Sunday, in a week started early, it was not.
+    if (
+      !isSunday &&
+      state.liftWeekKey === monday &&
+      plan.some((day) => day.completed)
+    )
       return null;
     // On the Monday, moved already.
-    const moved = withLiftsAroundCarried(state, monday, weekSchedule);
+    const moved =
+      underWay && !isSunday
+        ? state
+        : withLiftsAroundCarried(state, monday, weekSchedule);
     const first = moved === state ? null : moved.workouts![0].placeBeforeRace!;
     return { lift: names[up], instead: first === null ? null : names[first] };
   }
-  const opens = Math.max(up, 0);
+  const rotated = openingOrder(
+    plan,
+    up,
+    plan.some((day) => day.completed)
+  );
+  const opens = rotated[0];
   if (!isLowerBodyDay(plan[opens])) return null;
-  const rotated = plan.map((_, k) => (opens + k) % plan.length);
   const first = rotated[opensAroundCarried(rotated.map((i) => plan[i]))];
   return {
     lift: names[opens],

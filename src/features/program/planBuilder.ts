@@ -129,6 +129,7 @@ import {
   raceNotRun,
   raceRunBefore,
 } from "./afterRace";
+import { withLiftsAroundTodaysCarried } from "./carriedLifts";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
@@ -558,6 +559,8 @@ function buildLiftProgram(
   /** The session length the workouts are fitted to; absent for a plan
    *  kept as it was, built before plans were fitted to time. */
   sessionMinutes?: number;
+  /** Whether the days were built, and not the plan's own kept. */
+  isBuilt: boolean;
 } {
   const existing = input.existingState?.workouts;
   const loadCtx = loadContextFrom({
@@ -932,6 +935,7 @@ function buildLiftProgram(
     // New days or a new session length build the week's sets afresh, so a
     // week made lighter goes lighter again (`keepWeekLighter`).
     workouts: weekBuilt,
+    isBuilt: !preserve,
     ...(sessionMinutes !== undefined ? { sessionMinutes } : {}),
   };
 }
@@ -1806,7 +1810,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
       previous: input.existingState?.runDays,
     }
   );
-  const { splitType, workouts, sessionMinutes } = buildLiftProgram(
+  const { splitType, workouts, sessionMinutes, isBuilt } = buildLiftProgram(
     input,
     plannedQualityRunDays(firstFullWeek ?? runDays)
   );
@@ -1957,7 +1961,18 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // The days the plan held off, a pause that ends here with its plan
     // included.
     programState: carried
-      ? keepingOffRecord(carried, programState, input.currentDate)
+      ? keepingOffRecord(
+          carried,
+          // D4: days built again on the Monday Sunday's long run is done on.
+          isBuilt
+            ? withLiftsAroundTodaysCarried(
+                programState,
+                input.currentDate,
+                weekSchedule
+              )
+            : programState,
+          input.currentDate
+        )
       : programState,
     weekSchedule,
     profileUpdates,

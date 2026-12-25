@@ -950,13 +950,35 @@ export function rollRunWeek(
     recentRuns,
     recentRunsAsOf
   );
-  const advanced = liftsAhead
-    ? { ...rolling }
-    : advanceLiftWeek(rolling, profile, next.weekStart, runs, recentRuns);
   // D4: Sunday's long run, put off to tomorrow, goes on the new week's
   // Monday, and the week it was planned in is kept without it.
   const { runDays: weekLeft, carried } = splitCarried(rolling.runDays ?? []);
   const withCarried = carried && carriedWeek(runs, carried, next.weekStart);
+  // Its lifts open with a session that leaves the legs alone that day, while
+  // that day is still ahead.
+  const besideCarried =
+    withCarried && (next.plannedFrom ?? next.weekStart) <= next.weekStart
+      ? withCarried
+      : undefined;
+  const advanced = !liftsAhead
+    ? advanceLiftWeek(
+        rolling,
+        profile,
+        next.weekStart,
+        runs,
+        recentRuns,
+        besideCarried
+      )
+    : {
+        ...rolling,
+        ...(besideCarried && {
+          workouts: withLiftsAroundCarried(
+            { ...rolling, runDays: besideCarried },
+            next.weekStart,
+            profile?.weekSchedule ?? []
+          ).workouts,
+        }),
+      };
   const kept = runWeeksKept({
     ...rolling,
     runDays:
@@ -964,14 +986,6 @@ export function rollRunWeek(
         ? [...weekLeft, notCarried(carried, profile?.weekSchedule ?? [])]
         : weekLeft,
   });
-  // Its lifts open with a session that leaves the legs alone that day, while
-  // that day is still ahead.
-  if (withCarried && (next.plannedFrom ?? next.weekStart) <= next.weekStart)
-    advanced.workouts = withLiftsAroundCarried(
-      { ...advanced, runDays: withCarried },
-      next.weekStart,
-      profile?.weekSchedule ?? []
-    ).workouts;
   if (kept) advanced.runWeekHistory = kept;
   const rested = restedRunDaysAfter(rolling, profile);
   if (rested.length > 0) advanced.restedRunDays = rested;
@@ -1064,13 +1078,16 @@ export function runWeeksKept(
  * (`runs.raceBlock`) and the quality runs the week holds (Pgm9 STATUS).
  * `runs` is null for a plan that follows its lifts (`rollLiftWeeks`).
  * `recentRuns` say whether the race of the week left was run (`raceNotRun`).
+ * `carriedRunDays` are the week's runs where Sunday's long one is on its
+ * Monday.
  */
 export function advanceLiftWeek(
   state: ProgramState,
   profile: UserProfile,
   nextLiftWeekKey: string,
   runs: NextRunWeek | null,
-  recentRuns: readonly DatedRun[] | null = null
+  recentRuns: readonly DatedRun[] | null = null,
+  carriedRunDays?: readonly ScheduledRunDay[]
 ): ProgramState {
   return advanceWeek(
     state,
@@ -1083,6 +1100,7 @@ export function advanceLiftWeek(
       weekSchedule: profile.weekSchedule,
       backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
       recentRuns,
+      ...(carriedRunDays && { carriedRunDays }),
       // The quality runs the week rolled into holds (Pgm9 STATUS).
       ...(runs && { qualityRunDays: plannedQualityRunDays(runs.runDays) }),
     }

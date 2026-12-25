@@ -50,16 +50,11 @@ import {
 import { captureError } from "@/lib/errorReporting";
 import { doc, getDoc, getDocFromCache, onSnapshot } from "firebase/firestore";
 import {
-  hasPendingProgrammeCompletion,
   queuedWritesVersion,
   subscribeQueuedWrites,
   workoutCompletionDayIdentity,
 } from "@/lib/offlineQueue";
-import {
-  isLiftSessionOpen,
-  liftSessionVersion,
-  subscribeLiftSession,
-} from "./openLiftSession";
+import { liftSessionVersion, subscribeLiftSession } from "./openLiftSession";
 import { describeRejection, stripCallablePrefix } from "@/lib/callableErrors";
 import { auth, db } from "@/lib/firebase";
 import { useAuth, type UserProfile } from "@/lib/auth";
@@ -104,10 +99,7 @@ import {
   storedRunClears,
   subscribeStoredRunClears,
 } from "@/lib/runResumeStorage";
-import {
-  earlierWeeksRunOnPhone,
-  planWeeksLiftOnPhone,
-} from "./sessionsOnPhone";
+import { earlierWeeksRunOnPhone, liftUnderWay } from "./sessionsOnPhone";
 import {
   migrateProgramState,
   backfillWeekScheduleIfMissing,
@@ -231,7 +223,7 @@ import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
-import { withLiftsAroundCarried } from "./carriedLifts";
+import { withLiftsAroundTodaysCarried } from "./carriedLifts";
 import { carriedToMonday, carryUndone, lighterAfterCarry } from "./carriedRun";
 import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/crowdedWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
@@ -330,21 +322,8 @@ function finishOutstanding(
   programState: ProgramState
 ): boolean {
   return (
-    liftOutstanding(uid, programState) ||
+    liftUnderWay(uid, programState) ||
     (!!uid && earlierWeeksRunOnPhone(uid, todayKey))
-  );
-}
-
-/** Its lifts alone: one the plan's order must not move under. */
-function liftOutstanding(
-  uid: string | undefined,
-  programState: ProgramState
-): boolean {
-  return (
-    isLiftSessionOpen() ||
-    (!!uid &&
-      (hasPendingProgrammeCompletion(uid) ||
-        planWeeksLiftOnPhone(uid, programState)))
   );
 }
 
@@ -2369,12 +2348,11 @@ export function useProgram() {
         kind === "carryRunToMonday" && localWeekKey() === today
           ? lighterAfterCarry(programState, today)
           : [];
-      // And its lifts open with one that leaves the legs alone, but not
-      // under a session open on this phone or one not saved yet.
+      // And its lifts open with one that leaves the legs alone, or go back
+      // to the plan's order, but not under a session open on this phone or
+      // one not saved yet.
       const movesLifts =
-        kind === "carryRunToMonday" &&
-        localWeekKey() === today &&
-        !liftOutstanding(user.uid, programState);
+        localWeekKey() === today && !liftUnderWay(user.uid, programState);
       const apply = (state: ProgramState) =>
         kind === "carryRunToMonday"
           ? carriedToMonday(
@@ -2385,7 +2363,7 @@ export function useProgram() {
               runSwaps,
               movesLifts
             )
-          : carryUndone(state, runDayId, today, weekSchedule);
+          : carryUndone(state, runDayId, today, weekSchedule, movesLifts);
       if (!apply(programState)) return declineStale("Couldn’t move that run.");
       const timeZone = getDeviceTimezone();
       return runProgramCommand(
@@ -2750,15 +2728,11 @@ export function useProgram() {
           ...(base?.restedRunDays && { restedRunDays: base.restedRunDays }),
         };
         // D4: a long run still to do on this Monday keeps its lift.
-        const newState = (runDays ?? []).some(
-          (run) => run.carried && run.date === localWeekKey()
-        )
-          ? withLiftsAroundCarried(
-              rebuilt,
-              localWeekKey(),
-              overrides?.weekSchedule ?? profile.weekSchedule ?? []
-            )
-          : rebuilt;
+        const newState = withLiftsAroundTodaysCarried(
+          rebuilt,
+          localDateString(),
+          overrides?.weekSchedule ?? profile.weekSchedule ?? []
+        );
         // And the days it held off for being ill or hurt.
         return base
           ? keepingOffRecord(base, newState, localDateString())

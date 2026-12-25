@@ -1482,9 +1482,25 @@ describe("carryRunToMonday and undoCarriedRun (D4)", () => {
     expect(names(carry({ movesLifts: false }))).toEqual(["Lower", "Upper"]);
     const today = carry({ movesLifts: true });
     expect(names(today)).toEqual(["Upper", "Lower"]);
-    const back = send("undoCarriedRun", today, "2026-03-09T09:00:00Z");
+    const undo = (over) =>
+      apply(
+        {
+          kind: "undoCarriedRun",
+          commandId: CMD,
+          runDayId: "long",
+          timeZone: "Europe/London",
+          ...over,
+        },
+        today,
+        profile,
+        Date.parse("2026-03-09T09:00:00Z")
+      ).state;
+    const back = undo({ movesLifts: true });
     expect(back.workouts).toMatchObject(workouts);
     expect("placeBeforeRace" in back.workouts[0]).toBe(false);
+    // Not under a lift open on the phone, which says nothing of them.
+    expect(names(undo({}))).toEqual(["Upper", "Lower"]);
+    expectHttps(() => undo({ movesLifts: "yes" }), "invalid-argument");
     expectHttps(() => carry({ movesLifts: "yes" }), "invalid-argument");
   });
 

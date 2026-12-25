@@ -247,9 +247,14 @@ describe("Sunday's long run on Monday: client vs functions mirror", () => {
       const app = carriedToMonday(...args)!;
       expect(server.carriedToMonday(...args)).toEqual(app);
       if (app.workouts !== state.workouts) moved += 1;
-      const back = carryUndone(app, "long", MONDAY, schedule)!;
-      expect(server.carryUndone(app, "long", MONDAY, schedule)).toEqual(back);
+      const undo = [app, "long", MONDAY, schedule] as const;
+      const back = carryUndone(...undo, true)!;
+      expect(server.carryUndone(...undo, true)).toEqual(back);
       expect(back.workouts).toEqual(state.workouts);
+      // Under a session open on the phone they stay where they are.
+      const held = carryUndone(...undo)!;
+      expect(server.carryUndone(...undo)).toEqual(held);
+      expect(held.workouts).toEqual(app.workouts);
     }
     expect(moved).toBeGreaterThan(50);
   });

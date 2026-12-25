@@ -402,7 +402,7 @@ function carriedToMonday(
 
 /** The plan with a carried run back on its Sunday, and Monday's own run back
  *  on Monday; null when there is none, or its Monday has gone. */
-function carryUndone(state, runDayId, today, weekSchedule) {
+function carryUndone(state, runDayId, today, weekSchedule, movesLifts) {
   const live = rows(state.runDays);
   const run = live.find((rd) => isPlainObject(rd) && rd.id === runDayId);
   if (
@@ -422,7 +422,7 @@ function carryUndone(state, runDayId, today, weekSchedule) {
   const weeks = rows(state.runWeekHistory);
   return withFlag(
     {
-      ...withLiftsBack(state),
+      ...(movesLifts ? withLiftsBack(state) : state),
       runDays: [
         ...notLighter(
           live.filter((rd) => rd !== run),

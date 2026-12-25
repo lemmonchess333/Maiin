@@ -1005,6 +1005,56 @@ describe("every migrated writer sends a command the server accepts", () => {
     }
   });
 
+  it("puts the lifts back with an undone long run, but not under an open one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 2, 9, 12));
+      seedFirestore({
+        [RUN_PROGRAM]: {
+          weekNumber: 1,
+          splitType: "upper_lower",
+          goal: "recomp",
+          workouts: [],
+          liftWeekKey: "2026-03-09",
+          runDays: [
+            {
+              id: "long",
+              dayIndex: 1,
+              date: "2026-03-09",
+              weekKey: "2026-03-09",
+              templateId: "long_12k",
+              type: "long",
+              status: "planned",
+              completed: false,
+              carried: { from: "2026-03-08" },
+            },
+          ],
+          runPlan: { mode: "race_prep", currentWeek: 2, totalWeeks: 12 },
+          settings: { autoProgression: true, smallPlates: false },
+        } as unknown as Record<string, unknown>,
+      });
+      const hook = renderHook(() => useProgram());
+      await waitFor(() =>
+        expect(hook.result.current.programState).toBeTruthy()
+      );
+      const undone = async () => {
+        sendProgramCommand.mockClear();
+        await act(async () => {
+          await hook.result.current.undoCarriedRun("long");
+        });
+        return sendProgramCommand.mock.calls.map(([command]) => command);
+      };
+      const close = openLiftSession();
+      const underWay = await undone();
+      close();
+      expect(underWay).toMatchObject([{ kind: "undoCarriedRun" }]);
+      expect(underWay[0]).not.toHaveProperty("movesLifts");
+      expect(await undone()).toMatchObject([{ movesLifts: true }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("startTrainingBlock — needs its own fixture", async () => {
     // Cannot share the block above. `startTrainingBlock` refuses when a
     // block already exists, and ending the seeded one only clears it
