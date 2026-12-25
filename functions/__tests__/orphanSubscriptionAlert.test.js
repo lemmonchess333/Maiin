@@ -10,7 +10,7 @@
  *     too, however long ago it was deleted.
  *   - Neither is said twice, or said of a subscription that can't charge.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -22,6 +22,9 @@ const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
 const { deleteAccount } = require("../accountDeletion");
 const { retryBilling } = require("../lib/accountDeletionRetry");
 const { handleWebhook } = require("../revenueCat")._internals;
+const admin = require("../lib/adminSdk");
+const jobRuns = require("../lib/jobRuns");
+const { resumeAccountDeletions } = require("../index");
 
 const now = Date.parse("2027-12-28T12:00:00Z");
 const MINUTE = 60_000;
@@ -249,6 +252,49 @@ describe("a website payment for an account that has gone", () => {
   it("says nothing about an account that is there", async () => {
     const db = memoryFirestore({ "users/alice": {} });
     await deliver(db, renewal());
+    expect(queued(db)).toEqual([]);
+  });
+});
+
+/** The job as it is deployed: every test above hands retryBilling its own
+ *  sender, so only this one fails if index.js stops giving it one. */
+describe("the five-minute job", () => {
+  const { recordJobRun } = jobRuns;
+  const stand = (name, value) =>
+    Object.defineProperty(admin, name, { value, configurable: true });
+
+  afterEach(() => {
+    for (const name of ["firestore", "auth", "storage"]) delete admin[name];
+    jobRuns.recordJobRun = recordJobRun;
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("emails the owner through Resend, and lets the task go", async () => {
+    const db = memoryFirestore({
+      "accountDeletionBilling/web_alice": {
+        alert: "deleted",
+        uid: "alice",
+        sandbox: false,
+        nextAttemptAt: new Date(0),
+      },
+    });
+    stand("firestore", () => db);
+    stand("auth", () => ({}));
+    stand("storage", () => ({ bucket: () => ({}) }));
+    jobRuns.recordJobRun = (_db, _name, job) => job();
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    const fetched = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetched);
+
+    await resumeAccountDeletions.run({});
+
+    expect(fetched).toHaveBeenCalledOnce();
+    const [url, init] = fetched.mock.calls[0];
+    expect(new URL(url).host).toBe("api.resend.com");
+    const email = JSON.parse(init.body);
+    expect(email.to).toContain("support@troposfit.com");
+    expect(email.text).toContain("RevenueCat customer: alice");
     expect(queued(db)).toEqual([]);
   });
 });
