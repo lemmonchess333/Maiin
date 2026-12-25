@@ -204,10 +204,10 @@ const screens = (first: Shown, second: Shown) =>
 /** Each page's part. Home's stands under its words, the rest beside them. */
 export const PARTS: Partial<Record<SitePageKey, string>> = {
   home: weekOfPhotos,
-  lifting: screens(["set-log"], ["muscle-map", 0.064]),
-  running: screens(["run-detail"], ["race-day", 0.172]),
+  lifting: screens(["set-log"], ["muscle-map", 0.068]),
+  running: screens(["run-detail"], ["race-day", 0.177]),
   food: `<div class="pair">${screen("food-day", "top:64px;left:60px;width:436px", 0.03)}</div>`,
-  social: screens(["challenge", 0.273], ["circle", 0.151]),
+  social: screens(["challenge", 0.281], ["circle", 0.151]),
   pro: carbs,
   racePlans: fourPlans,
   first5k: stages,

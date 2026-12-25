@@ -531,6 +531,15 @@ async function makePeople(
     require("../../functions/lib/challengeDefs.js") as {
       buildCurrentChallenges: (now: Date) => DocumentData[];
     };
+  // The tier the server writes with each total: without it the runner's own
+  // page still counts down to a medal they have.
+  const { resolveTier } = require("../../functions/lib/challengeTiers.js") as {
+    resolveTier: (
+      value: number,
+      tiers: unknown,
+      metric: string
+    ) => string | null;
+  };
   for (const { id, startDate, endDate, ...rest } of buildCurrentChallenges(
     new Date(now)
   )) {
@@ -547,7 +556,7 @@ async function makePeople(
         uid: who,
         displayName: name,
         currentValue: value,
-        tierAchieved: null,
+        tierAchieved: resolveTier(value, rest.tiers, rest.metric as string),
         joinedAt: Timestamp.fromMillis(now - 9 * day),
       });
     TOTALS.forEach(([name, share]) =>

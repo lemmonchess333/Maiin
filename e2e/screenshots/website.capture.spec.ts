@@ -179,7 +179,7 @@ test.describe("the website's app screens", () => {
     await open(page, "race", FRIDAY);
     await page.goto("program?tab=run");
     await page
-      .getByRole("button", { name: /Race pacing & fueling/ })
+      .getByRole("button", { name: /Race pacing & fuelling/ })
       .click({ timeout: 30_000 });
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.waitForTimeout(1_200);

@@ -33,11 +33,12 @@ the "i" at the map's corner, and a page that shows this screen large also
 says "Map: OpenFreeMap, OpenStreetMap contributors". The route is
 `scripts/website/flight/thames10k.json`, on paths and bridges throughout.
 
-`set-log`, `train-week` and `muscle-map` were taken on 24 December 2026 from
-this branch with main's #3930 merged in, so their exercise drawings are the
-ones the app ships. A change to the drawings, the plan or a screen's layout
-means taking them again, then `renderOgImages.ts lifting press`, whose share
-pictures are cut from them.
+All eleven were taken on 25 December 2026 from this branch with the settled
+design (#3937) merged in. A change to the drawings, the plan or a screen's
+layout means taking them again, then `pressScreens.ts` and
+`renderOgImages.ts lifting running food social press`, whose share pictures
+are cut from them: look at each one, since a sheet that opens a little lower
+moves its crop (`renderOgImagesParts.ts`).
 
 To take them again:
 

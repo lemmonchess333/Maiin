@@ -54,7 +54,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   challenge: screen(
     challenge,
-    "The February Mileage challenge: its medal, the three people furthest along, and a bar at 35.9 km, past the 10 km and 25 km medals and on the way to 50 km."
+    "The February Mileage challenge: silver won at 35.9 km with 14.1 km to gold, a bar past the 10 km and 25 km medals on the way to 50 km, and the three people furthest along."
   ),
   league: screen(
     league,
