@@ -125,6 +125,7 @@ import {
   stepsBackIn,
   liftDatesOf,
   raceRunBefore,
+  raceRunStands,
 } from "./afterRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
@@ -1102,7 +1103,8 @@ function raceRunKept(
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (kept && legsStillBack(kept)) return kept.raceRun;
   if (kept?.raceWeek !== "race" && kept?.raceWeek !== "after") return undefined;
-  if (kept.raceRun || !input.currentDate) return kept.raceRun;
+  if (kept.raceRun || !input.currentDate)
+    return raceRunStands(kept) ?? undefined;
   const tomorrow = addLocalDays(parseLocalDate(input.currentDate), 1);
   return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
 }

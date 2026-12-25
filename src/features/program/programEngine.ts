@@ -94,6 +94,8 @@ import { nextUpIndex } from "./nextUpCursor";
 import {
   layAfterRace,
   raceRunBefore,
+  raceRunStands,
+  raceWeekWithoutRace,
   stepsBackIn,
   legFreeWindow,
   liftDatesOf,
@@ -3547,11 +3549,23 @@ export function advanceWeek(
      does. Without a calendar cycle, or with a race plan placing the
      lighter weeks, the number carries on. */
   const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey) : null;
-  const raceWeek = raceLiftWeek(nextRaceWeek, state.raceWeek, raced !== null);
+  // A race skipped, or moved to a later date, leaves nothing to recover from:
+  // the plan is back the week after race week, or goes on to the race's new
+  // date. Race week was the lighter week, so it ends a cycle as one taken
+  // from Train does.
+  const noRace =
+    !!nextWeekKey &&
+    state.raceWeek === "race" &&
+    raceWeekWithoutRace(state, nextWeekKey);
+  const raceWeek = raceLiftWeek(
+    nextRaceWeek,
+    noRace ? undefined : state.raceWeek,
+    raced !== null
+  );
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    deloadIsThisWeeks(state) &&
+    (deloadIsThisWeeks(state) || noRace) &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3676,9 +3690,9 @@ export function advanceWeek(
      two or three weeks after the first this week is its taper or its race
      week, whose fewer sets stay. One a week after it leaves no week after,
      so its race week takes the step. */
+  const lastRace = raceRunStands(state) ?? raced;
   const legsBack =
-    (state.raceWeek === "after" &&
-      stepsBackIn((state.raceRun ?? raced)?.distance)) ||
+    (state.raceWeek === "after" && stepsBackIn(lastRace?.distance)) ||
     (state.raceWeek === "race" &&
       raceWeek === "race" &&
       stepsBackIn(raced?.distance));
@@ -3775,7 +3789,7 @@ export function advanceWeek(
     raceWeek === "after"
       ? raced
       : legsBack && raceWeek !== "race"
-        ? (state.raceRun ?? raced)
+        ? lastRace
         : null;
   if (raceWeek === "after" && nextWeekKey) {
     workouts = layAfterRace(

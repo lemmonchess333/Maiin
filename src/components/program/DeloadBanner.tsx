@@ -50,6 +50,10 @@ interface DeloadBannerProps {
   /** The week is a runner's first back from a break, which a run-only plan
    *  says in place of the taper's line. */
   returning?: boolean;
+  /** In the week after a race, what the plan can say of it (`lastRaceWas`):
+   *  run, once it is logged, as here without one; only that its day has
+   *  passed; or not run. */
+  lastRace?: "run" | "past" | "not-run";
   /** In the week after a race: the days with nothing heavy for the legs
    *  (`legFreeLine`), null after a race too short to have any. */
   legFree?: string | null;
@@ -89,6 +93,13 @@ interface DeloadBannerProps {
   sport?: "lift" | "run";
 }
 
+/** Why the week after a race has fewer sets, as far as the plan knows. */
+const AFTER_CLAUSE = {
+  run: " while you recover from the race",
+  past: ", after your race day",
+  "not-run": "",
+} as const;
+
 /**
  * Pgm3 locked deload banner. Sits above the DayStepper at the week
  * level so it's visible regardless of which day the user is
@@ -123,6 +134,7 @@ export default function DeloadBanner({
   reason,
   runsEased,
   raceWeek: liftRaceWeek,
+  lastRace = "run",
   legFree = null,
   nextWeek = null,
   legsBack = false,
@@ -207,8 +219,8 @@ export default function DeloadBanner({
                 }
               : raceWeek === "after"
                 ? {
-                    title: "Recovery",
-                    body: `Fewer sets this week while you recover from the race.${legFree ? ` ${legFree}` : ""} ${nextWeek ?? "The full plan is back next week."}`,
+                    title: lastRace === "not-run" ? "Lighter week" : "Recovery",
+                    body: `Fewer sets this week${AFTER_CLAUSE[lastRace]}.${legFree ? ` ${legFree}` : ""} ${nextWeek ?? "The full plan is back next week."}`,
                   }
                 : {
                     title: "Lighter week",

@@ -44,6 +44,7 @@ import {
 import { isRunStepBackWeek } from "@/features/program/runPlanTiming";
 import { loadsTheLegs } from "@/features/program/easierToday";
 import {
+  lastRaceWas,
   legFreeSessionLine,
   legsAtHalf,
   legsStillBack,
@@ -128,6 +129,20 @@ export const RACE_WEEK =
 
 export const RACE_AFTER =
   "This is a lighter week after your race, with fewer sets while you recover.";
+
+/** The same week before the race is logged, when the plan knows only that its
+ *  day has passed. */
+export const RACE_DAY_AFTER =
+  "This is a lighter week after your race day, with fewer sets.";
+
+/** And once the plan says the race wasn't run (`lastRaceWas`). */
+export const RACE_NOT_RUN = "This is a lighter week, with fewer sets.";
+
+const AFTER_LINE = {
+  run: RACE_AFTER,
+  past: RACE_DAY_AFTER,
+  "not-run": RACE_NOT_RUN,
+} as const;
 
 /* The second week after a marathon or an ultra (`legsBackIn`). */
 export const RACE_LEGS_BACK =
@@ -280,7 +295,7 @@ export function liftSessionPurpose(
             ? RACE_TAPER_LEGS_BACK
             : RACE_TAPER
           : raceWeek === "after"
-            ? RACE_AFTER
+            ? AFTER_LINE[lastRaceWas(programme)]
             : LIGHTER_WEEK
       );
       const legs =

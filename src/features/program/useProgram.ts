@@ -120,7 +120,7 @@ import {
   shouldAdvanceWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
-import { legsStillBack } from "./afterRace";
+import { lastRaceWas, legsStillBack } from "./afterRace";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import {
   nextRunWeek,
@@ -292,7 +292,7 @@ function declineWithReason(base: string, reason: string): ProgramOutcome {
 /** What "next week" says when it opens a lighter week, naming which of a
  *  race's final weeks it is (Lift4 (10)). */
 function lighterWeekStarted(
-  state: Pick<ProgramState, "raceWeek" | "raceRun">
+  state: Pick<ProgramState, "raceWeek" | "raceRun" | "runPlan" | "runDays">
 ): string {
   const { raceWeek } = state;
   if (raceWeek === "taper" && legsStillBack(state))
@@ -302,7 +302,9 @@ function lighterWeekStarted(
   if (raceWeek === "taper")
     return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
-    return "A lighter week after your race: fewer sets while you recover";
+    return lastRaceWas(state) === "run"
+      ? "A lighter week after your race: fewer sets while you recover"
+      : "A lighter week after your race day: fewer sets";
   return "A lighter week: fewer sets, at the same weights";
 }
 
