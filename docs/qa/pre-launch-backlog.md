@@ -52,7 +52,7 @@ would want.
 - [ ] **A real week's suggestions make sense.** On an account with seven
       or more days of food logged, open Food late in a day with 150 kcal
       or more left. Passing: "What fits the rest of today" is under the
-      composer (or "Your usual" is, never both), its list holds foods you
+      diary, and never on the page with "Your usual", its list holds foods you
       really eat at portions you would really have, none already logged
       today, and Log adds the food at that portion with an Undo toast.
 - [ ] **It stays out of the way.** Passing: no row on a morning with

@@ -117,6 +117,7 @@ import {
   rememberedLighterWeekOffer,
 } from "@/lib/lighterWeekOfferMemory";
 import { runHeaderLine } from "@/lib/runHeaderLine";
+import { keepTrainCard, rememberedTrainCard } from "@/lib/trainCardMemory";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
 import { deloadRunSwapCount } from "@/lib/deloadChangeSummary";
 import GuideHint from "@/components/guide/GuideHint";
@@ -162,6 +163,7 @@ function ProgramInner() {
   } = program;
   const { profile, refreshProfile } = useAuth();
   const todayKey = useLocalDateKey();
+  const todayWeekday = parseLocalDate(todayKey).getDay();
   const inFlight = useSessionsInFlight(profile?.uid);
   useRunFitnessAutoDerive();
   useRacePredictionCapture(programState);
@@ -432,7 +434,11 @@ function ProgramInner() {
   });
 
   if (loading) {
-    return <TrainSkeleton />;
+    return (
+      <TrainSkeleton
+        tallCard={rememberedTrainCard(profile, todayWeekday) === "tall"}
+      />
+    );
   }
 
   if (!programState || !prescription) {
@@ -1056,6 +1062,16 @@ function ProgramInner() {
       (isRestDay && hasStructuredRuns) ||
       resolvedRunPlan.inRecovery);
 
+  // The day Train opens on by itself, whose card its placeholder is the
+  // height of next time: not a past week, a day picked or one linked to.
+  const opensHere =
+    !isViewingHistory &&
+    chosenDate === null &&
+    chosenOverflowLift === null &&
+    effectiveUrlDay === null &&
+    effectiveUrlRday === null &&
+    urlTab === null;
+
   const canExportWeek = (profile?.weekSchedule?.length ?? 0) > 0;
   const canTakeLighterWeek =
     liftDayCount > 0 && !isViewingHistory && lighterWeekAllowed(programState);
@@ -1122,6 +1138,13 @@ function ProgramInner() {
         refreshing={pullRefreshing}
       />
       <LighterWeekOfferKeeper uid={storageUid} keep={offerToKeep} />
+      {opensHere && (
+        <TrainCardKeeper
+          uid={storageUid}
+          weekday={todayWeekday}
+          card={hasLiftOnView && !liftSecondaryOnDoubleDay ? "short" : "tall"}
+        />
+      )}
 
       {/* ── Unified 7-day hybrid week strip (replaces Lift | Run switcher) ── */}
       {showUnifiedWeekStrip && (
@@ -1541,5 +1564,21 @@ function LighterWeekOfferKeeper({
   useEffect(() => {
     keepLighterWeekOfferRecord(uid, keep);
   }, [uid, keep]);
+  return null;
+}
+
+/** Keeps which card Train opened on, for its placeholder the next time. */
+function TrainCardKeeper({
+  uid,
+  weekday,
+  card,
+}: {
+  uid: string;
+  weekday: number;
+  card: "short" | "tall";
+}) {
+  useEffect(() => {
+    keepTrainCard(uid, weekday, card);
+  }, [uid, weekday, card]);
   return null;
 }

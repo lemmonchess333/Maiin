@@ -6,10 +6,10 @@ import { FINISH_LINK, finishCountText } from "@/lib/finishMyDay";
 /**
  * The line that opens "What fits": what the row opens, and under it how
  * many of the person's foods it holds. What the day has left is on the
- * wheel above, so it is not said again here. It takes the place "Your
- * usual" has under the composer, and the two never show together. The
- * whole row is the control, so there is one thing to press and it is
- * 44px or more.
+ * wheel above, so it is not said again here. It stands under the diary, so
+ * arriving after the page moves no meal (§14ay), and never shows with
+ * "Your usual". The whole row is the control, so there is one thing to
+ * press and it is 44px or more.
  */
 export default function FinishDayRow({
   count,

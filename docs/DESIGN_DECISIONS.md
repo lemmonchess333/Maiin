@@ -299,8 +299,8 @@ Primitives (all in `src/components/program/`, fed by the pure view model in
 - **`ProgrammeWeekSelector`** — the one day-navigation primitive per tab
   (`2b4e07b8`, "competing navigators" unification): circular sport-coloured
   day cells (purple lift / coral run) in the Home WeekStrip visual language
-  (a done day is filled with its sport at 30% with a check, as Home fills a
-  logged day; it was the success green until DS3),
+  (a done day is filled in its sport with a white tick, §14ay; it was the
+  success green until DS3, then the sport at 30%),
   a real selected-key controller driving the content beneath it. Lift tab =
   split-ordered rotation cursor; Run tab = date-pinned 7-day selector
   (ADR-0002's dual ontology, per tab). Extras (logged runs that claimed no
@@ -1309,12 +1309,12 @@ The owner set a second set of mockups beside the redesign and asked for "the bes
 
 Asked whether anything else in the second set of mockups was better than ours (§14ax), the answer was how soon their lists start: four exercises on Train's first screen where ours showed one, and three meals on Food's where a day with a question about the target showed none. Shown five changes as pictures, the owner: "Yeah do those".
 
-- **A lift's card on Train is a third of a phone's height** (`photo-hero--brief`: 32%, 240 to 300 px), from 46%. On a 393 × 852 phone the exercises start 120 px higher, and nearly three show. Each lift photograph has its own cut (`CARD_CUT`), so the face stays above the words, and the shade comes in over 84 px, not 150.
-- **The card has no numbers line.** The lead lift's weight and last time are the list's first row, right under it. A first session keeps its step ("Pick a weight you could lift 3 more times"), and Home keeps the line, since it lists no exercises.
-- **A run, a rest day and a free day keep the taller card.** A run says more, and on the short one its words covered the photograph; nothing is listed under it.
-- **A day done is filled in its sport's colour with a white tick** in Train's week, half and half for a day of both, as Home fills its bars. A dark tint with a dot under it read as switched off. A filled day has no dot; the day you are on keeps its own.
+- **A lift's card on Train is a third of a phone's height** (`photo-hero--brief`: 32%, 240 to 300 px), from 46%. On a 393 × 852 phone the exercises start 120 px higher, and nearly three show. Each lift photograph has its own cut (`CARD_CUT`, the line under its face), which is slid to the top of the words on any phone and under any number of lines, so the face stays above them. The shade comes in over 84 px, not 150.
+- **The card has no numbers line.** The lead lift's weight and last time are the list's first row, right under it. The card says only what that row does not: a first session's step ("A starting weight. Change it if it feels off."), and why the weight goes back up after a session the plan had lighter ("Back at your usual weight"). Home keeps the line, since it lists no exercises.
+- **A run, a rest day and a free day keep the taller card.** A run says more, and on the short one its words covered the photograph; nothing is listed under it. While Train loads, the grey card is as tall as the one this weekday opened on last time (`rememberedTrainCard`).
+- **A day done is filled in its sport's colour with a white tick** in Train's week and its past weeks (`doneDayFill`), half and half for a day of both, as Home fills its bars. The colours are the ones made for white on top (`--running-fill`, `--lifting-fill`), 4.5:1 or more in both themes. A dark tint with a dot under it read as switched off. A filled day has no dot; the day you are on keeps its own.
 - **On Food, what comes and goes is under the diary**: "What fits the rest of today" and the question about the daily target. Both arrived above it a moment after the page, so they also moved every meal down. The wheel, the week, the macros and the box to type in are where they were.
-- **The race banner on Together is 228 px,** from 280, so Circles starts sooner. It grows with its words.
+- **The race banner on Together is 228 px,** from 280, so Circles starts sooner. It grows with its words, and while the group's count is read it waits at the height it had last time.
 - **A pin stands beside the live run's main figure.** A tap on distance, pace or time has always swapped it, and only a screen reader was told.
 - **Settings, Social & privacy says who can follow**: "Approved only" or "Open to all". It was the one row of its kind with nothing beside it.
 - **Not taken:** two-line exercise rows, which drop the weight or last time, and the mockup's smaller calorie ring.

@@ -196,8 +196,8 @@ describe("UnifiedTrainWeekStrip", () => {
     // A day done is a circle filled in its sport, which says it without a
     // dot: Mon a lift, Tue a run.
     const done = (i: number) => tabs[i].querySelector("[data-day-done]");
-    expect(done(0)).toHaveClass("bg-lifting");
-    expect(done(1)).toHaveClass("bg-running");
+    expect(done(0)).toHaveClass("bg-lifting-fill", "text-white");
+    expect(done(1)).toHaveClass("bg-running-fill", "text-white");
     for (const i of [0, 1])
       expect(tabs[i].querySelector("[data-sport-dot]")).toBeNull();
     // A day still to do keeps its number and its dots: Wed both, Thu none.

@@ -16,6 +16,7 @@ import {
   weeksToGoLine,
 } from "./planGroup";
 import { useRaceCohort } from "./useRaceCohort";
+import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
 import { cn } from "@/lib/utils";
 
@@ -38,15 +39,26 @@ import { cn } from "@/lib/utils";
 const SCRIM = `linear-gradient(to top, ${THEME.scrim} 0%, ${THEME.scrim} calc(100% - 2.5rem), transparent 100%)`;
 
 export default function RaceHero() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const overrides = useRaceEventOverrides();
   const race = planGroupRace(profile?.raceGoal, overrides, localDateString());
   const cohort = useRaceCohort(race?.def.id ?? null);
+  /* The group's line is read after the card is drawn. On a 320 px phone the
+     words fill the banner, so the line grew it by its own height and moved
+     Circles down: the card waits at the height it had last time. */
+  const { measure, height } = useRememberedHeight(
+    race ? `race-hero:${race.def.id}` : null,
+    { keepFor: user?.uid }
+  );
   if (!race) return null;
   const photo = spaceEditorialImage(race.def.id);
   const group = cohort.loading ? null : planGroupHeroCardLine(cohort.count);
   return (
     <Link
+      ref={measure}
+      style={
+        cohort.loading && height !== null ? { minHeight: height } : undefined
+      }
       to={`/space/${race.def.id}`}
       className={cn(
         "relative flex min-h-[228px] flex-col justify-end overflow-hidden rounded-2xl card-shadow",

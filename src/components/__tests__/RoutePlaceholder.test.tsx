@@ -5,7 +5,10 @@ import { noCountedSessionYet } from "@/lib/noCountedSession";
 import RoutePlaceholder from "../RoutePlaceholder";
 
 const account = vi.hoisted(() => ({
-  profile: null as { launchMilestones?: object } | null,
+  profile: null as {
+    launchMilestones?: object;
+    weekSchedule?: { day: number; type: string }[];
+  } | null,
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ profile: account.profile }),
@@ -45,6 +48,30 @@ describe("RoutePlaceholder", () => {
     expect(
       container.querySelector('[data-skeleton="performance-card"]')
     ).not.toBeNull();
+  });
+
+  it("holds Train's card at the height of a run's for someone who only runs", () => {
+    const week = (types: string[]) => types.map((type, day) => ({ day, type }));
+    const card = () =>
+      render(<RoutePlaceholder pathname="/program" />).container.querySelector(
+        '[data-skeleton-for="session"]'
+      );
+    account.profile = {
+      weekSchedule: week(["run", "rest", "run", "rest", "run", "rest", "rest"]),
+    };
+    expect(card()).not.toHaveClass("photo-hero--brief");
+    account.profile = {
+      weekSchedule: week([
+        "run",
+        "rest",
+        "lift",
+        "rest",
+        "run",
+        "rest",
+        "rest",
+      ]),
+    };
+    expect(card()).toHaveClass("photo-hero--brief");
   });
 
   it("draws the address's own placeholder with no profile to read", () => {
