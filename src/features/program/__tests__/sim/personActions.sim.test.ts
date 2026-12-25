@@ -144,8 +144,8 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      a week's plan being noted on its Sunday. */
   "half-long-run-on-monday": ["back-to-back", "spike", "volume-jump"],
   /* D1: the plan's own, with or without the crowded weeks. The check reads
-     what the plan held, so the cut moves neither. */
-  "half-crowded-weeks": ["spike", "volume-jump"],
+     what the plan held, so the cut moves nothing. */
+  "half-crowded-weeks": ["spike"],
   /* D2: the same plan's own spike. The jump is the week it is better: the
      third sore week has a day between its runs, so three of them, and all
      five are back, easy, in less than the first sore week held. */

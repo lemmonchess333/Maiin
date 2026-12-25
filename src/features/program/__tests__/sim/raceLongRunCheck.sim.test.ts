@@ -25,8 +25,6 @@ import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
 import { OWNER_MARATHON } from "@/test/sim/runPersonas";
 import { raceTimeS } from "@/test/sim/runSeason";
 
-/** One in about ten seasons misses the last long runs. Seed 1 was one
- *  until B2 changed which runs its weeks hold. */
 const SEED = 20;
 /** To the race, through its recovery and on. */
 const WEEKS = 33;
@@ -104,14 +102,25 @@ const slowRunner = (runShare: number): LiftPersona => ({
   },
 });
 
+/** The Sundays of season weeks 19 to 22 lost, the last long runs before the
+ *  taper. It was left to a seed whose luck lost them, and each change to the
+ *  weeks moved the luck. */
+const missesTheLastLongRuns = (persona: LiftPersona): LiftPersona => ({
+  ...persona,
+  actions: {
+    ...persona.actions,
+    sundaysOut: { weeks: [19, 20, 21, 22], onMonday: false },
+  },
+});
+
 describe("the weekly race check through a marathon season", () => {
   it(
     "opens in the owner's last build week, after a month without a long run",
     () => {
       // Plan week 21 of 25: one build week left.
-      expect(openedWeeks(checkedSeason(OWNER_MARATHON))).toEqual([
-        ["2026-08-03", "build"],
-      ]);
+      expect(
+        openedWeeks(checkedSeason(missesTheLastLongRuns(OWNER_MARATHON)))
+      ).toEqual([["2026-08-03", "build"]]);
     },
     TIMEOUT
   );
@@ -136,9 +145,9 @@ describe("the weekly race check through a marathon season", () => {
   it(
     "opens once in the last build week for the same runner missing the last long runs",
     () => {
-      expect(openedWeeks(checkedSeason(slowRunner(0.85)))).toEqual([
-        ["2026-08-03", "build"],
-      ]);
+      expect(
+        openedWeeks(checkedSeason(missesTheLastLongRuns(slowRunner(0.85))))
+      ).toEqual([["2026-08-03", "build"]]);
     },
     TIMEOUT
   );

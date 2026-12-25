@@ -117,8 +117,10 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "half-after-marathon": ["spike", "volume-jump"],
   "hybrid-3-4-trim": ["back-to-back", "spike", "volume-jump"],
   "hybrid-3-4-no-trim": ["back-to-back", "spike", "volume-jump"],
-  "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike"],
-  "hybrid-2-3-no-trim": ["lift:misses:overhead-press", "spike"],
+  /* B2: a step-back week gives up its faster run, so the week after it is
+     over a quarter on it. */
+  "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike", "volume-jump"],
+  "hybrid-2-3-no-trim": ["lift:misses:overhead-press", "spike", "volume-jump"],
   /* Run24 (3): a plan with no race date, build to 10K on four runs. Its
      long run climbs a 2 km rung at a time from the runner's own 8 km to
      the goal's 12 (Run24 (6)'s ladder), each rung past the single-run
@@ -161,12 +163,12 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      together, the race week's one lift is a push day, not the squat day:
      that week leaves the quads and posterior chain out instead of the
      chest and shoulders (`lift:acsm-coverage`). B2's weeks move which days
-     are missed: some weeks leave the chest out too, and the squat's run of
-     held weeks no longer shows. */
+     are missed, and with its first faster runs gentle ones the squat's run of
+     held weeks shows. */
   "owner-marathon": [
-    "lift:acsm-coverage:chest",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
+    "lift:stall:squat",
     "long-share",
     "spike",
     "volume-jump",
