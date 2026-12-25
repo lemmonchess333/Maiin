@@ -106,7 +106,7 @@ function TargetLead({
   if (target.personal === null)
     return (
       <ProLeadCard name="adaptive_target" kicker="Your target now">
-        <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
+        <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
           {formatCalories(target.now)}{" "}
           <span className="text-sm font-medium text-muted-foreground">
             {CALORIE_UNIT} a day
@@ -207,7 +207,7 @@ export function RaceLead({
       sample={!race}
       loading={loading}
     >
-      <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
+      <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
         Week {week}{" "}
         <span className="text-sm font-medium text-muted-foreground">
           of {totalWeeks}

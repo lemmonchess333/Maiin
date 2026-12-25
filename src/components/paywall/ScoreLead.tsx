@@ -67,7 +67,7 @@ export default function ScoreLead() {
       sample={!own && !loading}
       loading={loading}
     >
-      <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
+      <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
         {score}{" "}
         <span className="text-sm font-medium text-muted-foreground">
           out of 100

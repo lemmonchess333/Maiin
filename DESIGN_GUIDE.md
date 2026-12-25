@@ -117,12 +117,14 @@ or coloured `rgba()` into components.
   light, under the one bold label. In a list of options, `optionTile(picked, on)`
   with an `OptionMark`: a white tile with a solid line and a filled mark.
   Not picked, it follows what it stands on, which every call names: white on
-  the page (`"page"`: setup, the two Pro plans) and on a sheet (`"sheet"`),
+  the page (`"page"`: setup) and on a sheet (`"sheet"`),
   which is the page's own grey, and grey only inside a white card or dialog
   (`"card"`). A loose chip is a filled pill (`FilterChip`), the quiet plate
   before it is picked, and the day you are on in a
   week is a disc of ink. Never a sport's tint: it
-  says "running" where it means "chosen".
+  says "running" where it means "chosen". The two Pro plans are the exception
+  the owner kept (25 December 2026, §14at): outlined cards with a radio that
+  fills (`PlanPicker`).
 
 ---
 
@@ -156,7 +158,10 @@ headings (`text-h3`–`text-display`) and `text-xl`–`text-5xl` scale additivel
 
 The small steps are 13, 15 and 17, one up from the 12, 14 and 16 they were
 (24 December 2026): iOS sets its own captions, lines and body at these sizes,
-and Barlow's letters are narrower than the system's.
+and Barlow's letters are narrower than the system's. The Pro offers (the trial
+offer, the Pro page and its sheet) keep the 12, 14 and 16 (`compact-type`,
+owner, 25 December 2026, §14at): the larger steps wrapped the reasons and
+pushed them off the first screen.
 
 | Token          | Base size | Line-height | Role                                                        |
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |

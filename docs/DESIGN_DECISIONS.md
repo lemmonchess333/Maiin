@@ -1216,3 +1216,14 @@ The league's card was taken off Together to keep the page calm, and nothing took
 The league page opens on what a league is (`LeagueIntro`) in place of three grey paragraphs: the five badges on the flat page with the person's own the largest, a heading, how points work in one line, what the league is waiting for, what joining shows and to whom, and Join, the page's one filled button. How a week moves you is two lines under it.
 
 Last week's result is revealed on the league page, not on Social, so its See your league closes it. The finish screens have no league line. The card, its loading shape and the finish's line are deleted.
+
+### 14at. The Pro offer goes back to three reasons (owner, 25 December 2026)
+
+Shown fifteen screens before and after the light pass, the owner preferred the trial offer as it was: a photograph beside three reasons. The price change of 24 December had cut the reasons to one, and the light pass moved the small print under the plans and set the page a step larger.
+
+- **The order is the earlier one**: the plan just built, the heading, the lead, the photograph beside three reasons, the small print, the plans, what stays free, the trial's days, the links. At 393 px every box above the reasons, and the footer, stands where the live app of 25 December has it, and the yearly plan is whole on the first screen.
+- **Three reasons, each true of the person** (`trialOfferReasons`): the meals Pro reads, then higher carbs on training days where theirs would move, the target that adapts, and charts past 3 months. A long race plan that waits on Pro leads; a target set by hand is never sold as one that adapts, and readiness takes its place.
+- **"From day one" is gone from the lead**, since the target needs two weeks and the charts three months: it reads "Your plan stays free. Pro adds:". The small print says what waits.
+- **The plans are outlined cards with a radio that fills** (`PlanPicker`), on the trial offer, the Pro page and the Pro sheet.
+- **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), on all three. In rem, so they grow with the phone's text.
+- **What it took from the light pass**: the shared colours and icons, Barlow, a card's shadow and a picked plan's line no longer cut at the scroll's edge, and hyphened words kept whole.
