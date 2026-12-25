@@ -96,6 +96,7 @@ export default function RunCTACard({
   startTarget,
   easyPaceSPerKm = null,
   intervalPaceSPerKm = null,
+  firstHard = false,
   freeLine = null,
   variant = "hero",
   readiness = null,
@@ -108,6 +109,8 @@ export default function RunCTACard({
   completed?: boolean;
   /** The planned run waits on Pro (`todaySession`); Start is a free run's. */
   locked?: boolean;
+  /** F3: the first hard session back, run by feel. */
+  firstHard?: boolean;
   /** The session's dose, as `todaySession` decided it (Run21 (5)). */
   dose?: string | null;
   /** The reader's unit: a long run is named in it. */
@@ -173,7 +176,8 @@ export default function RunCTACard({
       ? runHeroLine(
           withPlannedRest(tmpl, intervalPaceSPerKm),
           easyPaceSPerKm,
-          unit
+          unit,
+          firstHard
         )
       : freeLine;
 

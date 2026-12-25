@@ -42,6 +42,7 @@
  * This module REPORTS. It does not prescribe — the policy lives in the
  * generator, which is the only place that knows what a week should contain.
  */
+import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { isVolumeEligible, type RunRecord } from "@/lib/runStatsEligibility";
 import { runsAreOff, type RunPauseKind } from "@/lib/runPause";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
@@ -474,11 +475,33 @@ export function missedPlannedRuns(
 ): number | null {
   const planned = record ? plannedRunsOf(record) : [];
   if (planned.length === 0) return null;
-  const days = new Set<string>();
-  for (const { run, done } of planned)
-    if (run.date && run.date > lastRun && run.date < back && !done)
-      days.add(run.date);
-  return days.size;
+  return new Set(missedBetween(planned, lastRun, back).map((run) => run.date))
+    .size;
+}
+
+const missedBetween = (
+  planned: ReturnType<typeof plannedRunsOf>,
+  lastRun: string,
+  back: string
+) =>
+  planned
+    .filter(
+      ({ run, done }) =>
+        !!run.date && run.date > lastRun && run.date < back && !done
+    )
+    .map(({ run }) => run);
+
+/** Whether every run missed between two days was taken out of a crowded week
+ *  (D1). */
+function isCrowdedOut(
+  record: PlannedRunsRecord | null | undefined,
+  lastRun: string,
+  back: string
+): boolean {
+  const missed = record
+    ? missedBetween(plannedRunsOf(record), lastRun, back)
+    : [];
+  return missed.length > 0 && missed.every(isNotThisWeek);
 }
 
 /** How long the plan keeps the runs marked done by hand
@@ -730,6 +753,11 @@ export function comingBackOn(
       daysOff: offAltogether(days, left),
       before: mostOf(before, earlier),
       ...(left > 0 && { left }),
+      ...((isKept
+        ? kept.crowdedOut
+        : left === 0 && isCrowdedOut(record, lastRun, back)) && {
+        crowdedOut: true as const,
+      }),
       ...(next === undefined && { isAway: true }),
     };
   });

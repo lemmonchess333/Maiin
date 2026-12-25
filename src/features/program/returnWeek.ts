@@ -1468,7 +1468,7 @@ function withinLately(
 /* ─── A rebuild ─────────────────────────────────────────────────── */
 
 /** A long run's size: its km, or its minutes for one planned in time. */
-function longSize(
+export function longSize(
   run: ScheduledRunDay
 ): { km?: number; minutes: number } | null {
   if (run.type !== "long") return null;
@@ -1592,6 +1592,59 @@ export function noLongerThanReplaced(
           templateId,
           id: generateScheduledRunId(
             { dayIndex: run.dayIndex, templateId },
+            run.weekKey!
+          ),
+        }
+      : run
+  );
+}
+
+/** The week with its long run no longer than the longest of `held`, or a
+ *  rung over it where it `climbs`. One planned in time is held to its
+ *  minutes, one in distance to its km. */
+export function longRunNoLongerThan(
+  week: ScheduledRunDay[],
+  held: readonly NonNullable<ReturnType<typeof longSize>>[],
+  { climbs }: { climbs: boolean }
+): ScheduledRunDay[] {
+  const long = week.find(
+    (run) =>
+      longSize(run) !== null &&
+      !templateOf(run.userOverride ?? run.templateId)?.config.backToBack
+  );
+  if (!long) return week;
+  const now = longSize(long)!;
+  const inKm = now.km !== undefined;
+  const of = (size: { km?: number; minutes: number }) =>
+    inKm ? size.km! : size.minutes;
+  const alike = held.filter((size) => (size.km !== undefined) === inKm);
+  if (alike.length === 0) return week;
+  const most =
+    Math.max(...alike.map(of)) + (climbs ? (inKm ? RUNG.km : RUNG.minutes) : 0);
+  if (of(now) <= most) return week;
+  const fits = RUN_TEMPLATES.filter(
+    ({ type, config }) =>
+      type === "long" && !config.backToBack && !config.racePaceBlocks
+  )
+    .flatMap(({ id }) => {
+      const size = longSize({
+        ...long,
+        templateId: id,
+        userOverride: undefined,
+      });
+      return size && (size.km !== undefined) === inKm && of(size) <= most
+        ? [{ id, size: of(size) }]
+        : [];
+    })
+    .sort((a, b) => b.size - a.size)[0];
+  if (!fits) return week;
+  return week.map((run) =>
+    run === long
+      ? {
+          ...run,
+          templateId: fits.id,
+          id: generateScheduledRunId(
+            { dayIndex: run.dayIndex, templateId: fits.id },
             run.weekKey!
           ),
         }

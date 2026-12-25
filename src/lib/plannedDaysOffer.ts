@@ -13,7 +13,10 @@
  * someone runs. The number offered is the most they ran in the short weeks,
  * never under the two a week a plan needs (`MIN_RACE_RUN_DAYS`), nor under
  * three with a half or longer ahead, where a two-run week is mostly its long
- * run. The three is a Tropos heuristic too.
+ * run. The three is a Tropos heuristic too. A plan already at its fewest has
+ * no smaller number to offer, so someone on three runs a week for a marathon
+ * who does two was never asked: any run short is short there, and what it
+ * asks about is the race.
  *
  * Not a word of it to someone who was away or unwell: a week with no run is
  * the welcome back's to speak to, a week the runs were eased or off (D2) was
@@ -59,9 +62,10 @@ export interface PlannedDaysOffer {
   /** The fewest and the most they ran in the short weeks. */
   low: number;
   high: number;
-  /** The run days on the plan now, and the number offered. */
+  /** The run days on the plan now, and the number offered: null where the
+   *  race can't be planned on fewer, and the race is what to look at. */
   planned: number;
-  offered: number;
+  offered: number | null;
   /** One per block: the race, or the count on a plan with no race. */
   dismissKey: string;
 }
@@ -137,20 +141,23 @@ export function plannedDaysOffer(input: {
     weeks.push({ done, planned: kept.runDays.length });
   }
 
-  const short = weeks.filter(
-    ({ done, planned }) => done <= planned * SHORT_WEEK_SHARE
-  );
-  if (short.length < SHORT_WEEKS_NEEDED) return null;
   const planned = getWeeklyRunTarget(profile);
-  const low = Math.min(...short.map((week) => week.done));
-  const high = Math.max(...short.map((week) => week.done));
   const fewest =
     raceDate && isHalfOrLonger(profile.raceGoal!.distance)
       ? FEWEST_DAYS_FOR_A_HALF
       : MIN_RACE_RUN_DAYS;
-  const offered = Math.max(high, fewest);
+  const isAtFewest = !!raceDate && planned === fewest;
+  const short = weeks.filter((week) =>
+    isAtFewest
+      ? week.planned <= fewest && week.done < week.planned
+      : week.done <= week.planned * SHORT_WEEK_SHARE
+  );
+  if (short.length < SHORT_WEEKS_NEEDED) return null;
+  const low = Math.min(...short.map((week) => week.done));
+  const high = Math.max(...short.map((week) => week.done));
+  const offered = isAtFewest ? null : Math.max(high, fewest);
   // A plan already on that many since: nothing to offer.
-  if (offered >= planned) return null;
+  if (offered !== null && offered >= planned) return null;
   return {
     low,
     high,
@@ -178,8 +185,18 @@ export function plannedDaysCopy(offer: PlannedDaysOffer): {
   title: string;
   body: string;
   accept: string;
+  /** Where taking it goes. */
+  path: string;
 } {
+  if (offer.offered === null)
+    return {
+      title: `You’ve been running ${timesAWeek(offer.low, offer.high)} a week`,
+      body: `Your race needs ${word(offer.planned)} runs a week to build up to. Moving it gives your running more time, or you can change it.`,
+      accept: "Look at my race",
+      path: "/settings/run-plan",
+    };
   return {
+    path: runDaysPath(offer.offered),
     title: `You’ve been running ${timesAWeek(offer.low, offer.high)} a week`,
     body: `Plan for ${word(offer.offered)}? Your plan has ${word(offer.planned)} runs a week.`,
     accept: `Plan for ${word(offer.offered)}`,

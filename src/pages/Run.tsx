@@ -59,6 +59,7 @@ import {
   FIRST_HARD_BACK_WHY,
   isTimedLongRun,
   returnRunWhy,
+  returnSpokenOf,
 } from "@/lib/returnRunWhy";
 import RunLaunchCard from "../components/run/RunLaunchCard";
 import RunTilePicker from "../components/run/RunTilePicker";
@@ -1182,7 +1183,7 @@ export default function Run() {
         ? returnRunWhy(
             day,
             programState?.runDays,
-            programState?.runPlan?.comingBack,
+            returnSpokenOf(programState?.runPlan),
             unit
           )
         : null,
@@ -1190,7 +1191,7 @@ export default function Run() {
   }, [
     planDecision.metadata.scheduledRunId,
     programState?.runDays,
-    programState?.runPlan?.comingBack,
+    programState?.runPlan,
     unit,
   ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's

@@ -47,6 +47,7 @@ import {
   prescriptivePaceTableFromFitness,
 } from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
+import { firstHardBack } from "@/features/program/returnWeek";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { runSessionName } from "@/lib/runSessionAbout";
@@ -243,6 +244,9 @@ export interface TodayRun {
   /** A long run that finishes at race pace, which its name says
    *  (Run21 (2), `racePaceWorkFor`). Absent reads as none. */
   racePace?: RacePaceWork | null;
+  /** F3: the first hard session back from three weeks off, run by feel
+   *  (`firstHardBack`). Absent reads as not. */
+  firstHard?: boolean;
   /** Its name as its card names it ("Easy 30", "20 Min Tempo at race pace"),
    *  or null with no planned run. Absent reads as unnamed. */
   name?: string | null;
@@ -495,6 +499,9 @@ export function todaySession(input: TodaySessionInput): TodaySession {
               : planningEasyPaceSPerKm(profile?.runFitness),
           intervalPaceSPerKm: plannedIntervalPaceSPerKm(profile?.runFitness),
           ...runNameAndPace(resolved.run.runDay, profile, programState),
+          ...(isFirstHard(resolved.run.runDay, profile, programState) && {
+            firstHard: true,
+          }),
         }
       : null,
     rest:
@@ -841,6 +848,19 @@ export function muscleGroupsOf(workout: WorkoutDay | null): string {
   if (unique.length === 0) return "";
   if (unique.length <= 3) return unique.join(" · ");
   return unique.slice(0, 3).join(" · ") + " + more";
+}
+
+/** F3: whether today's run is the first hard one back, run by feel. A tempo
+ *  at the race's own pace keeps its pace, as on the run screen. */
+function isFirstHard(
+  runDay: ScheduledRunDay | null,
+  profile: Parameters<typeof runNameAndPace>[1],
+  programState: Parameters<typeof runNameAndPace>[2]
+): boolean {
+  return (
+    runNameAndPace(runDay, profile, programState).racePace?.kind !== "tempo" &&
+    firstHardBack(programState, runDay)
+  );
 }
 
 /** A planned run's race-pace work, and its name as its card names it. */

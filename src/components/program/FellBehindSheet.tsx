@@ -56,11 +56,7 @@ import type { UserProfile } from "@/lib/auth";
 import { formatDuration } from "@/utils/formatters";
 import { resolveDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
 import { PLAN_STARTS_HERE } from "@/lib/fellBehindPrompt";
-import {
-  plannedDaysCopy,
-  plannedDaysOffer,
-  runDaysPath,
-} from "@/lib/plannedDaysOffer";
+import { plannedDaysCopy, plannedDaysOffer } from "@/lib/plannedDaysOffer";
 import { distanceLabel } from "@/lib/runLabels";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import {
@@ -322,7 +318,7 @@ export default function FellBehindSheet({
         variant: "sport",
         onSelect: async () => {
           reportChoice("plan_days");
-          onRaceMoved(runDaysPath(planDays.offered));
+          onRaceMoved(daysCopy.path);
         },
       },
       ...(changesWeek ? [{ ...realign, variant: "secondary" as const }] : []),

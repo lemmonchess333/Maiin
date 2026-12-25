@@ -153,6 +153,7 @@ import {
   pausedPlan,
   stillPaused,
 } from "@/features/program/runPauseChange";
+import { keepsEasyFirst } from "@/features/program/crowdedRunWeeks";
 import { crowdedWeekLine, planCrowdedWeek } from "@/lib/crowdedWeek";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
@@ -1609,6 +1610,7 @@ export function simulateLiftSeason(
       const cut = planCrowdedWeek(state.runDays ?? [], date, crowded.runs, {
         isDone: (id) => isRunDayComplete(id, claims),
         returning: false,
+        easyFirst: keepsEasyFirst(state.runWeekHistory, weekOf(date)),
       });
       if (!cut) return;
       if (!crowded.atRandom) {

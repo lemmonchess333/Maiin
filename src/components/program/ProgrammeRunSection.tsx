@@ -163,6 +163,7 @@ import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
+import { keepsEasyFirst } from "@/features/program/crowdedRunWeeks";
 import {
   takenBack,
   type RunPauseChange,
@@ -261,11 +262,7 @@ import {
   PLAN_STARTS_HERE,
   currentFellBehindPrompt,
 } from "@/lib/fellBehindPrompt";
-import {
-  plannedDaysCopy,
-  plannedDaysOffer,
-  runDaysPath,
-} from "@/lib/plannedDaysOffer";
+import { plannedDaysCopy, plannedDaysOffer } from "@/lib/plannedDaysOffer";
 import {
   NEAR_RACE_PARAM,
   nearRaceAfterBreak,
@@ -1027,11 +1024,16 @@ export default function ProgrammeRunSection({
           programState?.runPlan?.comingBack,
           localWeekKey(parseLocalDate(todayKeyDerivation))
         )?.of ?? 0) > 1,
+      easyFirst: keepsEasyFirst(
+        programState?.runWeekHistory,
+        localWeekKey(parseLocalDate(todayKeyDerivation))
+      ),
     }),
     [
       claimMap,
       recentLayoff,
       programState?.runPlan?.comingBack,
+      programState?.runWeekHistory,
       todayKeyDerivation,
     ]
   );
@@ -1881,7 +1883,7 @@ export default function ProgrammeRunSection({
                 onClick={() => {
                   haptic();
                   answerDays();
-                  navigate(runDaysPath(daysOffer.offered), {
+                  navigate(plannedDaysCopy(daysOffer).path, {
                     state: { backTo: "/program", backLabel: "Train" },
                   });
                 }}

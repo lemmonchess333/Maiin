@@ -788,6 +788,10 @@ export interface ComingBack {
    *  day of a run. */
   isAway?: true;
   before: RunningBefore;
+  /** D1: the only runs planned in the gap are ones the person took out of a
+   *  crowded week. The week is laid the same and nothing calls it a week
+   *  back: they were never away (`returnSpokenOf`). */
+  crowdedOut?: true;
   /** D2: the day the person said something hurt or they were ill, where the
    *  return is from that (`comingBackFromPause`). Easy running since then
    *  shows no gap, and holds no harder session. */

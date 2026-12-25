@@ -34,10 +34,14 @@ export const FIRST_HARD_BACK_WHY =
 export const FIRST_HARD_BACK_LINE = "First harder run back. Go by feel.";
 
 /** The return a plan's runs speak of: none while something hurts or they are
- *  ill (D2). Someone sore was told their runs were building back up. */
+ *  ill (D2), as someone sore was told their runs were building back up; and
+ *  none for a gap that is a crowded week's (D1). */
 export const returnSpokenOf = (
   runPlan: Pick<RunPlan, "comingBack" | "pause"> | null | undefined
-): ComingBack | null => (runPlan?.pause ? null : (runPlan?.comingBack ?? null));
+): ComingBack | null =>
+  runPlan?.pause || runPlan?.comingBack?.crowdedOut
+    ? null
+    : (runPlan?.comingBack ?? null);
 
 /** Whether a day holds that run by time, as the plan gave it. */
 export const isTimedLongRun = (

@@ -112,6 +112,7 @@ import {
   starterWeekFrom,
   type StarterCarry,
 } from "./starterWeek";
+import { longRunHeld } from "./crowdedRunWeeks";
 import { raceBlockWeek, type RaceBlockWeek } from "./weekPrescription";
 import {
   regenerateRollingPlan,
@@ -684,7 +685,7 @@ export function nextRunWeek(
         })
       : week;
   }
-  return plannedRunWeek(
+  const week = plannedRunWeek(
     current,
     next,
     profile,
@@ -692,6 +693,25 @@ export function nextRunWeek(
     savedRuns,
     recentRunsAsOf
   );
+  const weekLeft = runWeekKeyOf(current);
+  // D1: after crowded weeks in a row. A way back from a break has its own
+  // hold on the long run.
+  return weekLeft &&
+    week.runDays &&
+    !week.runPlan?.comingBack &&
+    !isInRecoveryOn(week.runPlan, next.date)
+    ? {
+        ...week,
+        runDays: longRunHeld(
+          week.runDays,
+          [
+            ...(current.runWeekHistory ?? []),
+            { weekKey: weekLeft, runDays: current.runDays ?? [] },
+          ],
+          next.weekStart
+        ),
+      }
+    : week;
 }
 
 /** The week moved into as the plan alone has it (`nextRunWeek`). */

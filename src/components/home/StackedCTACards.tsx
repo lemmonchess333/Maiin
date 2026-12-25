@@ -102,6 +102,7 @@ export default function StackedCTACards({
         startTarget={run.startTarget}
         easyPaceSPerKm={run.easyPaceSPerKm}
         intervalPaceSPerKm={run.intervalPaceSPerKm}
+        firstHard={run.firstHard}
         freeLine={freeRunLine}
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
@@ -159,6 +160,9 @@ export default function StackedCTACards({
     <m.div key="pause" variants={fadeUp}>
       <Banner
         variant="info"
+        // Over the hero, whose photograph runs up behind the header: a wash
+        // there was dark text on a dark picture in the light theme.
+        className={pause.race ? "bg-card" : undefined}
         title={pause.title}
         description={pause.body}
         action={
