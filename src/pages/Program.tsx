@@ -30,7 +30,7 @@ import { isRaceRestDay } from "@/features/program/raceRest";
 import {
   lastRaceWas,
   legFreeLine,
-  legsStillBack,
+  legsComingBack,
   weekAfterNextLine,
   weeksToNextRace,
 } from "@/features/program/afterRace";
@@ -1042,7 +1042,7 @@ function ProgramInner() {
         lastRace={lastRaceWas(programState)}
         legFree={legFreeLine(programState)}
         nextWeek={weekAfterNextLine(programState)}
-        legsBack={legsStillBack(programState)}
+        legsBack={programState.workouts.some(legsComingBack)}
         nextRaceIn={weeksToNextRace(programState)}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
         returning={

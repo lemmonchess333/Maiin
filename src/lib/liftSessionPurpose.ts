@@ -47,7 +47,8 @@ import {
   lastRaceWas,
   legFreeSessionLine,
   legsAtHalf,
-  legsStillBack,
+  legsComingBack,
+  usualWeightLine,
 } from "@/features/program/afterRace";
 import {
   addLocalDays,
@@ -119,8 +120,8 @@ export const LIGHTER_WEEK =
 export const RACE_TAPER =
   "Fewer sets this week, at the same weights, so you start the race fresh.";
 
-/** The same week with a marathon or an ultra just behind it (`legsStillBack`):
- *  its leg lifts are not at the same weights. */
+/** The same week while the session's leg lifts are still on the way back from
+ *  the race before (`legsComingBack`): they are not at the same weights. */
 export const RACE_TAPER_LEGS_BACK =
   "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race.";
 
@@ -147,6 +148,11 @@ const AFTER_LINE = {
 /* The second week after a marathon or an ultra (`legsBackIn`). */
 export const RACE_LEGS_BACK =
   "Your leg lifts start lighter after your race, with one set fewer this week, and climb back a step a session.";
+
+/** The weeks after that, until each is back where it was: leg lifts at 65 kg
+ *  that had been 100 had no word of why (25 December 2026). */
+export const RACE_LEGS_CLIMBING =
+  "Your leg lifts are still climbing back after your race, a step a session.";
 
 /** Lift4 (10): a leg session the day before a long run or a key session,
  *  and (Run27 (19)) an ultra's back-to-back run. */
@@ -277,6 +283,8 @@ export function liftSessionPurpose(
   const block = programme.trainingBlock;
   const blockWeek = block ? blockWeekOf(block, date) : null;
   const sentences: string[] = [];
+  // A leg lift added to a race's lighter week is at its usual weight.
+  const heavyLegs = usualWeightLine(programme, day);
 
   if (programme.currentPhase === "deload") {
     const raceWeek = programme.raceWeek;
@@ -288,10 +296,12 @@ export function liftSessionPurpose(
           ? `Lift by ${cutoff}, three days before the race.`
           : "Lift at least three days before the race."
       );
+      // The week's other sessions stay at their own weights, and are skipped.
+      if (heavyLegs && legsAtHalf(programme, day)) sentences.push(heavyLegs);
     } else {
       sentences.push(
         raceWeek === "taper"
-          ? legsStillBack(programme) && legsTrimmed(day)
+          ? legsComingBack(day)
             ? RACE_TAPER_LEGS_BACK
             : RACE_TAPER
           : raceWeek === "after"
@@ -315,6 +325,9 @@ export function liftSessionPurpose(
     }
     if (programme.raceWeek === "back" && legsTrimmed(day)) {
       sentences.push(RACE_LEGS_BACK);
+      if (heavyLegs) sentences.push(heavyLegs);
+    } else if (legsComingBack(day)) {
+      sentences.push(RACE_LEGS_CLIMBING);
     }
     if (lighterWeeksScheduled(experience, programme.workouts?.length ?? 0)) {
       const ahead = lighterWeeksAhead(programme, week);
@@ -327,7 +340,11 @@ export function liftSessionPurpose(
   // weight: neither has anything heavy for the legs.
   if (
     programme.raceWeek !== "race" &&
-    !(programme.raceWeek === "after" && legsAtHalf(programme, day)) &&
+    !(
+      programme.raceWeek === "after" &&
+      legsAtHalf(programme, day) &&
+      !heavyLegs
+    ) &&
     (day.exercises ?? []).some(loadsTheLegs)
   ) {
     const run = demandingRunNextDay(programme, date);

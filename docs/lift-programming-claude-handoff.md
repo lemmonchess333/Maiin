@@ -664,6 +664,26 @@ of lift days, in race week or the weeks after keeps the week as it was
 marathon start it only where its slot is that light; in a taper it is as much
 lighter as the slot.
 
+STATUS 2026-12-25: the weeks after a race follow one that was run. A race
+skipped, marked `race_no_show` by the server, or moved to a later date in its
+own race week leaves nothing to recover from: the plan is back the week after
+race week, or goes on to the race's new date (`raceWeekWithoutRace`,
+`raceRunStands`). A no-show the server marks partway through the week after
+gives the weights back at the next week. Until the race is logged the words say
+only that its day has passed (`lastRaceWas`).
+
+STATUS 2026-12-25: what a session says of the leg lifts is read from the lifts.
+A taper says they are lighter while one is still climbing back from the last
+race (`legsComingBack`), and an ordinary week says they are climbing back for
+as long as that holds. A leg lift added in a race's weeks goes in at its usual
+weight and is named as such (`usualWeightLine`). A weight set through
+`updateExercise` becomes the lift's own: the one behind it goes.
+
+STATUS 2026-12-25: a week rebuilt with fewer lift days takes each day's lifts
+from the saved day of its name (`alignExistingTo`), and a day already done is
+counted as the new day with the same main leg lift (`keepWeekProgress`). By
+place alone, days changed twice around a race lost the deadlift from the floor.
+
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
 sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls
@@ -674,7 +694,8 @@ STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
 diamond; band-assisted, lowering only, full. A session with a set of none, or
 a miss at about three reps a set, leaves an offer of the step below on the
 lift (`stepOffer`); the top of an easier step's range, or 30 push-ups with
-nothing to load, one of the step above. The next session with
+nothing to load, one of the step above; an easier step whose offer isn't taken
+climbs on a rep a session, up to 30 (`pastOfferedStep`). The next session with
 that lift, on any of the week's days, shows it with one tap to swap for today, and Finish asks whether to keep it: the engine still
 never swaps a lift on its own. 0 reps can be logged on a bodyweight lift and
 counts as a miss, and the step below is offered at once. A step kept stays

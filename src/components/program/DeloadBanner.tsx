@@ -61,7 +61,7 @@ interface DeloadBannerProps {
    *  again (`weekAfterNextLine`). */
   nextWeek?: string | null;
   /** In a taper, that the leg lifts are still a step back from the race
-   *  before it (`legsStillBack`). */
+   *  before it (`legsComingBack`). */
   legsBack?: boolean;
   /** The weeks to the next race (`weeksToNextRace`). In the week after one a
    *  run-only plan with the next that near is in its taper already. */

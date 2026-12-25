@@ -286,11 +286,54 @@ export function legFreeSessionLine(
   const line = legFreeLine(state);
   const window = legFreeWindow(state);
   if (!line || !window) return null;
+  const heavy = usualWeightLine(state ?? {}, day);
+  if (heavy && inWindow(window, date))
+    return `Your plan keeps your legs light in ${LEG_FREE_WORDS[window.distance]}. ${heavy}`;
+  if (heavy && stepsBackIn(window.distance))
+    return `Your plan has your leg lifts a little lighter while your legs recover. ${heavy}`;
   if (legsAtHalf(state ?? {}, day))
     return `${line} This session’s leg lifts are at about half weight.`;
   if (stepsBackIn(window.distance) && legs.some(isUnderPlan))
     return "This session’s leg lifts are a little lighter than your plan’s while your legs recover.";
   return inWindow(window, date) ? line : null;
+}
+
+/**
+ * The leg lifts of a session the race's weeks would have made lighter and
+ * haven't, by name: one added to the day since, at the weight an added lift
+ * starts at. The lines on that session said all its leg lifts were at half
+ * weight. Null with none, and for a lift with nothing lighter to go to.
+ */
+export function usualWeightLine(
+  state: Partial<Pick<ProgramState, "settings">>,
+  day: Partial<Pick<WorkoutDay, "exercises">>
+): string | null {
+  const smallPlates = state.settings?.smallPlates === true;
+  const unit = state.settings?.loadUnit ?? "kg";
+  const names = (day.exercises ?? []).flatMap((ex) =>
+    loadsTheLegs(ex) &&
+    ex.weight > 0 &&
+    !isUnderPlan(ex) &&
+    stepBackWeight(ex, ex.weight, smallPlates, unit) < ex.weight
+      ? [ex.name]
+      : []
+  );
+  if (names.length === 0) return null;
+  const last = names[names.length - 1];
+  return names.length === 1
+    ? `${last} is at its usual weight.`
+    : `${names.slice(0, -1).join(", ")} and ${last} are at their usual weights.`;
+}
+
+/** A session's leg lifts still on the way back from a race: in the taper of
+ *  the next one, and in the weeks after the plan's own words for it stop. */
+export function legsComingBack(
+  day: Partial<Pick<WorkoutDay, "exercises">>
+): boolean {
+  return (day.exercises ?? []).some((ex) => {
+    const climb = loadsTheLegs(ex) ? restingFrom(ex) : undefined;
+    return climb?.rested === "race" && ex.weight < climb.from;
+  });
 }
 
 /** Under the weight the plan goes back to, or climbs back to. A lift with no
