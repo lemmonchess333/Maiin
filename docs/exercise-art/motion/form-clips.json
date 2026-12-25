@@ -4,10 +4,11 @@
     "The exercises whose form guide still steps through drawings, ordered by how likely a clip is to come out right.",
     "tier: 1 one simple path, 2 a big change of position or floor work, 3 several positions or a walk, \"still\" stays drawings.",
     "down goes from first to last and up comes back. With via, down is a list, one prompt for each hop first, via…, last, and up closes the loop (null: it does not come back).",
+    "One half is enough where the rep goes there and back the same way: form-clip.ts plays it backwards for the other (README.md).",
     "Add style to the end of every prompt. Paths are under public/.",
     "blocked: the drawing is to be redrawn or patched first. Once the new drawing ships, look at its pair again and delete the line; form-clips.py makes nothing for a blocked lift."
   ],
-  "style": "It is one single movement: it starts at once from the first picture, goes straight to the last picture, and never dips first, goes past the end or comes back. The camera is locked: no zoom, pan or cut, and the person and equipment stay exactly the same size and in the same place. The background stays pure black. It is the same clean white anatomical illustration throughout: the same single person with the same body and proportions, the same line work, the same purple muscles in the same places. The head stays a plain blank shape with no eyes, nose, mouth or hair, as in the picture. Nothing is added that is not in the picture. Smooth, controlled, even speed, no text.",
+  "style": "It opens exactly on the first picture, with the arms, legs and weights where they are in it. It is one single movement: it starts at once from the first picture, goes straight to the last picture, and never dips first, goes past the end or comes back. The camera is locked: no zoom, pan or cut, and the person and equipment stay exactly the same size and in the same place. The background stays pure black. It is the same clean white anatomical illustration throughout: the same single person with the same body and proportions, the same line work, the same purple muscles in the same places. The head stays a plain blank shape with no eyes, nose, mouth or hair, as in the picture. Nothing is added that is not in the picture. Smooth, controlled, even speed, no text.",
   "clips": [
     {
       "id": "lateral-raise",
@@ -175,8 +176,8 @@
       "first": "form-frames/db-flyes/3.webp",
       "last": "form-frames/db-flyes/1.webp",
       "aspect": "16:9",
-      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up in a wide arc and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The palms face up at the start and face each other at the end; the wrists stay straight. The bench, head, hips and feet do not move.",
-      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide in an arc until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The palms face each other at the start and face up at the end; the wrists stay straight. The bench, head, hips and feet do not move.",
+      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up in a wide arc and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The palms face up at the start and face each other at the end; the wrists stay straight. The bench, head, hips and feet do not move. The body keeps its even white throughout: no shadow falls on it.",
+      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide in an arc until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The palms face each other at the start and face up at the end; the wrists stay straight. The bench, head, hips and feet do not move. The body keeps its even white throughout: no shadow falls on it.",
       "note": ""
     },
     {
@@ -321,13 +322,13 @@
     },
     {
       "id": "donkey-calf-raise",
-      "tier": 1,
+      "tier": "still",
       "first": "form-frames/donkey-calf-raise/3.webp",
       "last": "form-frames/donkey-calf-raise/1.webp",
       "aspect": "16:9",
       "down": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates sink a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
       "up": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates rise a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
-      "note": "A small movement: the model may overdo it."
+      "note": "The safety filter refused it four times, in two wordings (25 December 2026)."
     },
     {
       "id": "hip-adduction-machine",

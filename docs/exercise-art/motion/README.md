@@ -103,6 +103,14 @@ pulldown leads none.
      --frame <card>.webp --last <other>.webp --aspect 9:16 --duration 3 --prompt "…"
    ```
 
+   **One half is enough for a rep that goes there and back the same way**
+   (25 December 2026). `form-clip.ts` given only `--down` or only `--up`
+   plays it backwards for the other half: the ends meet exactly, and it is
+   half the price. Batch 3's best halves were used this way wherever the
+   other half was wrong. Check that the half starts on its drawing as well as
+   ending on it: a clip tends to miss its first picture, not its last, and
+   the sentence about it in `style` is what fixed the decline press.
+
    Use 9:16 for anything that rises (squats, deadlifts, presses from the
    shoulders, pull-ups), so the figure has headroom; 16:9 otherwise.
 
@@ -136,10 +144,11 @@ pulldown leads none.
 redrawn in one style first. Since then clips are made a batch at a time:
 the owner looks at each batch moving before the next one is paid for.
 
-| Batch               | Lifts                                                                                                                                                                                  | Takes            | Cost  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----- |
-| 1, 24 December 2026 | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                  | 10, none redone  | $2.10 |
-| 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row | 27, seven redone | $5.67 |
+| Batch               | Lifts                                                                                                                                                                                                                                                              | Takes                        | Cost  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ----- |
+| 1, 24 December 2026 | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                                                                                              | 10, none redone              | $2.10 |
+| 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row                                                                             | 27, seven redone             | $5.67 |
+| 3, 25 December 2026 | Cable Lateral Raise, Smith Machine Squat, Barbell Floor Press, Decline Dumbbell Press, Dumbbell Flyes, Cable Crossover, Machine Chest Fly, Spider Curl, Tricep Kickback, Reverse Flyes, Pendlay Row, Sumo Deadlift, Zercher Squat, Landmine Squat, Seated Leg Curl | 40, twelve redone or refused | $8.40 |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -147,6 +156,17 @@ it rose, a close-grip bench paused half way, one had a smear on the elbow,
 and one a shadow that was not in the drawing. The incline bench darkens the
 light purple as the arm folds in every take, so its two clips were evened
 out before packing: the two shades mean main and helping, and nothing else.
+
+What batch 3's had wrong: a cable crossover went past the open position
+and dropped back, a kickback let the elbow fall, a chest fly shaded the blank
+face almost into features, and the dumbbell and reverse flies threw a grey
+shadow across the hips and the calf. The shadows were lifted back to the
+body's white and a stray yellow knob on the leg curl turned grey before
+packing. The Pendlay row's arm was purple in one drawing and white in the
+other, so its colour washed in and out: that was the drawing, and it is
+[corrected](../releases/2026-12-25-row-arm/README.md). The donkey calf raise
+stays on its drawings: the safety filter refused it four times, in two
+wordings.
 
 A lift whose drawing must change first carries `blocked` with the reason,
 and `form-clips.py` refuses it. One does now: the reverse-grip cable
@@ -170,8 +190,8 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 125 to 253 KB, 195 KB on average over the first 15:
-about 25 MB for the whole library. A flipbook is 646 KB on average, and one
+**Sizes.** A video is 125 to 309 KB, 204 KB on average over the first 30:
+about 26 MB for the whole library. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the

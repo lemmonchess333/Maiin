@@ -984,8 +984,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/pendlay-row/3.webp",
     sourceSha256:
-      "a680601022c0300c9e5c81ec03b291c62bf5272479c4e7afda386572032459b3",
-    sha256: "cb34dc27db6b967413d702a48855cabd9c686ae691b7307ed192d5410d112fdb",
+      "8acaf7f66017449994a4e52f1d9111dfe0de75d342773b364f26acc764cad86e",
+    sha256: "05cca35c6d1dae971ec5938655ebb2c8447981a02f5c3cc54f35959748417d4e",
   },
   "pike-push-up": {
     src: "form-art/pike-push-up.webp",

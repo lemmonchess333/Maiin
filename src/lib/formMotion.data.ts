@@ -21,6 +21,15 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [32, 50, 61, 70, 7, 16],
     video: { src: "form-art/clips/barbell-curl.mp4", frames: 71, fps: 20 },
   },
+  "barbell-floor-press": {
+    box: { left: 0.0065, top: 0.1636, width: 0.957, height: 0.5821 },
+    beats: [5, 19, 30, 41, 52, 66],
+    video: {
+      src: "form-art/clips/barbell-floor-press.mp4",
+      frames: 71,
+      fps: 20,
+    },
+  },
   "barbell-row": {
     box: { left: 0.0084, top: 0.0504, width: 0.9854, height: 0.8766 },
     beats: [17, 23, 28, 33, 3, 11],
@@ -41,6 +50,20 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
   "bulgarian-split": {
     box: { left: 0.0389, top: 0.0321, width: 0.9486, height: 0.9032 },
     beats: [17, 26, 31, 33, 7, 14],
+  },
+  "cable-crossover": {
+    box: { left: 0.0002, top: 0.1651, width: 0.9985, height: 0.6287 },
+    beats: [10, 13, 30, 44, 58, 61],
+    video: { src: "form-art/clips/cable-crossover.mp4", frames: 71, fps: 20 },
+  },
+  "cable-lateral-raise": {
+    box: { left: 0.0755, top: -0.0013, width: 0.8373, height: 0.9915 },
+    beats: [35, 49, 52, 69, 16, 22],
+    video: {
+      src: "form-art/clips/cable-lateral-raise.mp4",
+      frames: 71,
+      fps: 20,
+    },
   },
   "chest-press-machine": {
     box: { left: 0.1793, top: 0.1647, width: 0.5709, height: 0.6509 },
@@ -77,6 +100,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.195, top: 0.1795, width: 0.6413, height: 0.6159 },
     beats: [2, 9, 11, 17, 25, 33],
   },
+  "db-flyes": {
+    box: { left: 0.0249, top: 0.1458, width: 0.9509, height: 0.7062 },
+    beats: [37, 48, 70, 1, 23, 35],
+    video: { src: "form-art/clips/db-flyes.mp4", frames: 71, fps: 20 },
+  },
   "db-rdl": {
     box: { left: 0.2631, top: 0.0024, width: 0.4591, height: 0.9972 },
     beats: [18, 27, 33, 1, 7, 15],
@@ -88,6 +116,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
   "db-shoulder-press": {
     box: { left: 0.2383, top: 0.0247, width: 0.5119, height: 0.8651 },
     beats: [0, 5, 9, 17, 24, 26],
+  },
+  "decline-db-press": {
+    box: { left: 0.0252, top: 0.1836, width: 0.9523, height: 0.6274 },
+    beats: [1, 9, 24, 36, 62, 70],
+    video: { src: "form-art/clips/decline-db-press.mp4", frames: 71, fps: 20 },
   },
   "ez-bar-curl": {
     box: { left: 0.189, top: 0.0086, width: 0.5748, height: 0.9227 },
@@ -132,6 +165,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: -0.0046, top: 0.1358, width: 0.9444, height: 0.6965 },
     beats: [18, 25, 30, 0, 7, 15],
   },
+  "landmine-squat": {
+    box: { left: 0.0953, top: 0.1677, width: 0.8574, height: 0.6209 },
+    beats: [38, 50, 0, 21, 33, 35],
+    video: { src: "form-art/clips/landmine-squat.mp4", frames: 71, fps: 20 },
+  },
   "lateral-raise": {
     box: { left: 0.0718, top: 0.0119, width: 0.8564, height: 0.9154 },
     beats: [35, 51, 61, 70, 9, 29],
@@ -141,6 +179,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.0217, top: 0.1801, width: 0.9548, height: 0.6769 },
     beats: [70, 5, 18, 35, 55, 68],
     video: { src: "form-art/clips/leg-press.mp4", frames: 71, fps: 20 },
+  },
+  "machine-chest-fly": {
+    box: { left: 0.239, top: 0.1683, width: 0.5522, height: 0.6262 },
+    beats: [40, 58, 67, 4, 13, 31],
+    video: { src: "form-art/clips/machine-chest-fly.mp4", frames: 71, fps: 20 },
   },
   "overhead-extension": {
     box: { left: 0.3652, top: 0.0098, width: 0.273, height: 0.9752 },
@@ -155,6 +198,11 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.1644, top: -0.029, width: 0.6661, height: 0.9718 },
     beats: [15, 17, 25, 32, 1, 8],
   },
+  "pendlay-row": {
+    box: { left: 0.021, top: 0.1447, width: 0.9535, height: 0.7046 },
+    beats: [38, 41, 67, 4, 31, 34],
+    video: { src: "form-art/clips/pendlay-row.mp4", frames: 71, fps: 20 },
+  },
   "preacher-curl": {
     box: { left: 0.1164, top: 0.0244, width: 0.7622, height: 0.9543 },
     beats: [35, 55, 65, 70, 6, 26],
@@ -164,9 +212,19 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.1252, top: -0.0215, width: 0.7439, height: 1.032 },
     beats: [1, 3, 14, 17, 31, 33],
   },
+  "reverse-flyes": {
+    box: { left: 0.1542, top: 0.1804, width: 0.6656, height: 0.6089 },
+    beats: [35, 50, 58, 0, 13, 19],
+    video: { src: "form-art/clips/reverse-flyes.mp4", frames: 71, fps: 20 },
+  },
   "romanian-deadlift": {
     box: { left: 0.1803, top: 0.1199, width: 0.6154, height: 0.7733 },
     beats: [18, 31, 33, 1, 3, 16],
+  },
+  "seated-leg-curl": {
+    box: { left: 0.1364, top: 0.0844, width: 0.7371, height: 0.8288 },
+    beats: [35, 51, 66, 70, 12, 27],
+    video: { src: "form-art/clips/seated-leg-curl.mp4", frames: 71, fps: 20 },
   },
   "seated-row": {
     box: { left: 0.0228, top: 0.0775, width: 0.9558, height: 0.8537 },
@@ -182,6 +240,15 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [36, 44, 57, 68, 8, 26],
     video: { src: "form-art/clips/skull-crushers.mp4", frames: 71, fps: 20 },
   },
+  "smith-machine-squat": {
+    box: { left: 0.1789, top: 0.0188, width: 0.6398, height: 0.9769 },
+    beats: [36, 51, 68, 70, 16, 26],
+    video: {
+      src: "form-art/clips/smith-machine-squat.mp4",
+      frames: 71,
+      fps: 20,
+    },
+  },
   "smith-shoulder-press": {
     box: { left: 0.1355, top: -0.009, width: 0.728, height: 0.9975 },
     beats: [33, 49, 57, 65, 8, 16],
@@ -191,8 +258,28 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
       fps: 20,
     },
   },
+  "spider-db-curl": {
+    box: { left: 0.1417, top: 0.1705, width: 0.6783, height: 0.6215 },
+    beats: [35, 52, 65, 0, 9, 25],
+    video: { src: "form-art/clips/spider-db-curl.mp4", frames: 71, fps: 20 },
+  },
   squat: {
     box: { left: 0.1791, top: -0.0325, width: 0.6514, height: 1.0152 },
     beats: [18, 25, 28, 33, 9, 16],
+  },
+  "sumo-deadlift": {
+    box: { left: 0.0269, top: 0.0542, width: 0.9433, height: 0.9026 },
+    beats: [70, 12, 23, 35, 49, 65],
+    video: { src: "form-art/clips/sumo-deadlift.mp4", frames: 71, fps: 20 },
+  },
+  "tricep-kickback": {
+    box: { left: 0.051, top: 0.1682, width: 0.6212, height: 0.6261 },
+    beats: [42, 55, 68, 3, 16, 30],
+    video: { src: "form-art/clips/tricep-kickback.mp4", frames: 71, fps: 20 },
+  },
+  "zercher-squat": {
+    box: { left: 0.1669, top: -0.0002, width: 0.6559, height: 0.9691 },
+    beats: [35, 45, 65, 17, 25, 29],
+    video: { src: "form-art/clips/zercher-squat.mp4", frames: 71, fps: 20 },
   },
 };
