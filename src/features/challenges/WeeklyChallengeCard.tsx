@@ -306,6 +306,9 @@ export default function WeeklyChallengeCard({
             Join challenge
           </Button>
         ) : (
+          /* Leave drops under once the button would be narrower than its
+             words need: at double text and 320 px "progress" ran out of
+             the black. */
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={busy}
@@ -315,7 +318,7 @@ export default function WeeklyChallengeCard({
               }}
               rightIcon={<ChevronRight size={16} />}
               {...actionStyle}
-              className={cn("min-w-0 flex-1", actionStyle.className)}
+              className={cn("min-w-0 flex-[1_1_11em]", actionStyle.className)}
             >
               {ctaLabel}
             </Button>
