@@ -9396,5 +9396,7 @@ Measured in Chromium on the emulator; only a phone can say how it feels.
 - [ ] **The exercise picker flicked to the bottom** as it opens. Passing: the
       rows are there, none blank.
 - [ ] **VoiceOver in a rest.** Passing: "Rest, 1:30", then "Rest over".
-- [ ] **A weigh-in made on another device** shows on Home after a pull to
-      refresh, and by itself within five minutes of coming back to it.
+- [ ] **A weigh-in made on another device** shows on Home the next time it is
+      opened from another tab, with the old figure on the tile until then.
+- [ ] **Verified while the app was closed.** Use the link in the email with the
+      app closed, then open it. Passing: Home never asks to verify the address.
