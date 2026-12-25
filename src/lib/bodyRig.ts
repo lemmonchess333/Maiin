@@ -9912,6 +9912,8 @@ const DEMO_ALIASES: Record<string, string> = {
   "trap-bar-deadlift": "deadlift",
   "db-rdl": "romanian-deadlift",
   "bodyweight-squat": "squat",
+  // The same squat and dumbbell; the bench behind is only touched, never sat on.
+  "goblet-box-squat": "goblet-squat",
   "smith-machine-squat": "squat",
   "cable-lateral-raise": "lateral-raise",
   "standing-calf-raise": "calf-raise",

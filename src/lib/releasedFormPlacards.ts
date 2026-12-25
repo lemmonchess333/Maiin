@@ -2039,8 +2039,8 @@ export const RELEASED_FORM_PLACARDS = {
     ["Glutes", "Core"],
     [
       [0, "Stand tall", "Stand just in front of the bench."],
-      [0.5, "Sit back", "Push your hips back and keep your chest up."],
-      [1, "Touch", "Touch the bench lightly without resting on it."],
+      [0.5, "Sit back", "Push your hips back, chest up."],
+      [1, "Touch", "Touch the bench without resting on it."],
       [1, "Stay tight", "Keep your weight over your whole feet."],
       [0.5, "Drive up", "Push through your whole feet to rise."],
       [0, "Finish", "Stand straight, dumbbell still at your chest."],
