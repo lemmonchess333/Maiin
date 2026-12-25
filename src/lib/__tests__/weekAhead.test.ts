@@ -131,6 +131,28 @@ describe("weekAheadView", () => {
     expect(days[5]).toMatchObject({ lift: false, run: null });
   });
 
+  it("names the time trial an easy run offers, until the run is done", () => {
+    const offers = runDay({
+      id: "thu",
+      date: "2026-10-29",
+      dayIndex: 4,
+      templateId: "easy_40",
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: WEEK,
+        reason: "trialOffer",
+      },
+    });
+    const thursday = (run: ScheduledRunDay) =>
+      view(profile(), programme({ runDays: [run] })).days.find(
+        (d) => d.dateKey === "2026-10-29"
+      )?.run?.name;
+    expect(thursday(offers)).toBe("Easy 40 or 5K time trial");
+    expect(
+      thursday({ ...offers, completed: true, status: "completed_exact" })
+    ).toBe("Easy 40");
+  });
+
   it("names a long run in the reader's unit", () => {
     const v = weekAheadView({
       todayKey: TODAY,

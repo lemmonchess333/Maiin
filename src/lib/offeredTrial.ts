@@ -20,7 +20,9 @@ export interface OfferedTrial {
 }
 
 /** The trial `run` offers, or null: only while the run is still to be done,
- *  and only while the day holds the easy run or the trial itself. */
+ *  and only while the day holds the easy run or the trial itself. The easy run
+ *  put back in the trial's place is the offer standing again: "Run easy
+ *  instead" took the way back to the trial off the day. */
 export function offeredTrial(
   run: ScheduledRunDay | null | undefined
 ): OfferedTrial | null {
@@ -35,12 +37,13 @@ export function offeredTrial(
   const trial = RUN_TEMPLATES.find((t) => t.id === basis.originalTemplateId);
   if (!trial?.config.timeTrial) return null;
   const taken = run.userOverride === trial.id;
-  if (run.userOverride && !taken) return null;
+  const easy = easyInPlaceOf(trial.id);
+  if (run.userOverride && !taken && run.userOverride !== easy) return null;
   return {
     trialId: trial.id,
     trialName: trial.name,
     taken,
-    swapTo: taken ? easyInPlaceOf(trial.id) : trial.id,
+    swapTo: taken ? easy : trial.id,
     label: taken ? "Run easy instead" : "Run the trial instead",
   };
 }

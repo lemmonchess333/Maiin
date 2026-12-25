@@ -566,6 +566,26 @@ describe("training plan workspace", () => {
     expect(result.days[5].activities[0].meta).toContain("3.1 mi");
   });
 
+  it("names the time trial an easy run offers, as Home and Train do", () => {
+    const offers = runDay({
+      templateId: "easy_40",
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: "2026-10-26",
+        reason: "trialOffer",
+      },
+    });
+    const titles = (run: ScheduledRunDay) =>
+      build({ programState: programme({ runDays: [run] }) })
+        .days.flatMap((d) => d.activities)
+        .filter((a) => a.kind === "run")
+        .map((a) => a.title);
+    expect(titles(offers)).toEqual(["Easy 40 or 5K time trial"]);
+    expect(
+      titles({ ...offers, completed: true, status: "completed_exact" })
+    ).toEqual(["Easy 40"]);
+  });
+
   it("converts the distance and title of a planned long run to the preferred unit", () => {
     const result = build({
       profile: profile({ preferredDistanceUnit: "mi" }),

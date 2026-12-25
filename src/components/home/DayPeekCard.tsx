@@ -17,6 +17,7 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import RunPurpose from "@/components/run/RunPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import { nameWithOffer } from "@/lib/offeredTrial";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import { racePaceWorkFor } from "@/lib/racePace";
 import {
@@ -435,7 +436,10 @@ export default function DayPeekCard({
     profile,
     programState?.runPlan
   );
-  const runName = runSessionName(runTemplate, runRacePace, unit);
+  const runName = nameWithOffer(
+    runSessionName(runTemplate, runRacePace, unit),
+    resolved.run.isCompleted ? null : resolved.run.runDay
+  );
   const runAbout = runTemplate
     ? runSessionAbout(
         withPlannedRest(
