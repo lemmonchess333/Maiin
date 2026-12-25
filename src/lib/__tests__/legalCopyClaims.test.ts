@@ -1105,6 +1105,27 @@ describe("what the policy says about the build, food searches, alerts and errors
     expect(text).not.toContain("@");
   });
 
+  it("names the alerts about a card still charged for a deleted account, by its ID alone", () => {
+    const {
+      buildOrphanSubscriptionAlert,
+    } = require("../../../functions/lib/webSubscriptionEmail.js");
+    // Each goes out after the account has gone, with its ID and no address.
+    for (const alert of ["deleted", "charged"]) {
+      const { text } = buildOrphanSubscriptionAlert({ alert, uid: "uid-1" });
+      expect(text).toContain("uid-1");
+      expect(text).not.toContain("@");
+    }
+    const resend = PRIVACY_PROSE.slice(
+      PRIVACY_PROSE.indexOf("Resend:</strong>")
+    ).slice(0, 1400);
+    expect(resend).toMatch(
+      /a subscription bought on the web can still charge, or has charged, someone whose account has been deleted, by its account ID/
+    );
+    expect(PRIVACY_PROSE).toMatch(
+      /the email that tells us about one can stay in our inbox/
+    );
+  });
+
   it("says error reports keep the screen's address, names and ids taken out, and the user agent", () => {
     // The address goes through redactPageUrl (#3462; the fact-check found
     // the full href stored before it). The example the policy gives is the

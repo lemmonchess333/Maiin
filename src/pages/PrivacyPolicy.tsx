@@ -722,7 +722,8 @@ export default function PrivacyPolicy() {
             up to a day after the last lookup, so that invite codes can’t be
             looked up too often. Expired records are removed by scheduled
             retention policies; removal is not instantaneous. An outstanding
-            subscription cancellation request is kept until it is resolved.
+            subscription cancellation request is kept until it is resolved, and
+            the email that tells us about one can stay in our inbox after that.
             Deletion also leaves the records of Apple’s subscription
             notifications, kept so each is handled once. Outside Tropos,
             RevenueCat keeps its subscription records and Stripe keeps its
@@ -855,7 +856,10 @@ export default function PrivacyPolicy() {
             report: the reason, what kind of thing was reported and any note the
             person reporting wrote, which can quote what they reported. Another
             alert tells Tropos when one account is paying for Pro in two places,
-            by its account ID, so we can refund one.
+            by its account ID, so we can refund one. Two more tell Tropos when a
+            subscription bought on the web can still charge, or has charged,
+            someone whose account has been deleted, by its account ID, so we can
+            cancel it.
           </li>
           <li>
             <strong className="text-foreground">Open Food Facts:</strong>{" "}
