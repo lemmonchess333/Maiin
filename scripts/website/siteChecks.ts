@@ -24,6 +24,10 @@ const BUDGET = {
   fonts: 60,
   /** Before anything is scrolled. */
   pictures: { 393: 150, 1440: 320 } as Record<number, number>,
+  /** Home's on a phone: the app's own screen stands right under the week
+   *  (58 kB), near enough that a browser fetches it early. It is lazy and
+   *  at the lowest priority, so the headline and the hero go first. */
+  homePictures: 210,
   /** How far content may jump while a page arrives and is scrolled. */
   shift: 0.02,
 };
@@ -122,7 +126,11 @@ export async function budgetProblems(
     home ? BUDGET.pageStyles["/"] : BUDGET.pageStyles.other
   );
   over("fonts", size.fonts, BUDGET.fonts);
-  over("first pictures", size.pictures, BUDGET.pictures[width]);
+  over(
+    "first pictures",
+    size.pictures,
+    home && width === 393 ? BUDGET.homePictures : BUDGET.pictures[width]
+  );
   // The app's legal shell reads its list of sections from the page once a
   // script runs (`LegalPage`), which is one jump of a line's height.
   if (shift > (LEGAL.includes(path) ? 0.15 : BUDGET.shift))

@@ -296,7 +296,8 @@
   }
   /* After a dark last section the two are one ground. */
   .site-dark + .site-foot,
-  main:has(> .site-dark:last-child) + .site-foot {
+  main:has(> .site-dark:last-child) + .site-foot,
+  main:has(> :last-child > :last-child > .site-dark:last-child) + .site-foot {
     padding-top: 16px;
   }
   .site-foot-columns {

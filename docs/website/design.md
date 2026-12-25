@@ -249,7 +249,8 @@ card a keyboard cannot work.
 
 It also holds each page to a budget, gzipped: script 114 kB on Home, 101 on
 Pro, 140 on the two sign-in pages and 96 elsewhere (React and the router are
-72 of each); fonts 60; first pictures 150 on a phone and 320 on a computer.
+72 of each); fonts 60; first pictures 150 on a phone (210 on Home,
+which shows the app's own screen under the week) and 320 on a computer.
 Lower them as pages get lighter; raise one only with the reason.
 
 Lighthouse on 24 December 2026, mobile, two runs a page on the local Hosting
