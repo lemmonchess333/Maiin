@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
  */
 export default function SetCheck({
   completed,
+  completeLabel,
   editLabel,
   best,
   guideAnchor,
@@ -26,6 +27,9 @@ export default function SetCheck({
   onEdit,
 }: {
   completed: boolean;
+  /** "Mark set 2 complete": which set it ticks, for someone going from
+   *  button to button or saying its name. */
+  completeLabel: string;
   /** "Edit completed set 2": what the done set's button says. */
   editLabel: string;
   /** This set holds a best the session has kept. */
@@ -51,7 +55,7 @@ export default function SetCheck({
     return (
       <button
         type="button"
-        aria-label="Mark set complete"
+        aria-label={completeLabel}
         data-guide-anchor={guideAnchor}
         onClick={onComplete}
         className="group mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95]"

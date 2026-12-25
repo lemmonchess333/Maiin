@@ -189,10 +189,11 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
  * The side padding is px, as an iOS button's content insets are: the
  * label grows with the phone's text size and the insets do not, which at
  * the largest sizes left "Recalculate" a word too narrow to fit. `lg`
- * keeps room above and below a label that wraps to two lines.
+ * keeps room above and below a label that wraps to two lines. `sm` is 36px
+ * drawn and 44 to touch: 4px above and below it, as `FilterChip` has.
  */
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "min-h-[36px] px-[12px] text-xs gap-1.5",
+  sm: "relative before:absolute before:inset-x-0 before:-inset-y-[4px] before:content-[''] min-h-[36px] px-[12px] text-xs gap-1.5",
   md: "min-h-[44px] px-[16px] text-sm gap-2",
   lg: "min-h-[52px] px-[20px] py-[10px] text-base gap-2",
 };

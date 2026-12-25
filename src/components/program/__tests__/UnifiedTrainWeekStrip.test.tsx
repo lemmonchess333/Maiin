@@ -202,12 +202,14 @@ describe("UnifiedTrainWeekStrip", () => {
     expect(tabs[2].querySelector('[data-sport-dot="run"]')).not.toBeNull();
     expect(tabs[3].querySelector("[data-sport-dot]")).toBeNull();
 
-    // Accessible names preserve date number + planned summary + status suffix
-    expect(tabs[0]).toHaveAttribute("aria-label", "7, Upper A, completed");
-    expect(tabs[1]).toHaveAttribute("aria-label", "8, Easy 30, completed");
-    expect(tabs[2]).toHaveAttribute("aria-label", "9, Lower A, Easy 30, today");
-    expect(tabs[3]).toHaveAttribute("aria-label", "10");
-    expect(tabs[4]).toHaveAttribute("aria-label", "11, Easy 30");
+    // Each day in full: weekday and date, its sessions, what is done.
+    expect(tabs.slice(0, 5).map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Monday 7 September, Upper A, completed lift",
+      "Tuesday 8 September, Easy 30, completed run",
+      "Wednesday 9 September, Lower A, Easy 30, today",
+      "Thursday 10 September, rest day",
+      "Friday 11 September, Easy 30",
+    ]);
 
     fireEvent.click(tabs[2]);
     expect(onSelectDate).toHaveBeenCalledWith("2026-09-09");

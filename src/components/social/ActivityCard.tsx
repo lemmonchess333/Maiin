@@ -1329,7 +1329,7 @@ function ActivityCard({
                   haptic("select");
                   handleShowKudosList();
                 }}
-                aria-label={`${kudosCount.toLocaleString()} props, show list`}
+                aria-label={`${kudosCount.toLocaleString()} ${kudosCount === 1 ? "person" : "people"} gave props, show list`}
                 className="inline-flex min-h-[44px] min-w-[44px] items-center justify-start rounded-lg pr-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 <RollingNumber value={kudosCount} />

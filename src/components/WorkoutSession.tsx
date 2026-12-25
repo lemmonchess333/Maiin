@@ -3862,6 +3862,7 @@ export default function WorkoutSession({
                                 <SetCheck
                                   key={`${currentExIndex}:${setIdx}`}
                                   completed={set.completed}
+                                  completeLabel={`Mark ${lowerFirst(name)} complete`}
                                   editLabel={`Edit completed ${lowerFirst(name)}`}
                                   best={isBest}
                                   guideAnchor={

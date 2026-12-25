@@ -13,9 +13,12 @@ export function logButton(): HTMLElement {
   return screen.getByRole("button", { name: WORKOUT.logSet });
 }
 
+/** "Mark set 2 complete", "Mark warm-up 1 complete". */
+const MARK_COMPLETE = /^Mark .+ complete$/;
+
 /** The completion check buttons of the sets still to do on the current exercise. */
 export function outstandingChips(): HTMLElement[] {
-  return screen.queryAllByRole("button", { name: "Mark set complete" });
+  return screen.queryAllByRole("button", { name: MARK_COMPLETE });
 }
 
 /** Focuses the named set row ("Set 2", "Warm-up 1") so it becomes the active row. */
@@ -63,7 +66,5 @@ export function logNamedSet(name: string): void {
     screen.queryByLabelText(`${name} seconds`);
   const row = input?.closest<HTMLElement>("[data-set-row]");
   if (!row) throw new Error(`No row for ${name} on screen`);
-  fireEvent.click(
-    within(row).getByRole("button", { name: "Mark set complete" })
-  );
+  fireEvent.click(within(row).getByRole("button", { name: MARK_COMPLETE }));
 }
