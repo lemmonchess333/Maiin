@@ -76,9 +76,12 @@ function Beside({
   state,
   page,
   today,
+  proOn,
 }: {
   state: CheckoutStateName;
   page: "buy" | "account";
+  /** False where a renewal was not paid and Pro has stopped. */
+  proOn: boolean;
   today: Date | null;
 }) {
   switch (state) {
@@ -103,7 +106,7 @@ function Beside({
     case "unpaid":
       return (
         <div className="account-more">
-          <WhatProAdds title="What you have" />
+          <WhatProAdds title={proOn ? "What you have" : "What Pro adds"} />
         </div>
       );
     case "noPlan":
@@ -468,7 +471,12 @@ export default function CheckoutPanel({
           </div>
         )}
       </div>
-      <Beside state={state.s} page={page} today={today} />
+      <Beside
+        proOn={state.s !== "unpaid" || state.proOn}
+        state={state.s}
+        page={page}
+        today={today}
+      />
     </div>
   );
 }

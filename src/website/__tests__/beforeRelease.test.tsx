@@ -11,16 +11,22 @@ import { APP_STORE_URL } from "@/lib/publicLinks";
 async function pages(beforeRelease: string) {
   vi.resetModules();
   vi.stubEnv("VITE_BEFORE_RELEASE", beforeRelease);
-  const [{ default: Hybrid }, { default: Press }, { SharedLanding }] =
-    await Promise.all([
-      import("@/website/pages/Hybrid"),
-      import("@/website/pages/Press"),
-      import("@/components/share/SharedLanding"),
-    ]);
+  const [
+    { default: Hybrid },
+    { default: Press },
+    { default: AfterTheWeek },
+    { SharedLanding },
+  ] = await Promise.all([
+    import("@/website/pages/Hybrid"),
+    import("@/website/pages/Press"),
+    import("@/website/home/AfterTheWeek"),
+    import("@/components/share/SharedLanding"),
+  ]);
   return render(
     <MemoryRouter>
       <Hybrid />
       <Press />
+      <AfterTheWeek />
       <SharedLanding href={APP_STORE_URL} />
     </MemoryRouter>
   ).container;
@@ -38,7 +44,9 @@ describe("before the App Store release", () => {
     expect(site.querySelectorAll(`a[href="${APP_STORE_URL}"]`)).toHaveLength(0);
     expect(site.innerHTML).not.toContain("app-store-qr");
     expect(site.textContent).toContain("Not on the App Store yet");
-    expect(site.textContent).not.toMatch(/is free to download|Get the app/i);
+    expect(site.textContent).not.toMatch(
+      /is free to download|Get the app|start today/i
+    );
   });
 
   it("leads there once it is released", async () => {

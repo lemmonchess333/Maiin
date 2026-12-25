@@ -30,8 +30,9 @@
   }
   .hero-get {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 18px;
+    gap: 0 18px;
   }
   .hero-plan-bar {
     display: grid;

@@ -8,6 +8,7 @@ import FreeAndPro from "@/website/home/FreeAndPro";
 import CoverWord from "@/website/parts/CoverWord";
 import Questions from "@/website/parts/Questions";
 import { sitePage } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 const QUESTIONS = [
   {
@@ -85,7 +86,7 @@ export default function AfterTheWeek() {
             />
           </>
         }
-        line="Or start today. Setup takes a few questions, and your first week is ready at the end of them."
+        line={`${BEFORE_RELEASE ? "" : "Or start today. "}Setup takes a few questions, and your first week is ready at the end of them.`}
       />
     </>
   );

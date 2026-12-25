@@ -109,6 +109,8 @@ describe("a renewal that was refused", () => {
       expect(text).toContain("tried again for up to 30 days");
       expect(text).toContain(proOn ? "Pro is still on" : "Pro is off until");
       expect(text).not.toMatch(/won’t renew|free plan|until 24/);
+      // What they have, only while they have it.
+      expect(text.includes("What you have")).toBe(proOn);
     }
   });
 
