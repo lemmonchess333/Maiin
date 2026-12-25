@@ -37,6 +37,20 @@ describe("fixed-type", () => {
     }
   });
 
+  it("gives back every line height and tracking compact-type changes", () => {
+    /* The Pro page is `compact-type` and draws the scan demo inside it. */
+    const compact =
+      css.match(/@utility compact-type \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const changed = [...compact.matchAll(/(--text-[a-z0-9]+--[a-z-]+): /g)].map(
+      ([, name]) => name
+    );
+    expect(changed.length).toBeGreaterThan(5);
+    for (const name of changed) {
+      const scale = css.match(new RegExp(`${name}: ([^;]+);`))?.[1];
+      expect(drawn, name).toContain(`${name}: ${scale};`);
+    }
+  });
+
   it("measures nothing in rem", () => {
     expect(drawn).toContain("--spacing: 4px;");
     expect(drawn).not.toMatch(/\drem/);

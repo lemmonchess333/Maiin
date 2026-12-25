@@ -4,8 +4,11 @@
  * One screen, after `completeOnboarding` has built the plan and before
  * Home: the plan just built, its week as Home will draw it
  * (`TrialPlanCard`, owner, 19 December 2026, DESIGN_DECISIONS §14y; on a
- * short screen it follows the offer), what Pro does from the first day,
- * beside a meal photo being read (`ScanTile`), the trial with what it then costs, and a plain Not now.
+ * short screen it follows the offer), three reasons for Pro beside a meal
+ * photo being read (`ScanTile`), the small print, the plans, the trial with
+ * what it then costs, and a plain Not now. The layout is the owner's
+ * (25 December 2026, DESIGN_DECISIONS §14at), at the text sizes it was
+ * chosen at (`compact-type`).
  * Every way off it goes Home: Not now, a purchase, a sheet closed, a
  * purchase that failed (its toast says why) and one the store is still
  * approving (its toast says what is awaited). One trial per account
@@ -45,9 +48,10 @@ import { trackTrialOfferViewed } from "@/lib/firstRunEvents";
 import {
   forgetTrialOfferWebCheckout,
   meetsTrialOffer,
-  trialOfferDayOne,
+  trialOfferLater,
   trialOfferLead,
   trialOfferRaceLine,
+  trialOfferReasons,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
@@ -69,6 +73,7 @@ import { RaceLead } from "@/components/paywall/ProJobLead";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { raceExample, trainingDayMacros } from "@/lib/proExamples";
 import { cn } from "@/lib/utils";
+import { keepHyphens } from "@/utils/formatters";
 import { isProRaceDistance } from "@/lib/racePlanAccess";
 import { trainingKind } from "@/lib/trainingKind";
 
@@ -206,12 +211,16 @@ export default function TrialOffer() {
     today,
     withTrial: onSale && withTrial,
   });
-  const dayOneBullets = trialOfferDayOne({
+  // A target set by hand is one Pro never moves.
+  const pinnedTarget = !!profile?.customCalorieTarget;
+  const reasons = trialOfferReasons({
     proRace,
     freeWeekUsed,
     macrosShift,
     planMacros: weekRead.status === "loading" || planWords !== null,
+    pinnedTarget,
   });
+  const later = trialOfferLater(reasons, pinnedTarget);
 
   const planCard = (
     <TrialPlanCard read={weekRead} today={today} words={planWords} />
@@ -221,17 +230,17 @@ export default function TrialOffer() {
   const raceLeads = proRace !== null && freeWeekUsed;
   const benefits = (
     <ul
-      aria-label="What Pro adds from your first day"
+      aria-label="What Pro adds"
       className="min-w-0 flex-1 space-y-2 self-center"
     >
-      {dayOneBullets.map((line) => (
+      {reasons.map((line) => (
         <li key={line} className="flex items-start gap-2 text-sm">
           <Check
             className="size-4 text-primary mt-0.5 shrink-0"
             strokeWidth={3}
             aria-hidden="true"
           />
-          <span>{line}</span>
+          <span>{keepHyphens(line)}</span>
         </li>
       ))}
     </ul>
@@ -239,7 +248,7 @@ export default function TrialOffer() {
 
   return (
     <div
-      className="h-dvh md:h-auto md:min-h-dvh md:justify-center flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
+      className="compact-type h-dvh md:h-auto md:min-h-dvh md:justify-center flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
       style={{
         paddingTop: "max(1rem, env(safe-area-inset-top))",
         // The 16px gutter, clear of the iPhone Duo's side column (0 on a
@@ -312,6 +321,11 @@ export default function TrialOffer() {
                   )}
                 </p>
               )}
+              {later && (
+                <p className="text-xs text-muted-foreground leading-snug">
+                  {keepHyphens(later)}
+                </p>
+              )}
               {short && planCard}
             </section>
 
@@ -334,20 +348,12 @@ export default function TrialOffer() {
                   }}
                   disabled={loading || restoring}
                 />
-                {/* The two plans stand straight under what they buy, both
-                    whole above the footer; the small print about the plan
-                    and what comes later follows them. */}
-                {withTrial && <TrialTimeline plan={selected} />}
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">
                   {FREE_KEEPS}
                 </p>
+                {withTrial && <TrialTimeline plan={selected} />}
               </div>
             )}
-
-            <p className="text-xs text-muted-foreground leading-snug text-pretty">
-              {TRIAL_OFFER_COPY.later}
-              {!macrosShift && ` ${TRIAL_OFFER_COPY.laterReadiness}`}
-            </p>
 
             {error && (
               <p
@@ -386,7 +392,7 @@ export default function TrialOffer() {
 
           <footer
             className={cn(
-              "shrink-0 -mx-[16px] border-t border-border px-[16px] space-y-2",
+              "shrink-0 border-t border-border space-y-2",
               short ? "pt-3" : "pt-4"
             )}
           >

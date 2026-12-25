@@ -1,7 +1,7 @@
 /**
  * The trial offer that ends setup (Biz1 call 3, Q72; A6 call 2): one
- * screen, after the plan is built and before Home, naming what Pro does
- * from the first day, the trial, and a plain Not now.
+ * screen, after the plan is built and before Home, giving three reasons
+ * for Pro, the trial, and a plain Not now.
  *
  * One trial per account: an account that has had one, or is Pro, goes
  * straight to Home. The server holds the real line (`checkoutTrial.js`);
@@ -15,6 +15,7 @@ import {
   getSubscriptionInfo,
   isCheckoutTrialEligible,
 } from "@/lib/subscription";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import type { UserProfile } from "@/lib/auth";
 import { TRIAL_DAYS } from "@/lib/proPlans";
 import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
@@ -24,10 +25,7 @@ import {
   startOfLocalWeek,
 } from "@/lib/dateHelpers";
 import { formatDayMonthLong } from "@/utils/formatters";
-import {
-  PRO_FROM_DAY_ONE,
-  PRO_JOB_LINES,
-} from "@/components/paywall/proIncludesCopy";
+import { PRO_JOB_LINES } from "@/components/paywall/proIncludesCopy";
 import {
   readSessionString,
   removeSessionKey,
@@ -61,17 +59,28 @@ export const TRIAL_OFFER_COPY = {
   /** What stays free, then what Pro adds. "Your plan stays free" is not
    *  true of a runner whose race plan has weeks that are Pro
    *  (`trialOfferLead`). */
-  lead: "Your plan stays free. From day one, Pro adds:",
+  lead: "Your plan stays free. Pro adds:",
+  /** `PRO_JOB_LINES.ai_meals`, a word shorter: beside the photo it is two
+   *  lines, as the other reasons are, and "a day" stood alone on a third. */
+  meals: `Meals read from a photo, a label or your words, up to ${DAILY_AI_LIMITS.pro} a day`,
+  /** The target, by what moves it. */
+  target: "A calorie target that adapts to your meals and weigh-ins",
+  /** Free charts reach back 3 months (`FREE_CHART_DAYS`). */
+  charts: "Charts that go back past your last 3 months",
   /** The macros line said of the plan above it, which has sessions in it
    *  (`TrialPlanCard`): Pro moves fat to carbs on a training day and
    *  keeps the day's calories (`dayIntensity`). */
   planMacros: "Higher carbs on training days, same daily calories",
-  /** What Pro starts doing later, so nobody waits a week for it. */
+  /** When the target starts to adapt, which is after a 7-day trial (Q87),
+   *  so nobody starts one to see it. Readiness needs an Apple Watch or
+   *  another tracker's sleep in Apple Health, and seven nights of it. */
   later:
-    "Once you’ve logged about two weeks of meals and weigh-ins, Pro also adapts your calorie target. Free charts show your last 3 months. Pro shows everything before them.",
-  /** Added for someone whose macros Pro would not move. Readiness is not a
-   *  first-day job: it needs an Apple Watch or another tracker's sleep in
-   *  Apple Health, and seven nights of it. */
+    "Pro adapts your target after about two weeks of meals and weigh-ins, and reads your readiness from sleep in Apple Health.",
+  /** Where the charts are not one of the three. In readiness's place: a
+   *  third line would push the monthly plan further off the screen. */
+  laterCharts:
+    "Pro adapts your target after about two weeks of meals and weigh-ins. Its charts go back past your last 3 months.",
+  /** For someone whose target Pro leaves alone. */
   laterReadiness:
     "If your sleep is in Apple Health, Pro reads it for readiness.",
   notNow: "Not now",
@@ -91,31 +100,53 @@ export function trialOfferLead(plan: {
   const kept = plan.lifts
     ? `Your lifting plan stays free, and so does ${free}.`
     : `${free[0].toUpperCase()}${free.slice(1)} stays free.`;
-  return `${kept} From day one, Pro adds:`;
+  return `${kept} Pro adds:`;
 }
 
-/** What Pro does from the first day, for this person: the meals it reads,
- *  then the macros where theirs would move (`trainingDayMacros`). A long
- *  race plan is there from the first day only for an account whose free week
- *  is used, since its plan waits on Pro today; for everyone else the first
- *  week is free and Pro starts in the second (`trialOfferRaceLine`).
+/** The offer's three reasons (owner, 25 December 2026), for this person.
+ *  What works on day one comes first: a long race plan for an account whose
+ *  free week is used, since its plan waits on Pro today (for everyone else
+ *  the first week is free, `trialOfferRaceLine`), the meals Pro reads, and
+ *  the macros where theirs would move (`trainingDayMacros`). Then the two
+ *  that need time: the target that adapts, except for someone who set
+ *  theirs by hand, which Pro never moves, and charts past 3 months.
  *  `planMacros` says the macros line of the week on the card. */
-export function trialOfferDayOne(plan: {
+export function trialOfferReasons(plan: {
   proRace: string | null | undefined;
   freeWeekUsed: boolean;
   macrosShift: boolean;
   planMacros: boolean;
+  pinnedTarget: boolean;
 }): string[] {
-  const jobs = PRO_FROM_DAY_ONE.filter(
-    (job) => job !== "training_macros" || plan.macrosShift
-  ).map((job) =>
-    job === "training_macros" && plan.planMacros
-      ? TRIAL_OFFER_COPY.planMacros
-      : PRO_JOB_LINES[job]
-  );
-  return isProRaceDistance(plan.proRace) && plan.freeWeekUsed
-    ? [`Your full ${proRaceName(plan.proRace)} plan`, ...jobs]
-    : jobs;
+  const reasons: (string | false)[] = [
+    isProRaceDistance(plan.proRace) &&
+      plan.freeWeekUsed &&
+      `Your full ${proRaceName(plan.proRace)} plan`,
+    TRIAL_OFFER_COPY.meals,
+    plan.macrosShift &&
+      (plan.planMacros
+        ? TRIAL_OFFER_COPY.planMacros
+        : PRO_JOB_LINES.training_macros),
+    !plan.pinnedTarget && TRIAL_OFFER_COPY.target,
+    TRIAL_OFFER_COPY.charts,
+    PRO_JOB_LINES.readiness,
+  ];
+  return reasons.filter((line) => line !== false).slice(0, 3);
+}
+
+/** The small print under the reasons: what Pro needs first. Null where the
+ *  reasons have said it all. */
+export function trialOfferLater(
+  reasons: readonly string[],
+  pinnedTarget: boolean
+): string | null {
+  if (!pinnedTarget)
+    return reasons.includes(TRIAL_OFFER_COPY.charts)
+      ? TRIAL_OFFER_COPY.later
+      : TRIAL_OFFER_COPY.laterCharts;
+  return reasons.includes(PRO_JOB_LINES.readiness)
+    ? null
+    : TRIAL_OFFER_COPY.laterReadiness;
 }
 
 /**
@@ -125,7 +156,7 @@ export function trialOfferDayOne(plan: {
  * week starts on the Monday after (`RunPlan.leadInWeek`), so its second week
  * can fall after a 7-day trial. The line says so rather than let someone
  * start a trial to see it. Null for a plan with no such week, and for an
- * account whose free week is used (`trialOfferDayOne`). The day waits on the
+ * account whose free week is used (`trialOfferReasons`). The day waits on the
  * plan being read.
  */
 export function trialOfferRaceLine({

@@ -446,7 +446,7 @@ export default function Upgrade() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 compact-type">
       {/* Header: back on the plans beat, close on the offer beat. */}
       <header className="flex items-center justify-between min-h-11">
         {shownBeat === "plans" ? (
