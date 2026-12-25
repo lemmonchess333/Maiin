@@ -103,6 +103,11 @@ or coloured `rgba()` into components.
   `hsl(var(--muted))`. Always verify both themes. Every colour dark mode has
   is pinned (`darkUnchanged.test.ts`), so a change to light cannot move dark
   by accident; a change meant for dark changes the pinned file with it.
+- **A white card holds rows, not grey boxes.** Two or more figures that belong
+  together are rows with a hairline between them, or figures side by side; the
+  one picked over a chart stands on a 2 px bar of ink. A grey ground inside a
+  card is for what you can press or have picked. A plain fact ("Logged 27 of 30
+  days") is a line of words.
 - **An outline means "type here".** A field and a number box have the one 3:1
   edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
   on a white card and a white one on the page or a sheet, with no outline:
@@ -307,9 +312,9 @@ durations (pinned by `motionCurves.test.ts`):
 Use `src/components/ui/` primitives instead of hand-rolled markup (live visual
 reference at `/dev/ui`):
 
-- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
+- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `ShowAll` (the end of a cut list: "Show all 13 muscles", on the card's left edge), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
 - **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
-- **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
+- **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
 - **Icons:** what the app is about is drawn by us

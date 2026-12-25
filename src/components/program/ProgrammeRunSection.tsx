@@ -1615,7 +1615,7 @@ export default function ProgrammeRunSection({
               navigate("/run");
             }}
           />
-          <div className="px-3">{runFormLink}</div>
+          <div className="px-4">{runFormLink}</div>
           {weekNotices}
           <NonRaceGoalProgress
             goal={profile.nonRaceGoal}

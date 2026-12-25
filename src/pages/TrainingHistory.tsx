@@ -69,6 +69,9 @@ import {
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import ExerciseThumb from "@/components/program/ExerciseThumb";
+import { findCatalogueExercise } from "@/lib/exercises";
+import { sessionLeadArt } from "@/lib/formArtCutouts";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
@@ -83,18 +86,32 @@ function halfTrained(categories: readonly string[]): "upper" | "legs" | null {
   return upper > legs ? "upper" : null;
 }
 
-/** What the session looked like, in 44px: the half of the body it trained,
- *  or the shape of the route. The whole figure drew a leg day and a pull
- *  day as the same 14px man. */
+/** What the session looked like, in 44px: its main lift's drawing, as Your
+ *  plan's rows have it, or the shape of the route. A session with no drawn
+ *  lift shows the half of the body it trained: the whole figure drew a leg
+ *  day and a pull day as the same 14px man. */
 function SessionPicture({
   kind,
+  lead,
   categories,
   route,
 }: {
   kind: HistorySession["kind"];
+  /** The exercise that pictures a lift (`sessionLeadArt`). */
+  lead?: string;
   categories?: string[];
   route?: ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>;
 }) {
+  if (lead)
+    return (
+      <span
+        role="img"
+        aria-label="Lift"
+        className="shrink-0 @max-[12rem]:hidden"
+      >
+        <ExerciseThumb exerciseId={lead} className="size-[44px]" />
+      </span>
+    );
   const half = categories ? halfTrained(categories) : null;
   return (
     <span
@@ -348,6 +365,22 @@ export default function TrainingHistory() {
         )
       );
       if (hasMuscleFigure(cats)) map.set(w.id, cats);
+    }
+    return map;
+  }, [liftItems]);
+
+  const liftLeadById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const w of liftItems) {
+      const lead = sessionLeadArt(
+        (w.exercises ?? []).map((ex) => ({
+          exerciseId:
+            findCatalogueExercise(ex.exerciseId ?? ex.exerciseName)?.id ??
+            ex.exerciseId,
+          name: ex.exerciseName,
+        }))
+      );
+      if (lead) map.set(w.id, lead.exerciseId);
     }
     return map;
   }, [liftItems]);
@@ -704,6 +737,7 @@ export default function TrainingHistory() {
                           >
                             <SessionPicture
                               kind={session.kind}
+                              lead={liftLeadById.get(session.id)}
                               categories={liftCategoriesById.get(session.id)}
                               route={runRouteById.get(session.id)}
                             />
