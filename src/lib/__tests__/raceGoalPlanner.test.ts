@@ -835,7 +835,7 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       avgWeeklyKm: 22,
     });
     expect(lowVolume?.line).toMatch(
-      /At 22 km\/wk of recent volume, marathon durability typically points closer to /
+      /· at the 22 km a week you have run lately, \d:\d\d to \d:\d\d is more likely \(/
     );
 
     const highVolume = raceTargetVerdict({
@@ -845,7 +845,7 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       unit: "km",
       avgWeeklyKm: 95,
     });
-    expect(highVolume?.line).not.toMatch(/marathon durability/);
+    expect(highVolume?.line).not.toMatch(/more likely/);
   });
 
   it("reads the minutes they gave where no running is on record (C3)", () => {
@@ -873,7 +873,9 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
     );
     expect(verdict({ avgWeeklyKm: 95 })).toMatch(/· your recent running /);
     // Runs on record are read before what they said.
-    expect(verdict({ avgWeeklyKm: 22 })).toMatch(/At 22 km\/wk of recent/);
+    expect(verdict({ avgWeeklyKm: 22 })).toMatch(
+      /at the 22 km a week you have run lately/
+    );
     // Neither, or a goal the week holds, says nothing.
     expect(verdict({ statedWeeklyMinutes: null })).not.toMatch(/likely/);
     expect(verdict({ targetTimeS: 4.5 * 3600 })).not.toMatch(/likely/);

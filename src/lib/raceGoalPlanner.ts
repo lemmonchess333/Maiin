@@ -1031,17 +1031,16 @@ export function raceTargetVerdict(input: {
     durability && durability.slowS > targetTimeS + 600
       ? `${toTheMinute(durability.fastS)} to ${toTheMinute(durability.slowS)}`
       : null;
-  const durabilityNote =
-    range && recordedKm !== null
-      ? ` At ${Math.round(distanceIn(recordedKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${range}.`
-      : "";
-  // The minutes they gave come first where they doubt the goal: the race
-  // time approved it in one sentence and the week questioned it in the next.
-  const reading =
-    range && recordedKm === null
-      ? `at the ${stated} minutes a week you told us, ${range} is more likely (a Tropos estimate, not a promise)`
-      : `${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise)`;
-  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${reading}.${holdNote}${durabilityNote}`;
+  // The week comes first where it doubts the goal: the race time approved it
+  // in one sentence and the week questioned it in the next.
+  const week =
+    recordedKm !== null
+      ? `the ${Math.round(distanceIn(recordedKm * 1000, unit))} ${distanceUnitLabel(unit)} a week you have run lately`
+      : `the ${stated} minutes a week you told us`;
+  const reading = range
+    ? `at ${week}, ${range} is more likely (a Tropos estimate, not a promise)`
+    : `${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise)`;
+  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${reading}.${holdNote}`;
   return {
     band,
     goalPaceS,
