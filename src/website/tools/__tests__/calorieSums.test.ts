@@ -1,12 +1,14 @@
 /** The calorie calculator gives the app's own numbers, inside its limits. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MIN_DEFICIT_BMI } from "@/lib/goalWeightPlan";
-import { ACTIVITY_LABELS } from "@/lib/tdee";
+import { MIN_DEFICIT_BMI, resolveGoalWeightPlan } from "@/lib/goalWeightPlan";
+import { ACTIVITY_LABELS, calculateTDEE } from "@/lib/tdee";
 import { EXAMPLE } from "@/website/data/example";
 import { FOOD_TARGET } from "@/website/data/week";
 import {
   ACTIVITY,
   CALORIE_ADDRESS,
+  KG_A_WEEK,
   LOWEST_BMI_FOR_LESS,
   calorieAnswer,
   calorieProblems,
@@ -44,6 +46,40 @@ describe("the calorie calculator", () => {
       carbs: FOOD_TARGET.carbs,
       fat: FOOD_TARGET.fat,
     });
+  });
+
+  it("loses and gains at the pace setup starts from, by setup's own plan", () => {
+    const setup = readFileSync("src/pages/Onboarding.tsx", "utf8");
+    expect(setup).toContain(`draft?.paceKgPerWeek ?? ${String(KG_A_WEEK)}`);
+    for (const [goal, targetKg] of [
+      ["lose", 65],
+      ["hold", 70],
+      ["gain", 75],
+    ] as const) {
+      const plan = resolveGoalWeightPlan({
+        currentKg: 70,
+        targetKg,
+        rateKgPerWeek: KG_A_WEEK,
+        heightCm: 175,
+      });
+      const app = calculateTDEE(
+        70,
+        175,
+        30,
+        "moderate",
+        plan.fitnessGoal,
+        null,
+        plan.dailyOffset
+      );
+      const { targetCalories, protein, carbs, fat, deficit } = app;
+      expect(answer({ goal })).toMatchObject({
+        targetCalories,
+        protein,
+        carbs,
+        fat,
+        deficit,
+      });
+    }
   });
 
   it("takes the middle of the two for someone who does not say", () => {
@@ -97,7 +133,7 @@ describe("the calorie calculator", () => {
     expect(thin).toMatchObject({ held: "bmi", deficit: 0 });
     expect(answer({ goal: "lose", weight: "57" })).toMatchObject({
       held: null,
-      deficit: -500,
+      deficit: -550,
     });
   });
 

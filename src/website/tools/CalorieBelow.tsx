@@ -3,6 +3,7 @@ import GetTheApp from "@/website/blocks/GetTheApp";
 import TwoTone from "@/website/parts/TwoTone";
 import OtherTools from "@/website/tools/OtherTools";
 import TheSum from "@/website/tools/TheSum";
+import { GOAL_KCAL } from "@/website/tools/calories";
 
 /** Below the calorie calculator: the sum, step by step. */
 export default function CalorieBelow() {
@@ -21,7 +22,7 @@ export default function CalorieBelow() {
           },
           {
             name: "Your goal",
-            what: `500 ${CALORIE_UNIT} under to lose, 300 over to gain, and never a target under 1,200.`,
+            what: `${String(GOAL_KCAL)} ${CALORIE_UNIT} under to lose or over to gain, for half a kilogram a week, and never a target under 1,200.`,
           },
           {
             name: "Protein, carbs and fat",
@@ -34,9 +35,10 @@ export default function CalorieBelow() {
         ]}
       >
         <TwoTone lead="In the app, this is day 1.">
-          Setup does the same sum, and takes how much you train from the lifts
-          and runs in your plan. On Pro, once you’ve logged 14 days, the target
-          follows what you eat and how your weight moves.
+          Setup does the same sum, takes how much you train from the lifts and
+          runs in your plan, and lets you lose or gain slower or faster. On Pro,
+          once you’ve logged 14 days, the target follows what you eat and how
+          your weight moves.
         </TwoTone>
       </TheSum>
       <OtherTools here="toolCalories" />

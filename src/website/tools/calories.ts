@@ -4,7 +4,10 @@
  * app's own two limits: no less food for someone whose BMI is under 18.5,
  * and nothing under 1,200 kcal.
  */
-import { MIN_TARGET_CALORIES } from "@/lib/macroConstants";
+import {
+  MIN_TARGET_CALORIES,
+  offsetFromWeeklyRate,
+} from "@/lib/macroConstants";
 import { isSex, type Sex } from "@/lib/sex";
 import {
   calculateTDEE,
@@ -28,6 +31,15 @@ const FITNESS_GOAL: Record<Goal, FitnessGoal> = {
   lose: "cut",
   hold: "recomp",
   gain: "lean bulk",
+};
+/** The pace setup starts from (`Onboarding.tsx`), and what it takes off or
+ *  puts on a day. */
+export const KG_A_WEEK = 0.5;
+export const GOAL_KCAL = offsetFromWeeklyRate(KG_A_WEEK);
+const OFFSET: Record<Goal, number> = {
+  lose: -GOAL_KCAL,
+  hold: 0,
+  gain: GOAL_KCAL,
 };
 export const GOALS: readonly { value: Goal; label: string }[] = [
   { value: "lose", label: "Lose" },
@@ -234,7 +246,8 @@ export function calorieAnswer(
     age,
     s.activity,
     FITNESS_GOAL[asked],
-    s.sex
+    s.sex,
+    OFFSET[asked]
   );
   if (result.targetCalories < MIN_TARGET_CALORIES || result.infeasible)
     return { none: "low" };
