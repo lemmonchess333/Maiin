@@ -29,7 +29,7 @@ export function pickFlyoverVideoMimeType(): FlyoverMimeChoice | null {
   return null;
 }
 
-/** Whether this runtime can capture and encode a 3D flyover video locally. */
+/** Whether this phone can record a canvas as it is drawn on. */
 export function canRecordFlyoverVideo(): boolean {
   if (
     typeof window === "undefined" ||
@@ -39,4 +39,14 @@ export function canRecordFlyoverVideo(): boolean {
     return false;
   }
   return pickFlyoverVideoMimeType() !== null;
+}
+
+/** Whether it can make a video of a flight at all: picture by picture (iOS
+ *  from 16.4), or recorded as it plays. */
+export function canMakeFlyoverVideo(): boolean {
+  return (
+    (typeof VideoEncoder !== "undefined" &&
+      typeof VideoFrame !== "undefined") ||
+    canRecordFlyoverVideo()
+  );
 }

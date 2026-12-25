@@ -1,19 +1,24 @@
-import { burnBasemapCredit } from "@/lib/basemap";
-import { FLYOVER_INK } from "@/lib/flyoverStyle";
-import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
-import { THEME } from "@/lib/theme";
+/**
+ * The video's pictures, and the way of making one that every phone with a
+ * MediaRecorder has: a canvas recorded as it is drawn on. Newer phones have
+ * each picture encoded at its own time instead (`flyover/film.ts`).
+ */
+import {
+  drawFilmWords,
+  FILM_BOX,
+  type FilmWords,
+} from "@/lib/flyover/filmWords";
 import { pickFlyoverVideoMimeType } from "@/lib/flyoverVideoSupport";
+import { THEME } from "@/lib/theme";
 export {
+  canMakeFlyoverVideo,
   canRecordFlyoverVideo,
   pickFlyoverVideoMimeType,
   type FlyoverMimeChoice,
 } from "@/lib/flyoverVideoSupport";
 
-/** The display figure, as the flight itself draws it (`.ds-display-figure`). */
-const figureFont = (px: number) => `700 ${px}px ${TEXT_FACE}`;
-const TEXT_FACE = "'Barlow', ui-sans-serif, system-ui, sans-serif";
-
-/** 9:16 portrait export resolution tuned for Stories, Messages, and smooth mobile encoding. */
+/** What is recorded as it plays: a size a phone from before 2023 keeps up
+ *  with. */
 export const FLYOVER_VIDEO_WIDTH = 720;
 export const FLYOVER_VIDEO_HEIGHT = 1280;
 
@@ -30,223 +35,51 @@ export function flyoverVideoFilename(
   return slug ? `tropos-flyover-${slug}.${ext}` : `tropos-flyover.${ext}`;
 }
 
-/** Compute source-image cover-crop rect so any viewport aspect fills 9:16 with zero letterboxing. */
-export function computeCoverRect(
-  srcW: number,
-  srcH: number,
-  dstW: number,
-  dstH: number
-): { sx: number; sy: number; sw: number; sh: number } {
-  if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) {
-    return { sx: 0, sy: 0, sw: Math.max(0, srcW), sh: Math.max(0, srcH) };
-  }
-  const srcAspect = srcW / srcH;
-  const dstAspect = dstW / dstH;
-  if (srcAspect > dstAspect) {
-    const sw = srcH * dstAspect;
-    return { sx: (srcW - sw) / 2, sy: 0, sw, sh: srcH };
-  }
-  const sh = srcW / dstAspect;
-  return { sx: 0, sy: (srcH - sh) / 2, sw: srcW, sh };
+/** A picture the next one is dissolved out of, and how much of it is left,
+ *  0 to 1. */
+export interface PictureOver {
+  picture: HTMLCanvasElement | null;
+  strength: number;
 }
 
-export interface FlyoverHudFrame {
-  title: string;
-  distanceValue: string;
-  distanceUnit: string;
-  /** `flightFigureScale` of the run's whole distance. */
-  figureScale: number;
-  elapsedClock: string;
-  paceText: string;
-  elevationText?: string;
-  splitLabel?: string | null;
-  progress: number;
-  creditText?: string;
-}
-
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  ctx.beginPath();
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(x, y, w, h, r);
-  } else {
-    ctx.rect(x, y, w, h);
-  }
-}
-
-function drawBrandWatermark(
-  ctx: CanvasRenderingContext2D,
-  rightX: number,
-  topY: number
-) {
-  ctx.save();
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.font = `800 18px ${TEXT_FACE}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
-  ctx.fillText("TROPOS", rightX, topY + 13);
-
-  if (typeof Path2D !== "undefined") {
-    const wordWidth = ctx.measureText("TROPOS").width;
-    const markHeight = 20;
-    const scale = markHeight / 518;
-    const markX = rightX - wordWidth - 18;
-    ctx.translate(markX, topY + 13);
-    ctx.scale(scale, scale);
-    ctx.translate(-512, -515);
-    ctx.fillStyle = THEME.running;
-    ctx.fill(new Path2D(MARK_BAR));
-    ctx.fill(new Path2D(MARK_STEM));
-  }
-  ctx.restore();
-}
-
-/**
- * Composite one live MapLibre 3D WebGL frame + editorial Tropos HUD + basemap
- * credit onto the offscreen 9:16 export canvas.
- */
+/** One picture of the video: the map, which is drawn in the video's own
+ *  shape, under its words, and what is left of the picture before a cut over
+ *  both. */
 export function drawFlyoverExportFrame(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   mapCanvas: HTMLCanvasElement | null,
-  hud: FlyoverHudFrame
+  words: FilmWords,
+  over?: PictureOver
 ): void {
-  // Base backdrop behind map tiles
   ctx.fillStyle = THEME.bg;
   ctx.fillRect(0, 0, width, height);
-
-  // Cover-draw live MapLibre WebGL frame
   if (mapCanvas && mapCanvas.width > 0 && mapCanvas.height > 0) {
-    const { sx, sy, sw, sh } = computeCoverRect(
-      mapCanvas.width,
-      mapCanvas.height,
-      width,
-      height
-    );
     try {
-      ctx.drawImage(mapCanvas, sx, sy, sw, sh, 0, 0, width, height);
+      ctx.drawImage(mapCanvas, 0, 0, width, height);
     } catch {
       // Transient WebGL readback hiccup: keep frame stream uninterrupted.
     }
   }
-
-  // Top & bottom legibility scrims (monochrome black, theme-independent over map)
-  const topScrim = ctx.createLinearGradient(0, 0, 0, 240);
-  topScrim.addColorStop(0, "rgba(0, 0, 0, 0.78)");
-  topScrim.addColorStop(0.6, "rgba(0, 0, 0, 0.36)");
-  topScrim.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = topScrim;
-  ctx.fillRect(0, 0, width, 240);
-
-  const bottomScrim = ctx.createLinearGradient(0, height - 420, 0, height);
-  bottomScrim.addColorStop(0, "rgba(0, 0, 0, 0)");
-  bottomScrim.addColorStop(0.45, "rgba(0, 0, 0, 0.56)");
-  bottomScrim.addColorStop(1, "rgba(0, 0, 0, 0.88)");
-  ctx.fillStyle = bottomScrim;
-  ctx.fillRect(0, height - 420, width, 420);
-
-  const padX = 44;
-
-  // Top header: run title + Tropos watermark
   ctx.save();
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.font = `800 32px ${TEXT_FACE}`;
-  ctx.fillStyle = THEME.neutral[50];
-  const maxTitleWidth = width - padX * 2 - 150;
-  ctx.fillText(hud.title, padX, 54, maxTitleWidth);
+  ctx.scale(width / FILM_BOX.width, height / FILM_BOX.height);
+  drawFilmWords(ctx, words);
   ctx.restore();
-
-  drawBrandWatermark(ctx, width - padX, 56);
-
-  // Transient split milestone callout pill
-  if (hud.splitLabel) {
-    ctx.save();
-    ctx.font = `700 20px ${TEXT_FACE}`;
-    const labelW = ctx.measureText(hud.splitLabel).width;
-    const pillW = labelW + 32;
-    const pillH = 38;
-    const pillY = 108;
-
-    drawRoundedRect(ctx, padX, pillY, pillW, pillH, pillH / 2);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
-    ctx.fill();
-    ctx.strokeStyle = THEME.running;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = THEME.neutral[50];
-    ctx.fillText(hud.splitLabel, padX + 16, pillY + pillH / 2 + 1);
-    ctx.restore();
-  }
-
-  // Bottom HUD: hero distance figure + secondary metrics + progress rail
-  const barY = height - 86;
-  const barW = width - padX * 2;
-  const clamped = Math.max(0, Math.min(1, hud.progress));
-
-  ctx.save();
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.font = figureFont(Math.round(168 * hud.figureScale));
-  ctx.fillStyle = THEME.neutral[50];
-  ctx.fillText(hud.distanceValue, padX, barY - 92);
-
-  const figW = ctx.measureText(hud.distanceValue).width;
-  ctx.font = `700 36px ${TEXT_FACE}`;
-  ctx.fillText(` ${hud.distanceUnit}`, padX + figW + 8, barY - 92);
-
-  const metaParts = [hud.elapsedClock, hud.paceText, hud.elevationText].filter(
-    Boolean
-  );
-  ctx.font = `600 28px ${TEXT_FACE}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
-  ctx.fillText(metaParts.join("  ·  "), padX, barY - 32);
-
-  // Progress rail
-  drawRoundedRect(ctx, padX, barY, barW, 8, 4);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-  ctx.fill();
-
-  const fillW = Math.max(8, barW * clamped);
-  drawRoundedRect(ctx, padX, barY, fillW, 8, 4);
-  const line = ctx.createLinearGradient(padX, 0, padX + fillW, 0);
-  line.addColorStop(0, FLYOVER_INK.trail);
-  line.addColorStop(1, FLYOVER_INK.tip);
-  ctx.fillStyle = line;
-  ctx.fill();
-  ctx.restore();
-
-  // OpenFreeMap / OpenStreetMap attribution credit
-  if (hud.creditText) {
-    burnBasemapCredit(ctx, hud.creditText, {
-      width,
-      height: height - 12,
-      scale: 1.5,
-      dark: true,
-    });
-  }
-}
-
-/** The figure's face, ready to draw: a canvas draws what is loaded, and
- *  falls back without a word. */
-export async function loadFlyoverVideoFonts(): Promise<void> {
-  await document.fonts?.load(figureFont(100), "0123456789.").catch(() => []);
+  if (!over?.picture || over.strength <= 0) return;
+  ctx.globalAlpha = over.strength;
+  ctx.drawImage(over.picture, 0, 0, width, height);
+  ctx.globalAlpha = 1;
 }
 
 export interface FlyoverVideoRecorder {
   readonly mimeType: string;
   readonly ext: "mp4" | "webm";
-  drawFrame(mapCanvas: HTMLCanvasElement | null, hud: FlyoverHudFrame): void;
+  drawFrame(
+    mapCanvas: HTMLCanvasElement | null,
+    words: FilmWords,
+    over?: PictureOver
+  ): void;
   stop(): Promise<File | null>;
   cancel(): void;
 }
@@ -339,14 +172,15 @@ export function createFlyoverVideoRecorder(
   return {
     mimeType: mime.mimeType,
     ext: mime.ext,
-    drawFrame(mapCanvas, hud) {
+    drawFrame(mapCanvas, words, over) {
       if (cancelled || stopped) return;
       drawFlyoverExportFrame(
         ctx,
         FLYOVER_VIDEO_WIDTH,
         FLYOVER_VIDEO_HEIGHT,
         mapCanvas,
-        hud
+        words,
+        over
       );
     },
     async stop() {

@@ -82,6 +82,9 @@ or coloured `rgba()` into components.
   coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses `THEME.hrZoneMax`
   (`#CD1D93`). The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
+  The flyover's line is not a pace scale: coral, cream behind the runner,
+  and gold for the fastest kilometre only (`LINE` in
+  `src/lib/flyover/light.ts`).
 - **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
   card, `#212127` raised, `#F4F4F6` text); light mode uses warm grouped
   surfaces. Always verify both themes.
