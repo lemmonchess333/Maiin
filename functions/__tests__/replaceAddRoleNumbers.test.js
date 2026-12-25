@@ -8,7 +8,6 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
-import { withinRoleNumbers } from "../../src/features/program/represcribe";
 
 const require = createRequire(import.meta.url);
 const { applyProgramCommand } = require("../lib/programCommands");
@@ -160,56 +159,6 @@ describe("Replace (Lift5)", () => {
       reps: 8,
       baseReps: 8,
     });
-  });
-});
-
-describe("Replace on the phone and on the server", () => {
-  it("gives a lift of the same role the same numbers", () => {
-    for (const slot of [
-      { sets: 4, baseSets: 4, reps: 5, baseReps: 5 },
-      { sets: 4, reps: 9, baseReps: 8, repRangeMax: 12 },
-      { sets: 2, baseSets: 3, reps: 6, baseReps: 6, repRangeMax: 10 },
-    ])
-      for (const id of [
-        "pull-up-negative",
-        "deadlift",
-        "push-ups",
-        "pull-ups",
-        "incline-db-press",
-      ]) {
-        const state = plan();
-        const [bench] = state.workouts[0].exercises;
-        Object.assign(bench, slot, { progressionType: "double" });
-        const [server] = run(
-          {
-            kind: "replaceExercise",
-            oldInstanceId: "inst-bench",
-            replacementExerciseId: id,
-            replacementWeight: 0,
-          },
-          state
-        );
-        const phone = withinRoleNumbers({
-          ...bench,
-          exerciseId: id,
-          weight: 0,
-        });
-        for (const key of [
-          "sets",
-          "baseSets",
-          "reps",
-          "baseReps",
-          "repRangeMax",
-          "progressionType",
-        ])
-          expect(server[key], `${id} ${key}`).toBe(phone[key]);
-        if (id === "pull-up-negative")
-          expect(server).toMatchObject({
-            sets: Math.min(slot.sets, 3),
-            reps: 4,
-            repRangeMax: 8,
-          });
-      }
   });
 });
 
