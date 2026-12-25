@@ -92,7 +92,7 @@ export default function RealWeek() {
             </TwoTone>
           </div>{" "}
           <div className="hybrid-app">
-            <AppScreen {...SCREENS["train-week"]} from={0.03} shape="2.15" />
+            <AppScreen {...SCREENS["train-week"]} from={0.03} shape="2.32" />
             <p className="site-small text-muted-foreground">
               Week {week.week} of a 10K plan, and its Monday in the app with two
               lifts. {EXAMPLE_LINE}
