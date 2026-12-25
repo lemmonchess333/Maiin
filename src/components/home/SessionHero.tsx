@@ -9,6 +9,7 @@ import { ArrowDown, ArrowUp, Equal } from "lucide-react";
 import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
+import RunShapeBars from "@/components/home/RunShapeBars";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { usePhotoCover } from "@/hooks/usePhotoCover";
 import { cn } from "@/lib/utils";
@@ -66,12 +67,26 @@ export function HeroLineRow({
   sport,
   onWash = false,
   className,
+  oneLine = false,
 }: {
   line: HeroLine;
   sport: HeroSport;
   onWash?: boolean;
   className?: string;
+  /** A run's two facts on one line ("6 × 1K · 3 min easy between"). */
+  oneLine?: boolean;
 }) {
+  if (oneLine)
+    return (
+      <p
+        className={cn(
+          "min-w-0 text-base font-medium leading-snug text-foreground",
+          className
+        )}
+      >
+        <InlineNumerals>{`${line.title} · ${line.detail}`}</InlineNumerals>
+      </p>
+    );
   return (
     <div className={cn("min-w-0", className)}>
       <p className="text-base font-bold leading-snug text-foreground">
@@ -156,6 +171,11 @@ export function HeroMeta({
   );
 }
 
+/** The longest pair of facts drawn on one line; a longer pair keeps two. */
+const ONE_LINE = 42;
+/** The longest name that leaves its line room for the bars beside it. */
+const NAME_BESIDE_BARS = 9;
+
 /** The title's size by its length, px at the standard text size: a short
  *  name fills the line, a long one takes two. */
 function titleSize(title: string): number {
@@ -170,14 +190,22 @@ function titleSize(title: string): number {
  *  about 0.76 em wide, and a W or an M a third of one more ("Women’s" ran
  *  2px past its line). */
 export function HeroTitle({
-  title,
+  title: name,
   as: Tag = "h2",
+  shared = false,
 }: {
   title: string;
+  /** Something stands at the end of its line (`RunShapeBars`). */
+  shared?: boolean;
   /** `h1` where the photograph's name is the page's own title (a Space). */
   as?: "h1" | "h2";
 }) {
-  const size = titleSize(title);
+  /* A distance stays with its unit: a long run in miles broke after
+     "12.4". */
+  const title = name.replace(/(\d) (km|mi)\b/g, "$1\u00a0$2");
+  const size = shared
+    ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
+    : titleSize(title);
   /* A day's letter stays with its name: at larger text "Push A" broke into
      "Push" and an "A" alone on the line under it. */
   const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
@@ -347,6 +375,7 @@ export default function SessionHero({
   line,
   action,
   preview,
+  repeats = null,
 }: {
   sport: HeroSport;
   /** `compact`: the second session of a day with two. */
@@ -365,13 +394,24 @@ export default function SessionHero({
   line?: HeroLine | null;
   /** The action row: Start, Resume, or the day's status. */
   action?: ReactNode;
-  preview?: { label: string; onOpen: () => void } | null;
+  preview?: {
+    label: string;
+    onOpen: () => void;
+    /** The action has a button of its own for this (`HeroActions`), so the
+     *  area behind the words is a larger target for a finger and nothing
+     *  to a screen reader or a keyboard, which would meet it twice. */
+    hasButton?: boolean;
+  } | null;
+  /** An interval run's repeats, drawn at the end of a short name's line. */
+  repeats?: number | null;
 }) {
   const previewButton = preview && (
     <button
       type="button"
       onClick={preview.onOpen}
       aria-label={preview.label}
+      aria-hidden={preview.hasButton || undefined}
+      tabIndex={preview.hasButton ? -1 : undefined}
       className={cn(
         "absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
         variant === "compact" &&
@@ -433,14 +473,29 @@ export default function SessionHero({
         }
         sport={sport}
       />
-      <HeroTitle title={title} />
+      {repeats && title.length <= NAME_BESIDE_BARS ? (
+        <div className="flex items-end justify-between gap-2.5">
+          <HeroTitle title={title} shared />
+          <RunShapeBars repeats={repeats} />
+        </div>
+      ) : (
+        <HeroTitle title={title} />
+      )}
       {description && (
         <p className="mt-2 text-base font-medium text-foreground/80">
           {description}
         </p>
       )}
       {line && (
-        <HeroLineRow line={line} sport={sport} onWash className="mt-2" />
+        <HeroLineRow
+          line={line}
+          sport={sport}
+          onWash
+          oneLine={
+            sport === "run" && line.title.length + line.detail.length < ONE_LINE
+          }
+          className="mt-2"
+        />
       )}
       {action && <div className="mt-4">{action}</div>}
     </PhotoHeroFrame>

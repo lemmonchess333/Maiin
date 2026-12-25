@@ -874,7 +874,8 @@ Benchmarked against Runna, Hevy, and Strava:
   on Train, the Lift tab and Start workout were the same white pill. The
   label is 4.83:1 on the fill and the fill clears 3:1 against its track in
   both themes (`controlBoundaries.test.ts`). The exercise picker's chosen
-  chip takes the same pair.
+  chip takes the same pair. (**STATUS 2026-12-25:** the picker's muscle chip
+  is ink again, with a tick, §14ax. Every other chip and segment stays grey.)
 - **Sign-in and Save your plan hold one filled button:** Continue with
   Apple, the first way in (A6's order stands). Google's and the email
   form's own button ("Sign in", "Create account") are outlined. Filled as
@@ -1288,3 +1289,18 @@ The owner preferred Nutrition as it was (§14as). The pass had led with the targ
 - **Refused:** a warm glow over the ground towards a low sun (a picture drawn over the whole screen on every frame), place names, trees, weather, a tap to end the flight, an endless orbit, 4x.
 - **Built and taken out:** a curtain of light standing on the climbs. The camera follows from behind, so it saw the curtain edge on: a stain on the hillside and a spike over the runner, at the metres climbed and at three times them. The land, the timeline and the count of metres up say the climb.
 - **In the light pass** (§14al) it stays one look in both themes, on the dark stage. It took that pass's share mark and its 13, 15 and 17 px steps, with a pixel or two more room kept in the foot for them. The film's own words are set in its own px and did not change.
+
+### 14ax. Home's hero says each thing once, and the picker's kit moves beside its search (owner, 25 December 2026)
+
+The owner set a second set of mockups beside the redesign and asked for "the best bits of ours and that designs". On Home the mockup used our own track photograph and looked better with it: an interval day here said "6×1K" in the name and again under it, ran the name onto two lines, and spent three more on readiness, and the shade behind the words is as tall as the words (`--cover-words`), so the picture was mostly dark. Shown the two side by side, the owner: "Yeah add both to the redesign".
+
+- **An interval run is named by its kind** ("Intervals", "Hills", "10K pace"; `runHeroTitle`). Its repeats are the line's, on one line: "6 × 1K · 3 min easy between". Train's card has no such line, so it keeps the whole name, as every other list does.
+- **Its shape stands beside the name** (`RunShapeBars`): a tall bar for a repeat, a short one for each rest. A run that is one effort has none, and the bars are the first thing to go when the name needs the width.
+- **A round button beside Start opens the session in Train** (`HeroActions`). A tap on the photograph always has, and nothing said so. A screen reader meets the button and not the photograph.
+- **"Go easier today" ends the reason for it,** where it had a line of its own. What it changes is in its spoken name. For a lift it is on Train's card too ("one set less per lift, lighter loads"); for a run nothing on screen says it until the easier run is under way, as "Easy 60 min".
+- **Kept from ours:** a lift's weight against last time on its two lines, the readiness note, the week card and the glass tab bar.
+- **The exercise picker's kit filter is beside the search** (`SelectPlate`): as a second row of chips it cost the list 44 px, two thirds of a row. It is a plate, since an outline means "type here" (§14al), as wide as its own word, and ink once it narrows the list. It stays up through a search, which it narrows too, so the field's Cancel is a cross inside it.
+- **The picked muscle is ink with a tick** (`FilterChip`'s `ticked`). This takes back, for this one row, the grey of 6 December (§14w): the chip has to be found again over a list of 150, and the picker's filled button is there only once something is picked.
+- **A picked exercise is a violet row with a violet tick,** as the set in hand is in a workout. "Clear selection" stands beside the first heading once there is one to clear, in room kept for it, so a tick never moves the list.
+- **Not taken:** the mockup's boxes around each picked row and its empty circles. One card of rows fits more, and a plus says "add" where an empty circle says "choose one".
+- **At the largest text sizes a row gives up its picture for the name,** which had been squeezed to nothing between the picture and the circle.
