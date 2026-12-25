@@ -20,9 +20,10 @@
  * alone: someone who was ill in race week lost two weeks of the build to a
  * race they never started.
  *
- * Two is a Tropos heuristic, as the step up is. In 20 trained runners a marker of muscle damage
- * was still raised five days after a marathon, in some past seven (James
- * 2024, doi 10.14814/phy2.70155), the muscle's stored fuel was a third down
+ * Two is a Tropos heuristic, as the step up is. In 20 trained runners a
+ * marker of muscle damage was still raised five days after a marathon, in
+ * some past seven (James 2024, doi 10.14814/phy2.70155), the muscle's stored
+ * fuel was a third down
  * at two days and back at seven (Asp 1997, doi 10.1152/jappl.1997.83.5.1482),
  * and jump power was 12% down at five (Petersen 2007, doi
  * 10.1007/s00421-007-0504-x). All three were read as abstracts and none

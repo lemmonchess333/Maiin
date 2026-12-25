@@ -83,9 +83,9 @@ export function heroLead(session: TodaySession): HeroLead {
  * Where the plan stands today, for the kicker beside the date: a training
  * block's week ("Week 9 of 12"), else a race plan's or its recovery's
  * (`racePlanWeek`; the next race's plan counts the weeks it keeps easy
- * after a marathon as the recovery they are), the count Train's lifting week takes during a race
- * plan too (`liftPlanWeek`, read here from its two sources so Home does
- * not carry Train's week labels). Null for a plan with no length to count
+ * after a marathon as the recovery they are), the count Train's lifting
+ * week takes during a race plan too (`liftPlanWeek`, read here from its two
+ * sources so Home does not carry Train's week labels). Null for a plan with no length to count
  * against: "Week 7" on its own says nothing about where the plan ends.
  */
 export function planPosition(

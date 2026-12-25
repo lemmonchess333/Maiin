@@ -7,11 +7,11 @@
  * WHAT IT IS. A comparison of the app's own numbers: the everyday target,
  * on its own and with a seventh of the plan's ordinary week taken off where
  * training is a real part of the day, against resting burn (Mifflin-St
- * Jeor). The rule is `foodAfterTraining.ts`'s, the race build's too. Not a finding about a person, and not
- * a line anyone has to stay above: eating under resting burn for a while is
- * ordinary while losing weight, more so at a higher body weight. So it is a
- * fact and an offer, and the target has no floor at resting burn. The floor
- * it has (`MIN_TARGET_CALORIES`, 1,200) stands. A floor at resting burn
+ * Jeor). The rule is `foodAfterTraining.ts`'s, the race build's too. Not a
+ * finding about a person, and not a line anyone has to stay above: eating
+ * under resting burn for a while is ordinary while losing weight, more so at
+ * a higher body weight. So it is a fact and an offer, and the target has no
+ * floor at resting burn. The floor it has (`MIN_TARGET_CALORIES`, 1,200) stands. A floor at resting burn
  * would refuse 0.5 kg a week to most people who sit for work.
  *
  * WHO SEES IT. Someone losing weight at a pace they can slow, whose resting
@@ -55,8 +55,8 @@ export interface LowTargetOffer {
 
 /**
  * The slower pace for someone whose target, or what their training leaves
- * of it, is under what they use at rest, or null. The nearest pace that clears resting burn, or the slowest there
- * is where none does. Null at the slowest pace, for a target the person
+ * of it, is under what they use at rest, or null. The nearest pace that
+ * clears resting burn, or the slowest there is where none does. Null at the slowest pace, for a target the person
  * typed, which no pace moves, and where the floor leaves both targets the
  * same.
  */

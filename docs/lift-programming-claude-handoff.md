@@ -556,10 +556,10 @@ again. The change is not offered for an exercise the session already has in
 the plan, or on a temporary gym's kit, whose swaps are not counted
 (`otherKit`); where only one of two days is swapped the words name that
 day. The answer is to the question on screen, whatever loads while it is
-open. Three is a Tropos heuristic. It goes through the kept swap and not Train's Replace,
-because Replace works the new lift's weight out from the planned lift
-again instead of starting from the sets just done, and deleting the session
-would not undo it.
+open. Three is a Tropos heuristic. It goes through the kept swap and not
+Train's Replace, because Replace works the new lift's weight out from the
+planned lift again instead of starting from the sets just done, and deleting
+the session would not undo it.
 
 STATUS 2026-10-06 (Lift4 (7) and (14), build step 5, seventh part): each
 saved session records whether a long or hard run (`isHardRun`) finished
@@ -793,9 +793,9 @@ are; the week keeps its sessions, order, sets and upper-body weights, and the
 plan's own weights come back after the race. Five days is a Tropos heuristic:
 as far as a Saturday race's own week reaches back, so a race on a Saturday or
 Sunday changes nothing, and one from Monday to Friday gets what a Saturday one
-had. The days are where the sessions are laid out on the Monday, or on the day
-a race is added or moved; a session left until a later day keeps the weight it
-was laid out with. "Why this session", Train's Taper card and the week's
+had. The week is laid again each day the app is opened (`relaidBeforeRace`),
+from the plan's own weights, so a session missed or moved is read on the day
+it can still be done, and a race moved away gives the weights back. "Why this session", Train's Taper card and the week's
 message say half weight where it is, and no longer "at the same weights".
 
 STATUS 2026-10-08 (Lift4 (7), "after a return"): the miss counts start

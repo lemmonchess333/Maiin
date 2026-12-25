@@ -384,17 +384,27 @@ is now kept on the new plan (`runPlan.recoveryRace`, `raceBehindPlan`), and
 `generateRacePlanV2` lays the recovery's own runs in the weeks up to
 `easyUntil`: the Monday past two whole weeks, so 15 to 21 days after the
 race. Those weeks are not weeks to build in, so a race close behind is told
-as one with less time, and a benchmark run waits for the week after them. A
+as one with less time, and a benchmark run waits for the plan's own weeks. A
 5K, 10K or half keeps its recovery until the next race is booked, as before.
 It lives in the race block and not beside it, so the save, the rollover, a
 changed layout and the preview all read one rule; dates stay the runs' own
-(ADR-0002). The weeks after are the plan's, unchanged: the first of them can
-hold an interval session and the long run the block had reached. Two weeks is
-a Tropos heuristic. What was read, all as abstracts: a marker of muscle
-damage still raised five days after a marathon in 20 trained runners, in some
-past seven (James 2024, doi 10.14814/phy2.70155); muscle fuel a third down at
-two days and back at seven (Asp 1997, doi 10.1152/jappl.1997.83.5.1482); jump
-power 12% down at five days (Petersen 2007, doi 10.1007/s00421-007-0504-x).
+(ADR-0002). The week after them steps back up (`isStepUpWeek`): the plan's
+own run days, every run easy, each about halfway between the recovery's 30
+minutes and the plan's own, and one more such week after 50 miles or 100K. A
+step-up week comes only before the next race's taper; where the race is too
+close for one, the race editor says so. The plan's own weeks carry on after
+that (`planCarriesOn`). All of it needs the race to have been run: the plan in
+its recovery, the race's run day done, or a run of about its distance saved
+that day (`raceWasRun`), never the date alone. Where nothing says so yet, the
+editor asks for the race to be logged before the save. A save with no race
+keeps the race just run on `recoveringFrom`, so changing your mind inside
+those weeks does not lose them, and a goal with no race date waits for them.
+Two weeks and the step up are Tropos heuristics. What was read, all as
+abstracts: a marker of muscle damage still raised five days after a marathon
+in 20 trained runners, in some past seven (James 2024, doi
+10.14814/phy2.70155); muscle fuel a third down at two days and back at seven
+(Asp 1997, doi 10.1152/jappl.1997.83.5.1482); jump power 12% down at five days
+(Petersen 2007, doi 10.1007/s00421-007-0504-x).
 None tested when to run hard again.
 
 > **Two run-relevant issues are ledgered on the LIFT side.** The Performance

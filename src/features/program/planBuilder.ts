@@ -1974,8 +1974,8 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     weekSchedule
   );
   // A race's final weeks with no race in them: the save took the race away
-  // (F7) or moved it to a later date. The week goes back to the plan's own sessions, as the week after
-  // a lighter one does (`resetToBaseSets`), with the days race week rested
+  // (F7) or moved it to a later date. The week goes back to the plan's own
+  // sessions, as the week after a lighter one does (`resetToBaseSets`), with the days race week rested
   // to do again; it stayed in race week, two lifts rested and one at half
   // weight, the week after at two sets and normal only a fortnight on
   // (engine audit, 30 November 2026).

@@ -3248,9 +3248,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /** Week `w` stepping back up, where it is the one after those easy weeks
    *  (two after 50 miles or 100K): the plan's own run days, every run easy
    *  (a time trial and a long run with race pace in it too) and about
-   *  halfway between the recovery's 30 minutes and the plan's own. Straight from three 20-minute runs the plan's week
-   *  came back whole: 56 km, two hard sessions and a long run of 139
-   *  minutes, three weeks after 100K. A Tropos heuristic. */
+   *  halfway between the recovery's 30 minutes and the plan's own. Straight
+   *  from three 20-minute runs the plan's week came back whole: 56 km, two
+   *  hard sessions and a long run of 139 minutes, three weeks after 100K. A
+   *  Tropos heuristic. */
   const withStepUp = (
     week: ScheduledRunDay[],
     w: number
