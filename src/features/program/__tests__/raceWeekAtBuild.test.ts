@@ -343,6 +343,39 @@ describe("a race moved from its final weeks", () => {
     });
   });
 
+  it("keeps a session the person skipped in the taper, wherever the race moves", () => {
+    const from = onMonday(1);
+    const skipped = {
+      ...from.state,
+      workouts: from.state.workouts.map((day, i) =>
+        i === 1 ? { ...day, skipped: true } : day
+      ),
+    };
+    for (const days of [3, 42]) {
+      const { workouts } = moved({ ...from, state: skipped }, days);
+      expect(workouts.map((day) => day.skipped === true)).toEqual([
+        false,
+        true,
+        false,
+      ]);
+    }
+    // But for the days the race itself rested, two before it: a race on the
+    // Tuesday rests the taper's last Sunday.
+    const { state } = from;
+    const tuesday = shift(RACE_WEEK, 1);
+    const rested: ProgramState = {
+      ...skipped,
+      runPlan: {
+        ...state.runPlan!,
+        raceGoal: { ...state.runPlan!.raceGoal!, targetDate: tuesday },
+      },
+    };
+    const back = moved({ ...from, state: rested }, 42, {
+      currentDate: shift(tuesday, -2),
+    });
+    expect(back.workouts.some((day) => day.skipped)).toBe(false);
+  });
+
   it("reads its own week on a Sunday whose runs are off and planned next week", () => {
     // Saved after the week's last run day, the plan holds next week, the
     // first of the taper; with no run in it, it was read as this one's.

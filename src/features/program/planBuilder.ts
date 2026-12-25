@@ -130,6 +130,7 @@ import {
   raceRunBefore,
 } from "./afterRace";
 import { withLiftsAroundTodaysCarried } from "./carriedLifts";
+import { isRaceRestDay } from "./raceRest";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
@@ -1123,11 +1124,21 @@ function finalWeekKept(input: PlanBuilderInput): "taper" | "race" | null {
   return kept.raceWeek;
 }
 
-/** A race's final week given back: each lift at its own sets and weight,
- *  and the days race week rested (`raceWeekSession`) to do again. */
-function backFromRaceWeek(workouts: WorkoutDay[]): WorkoutDay[] {
+/** A race's final week given back: each lift at its own sets and weight, and
+ *  the days the race rested to do again (`raceWeekSession`, `raceRestSkips`).
+ *  Any other skip in the taper is the person's own, and stays. */
+function backFromFinalWeek(
+  workouts: WorkoutDay[],
+  input: PlanBuilderInput
+): WorkoutDay[] {
+  const kept = input.existingState;
+  const raceRested =
+    kept?.raceWeek === "race" ||
+    isRaceRestDay(kept?.runPlan, input.currentDate);
   return resetToBaseSets(workouts).map((day) =>
-    day.skipped === true && !day.completed ? { ...day, skipped: false } : day
+    raceRested && day.skipped === true && !day.completed
+      ? { ...day, skipped: false }
+      : day
   );
 }
 
@@ -1828,7 +1839,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const { workouts: trimmedWorkouts, raceWeek: trimWeek } = raceLegTrimNow(
     input,
     raceGone || (wasFinalWeek === "race" && finalWeek === "taper")
-      ? backFromRaceWeek(workouts)
+      ? backFromFinalWeek(workouts, input)
       : workouts,
     runPlan,
     raceGone
