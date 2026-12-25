@@ -22,7 +22,7 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
-import { hasLightLegsBefore } from "./beforeRace";
+import { hasLightLegsBefore, relaidBeforeRace } from "./beforeRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
@@ -1509,6 +1509,44 @@ export function useProgram() {
     openSessions,
     runClears,
     runProgramCommand,
+    today,
+  ]);
+
+  /* The light legs before a race early in the week (batch 5): the days are
+     counted from the day a session can be done on, so the week before race
+     week is laid again each day it is opened (`relaidBeforeRace`), a session
+     missed or not. Silent, and a write only where a weight changes. The same
+     waits as above. */
+  useEffect(() => {
+    if (!programState || !profile || !mirrorReady) return;
+    if (programState.programSchemaVersion !== CURRENT_PROGRAM_SCHEMA_VERSION)
+      return;
+    if (finishOutstanding(user?.uid, today, programState)) return;
+    const relaid = (state: ProgramState) =>
+      relaidBeforeRace(state, profile.weekSchedule, today);
+    if (!relaid(programState)) return;
+    // As the rollovers above: silent, laid again from the plan the store
+    // holds, and saveProgram sets state after its await.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    saveProgram(
+      (stored) => {
+        const workouts = relaid(stored);
+        return workouts ? { ...stored, workouts } : null;
+      },
+      undefined,
+      { quiet: true }
+    ).catch((err) => {
+      logger.warn("[light legs before the race] save failed", err);
+    });
+  }, [
+    programState,
+    profile,
+    saveProgram,
+    mirrorReady,
+    user,
+    queuedWrites,
+    openSessions,
+    runClears,
     today,
   ]);
 

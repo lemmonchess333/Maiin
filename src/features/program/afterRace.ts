@@ -395,6 +395,23 @@ export function liftDatesOf(
     .map(localDateString);
 }
 
+/** The days still to lift on, as the week lays them from today. The plan
+ *  doesn't hold which day a session was done on, so today counts as done once
+ *  as many are as the week has had days to lift: counting it again put every
+ *  session after it a day too near the race. */
+export function liftDatesLeft(
+  workouts: readonly WorkoutDay[],
+  weekKey: string,
+  today: string,
+  schedule: ReadonlyArray<{ day: number; type: string }> | null | undefined
+): string[] {
+  const dates = liftDatesOf(weekKey, schedule);
+  const doneToday =
+    workouts.filter((day) => day.completed).length >=
+    dates.filter((date) => date <= today).length;
+  return dates.filter((date) => date > today || (date === today && !doneToday));
+}
+
 /**
  * The week after a race: `afterRaceOrder`'s order, with the leg lifts that
  * still fall on the race's days at half their weight, and after a marathon or

@@ -146,6 +146,7 @@ import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
 import { buildEasierSession } from "@/features/program/easierToday";
 import { workoutDayPrecondition } from "@/features/program/programCommandPrecondition";
+import { relaidBeforeRace } from "@/features/program/beforeRace";
 import { raceRestSkips } from "@/features/program/raceRest";
 import { swappedForToday } from "@/features/program/sessionSwap";
 import { answerSwaps, finishSwaps } from "@/features/program/swapRuns";
@@ -1120,6 +1121,11 @@ export function simulateLiftSeason(
             );
           }
         }
+
+        // The light legs before a race early in the week, laid again each day
+        // the app is opened (`relaidBeforeRace`, in useProgram).
+        const relaid = relaidBeforeRace(state, profile.weekSchedule, date);
+        if (relaid) state = { ...state, workouts: relaid };
 
         // The race's rest days (Lift4 (10)): from two days out the app skips
         // each session not done, through the Skip command, after the

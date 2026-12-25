@@ -123,6 +123,7 @@ import {
   layAfterRace,
   legFreeWindow,
   stepsBackIn,
+  liftDatesLeft,
   liftDatesOf,
   raceRunBefore,
 } from "./afterRace";
@@ -1135,15 +1136,18 @@ function placesWithLegsOff(input: LiftProgramInput): ReadonlySet<number> {
   );
 }
 
-/** Whether a save takes away the race whose final weeks the plan is in:
- *  a race plan in its taper or race week kept, the race not run yet, and no
- *  race plan saved. */
-function leftRaceFinalWeeks(input: PlanBuilderInput): boolean {
+/** Whether a save takes the plan out of its race's final weeks: a race plan
+ *  in its taper or race week kept, the race not run yet, and the plan saved
+ *  has no final week here (`now`, from `raceFinalWeekNow`), the race gone or
+ *  moved to a later date. */
+function leftRaceFinalWeeks(
+  input: PlanBuilderInput,
+  now: ProgramState["raceWeek"]
+): boolean {
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (kept?.raceWeek !== "taper" && kept?.raceWeek !== "race") return false;
   if (kept.runPlan?.mode !== "race_prep") return false;
-  if (raceRunKept(input)) return false;
-  return !(input.runMode === "race_prep" && input.raceGoal);
+  return now === undefined && !raceRunKept(input);
 }
 
 /** A race's final week given back: each lift at its own sets and weight,
@@ -1152,23 +1156,6 @@ function backFromRaceWeek(workouts: WorkoutDay[]): WorkoutDay[] {
   return resetToBaseSets(workouts).map((day) =>
     day.skipped === true && !day.completed ? { ...day, skipped: false } : day
   );
-}
-
-/** The days still to lift on, as the week lays them from today. The plan
- *  doesn't hold which day a session was done on, so today counts as done once
- *  as many are as the week has had days to lift: counting it again put every
- *  session after it a day too near the race. */
-function liftDatesLeft(
-  workouts: readonly WorkoutDay[],
-  weekKey: string,
-  today: string,
-  schedule: readonly ScheduleDay[]
-): string[] {
-  const dates = liftDatesOf(weekKey, schedule);
-  const doneToday =
-    workouts.filter((day) => day.completed).length >=
-    dates.filter((date) => date <= today).length;
-  return dates.filter((date) => date > today || (date === today && !doneToday));
 }
 
 /**
@@ -1352,12 +1339,16 @@ function raceFinalWeekNow(
   if (weekIndex >= current.totalWeeks) return { workouts };
   const raceWeek = raceLiftWeek({ ...current, weekIndex }, undefined);
   if (raceWeek === null || raceWeek === "after") return { workouts };
-  // A race moved inside the week before its own has other days before it.
+  // A race moved inside its final weeks has other days before it: the week
+  // is laid again from the plan's own weights, and out of race week from its
+  // own sessions too.
   const kept = input.preserveHistory ? input.existingState : undefined;
   const planned =
     kept?.raceWeek === "taper"
       ? withLegsAsPlanned(workouts, settings)
-      : workouts;
+      : kept?.raceWeek === "race" && raceWeek === "taper"
+        ? backFromRaceWeek(workouts)
+        : workouts;
   const lighter = planned.map((day) =>
     day.completed || day.skipped === true ? day : applyDeload([day])[0]
   );
@@ -1377,7 +1368,8 @@ function raceFinalWeekNow(
             ),
             run.runPlan,
             smallPlates,
-            unit
+            unit,
+            input.currentDate
           ),
     raceWeek,
   };
@@ -1964,17 +1956,25 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     settings,
     weekSchedule
   );
-  // A race's final weeks with no race left: the save took the race away
-  // (F7). The week goes back to the plan's own sessions, as the week after
+  // A race's final weeks with no race in them: the save took the race away
+  // (F7) or moved it to a later date. The week goes back to the plan's own sessions, as the week after
   // a lighter one does (`resetToBaseSets`), with the days race week rested
   // to do again; it stayed in race week, two lifts rested and one at half
   // weight, the week after at two sets and normal only a fortnight on
   // (engine audit, 30 November 2026).
-  const raceGone = leftRaceFinalWeeks(input);
+  const raceGone = leftRaceFinalWeeks(input, raceFinal.raceWeek);
+  const trimsBuild =
+    raceGone &&
+    input.raceLegTrim === true &&
+    isRaceBuildWeek(raceBlockWeek(runPlan));
   const weekWorkouts = raceGone
-    ? backFromRaceWeek(raceFinal.workouts)
+    ? withRaceLegTrim(backFromRaceWeek(raceFinal.workouts), trimsBuild)
     : raceFinal.workouts;
-  const raceWeek = raceGone ? undefined : (raceFinal.raceWeek ?? trimWeek);
+  const raceWeek = raceGone
+    ? trimsBuild
+      ? "build"
+      : undefined
+    : (raceFinal.raceWeek ?? trimWeek);
   const raceRun = raceRunKept(input);
   // The race just run, where no plan is left to hold it: the next one booked
   // keeps its easy weeks.

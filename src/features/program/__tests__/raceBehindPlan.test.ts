@@ -67,7 +67,7 @@ function afterRace(
     ...over,
   };
 }
-const RUN_IT = { status: "completed_running", completed: true } as const;
+const RUN_IT = { completed: true } as const;
 
 const saveOn = (
   state: ProgramState,

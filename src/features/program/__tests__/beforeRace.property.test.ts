@@ -15,7 +15,11 @@ import {
 } from "@/lib/dateHelpers";
 import { liftSessionPurpose } from "@/lib/liftSessionPurpose";
 import { liftDatesOf, withLightLegs } from "../afterRace";
-import { lightLegsBeforeLine, lightLegsFrom } from "../beforeRace";
+import {
+  lightLegsBeforeLine,
+  lightLegsFrom,
+  relaidBeforeRace,
+} from "../beforeRace";
 import { loadsTheLegs } from "../easierToday";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek, resetToBaseSets } from "../programEngine";
@@ -236,18 +240,108 @@ describe("the leg lifts before a race", () => {
           const left = liftDatesOf(TAPER, weekSchedule).filter(
             (d) => d >= today
           );
-          const last = left.at(-1);
+          // With no day left to lift on, a session can still be done today.
+          const last = left.at(-1) ?? today;
           out.workouts.forEach((day, i) => {
             const plain = before.workouts[i];
             const legs = (d: WorkoutDay) =>
               d.exercises.filter(loadsTheLegs).map((ex) => ex.weight);
-            const within =
-              last !== undefined && last >= from && (left[i] ?? last) >= from;
+            const within = last >= from && (left[i] ?? last) >= from;
             expect(legs(day)).toEqual(legs(within ? light(plain, p) : plain));
           });
           expect(planOf(out.workouts)).toEqual(planOf(before.workouts));
           // Saved again, it says the same.
           expect(save(moved, out).workouts).toEqual(out.workouts);
+        }
+      ),
+      { numRuns: 40 }
+    );
+  });
+
+  // Three lifts, a Monday marathon and Monday's session missed: the deadlift
+  // fell four days before it at its full weight.
+  it("are light on the day a session is done, whichever were missed before it", () => {
+    let moved = 0;
+    assertProperty(
+      fc.property(people, fc.array(fc.boolean()), (p, trains) => {
+        const { race, week, before, dates, weekSchedule } = build(p);
+        const from = lightLegsFrom(week.runPlan)!;
+        let state = week;
+        for (let k = 0; k < 7; k++) {
+          const today = plus(TAPER, k);
+          const relaid = relaidBeforeRace(state, weekSchedule, today);
+          if (relaid) {
+            moved++;
+            state = { ...state, workouts: relaid };
+          }
+          // Opened again the same day, nothing moves.
+          expect(relaidBeforeRace(state, weekSchedule, today)).toBeNull();
+          const next = state.workouts.findIndex((day) => !day.completed);
+          if (next < 0) return;
+          // The next session, lifted today or on the next day to lift.
+          const on = dates.find((date) => date >= today) ?? today;
+          const plain = before.workouts[next];
+          expect(state.workouts[next], `${today} ${race}`).toEqual({
+            ...(on >= from ? light(plain, p) : plain),
+          });
+          if (dates.includes(today) && trains[k])
+            state = {
+              ...state,
+              workouts: state.workouts.map((day, i) =>
+                i === next ? { ...day, completed: true } : day
+              ),
+            };
+        }
+      }),
+      { numRuns: 60 }
+    );
+    expect(moved).toBeGreaterThan(5);
+  });
+
+  it("are the plan's own again once the race is moved out of these weeks", () => {
+    assertProperty(
+      fc.property(
+        people,
+        fc.integer({ min: 0, max: 6 }),
+        fc.integer({ min: 5, max: 12 }),
+        fc.integer({ min: 0, max: 6 }),
+        (p, saveDay, weeks, sooner) => {
+          const { input, week } = build(p);
+          const today = plus(TAPER, saveDay);
+          const save = (targetDate: string, state: ProgramState) =>
+            buildPlan({
+              ...input,
+              currentDate: today,
+              existingState: state,
+              preserveHistory: true,
+              previousExperience: p.experience,
+              previousSessionMinutes: p.minutes,
+              previousLimits: { injuries: [], equipment: p.equipment },
+              raceGoal: { distance: p.distance, targetDate },
+            } as unknown as PlanBuilderInput).programState;
+          const own = (state: ProgramState) =>
+            state.workouts.map((day) =>
+              day.exercises.map((ex) => `${ex.exerciseId} ${ex.weight}`)
+            );
+          const race = plus(RACE_WEEK, p.raceDay);
+          const later = save(plus(race, weeks * 7), week);
+          expect(later.raceWeek).toBeUndefined();
+          expect(later.currentPhase).toBe("progression");
+          expect(lightLegsBeforeLine(later)).toBeNull();
+          expect(own(later)).toEqual(
+            resetToBaseSets(week.workouts).map((day) =>
+              day.exercises.map((ex) => `${ex.exerciseId} ${ex.weight}`)
+            )
+          );
+          expect(later.workouts.some((day) => day.skipped)).toBe(false);
+
+          // A day or more sooner, into this week, and back again.
+          const soon = plus(TAPER, sooner);
+          if (soon <= today) return;
+          const back = save(race, save(soon, week));
+          const there = save(race, week);
+          expect(back.raceWeek).toBe(there.raceWeek);
+          expect(own(back)).toEqual(own(there));
         }
       ),
       { numRuns: 40 }

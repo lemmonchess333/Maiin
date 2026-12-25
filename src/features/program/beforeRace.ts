@@ -19,9 +19,15 @@ import type { LiftUnit } from "@/lib/liftLoad";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { legsAtHalf, withLightLegs } from "./afterRace";
+import {
+  legsAtHalf,
+  liftDatesLeft,
+  type liftDatesOf,
+  withLightLegs,
+} from "./afterRace";
 import { loadsTheLegs } from "./easierToday";
 import type { ProgramState, RunPlan, WorkoutDay } from "./programTypes";
 
@@ -57,10 +63,13 @@ export function layBeforeRace(
   liftDates: readonly string[],
   runPlan: Raced,
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  /** The day it is laid from: a session left with no day to lift on can
+   *  still be done today. */
+  today?: string
 ): WorkoutDay[] {
   const from = lightLegsFrom(runPlan);
-  const last = liftDates.at(-1);
+  const last = liftDates.at(-1) ?? today;
   if (from === null || last === undefined || last < from) return workouts;
   let slot = 0;
   return workouts.map((day) =>
@@ -89,6 +98,50 @@ export function withLegsAsPlanned(
         }
       : day
   );
+}
+
+/**
+ * That week laid again from today, or null where it stands as it is. The
+ * rollover lays it on the Monday, a session to each day to lift, and a
+ * session missed puts the ones after it a day nearer the race: with one
+ * missed before a Monday marathon, the deadlift fell four days before it at
+ * its full weight while Train said the five days were light. `today` is the
+ * day the app is opened on, so each session is read on the first day it can
+ * still be done, whichever were missed.
+ */
+export function relaidBeforeRace(
+  state: Pick<
+    ProgramState,
+    "raceWeek" | "workouts" | "settings" | "runPlan" | "liftWeekKey"
+  >,
+  schedule: Parameters<typeof liftDatesOf>[1],
+  today: string
+): WorkoutDay[] | null {
+  const weekKey = state.liftWeekKey;
+  const race = state.runPlan?.raceGoal?.targetDate;
+  const from = lightLegsFrom(state.runPlan);
+  if (
+    state.raceWeek !== "taper" ||
+    !weekKey ||
+    weekKey !== localWeekKey(parseLocalDate(today)) ||
+    !race ||
+    today >= race ||
+    from === null ||
+    from > localDateString(addLocalDays(parseLocalDate(weekKey), 6))
+  )
+    return null;
+  const planned = withLegsAsPlanned(state.workouts, state.settings);
+  const laid = layBeforeRace(
+    planned,
+    liftDatesLeft(planned, weekKey, today, schedule),
+    state.runPlan,
+    state.settings?.smallPlates === true,
+    state.settings?.loadUnit ?? "kg",
+    today
+  );
+  const weights = (workouts: readonly WorkoutDay[]) =>
+    workouts.flatMap((day) => day.exercises.map((ex) => ex.weight)).join();
+  return weights(laid) === weights(state.workouts) ? null : laid;
 }
 
 /** Whether the week before race week has light legs in it. */

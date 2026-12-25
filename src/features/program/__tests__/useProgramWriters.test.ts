@@ -2300,6 +2300,61 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     expect(raceRestSkipsSent()).toEqual([]);
   });
 
+  // The week was laid on its Monday, and a session has been missed since.
+  it("the week before race week is laid again on the day it is opened", async () => {
+    const monday = addLocalDays(parseLocalDate(localWeekKey()), 7);
+    // The Wednesday of race week, so the light days start this Friday.
+    const targetDate = localDateString(addLocalDays(monday, 2));
+    const light =
+      localDateString() >= localDateString(addLocalDays(monday, -3));
+    mockProfile = raceProfile(targetDate);
+    seedProgram({
+      goal: "recomp",
+      currentPhase: "deload",
+      raceWeek: "taper",
+      weekNumber: 6,
+      splitType: "full_body",
+      workouts: [
+        {
+          dayName: "Legs",
+          dayType: "legs",
+          completed: false,
+          exercises: [
+            {
+              exerciseId: "deadlift",
+              name: "Deadlift",
+              sets: 2,
+              reps: 5,
+              // As laid for the other side of that Friday.
+              ...(light
+                ? { weight: 100 }
+                : { weight: 50, preDeloadWeight: 100 }),
+            },
+          ],
+        },
+      ],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+      liftWeekKey: localWeekKey(),
+      runDays: [],
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: { distance: "10k", targetDate },
+        currentWeek: 2,
+        totalWeeks: 4,
+        emptyRunWeekKey: localWeekKey(),
+      },
+    } as unknown as ProgramState);
+    const { result } = mountProgram();
+    const deadlift = () =>
+      result.current.programState?.workouts[0].exercises[0].weight;
+    await waitFor(() => expect(deadlift()).toBe(light ? 50 : 100), {
+      timeout: 2000,
+    });
+  });
+
   it("Lift4 (10) — advanceToNextWeek into a build week trims the legs on a yes at race setup", async () => {
     const targetDate = localDateString(addLocalDays(new Date(), 70));
     mockProfile = { ...raceProfile(targetDate), raceLegTrim: true };
