@@ -278,14 +278,14 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
     return null;
   }
 
-  // Gate 2a — nor in the weeks a race plan keeps easy after a marathon or
+  // Gate 2b — nor in the weeks a race plan keeps easy after a marathon or
   // longer. The first of them has no runs at all, and without its run days
   // it was graded against the weekly target: 0 of 5, fell behind.
   if (_easyWeekAfterRace(runPlan, priorWeekKey)) {
     return null;
   }
 
-  // Gate 2b — a race plan graded on a week that began after its race holds
+  // Gate 2c — a race plan graded on a week that began after its race holds
   // nothing to fall behind on. Race prep waits for the race's own ending
   // (the no-show, the recovery exit and the return to free running), and
   // until then the weekly check said "fell behind" every Monday.
@@ -301,7 +301,7 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
     return null;
   }
 
-  // Gate 2c — a week before a race plan's first week holds nothing of the
+  // Gate 2d — a week before a race plan's first week holds nothing of the
   // plan to fall behind on: the lead-in a plan made from a Thursday starts
   // with, or a week before the plan was made. The client's rollover can
   // have moved the plan past its lead-in by the time this runs (a
