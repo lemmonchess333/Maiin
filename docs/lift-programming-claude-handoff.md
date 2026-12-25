@@ -704,7 +704,8 @@ A taper says they are lighter while one is still climbing back from the last
 race (`legsComingBack`), and an ordinary week says they are climbing back for
 as long as that holds. A leg lift added in a race's weeks goes in at its usual
 weight and is named as such (`usualWeightLine`). A weight set through
-`updateExercise` becomes the lift's own: the one behind it goes.
+`updateExercise` becomes the lift's own: the one behind it goes. It stays until
+the second week after a marathon, which takes its own 10% off it.
 
 STATUS 2026-12-25: a week rebuilt with fewer lift days takes each day's lifts
 from the saved day of its name (`alignExistingTo`), and a day already done is
