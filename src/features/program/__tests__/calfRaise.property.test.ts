@@ -105,12 +105,16 @@ describe("a runner's week keeps a calf raise", () => {
   it("costs supporting sets and nothing else: every lift, main set and day stays", () => {
     assertProperty(
       fc.property(person, (p) => {
-        const drafted = build(p).workouts;
-        // The same week with its calf raise taken out by the time fit.
-        const week = drafted.map((day) => ({
-          ...day,
-          exercises: day.exercises.filter((ex) => !isCalfRaise(ex)),
-        }));
+        // Someone who only lifts, whose week is as full as time made it; the
+        // raise is a longer session's.
+        const sizedTo = (sessionMinutes: number) =>
+          build({ ...p, sessionMinutes }, {
+            runMode: "freeform",
+            weeklyRunDays: 0,
+          } as Partial<PlanBuilderInput>).workouts;
+        const drafted = sizedTo(75);
+        const week = sizedTo(p.sessionMinutes);
+        fc.pre(calves(week).length === 0);
         const out = withCalfRaise(week, drafted, {
           minutes: p.sessionMinutes,
           experience: p.experience,
