@@ -14,10 +14,11 @@ import {
   PAUSE_CHECK,
   PAUSE_REASONS,
   PAUSE_SAFETY,
-  PAUSE_STATUS,
+  GET_HELP_NOW,
   boneQuestionDue,
   pauseQuestionDue,
   pauseReasonOf,
+  pauseStatusOn,
   runsAreOff,
   type PauseReason,
   type RunPause,
@@ -25,15 +26,22 @@ import {
 } from "@/lib/runPause";
 import { cn } from "@/lib/utils";
 
-/** The two lines that stand wherever these are asked or answered. */
+/** The line that says when to get help now, over the answers: under them it
+ *  sat behind the buttons on a small phone at large text. */
+const HelpNow = () => <p className="text-xs text-foreground">{GET_HELP_NOW}</p>;
+
+/** Who to see, and when: the rest of what stands wherever these are asked or
+ *  answered (`PAUSE_SAFETY`). */
 function SafetyLines({ reason }: { reason: PauseReason }) {
   return (
     <div className="space-y-2 border-t border-border/60 pt-3">
-      {PAUSE_SAFETY[reason].map((line) => (
-        <p key={line} className="text-xs text-foreground">
-          {line}
-        </p>
-      ))}
+      {PAUSE_SAFETY[reason]
+        .filter((line) => line !== GET_HELP_NOW)
+        .map((line) => (
+          <p key={line} className="text-xs text-foreground">
+            {line}
+          </p>
+        ))}
     </div>
   );
 }
@@ -61,6 +69,7 @@ export function RunPauseAsk({
         <HeartPulse className="size-4 text-running" aria-hidden="true" />
         {label}
       </div>
+      <HelpNow />
       <p className="text-sm text-muted-foreground">{question}</p>
       {answers
         .filter((answer) => answer.kind !== current)
@@ -129,7 +138,7 @@ export function RunPauseStatus({
   /** Ask the question again, with the answer that takes the runs off. */
   onWorse: () => void;
 }) {
-  const { title, body } = PAUSE_STATUS[pause.kind];
+  const { title, body } = pauseStatusOn(pause, todayKey);
   const off = runsAreOff(pause);
   const asking = pauseQuestionDue(pause, todayKey);
   const cleared = pause.kind === "stopped" && pause.bone === true;
@@ -163,6 +172,8 @@ export function RunPauseStatus({
           {cleared ? BONE_QUESTION.wait : body}
         </p>
       </div>
+
+      <HelpNow />
 
       {asksBone && (
         <div className="space-y-2 pt-1">
@@ -208,7 +219,7 @@ export function RunPauseStatus({
       ) : (
         <div className="space-y-2 pt-1">
           <p className="text-sm font-semibold text-foreground">
-            {PAUSE_CHECK.question}
+            {cleared ? BONE_QUESTION.cleared : PAUSE_CHECK.question}
           </p>
           {cleared ? (
             <>
@@ -217,7 +228,15 @@ export function RunPauseStatus({
                 { kind: "pause", pause: "ladder" },
                 true
               )}
-              {row(BONE_QUESTION.undo, { kind: "same", bone: false })}
+              {row(BONE_QUESTION.notYet, { kind: "same" })}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onChange({ kind: "same", bone: false })}
+                className="min-h-[44px] text-xs text-muted-foreground underline underline-offset-2 disabled:opacity-50"
+              >
+                {BONE_QUESTION.undo}
+              </button>
             </>
           ) : (
             <>
@@ -229,6 +248,7 @@ export function RunPauseStatus({
           )}
           <div className="flex gap-2">
             {asking &&
+              !cleared &&
               row(off ? PAUSE_CHECK.notYet : PAUSE_CHECK.same, {
                 kind: "same",
               })}

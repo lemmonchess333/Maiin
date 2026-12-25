@@ -24,6 +24,7 @@ import type { UserProfile } from "@/lib/auth";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
+  runningHeldAt,
   runSessionDays,
   type DatedRun,
   type LayoffClass,
@@ -35,12 +36,14 @@ import {
   backFromPause,
   keepPause,
   ladderAfterOff,
+  ladderStepped,
   withoutPause,
 } from "./pausedRunWeek";
 import { easeBackIn } from "./programEngine";
 import { raceAwaitsItsEnding } from "./programMaintenance";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import { runWeekKeyOf } from "./reductionWeek";
+import { easierStage } from "./returnWeek";
 import { rebuiltFromToday } from "./weekRollover";
 
 /** What the person said, as the sheet hands it to the writer. */
@@ -233,6 +236,9 @@ export function pausedPlan(
     before && runsAreOff(before) && !runsAreOff({ kind }) && reading.recentRuns
       ? backFromPause(before, today, reading.recentRuns, state)
       : null;
+  const most =
+    before?.most ??
+    (reading.recentRuns && runningHeldAt(reading.recentRuns, today, state));
   const pause: RunPause = {
     kind,
     since: today,
@@ -248,7 +254,12 @@ export function pausedPlan(
     ...(offFrom ? { offFrom } : {}),
     // Off the ladder because it hurts again: someone is already looking
     // after it, so the way back is through them, not asked over.
-    ...(kind === "stopped" && before?.kind === "ladder" ? { bone: true } : {}),
+    ...(kind === "stopped" && before?.kind === "ladder"
+      ? { bone: true }
+      : before?.bone !== undefined && !(kind === "ill" || kind === "cold")
+        ? { bone: before.bone }
+        : {}),
+    ...(kind === "sore" && most ? { most } : {}),
   };
   // A race already run or missed: nothing is planned until its ending, so
   // there is no week to change.
@@ -312,7 +323,8 @@ export function pausedPlan(
 /**
  * The plan once it is better: back to its own week from today, by the weeks
  * the same days off give anyone (`comingBackFromPause`), and a new runner's
- * run-walk ladder a stage or two back (`ladderAfterOff`). Said the same day,
+ * run-walk ladder a stage or two back (`ladderAfterOff`), or at the easier
+ * stage it held through easy weeks for one more. Said the same day,
  * the week as it stood (`takenBack`). With the race behind, and nothing
  * planned until its ending, only the pause goes. Null with no pause to end,
  * one still in a week gone by, or the runs unread, which those weeks are
@@ -339,12 +351,25 @@ export function betterPlan(
       ...state,
       runPlan: runsAreOff(pause)
         ? ladderAfterOff(back, profile, comingBack, today)
-        : back,
+        : pause.kind === "ladder"
+          ? back
+          : ladderStepped(back, profile, today, easierStage),
     },
     profile,
     reading
   );
 }
+
+/** A yes to the bone question from someone still running easily: the runs
+ *  come off, and come back when whoever looks after it says so. */
+const boneStop = (
+  state: ProgramState,
+  profile: UserProfile,
+  reading: PauseReading
+): ProgramState | null => {
+  const stopped = pausedPlan(state, profile, "stopped", reading);
+  return stopped && stillPaused(stopped, reading.today, { bone: true });
+};
 
 /** The plan with the week's question answered "the same", or the bone
  *  question answered. Null with no pause. */
@@ -383,11 +408,13 @@ export function changedPause(
       ? pausedPlan(state, profile, change.pause, reading)
       : change.kind === "better"
         ? betterPlan(state, profile, reading)
-        : stillPaused(
-            state,
-            reading.today,
-            change.bone === undefined ? {} : { bone: change.bone }
-          );
+        : change.bone && state.runPlan?.pause?.kind === "sore"
+          ? boneStop(state, profile, reading)
+          : stillPaused(
+              state,
+              reading.today,
+              change.bone === undefined ? {} : { bone: change.bone }
+            );
   if (!next) return null;
   const { pendingFellBehindPrompt: _prompt, ...rest } = next;
   if (change.kind === "same") return rest;

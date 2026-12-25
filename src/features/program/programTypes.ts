@@ -797,12 +797,15 @@ export interface ComingBack {
    *  `climbsFrom` may take the longer step within a month of it. */
   longestOn?: string;
   /** D2: the runs were off right up to `back`, or a week or more of short
-   *  ones: the first seven days are easy, and the first long run is a share
-   *  of the last (`returnWeek.ts`). */
+   *  ones: the first seven days are easy, and the first long run is short and
+   *  five days away or more (`returnWeek.ts`). */
   startsLow?: true;
-  /** D2: off the run and walk ladder before its end: easy runs keep a day
-   *  between them for the first weeks. */
-  alternateDays?: true;
+  /** D2: from something that hurt: no strides until a harder session is due,
+   *  a flat one first, and hills weeks after it (`returnWeek.ts`). */
+  fromPain?: true;
+  /** D2: off the run and walk ladder: for this many weeks no two easy runs
+   *  are on days side by side, and then a day comes back each week. */
+  alternateWeeks?: number;
   /** D2: the weeks ahead of a paused plan, laid as if it were better on
    *  `back`, a day still to come. A preview's, never stored. */
   expected?: true;

@@ -1049,8 +1049,16 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
       screen.getByText("Start running again when they say so.")
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Better" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
-    tap("They say I can run");
+    // The next answer is whether they have been told they can run, with a way
+    // to say not yet, and a mistaken yes is its own small link.
+    expect(
+      screen.getByText("Has your doctor or physio said you can run?")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Not yet" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "I don’t have a bone injury" })
+    ).toBeInTheDocument();
+    tap("Yes");
     await waitFor(() =>
       expect(told.changeRunPause).toHaveBeenCalledWith({
         kind: "pause",

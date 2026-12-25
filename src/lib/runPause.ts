@@ -19,9 +19,8 @@
  * alternate days once someone looking after a bone injury has agreed to it:
  * George 2024, doi 10.1007/s40279-024-02051-y (level IV evidence). The
  * half-length runs with a cold, the long run two rungs down with something
- * sore, the two-week line and the three-week question are Tropos
- * heuristics, and wait on a clinician's read before launch
- * (docs/qa/launch-list.md).
+ * sore, no more running than the week before it, the two-week line and the
+ * three-week question are Tropos heuristics.
  *
  * A HEALTH DETAIL. The answer is stored only for an account that has agreed
  * to health details being stored (`hasCurrentHealthConsent`), only on the
@@ -76,7 +75,10 @@ export interface RunPause {
   /** `sore`: the long run the plan gave last, its minutes at the person's
    *  own pace: none is longer than it until it is better. */
   long?: { km?: number; minutes?: number };
-  /** `stopped`: whether someone is looking after a bone injury, once
+  /** `sore`: the most minutes its weeks hold, and the most one of their runs
+   *  is: what they were running when it was said (`runningHeldAt`). */
+  most?: { week: number; run: number };
+  /** `sore` or `stopped`: whether someone is looking after a bone injury, once
    *  asked. */
   bone?: boolean;
   /** The day the runs came off, where they were off before what stands now:
@@ -185,19 +187,30 @@ export function layoutWithRunsOff<
   );
 }
 
-/** Weeks off after which the bone question is asked, once. A Tropos
+/** Weeks of it after which the bone question is asked, once. A Tropos
  *  heuristic. */
 export const BONE_QUESTION_WEEKS = 3;
 
-/** Whether the bone question is due: three weeks into a stop, once. */
+/** Weeks of something hurting after which the plan says to see someone
+ *  first, and keeps a day between the runs. A Tropos heuristic. */
+export const SORE_LONG_WEEKS = 2;
+
+/** The day `weeks` weeks after the first thing said. */
+const weeksInto = (pause: RunPause, weeks: number) =>
+  localDateString(addLocalDays(parseLocalDate(pausedFrom(pause)), 7 * weeks));
+
+/** Whether something has hurt for `SORE_LONG_WEEKS` by `day`, the runs eased
+ *  and not off. */
+export const soreForLong = (pause: RunPause, day: string): boolean =>
+  pause.kind === "sore" && day >= weeksInto(pause, SORE_LONG_WEEKS);
+
+/** Whether the bone question is due: three weeks into something hurting,
+ *  the runs off or not, once. */
 export function boneQuestionDue(pause: RunPause, today: string): boolean {
   return (
-    pause.kind === "stopped" &&
+    (pause.kind === "stopped" || pause.kind === "sore") &&
     pause.bone === undefined &&
-    today >=
-      localDateString(
-        addLocalDays(parseLocalDate(pause.since), BONE_QUESTION_WEEKS * 7)
-      )
+    today >= weeksInto(pause, BONE_QUESTION_WEEKS)
   );
 }
 
@@ -214,7 +227,7 @@ export const ADJUST_WEEK_PATH = `/program?tab=run&${ADJUST_WEEK_PARAM}=1`;
 /* ─── The words ─────────────────────────────────────────────────── */
 
 /** Said with either reason. */
-const GET_HELP_NOW =
+export const GET_HELP_NOW =
   "Chest pain, fainting or trouble breathing: stop, and get medical help now.";
 
 /** Shown wherever these are asked or answered, by what was said. The two
@@ -287,12 +300,12 @@ export type PauseReason = keyof typeof PAUSE_REASONS;
 export const pauseReasonOf = (pause: RunPause): PauseReason =>
   pause.kind === "ill" || pause.kind === "cold" ? "ill" : "hurts";
 
-/** What the plan is doing about it, on Home and at the top of the sheet. */
 /** Over the weeks ahead while the runs are eased or off, which are worked out
  *  as if it were over by Monday (`asIfBetter`). */
 export const AHEAD_WHILE_PAUSED =
   "This is the plan if you’re better by Monday. It changes with how long it takes.";
 
+/** What the plan is doing about it, on Home and at the top of the sheet. */
 export const PAUSE_STATUS: Record<
   RunPauseKind,
   { title: string; body: string }
@@ -319,16 +332,29 @@ export const PAUSE_STATUS: Record<
   },
 };
 
-/** Asked once, three weeks into a stop. */
+/** Where something has hurt for two weeks (`soreForLong`): who to see comes
+ *  first. */
+const SORE_FOR_LONG = {
+  title: "See a physio or a doctor",
+  body: "It’s hurt for two weeks or more. Your runs are easy, with a day between them, until you say it’s better.",
+};
+
+/** What the plan says of a pause on `day` ("YYYY-MM-DD"). */
+export const pauseStatusOn = (pause: RunPause, day: string) =>
+  soreForLong(pause, day) ? SORE_FOR_LONG : PAUSE_STATUS[pause.kind];
+
+/** Asked once, three weeks into something hurting. */
 export const BONE_QUESTION = {
   question: "Is a doctor or a physio looking after a bone injury?",
   yes: "Yes",
   no: "No",
   /** Shown after a yes, with the way on once they have agreed. */
   wait: "Start running again when they say so.",
-  start: "They say I can run",
+  cleared: "Has your doctor or physio said you can run?",
+  start: "Yes",
+  notYet: "Not yet",
   /** Takes a yes back. */
-  undo: "That’s not right",
+  undo: "I don’t have a bone injury",
 } as const;
 
 /** The weekly question, and what each answer does. */

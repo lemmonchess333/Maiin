@@ -23,8 +23,13 @@
  *     from a rung under the plan's opening, the easy runs from 20 minutes.
  *
  * Back from an illness, or from runs taken off because running hurt, the
- * first seven days are easy however short the spell was, and the first long
- * run is a share of the last and not the day after (`startsLow`, D2).
+ * first seven days are easy however short the spell was: the first run 30
+ * minutes at most, no strides, and the first long run an hour at most, five
+ * days or more after the day back (`startsLow`, D2). Back from anything that
+ * hurt, the first harder session is a flat steady one, and hills wait
+ * (`hillsFrom`). After the run and walk ladder a day is kept between runs
+ * for two weeks, the days come back one a week, and the fourth week is an
+ * easier one (`alternateWeeks`).
  *
  * No time trial for three full weeks (`trialWaits`, layoffDetection.ts).
  * Race week is left as it is, and a taper or lighter week is never made
@@ -60,14 +65,16 @@ import {
   type HeldLongRun,
   type LongRunSize,
 } from "@/lib/adjustWeek";
-import { runsAreOff, type RunPause } from "@/lib/runPause";
+import { runsAreOff, soreForLong, type RunPause } from "@/lib/runPause";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import { plannedRunMinutes } from "./runTimeLimits";
 import { STARTER_STAGE_TEMPLATE_IDS } from "./starterPlan";
 import {
   easyDaysOf,
+  hillsFrom,
   LAYOFF_DETRAINED_DAYS,
   holdsClimbOf,
+  LONG_GAP_DAYS,
   LONGEST_RECENT_RUN_DAYS,
   RECENT_RUN_DAYS,
   recentRunning,
@@ -141,7 +148,9 @@ const VERY_LONG_BREAK_DAYS = 42;
  *  running. */
 const easyWeeks = (comingBack: ComingBack): number =>
   comingBack.daysOff < SHORT_BREAK_DAYS
-    ? easyDaysOf(comingBack) < SHORT_BREAK_DAYS && !comingBack.startsLow
+    ? easyDaysOf(comingBack) < SHORT_BREAK_DAYS &&
+      !comingBack.startsLow &&
+      !comingBack.fromPain
       ? 0
       : 1
     : comingBack.daysOff < 21
@@ -149,6 +158,17 @@ const easyWeeks = (comingBack: ComingBack): number =>
       : comingBack.daysOff < VERY_LONG_BREAK_DAYS
         ? 2
         : 3;
+
+/** The share of the plan's running a low start's first week holds at the
+ *  most: 75% after a week off or less (RunVermont, `SHARES`). */
+const LOW_START_SHARE = 0.75;
+
+/** Whether week `week` back, from 0, is the easier one of the climb from the
+ *  run and walk ladder, the fourth: as much as the second. The plan's own
+ *  step-back weeks follow it. A Tropos heuristic. */
+const EASIER_WEEK = 3;
+const isEasierWeek = ({ alternateWeeks }: ComingBack, week: number) =>
+  !!alternateWeeks && week === EASIER_WEEK;
 
 /** One week of a return. */
 export interface ReturnWeek {
@@ -173,13 +193,23 @@ export function returnWeekOf(
   const { back, daysOff } = comingBack;
   const week = Math.max(0, wholeWeeksBetween(returnStarts(back), weekKey));
   const of = weeksOfReturn(comingBack);
+  const share = returnShare(
+    daysOff,
+    isEasierWeek(comingBack, week) ? week - 2 : week
+  );
   return week >= of
     ? null
     : {
         week: week + 1,
         of,
-        share: returnShare(daysOff, week),
-        hard: week < easyWeeks(comingBack) ? 0 : 1,
+        share:
+          comingBack.startsLow && week === 0
+            ? Math.min(share, LOW_START_SHARE)
+            : share,
+        hard:
+          week < easyWeeks(comingBack) || isEasierWeek(comingBack, week)
+            ? 0
+            : 1,
       };
 }
 
@@ -438,6 +468,14 @@ function firstStep(id: string, { ladders, families }: HardSessions): string {
   return first && minutes(first) <= minutes(id) ? first : own;
 }
 
+/** The sessions run uphill or down. */
+const isHilly = (id: string) => /^(hills|climbs|downhill)_/.test(id);
+
+/** The first harder session back from something that hurt, and what stands in
+ *  for hills until they are due: a flat steady 20 minutes. A Tropos
+ *  heuristic. */
+const FLAT_SESSION = "tempo_20";
+
 /** The longest easy run that takes a hard session's place. */
 const EVERYDAY_EASY_MINUTES = 50;
 const easyInPlaceOf = (templateId: string) =>
@@ -519,7 +557,8 @@ function withFewerHard(
     if (!isHard(run)) return run;
     const first = firstStep(run.templateId, sessions);
     if (run !== kept) return as(run, easyInPlaceOf(first));
-    return first === run.templateId ? run : as(run, first);
+    const id = comingBack.fromPain ? FLAT_SESSION : first;
+    return id === run.templateId ? run : as(run, id);
   });
 }
 
@@ -529,14 +568,19 @@ function withFewerHard(
  *  heuristic. */
 const FIRST_RUN_MAX_MINUTES = 40;
 
-/** The days from the day back to a long run, where the return starts low:
- *  neither that day nor the one after it. A Tropos heuristic. */
-const CLEAR_OF_LOW_START_DAYS = 2;
+/** A low start's first days, from the day back: the most its first run is,
+ *  how many hold no strides and no hard running, and how many hold no long
+ *  run. A few days of fever were followed by the full run that day, strides
+ *  the next and 26 km two days later. Tropos heuristics. */
+const LOW_START_RUN_MINUTES = 30;
+const LOW_START_EASY_DAYS = 7;
+const CLEAR_OF_LOW_START_DAYS = 5;
 
-/** The share of the longest run before it that a low start's first long run
- *  is at the most: what ten days off give, so a few days of fever never
- *  bring back a longer one. */
-const LOW_START_LONG_SHARE = returnShare(SHORT_BREAK_DAYS, 0);
+/** The most a low start's first long run is, and the share of the longest
+ *  run before it that the second may be, back from an illness. Tropos
+ *  heuristics. */
+const LOW_START_LONG_MINUTES = 60;
+const LOW_START_LONG_SHARE = 0.75;
 
 /** The first run back is an easy one: where the plan has the long run on
  *  that day, it changes places with the next easy run of the week. Most
@@ -576,15 +620,20 @@ function longRunNotFirst(
   return week.map((run) => (run === first ? as(run, id) : run));
 }
 
-/** The runs of a week with a day between any two: off the run and walk
- *  ladder before its end, someone went from one minute's running at a time
- *  on alternate days to three days in a row. The long run stays, and of two
- *  easy runs side by side the later one; a Monday beside the last Sunday
- *  counts, the weeks being alike. George 2024 (`runPause.ts`) has run
- *  and walk on alternate days; keeping it into the first weeks of the plan is
- *  a Tropos heuristic. */
-function alternateDays(week: readonly ScheduledRunDay[]): ScheduledRunDay[] {
-  const kept = week.filter((run) => run.date && !isPlainEasy(run));
+/** The runs of a week with a day between any two, and `more` of the rest:
+ *  off the run and walk ladder, someone went from alternate days to three
+ *  days in a row. The long run stays, and of two easy runs side by side the
+ *  later one; a Monday beside the last Sunday counts, the weeks being alike.
+ *  George 2024 (`runPause.ts`) has run and walk on alternate days; keeping it
+ *  into the first weeks of the plan is a Tropos heuristic. */
+function alternateDays(
+  week: readonly ScheduledRunDay[],
+  more = 0,
+  /** The easy runs that may go. */
+  mayGo: (run: ScheduledRunDay) => boolean = () => true
+): ScheduledRunDay[] {
+  const stays = (run: ScheduledRunDay) => !isPlainEasy(run) || !mayGo(run);
+  const kept = week.filter((run) => run.date && stays(run));
   const beside = (run: ScheduledRunDay) =>
     kept.some(
       (other) =>
@@ -595,7 +644,8 @@ function alternateDays(week: readonly ScheduledRunDay[]): ScheduledRunDay[] {
     );
   for (const run of inDateOrder(week).reverse())
     if (run.date && isPlainEasy(run) && !beside(run)) kept.push(run);
-  return inDateOrder(kept);
+  const rest = inDateOrder(week).filter((run) => !kept.includes(run));
+  return inDateOrder([...kept, ...rest.slice(0, Math.max(0, more))]);
 }
 
 /** Whether the runs hold a long run on `day`. */
@@ -756,6 +806,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
   const longFrom = startsLow
     ? dayAfter(back, CLEAR_OF_LOW_START_DAYS)
     : undefined;
+  const lowUntil = startsLow ? dayAfter(back, LOW_START_EASY_DAYS) : "";
   const first = returnStarts(back);
   const veryLong = daysOff >= VERY_LONG_BREAK_DAYS;
   const runs = plan.runs ?? [];
@@ -837,20 +888,22 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       !longStepUntil ||
       dayAfter(weekKey, 6) > dayAfter(longStepUntil, LONGEST_RECENT_RUN_DAYS);
     let most = isFirstLong
-      ? shorter(
-          sharedLong,
-          plus(scaled(longest, LOW_START_LONG_SHARE), HALF_RUNG)
-        )
+      ? shorter(sharedLong, {
+          km: LOW_START_LONG_MINUTES / minutesPerKm,
+          minutes: LOW_START_LONG_MINUTES,
+        })
       : sharedLong;
     if (soFar.length > 0) {
       const longestBack = soFar.reduce(longer);
       const rung = plus(longestBack, RUNG);
-      most = isPastMonth
-        ? rung
-        : longer(
-            rung,
-            shorter(sharedLong, plus(longestBack, longStepFrom(longestBack)))
-          );
+      const step = plus(longestBack, longStepFrom(longestBack));
+      // After an hour at the most, a few days ill have cost the long run
+      // little.
+      const next =
+        startsLow && !comingBack.fromPain && daysOff < LONG_GAP_DAYS
+          ? longer(step, scaled(longest, LOW_START_LONG_SHARE))
+          : step;
+      most = isPastMonth ? rung : longer(rung, shorter(sharedLong, next));
     } else if (climbsFrom)
       most = shorter(
         most,
@@ -882,6 +935,80 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       : run;
   };
 
+  /** A week from something that hurt with its hills on the flat: a flat
+   *  session where they were the week's only hard one, else an easy run. */
+  const onTheFlat = (rows: ScheduledRunDay[], weekKey: string) =>
+    comingBack.fromPain && weekKey < hillsFrom(comingBack)
+      ? rows.map((run) =>
+          !isHard(run) || !isHilly(run.templateId)
+            ? run
+            : rows.some((other) => isHard(other) && !isHilly(other.templateId))
+              ? as(run, easyInPlaceOf(run.templateId))
+              : as(run, FLAT_SESSION)
+        )
+      : rows;
+
+  /** The week's first run back, or undefined where they are back already:
+   *  the one run since `back`, or the first planned from then on. It may be
+   *  in a week after `back`'s own, which had no run left. */
+  const firstRunIn = (rows: readonly ScheduledRunDay[], weekKey: string) => {
+    const isSince = (day: string | undefined) => (day ?? "") >= back;
+    const ran = runs.some((run) => isSince(run.date));
+    if (mondayOf(back) === weekKey && ran) return back;
+    const keys = [];
+    for (let key = mondayOf(back); key < weekKey; key = dayAfter(key, 7))
+      keys.push(key);
+    return ran ||
+      keys.some((key) => plan.weekRuns(key).some((run) => isSince(run.date)))
+      ? undefined
+      : inDateOrder(rows).find((run) => isSince(run.date))?.date;
+  };
+
+  /** A week with the first long run where a low start or a first run back
+   *  lets it be. */
+  const longRunLater = (
+    rows: ScheduledRunDay[],
+    weekKey: string,
+    firstRun: string | undefined
+  ) => {
+    const from = [
+      firstRun ? dayAfter(firstRun, 1) : "",
+      longFrom ?? "",
+    ].sort()[1];
+    // Someone who ran last week's long run and missed the runs since keeps
+    // this week's on its day: a week apart is how far apart they always are.
+    // Not after something hurt or an illness: the first run is an easy one.
+    const keepsLongRun =
+      !comingBack.pausedFrom &&
+      daysOff < SHORT_BREAK_DAYS &&
+      ranLongOn(runs, lastRun);
+    return from <= weekKey || ranLongOn(runs, back) || keepsLongRun
+      ? rows
+      : longRunNotFirst(rows, firstRun ?? back, from);
+  };
+
+  /** The first days of a low start (`LOW_START_RUN_MINUTES`). */
+  const lowStart = (rows: ScheduledRunDay[], firstRun: string | undefined) =>
+    startsLow
+      ? rows.map((run) => {
+          const day = run.date ?? "";
+          if (day < back || day >= lowUntil) return run;
+          const easy = isHard(run)
+            ? easyInPlaceOf(run.templateId)
+            : isPlainEasy(run)
+              ? plainEasy(run.templateId)
+              : run.templateId;
+          const id =
+            day === firstRun &&
+            isPlainEasy({ ...run, templateId: easy, type: "easy" })
+              ? easyWithin(
+                  Math.min(LOW_START_RUN_MINUTES, sizing.minutesOf(easy))
+                )
+              : easy;
+          return id === run.templateId ? run : as(run, id);
+        })
+      : rows;
+
   /** Whether the return's last week, the one before `weekKey`, held the
    *  hard session its plan's week had. */
   const gaveLastHard = (weekKey: string) => {
@@ -891,7 +1018,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
     return (
       !at ||
       // A week off is over in the week they are back.
-      (at.of === 1 && before.ranHard && !startsLow) ||
+      (at.of === 1 && before.ranHard && !startsLow && !comingBack.fromPain) ||
       !last.some(isHard) ||
       withFewerHard(last, at, comingBack, undefined, plan.sessions).some(isHard)
     );
@@ -911,38 +1038,50 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
         return id === run.templateId ? run : as(run, id);
       });
     const at = returnWeekOf(comingBack, weekKey);
+    const firstRun = firstRunIn(planned, weekKey);
+    const { alternateWeeks } = comingBack;
+    /** Off the run and walk ladder, the days come back one a week, none in
+     *  the easier one. */
+    const daysBack = (rows: ScheduledRunDay[]) => {
+      if (!alternateWeeks) return rows;
+      const index = indexOf(weekKey);
+      const easier = index >= EASIER_WEEK ? 1 : 0;
+      return alternateDays(rows, index + 1 - easier - alternateWeeks);
+    };
     if (!at) {
       const isFirstAfter = indexOf(weekKey) <= weeksOfReturn(comingBack);
-      if (!isFirstAfter) return held(planned.map(asNextWeekend));
+      // After the ladder a second hard session waits as the hills do.
+      const oneHard = !!alternateWeeks && weekKey < hillsFrom(comingBack);
+      if (!isFirstAfter && !oneHard)
+        return onTheFlat(held(planned.map(asNextWeekend)), weekKey);
       // One more hard session than the return's last week, which held none
       // for someone who had run none before it, or whose session came too
       // soon in it.
-      const sessions = gaveLastHard(weekKey)
-        ? planned
-        : withFewerHard(
-            planned,
-            { week: 0, of: 0, share: 1, hard: 1 },
-            { ...comingBack, before: { ...before, ranHard: true } },
-            undefined,
-            plan.sessions
-          );
-      return held(
-        (before.backToBack ? sessions : withoutWeekend(sessions)).map((run) =>
-          isPlainEasy(run) &&
-          sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
-            ? as(run, easyWithin(LONGEST_EASY_MINUTES))
-            : run
+      const sessions =
+        !oneHard && gaveLastHard(weekKey)
+          ? planned
+          : withFewerHard(
+              planned,
+              { week: 0, of: 0, share: 1, hard: 1 },
+              { ...comingBack, before: { ...before, ranHard: true } },
+              undefined,
+              plan.sessions
+            );
+      const after = held(
+        daysBack(before.backToBack ? sessions : withoutWeekend(sessions)).map(
+          (run) =>
+            isPlainEasy(run) &&
+            sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
+              ? as(run, easyWithin(LONGEST_EASY_MINUTES))
+              : run
         )
+      );
+      return onTheFlat(
+        lowStart(longRunLater(after, weekKey, firstRun), firstRun),
+        weekKey
       );
     }
 
-    // The first run back is the one already run, or the first planned.
-    const isBackWeek = mondayOf(back) === weekKey;
-    const firstRun = !isBackWeek
-      ? undefined
-      : runs.some((run) => (run.date ?? "") >= back)
-        ? back
-        : inDateOrder(planned).find((run) => (run.date ?? "") >= back)?.date;
     const fewer = withFewerHard(
       planned,
       at,
@@ -950,23 +1089,16 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       firstRun,
       plan.sessions
     );
-    // Someone who ran last week's long run and missed the runs since keeps
-    // this week's on its day: a week apart is how far apart they always are.
-    // Not after an illness, or runs taken off: a low start's waits.
-    const keepsLongRun =
-      !startsLow && daysOff < SHORT_BREAK_DAYS && ranLongOn(runs, lastRun);
-    const settled =
-      firstRun && !ranLongOn(runs, back) && !keepsLongRun
-        ? longRunNotFirst(fewer, firstRun, longFrom)
-        : fewer;
-    const rows = comingBack.alternateDays ? alternateDays(settled) : settled;
+    const rows = daysBack(longRunLater(fewer, weekKey, firstRun));
 
     // Strides on the run the plan has them on, else in place of a session,
-    // else on any run long enough.
+    // else on any run long enough. None before a harder session is due where
+    // something hurt.
     const canStride = rows.filter(
       (run) =>
         isPlainEasy(run) &&
-        (run.date ?? "") >= back &&
+        (run.date ?? "") >= (lowUntil || back) &&
+        !(comingBack.fromPain && at.hard === 0) &&
         run.date !== firstRun &&
         sizing.minutesOf(run.templateId) >= STRIDES_RUN_MINUTES
     );
@@ -1019,14 +1151,17 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       })),
       share * total - asEasy
     );
-    return held(
-      rows.map((run) => {
-        const i = easy.indexOf(run);
-        if (i < 0) return run;
-        const id = easyWithin(given[i]);
-        const next = run === strides ? withStrides(id) : id;
-        return next === run.templateId ? run : as(run, next);
-      })
+    return lowStart(
+      held(
+        rows.map((run) => {
+          const i = easy.indexOf(run);
+          if (i < 0) return run;
+          const id = easyWithin(given[i]);
+          const next = run === strides ? withStrides(id) : id;
+          return next === run.templateId ? run : as(run, next);
+        })
+      ),
+      firstRun
     );
   };
 
@@ -1072,6 +1207,20 @@ function halfAnEasyRun(templateId: string): string | null {
       );
 }
 
+/** The stage of the run and walk ladder before `stage` with less running at a
+ *  time: its sixth and seventh are the same running. */
+export function easierStage(stage: number): number {
+  const longest = (of: number) =>
+    Math.max(
+      0,
+      ...(templateOf(STARTER_STAGE_TEMPLATE_IDS[of - 1])?.config.runWalk
+        ?.runSecs ?? [])
+    );
+  for (let of = stage - 1; of >= 1; of--)
+    if (longest(of) < longest(stage)) return of;
+  return stage;
+}
+
 /** An easy run with nothing in it but easy running: no strides or pick-ups,
  *  and an ultra's second long day an easy run of 50 minutes at most. A
  *  session of the run and walk ladder is the one before it: the ladder went
@@ -1079,22 +1228,15 @@ function halfAnEasyRun(templateId: string): string | null {
  *  that it still hurt. One stage is a Tropos heuristic. */
 function onlyEasy(id: string): string {
   if (LADDER_SESSION.test(id)) {
-    const longest = (session: string) =>
-      Math.max(0, ...(templateOf(session)?.config.runWalk?.runSecs ?? []));
     const at = STARTER_STAGE_TEMPLATE_IDS.findIndex((stage) => stage === id);
-    // The ladder's sixth and seventh are the same running.
-    return (
-      STARTER_STAGE_TEMPLATE_IDS.slice(0, Math.max(0, at))
-        .filter((stage) => longest(stage) < longest(id))
-        .at(-1) ?? id
-    );
+    return at < 0 ? id : STARTER_STAGE_TEMPLATE_IDS[easierStage(at + 1) - 1];
   }
   return templateOf(id)?.config.backToBack ? easyInPlaceOf(id) : plainEasy(id);
 }
 
 /** The longest a long run is while something hurts. Two rungs under is 40%
  *  off 10 km and 12% off 32: a marathoner was left 28 km, a 100K runner
- *  three and a half hours. A Tropos heuristic, for a clinician to read. */
+ *  three and a half hours. A Tropos heuristic. */
 const SORE_LONG_MOST_MINUTES = 90;
 
 /** The share of a long run at the ladder's foot that is left of it, as an
@@ -1137,6 +1279,26 @@ function soreLongRun(
           Math.min(minutes, SORE_SHORTEST_LONG_SHARE * minutesOf(templateId))
         )
       );
+}
+
+/** Easy runs of `own` minutes each held to `most` in all: the longest gives
+ *  way a step at a time down to 20 minutes, and then the last comes off, a
+ *  run a week staying. */
+function easedWithin(own: readonly number[], most: number): (number | null)[] {
+  const given: (number | null)[] = [...own];
+  const total = () => given.reduce<number>((sum, m) => sum + (m ?? 0), 0);
+  while (total() > most) {
+    const longest = Math.max(...given.map((minutes) => minutes ?? 0));
+    const shorter = EASY_MINUTES.filter((m) => m < longest).at(-1);
+    if (shorter !== undefined && shorter >= USEFUL_RUN_MINUTES)
+      given[given.lastIndexOf(longest)] = shorter;
+    else {
+      const last = given.map((minutes) => minutes !== null).lastIndexOf(true);
+      if (given.filter((minutes) => minutes !== null).length <= 1) break;
+      given[last] = null;
+    }
+  }
+  return given;
 }
 
 /** What a week is paused with. */
@@ -1204,7 +1366,12 @@ export function pausedWeek(
     if (pause.kind === "cold") return halfAnEasyRun(id);
     switch (templateOf(id)?.type) {
       case "long":
-        return soreLongRun(id, minutesOf, held, pause.long);
+        return soreLongRun(
+          id,
+          minutesOf,
+          held,
+          pause.long ?? (pause.most && { minutes: pause.most.run })
+        );
       case "tempo":
       case "intervals": {
         // No longer than an easier week gives it ("I'm tired"): what hurts
@@ -1222,37 +1389,80 @@ export function pausedWeek(
     .filter((run) => open(run) && isToDo(run))
     .sort((a, b) => minutesOf(sessionOf(b)) - minutesOf(sessionOf(a)));
   const runsLeft = longestFirst.some((run) => eased(sessionOf(run)) !== null);
+  const easedWeek = week.flatMap((run) => {
+    if (!open(run)) return run;
+    const own = sessionOf(run);
+    const templateId =
+      eased(own) ??
+      (!runsLeft && run === longestFirst[0]
+        ? easyWithin(USEFUL_RUN_MINUTES)
+        : null);
+    if (templateId === null) return [];
+    if (pause.kind === "sore" && isLong(own)) {
+      const km = templateOf(templateId)?.config.targetDistanceKm;
+      long = { ...(km ? { km } : {}), minutes: minutesOf(templateId) };
+    }
+    if (templateId === run.templateId && !run.userOverride) return run;
+    // What said why the plan's own session was shorter goes with it.
+    const {
+      userOverride: _chosen,
+      clashesWithLift,
+      timeLimit: _limit,
+      trainingBasis: _basis,
+      // Nor is Monday's own run waiting behind it (D4).
+      carried: _carried,
+      ...plain
+    } = as(run, templateId);
+    return plain.type === "long" && clashesWithLift
+      ? { ...plain, clashesWithLift }
+      : plain;
+  });
+  const stillToRun = (run: ScheduledRunDay) => open(run) && isToDo(run);
+  const monday = week.find((run) => run.weekKey)?.weekKey ?? from;
+  // Two weeks of it, and there is a day between the runs.
+  const spaced = soreForLong(pause, monday)
+    ? alternateDays(easedWeek, 0, stillToRun)
+    : easedWeek;
   return {
-    runDays: week.flatMap((run) => {
-      if (!open(run)) return run;
-      const own = sessionOf(run);
-      const templateId =
-        eased(own) ??
-        (!runsLeft && run === longestFirst[0]
-          ? easyWithin(USEFUL_RUN_MINUTES)
-          : null);
-      if (templateId === null) return [];
-      if (pause.kind === "sore" && isLong(own)) {
-        const km = templateOf(templateId)?.config.targetDistanceKm;
-        long = { ...(km ? { km } : {}), minutes: minutesOf(templateId) };
-      }
-      if (templateId === run.templateId && !run.userOverride) return run;
-      // What said why the plan's own session was shorter goes with it.
-      const {
-        userOverride: _chosen,
-        clashesWithLift,
-        timeLimit: _limit,
-        trainingBasis: _basis,
-        // Nor is Monday's own run waiting behind it (D4).
-        carried: _carried,
-        ...plain
-      } = as(run, templateId);
-      return plain.type === "long" && clashesWithLift
-        ? { ...plain, clashesWithLift }
-        : plain;
-    }),
+    runDays: withinLately(spaced, pause, stillToRun, minutesOf),
     pause: long && long !== pause.long ? { ...pause, long } : pause,
   };
+}
+
+/** A sore week with no more running than the person was doing
+ *  (`RunPause.most`): "easy running is fine" gave 120 minutes after a week of
+ *  90, and the longest run of the month. The runs done count; the easy ones
+ *  still to do give way, and a run-walk session has no shorter form. */
+function withinLately(
+  week: ScheduledRunDay[],
+  { kind, most }: RunPause,
+  stillToRun: (run: ScheduledRunDay) => boolean,
+  minutesOf: (templateId: string) => number
+): ScheduledRunDay[] {
+  if (kind !== "sore" || !most) return week;
+  const own = (run: ScheduledRunDay) =>
+    minutesOf(run.userOverride || run.templateId);
+  const easy = inDateOrder(week).filter(
+    (run) => stillToRun(run) && isPlainEasy(run)
+  );
+  const others = week.reduce(
+    (sum, run) =>
+      easy.includes(run) || getScheduledRunStatus(run) === "skipped"
+        ? sum
+        : sum + own(run),
+    0
+  );
+  const longest = Math.max(USEFUL_RUN_MINUTES, most.run);
+  const given = easedWithin(
+    easy.map((run) => Math.min(own(run), minutesOf(easyWithin(longest)))),
+    most.week - others
+  );
+  return week.flatMap((run) => {
+    const minutes = given[easy.indexOf(run)];
+    if (minutes === undefined) return run;
+    if (minutes === null) return [];
+    return minutes === own(run) ? run : as(run, easyWithin(minutes));
+  });
 }
 
 /* ─── A rebuild ─────────────────────────────────────────────────── */

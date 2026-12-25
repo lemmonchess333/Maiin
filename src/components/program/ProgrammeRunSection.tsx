@@ -166,7 +166,7 @@ import type { RunPauseChange } from "@/features/program/runPauseChange";
 import {
   ADJUST_WEEK_PARAM,
   PAUSE_CHECK,
-  PAUSE_STATUS,
+  pauseStatusOn,
   runsAreOff,
 } from "@/lib/runPause";
 import AdjustWeekSheet from "./AdjustWeekSheet";
@@ -1566,8 +1566,8 @@ export default function ProgrammeRunSection({
   const pauseNotice = pause && hasRunPlan && (
     <Banner
       variant="info"
-      title={PAUSE_STATUS[pause.kind].title}
-      description={PAUSE_STATUS[pause.kind].body}
+      title={pauseStatusOn(pause, todayKeyDerivation).title}
+      description={pauseStatusOn(pause, todayKeyDerivation).body}
       action={
         <Button
           variant="sport-tinted"

@@ -124,6 +124,7 @@ export const backFromPause = (
   comingBackFromPause(runs, day, state, {
     kind: pause.kind,
     from: pausedFrom(pause),
+    since: pause.since,
     offFrom: runsOffFrom(pause),
     ...(pause.kind === "ladder"
       ? { ladder: { before: pause.before, early: !options.ladderDone } }
@@ -143,10 +144,23 @@ export function ladderAfterOff(
   { daysOff }: ComingBack,
   today: string
 ): RunPlan {
+  return ladderStepped(runPlan, profile, today, (stage) =>
+    stageAfterDaysOff(stage, daysOff)
+  );
+}
+
+/** A new runner's run-walk ladder at the stage `to` makes of its own, from
+ *  this week, unless the rollover has stepped it back already. */
+export function ladderStepped(
+  runPlan: RunPlan,
+  profile: UserProfile,
+  today: string,
+  to: (stage: number) => number
+): RunPlan {
   const weekKey = localWeekKey(parseLocalDate(today));
   if (runPlan.mode === "starter") {
     const stage = runPlan.stage ?? 1;
-    const back = runPlan.leftOff ? stage : stageAfterDaysOff(stage, daysOff);
+    const back = runPlan.leftOff ? stage : to(stage);
     return back === stage
       ? runPlan
       : { ...runPlan, stage: back, stageStartedWeek: weekKey, leftOff: stage };
@@ -154,7 +168,7 @@ export function ladderAfterOff(
   const ladder = storedLadder(runPlan);
   const stage = runWalkStage(weekKey, planNewRunnerUntil(profile, runPlan));
   if (!ladder || ladder.leftOff || stage === null) return runPlan;
-  const back = stageAfterDaysOff(stage, daysOff);
+  const back = to(stage);
   return back === stage
     ? runPlan
     : withLadder(runPlan, {

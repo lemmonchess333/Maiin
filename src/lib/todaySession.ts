@@ -31,7 +31,7 @@ import {
   ADJUST_WEEK_PATH,
   liftsWait,
   PAUSE_CHECK,
-  PAUSE_STATUS,
+  pauseStatusOn,
   runsAreOff,
 } from "@/lib/runPause";
 import {
@@ -355,7 +355,7 @@ export interface TodayPause {
   race?: true;
 }
 
-/** The plan's pause as Home says it (`PAUSE_STATUS`), or null with no plan
+/** The plan's pause as Home says it (`pauseStatusOn`), or null with no plan
  *  of runs to pause. */
 function todayPause(
   profile: UserProfile | null,
@@ -378,7 +378,7 @@ function todayPause(
   if (!pause || runModeWithPlan(profile, programState) === "freeform")
     return null;
   return {
-    ...PAUSE_STATUS[pause.kind],
+    ...pauseStatusOn(pause, today),
     off: runsAreOff(pause),
     target: ADJUST_WEEK_PATH,
     action: PAUSE_CHECK.question,
