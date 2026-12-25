@@ -405,6 +405,33 @@ export function runHeroLine(
   return null;
 }
 
+/** A dose inside a run's name: "6×1K", "4×4 min", "8×200m", "10×60s". */
+const DOSE_IN_NAME = /\s*\b\d+×[\d.]+\s?(?:K|km|min|mi|m|s)?\b\s*/;
+
+/**
+ * An interval run's name on the hero, less the repeats its line states:
+ * "6×1K Intervals" over "6 × 1K" said it twice and took two lines, so it is
+ * "Intervals", and "4×1K at 10K pace" is "10K pace". Any other run keeps
+ * its name: its line does not count the repeats.
+ */
+export function runHeroTitle(
+  template: HeroRunTemplate | null | undefined,
+  name: string
+): string {
+  if (!runHeroRepeats(template)) return name;
+  const rest = name.replace(DOSE_IN_NAME, " ").trim().replace(/^at /, "");
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : name;
+}
+
+/** An interval run's repeats, for the bars beside its name
+ *  (`RunShapeBars`); null for a run that is one effort. */
+export function runHeroRepeats(
+  template: HeroRunTemplate | null | undefined
+): number | null {
+  const reps = template?.config.intervals?.reps ?? 0;
+  return reps > 0 ? reps : null;
+}
+
 /**
  * The hero is a free run: the free runner's rest-day offer, or a run day
  * with no planned run written (the run its card names "Free run"). Its

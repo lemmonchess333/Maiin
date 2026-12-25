@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
 import { Check, ChevronRight, Lock, Play } from "lucide-react";
+import HeroActions from "@/components/home/HeroActions";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -11,7 +12,12 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import {
+  runHeroLine,
+  runHeroRepeats,
+  runHeroTitle,
+  type HeroLine,
+} from "@/lib/homeHero";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
@@ -189,6 +195,18 @@ export default function RunCTACard({
     [readsWeather]
   );
 
+  /* The hero's line states an interval run's repeats, so its name does not;
+     a locked run's line says why it does not start instead. */
+  const saysRepeats = variant === "hero" && !locked;
+  const openLabel = tmpl ? `Open ${runLabel} in Train` : "Open today in Train";
+  const openDay = function () {
+    haptic();
+    trackHomeEvent("home_card_tapped", {
+      card: "today_run",
+      action: "details",
+    });
+    navigate(dayTarget);
+  };
   const start = function () {
     // The run starts as the Run page opens, so the voice cues are
     // unlocked here, inside the tap.
@@ -261,14 +279,16 @@ export default function RunCTACard({
           )}
           {/* The screen's one full-width filled button is neutral (DS4,
               DESIGN_GUIDE §14i): the running colour stays on the data. */}
-          <Button
-            variant="neutral"
-            className="pointer-events-auto w-full text-base"
-            onClick={start}
-          >
-            <Play className="size-4 fill-current" aria-hidden="true" />
-            Start run
-          </Button>
+          <HeroActions openLabel={openLabel} onOpen={openDay}>
+            <Button
+              variant="neutral"
+              className="pointer-events-auto w-full min-w-0 text-base"
+              onClick={start}
+            >
+              <Play className="size-4 fill-current" aria-hidden="true" />
+              Start run
+            </Button>
+          </HeroActions>
         </div>
       ) : (
         /* The compact card under the hero keeps the screen to one filled
@@ -307,7 +327,8 @@ export default function RunCTACard({
     <SessionHero
       sport="run"
       variant={variant}
-      title={runLabel}
+      title={saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel}
+      repeats={saysRepeats ? runHeroRepeats(tmpl) : null}
       meta={meta}
       /* The compact card draws no line, so a locked run says why here. */
       description={
@@ -317,15 +338,9 @@ export default function RunCTACard({
       line={line}
       action={action}
       preview={{
-        label: tmpl ? `Open ${runLabel} in Train` : "Open today in Train",
-        onOpen: function () {
-          haptic();
-          trackHomeEvent("home_card_tapped", {
-            card: "today_run",
-            action: "details",
-          });
-          navigate(dayTarget);
-        },
+        label: openLabel,
+        onOpen: openDay,
+        hasButton: startable && !locked && !inProgress && variant === "hero",
       }}
     />
   );

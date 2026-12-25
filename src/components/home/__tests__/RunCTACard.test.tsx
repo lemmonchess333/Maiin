@@ -224,12 +224,68 @@ describe("RunCTACard — an interval session's rest", () => {
   };
 
   it("is the template's 90 seconds without a confirmed pace", () => {
-    expect(heroLine(null)).toBe("90 s easy between");
+    expect(heroLine(null)).toBe("4 × 1K · 90 s easy between");
   });
 
   it("is the runner's own rest at their pace", () => {
-    expect(heroLine(397)).toBe("4½ min easy between");
-    expect(heroLine(240)).toBe("3 min easy between");
+    expect(heroLine(397)).toBe("4 × 1K · 4½ min easy between");
+    expect(heroLine(240)).toBe("4 × 1K · 3 min easy between");
+  });
+
+  /* "4×1K Intervals" over "4 × 1K" said it twice and took two lines. */
+  it("is named without its repeats, which its line says, with its shape drawn", () => {
+    const { container } = render(
+      <RunCTACard
+        unit="km"
+        todayRun={runDay("4x1k", "intervals")}
+        startTarget={runStartTarget(runDay("4x1k", "intervals"))}
+        navigate={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("heading", { name: "Intervals" })).toBeVisible();
+    const shape = container.querySelector("[data-run-shape]")!;
+    expect(shape).toHaveAttribute("aria-hidden", "true");
+    // Four repeats and the three rests between them.
+    expect(shape.children).toHaveLength(7);
+    // Its full name is still what opens it in Train.
+    expect(
+      screen.getByRole("button", { name: "Open 4×1K Intervals in Train" })
+    ).toBeInTheDocument();
+  });
+
+  it("keeps its full name where the line says something else", () => {
+    render(
+      <RunCTACard
+        unit="km"
+        locked
+        todayRun={runDay("4x1k", "intervals")}
+        startTarget="/run"
+        navigate={vi.fn()}
+      />
+    );
+    expect(
+      screen.getByRole("heading", { name: "4×1K Intervals" })
+    ).toBeInTheDocument();
+  });
+});
+
+describe("RunCTACard — the button beside Start", () => {
+  it("opens today in Train, and is the one way there a screen reader meets", () => {
+    const navigate = vi.fn();
+    render(
+      <RunCTACard
+        unit="km"
+        todayRun={runDay("easy_30", "easy")}
+        startTarget={runStartTarget(runDay("easy_30", "easy"))}
+        navigate={navigate}
+        todayKey="2026-12-25"
+      />
+    );
+    // By role there is one: the photograph's own tap target is hidden.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Easy 30 in Train" })
+    );
+    expect(navigate).toHaveBeenCalledWith("/program?tab=run&rday=2026-12-25");
   });
 });
 
