@@ -75,6 +75,7 @@ export default function StepActivityOfferCard({
           {words.keep}
         </Button>
         <Button
+          variant={words.evenly ? "secondary" : undefined}
           className="flex-1 min-w-[min(8rem,100%)]"
           disabled={busy !== null}
           loading={busy === "accept"}

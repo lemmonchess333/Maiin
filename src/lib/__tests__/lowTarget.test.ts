@@ -8,12 +8,10 @@ import {
   buildGoalWeightPersistPayload,
   type GoalWeightProfileInputs,
 } from "../goalWeightPlan";
-import {
-  knownRestingBurn,
-  lowTargetOffer,
-  lowTargetWords,
-  targetUnderRest,
-} from "../lowTarget";
+import { knownRestingBurn, targetLeavesLittle } from "../foodAfterTraining";
+import { lowTargetOffer, lowTargetWords } from "../lowTarget";
+import { resumeCutOffer } from "../raceBuildCut";
+import type { PlannedTraining } from "../trainingActivityLevel";
 import { MIN_TARGET_CALORIES } from "../macroConstants";
 import type { ActivityLevel } from "../tdee";
 
@@ -39,8 +37,21 @@ function losing(
   });
   return { ...body, ...payload } as unknown as UserProfile;
 }
-const offer = (profile: UserProfile, learned = false) =>
-  lowTargetOffer({ profile, target: profile.targetCalories!, learned });
+const offer = (profile: UserProfile, planned: PlannedTraining | null = null) =>
+  lowTargetOffer({
+    profile,
+    target: profile.targetCalories!,
+    learned: false,
+    planned,
+  });
+const targetUnderRest = (profile: UserProfile, target: number) =>
+  targetLeavesLittle(profile, target, null) === "rest";
+const week = (liftDays: number, runKm: number): PlannedTraining => ({
+  runs: runKm > 0 ? 3 : 0,
+  runKm,
+  liftDays,
+  sessionMinutes: 60,
+});
 
 describe("who the line is about", () => {
   it("a woman of 62 kg losing 0.5 kg a week who trains little", () => {
@@ -68,6 +79,7 @@ describe("who the line is about", () => {
         } as UserProfile,
         target: 1200,
         learned: false,
+        planned: null,
       })
     ).toBeNull();
     expect(
@@ -93,11 +105,46 @@ describe("who the line is about", () => {
     expect(targetUnderRest(profile, 1300)).toBe(true);
   });
 
-  it("not at a BMI of 35 and over", () => {
-    const at = (weightKg: number) =>
-      offer(losing(0.75, "sedentary", { weightKg }));
-    expect(at(94)).not.toBeNull();
-    expect(at(96)).toBeNull();
+  it("at a BMI of 35 and over, only well under rest or on the floor", () => {
+    // 96 kg at 165 cm: 35.3. Rest is 1,665, so a tenth under is 1,498.
+    const heavy = losing(0.75, "light", { weightKg: 96 });
+    const rest = knownRestingBurn(heavy)!;
+    expect(targetUnderRest(heavy, rest - 100)).toBe(false);
+    expect(targetUnderRest(heavy, Math.floor(rest * 0.9) - 1)).toBe(true);
+    expect(targetUnderRest(losing(0.75, "light", { weightKg: 94 }), 1600)).toBe(
+      true
+    );
+    // Small, older and heavy: 1,200 is less than a tenth under her rest.
+    const small = losing(0.75, "sedentary", {
+      weightKg: 80,
+      heightCm: 150,
+      age: 62,
+    });
+    expect(small.targetCalories).toBe(MIN_TARGET_CALORIES);
+    expect(targetUnderRest(small, MIN_TARGET_CALORIES)).toBe(true);
+    expect(targetUnderRest(small, MIN_TARGET_CALORIES + 10)).toBe(false);
+  });
+
+  it("someone whose training leaves less than rest, by the race build's rule", () => {
+    // 1,504 a day is over her 1,325; three lifts and 25 km take 350 of it.
+    const profile = losing(0.5, "moderate");
+    expect(offer(profile, week(3, 25))).toMatchObject({
+      why: "training",
+      from: 0.5,
+      to: 0.25,
+    });
+    // Too little training to be the reason: under a fifth of rest.
+    expect(offer(profile, week(2, 15))).toBeNull();
+    // On its own terms first, where both are true.
+    expect(offer(losing(0.5), week(3, 25))).toMatchObject({ why: "rest" });
+    // Not at a BMI of 35 or more.
+    expect(
+      targetLeavesLittle(
+        losing(0.5, "active", { weightKg: 96 }),
+        2200,
+        week(6, 40)
+      )
+    ).toBeNull();
   });
 
   it("the target exactly at resting burn is not under it", () => {
@@ -152,16 +199,55 @@ describe("the pace it offers", () => {
         maintenance: 1800,
       },
     } as UserProfile;
-    const made = lowTargetOffer({ profile, target: 1250, learned: true })!;
+    const made = lowTargetOffer({
+      profile,
+      target: 1250,
+      learned: true,
+      planned: null,
+    })!;
     expect(made.nextTarget).toBe(1530); // 1,800 less 275
     expect(made.payload.adaptiveCapState?.lastApplied).toBe(1530);
   });
 });
 
+it("never calls too low a pace it has just been offered back to", () => {
+  let offered = 0;
+  let slowerThanBefore = 0;
+  for (const weightKg of [52, 62, 80, 98])
+    for (const sex of ["female", "male"] as const)
+      for (const level of ["light", "moderate", "active"] as const)
+        for (const was of [0.5, 0.75])
+          for (const planned of [null, week(2, 0), week(3, 25), week(0, 60)]) {
+            const profile = losing(0.25, level, { weightKg, sex });
+            const back = resumeCutOffer({
+              profile,
+              target: profile.targetCalories!,
+              learned: false,
+              today: "2027-03-05",
+              answers: { slowedFrom: was, race: "2027-02-21" },
+              planned,
+            });
+            if (!back) continue;
+            offered += 1;
+            if (back.was) slowerThanBefore += 1;
+            expect(back.to).toBeLessThanOrEqual(was);
+            const after = {
+              ...profile,
+              ...back.payload,
+            } as unknown as UserProfile;
+            expect(offer(after, planned)).toBeNull();
+          }
+  expect(offered).toBeGreaterThan(20);
+  expect(slowerThanBefore).toBeGreaterThan(5);
+});
+
 it("the words carry no calorie figure, in any unit of weight", () => {
   for (const unit of ["kg", "lbs", "st"] as const) {
-    const words = lowTargetWords({ to: 0.25 }, unit);
+    const words = lowTargetWords({ to: 0.25, why: "training" }, unit);
     expect(words.line).not.toMatch(/\d/);
+    expect(lowTargetWords({ to: 0.25, why: "rest" }, unit).line).not.toMatch(
+      /\d/
+    );
     expect(words.accept.length).toBeLessThanOrEqual(20);
   }
 });

@@ -283,7 +283,11 @@ describe("the words", () => {
 
   it("offer the target, and to keep the one they have", () => {
     expect(
-      planLevelOfferWords(plan({ runKm: 65 }), { now: 2054, next: 2286 }, "km")
+      planLevelOfferWords(
+        { planned: plan({ runKm: 65 }), from: "moderate", to: "active" },
+        { now: 2054, next: 2286 },
+        "km"
+      )
     ).toMatchObject({
       heading: "Your plan now has about 65\u00a0km a week.",
       line: `Eat ${group(2286)} kcal a day?`,
@@ -292,7 +296,11 @@ describe("the words", () => {
     });
     expect(
       planLevelOfferWords(
-        plan({ runKm: 25, liftDays: 3 }),
+        {
+          planned: plan({ runKm: 25, liftDays: 3 }),
+          from: "light",
+          to: "moderate",
+        },
         { now: 1822, next: 2054 },
         "km"
       ).heading
@@ -300,19 +308,50 @@ describe("the words", () => {
   });
 });
 
-it("going down, says the plan as it is and lets the scale decide", () => {
+it("a plan that did not change is told how the app counts it, and neither answer stands out", () => {
   const words = planLevelOfferWords(
-    plan({ runs: 0, runKm: 0, liftDays: 6 }),
-    { now: 3350, next: 3041 },
+    {
+      planned: plan({ runs: 0, runKm: 0, liftDays: 6 }),
+      from: "very_active",
+      to: "active",
+    },
+    { now: 3321, next: 3015 },
     "km"
   );
-  expect(words.heading).toBe("Your plan has 6 lifts a week.");
+  expect(words).toMatchObject({
+    heading: "Your target may be a little high.",
+    line: `We now count 6 lifts a week as Active, not Very active. That is ${group(3015)} kcal a day, 306 less.`,
+    caveat:
+      "If your weight is moving the way you want, keep the target you have.",
+    evenly: true,
+  });
+});
+
+it("a plan that holds less now is said as it is, and lets the scale decide", () => {
+  const words = planLevelOfferWords(
+    {
+      planned: plan({ runKm: 20, liftDays: 2 }),
+      from: "active",
+      to: "moderate",
+    },
+    { now: 2286, next: 2054 },
+    "km"
+  );
+  expect(words.heading).toBe(
+    "Your plan now has about 20\u00a0km and 2 lifts a week."
+  );
+  expect(words.line).toBe(`Eat ${group(2054)} kcal a day?`);
   expect(words.caveat).toBe(
     "If your weight is moving the way you want, keep the target you have."
   );
-  expect(
-    planLevelOfferWords(plan({}), { now: 1822, next: 2054 }, "km").caveat
-  ).toBeNull();
+  expect(words.evenly).toBe(true);
+  const up = planLevelOfferWords(
+    { planned: plan({}), from: "light", to: "moderate" },
+    { now: 1822, next: 2054 },
+    "km"
+  );
+  expect(up.caveat).toBeNull();
+  expect(up).not.toHaveProperty("evenly");
 });
 
 it("the multipliers rise with the levels", () => {

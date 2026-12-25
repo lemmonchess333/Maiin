@@ -46,8 +46,14 @@ const training = vi.hoisted(() => ({ planned: null as unknown }));
 vi.mock("@/hooks/usePlannedTraining", () => ({
   usePlannedTraining: () => ({ planned: training.planned, pending: false }),
 }));
+/** The pace "Keep this pace" was answered on, null while it is read. */
+const low = vi.hoisted(() => ({ kept: 0 as number | null }));
+vi.mock("@/hooks/useLowTargetOffer", () => ({
+  useLowTargetKept: () => ({ kept: low.kept, setKept: vi.fn() }),
+}));
 afterEach(() => {
   training.planned = null;
+  low.kept = 0;
 });
 
 const DEFAULT_TDEE: TDEEResult = {
@@ -1202,6 +1208,36 @@ describe("NutritionSection: a target under what the body uses at rest", () => {
     const line = screen.getByText(FACT);
     expect(line.closest("[role=alert]")).toBeNull();
     expect(line.className).not.toMatch(/warning|danger|error|destructive/);
+  });
+
+  it("says nothing of a pace kept on Food, or before that is known", () => {
+    for (const kept of [0.5, 0.75, null]) {
+      low.kept = kept;
+      renderLow();
+      expect(screen.queryByText(FACT)).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Lose 0.25 kg a week" })
+      ).toBeNull();
+      cleanup();
+    }
+    low.kept = 0.25;
+    renderLow();
+    expect(screen.getByText(FACT)).toBeInTheDocument();
+  });
+
+  it("counts the plan's training, in its own words", () => {
+    training.planned = {
+      runs: 3,
+      runKm: 35,
+      liftDays: 3,
+      sessionMinutes: 60,
+    };
+    renderLow({ activityLevel: "active", targetCalories: 1736 });
+    expect(
+      screen.getByText(
+        "After your planned training, your daily target leaves less than your body uses at rest, by our estimate. Losing weight more slowly gives you more to eat."
+      )
+    ).toBeInTheDocument();
   });
 
   it("says nothing where the target is over it", () => {

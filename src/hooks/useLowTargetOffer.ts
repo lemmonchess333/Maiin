@@ -7,50 +7,26 @@ import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import { lowTargetOffer, type LowTargetOffer } from "@/lib/lowTarget";
-import { lossPerWeek } from "@/lib/raceBuildCut";
+import { cutRateKg, lossPerWeek } from "@/lib/raceBuildCut";
 import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { goalFieldsBefore } from "./activityLevelSave";
 import type { EffectiveTargets } from "./useEffectiveTargets";
+import { useLocalDateKey } from "./useLocalDateKey";
+import { usePlannedTraining } from "./usePlannedTraining";
+import { useTrainingFuelData } from "./useTrainingFuelData";
 
 /** `users/{uid}/settings/{this}` = `{ kept }`, the kg a week "Keep this
  *  pace" was tapped on. */
 export const LOW_TARGET_SETTINGS_DOC = "lowTarget";
 
-export interface UseLowTargetOffer {
-  offer: LowTargetOffer | null;
-  accept: () => Promise<void>;
-  keep: () => Promise<void>;
-}
-
 /**
- * Food's line for a target under what the person uses at rest, and the
- * slower pace it offers (`lowTarget.ts` holds the rules). Not in a race
- * taper, whose target is its own for those days. The target never moves by
- * itself.
+ * The pace "Keep this pace" was last tapped on, 0 for none, or null while it
+ * is not known. Read only with something to say.
  */
-export function useLowTargetOffer(
-  targets: Pick<
-    EffectiveTargets,
-    "everydayTarget" | "adaptiveSource" | "taperActive"
-  >
-): UseLowTargetOffer {
-  const { user, profile, updateProfile } = useAuth();
-  const uid = user?.uid ?? null;
-  const target = targets.everydayTarget;
-  const learned = targets.adaptiveSource === "learned";
-  const found = useMemo(
-    () =>
-      profile && !targets.taperActive
-        ? lowTargetOffer({ profile, target, learned })
-        : null,
-    [profile, target, learned, targets.taperActive]
-  );
-
-  /** The pace kept. Read only with something to say. */
+export function useLowTargetKept(uid: string | null, asking: boolean) {
   const [stored, setStored] = useState<{ uid: string; kept: number } | null>(
     null
   );
-  const asking = found !== null;
   useEffect(() => {
     if (!asking || !uid) return;
     let alive = true;
@@ -70,6 +46,56 @@ export function useLowTargetOffer(
       alive = false;
     };
   }, [asking, uid]);
+  const setKept = useCallback(
+    (forUid: string, kept: number | null) =>
+      setStored(kept === null ? null : { uid: forUid, kept }),
+    []
+  );
+  return { kept: stored && stored.uid === uid ? stored.kept : null, setKept };
+}
+
+export interface UseLowTargetOffer {
+  offer: LowTargetOffer | null;
+  accept: () => Promise<void>;
+  keep: () => Promise<void>;
+}
+
+/**
+ * Food's line for a target that leaves less than the person uses at rest,
+ * and the slower pace it offers (`lowTarget.ts` holds the rules). Not in a race
+ * taper, whose target is its own for those days. The target never moves by
+ * itself.
+ */
+export function useLowTargetOffer(
+  targets: Pick<
+    EffectiveTargets,
+    "everydayTarget" | "adaptiveSource" | "taperActive"
+  >
+): UseLowTargetOffer {
+  const { user, profile, updateProfile } = useAuth();
+  const uid = user?.uid ?? null;
+  const target = targets.everydayTarget;
+  const learned = targets.adaptiveSource === "learned";
+  const today = useLocalDateKey();
+  // Only someone losing weight can be asked, so nobody else's plan is read.
+  const asks = !!profile && !targets.taperActive && cutRateKg(profile) !== null;
+  const { program } = useTrainingFuelData(asks ? uid : null, today);
+  // Nothing is said until the plan is read: it can change the words and the
+  // pace offered.
+  const { planned, pending } = usePlannedTraining(
+    asks ? profile : null,
+    program,
+    today
+  );
+  const found = useMemo(
+    () =>
+      asks && !pending && profile
+        ? lowTargetOffer({ profile, target, learned, planned })
+        : null,
+    [asks, pending, profile, target, learned, planned]
+  );
+
+  const { kept, setKept } = useLowTargetKept(uid, found !== null);
 
   const save = useCallback(async (forUid: string, kept: number) => {
     try {
@@ -90,14 +116,14 @@ export function useLowTargetOffer(
 
   const keep = useCallback(async () => {
     if (!found || !uid) return;
-    const before = stored;
+    const before = kept;
     // At once, so the line goes with the tap.
-    setStored({ uid, kept: found.from });
+    setKept(uid, found.from);
     if (!(await save(uid, found.from))) {
-      setStored(before);
+      setKept(uid, before);
       toast.error("Couldn’t save your choice. Try again.");
     }
-  }, [found, uid, stored, save]);
+  }, [found, uid, kept, setKept, save]);
 
   const [taking, setTaking] = useState(false);
   const accept = useCallback(async () => {
@@ -113,7 +139,7 @@ export function useLowTargetOffer(
       );
       if (!back.ok) return;
       // Undo is a "Keep" of the pace put back.
-      setStored({ uid, kept: found.from });
+      setKept(uid, found.from);
       await save(uid, found.from);
       toast.success(
         `Weekly pace back to ${lossPerWeek(found.from, unit)} a week`
@@ -122,12 +148,8 @@ export function useLowTargetOffer(
     toast.success(`Weekly pace set to ${lossPerWeek(found.to, unit)} a week`, {
       action: { label: "Undo", onClick: () => void undo() },
     });
-  }, [found, uid, profile, updateProfile, save]);
+  }, [found, uid, profile, updateProfile, setKept, save]);
 
-  const open =
-    found !== null &&
-    !taking &&
-    stored?.uid === uid &&
-    found.from > stored.kept;
+  const open = found !== null && !taking && kept !== null && found.from > kept;
   return { offer: open ? found : null, accept, keep };
 }

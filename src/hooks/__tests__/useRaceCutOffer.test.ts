@@ -8,6 +8,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   next: null as unknown,
+  pending: false,
   today: "2026-11-16",
   updateProfile: vi.fn(),
 }));
@@ -23,6 +24,9 @@ vi.mock("@/hooks/useTrainingFuelData", () => ({
 }));
 vi.mock("@/hooks/useNextRunWeek", () => ({
   useNextRunWeek: (profile: unknown) => (profile ? h.next : null),
+}));
+vi.mock("@/hooks/usePlannedTraining", () => ({
+  usePlannedTraining: () => ({ planned: null, pending: h.pending }),
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({

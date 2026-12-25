@@ -54,7 +54,11 @@ import {
   type DistanceUnit,
 } from "./distanceUnits";
 import type { Sex } from "./sex";
-import { ACTIVITY_LEVEL_ORDER, type ActivityOfferWords } from "./stepActivity";
+import {
+  ACTIVITY_LEVEL_ORDER,
+  ACTIVITY_SHORT_NAMES,
+  type ActivityOfferWords,
+} from "./stepActivity";
 import { estimateLiftBurn, estimateRunBurn } from "./workoutBurn";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
@@ -294,10 +298,11 @@ export function plannedTrainingPhrase(
 
 /** The offer's words: what the plan holds now, and the two targets. */
 export function planLevelOfferWords(
-  planned: PlannedTraining,
+  offer: { planned: PlannedTraining; from: ActivityLevel; to: ActivityLevel },
   targets: { now: number; next: number },
   unit: DistanceUnit
 ): ActivityOfferWords {
+  const { planned, from, to } = offer;
   const running =
     planned.runs > 0 && planned.runKm >= 1
       ? aboutDistance(planned.runKm, unit)
@@ -305,20 +310,33 @@ export function planLevelOfferWords(
   const lifting = planned.liftDays > 0 ? count(planned.liftDays, "lift") : null;
   const week = [running, lifting].filter(Boolean).join(" and ");
   const down = targets.next < targets.now;
-  // A lower target can be asked of a plan that has not changed: the six-day
-  // lifter's, whose level came down a step. So "now" is said going up only.
-  const has = down ? "has" : "now has";
-  return {
-    heading: week
-      ? `Your plan ${has} ${week} a week.`
-      : `Your plan ${has} no lifts or runs.`,
-    line: `Eat ${formatCalories(targets.next)} ${CALORIE_UNIT} a day?`,
-    target: null,
-    // The scale knows more than the sum: a day on your feet is not in it.
-    caveat: down
-      ? "If your weight is moving the way you want, keep the target you have."
-      : null,
+  const answers = {
     accept: `Use ${formatCalories(targets.next)}`,
     keep: `Keep ${formatCalories(targets.now)}`,
+  };
+  // The scale knows more than the sum: a day on your feet is not in it.
+  const caveat = down
+    ? "If your weight is moving the way you want, keep the target you have."
+    : null;
+  // The level the lift days alone give, still the stored one: the plan has
+  // not changed, how the app counts it has. The six-day lifter's.
+  if (week && down && from === activityLevelForLiftDays(planned.liftDays))
+    return {
+      heading: "Your target may be a little high.",
+      line: `We now count ${week} a week as ${ACTIVITY_SHORT_NAMES[to]}, not ${ACTIVITY_SHORT_NAMES[from]}. That is ${formatCalories(targets.next)} ${CALORIE_UNIT} a day, ${formatCalories(targets.now - targets.next)} less.`,
+      target: null,
+      caveat,
+      ...answers,
+      evenly: true,
+    };
+  return {
+    heading: week
+      ? `Your plan now has ${week} a week.`
+      : "Your plan now has no lifts or runs.",
+    line: `Eat ${formatCalories(targets.next)} ${CALORIE_UNIT} a day?`,
+    target: null,
+    caveat,
+    ...answers,
+    ...(down ? { evenly: true as const } : {}),
   };
 }

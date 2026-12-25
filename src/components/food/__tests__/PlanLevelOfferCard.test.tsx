@@ -109,6 +109,25 @@ describe("the plan's offer", () => {
     await waitFor(() => expect(h.keep).toHaveBeenCalledTimes(1));
   });
 
+  it("gives a lower target no more weight than keeping the one there is", () => {
+    const look = (name: string) =>
+      screen.getByRole("button", { name }).className;
+    draw();
+    expect(look(`Use ${group(2286)}`)).not.toBe(look(`Keep ${group(2054)}`));
+    cleanup();
+    h.offer = {
+      planned: { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 },
+      from: "very_active",
+      to: "active",
+      nextTarget: 1800,
+    };
+    draw();
+    expect(
+      screen.getByText("Your target may be a little high.")
+    ).toBeInTheDocument();
+    expect(look(`Use ${group(1800)}`)).toBe(look(`Keep ${group(2054)}`));
+  });
+
   it("speaks in miles to a reader in miles", () => {
     h.profile = { ...h.profile, preferredDistanceUnit: "mi" };
     draw();

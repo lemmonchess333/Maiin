@@ -22,6 +22,7 @@ import type { EffectiveTargets } from "./useEffectiveTargets";
 import { goalFieldsBefore } from "./activityLevelSave";
 import { useLocalDateKey } from "./useLocalDateKey";
 import { useNextRunWeek } from "./useNextRunWeek";
+import { usePlannedTraining } from "./usePlannedTraining";
 import { useTrainingFuelData } from "./useTrainingFuelData";
 
 /** `users/{uid}/settings/{this}` (`RaceCutAnswers`). */
@@ -64,7 +65,13 @@ export function useRaceCutOffer(
   const slowedUntil = rate === SLOWED_RATE_KG ? race : null;
 
   const { program, runs, runsLoaded } = useTrainingFuelData(
-    building ? uid : null,
+    building || slowed ? uid : null,
+    today
+  );
+  // Going back is weighed against the plan the person has after the race.
+  const { planned, pending } = usePlannedTraining(
+    slowed ? profile : null,
+    program,
     today
   );
   const next = useNextRunWeek(
@@ -121,10 +128,20 @@ export function useRaceCutOffer(
     if (!answers || !profile) return null;
     if (slow)
       return answers.kept === keptKey(slow.race, slow.from) ? null : slow;
-    return slowed
-      ? resumeCutOffer({ profile, target, learned, today, answers })
+    return slowed && !pending
+      ? resumeCutOffer({ profile, target, learned, today, answers, planned })
       : null;
-  }, [answers, profile, slow, slowed, target, learned, today]);
+  }, [
+    answers,
+    profile,
+    slow,
+    slowed,
+    pending,
+    target,
+    learned,
+    today,
+    planned,
+  ]);
 
   /** Answered on this screen, so the card goes at once. */
   const [answered, setAnswered] = useState<string | null>(null);

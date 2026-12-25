@@ -137,7 +137,7 @@ describe("usePlanLevelOffer", () => {
     expect(h.updateProfile).not.toHaveBeenCalled();
   });
 
-  it("never asks down to a target under what the body uses at rest", async () => {
+  it("never asks someone losing weight down", async () => {
     // Losing 0.5 kg a week, and the new plan holds less running.
     h.profile = {
       ...RUNNER,
@@ -146,12 +146,25 @@ describe("usePlanLevelOffer", () => {
       program: { goal: "cut", currentPhase: "base" },
     };
     h.planned = week(20);
-    const { result, rerender } = renderHook(() => usePlanLevelOffer(1504));
+    const { result, rerender } = renderHook(
+      (target: number) => usePlanLevelOffer(target),
+      { initialProps: 1504 }
+    );
     await settle();
     expect(result.current.offer).toBeNull();
-    // At a pace that leaves the lower target above rest, it asks.
-    h.profile = { ...h.profile, weeklyRateKg: -0.25 };
-    rerender();
+    // A six-day lifter who is cutting, whose level came down a step.
+    h.profile = { ...h.profile, activityLevel: "very_active" };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    rerender(1968);
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // Up is still asked, and down once the weight is where they want it.
+    h.profile = { ...h.profile, activityLevel: "light" };
+    rerender(1272);
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    h.profile = { ...RUNNER };
+    h.planned = week(20);
+    rerender(2054);
     await waitFor(() =>
       expect(result.current.offer).toMatchObject({ to: "light" })
     );

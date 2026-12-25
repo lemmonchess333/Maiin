@@ -48,7 +48,7 @@ function PlanLevelOfferReader({
   return (
     <StepActivityOfferCard
       words={planLevelOfferWords(
-        offer.planned,
+        offer,
         { now: currentTarget, next: offer.nextTarget },
         resolveDistanceUnit(profile?.preferredDistanceUnit)
       )}

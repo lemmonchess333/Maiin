@@ -131,7 +131,7 @@ describe("the slower cut's card", () => {
 describe("the line for a target under what the body uses at rest", () => {
   beforeEach(() => {
     h.offer = null;
-    h.low = { from: 0.5, to: 0.25, nextTarget: 1547 };
+    h.low = { why: "rest", from: 0.5, to: 0.25, nextTarget: 1547 };
   });
 
   it("says the fact and one slower pace, with no calorie figure and no alarm", async () => {

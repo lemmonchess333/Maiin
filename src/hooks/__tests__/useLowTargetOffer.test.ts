@@ -8,7 +8,18 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
+  planned: null as unknown,
+  pending: false,
   updateProfile: vi.fn(),
+}));
+vi.mock("@/hooks/useTrainingFuelData", () => ({
+  useTrainingFuelData: (uid: string | null) => ({ program: uid ? {} : null }),
+}));
+vi.mock("@/hooks/usePlannedTraining", () => ({
+  usePlannedTraining: (profile: unknown) => ({
+    planned: profile ? h.planned : null,
+    pending: h.pending,
+  }),
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
@@ -69,6 +80,8 @@ beforeEach(() => {
   resetFirestore();
   vi.clearAllMocks();
   h.profile = { ...LOSING };
+  h.planned = null;
+  h.pending = false;
   h.updateProfile.mockResolvedValue({ ok: true });
 });
 
@@ -79,6 +92,21 @@ describe("useLowTargetOffer", () => {
     expect(result.current.offer).toMatchObject({ from: 0.5, to: 0.25 });
     expect(h.updateProfile).not.toHaveBeenCalled();
     expect(setDocGuarded).not.toHaveBeenCalled();
+  });
+
+  it("waits for the plan, then counts its training", async () => {
+    const targets = { ...TARGETS, everydayTarget: 1504 };
+    h.profile = { ...LOSING, activityLevel: "moderate", targetCalories: 1504 };
+    h.pending = true;
+    const { result, rerender } = renderHook(() => useLowTargetOffer(targets));
+    await settle();
+    expect(result.current.offer).toBeNull();
+    h.pending = false;
+    h.planned = { runs: 3, runKm: 25, liftDays: 3, sessionMinutes: 60 };
+    rerender();
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ why: "training", to: 0.25 })
+    );
   });
 
   it("Keep this pace is remembered, for that pace and slower ones alone", async () => {

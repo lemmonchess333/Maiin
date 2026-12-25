@@ -167,6 +167,7 @@ describe("the offer to go back", () => {
       learned: false,
       today,
       answers: said,
+      planned: null,
     });
 
   it("waits for the race and the week after it", () => {
@@ -209,6 +210,44 @@ describe("the offer to go back", () => {
       back("2027-03-05", slowed, { ...answers, slowedFrom: null })
     ).toBeNull();
     expect(back("2027-03-05", slowed, {})).toBeNull();
+  });
+});
+
+describe("going back to a pace the day has room for", () => {
+  // 0.75 a week leaves 1,459 at 62 kg and 65 km a week, 1,734 at 0.5.
+  const quiet = runner({ runKm: 25, rate: 0.25 });
+  const back = (was: number) =>
+    resumeCutOffer({
+      profile: quiet,
+      target: quiet.targetCalories!,
+      learned: false,
+      today: "2027-03-01",
+      answers: { slowedFrom: was, race: RACE },
+      planned: null,
+    });
+
+  it("offers nothing where every faster one is under rest", () => {
+    // 1,822 less 550 is under her 1,325.
+    expect(back(0.5)).toBeNull();
+    expect(back(0.75)).toBeNull();
+  });
+
+  it("offers the fastest one that is not, and says what the pace was", () => {
+    const profile = runner({ runKm: 45, rate: 0.25 });
+    const made = resumeCutOffer({
+      profile,
+      target: profile.targetCalories!,
+      learned: false,
+      today: "2027-03-01",
+      answers: { slowedFrom: 0.75, race: RACE },
+      planned: null,
+    })!;
+    expect(made).toMatchObject({ to: 0.5, was: 0.75 });
+    const words = raceCutWords(made, "kg");
+    expect(words.line).toBe(
+      "You were losing 0.75 kg a week. Lose 0.5 kg a week now?"
+    );
+    expect(words.accept).toBe("Lose 0.5 kg a week");
   });
 });
 

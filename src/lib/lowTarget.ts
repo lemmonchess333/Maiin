@@ -4,8 +4,10 @@
  * is more than a quiet day's moving about, so someone who trains little can
  * be given such a target by the pace they picked, and nothing said so.
  *
- * WHAT IT IS. A comparison of the app's own two numbers, the everyday target
- * and resting burn (Mifflin-St Jeor). Not a finding about a person, and not
+ * WHAT IT IS. A comparison of the app's own numbers: the everyday target,
+ * on its own and with a seventh of the plan's ordinary week taken off where
+ * training is a real part of the day, against resting burn (Mifflin-St
+ * Jeor). The rule is `foodAfterTraining.ts`'s, the race build's too. Not a finding about a person, and not
  * a line anyone has to stay above: eating under resting burn for a while is
  * ordinary while losing weight, more so at a higher body weight. So it is a
  * fact and an offer, and the target has no floor at resting burn. The floor
@@ -14,8 +16,9 @@
  *
  * WHO SEES IT. Someone losing weight at a pace they can slow, whose resting
  * burn is known: weight, height and age stored. With no sex given the lower
- * of the two sums is used, so the line is true either way. Not at a BMI of
- * 35 or more (a Tropos heuristic): resting burn is high there, a target
+ * of the two sums is used, so the line is true either way. At a BMI of 35
+ * or more only for a target on the 1,200 floor or more than a tenth under
+ * rest (Tropos heuristics): resting burn is high there, a target a little
  * under it is ordinary at these paces, and the line would be noise. Setup
  * takes nobody under 18 or below a BMI of 18.5 into a deficit already
  * (`age.ts`, `goalWeightPlan.ts`), and the app holds nothing about pregnancy
@@ -29,37 +32,20 @@
  * Pure: the profile and the target in, the offer out.
  */
 import type { UserProfile } from "./auth";
-import { profileAge } from "./age";
 import type { GoalWeightPersistPayload } from "./goalWeightPlan";
-import { cutAtRate, cutRateKg, lossPerWeek } from "./raceBuildCut";
-import { restingBurn } from "./tdee";
+import { targetLeavesLittle } from "./foodAfterTraining";
+import {
+  CUT_PACES_KG,
+  cutAtRate,
+  cutRateKg,
+  lossPerWeek,
+} from "./raceBuildCut";
+import type { PlannedTraining } from "./trainingActivityLevel";
 import type { BodyWeightUnit } from "./weightUnits";
 
-/** The slower paces, as Settings, Nutrition has them, fastest first. */
-const SLOWER_PACES_KG = [0.5, 0.25] as const;
-
-/** From here up the line is not shown (above): a Tropos heuristic. */
-const NOT_ABOUT_BMI = 35;
-
-/** The least a body of these numbers uses at rest in a day, kcal, or null
- *  where they are not all known. */
-export function knownRestingBurn(profile: UserProfile): number | null {
-  const age = profileAge(profile);
-  const { weightKg, heightCm, sex } = profile;
-  if (!weightKg || !heightCm || age === undefined) return null;
-  return restingBurn(weightKg, heightCm, age, sex ?? "female");
-}
-
-/** Whether `target` is under what this person uses at rest, where that is
- *  known and the line is about them. */
-export function targetUnderRest(profile: UserProfile, target: number): boolean {
-  const rest = knownRestingBurn(profile);
-  if (rest === null || target >= rest) return false;
-  const metres = (profile.heightCm ?? 0) / 100;
-  return (profile.weightKg ?? 0) / (metres * metres) < NOT_ABOUT_BMI;
-}
-
 export interface LowTargetOffer {
+  /** What leaves less than rest: the target, or the training on top. */
+  why: "rest" | "training";
   /** Unsigned kg a week, now and as offered. */
   from: number;
   to: number;
@@ -68,8 +54,8 @@ export interface LowTargetOffer {
 }
 
 /**
- * The slower pace for someone whose target is under what they use at rest,
- * or null. The nearest pace that clears resting burn, or the slowest there
+ * The slower pace for someone whose target, or what their training leaves
+ * of it, is under what they use at rest, or null. The nearest pace that clears resting burn, or the slowest there
  * is where none does. Null at the slowest pace, for a target the person
  * typed, which no pace moves, and where the floor leaves both targets the
  * same.
@@ -80,31 +66,37 @@ export function lowTargetOffer(input: {
   target: number;
   /** The target is the learned one. */
   learned: boolean;
+  /** The plan's ordinary week, or null with no plan to read. */
+  planned: PlannedTraining | null;
 }): LowTargetOffer | null {
-  const { profile, target, learned } = input;
+  const { profile, target, learned, planned } = input;
   const from = cutRateKg(profile);
-  if (from === null || !targetUnderRest(profile, target)) return null;
+  const why = targetLeavesLittle(profile, target, planned);
+  if (from === null || why === null) return null;
   let found: LowTargetOffer | null = null;
-  for (const to of SLOWER_PACES_KG) {
+  for (const to of CUT_PACES_KG) {
     if (to >= from) continue;
     const change = cutAtRate(profile, to, learned);
     if (!change || change.nextTarget <= target) continue;
-    found = { from, to, ...change };
-    if (!targetUnderRest(profile, change.nextTarget)) break;
+    found = { why, from, to, ...change };
+    if (!targetLeavesLittle(profile, change.nextTarget, planned)) break;
   }
   return found;
 }
 
 /** The words, on Food and in Settings, Nutrition alike. */
-export const LOW_TARGET_FACT =
-  "Your daily target is less than your body uses at rest, by our estimate.";
+export const LOW_TARGET_FACTS = {
+  rest: "Your daily target is less than your body uses at rest, by our estimate.",
+  training:
+    "After your planned training, your daily target leaves less than your body uses at rest, by our estimate.",
+} as const;
 
 export function lowTargetWords(
-  offer: Pick<LowTargetOffer, "to">,
+  offer: Pick<LowTargetOffer, "to" | "why">,
   unit: BodyWeightUnit
 ) {
   return {
-    line: `${LOW_TARGET_FACT} Losing weight more slowly gives you more to eat.`,
+    line: `${LOW_TARGET_FACTS[offer.why]} Losing weight more slowly gives you more to eat.`,
     accept: `Lose ${lossPerWeek(offer.to, unit)} a week`,
     keep: "Keep this pace",
   };

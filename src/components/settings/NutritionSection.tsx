@@ -49,11 +49,13 @@ import type { ProgramState } from "@/features/program/programTypes";
 import { LOW_CARB_G, restDaySplit } from "@/lib/phaseNutrition";
 import MacroSwatch from "@/components/food/MacroSwatch";
 import {
-  LOW_TARGET_FACT,
+  LOW_TARGET_FACTS,
   lowTargetOffer,
   lowTargetWords,
-  targetUnderRest,
 } from "@/lib/lowTarget";
+import { targetLeavesLittle } from "@/lib/foodAfterTraining";
+import { cutRateKg } from "@/lib/raceBuildCut";
+import { useLowTargetKept } from "@/hooks/useLowTargetOffer";
 import { MIN_TARGET_CALORIES } from "@/lib/macroConstants";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
@@ -152,7 +154,11 @@ export default function NutritionSection({
   };
 
   const today = useLocalDateKey();
-  const { planned } = usePlannedTraining(profile, program, today);
+  const { planned, pending: planPending } = usePlannedTraining(
+    profile,
+    program,
+    today
+  );
   const planWeek =
     planned &&
     plannedTrainingPhrase(
@@ -246,13 +252,29 @@ export default function NutritionSection({
     },
   };
   const targetInForce = learnedTarget ?? tdee.targetCalories;
+  const leavesLittle =
+    tdee.deficit < 0 && !planPending
+      ? targetLeavesLittle(settingGoal, targetInForce, planned)
+      : null;
+  const settingPace = cutRateKg(settingGoal);
+  const { kept: keptPace } = useLowTargetKept(
+    profile.uid,
+    leavesLittle !== null && settingPace !== null
+  );
+  // "Keep this pace" on Food is the answer here too, for that pace and any
+  // slower one. A target the person typed has no pace to have kept.
   const underRest =
-    tdee.deficit < 0 && targetUnderRest(settingGoal, targetInForce);
-  const slower = lowTargetOffer({
-    profile: settingGoal,
-    target: targetInForce,
-    learned: learnedTarget !== undefined,
-  });
+    settingPace === null || (keptPace !== null && settingPace > keptPace)
+      ? leavesLittle
+      : null;
+  const slower = underRest
+    ? lowTargetOffer({
+        profile: settingGoal,
+        target: targetInForce,
+        learned: learnedTarget !== undefined,
+        planned,
+      })
+    : null;
   const displayRate = (kgPerWeek: number) =>
     (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
   const paceLabel = (kgPerWeek: number) =>
@@ -609,8 +631,9 @@ export default function NutritionSection({
                 isPro
               )}
             </p>
-            {/* A target under resting burn, said as a fact with the slower
-                pace one tap away (`lowTarget.ts`). A typed one under the
+            {/* A target that leaves less than resting burn, said as a fact
+                with the slower pace one tap away (`lowTarget.ts`), until
+                "Keep this pace" on Food has answered it. A typed one under the
                 1,200 floor has its own words under the field below. */}
             {underRest &&
               !(
@@ -621,7 +644,7 @@ export default function NutritionSection({
                   <p className="text-micro text-muted-foreground leading-snug text-pretty">
                     {slower
                       ? lowTargetWords(slower, weightUnit).line
-                      : LOW_TARGET_FACT}
+                      : LOW_TARGET_FACTS[underRest]}
                   </p>
                   {slower && (
                     <Button
