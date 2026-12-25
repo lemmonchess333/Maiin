@@ -38,6 +38,7 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   comingBackOn,
   doneByHand,
+  withCarriedLongRuns,
   readReturn,
   runsForReturn,
   runSessionDays,
@@ -197,7 +198,7 @@ export function regenerateRacePlan({
   profile,
   raceGoal,
   recentLayoff,
-  recentRuns,
+  recentRuns: savedRuns,
   recentRunsAsOf,
   weekSchedule,
   weeklyRunDays,
@@ -306,6 +307,7 @@ export function regenerateRacePlan({
    *  when none of its run days is left (`raceWeekFromToday`). */
   runWeekStart: string;
 } {
+  const recentRuns = withCarriedLongRuns(savedRuns, record);
   /** The return from a break the runs show, which the week is built for. */
   const runsReadOn = recentRunsAsOf ?? currentDate;
   const coming = readReturn(recentRuns, recentLayoff, runsReadOn, record);

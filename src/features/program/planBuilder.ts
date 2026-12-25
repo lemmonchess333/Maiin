@@ -159,7 +159,7 @@ import {
   standInForMissingKit,
   withoutKitSwapNotes,
 } from "./matchTemplate";
-import { doneByHand, readReturn } from "./layoffDetection";
+import { doneByHand, readReturn, withCarriedLongRuns } from "./layoffDetection";
 import { underFivePullUps, type PullUps } from "./programLabels";
 import {
   isPushUpStep,
@@ -1706,7 +1706,10 @@ function buildRunPlan(
     }
     const raceGoal = input.raceGoal;
     // A2: a plan made or changed in a return keeps its easier weeks.
-    const recentRuns = input.recentRuns ?? null;
+    const recentRuns = withCarriedLongRuns(
+      input.recentRuns ?? null,
+      input.existingState
+    );
     const coming = readReturn(
       recentRuns,
       // New plans have no prior layoff read; settings pass the same
@@ -1743,7 +1746,7 @@ function buildRunPlan(
           // its block is sized from.
           blockInputs: continued?.blockInputs,
           shortBase: continued?.shortBase,
-          recentRuns: input.recentRuns,
+          recentRuns,
           ...coming,
         }),
       { currentDate: input.currentDate, weekStart },

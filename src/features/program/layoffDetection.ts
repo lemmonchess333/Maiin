@@ -124,6 +124,9 @@ export interface DatedRun extends RunRecord {
    *  saved runs for the run-walk ladder alone (`withMarkedRuns`). It has no
    *  distance, so `isVolumeEligible` refuses it. */
   markedDone?: boolean;
+  /** Sunday's long run, done on this run's Monday (D4): that Sunday, whose
+   *  week it was planned in (`withCarriedLongRuns`). */
+  carriedFrom?: string;
 }
 
 /** The kinds of run whose pace is quicker than the runner's own on
@@ -434,6 +437,7 @@ interface PlannedRunDay {
   completed?: boolean;
   status?: string;
   skipReason?: string;
+  carried?: { from: string };
 }
 
 /** Every planned run the programme still holds, and whether it was done:
@@ -502,6 +506,35 @@ function isCrowdedOut(
     ? missedBetween(plannedRunsOf(record), lastRun, back)
     : [];
   return missed.length > 0 && missed.every(isNotThisWeek);
+}
+
+/**
+ * The saved runs, with Sunday's long run done on a Monday (D4) named as the
+ * week's it was planned in, for `recentRunning`: the longest run of that
+ * Monday. Its week also holds its own long run, and the shorter of the two
+ * read as easy running, so the weeks after rose past those of someone who
+ * had missed nothing.
+ */
+export function withCarriedLongRuns(
+  runs: readonly DatedRun[] | null,
+  record: PlannedRunsRecord | null | undefined
+): readonly DatedRun[] | null {
+  if (!runs || !record) return runs;
+  const sundayOf = new Map<DatedRun, string>();
+  for (const { run } of plannedRunsOf(record)) {
+    if (!run.carried) continue;
+    const thatDay = eligibleRuns(runs).filter((r) => r.date === run.date);
+    if (thatDay.length === 0) continue;
+    const longest = thatDay.reduce((a, b) =>
+      (b.duration ?? 0) > (a.duration ?? 0) ? b : a
+    );
+    sundayOf.set(longest, run.carried.from);
+  }
+  if (sundayOf.size === 0) return runs;
+  return runs.map((run) => {
+    const carriedFrom = sundayOf.get(run);
+    return carriedFrom ? { ...run, carriedFrom } : run;
+  });
 }
 
 /** How long the plan keeps the runs marked done by hand
@@ -1180,7 +1213,8 @@ export function isWeekDone(
  * `longestFor` (the day of the run being sized; `beforeKey` by default),
  * up to `beforeKey`;
  * the most minutes one of the four weeks before it ran besides that week's
- * longest run, and the pace of the runs of those four weeks run at the
+ * longest run, Sunday's long run done on the Monday counted in its own week
+ * (`DatedRun.carriedFrom`), and the pace of the runs of those four weeks run at the
  * runner's own pace together (`runsAtOwnPace`, seconds a km), each null
  * with none; and whether the last of those weeks was done (`isWeekDone`,
  * for a plan of `runDays` run days a week). The weeks are the seven days
@@ -1223,7 +1257,10 @@ export function recentRunning(
     const start = shiftDays(beforeKey, -7 * (i + 1));
     const end = shiftDays(beforeKey, -7 * i);
     return recent
-      .filter((run) => run.date! >= start && run.date! < end)
+      .filter((run) => {
+        const day = run.carriedFrom ?? run.date!;
+        return day >= start && day < end;
+      })
       .map(minutes);
   });
   return {

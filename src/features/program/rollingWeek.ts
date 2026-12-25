@@ -13,6 +13,7 @@ import {
   doneByHand,
   readReturn,
   recentPace,
+  withCarriedLongRuns,
   type ComingBack,
   type DatedRun,
   type LayoffClass,
@@ -378,6 +379,7 @@ export function regenerateRollingPlan(input: {
   manualCompletions?: Record<string, ManualCompletion>;
 } {
   const { runner } = input;
+  const recentRuns = withCarriedLongRuns(input.recentRuns, input.record);
   /* Eng1 call 14: a new runner's run-walk ladder moves on the weeks they
      do, as a race block's does (`runWalkProgressFor`). */
   const runWalk = runWalkProgressFor({
@@ -385,7 +387,7 @@ export function regenerateRollingPlan(input: {
     calendarUntil: runner.newRunnerUntil,
     weekKey: localWeekKey(parseLocalDate(input.weekStart)),
     runsReadOn: input.recentRunsAsOf ?? input.currentDate,
-    runs: input.recentRuns,
+    runs: recentRuns,
     runDays: input.weeklyRunDays,
   });
   /** The plan's week of the Monday `from`: one week on for each week
@@ -398,14 +400,11 @@ export function regenerateRollingPlan(input: {
      latest 20 runs whose 40-minute run has left it, doesn't take quality
      back out or start the ladders again (engine audit, 1 December 2026,
      H11). Read for a plan whose quality waits, below. */
-  const qualityFrom = keptBeginnerQualityWeek(
-    input.qualityFrom,
-    input.recentRuns
-  );
+  const qualityFrom = keptBeginnerQualityWeek(input.qualityFrom, recentRuns);
   const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
   /** The return from a break the runs show, which the week is built for. */
   const coming = readReturn(
-    input.recentRuns,
+    recentRuns,
     input.recentLayoff,
     runsReadOn,
     input.record
@@ -427,7 +426,7 @@ export function regenerateRollingPlan(input: {
       newRunnerBuildFrom: runWalk?.buildFrom,
       cameThroughStarter: runner.cameThroughStarter === true,
       qualityFrom,
-      recentRuns: input.recentRuns,
+      recentRuns,
       recentRunsAsOf: input.recentRunsAsOf,
       ...coming,
     }),
@@ -482,9 +481,9 @@ export function regenerateRollingPlan(input: {
   });
   // C1: what a long run's card times it at, kept when a read fails.
   const runsPaceSPerKm =
-    (input.recentRuns && recentPace(input.recentRuns, runsReadOn)) ??
+    (recentRuns && recentPace(recentRuns, runsReadOn)) ??
     input.record?.runPlan?.runsPaceSPerKm;
-  const marked = doneByHand(input.recentRuns, runsReadOn, input.record);
+  const marked = doneByHand(recentRuns, runsReadOn, input.record);
   /** B7: from the return's second week, whether the week is as long as the
    *  plan's own had there been no break (`ComingBack.planWeek`). */
   const planWeek =
@@ -507,7 +506,7 @@ export function regenerateRollingPlan(input: {
         comingBack: null,
         // The runs up to the break, read as they stood on its first day.
         recentRuns:
-          input.recentRuns?.filter(
+          recentRuns?.filter(
             (run) => !!run.date && run.date <= comingBack.lastRun
           ) ?? null,
         recentRunsAsOf: localDateString(
