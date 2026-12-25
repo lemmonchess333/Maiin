@@ -137,6 +137,22 @@ export function SettingsRow({
   const destructive = tone === "destructive";
   const showChevron =
     chevron ?? ((!!onClick || !!to) && !trailing && !destructive);
+  const chevronMark =
+    showChevron &&
+    (expanded === undefined ? (
+      <ChevronRight
+        className="size-[16px] text-muted-foreground shrink-0"
+        aria-hidden="true"
+      />
+    ) : (
+      <ChevronDown
+        className={cn(
+          "size-[16px] text-muted-foreground shrink-0 motion-safe:transition-transform",
+          expanded && "rotate-180"
+        )}
+        aria-hidden="true"
+      />
+    ));
   const body = (
     <>
       {/* The icon sits bare at 20px, with no chip behind it,
@@ -160,14 +176,16 @@ export function SettingsRow({
           size the label has 76px or more beside the widest control, so the
           row is one line as before. Under 13em of row (larger text) the
           label asks for 8em, so a switch no longer leaves it a word a
-          line. */}
+          line. Beside a value it is never narrower than its longest word:
+          the value goes under it instead ("Experience" broke before its
+          last letter beside "Intermediate" at 320px). */}
       <span
         className={cn(
           "flex-1",
           trailing
             ? "min-w-[min(100%,4em)] @max-[13em]:min-w-[min(100%,8em)]"
             : value !== undefined
-              ? "min-w-0 @max-[13em]:min-w-[min(100%,8em)]"
+              ? "min-w-min @max-[13em]:min-w-[min(100%,8em)]"
               : "min-w-0"
         )}
       >
@@ -197,9 +215,13 @@ export function SettingsRow({
         /* Shrinks to its longest word and wraps, rather than taking the
            label's room: at larger text "Trial · 12 days left" left
            "Subscription" wider than what remained. Under 13em of row the
-           label asks for 8em and the value drops under it, at the right. */
-        <span className="ml-auto min-w-min text-right text-base text-muted-foreground">
-          {value}
+           label asks for 8em and the value drops under it, at the right,
+           and its chevron goes with it. */
+        <span className="ml-auto flex min-w-min items-center gap-3">
+          <span className="min-w-min text-right text-base text-muted-foreground">
+            {value}
+          </span>
+          {!trailing && chevronMark}
         </span>
       )}
       {trailing && (
@@ -207,21 +229,7 @@ export function SettingsRow({
           {trailing}
         </span>
       )}
-      {showChevron &&
-        (expanded === undefined ? (
-          <ChevronRight
-            className="size-[16px] text-muted-foreground shrink-0"
-            aria-hidden="true"
-          />
-        ) : (
-          <ChevronDown
-            className={cn(
-              "size-[16px] text-muted-foreground shrink-0 motion-safe:transition-transform",
-              expanded && "rotate-180"
-            )}
-            aria-hidden="true"
-          />
-        ))}
+      {(value === undefined || trailing) && chevronMark}
     </>
   );
 
