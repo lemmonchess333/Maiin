@@ -74,6 +74,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     why: "lift-side rollover catch-up (D1) — same advanceWeek closure",
   },
   {
+    owner: "useEffect",
+    category: "week-engine",
+    why: "the light legs in the days before a race early in the week (batch 5): `relaidBeforeRace` lays that week's leg lifts again on the day it is opened, on each lift's own load steps (`loadSteps.ts`), which `functions/` has no copy of — the same blocker as Ease back in, and the week it lays is advanceWeek's",
+  },
+  {
     owner: "advanceToNextWeek",
     category: "week-engine",
     why: "the manual button for the same engine",
@@ -160,10 +165,11 @@ describe("programme document writers outside the command boundary", () => {
   });
 
   it("matches ADR-0011's reasoning for all but one, which is marked", () => {
-    /* Eight are covered by the ADR's reasoning: the six it enumerates,
-       a return's own rebuild (A1), which is realignRacePlan's, and easing
-       back after a break, which its 2026-10-06 update adds for
-       the same reason. Two deliberate compatibility writers (legacy reorder and beginner prescription repair). One genuinely outside the
+    /* Nine are covered by the ADR's reasoning: the six it enumerates,
+       a return's own rebuild (A1), which is realignRacePlan's, and two its
+       updates add for the same reason: easing back after a break
+       (2026-10-06) and the light legs before a race early in the week
+       (2026-12-25). Two deliberate compatibility writers (legacy reorder and beginner prescription repair). One genuinely outside the
        account.
 
        Pinning the SHAPE of that gap rather than hiding it means the next
@@ -172,7 +178,7 @@ describe("programme document writers outside the command boundary", () => {
        to work out for themselves. */
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
-    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(8);
+    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(9);
     expect(byCategory("deliberate")).toBe(2);
     expect(byCategory("unaccounted")).toBe(1);
   });
