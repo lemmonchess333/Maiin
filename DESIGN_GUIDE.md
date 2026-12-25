@@ -433,8 +433,10 @@ reference at `/dev/ui`):
      pushed over a tab has its own (`RoutePlaceholder`), never the tab's. In
      light a placeholder is grey, a photograph's included, never black. A tab
      opened again within five minutes shows what it showed, live, with no
-     placeholder (`sharedStreamRegistry.ts`). A count or a sum waits for the
-     server's answer (`settled`), four seconds at most online.
+     placeholder (`sharedStreamRegistry.ts`). A phone new to
+     the account holds part of its history: the rows it holds are drawn at
+     once, and a line that claims the whole ("45 routes", "your longest")
+     waits for the server while online (`evidenceReady`).
   4. **Offline / queued:** Claim device durability only where backed by
      `offlineQueue` / save queues.
   5. **Error / interruption:** State what failed, what was preserved, and the
