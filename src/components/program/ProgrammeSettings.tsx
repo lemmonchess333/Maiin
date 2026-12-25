@@ -1038,14 +1038,14 @@ export default function ProgrammeSettings({
             />
           )}
           {asksPullUps(equipment, pullUpBar, experience) && (
-            <li className="px-[16px] py-3">
+            <SettingsItem>
               <PullUpsQuestion
                 heading="h3"
                 headingClassName="text-base text-foreground"
                 value={pullUps}
                 onChange={setPullUps}
               />
-            </li>
+            </SettingsItem>
           )}
           <SettingsRow
             icon={Bandage}
