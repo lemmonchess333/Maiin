@@ -366,6 +366,16 @@ describe("WeekAheadEnding — a lighter week", () => {
     expect(screen.queryByRole("region", { name: "A lighter week" })).toBeNull();
   });
 
+  it("is not offered to someone ill, whose lifts wait (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "ill", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding();
+    expect(screen.getByText("Rest until you’re better")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "A lighter week" })).toBeNull();
+  });
+
   it("is not offered in a week it was set aside in", () => {
     state.dismissed = new Set(["tropos-pgm-deload-dismissed:w4"]);
     renderEnding();
