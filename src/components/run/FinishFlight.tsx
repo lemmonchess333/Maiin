@@ -1,8 +1,10 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import type { GPSPoint } from "@/lib/gps";
-import type { DistanceUnit } from "@/lib/distanceUnits";
 import { useDarkStage } from "@/hooks/useDarkStage";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { createFlightClock } from "@/lib/flyover/clock";
+import type { FlightPlace, RunTotals } from "@/lib/flyover/figures";
+import type { FlightSplit } from "@/lib/flyover/moments";
 import { lazyRetry } from "@/lib/lazyRetry";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
 import FinishFlightHud from "@/components/run/FinishFlightHud";
@@ -12,28 +14,34 @@ const RunFlyoverModal = lazyRetry(
   { reloadOnChunkError: false }
 );
 
-type FlightRun = {
+interface WayOut {
   title: string;
-  distanceM: number;
-  durationSec: number;
-  avgPaceSecPerKm: number;
-  climbM: number;
-  unit: DistanceUnit;
   onLeave: () => void;
   onSave: () => void;
-};
+}
 
-interface FinishFlightProps extends FlightRun {
+interface FinishFlightProps extends WayOut, RunTotals {
+  durationSec: number;
   /** The route with its private parts cut out; null while they are read. */
   points: GPSPoint[] | null;
+  /** Its whole laps in `unit`, as its page lists them. */
+  splits?: readonly FlightSplit[];
   onReady: () => void;
 }
 
 const nothing = () => {};
+const atTheStart = (): FlightPlace => ({
+  progress: 0,
+  distM: 0,
+  elapsedSec: 0,
+  climbShare: 0,
+  paceSecPerKm: 0,
+});
 
 /** The stage before there is a map: the flight's own words, at nought. */
-function FlightWaiting(run: FlightRun) {
+function FlightWaiting({ run, ...way }: WayOut & { run: RunTotals }) {
   const ref = useFocusTrap<HTMLDivElement>(true, "overlay");
+  const [clock] = useState(() => createFlightClock());
   useDarkStage();
   return (
     <div
@@ -41,16 +49,18 @@ function FlightWaiting(run: FlightRun) {
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label={`${run.title}, your route`}
+      aria-label={`${way.title}, your route`}
       data-testid="finish-flight"
-      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground outline-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
+      className="fixed inset-0 z-50 flex flex-col [container:flight/size] bg-stage text-stage-foreground outline-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       <FinishFlightHud
-        {...run}
-        progress={0}
-        distanceSoFarM={0}
-        elapsedSoFarSec={0}
-        climbShare={0}
+        {...way}
+        run={run}
+        when={null}
+        caption={null}
+        shape={null}
+        clock={clock}
+        now={atTheStart}
         landed={false}
         video={{ state: "none" }}
         onVideo={nothing}
@@ -69,19 +79,29 @@ function FlightWaiting(run: FlightRun) {
  */
 export default function FinishFlight({
   points,
+  splits,
+  durationSec,
+  title,
   onReady,
+  onLeave,
+  onSave,
   ...run
 }: FinishFlightProps) {
-  if (!points) return <FlightWaiting {...run} />;
-  const { climbM, onLeave, onSave, ...flown } = run;
+  const waiting = (
+    <FlightWaiting run={run} title={title} onLeave={onLeave} onSave={onSave} />
+  );
+  if (!points) return waiting;
   return (
     <OptionalSummaryBoundary onFail={onLeave}>
-      <Suspense fallback={<FlightWaiting {...run} />}>
+      <Suspense fallback={waiting}>
         <RunFlyoverModal
-          {...flown}
+          {...run}
+          title={title}
           points={points}
+          durationSec={durationSec}
+          splits={splits}
           onClose={onLeave}
-          finish={{ climbM, onReady, onSave }}
+          finish={{ onReady, onSave }}
         />
       </Suspense>
     </OptionalSummaryBoundary>
