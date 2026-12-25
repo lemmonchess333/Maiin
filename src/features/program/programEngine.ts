@@ -3512,7 +3512,8 @@ export function advanceWeek(
      precedence table). An untrained one holds the number, as any week
      does. Without a calendar cycle, or with a race plan placing the
      lighter weeks, the number carries on. */
-  const raceWeek = raceLiftWeek(nextRaceWeek, state.raceWeek);
+  const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey) : null;
+  const raceWeek = raceLiftWeek(nextRaceWeek, state.raceWeek, raced !== null);
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
@@ -3637,17 +3638,22 @@ export function advanceWeek(
   if (legTrim) workouts = withRaceLegTrim(workouts, true);
   /* The second week after a marathon or longer. The week before had the legs
      at half weight, then a step back, so the plan's own is a jump: they start
-     at that step back again, and climb a step a session. */
+     at that step back again, and climb a step a session. With the next race
+     two or three weeks after the first this week is its taper or its race
+     week, whose fewer sets stay. One a week after it leaves no week after,
+     so its race week takes the step. */
   const legsBack =
-    state.raceWeek === "after" &&
-    raceWeek === null &&
-    !applyDeloadThisWeek &&
-    stepsBackIn(state.raceRun?.distance);
+    (state.raceWeek === "after" &&
+      stepsBackIn((state.raceRun ?? raced)?.distance)) ||
+    (state.raceWeek === "race" &&
+      raceWeek === "race" &&
+      stepsBackIn(raced?.distance));
   if (legsBack)
     workouts = legsBackIn(
       workouts,
       state.settings?.smallPlates === true,
-      state.settings?.loadUnit ?? "kg"
+      state.settings?.loadUnit ?? "kg",
+      { lighterWeek: applyDeloadThisWeek }
     );
 
   /* Lift7: an ordinary week starts from the plan's own sets, so a day its
@@ -3729,10 +3735,14 @@ export function advanceWeek(
   // The week after a half marathon or longer: upper-body sessions on the
   // days nearest the race, light legs where a full-body one falls there, and
   // after a marathon or longer the legs a step back on the days past them.
+  // The race is kept for the week the legs step back in too, but for the
+  // next one's race week, whose own race it would be read as.
   const raceRun =
-    raceWeek === "after" && nextWeekKey
-      ? raceRunBefore(state, nextWeekKey)
-      : null;
+    raceWeek === "after"
+      ? raced
+      : legsBack && raceWeek !== "race"
+        ? (state.raceRun ?? raced)
+        : null;
   if (raceWeek === "after" && nextWeekKey) {
     workouts = layAfterRace(
       workouts,
@@ -3808,16 +3818,23 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
 /**
  * The second week after a marathon or longer (`stepsBackIn`): each loaded
  * leg lift starts a step back (`legBackIn`), climbs from there a step a
- * session, and has one set fewer this week. Sessions done keep what they
- * were.
+ * session, and has one set fewer this week. In a lighter week, the next
+ * race's taper, it keeps that week's sets, which are as few. Sessions done
+ * keep what they were.
  */
 export function legsBackIn(
   workouts: WorkoutDay[],
   smallPlates: boolean,
   unit: LiftUnit,
-  /** The lifts this week has brought down already, on a rebuild inside it:
-   *  they keep the weight they have climbed to. */
-  down?: ReadonlySet<string>
+  {
+    down,
+    lighterWeek = false,
+  }: {
+    /** The lifts this week has brought down already, on a rebuild inside it:
+     *  they keep the weight they have climbed to. */
+    down?: ReadonlySet<string>;
+    lighterWeek?: boolean;
+  } = {}
 ): WorkoutDay[] {
   return workouts.map((day) =>
     day.completed
@@ -3832,7 +3849,7 @@ export function legsBackIn(
                 ? ex
                 : legBackIn(ex, smallPlates, unit)),
               baseSets: base,
-              sets: Math.max(1, base - 1),
+              sets: lighterWeek ? ex.sets : Math.max(1, base - 1),
             };
           }),
         }

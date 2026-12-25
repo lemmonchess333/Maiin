@@ -634,6 +634,24 @@ lifting side; the running starts as it does for any new race. The lighter week's
 "fewer sets", because `applyDeload` rounds up: three become two. In the taper,
 race week and the week after, Home and Train recommend no easier session.
 
+STATUS 2026-12-25 (H3): the race just run decides its own weeks before the
+next race's taper does (`raceLiftWeek`). Booked two or three weeks on, the next
+race made the week after a marathon its taper, with the leg lifts at full
+weight on the Monday; booked four weeks on, the second week. Now the week after
+is `after` whatever comes next. Where the second week is already a taper it is
+still marked `taper`, with the taper's sets, and its leg lifts start the same
+step back (`legsStillBack`, from `raceRun`, kept through that week). Only the
+next race's own race week comes before them, with its one session and its legs
+at half weight. `nextRaceSoon.property.test.ts` holds it for a next race of any
+distance two to six weeks on, whenever it is booked.
+
+STATUS 2026-12-25: a lift swapped for the day starts from the weight it is
+lifted at in an ordinary week, not from its last session's where that one was
+lighter (a lighter week, a race's weeks, the way back up, an easier session).
+The saved exercise carries it (`lighterThan`, read by `fullLoadOf`), so a
+stand-in used every session is as light as its slot, once, and climbs back a
+step a session.
+
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
 sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls

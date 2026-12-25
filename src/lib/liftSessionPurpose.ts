@@ -43,7 +43,11 @@ import {
 } from "@/features/program/weekPrescription";
 import { isRunStepBackWeek } from "@/features/program/runPlanTiming";
 import { loadsTheLegs } from "@/features/program/easierToday";
-import { legFreeSessionLine, legsAtHalf } from "@/features/program/afterRace";
+import {
+  legFreeSessionLine,
+  legsAtHalf,
+  legsStillBack,
+} from "@/features/program/afterRace";
 import {
   addLocalDays,
   localDateString,
@@ -113,6 +117,11 @@ export const LIGHTER_WEEK =
    reason. */
 export const RACE_TAPER =
   "Fewer sets this week, at the same weights, so you start the race fresh.";
+
+/** The same week with a marathon or an ultra just behind it (`legsStillBack`):
+ *  its leg lifts are not at the same weights. */
+export const RACE_TAPER_LEGS_BACK =
+  "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race.";
 
 export const RACE_WEEK =
   "This is race week: one short session, with nothing heavy for your legs.";
@@ -267,7 +276,9 @@ export function liftSessionPurpose(
     } else {
       sentences.push(
         raceWeek === "taper"
-          ? RACE_TAPER
+          ? legsStillBack(programme) && legsTrimmed(day)
+            ? RACE_TAPER_LEGS_BACK
+            : RACE_TAPER
           : raceWeek === "after"
             ? RACE_AFTER
             : LIGHTER_WEEK

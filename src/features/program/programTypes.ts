@@ -1227,12 +1227,16 @@ export interface ProgramState {
    * (`currentPhase` "deload"); this names which, for Train's label and the
    * banner. `back` is the week after that one, once a marathon or longer
    * was run: an ordinary week whose leg lifts step back in (`legsBackIn`).
+   * With the next race's taper there already it is `taper`, and the legs step
+   * back in all the same (`legsStillBack`).
    */
   raceWeek?: "build" | "taper" | "race" | "after" | "back";
 
   /**
-   * The race just run, from race day until the week after it is over: what
-   * the leg-free days are counted from (`legFreeWindow`). On the plan
+   * The race just run, from race day until the week after it is over, and
+   * for a marathon or longer the week after that: what the leg-free days are
+   * counted from (`legFreeWindow`), and which week still has its legs a step
+   * back (`legsStillBack`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
    * saved, or the recovery is skipped.
    */
