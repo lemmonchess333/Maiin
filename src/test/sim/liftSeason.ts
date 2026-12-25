@@ -792,13 +792,17 @@ function raceWeekFailures(
   raceDate: string,
   distance: string | undefined,
   legTrim: boolean,
-  isRaceUnrun: boolean
+  isRaceUnrun: boolean,
+  /** The first day of the weeks that are another race's (C2), theirs to
+   *  check; the season's end without one. */
+  until = "9999-12-31"
 ): RuleFailure[] {
   const out: RuleFailure[] = [];
   const add = (at: string, detail: string) =>
     out.push({ rule: "race-weeks", at, detail });
   const raceWeek = parseLocalDate(weekOf(raceDate)).getTime();
   season.weeks.forEach((w, i) => {
+    if (w.weekStart >= until) return;
     const toRace = Math.round(
       (raceWeek - parseLocalDate(weekOf(w.weekStart)).getTime()) / (7 * DAY_MS)
     );
@@ -1161,6 +1165,14 @@ export function simulateLiftSeason(
         const weekOpened = opened === null || weekOf(opened) !== weekOf(date);
         if (weekOpened) season.failures.push(...weekStartFailures(state, date));
         opened = date;
+        const newRace = persona.running?.newRace;
+        if (runSide && newRace && weekOpened && week === newRace.week)
+          ({ state, profile } = runSide.saveNewRace(
+            state,
+            profile,
+            date,
+            newRace
+          ));
 
         // Home's welcome back after a break: answered the day the person
         // comes back to train, once per break.
@@ -1504,7 +1516,8 @@ export function simulateLiftSeason(
             persona.answers.raceDistance,
             // Setup's switch is on unless turned off (Eng1 call 4).
             persona.answers.raceLegTrim !== false,
-            isRaceSatOut(persona, season, raceDate)
+            isRaceSatOut(persona, season, raceDate),
+            running?.newRace && day(start, 7 * (running.newRace.week - 1))
           )
         );
       season.events.push(...runSide.events);

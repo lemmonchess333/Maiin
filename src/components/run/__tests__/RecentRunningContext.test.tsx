@@ -44,7 +44,7 @@ describe("recent running evidence states", () => {
     state.failed = false;
     view.rerender(<RecentRunningContext />);
     expect(screen.getByText(/No eligible runs are recorded/)).toBeVisible();
-    expect(screen.queryByText(/Average:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/min in a week/)).not.toBeInTheDocument();
   });
   it("copies recorded evidence only after an explicit tap", () => {
     state.loading = false;
@@ -71,9 +71,10 @@ describe("recent running evidence states", () => {
     );
     expect(onUse).toHaveBeenCalledWith(
       expect.objectContaining({
-        count: 1,
-        averageWeeklyMinutes: 7.5,
-        longestMinutes: 30,
+        weeklyMinutes: 30,
+        longestRunMinutes: 30,
+        longestRunKm: 5,
+        source: "recorded",
       })
     );
   });

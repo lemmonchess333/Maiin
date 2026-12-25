@@ -367,11 +367,13 @@ const inDateOrder = (week: readonly ScheduledRunDay[]) =>
   );
 
 /** An easy run without its strides or pick-ups, and with strides where it
- *  has them (`stridesVariantOf`'s 30, 40 and 50 minutes). */
+ *  has them and is long enough on the way back (`STRIDES_RUN_MINUTES`). */
 const plainEasy = (id: string) => id.replace(/_(strides|pickups)$/, "");
 const withStrides = (id: string) => {
   const strided = `${plainEasy(id)}_strides`;
-  return templateOf(strided) ? strided : id;
+  return (templateOf(strided)?.estimatedDuration ?? 0) >= STRIDES_RUN_MINUTES
+    ? strided
+    : id;
 };
 const hasStrides = (id: string) => id !== plainEasy(id);
 
@@ -718,13 +720,19 @@ interface LatelyOnReturn {
   longRun: DoneLately;
 }
 
+/** How near the running they gave the month before a break is that same
+ *  running. A Tropos heuristic. */
+const NEAR_STATED = 0.9;
+
 /** What they were running before the break. A break in the plan's first
  *  weeks has only a run or two saved before it, so for as long as the month
  *  before the break reaches back past the plan, the running they gave when
  *  it was made counts too, up to the week the plan opened on: a marathoner
  *  on seven hours a week, ill on day 3, was given weeks of 20-minute runs
  *  and then nearly double. Their hard sessions are then the plan's to say:
- *  two days of it hold none. */
+ *  two days of it hold none. A month that held about as much as they gave
+ *  stands for itself: with B5 a week opens on all of it, and taking the
+ *  larger of the two gave ten minutes more for a day more off. */
 function ranBefore(
   { lastRun, before }: ComingBack,
   { baseline, sizing, openingRung, weekRuns }: PlanOnReturn
@@ -747,14 +755,15 @@ function ranBefore(
   const others = week
     .filter((run) => !isPlainLong(run))
     .reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
+  const statedOthers = Math.min(weeklyMinutes - longestRunMinutes, others);
   return {
     ...before,
     longestKm: Math.max(before.longestKm, stated.km),
     longestMinutes: Math.max(before.longestMinutes, stated.minutes),
-    otherMinutes: Math.max(
-      before.otherMinutes,
-      Math.min(weeklyMinutes - longestRunMinutes, others)
-    ),
+    otherMinutes:
+      before.otherMinutes >= statedOthers * NEAR_STATED
+        ? before.otherMinutes
+        : statedOthers,
     ranHard: before.ranHard || baseline.experience === "regular",
   };
 }
@@ -1052,8 +1061,22 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       const isFirstAfter = indexOf(weekKey) <= weeksOfReturn(comingBack);
       // After the ladder a second hard session waits as the hills do.
       const oneHard = !!alternateWeeks && weekKey < hillsFrom(comingBack);
-      if (!isFirstAfter && !oneHard)
-        return onTheFlat(held(planned.map(asNextWeekend)), weekKey);
+      // An hour's easy run is the most in the two weeks after the return: the
+      // first may be the plan's step-back week, and the next then held one
+      // of 75 minutes, half as much again as any since the break.
+      const withinAnHour = (run: ScheduledRunDay) =>
+        isPlainEasy(run) &&
+        sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
+          ? as(run, easyWithin(LONGEST_EASY_MINUTES))
+          : run;
+      if (!isFirstAfter && !oneHard) {
+        const isSecondAfter = indexOf(weekKey) <= weeksOfReturn(comingBack) + 1;
+        const own = planned.map(asNextWeekend);
+        return onTheFlat(
+          held(isSecondAfter ? own.map(withinAnHour) : own),
+          weekKey
+        );
+      }
       // One more hard session than the return's last week, which held none
       // for someone who had run none before it, or whose session came too
       // soon in it.
@@ -1069,11 +1092,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
             );
       const after = held(
         daysBack(before.backToBack ? sessions : withoutWeekend(sessions)).map(
-          (run) =>
-            isPlainEasy(run) &&
-            sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
-              ? as(run, easyWithin(LONGEST_EASY_MINUTES))
-              : run
+          withinAnHour
         )
       );
       return onTheFlat(
@@ -1423,8 +1442,23 @@ export function pausedWeek(
   const spaced = soreForLong(pause, monday)
     ? alternateDays(easedWeek, 0, stillToRun)
     : easedWeek;
+  // B7: no run still to do offers a time trial (`trainingBasis`), one whose
+  // easy run a pause leaves as it is among them: someone with a sore knee was
+  // told the 5 km was theirs to run.
+  const unoffered = withinLately(spaced, pause, stillToRun, minutesOf).map(
+    (run) => {
+      const reason = run.trainingBasis?.reason;
+      if (
+        (reason !== "trial" && reason !== "trialOffer") ||
+        (run.date && run.date < from)
+      )
+        return run;
+      const { trainingBasis: _offer, ...plain } = run;
+      return plain;
+    }
+  );
   return {
-    runDays: withinLately(spaced, pause, stillToRun, minutesOf),
+    runDays: unoffered,
     pause: long && long !== pause.long ? { ...pause, long } : pause,
   };
 }

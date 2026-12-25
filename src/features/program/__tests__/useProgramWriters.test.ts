@@ -1447,6 +1447,8 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
     expect(saved.runPlan?.blockInputs?.heldLongKm).toBeGreaterThanOrEqual(16);
     expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
     const long = saved.runDays!.find((d) => d.type === "long");
+    // B6 counts the race-pace long runs back from the race, past the time
+    // trials' weeks: week 10 holds one, 16 km either way.
     expect(long?.templateId).toBe("long_16k_hmp");
     const tuesday = saved.runDays!.find((d) => d.dayIndex === 2);
     expect(tuesday?.userOverride).toBe("easy_40");

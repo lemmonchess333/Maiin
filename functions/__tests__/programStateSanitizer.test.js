@@ -99,6 +99,20 @@ describe("sanitizeProgramState", () => {
       restedRunDays: ["2026-06-02"],
       easingBack: { weeksLeft: 2 },
       runWeekHistory: [{ weekKey: "2026-05-25", runDays: [] }],
+      // The next race, saved while they recover: ready for a short runway
+      // (B4), with a first build that waited for its runs (A3).
+      runPlan: {
+        ...realProgramState.runPlan,
+        blockInputs: {
+          readyShort: true,
+          runWalk: {
+            until: "2026-04-06",
+            stageStartedWeek: "2026-04-06",
+            weighedTo: "2026-05-25",
+            buildFrom: "2026-04-20",
+          },
+        },
+      },
     };
     const { value, dropped } = sanitizeProgramState(together);
     expect(dropped).toEqual([]);

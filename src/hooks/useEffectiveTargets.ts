@@ -4,6 +4,7 @@ import {
   useTrainingTimelineSessions,
 } from "./useTrainingFuelData";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { layoutOn } from "@/lib/plannedRunDays";
 import { layoutWithRunsOff, offOn } from "@/lib/runPause";
 import { useAuth } from "@/lib/auth";
 import {
@@ -221,8 +222,10 @@ function computePlannedTargets(
         ),
     offOn(program, localDateString(date))
   );
+  // B2: a run day this week's plan leaves out is no run day to eat for.
+  const planned = layoutOn(schedule, program, localDateString(date));
 
-  const dayType = getDayTypeForDate(date, schedule);
+  const dayType = getDayTypeForDate(date, planned);
   const isRunDay = dayType === "run" || dayType === "both";
   const baseTarget =
     profile?.customCalorieTarget || profile?.targetCalories || 2200;

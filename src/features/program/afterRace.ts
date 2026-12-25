@@ -71,7 +71,7 @@ export interface LegFreeWindow {
 }
 
 /** What says which race a plan's week follows, and whether it was run. */
-type RacedPlan = Partial<
+export type RacedPlan = Partial<
   Pick<
     ProgramState,
     | "raceWeek"

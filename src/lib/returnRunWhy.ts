@@ -34,12 +34,15 @@ export const FIRST_HARD_BACK_WHY =
 export const FIRST_HARD_BACK_LINE = "First harder run back. Go by feel.";
 
 /** The return a plan's runs speak of: none while something hurts or they are
- *  ill (D2), as someone sore was told their runs were building back up; and
- *  none for a gap that is a crowded week's (D1). */
+ *  ill (D2), as someone sore was told their runs were building back up;
+ *  none for a gap that is a crowded week's (D1); and none once the week is
+ *  the plan's own again (B7). */
 export const returnSpokenOf = (
   runPlan: Pick<RunPlan, "comingBack" | "pause"> | null | undefined
 ): ComingBack | null =>
-  runPlan?.pause || runPlan?.comingBack?.crowdedOut
+  runPlan?.pause ||
+  runPlan?.comingBack?.crowdedOut ||
+  runPlan?.comingBack?.planWeek
     ? null
     : (runPlan?.comingBack ?? null);
 
@@ -100,6 +103,13 @@ export function returnRunWhy(
 ): string | null {
   if (isTimedLongRun(runDay)) return TIMED_LONG_RUN_WHY;
   if (firstHard) return FIRST_HARD_BACK_WHY;
+  // A3: a new runner's long run back from a break (`withBuildStart`).
+  const start =
+    !runDay.userOverride && runDay.trainingBasis?.reason === "build"
+      ? runDay.trainingBasis.minutes
+      : undefined;
+  if (start)
+    return `This week starts from your last long run: ${String(start)} minutes.`;
   if (!comingBack || !runDay.weekKey || !runDay.date) return null;
   const at = returnWeekOf(comingBack, runDay.weekKey);
   if (!at || runDay.date < comingBack.back) return null;

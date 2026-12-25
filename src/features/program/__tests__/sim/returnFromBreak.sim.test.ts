@@ -18,6 +18,7 @@ import {
   DEFAULT_START,
   type LiftPersona,
 } from "@/test/sim/liftSeason";
+import { HALF_AFTER_MARATHON } from "@/test/sim/runPersonas";
 import type { LifterSetup } from "@/test/sim/lifter";
 
 const at = (weeks: number) =>
@@ -80,4 +81,55 @@ describe("the weeks after a return from a break", () => {
       }
     }
   );
+});
+
+/* C2 and A2: a race, weeks off, then another race. C2 starts the plan from
+   the running before the race and the ramp gives a share of it for the days
+   off. The plan once read nothing past a break of three weeks and started
+   from the numbers given at setup, so three weeks off opened on a longer
+   week than two. */
+describe("a marathon, weeks off, then a half", () => {
+  const RACE_WEEK = 18;
+  const running = HALF_AFTER_MARATHON.running!;
+  /** The first six weeks of the half's plan, saved the week they are back. */
+  const weeksAfter = (off: number) => {
+    const week = RACE_WEEK + off + 1;
+    return simulateLiftSeason(
+      {
+        ...HALF_AFTER_MARATHON,
+        name: `half-${String(off)}-weeks-after-marathon`,
+        breaks: Array.from({ length: off }, (_, i) => RACE_WEEK + 1 + i),
+        running: {
+          ...running,
+          runShare: 1,
+          newRace: { week, distance: "half", inWeeks: 12 },
+        },
+      },
+      { weeks: week + 5, seed: 1 }
+    ).runWeeks.filter((w) => w.week >= week);
+  };
+  const [one, two, three] = [1, 2, 3].map(weeksAfter);
+
+  it("three weeks off never opens on more than two, nor two on more than one", () => {
+    for (const [fewer, more] of [
+      [one, two],
+      [two, three],
+    ])
+      more.forEach((w, i) => {
+        // An easy run comes in tens of minutes.
+        expect(w.planMinutes, `week ${String(i + 1)}`).toBeLessThanOrEqual(
+          fewer[i].planMinutes + 10
+        );
+        expect(w.longKm, `week ${String(i + 1)}`).toBeLessThanOrEqual(
+          fewer[i].longKm
+        );
+      });
+  });
+
+  it("takes no share of a share: two weeks off opens on most of one week's plan", () => {
+    expect(two[0].planMinutes).toBeGreaterThan(0.8 * one[0].planMinutes);
+    // And on no hard session, which one week off, the race's own rest, keeps.
+    expect(two[0].quality).toBe(0);
+    expect(three[0].quality).toBe(0);
+  });
 });

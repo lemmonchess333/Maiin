@@ -9,6 +9,10 @@
  * (Consumer Rights Act 2015 s.65). A warning cannot exclude it either, but
  * one the person sees shows reasonable care, and one that sits only in the
  * Terms shows nothing.
+ *
+ * C3: a recent birth and who to see after it. Expert agreement, not a trial
+ * (a Delphi study, doi 10.1136/bjsports-2023-107490). It says ready, not
+ * ready to run: people adding lifting read it too.
  */
 export const EXERCISE_WARNING =
-  "Check with a doctor before you start if you have a health condition, an injury or are pregnant. Stop and get advice if you feel pain, dizziness or chest pain.";
+  "Check with a doctor before you start if you have a health condition, an injury, are pregnant or have given birth recently. After a birth, a GP or pelvic health physio can check you’re ready. Stop and get advice if you feel pain, dizziness or chest pain.";

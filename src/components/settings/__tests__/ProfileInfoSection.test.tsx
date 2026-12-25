@@ -90,7 +90,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
     renderSection(makeProfile());
     expect(
       screen.getByRole("radiogroup", {
-        name: "Sex (used for calories and first weights)",
+        name: "Sex",
       })
     ).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Age range" })).toBeNull();
@@ -100,7 +100,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("shows the sex the calorie maths reads", () => {
     renderSection(makeProfile({ sex: "female", gender: "male" }));
     const group = screen.getByRole("radiogroup", {
-      name: "Sex (used for calories and first weights)",
+      name: "Sex",
     });
     const female = screen.getByRole("radio", { name: "Female" });
     expect(female.getAttribute("aria-checked")).toBe("true");
@@ -230,7 +230,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
     expect(screen.queryByText(NOT_SET_LINE)).toBeNull();
     expect(
       screen.getByText(
-        "Your calorie and protein targets are worked out from it."
+        "Sets your calories, nutrition goals and first weights. Your runs are the same either way."
       )
     ).toBeInTheDocument();
   });
@@ -313,7 +313,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("handles an unset sex (Not set the one radio checked) without crashing", () => {
     renderSection(makeProfile({ sex: undefined, gender: "unspecified" }));
     const group = screen.getByRole("radiogroup", {
-      name: "Sex (used for calories and first weights)",
+      name: "Sex",
     });
     const on = group.querySelectorAll('[role="radio"][aria-checked="true"]');
     expect(on).toHaveLength(1);

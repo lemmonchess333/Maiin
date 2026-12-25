@@ -688,11 +688,27 @@ export interface ScheduledRunDay {
    *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
    *  starting point held to the runs done before its week ("runs"), whose
    *  `confirmedAt` is the day those runs were read. "timed" (C1): a long
-   *  run by time, of a person whose pace isn't known yet. */
+   *  run by time, of a person whose pace isn't known yet. "build" (A3): a
+   *  new runner's long run in the week back from a break, which starts from
+   *  the longest run of the month, `minutes`; the run is the plan's own.
+   *  "trial" (B2): an easy run in place of a time trial, for someone still
+   *  building, who may choose to run it. "trialOffer" (B7): the same in a
+   *  Keep fit plan, whose trials after the first are the runner's to take,
+   *  whoever they are. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
-    reason: "experience" | "longest" | "weekly" | "review" | "runs" | "timed";
+    reason:
+      | "experience"
+      | "longest"
+      | "weekly"
+      | "review"
+      | "runs"
+      | "timed"
+      | "build"
+      | "trial"
+      | "trialOffer";
+    minutes?: number;
   };
 
   /** Authoritative status enum (v7+). Optional in v1 type because
@@ -789,6 +805,11 @@ export interface RaceBlockInputs {
   /** Eng1 call 14: where a new runner's run-walk ladder stands, moved on
    *  the weeks they do (`advanceRunWalk`). Absent for anyone else. */
   runWalk?: RunWalkProgress;
+  /** B4: a block under its distance's minimum weeks whose runner was already
+   *  running what the full-length plan would have reached
+   *  (`readyForShortRunway`): it keeps the ordinary rules. Kept once true, so
+   *  a week skipped later takes nothing out. Absent otherwise. */
+  readyShort?: true;
 }
 
 /**
@@ -817,6 +838,9 @@ export interface RunWalkProgress {
   /** E2: the stage a break stepped the ladder back from, 1 to its last,
    *  until a run is done (`leftOffAfterWeek`). */
   leftOff?: number;
+  /** A3: the day the build after the run-walk weeks counts from, where the
+   *  runs done have moved it past `until` (`newRunnerBuildFrom`). */
+  buildFrom?: string;
 }
 
 /** The goals a plan with no race date can have (Run24 (3)); its specs and
@@ -846,6 +870,11 @@ export interface ComingBack {
    *  crowded week. The week is laid the same and nothing calls it a week
    *  back: they were never away (`returnSpokenOf`). */
   crowdedOut?: true;
+  /** B7: this week of the return is the plan's own week, no shorter for the
+   *  break: Keep fit is held near the person's start, and was back there a
+   *  fortnight before the return's own weeks ended. Nothing then calls it
+   *  shorter or building back up (`returnSpokenOf`). */
+  planWeek?: true;
   /** D2: the day the person said something hurt or they were ill, where the
    *  return is from that (`comingBackFromPause`). Easy running since then
    *  shows no gap, and holds no harder session. */

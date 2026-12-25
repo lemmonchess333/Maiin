@@ -71,14 +71,16 @@ export const DELOAD_LADDERS: readonly (readonly string[])[] = [
   // ladder.
   ["cruise_3x8", "cruise_3x10"],
   ["progression_40", "progression_50", "progression_60"],
-  ["6x2min", "5x3min", "4x4min"],
+  ["6x2min", "5x3min", "4x4min", "5x4min"],
   ["8x200", "10x200", "12x200"],
   ["5k_pace_4x800", "5k_pace_5x800", "5k_pace_6x800"],
   ["10k_pace_3x2k", "10k_pace_4x2k"],
   ["hills_6x60s", "hills_8x60s", "hills_10x60s"],
   [
     "long_6k",
+    "long_7k",
     "long_8k",
+    "long_9k",
     "long_10k",
     "long_12k",
     "long_14k",

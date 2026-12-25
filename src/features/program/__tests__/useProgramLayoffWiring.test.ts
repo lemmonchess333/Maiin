@@ -355,7 +355,9 @@ describe("the layoff reaches the plan the runner is given", () => {
     // a start the running has climbed past shapes nothing.
     const runningBaseline = {
       version: 1 as const,
-      experience: "building" as const,
+      // Easy for as long as the start holds the week; someone building has
+      // one faster session by this week (B2).
+      experience: "returning" as const,
       weeklyMinutes: 90,
       longestRunMinutes: 30,
       confirmedAt: localDateString(),

@@ -5,7 +5,7 @@ import type { RacePaceWork } from "@/lib/racePace";
 import type { EasyRunAdvice } from "@/lib/runPaces";
 import { runSessionAbout } from "@/lib/runSessionAbout";
 import { adjacentDemandingRuns } from "@/lib/runSpacing";
-import type { RunTemplate } from "@/lib/workoutTemplates";
+import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import RunAbout from "./RunAbout";
 import RunPurpose from "./RunPurpose";
 
@@ -30,6 +30,18 @@ export default function RunPlanPurpose({
   const neighbours = run ? adjacentDemandingRuns(run, runDays) : [];
   const timeLimit = !run?.userOverride ? run?.timeLimit : undefined;
   const trainingBasis = !run?.userOverride ? run?.trainingBasis : undefined;
+  // A long run by time, and one that starts from the last long run, give
+  // their reason above (`returnRunWhy`).
+  const fittedTo =
+    trainingBasis &&
+    trainingBasis.reason !== "timed" &&
+    trainingBasis.reason !== "build"
+      ? trainingBasis.reason
+      : null;
+  // B7: the trial this easy run stands in for, by name: "5K time trial".
+  const offeredTrial = RUN_TEMPLATES.find(
+    (t) => t.id === trainingBasis?.originalTemplateId
+  )?.name;
   const about = template
     ? runSessionAbout(template, {
         racePace,
@@ -37,7 +49,7 @@ export default function RunPlanPurpose({
         easyAdvice,
       })
     : null;
-  if (!about && !purpose && !neighbours.length && !timeLimit && !trainingBasis)
+  if (!about && !purpose && !neighbours.length && !timeLimit && !fittedTo)
     return null;
   const days = [
     ...new Set(
@@ -47,17 +59,22 @@ export default function RunPlanPurpose({
   return (
     <RunPurpose>
       <RunAbout about={about} why={purpose} />
-      {/* A long run by time gives its reason above (`returnRunWhy`). */}
-      {trainingBasis && trainingBasis.reason !== "timed" && (
+      {fittedTo && (
         <p className="text-sm text-muted-foreground leading-relaxed mt-2">
-          {trainingBasis.reason === "experience"
-            ? "Easy running while your running builds towards the plan."
-            : trainingBasis.reason === "review"
-              ? "Easy running is in place until you review your current training."
-              : trainingBasis.reason === "runs"
-                ? "Shorter for now: the long run builds a step after each week you run."
-                : "Shorter for now: the plan builds a step a week from the running you gave."}{" "}
-          You can review this in your run plan settings.
+          {fittedTo === "trialOffer"
+            ? `A ${offeredTrial ?? "time trial"}, or this easy run: you choose on the day. The trial shows what pace you’re in now.`
+            : fittedTo === "trial"
+              ? "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces."
+              : fittedTo === "experience"
+                ? "Easy running while your running builds towards the plan."
+                : fittedTo === "review"
+                  ? "Easy running is in place until you review your current training."
+                  : fittedTo === "runs"
+                    ? "Shorter for now: the long run builds a step after each week you run."
+                    : "Shorter for now: the plan builds a step a week from the running you gave."}
+          {fittedTo !== "trial" &&
+            fittedTo !== "trialOffer" &&
+            " You can review this in your run plan settings."}
         </p>
       )}
       {timeLimit && (

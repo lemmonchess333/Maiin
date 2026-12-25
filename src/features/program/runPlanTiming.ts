@@ -388,6 +388,38 @@ export function isRunStepBackWeek(
   return last > 0 && isRampStepBack(weekIndex, last, totalWeeks);
 }
 
+/**
+ * B6: the weeks of a marathon's or a half's build whose long run holds
+ * race-pace blocks, counted back from the race: the week before the peak
+ * long run, then every second week before it over the whole build. A turn
+ * that falls on a week that holds none (`skips`: a step-back week, or a time
+ * trial's, whose trial is its hard run) goes to the first before it that
+ * does, so two are always at least two calendar weeks apart. Counted forward
+ * from the build's second half, a marathon block held one in 12, 14, 15, 17
+ * and 18 weeks and none in 13.
+ *
+ * The count (three in a 12-week marathon, five in 18) is a Tropos heuristic
+ * on published plans, not a trial: a sub-3 marathon plan with several
+ * (runna.com/pace-guides/sub-3-marathon), an outline of Pfitzinger's
+ * (runningwithrock.com/pfitzinger-marathon-plan), and every two to three
+ * weeks late in a block (running-evidence.md, 5.16).
+ */
+export function racePaceLongWeeks(input: {
+  /** The ramp's last week, whose long run is the block's longest. */
+  lastRampWeek: number;
+  isBuild: (week: number) => boolean;
+  skips: (week: number) => boolean;
+}): number[] {
+  const weeks: number[] = [];
+  let w = input.lastRampWeek - 1;
+  while (input.isBuild(w)) {
+    while (input.isBuild(w) && input.skips(w)) w -= 1;
+    if (input.isBuild(w)) weeks.unshift(w);
+    w -= 2;
+  }
+  return weeks;
+}
+
 /** Run9 phase-3 (Slice B) — the taper-safe FLOOR, in weeks, per distance.
  *
  *  Floor = taperWeeks + 1 (locked 2026-05-29). Below this there isn't even
@@ -585,4 +617,30 @@ export function raceOutOfReach(reach: RaceLongRunReach | null): boolean {
     reach.longestKm < reach.raceKm &&
     reach.longestKm < RACE_REACH_SHARE * reach.fullKm
   );
+}
+
+/**
+ * PR-D / PR-E: recovery duration by race distance, in whole weeks.
+ * Used by `completeRunDay` to set `runPlan.recoveryEndDate` when a
+ * race-day runDay transitions to completed_*. Standard coach
+ * periodisation: bigger races → longer recovery.
+ */
+export function recoveryWeeksForDistance(distance: RaceDistance): number {
+  switch (distance) {
+    case "5k":
+      return 1;
+    case "10k":
+      return 2;
+    case "half":
+      return 3;
+    case "marathon":
+      return 4;
+    // Run26 (2): a 50K the marathon's four weeks, a 50 miler and a 100K
+    // five (`RECOVERY_STEPS`). Tropos heuristics.
+    case "50k":
+      return 4;
+    case "50mi":
+    case "100k":
+      return 5;
+  }
 }

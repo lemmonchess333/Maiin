@@ -40,6 +40,7 @@ import {
 import type { PullUps } from "@/features/program/programLabels";
 import { MAX_RACE_CLIMB_M } from "@/features/program/runPlanTiming";
 import { logger } from "@/lib/logger";
+import { RACE_AGES, type RaceAge } from "@/lib/raceAge";
 import { readString, remove, writeJson } from "@/lib/localStore";
 import {
   DRAFT_VERSION,
@@ -238,6 +239,8 @@ export interface OnboardingDraft {
   recentRaceHours?: string;
   recentRaceMinutes?: string;
   recentRaceSeconds?: string;
+  /** C2: how long ago it was; asked once there is a time. */
+  recentRaceAge?: RaceAge;
   /** R5: the running a race plan starts from, asked of someone who runs
    *  already: their minutes in a usual week and their longest run lately,
    *  as typed. How far that run was is optional (C1), in the unit they
@@ -367,6 +370,7 @@ export function isValidDraft(
       typeof d.recentRaceMinutes === "string") &&
     (d.recentRaceSeconds === undefined ||
       typeof d.recentRaceSeconds === "string") &&
+    (d.recentRaceAge === undefined || oneOf(RACE_AGES, d.recentRaceAge)) &&
     (d.runningWeekMinutes === undefined ||
       typeof d.runningWeekMinutes === "string") &&
     (d.runningLongestMinutes === undefined ||

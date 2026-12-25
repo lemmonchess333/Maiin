@@ -19,7 +19,13 @@ import {
 import {
   baselineFromRecentRunning,
   blankRunningStart,
+  firstWeekOf,
+  newOngoingStart,
+  newRaceStart,
+  usualRunningSource,
 } from "@/features/program/runningStartDraft";
+import { USUAL_RUNNING_DAYS } from "@/features/program/usualRunning";
+import { runEvidenceDate } from "@/lib/runExecutionEvidence";
 import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
 import { usePacedFromBeforeBreak } from "@/hooks/usePacedFromBeforeBreak";
@@ -33,6 +39,11 @@ import {
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import RunTuningSettings from "@/components/run/RunTuningSettings";
+import {
+  rollingEditorWeeks,
+  rollingTuningEffect,
+} from "@/features/program/rollingWeek";
 import RunAvailabilitySettings from "@/components/run/RunAvailabilitySettings";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -74,7 +85,14 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
  * the week from the same `planWeekSchedule(liftDays, weeklyRunDays, …)`
  * derivation, so what the runway preview shows is what the save writes.
  */
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
 import { RUN_DAYS_PARAM } from "@/lib/plannedDaysOffer";
@@ -95,10 +113,12 @@ import RacePlanProNote from "./RacePlanProNote";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import {
   getRaceGoalPlannerState,
+  raceTuningEffect,
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
   raceTargetVerdict,
 } from "@/lib/raceGoalPlanner";
+import { newRunnerDaysLine, runDaysForNowLine } from "@/lib/runDaysForNow";
 import { raceGoalEntry, type RaceGoalEntry } from "@/lib/raceGoalEntry";
 import {
   droppedRaceNotice,
@@ -106,8 +126,12 @@ import {
   type DroppedRace,
 } from "@/lib/raceLink";
 import { parseRaceTimeToSeconds } from "@/lib/runPaces";
-import { resolveDistanceUnit } from "@/lib/distanceUnits";
-import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import {
+  distanceIn,
+  distanceUnitLabel,
+  resolveDistanceUnit,
+} from "@/lib/distanceUnits";
+import { getWeeklyRunTarget, planWeekSchedule } from "@/lib/scheduleUtils";
 import { trainingKind } from "@/lib/trainingKind";
 import {
   layoutWithSport,
@@ -134,7 +158,11 @@ import {
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { httpsCallable } from "firebase/functions";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "@/lib/dateHelpers";
 import {
   loadRunPlanDraft,
   saveRunPlanDraft,
@@ -449,12 +477,15 @@ function RaceTargetLine({
   distance,
   targetTimeS,
   avgWeeklyKm,
+  statedWeeklyMinutes,
 }: {
   /** The profile being saved against, which holds the unit too. */
   profile: UserProfile;
   distance: Parameters<typeof raceTargetVerdict>[0]["distance"];
   targetTimeS: number;
   avgWeeklyKm: number | null;
+  /** C3: with no runs saved, the minutes a week they gave. */
+  statedWeeklyMinutes: number | null;
 }) {
   const afterBreak = usePacedFromBeforeBreak(profile.runFitness);
   const verdict = raceTargetVerdict({
@@ -463,6 +494,7 @@ function RaceTargetLine({
     runFitness: profile.runFitness ?? null,
     unit: resolveDistanceUnit(profile.preferredDistanceUnit),
     avgWeeklyKm,
+    statedWeeklyMinutes,
     afterBreak,
   });
   return verdict ? (
@@ -758,22 +790,27 @@ export default function RunPlanSettings({
   );
 
   /* R5: a race plan set up or changed with no starting point starts from
-     the person's own running: the runs recorded here in the last four
-     weeks and the longest of the last 30 days, or, with none, the two
-     numbers they give. */
+     the person's own running: their usual training week from the runs
+     recorded here (`usualRunning`), or, with none, the two numbers they
+     give. */
   const {
     runs: recentRuns,
     loading: recentLoading,
     failed: recentFailed,
-  } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
+  } = useRunningStats(USUAL_RUNNING_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
   const recentContext = useMemo(
     () =>
       recentLoading || recentFailed
         ? null
-        : recentRunningContext(recentRuns, new Date()),
-    [recentRuns, recentLoading, recentFailed]
+        : recentRunningContext(
+            recentRuns,
+            new Date(),
+            programState?.runPlan,
+            programState
+          ),
+    [recentRuns, recentLoading, recentFailed, programState]
   );
   const recentStart = useMemo(
     () =>
@@ -782,12 +819,15 @@ export default function RunPlanSettings({
         : null,
     [recentContext, today, startExperience]
   );
-  /* The same runs, for the plan to climb from what was done and to size
-     its long runs at this runner's pace. */
-  const recentRunsDone = useMemo(
-    () => (recentLoading || recentFailed ? null : datedRuns(recentRuns)),
-    [recentRuns, recentLoading, recentFailed]
-  );
+  /* The last 30 days of them, for the plan to climb from what was done and
+     to size its long runs at this runner's pace. */
+  const recentRunsDone = useMemo(() => {
+    if (recentLoading || recentFailed) return null;
+    const from = localDateString(
+      rollingWindowStart(LONGEST_RECENT_RUN_DAYS, parseLocalDate(today))
+    );
+    return datedRuns(recentRuns.filter((run) => runEvidenceDate(run) >= from));
+  }, [recentRuns, recentLoading, recentFailed, today]);
   const planChanged =
     runMode !== saved.runMode ||
     (runMode === "starter" && weeklyRunDays !== saved.weeklyRunDays) ||
@@ -810,15 +850,65 @@ export default function RunPlanSettings({
         (lifts && raceLegTrim !== saved.raceLegTrim) ||
         runTimeLimits.sessionMinutes !== saved.runTimeLimits.sessionMinutes ||
         runTimeLimits.longRunMinutes !== saved.runTimeLimits.longRunMinutes));
+  /** The plans that start from the running they do now. */
+  const takesStart = runMode === "race_prep" || runMode === "rolling";
+  const newOngoing =
+    runMode === "rolling" &&
+    (runMode !== saved.runMode || rollingGoal !== saved.rollingGoal);
   const fillsStart =
-    runMode === "race_prep" &&
+    takesStart &&
     planChanged &&
     runningBaseline === null &&
     !baselineRemoved &&
     !recentLoading;
-  /** The starting point the section shows: the person's own, else the one
-   *  filled in from their recorded runs, else the questions, blank. */
+  /* C2: a new race, or one moved past four weeks, starts where the plan
+     they leave had got to, not from the numbers given at setup, and so does
+     an ongoing goal newly chosen (B7). Changed or taken away here, theirs
+     stands. */
+  const startUntouched =
+    saved.runningBaseline !== null &&
+    JSON.stringify(runningBaseline) === JSON.stringify(saved.runningBaseline);
+  const lastBlockStart = useMemo(
+    () =>
+      !startUntouched ||
+      saved.runningBaseline === null ||
+      recentContext === null
+        ? null
+        : newOngoing
+          ? newOngoingStart({
+              usual: recentContext,
+              given: saved.runningBaseline,
+              goal: rollingGoal,
+              today,
+            })
+          : runMode === "race_prep" && planChanged
+            ? newRaceStart({
+                usual: recentContext,
+                given: saved.runningBaseline,
+                runPlan: programState?.runPlan,
+                goal: { distance: raceDistance, targetDate: raceTargetDate },
+                today,
+              })
+            : null,
+    [
+      runMode,
+      rollingGoal,
+      newOngoing,
+      planChanged,
+      startUntouched,
+      saved.runningBaseline,
+      recentContext,
+      raceTargetDate,
+      raceDistance,
+      programState?.runPlan,
+      today,
+    ]
+  );
+  /** The starting point the section shows: where their last block got to,
+   *  else the person's own, else the one filled in from their recorded runs,
+   *  else the questions, blank. */
   const shownBaseline: RunningBaseline | null =
+    lastBlockStart ??
     runningBaseline ??
     (fillsStart
       ? (recentStart ?? blankRunningStart(startExperience, today))
@@ -832,9 +922,7 @@ export default function RunPlanSettings({
       ? null
       : shownBaseline;
   const baselineInvalid =
-    runMode === "race_prep" &&
-    draftBaseline !== null &&
-    !isRunningBaseline(draftBaseline);
+    takesStart && draftBaseline !== null && !isRunningBaseline(draftBaseline);
   const goalInvalid =
     runMode === "freeform" &&
     nonRaceGoal !== null &&
@@ -889,29 +977,28 @@ export default function RunPlanSettings({
   );
 
   // Runway preview — same engine the save commits (raceGoalPlanner.ts).
-  const plannerState = useMemo(
-    () =>
-      getRaceGoalPlannerState({
-        distance: raceDistance,
-        climbM: raceClimbM ?? 0,
-        targetDate: raceTargetDate,
-        currentDate: today,
-        liftDays,
-        weeklyRunDays,
-        // Pgm6: preview with the same knobs the save will commit.
-        tuning: { volume: runVolume, difficulty: runDifficulty },
-        runTimeLimits,
-        runningBaseline: draftBaseline,
-        easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
-        existingState: programState,
-        recentLayoff,
-        newRunnerUntil,
-        cameThroughStarter: fromStarter,
-        weekSchedule: planLayout,
-        injuries: profile.injuries,
-        distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
-        recentRuns: recentRunsDone,
-      }),
+  const plannerInput = useMemo(
+    () => ({
+      distance: raceDistance,
+      climbM: raceClimbM ?? 0,
+      targetDate: raceTargetDate,
+      currentDate: today,
+      liftDays,
+      weeklyRunDays,
+      // Pgm6: preview with the same knobs the save will commit.
+      tuning: { volume: runVolume, difficulty: runDifficulty },
+      runTimeLimits,
+      runningBaseline: draftBaseline,
+      easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
+      existingState: programState,
+      recentLayoff,
+      newRunnerUntil,
+      cameThroughStarter: fromStarter,
+      weekSchedule: planLayout,
+      injuries: profile.injuries,
+      distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
+      recentRuns: recentRunsDone,
+    }),
     [
       raceDistance,
       raceClimbM,
@@ -935,6 +1022,93 @@ export default function RunPlanSettings({
     ]
   );
 
+  const plannerState = useMemo(
+    () => getRaceGoalPlannerState(plannerInput),
+    [plannerInput]
+  );
+  // B8: what each tuning choice changes in the plan as edited. Each choice is
+  // a plan built, so the taps on the page come first.
+  const tunedInput = useDeferredValue(plannerInput);
+  const ongoing = useMemo(() => {
+    if (runMode !== "rolling" || !rollingGoal) return null;
+    const plan = tunedInput.existingState?.runPlan;
+    return {
+      runner: {
+        tuning: tunedInput.tuning,
+        easyPaceSPerKm: tunedInput.easyPaceSPerKm,
+        runningBaseline: isRunningBaseline(tunedInput.runningBaseline)
+          ? tunedInput.runningBaseline
+          : null,
+        runTimeLimits: tunedInput.runTimeLimits ?? null,
+        newRunnerUntil: tunedInput.newRunnerUntil,
+        cameThroughStarter: tunedInput.cameThroughStarter,
+      },
+      goal: rollingGoal,
+      // The plan's own week; another goal's plan is read from its first.
+      planWeek:
+        plan?.mode === "rolling" && plan.rollingGoal === rollingGoal
+          ? (plan.currentWeek ?? 0)
+          : 0,
+      qualityFrom: plan?.mode === "rolling" ? plan.qualityFrom : undefined,
+      weekSchedule: planWeekSchedule(
+        tunedInput.liftDays,
+        tunedInput.weeklyRunDays,
+        tunedInput.weekSchedule,
+        false,
+        // As the save lays it: a sore knee keeps the long run on Saturday.
+        tunedInput.injuries
+      ),
+      weeklyRunDays: tunedInput.weeklyRunDays,
+      today: tunedInput.currentDate,
+      recentLayoff: tunedInput.recentLayoff,
+      recentRuns: tunedInput.recentRuns,
+    };
+  }, [runMode, rollingGoal, tunedInput]);
+  const tuningEffect = useMemo(() => {
+    if (runMode === "race_prep") return raceTuningEffect(tunedInput);
+    if (!ongoing) return null;
+    const unit = tunedInput.distanceUnit;
+    return rollingTuningEffect({
+      ...ongoing,
+      distance: (km) =>
+        `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`,
+    });
+  }, [runMode, ongoing, tunedInput]);
+  /** The weeks the plan as edited holds, its first whole one first. */
+  const planWeeks = useMemo(
+    () =>
+      ongoing
+        ? rollingEditorWeeks(ongoing)
+        : runMode === "race_prep"
+          ? plannerState.wholeWeeks
+          : [],
+    [ongoing, runMode, plannerState.wholeWeeks]
+  );
+
+  // B2: the runs a week of few minutes fits, under the days control. B5: or
+  // that a race plan's days can't hold the week they run now.
+  // C3: or that a new runner's plan spaces its runs.
+  const runsForNow =
+    newRunnerDaysLine({
+      weekSchedule: planWeekSchedule(
+        liftDays,
+        weeklyRunDays,
+        planLayout,
+        false,
+        profile.injuries
+      ),
+      newRunnerUntil,
+      today,
+    }) ??
+    runDaysForNowLine({
+      runsAWeek: planWeeks.map((week) => week.length),
+      runDays: weeklyRunDays,
+      today,
+      newRunnerUntil,
+    });
+  const runDaysNote =
+    runsForNow ?? (runMode === "race_prep" ? plannerState.runDaysHold : null);
+
   const raceDateInvalid =
     runMode === "race_prep" && (!raceTargetDate || raceTargetDate < today);
 
@@ -943,7 +1117,7 @@ export default function RunPlanSettings({
      there is nothing to save. */
   const dirty = addingRunning
     ? runLevel !== null
-    : (runMode === "race_prep" &&
+    : (takesStart &&
         JSON.stringify(draftBaseline) !==
           JSON.stringify(saved.runningBaseline)) ||
       (runMode === "freeform" &&
@@ -1124,8 +1298,7 @@ export default function RunPlanSettings({
         runFitness: profile.runFitness ?? null,
         runTimeLimits,
         // What the editor showed is what is saved (R5).
-        runningBaseline:
-          runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
+        runningBaseline: takesStart ? draftBaseline : saved.runningBaseline,
         ...(runMode === "race_prep"
           ? {
               raceGoal: {
@@ -1247,6 +1420,9 @@ export default function RunPlanSettings({
          disk describing edits that are now committed. */
       clearRunPlanDraft(profile.uid);
       await refreshProfile();
+      // The start this save filled in is now theirs. Left as it was, the
+      // page showed the old one again as an unsaved change.
+      if (takesStart) setRunningBaseline(draftBaseline);
       toast.success(
         addingRunning
           ? "Running added"
@@ -1556,6 +1732,7 @@ export default function RunPlanSettings({
               </p>
               <RollingGoalPicker
                 value={rollingGoal}
+                runningBaseline={draftBaseline}
                 onChange={(next) => {
                   haptic();
                   setRollingGoal(next);
@@ -1644,6 +1821,11 @@ export default function RunPlanSettings({
                       ? recentContext.averageWeeklyKm
                       : null
                   }
+                  statedWeeklyMinutes={
+                    draftBaseline?.source === "self_reported"
+                      ? draftBaseline.weeklyMinutes
+                      : null
+                  }
                 />
               ) : raceTimeParsed ? (
                 <p className="text-xs text-muted-foreground">
@@ -1666,73 +1848,79 @@ export default function RunPlanSettings({
             <div
               // The offer that opened this is about this row.
               ref={daysLink === null ? undefined : bringIntoView}
-              className="flex items-center justify-between gap-3"
+              className="space-y-2"
             >
-              <div className="min-w-0">
-                <SectionHeading size="compact">
-                  Run days per week
-                </SectionHeading>
-                {daysLink !== null &&
-                  weeklyRunDays === daysLink &&
-                  weeklyRunDays !== saved.weeklyRunDays && (
-                    <p className="mt-1 text-xs font-medium text-foreground">
-                      Changed from{" "}
-                      <span className="font-mono tabular-nums">
-                        {saved.weeklyRunDays}
-                      </span>{" "}
-                      to{" "}
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <SectionHeading size="compact">
+                    Run days per week
+                  </SectionHeading>
+                  {daysLink !== null &&
+                    weeklyRunDays === daysLink &&
+                    weeklyRunDays !== saved.weeklyRunDays && (
+                      <p className="mt-1 text-xs font-medium text-foreground">
+                        Changed from{" "}
+                        <span className="font-mono tabular-nums">
+                          {saved.weeklyRunDays}
+                        </span>{" "}
+                        to{" "}
+                        <span className="font-mono tabular-nums">
+                          {weeklyRunDays}
+                        </span>
+                        . Save to use it.
+                      </p>
+                    )}
+                  {liftDays + weeklyRunDays > 7 && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      <span className="font-mono tabular-nums">{liftDays}</span>{" "}
+                      lift and{" "}
                       <span className="font-mono tabular-nums">
                         {weeklyRunDays}
-                      </span>
-                      . Save to use it.
+                      </span>{" "}
+                      run days, so some days hold both.
                     </p>
                   )}
-                {liftDays + weeklyRunDays > 7 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    <span className="font-mono tabular-nums">{liftDays}</span>{" "}
-                    lift and{" "}
-                    <span className="font-mono tabular-nums">
-                      {weeklyRunDays}
-                    </span>{" "}
-                    run days, so some days hold both.
-                  </p>
-                )}
-                {runMode === "race_prep" &&
-                  raceRunDaysNote(raceDistance, weeklyRunDays) && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {raceRunDaysNote(raceDistance, weeklyRunDays)}
-                    </p>
-                  )}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <IconButton
-                  variant="secondary"
-                  aria-label="Decrease run days"
-                  icon={<Minus className="size-4" />}
-                  onClick={() => {
-                    haptic();
-                    setWeeklyRunDays((n) => Math.max(minRunDays, n - 1));
-                  }}
-                  disabled={weeklyRunDays <= minRunDays}
-                  /* px, not rem: a control keeps its size with larger text,
+                  {runMode === "race_prep" &&
+                    raceRunDaysNote(raceDistance, weeklyRunDays) && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {raceRunDaysNote(raceDistance, weeklyRunDays)}
+                      </p>
+                    )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <IconButton
+                    variant="secondary"
+                    aria-label="Decrease run days"
+                    icon={<Minus className="size-4" />}
+                    onClick={() => {
+                      haptic();
+                      setWeeklyRunDays((n) => Math.max(minRunDays, n - 1));
+                    }}
+                    disabled={weeklyRunDays <= minRunDays}
+                    /* px, not rem: a control keeps its size with larger text,
                  so the heading beside it keeps the row (largeText). */
-                  className="size-[44px] rounded-lg"
-                />
-                <span className="font-mono tabular-nums text-sm font-semibold min-w-[1.5rem] text-center">
-                  {weeklyRunDays}
-                </span>
-                <IconButton
-                  variant="secondary"
-                  aria-label="Increase run days"
-                  icon={<Plus className="size-4" />}
-                  onClick={() => {
-                    haptic();
-                    setWeeklyRunDays((n) => Math.min(7, n + 1));
-                  }}
-                  disabled={weeklyRunDays >= 7}
-                  className="size-[44px] rounded-lg"
-                />
+                    className="size-[44px] rounded-lg"
+                  />
+                  <span className="font-mono tabular-nums text-sm font-semibold min-w-[1.5rem] text-center">
+                    {weeklyRunDays}
+                  </span>
+                  <IconButton
+                    variant="secondary"
+                    aria-label="Increase run days"
+                    icon={<Plus className="size-4" />}
+                    onClick={() => {
+                      haptic();
+                      setWeeklyRunDays((n) => Math.min(7, n + 1));
+                    }}
+                    disabled={weeklyRunDays >= 7}
+                    className="size-[44px] rounded-lg"
+                  />
+                </div>
               </div>
+              {/* Under the row, not in its narrow column (largeText). */}
+              {runDaysNote && (
+                <p className="text-xs text-muted-foreground">{runDaysNote}</p>
+              )}
             </div>
           )}
 
@@ -1747,7 +1935,7 @@ export default function RunPlanSettings({
             />
           )}
 
-          {runMode === "race_prep" && (
+          {takesStart && (
             <div id="running-starting-point">
               <RunningBaselineSettings
                 value={shownBaseline}
@@ -1755,12 +1943,27 @@ export default function RunPlanSettings({
                   setBaselineRemoved(next === null);
                   setRunningBaseline(next);
                 }}
-                preview={plannerState}
-                fromRecent={
-                  runningBaseline === null &&
-                  recentStart !== null &&
-                  shownBaseline === recentStart
+                week={firstWeekOf(
+                  planWeeks[0],
+                  planningEasyPaceSPerKm(profile.runFitness)
+                )}
+                runWalkWeeks={!!newRunnerUntil && today < newRunnerUntil}
+                source={
+                  recentContext !== null &&
+                  shownBaseline !== null &&
+                  (shownBaseline === lastBlockStart ||
+                    (runningBaseline === null && shownBaseline === recentStart))
+                    ? usualRunningSource(recentContext, shownBaseline)
+                    : null
                 }
+                fromLastBlock={
+                  shownBaseline !== null &&
+                  shownBaseline === lastBlockStart &&
+                  (programState?.runPlan?.mode === "race_prep" ||
+                    programState?.runPlan?.mode === "rolling")
+                }
+                plan={programState?.runPlan}
+                programme={programState}
                 recentStart={recentStart}
                 defaultExperience={startExperience}
               />
@@ -1779,44 +1982,14 @@ export default function RunPlanSettings({
           {(runMode === "race_prep" || runMode === "rolling") && (
             <>
               <SectionHeading className="pt-4">How hard it is</SectionHeading>
-              <div className="space-y-2">
-                <div>
-                  <SectionHeading size="compact">
-                    Long-run volume
-                  </SectionHeading>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    How long your longest runs get.
-                  </p>
-                </div>
-                <SegmentedControl
-                  options={[
-                    { value: "lighter", label: "Lighter" },
-                    { value: "standard", label: "Standard" },
-                    { value: "bigger", label: "Bigger" },
-                  ]}
-                  value={runVolume}
-                  onChange={(v) => setRunVolume(v as RunVolumePreset)}
-                  ariaLabel="Long-run volume"
-                />
-              </div>
-              <div className="space-y-2">
-                <div>
-                  <SectionHeading size="compact">Intensity</SectionHeading>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    How much tempo and interval work each week has.
-                  </p>
-                </div>
-                <SegmentedControl
-                  options={[
-                    { value: "gentler", label: "Gentler" },
-                    { value: "standard", label: "Standard" },
-                    { value: "harder", label: "Harder" },
-                  ]}
-                  value={runDifficulty}
-                  onChange={(v) => setRunDifficulty(v as RunDifficultyPreset)}
-                  ariaLabel="Plan intensity"
-                />
-              </div>
+              <RunTuningSettings
+                value={{ volume: runVolume, difficulty: runDifficulty }}
+                onChange={(next) => {
+                  setRunVolume(next.volume);
+                  setRunDifficulty(next.difficulty);
+                }}
+                effect={tuningEffect}
+              />
               {/* Lift4 (10): the race-setup answer on the leg trim, changeable
               here for as long as the race runs. */}
               {runMode === "race_prep" && lifts && legTrimCut > 0 && (

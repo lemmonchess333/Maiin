@@ -1,3 +1,4 @@
+import { nameWithOffer, offeredTrial } from "@/lib/offeredTrial";
 import { runWeekKeyOf } from "./programMaintenance";
 /**
  * The weeks ahead of a race plan (R23, locked in Pgm8): each
@@ -89,6 +90,8 @@ export interface WeekHolds {
   long: OutlineRun | null;
   /** Tempo and intervals sessions, in the week's order. */
   quality: OutlineRun[];
+  /** B7: an easy run that offers a time trial: "Easy 40 or 5K time trial". */
+  offered: OutlineRun | null;
   /** A new runner's first weeks (Run20 (5)), when every run is the week's
    *  run-walk session: that session. */
   runWalk: OutlineRun | null;
@@ -171,6 +174,7 @@ export function weekHolds(
   const quality = runs.filter(
     (run) => run.template.type === "tempo" || run.template.type === "intervals"
   );
+  const offered = runs.find((run) => offeredTrial(run.day));
   const runWalk =
     !race && !long && quality.length === 0
       ? runs.find((run) => isRunWalkTemplateId(run.template.id))
@@ -179,6 +183,13 @@ export function weekHolds(
     race: race ? named(race) : null,
     long: long ? named(long) : null,
     quality: quality.map(named),
+    offered:
+      offered && offeredTrial(offered.day)?.taken === false
+        ? {
+            templateId: offered.template.id,
+            name: nameWithOffer(named(offered).name, offered.day),
+          }
+        : null,
     runWalk: runWalk ? named(runWalk) : null,
     runCount: runs.length,
   };

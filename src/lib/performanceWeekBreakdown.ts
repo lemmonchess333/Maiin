@@ -186,10 +186,13 @@ export function leadPlan(
       })
     | null
     | undefined,
-  week: PlannedWeek | null | undefined
+  week: PlannedWeek | null | undefined,
+  /** The runs the plan holds (`runsThePlanHolds`), as the score counts
+   *  them. */
+  runsInPlan: number | null = null
 ): LeadPlan {
   return {
-    perWeek: plannedSessionCount(profile ?? {}),
+    perWeek: plannedSessionCount({ ...profile, runsInPlan }),
     thisWeek: week
       ? (week.lifts?.planned ?? 0) + (week.runs?.planned ?? 0)
       : null,

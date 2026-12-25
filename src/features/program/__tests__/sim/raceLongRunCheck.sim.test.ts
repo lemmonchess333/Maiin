@@ -3,9 +3,9 @@
  * marathon seasons, read as Home reads it each day the app is opened, from
  * the plan, the profile and the runs it read then (`observeHome`).
  *
- * - The owner's marathon (`OWNER_MARATHON`, the trace): at seed 1 the
- *   long runs of four build weeks are missed while most of the rest is
- *   run, and the check opens the sheet in the last build week.
+ * - The owner's marathon (`OWNER_MARATHON`): at seed 20 the long runs at
+ *   the end of the build are missed while most of the rest is run, and the
+ *   check opens the sheet in the last build week.
  * - The reviewer's runner: the same set-up with a 10K benchmark at VDOT 27
  *   (easy about 8:30 /km), whose marathon's 180-minute ceiling holds the
  *   plan's long run to 20 km, under half the race. Going out for every run
@@ -25,7 +25,7 @@ import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
 import { OWNER_MARATHON } from "@/test/sim/runPersonas";
 import { raceTimeS } from "@/test/sim/runSeason";
 
-const SEED = 1;
+const SEED = 20;
 /** To the race, through its recovery and on. */
 const WEEKS = 33;
 /** Each season takes a few seconds here; CI's slowest jobs run several
@@ -33,18 +33,23 @@ const WEEKS = 33;
 const TIMEOUT = 60_000;
 
 /** A week of the season, by its Monday: the plan's phase, the peak it
- *  carried, and whether the check opened the sheet on a day of it. */
+ *  carried, whether the check opened the sheet on a day of it, and whether
+ *  they ran at all. */
 interface CheckedWeek {
   phase: string;
   peakKm: number | null;
   opened: boolean;
+  ran: boolean;
 }
 
-function checkedSeason(persona: LiftPersona): Map<string, CheckedWeek> {
+function checkedSeason(
+  persona: LiftPersona,
+  seed = SEED
+): Map<string, CheckedWeek> {
   const weeks = new Map<string, CheckedWeek>();
-  simulateLiftSeason(persona, {
+  const season = simulateLiftSeason(persona, {
     weeks: WEEKS,
-    seed: SEED,
+    seed,
     observeHome: ({ date, state, profile, recentRuns }) => {
       const runPlan = state.runPlan;
       const distance = runPlan?.raceGoal?.distance as "marathon" | undefined;
@@ -68,9 +73,14 @@ function checkedSeason(persona: LiftPersona): Map<string, CheckedWeek> {
         phase,
         peakKm: runPlan?.peakLongRunKm ?? null,
         opened: (weeks.get(key)?.opened ?? false) || opened,
+        ran: false,
       });
     },
   });
+  for (const { weekStart, counted } of season.runWeeks) {
+    const week = weeks.get(weekStart);
+    if (week) week.ran = counted > 0;
+  }
   return weeks;
 }
 
@@ -92,15 +102,31 @@ const slowRunner = (runShare: number): LiftPersona => ({
   },
 });
 
+/** The long runs of the last build weeks lost: weeks 20 to 22 of the season,
+ *  or from `from`. It was left to a seed whose luck lost them, and each
+ *  change to the weeks moved the luck. */
+const missesTheLastLongRuns = (
+  persona: LiftPersona,
+  from = 20
+): LiftPersona => ({
+  ...persona,
+  actions: {
+    ...persona.actions,
+    sundaysOut: {
+      weeks: [19, 20, 21, 22].filter((week) => week >= from),
+      onMonday: false,
+    },
+  },
+});
+
 describe("the weekly race check through a marathon season", () => {
   it(
-    "opens in the owner's last build week, after a month without a long run",
+    "opens in the owner's last build week, after three weeks without a long run",
     () => {
-      // The trace's week 22, plan week 21 of 25: one build week left, and
-      // 4 km builds to 6.
-      expect(openedWeeks(checkedSeason(OWNER_MARATHON))).toEqual([
-        ["2026-08-03", "build"],
-      ]);
+      // Plan week 21 of 25: one build week left.
+      expect(
+        openedWeeks(checkedSeason(missesTheLastLongRuns(OWNER_MARATHON)))
+      ).toEqual([["2026-08-03", "build"]]);
     },
     TIMEOUT
   );
@@ -108,9 +134,12 @@ describe("the weekly race check through a marathon season", () => {
   it(
     "never opens for a runner at the long run's ceiling who goes out for every run",
     () => {
-      const weeks = checkedSeason(slowRunner(1));
+      // Seed 1 runs every week of it. In seed 20 the modelled runner is hurt
+      // two weeks before the taper, and a break lowers the peak.
+      const weeks = checkedSeason(slowRunner(1), 1);
       const build = [...weeks.values()].filter((w) => w.phase === "build");
       expect(build.length).toBeGreaterThan(0);
+      expect(build.filter((w) => !w.ran)).toEqual([]);
       // What the plan builds to, all through the build: under half the
       // marathon.
       for (const week of build) expect(week.peakKm).toBe(20);
@@ -120,9 +149,12 @@ describe("the weekly race check through a marathon season", () => {
   );
 
   it(
-    "opens once in the last build week for the same runner missing the last long runs",
+    "opens in the last two build weeks for the same runner missing the last four long runs",
     () => {
-      expect(openedWeeks(checkedSeason(slowRunner(0.85)))).toEqual([
+      expect(
+        openedWeeks(checkedSeason(missesTheLastLongRuns(slowRunner(0.85), 19)))
+      ).toEqual([
+        ["2026-07-27", "build"],
         ["2026-08-03", "build"],
       ]);
     },

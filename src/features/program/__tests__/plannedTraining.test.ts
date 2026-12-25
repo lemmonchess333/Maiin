@@ -19,6 +19,14 @@ import {
   planLevelMove,
 } from "@/lib/trainingActivityLevel";
 import { cutCrowdedRuns } from "@/lib/crowdedWeek";
+import { layoutOn } from "@/lib/plannedRunDays";
+import {
+  comeBack,
+  newRunner,
+  raceIn,
+  seasonDay,
+  seasonMornings,
+} from "@/test/runReturns";
 import { asIfBetter, keepPause } from "../pausedRunWeek";
 import { plannedTraining } from "../plannedTraining";
 import type { ProgramState } from "../programTypes";
@@ -239,6 +247,95 @@ describe("the plan's ordinary week", () => {
         planLevelMove(activityLevelForPlan(profile, well), profile, crowded),
         over.runMode
       ).toBeNull();
+    }
+  });
+
+  it("counts the runs a small week holds, not the days chosen (B2)", () => {
+    // 60 minutes a week on five days is two runs for now. The day's food
+    // already leaves the other three out (`layoutOn`); the target agrees.
+    const { profile, state } = setUp(
+      { runMode: "freeform", rollingGoal: "keep_fit", weeklyRunDays: 5 },
+      60
+    );
+    const planned = plannedTraining({
+      profile,
+      programState: state,
+      today: TODAY,
+    })!;
+    const weeks = planShape({
+      profile,
+      programState: state,
+      recentLayoff: "none",
+      today: TODAY,
+    })!.weeks;
+    expect(profile.weeklyRunDaysTarget).toBe(5);
+    expect(planned.runs).toBeLessThan(5);
+    expect(weeks.map((week) => week.runs)).toContain(planned.runs);
+    const off = [0, 1, 2, 3, 4, 5, 6]
+      .map((n) => localDateString(addLocalDays(parseLocalDate(TODAY), n)))
+      .filter((day) => {
+        const type = (layout: typeof profile.weekSchedule) =>
+          layout!.find((d) => d.day === parseLocalDate(day).getDay())!.type;
+        const planned = layoutOn(profile.weekSchedule!, state, day);
+        return type(profile.weekSchedule) === "run" && type(planned) === "rest";
+      });
+    expect(off.length).toBe(5 - state.runDays!.length);
+  });
+
+  it("does not move when a new runner's plan waits for the runs they did (A3)", () => {
+    // Weeks away move the build on, so the weeks left hold less. That is the
+    // last month's runs again, not a smaller plan: Food would have asked to
+    // take the target down for a month away.
+    let waited = 0;
+    for (const [answers, off] of [
+      [raceIn(18, "10k", 3), 42],
+      [raceIn(18, "10k", 3), 28],
+      [raceIn(14, "5k", 3), 28],
+      [{ runMode: "freeform", rollingGoal: "build_10k" }, 42],
+    ] as const) {
+      const mornings = seasonMornings(newRunner(answers as never), 8);
+      const { at, back } = comeBack(mornings, seasonDay(8), off);
+      const before = mornings.get(seasonDay(8))!;
+      const read = (state: ProgramState, today: string) =>
+        plannedTraining({ profile: at.profile, programState: state, today })!;
+      const well = read(before.state, seasonDay(8));
+      const now = read(at.state, back);
+      const plan = at.state.runPlan;
+      const ladder = plan?.runWalk ?? plan?.blockInputs?.runWalk;
+      if (ladder?.buildFrom) waited += 1;
+      expect(now.runs).toBe(well.runs);
+      expect(now.runKm / well.runKm).toBeCloseTo(1, 1);
+    }
+    expect(waited).toBe(4);
+  });
+
+  it("does not move while Keep fit holds the week (B7)", () => {
+    const { profile, state } = setUp(
+      { runMode: "freeform", rollingGoal: "keep_fit", weeklyRunDays: 4 },
+      200
+    );
+    const level = activityLevelForPlan(
+      profile,
+      plannedTraining({ profile, programState: state, today: TODAY })!
+    );
+    let now = state;
+    for (let week = 1; week < 20; week++) {
+      const weekStart = localDateString(
+        addLocalDays(parseLocalDate(TODAY), week * 7)
+      );
+      now = rollRunWeek(
+        now,
+        profile,
+        { weekStart, date: weekStart },
+        "none",
+        null
+      ).state;
+      const planned = plannedTraining({
+        profile,
+        programState: now,
+        today: weekStart,
+      })!;
+      expect(planLevelMove(level, profile, planned)).toBeNull();
     }
   });
 

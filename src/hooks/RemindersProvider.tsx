@@ -51,12 +51,13 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const { activity, push, refreshKey } = useReminderActivity();
   const meal = useMealRemindersInternal(activity);
   // A lift day's reminder names the programme's next workout.
-  const { liftName, runsOff, liftsOff } = useReminderProgramme();
+  const { liftName, runsOff, liftsOff, runWeek } = useReminderProgramme();
   const workout = useWorkoutRemindersInternal(
     activity,
     liftName,
     runsOff,
-    liftsOff
+    liftsOff,
+    runWeek
   );
   const streak = useStreakReminderInternal(push, refreshKey);
   // Monday's "Your week, reviewed", when a review will be waiting. A first

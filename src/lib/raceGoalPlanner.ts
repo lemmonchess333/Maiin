@@ -6,6 +6,7 @@ import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
+import { runDaysHoldLine, wholeWeeksOf } from "./runDaysForNow";
 import { statedPaceSPerKm } from "@/lib/sizingPace";
 import { isTimedLongRun } from "@/lib/returnRunWhy";
 import {
@@ -57,6 +58,7 @@ import {
   parseLocalDate,
 } from "./dateHelpers";
 import {
+  recoveryWeeksForDistance,
   firstBuildWeek,
   getRaceMinWeeks,
   getRaceFloorWeeks,
@@ -66,10 +68,14 @@ import {
   raceOutOfReach,
 } from "@/features/program/runPlanTiming";
 import {
+  DEFAULT_RUN_TUNING,
   generateRacePlanV2,
-  recoveryWeeksForDistance,
   type RunTuning,
 } from "@/features/program/runScheduler";
+import {
+  tuningEffectOf,
+  type TuningEffect,
+} from "@/features/program/tuningEffect";
 import { raceDistanceLabel } from "./runProgrammeViewModel";
 import {
   ROLLING_GOAL_NAMES,
@@ -145,6 +151,24 @@ export function raceRunDaysNote(
  * little short, so the note below errs towards saying nothing.
  */
 const NEW_RUNNER_RACE_PACE_S_PER_KM = 420;
+/** C3: how much longer than that the slower half of new runners take, for
+ *  the span the note gives: a 5K in 35 to 45 minutes (§6.5 A's upper end and
+ *  a little over), a marathon in 5 to 6 hours. A Tropos heuristic. */
+const NEW_RUNNER_RACE_SPREAD = 1.25;
+
+/** What a race takes a new runner, as a span: to five minutes under two
+ *  hours, a quarter of an hour under four and the hour above, since nobody
+ *  knows a first marathon closer. */
+function newRunnerRaceSpan(raceMinutes: number): string {
+  const longest = raceMinutes * NEW_RUNNER_RACE_SPREAD;
+  if (raceMinutes >= 240)
+    return `${Math.round(raceMinutes / 60)} to ${Math.round(longest / 60)} hours`;
+  const step = raceMinutes >= 120 ? 15 : 5;
+  const at = (minutes: number) => Math.round(minutes / step) * step;
+  return longest < 60
+    ? `${at(raceMinutes)} to ${at(longest)} min`
+    : `${formatDuration(at(raceMinutes) * 60)} to ${formatDuration(at(longest) * 60)}`;
+}
 
 /** A race's name inside a sentence, as the Realign toast has them. */
 const RACE_IN_A_SENTENCE: Record<RaceDistance, string> = {
@@ -174,8 +198,9 @@ function aboutTime(minutes: number): string {
  * where it is longer (`longestRunMinutes`), as a long run is once the
  * window is over (`newRunnerHoldsLongRun`). Each of the plan's runs is the
  * longest of its kind within it, and a taper week's sit below it. The race
- * is timed at `NEW_RUNNER_RACE_PACE_S_PER_KM`. The line suggests
- * run-walking the race or a later date. It never holds up the plan.
+ * is timed at `NEW_RUNNER_RACE_PACE_S_PER_KM`, and said as a span
+ * (`newRunnerRaceSpan`). The line suggests walk breaks or a later date. It
+ * never holds up the plan.
  *
  * Null for anyone who isn't new to running (`newRunnerUntil` null), and
  * without a race date of today or later.
@@ -212,7 +237,7 @@ export function newRunnerRaceNote(input: {
   const plan = runWalk
     ? "Your plan is still run-walk by then"
     : `Your plan builds to about ${aboutTime(longestRun)} of running by then`;
-  return `${plan}, and a ${RACE_IN_A_SENTENCE[distance]} takes about ${aboutTime(raceMinutes)}. You can run-walk it, or choose a later date.`;
+  return `${plan}, and a ${RACE_IN_A_SENTENCE[distance]} takes about ${newRunnerRaceSpan(raceMinutes)}. Walk breaks are fine in a race. Plan them before you need them, or choose a later date.`;
 }
 
 /**
@@ -295,7 +320,7 @@ function distanceWords(km: number, unit: DistanceUnit): string {
  * none), whether the long run climbs to it (a long run longer than the
  * first), and how many tempo and interval sessions.
  */
-function weeksHold(weeks: readonly ScheduledRunDay[][]): {
+function weeksHold(weeks: readonly (readonly ScheduledRunDay[])[]): {
   /** What it counts for against the race's distance: a long run by time
    *  (C1) counts too (`longRunKmHeld`). */
   longestKm: number;
@@ -403,6 +428,8 @@ export interface RaceGoalPlannerInput {
   distanceUnit?: DistanceUnit;
 }
 
+const FIRST_TRIAL = "time_trial_3k";
+
 export interface RaceGoalPlannerState {
   status: RacePlannerStatus;
   /** Natural (unclamped) weeks until the race, for display. 0 on race day. */
@@ -435,6 +462,15 @@ export interface RaceGoalPlannerState {
    *  the race's plan reaches in the weeks left (`runwayFromStart`): the
    *  longest run each builds to before race week. Null when it can. */
   shortOfRace: { reaches: string; raceNeeds: string } | null;
+  /** B5: the line that says the run days can't hold the week they run now
+   *  (`runDaysHoldLine`); null where they can. */
+  runDaysHold: string | null;
+  /** The plan's weeks before race week, the first whole one first: what a
+   *  usual week of it holds (`runDaysForNowLine`). */
+  wholeWeeks: readonly (readonly ScheduledRunDay[])[];
+  /** The plan's week that holds the 3 km time trial a runner with no paces
+   *  sets them from; null where it holds none. */
+  firstTrialWeek: number | null;
   /** Post-race easy weeks (5k=1, 10k=2, half=3, marathon=4). */
   recoveryWeeks: number;
   compressed: boolean;
@@ -445,75 +481,13 @@ export interface RaceGoalPlannerState {
   ctaLabel: string;
 }
 
-/**
- * Compute the planner preview for the current draft inputs. Pure — safe to call
- * from a useMemo on every keystroke.
- */
-export function getRaceGoalPlannerState(
-  input: RaceGoalPlannerInput
-): RaceGoalPlannerState {
+/** A race plan as the save builds it from these inputs: the SAME engine and
+ *  derivation, for the preview and for what each tuning choice changes. */
+function racePlanOf(input: RaceGoalPlannerInput) {
   const { distance, targetDate, currentDate, liftDays, weeklyRunDays } = input;
-  /* Run26 (2): the race as the plan reads it, its climb with it, and
-     whether its long runs are sized in time on feet. */
   const climb =
     input.climbM && input.climbM > 0 ? { climbM: input.climbM } : {};
-  const inTime = sizesLongRunsInTime({ distance, ...climb });
-
-  // Distance-only fields are valid in every state (no date needed).
-  const distanceLabel = raceDistanceLabel(distance);
-  const idealWeeks = getRaceMinWeeks(distance);
-  const floorWeeks = getRaceFloorWeeks(distance);
-  const recoveryWeeks = recoveryWeeksForDistance(distance);
-  const doubleDays = Math.max(0, liftDays + weeklyRunDays - 7);
-
-  const emptyBase: RaceGoalPlannerState = {
-    status: "empty",
-    weeksOut: 0,
-    daysOut: 0,
-    idealWeeks,
-    floorWeeks,
-    distanceLabel,
-    firstWeekPhase: "",
-    recommendedRunDays: weeklyRunDays,
-    doubleDays,
-    hardClashDays: 0,
-    timeLimitedRuns: 0,
-    firstWeekMinutes: 0,
-    runWalkWeeks: false,
-    newRunnerNote: null,
-    shortOfRace: null,
-    recoveryWeeks,
-    compressed: false,
-    belowFloor: false,
-    statusTitle: "",
-    statusDescription: "Choose your race date to preview the plan.",
-    ctaLabel: "",
-  };
-
-  // ── State A — no date chosen.
-  if (!targetDate) return emptyBase;
-
-  // ── State B — past date (mirrors ProgrammeSettings `raceDateInvalid`:
-  // past-or-empty only, so a date == currentDate is VALID and falls through).
-  if (targetDate < currentDate) {
-    return {
-      ...emptyBase,
-      status: "invalid",
-      statusDescription: "Pick a future race date.",
-    };
-  }
-
-  // Truthful display values (natural, unclamped). The engine clamps totalWeeks
-  // to a floor of 2, so we never surface that as the headline.
   const now = parseLocalDate(currentDate);
-  const target = parseLocalDate(targetDate);
-  const daysOut = Math.max(
-    0,
-    Math.round((target.getTime() - now.getTime()) / 86400000)
-  );
-  const weeksOut = Math.ceil(daysOut / 7);
-
-  // Build the plan through the SAME engine + derivation the save path uses.
   const weekSchedule = planWeekSchedule(
     liftDays,
     weeklyRunDays,
@@ -563,16 +537,117 @@ export function getRaceGoalPlannerState(
   // The week the save plans (Run19): from today, over a continuing plan's
   // kept days, or next week's runs when none of this week's run days is
   // left (`raceWeekFromToday`).
-  const {
-    plan,
-    runDays: firstWeek,
-    weekStart,
-  } = raceWeekFromToday(
+  const generated = raceWeekFromToday(
     (from) => generateFrom(from, input.runningBaseline),
     { currentDate, weekStart: localWeekKey(now) },
     currentDate,
     keptInFirstWeek(input.existingState, continued)
   );
+  return { continued, coming, generateFrom, generated, weekSchedule };
+}
+
+/**
+ * B8: what each of Pgm6's choices does to this race plan
+ * (`tuningEffectOf`), each built as the save would build it. Null with no
+ * race date to plan to.
+ */
+export function raceTuningEffect(
+  input: RaceGoalPlannerInput
+): TuningEffect | null {
+  if (!input.targetDate || input.targetDate < input.currentDate) return null;
+  const { plan } = racePlanOf(input).generated;
+  return tuningEffectOf({
+    tuning: input.tuning ?? DEFAULT_RUN_TUNING,
+    weeksAt: (tuning) => {
+      const { generated } = racePlanOf({ ...input, tuning });
+      return [generated.runDays, ...generated.plan.weeks.slice(1)].slice(0, -1);
+    },
+    hasRaceDate: true,
+    shortRunway: plan.compressed && !plan.blockInputs?.readyShort,
+    runDays: input.weeklyRunDays,
+    longestRun: (weeks) => {
+      const held = weeksHold([...weeks, []]);
+      if (held.longestKm > 0)
+        return distanceWords(held.longestKm, input.distanceUnit ?? "km");
+      return held.longestMinutes > 0 ? aboutTime(held.longestMinutes) : null;
+    },
+  });
+}
+
+/**
+ * Compute the planner preview for the current draft inputs. Pure — safe to call
+ * from a useMemo on every keystroke.
+ */
+export function getRaceGoalPlannerState(
+  input: RaceGoalPlannerInput
+): RaceGoalPlannerState {
+  const { distance, targetDate, currentDate, liftDays, weeklyRunDays } = input;
+  /* Run26 (2): the race as the plan reads it, its climb with it, and
+     whether its long runs are sized in time on feet. */
+  const climb =
+    input.climbM && input.climbM > 0 ? { climbM: input.climbM } : {};
+  const inTime = sizesLongRunsInTime({ distance, ...climb });
+
+  // Distance-only fields are valid in every state (no date needed).
+  const distanceLabel = raceDistanceLabel(distance);
+  const idealWeeks = getRaceMinWeeks(distance);
+  const floorWeeks = getRaceFloorWeeks(distance);
+  const recoveryWeeks = recoveryWeeksForDistance(distance);
+  const doubleDays = Math.max(0, liftDays + weeklyRunDays - 7);
+
+  const emptyBase: RaceGoalPlannerState = {
+    status: "empty",
+    weeksOut: 0,
+    daysOut: 0,
+    idealWeeks,
+    floorWeeks,
+    distanceLabel,
+    firstWeekPhase: "",
+    recommendedRunDays: weeklyRunDays,
+    doubleDays,
+    hardClashDays: 0,
+    timeLimitedRuns: 0,
+    firstWeekMinutes: 0,
+    runWalkWeeks: false,
+    newRunnerNote: null,
+    shortOfRace: null,
+    runDaysHold: null,
+    wholeWeeks: [],
+    firstTrialWeek: null,
+    recoveryWeeks,
+    compressed: false,
+    belowFloor: false,
+    statusTitle: "",
+    statusDescription: "Choose your race date to preview the plan.",
+    ctaLabel: "",
+  };
+
+  // ── State A — no date chosen.
+  if (!targetDate) return emptyBase;
+
+  // ── State B — past date (mirrors ProgrammeSettings `raceDateInvalid`:
+  // past-or-empty only, so a date == currentDate is VALID and falls through).
+  if (targetDate < currentDate) {
+    return {
+      ...emptyBase,
+      status: "invalid",
+      statusDescription: "Pick a future race date.",
+    };
+  }
+
+  // Truthful display values (natural, unclamped). The engine clamps totalWeeks
+  // to a floor of 2, so we never surface that as the headline.
+  const now = parseLocalDate(currentDate);
+  const target = parseLocalDate(targetDate);
+  const daysOut = Math.max(
+    0,
+    Math.round((target.getTime() - now.getTime()) / 86400000)
+  );
+  const weeksOut = Math.ceil(daysOut / 7);
+
+  const { continued, coming, generateFrom, generated, weekSchedule } =
+    racePlanOf(input);
+  const { plan, runDays: firstWeek, weekStart } = generated;
   // The plan's weekly shape, before today's cut: what a week of it holds.
   // A lead-in holds the days left only, so the shape is the first week's.
   const shapeWeek = plan.weeks[plan.leadInWeek ? 1 : 0] ?? [];
@@ -750,6 +825,11 @@ export function getRaceGoalPlannerState(
       shortLine ??
       `Full Base → Build → Taper → Race progression for your ${lower}.${shortBaseLine}${peakLine}`;
     ctaLabel = "Save race plan";
+  } else if (status === "compressed" && plan.blockInputs?.readyShort) {
+    // B4: they already run what the full plan would have reached by now.
+    statusTitle = "Short runway";
+    statusDescription = `${shortLine ? `${shortLine} ` : ""}${weeksOut} weeks is short, and your running is already where a full ${lower} plan would be by now. The plan keeps its faster runs.`;
+    ctaLabel = "Save race plan";
   } else if (status === "compressed") {
     statusTitle = "Short runway";
     // C's line first where it holds (the owner's, 1 November 2026), else
@@ -771,6 +851,13 @@ export function getRaceGoalPlannerState(
     ctaLabel = "Save mostly-easy plan";
   }
 
+  // Counted from the plan's first full week, as its weeks are.
+  const trialAt = plan.weeks
+    .slice(plan.leadInWeek ? 1 : 0)
+    .findIndex((week) => week.some((run) => run.templateId === FIRST_TRIAL));
+  const timeLimitedRuns = plan.weeks
+    .flat()
+    .filter((run) => run.timeLimit).length;
   return {
     status,
     weeksOut,
@@ -782,7 +869,12 @@ export function getRaceGoalPlannerState(
     recommendedRunDays,
     doubleDays,
     hardClashDays,
-    timeLimitedRuns: plan.weeks.flat().filter((run) => run.timeLimit).length,
+    firstTrialWeek: trialAt < 0 ? null : trialAt + 1,
+    wholeWeeks:
+      weekStart === localWeekKey(now)
+        ? wholeWeeksOf(plan.weeks.slice(0, -1), currentDate)
+        : plan.weeks.slice(0, -1),
+    timeLimitedRuns,
     firstWeekMinutes: week0.reduce((total, run) => {
       const template = RUN_TEMPLATES.find(
         (candidate) => candidate.id === run.templateId
@@ -809,6 +901,19 @@ export function getRaceGoalPlannerState(
         : null,
     }),
     shortOfRace,
+    runDaysHold:
+      plan.belowFloor ||
+      timeLimitedRuns > 0 ||
+      input.tuning?.volume === "lighter" ||
+      (input.recentLayoff ?? "none") !== "none" ||
+      coming.comingBack
+        ? null
+        : runDaysHoldLine({
+            runningBaseline: input.runningBaseline,
+            runDays: weeklyRunDays,
+            weeks: plan.weeks.slice(0, -1),
+            easyPaceSPerKm: sizedAt,
+          }),
     recoveryWeeks,
     compressed: plan.compressed,
     belowFloor: plan.belowFloor,
@@ -842,6 +947,10 @@ export interface RaceTargetVerdict {
   line: string;
 }
 
+/** A marathon's time to the minute, "3:59": a range isn't known closer. */
+const toTheMinute = (seconds: number): string =>
+  finishTimeLabel(Math.round(seconds / 60) * 60).replace(/:00$/, "");
+
 export function raceTargetVerdict(input: {
   distance: RaceDistance;
   targetTimeS: number | undefined;
@@ -856,11 +965,25 @@ export function raceTargetVerdict(input: {
   /** F3: the fitness is from before a break (`pacedFromBeforeBreak`), so it
    *  is not called recent. */
   afterBreak?: boolean;
+  /** C3: the minutes a week they said they run, for someone with no recorded
+   *  running to read a weekly distance from. */
+  statedWeeklyMinutes?: number | null;
 }): RaceTargetVerdict | null {
   const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
-  const running = input.afterBreak
-    ? "your running before your break"
-    : "your recent running";
+  const recordedKm =
+    avgWeeklyKm != null && avgWeeklyKm > 0 ? avgWeeklyKm : null;
+  // C3: with no runs on record the fitness is the race time they typed.
+  const typedRace =
+    recordedKm === null && runFitness?.source === "manual"
+      ? (Object.keys(DISTANCE_METERS) as RaceDistance[]).find(
+          (d) => DISTANCE_METERS[d] === runFitness.benchmark?.distanceM
+        )
+      : undefined;
+  const running = typedRace
+    ? `your ${RACE_IN_A_SENTENCE[typedRace]} time`
+    : input.afterBreak
+      ? "your running before your break"
+      : "your recent running";
   if (!targetTimeS || targetTimeS <= 0) return null;
   const meters = DISTANCE_METERS[distance];
   const targetVdot = vdotFromRace(meters, targetTimeS);
@@ -872,7 +995,9 @@ export function raceTargetVerdict(input: {
   const gap = targetVdot - currentVdot;
   const band = raceTargetBand(gap);
   const phrase: Record<RaceTargetBand, string> = {
-    on_track: `${running} already implies this shape`,
+    on_track: typedRace
+      ? `${running} points to this`
+      : `${running} already implies this shape`,
     within_reach: `within reach of ${running}`,
     stretch: `a stretch beyond ${running}`,
     long_shot: `well beyond what ${running} implies`,
@@ -890,15 +1015,36 @@ export function raceTargetVerdict(input: {
     (enriches && goalPaceHeldBack(currentVdot, targetVdot, goalPaceS))
       ? " Training paces stay on your current fitness until the gap closes."
       : "";
-  const durability =
-    distance === "marathon" && avgWeeklyKm != null && avgWeeklyKm > 0
-      ? marathonDurabilityRange(runFitness ?? null, avgWeeklyKm)
+  /* The runs on record, else the minutes they gave, at the middle of their
+     easy band: most of a week is run there, and a week's distance is all the
+     range reads. */
+  const stated =
+    recordedKm === null && (input.statedWeeklyMinutes ?? 0) > 0
+      ? input.statedWeeklyMinutes!
       : null;
-  const durabilityNote =
-    durability && durability.slowS > targetTimeS + 600 && avgWeeklyKm != null
-      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)} a week lately, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
-      : "";
-  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
+  const weeklyKm =
+    recordedKm ??
+    (stated === null
+      ? null
+      : (stated * 60) / ((table.easy[0] + table.easy[1]) / 2));
+  const durability =
+    distance === "marathon" && weeklyKm !== null
+      ? marathonDurabilityRange(runFitness ?? null, weeklyKm)
+      : null;
+  const range =
+    durability && durability.slowS > targetTimeS + 600
+      ? `${toTheMinute(durability.fastS)} to ${toTheMinute(durability.slowS)}`
+      : null;
+  // The week comes first where it doubts the goal: the race time approved it
+  // in one sentence and the week questioned it in the next.
+  const week =
+    recordedKm !== null
+      ? `the ${Math.round(distanceIn(recordedKm * 1000, unit))} ${distanceUnitLabel(unit)} a week you have run lately`
+      : `the ${stated} minutes a week you told us`;
+  const reading = range
+    ? `at ${week}, ${range} is more likely (a Tropos estimate, not a promise)`
+    : `${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise)`;
+  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${reading}.${holdNote}`;
   return {
     band,
     goalPaceS,

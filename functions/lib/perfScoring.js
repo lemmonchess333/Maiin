@@ -307,14 +307,17 @@ function generatePlanAdjustments(doc) {
  * 0 is a real answer (a runner plans no lifts), so the goal's default stands
  * in only when nothing at all is planned. `weeklyRunDaysTarget` wins over the
  * legacy `weeklyRunsTarget`, as in `getWeeklyRunTarget` (scheduleUtils.ts)
- * and `fellBehindWeek.js`. Mirrors src/lib/performanceEngine.ts.
+ * and `fellBehindWeek.js`. A plan whose weeks hold fewer runs than the days
+ * chosen (`runsInPlan`, lib/plannedRunDays.js) is counted at the runs it
+ * holds. Mirrors src/lib/performanceEngine.ts.
  */
 function weeklySessionTarget(profile) {
   const count = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
-  const runs =
+  const chosen =
     typeof profile.weeklyRunDaysTarget === "number"
       ? count(profile.weeklyRunDaysTarget)
       : count(profile.weeklyRunsTarget);
+  const runs = Math.min(chosen, count(profile.runsInPlan) || chosen);
   const planned = count(profile.weeklyWorkoutsTarget) + runs;
   if (planned > 0) return planned;
   return profile.goal === "cut" ? 3 : profile.goal === "lean bulk" ? 5 : 4;
@@ -329,7 +332,7 @@ function weeklySessionTarget(profile) {
  *
  * @param {object} agg     window aggregate (lift/run/meal/bodyweight)
  * @param {object} bl       normalised baseline { liftTonnage, liftHardSets, runKm, runLongKm, weeksUsed }
- * @param {object} profile  { goal?, weeklyWorkoutsTarget?, weeklyRunDaysTarget?, weeklyRunsTarget?, targetCalories?, targetProtein? }
+ * @param {object} profile  { goal?, weeklyWorkoutsTarget?, weeklyRunDaysTarget?, weeklyRunsTarget?, runsInPlan?, targetCalories?, targetProtein? }
  * @param {number} [previousWeekPI]
  */
 function scorePerformance(agg, bl, profile, previousWeekPI, weekBeforePreviousPI) {

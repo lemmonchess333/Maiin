@@ -26,8 +26,10 @@ import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { isHardRun } from "@/lib/hybridGuidance";
 import { claimableRuns, claimMapFor } from "@/lib/runClaims";
 import { runDocument, type FinishedRun } from "@/lib/runCompletion";
@@ -65,14 +67,24 @@ import {
 } from "@/features/program/fetchRecentLayoff";
 import {
   layoffFromRuns,
+  LONGEST_RECENT_RUN_DAYS,
   type DatedRun,
   type LayoffClass,
 } from "@/features/program/layoffDetection";
 import type {
   ProgramState,
+  RoadRaceDistance,
   ScheduledRunDay,
 } from "@/features/program/programTypes";
-import type { RunningBaseline } from "@/features/program/runningBaseline";
+import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import {
+  isRunningBaseline,
+  type RunningBaseline,
+} from "@/features/program/runningBaseline";
+import { buildPlan } from "@/features/program/planBuilder";
+import { profileNewRunnerUntil } from "@/features/program/newRunner";
+import { newRaceStart } from "@/features/program/runningStartDraft";
+import { usualRunning } from "@/features/program/usualRunning";
 import {
   climbEffortFactor,
   isRoadDistance,
@@ -148,6 +160,9 @@ export interface RunHabits {
   /** What they say to "Did you run all of it?" after a run-walk session:
    *  "Yes" unless named. */
   ranAll?: RanAll;
+  /** C2: on the first morning of season week `week` they save another race
+   *  in the run plan editor, on the Sunday `inWeeks` weeks on. */
+  newRace?: { week: number; distance: RoadRaceDistance; inWeeks: number };
 }
 
 /** One run, as done and as the app took it. */
@@ -582,6 +597,79 @@ export class RunSide {
    *  layoff comes from and a running starting point climbs from. */
   recentRuns(): DatedRun[] {
     return datedRuns(this.saved.slice(0, RECENT_RUN_SCAN_LIMIT));
+  }
+
+  /**
+   * C2: another race saved in the run plan editor (`RunPlanSettings`), with
+   * what its save hands `buildPlan` for a race: the person's own running
+   * where the race starts a block of its own (`newRaceStart`), the runs of
+   * the last 30 days, and the lifts as they stand.
+   */
+  saveNewRace(
+    state: ProgramState,
+    profile: UserProfile,
+    date: string,
+    race: NonNullable<RunHabits["newRace"]>
+  ): { state: ProgramState; profile: UserProfile } {
+    const goal = {
+      distance: race.distance,
+      targetDate: day(localWeekKey(parseLocalDate(date)), 7 * race.inWeeks - 1),
+    };
+    const given = isRunningBaseline(profile.runningBaseline)
+      ? profile.runningBaseline
+      : null;
+    const start =
+      given &&
+      newRaceStart({
+        usual: usualRunning(datedRuns(this.saved), date, state.runPlan, state),
+        given,
+        runPlan: state.runPlan,
+        goal,
+        today: date,
+      });
+    const plan = buildPlan({
+      primaryGoal: profile.primaryGoal ?? "general",
+      nutritionPhase: getNutritionPhase(profile),
+      experience: profile.experience ?? "beginner",
+      previousExperience: profile.experience ?? "beginner",
+      bodyweightKg: profile.weightKg,
+      sex: profile.sex,
+      liftDays: profile.weeklyWorkoutsTarget ?? 0,
+      preferredSplit:
+        !profile.preferredSplit || profile.preferredSplit === "auto"
+          ? "full_body"
+          : profile.preferredSplit,
+      runMode: "race_prep",
+      weeklyRunDays: getWeeklyRunTarget(profile) || 3,
+      recentLayoff: this.layoff(date),
+      recentRuns: datedRuns(this.saved).filter(
+        (run) => run.date! > day(date, -LONGEST_RECENT_RUN_DAYS)
+      ),
+      newRunnerUntil: profileNewRunnerUntil(profile),
+      weekSchedule: profile.weekSchedule,
+      runFitness: profile.runFitness ?? null,
+      runningBaseline: start ?? given,
+      raceGoal: goal,
+      equipment: profile.equipment ?? "full_gym",
+      injuries: profile.injuries ?? [],
+      ...(profile.raceLegTrim === undefined
+        ? {}
+        : { raceLegTrim: profile.raceLegTrim }),
+      currentDate: date,
+      existingState: state,
+      preserveHistory: true,
+    });
+    this.events.push(
+      `${date}: saved a ${goal.distance} on ${goal.targetDate}, from ${
+        start
+          ? `their last block (${String(start.weeklyMinutes)} min a week, longest ${String(start.longestRunMinutes)} min)`
+          : "the running they gave"
+      }`
+    );
+    return {
+      state: plan.programState,
+      profile: { ...profile, ...plan.profileUpdates } as UserProfile,
+    };
   }
 
   /** Home's claim map. */

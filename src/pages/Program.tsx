@@ -155,6 +155,7 @@ function ProgramInner() {
     applyCrowdedWeek,
     revertCrowdedWeek,
     carryRunToMonday,
+    overrideRunDay,
     undoCarriedRun,
     changeRunPause,
     skipRecoveryEarly,
@@ -1287,6 +1288,7 @@ function ProgramInner() {
           applyCrowdedWeek={applyCrowdedWeek}
           revertCrowdedWeek={revertCrowdedWeek}
           carryRunToMonday={carryRunToMonday}
+          overrideRunDay={overrideRunDay}
           undoCarriedRun={undoCarriedRun}
           changeRunPause={changeRunPause}
           skipRecoveryEarly={skipRecoveryEarly}
@@ -1433,6 +1435,7 @@ function ProgramInner() {
           applyCrowdedWeek={applyCrowdedWeek}
           revertCrowdedWeek={revertCrowdedWeek}
           carryRunToMonday={carryRunToMonday}
+          overrideRunDay={overrideRunDay}
           undoCarriedRun={undoCarriedRun}
           changeRunPause={changeRunPause}
           skipRecoveryEarly={skipRecoveryEarly}

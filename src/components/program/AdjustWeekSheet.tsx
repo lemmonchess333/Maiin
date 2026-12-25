@@ -169,6 +169,8 @@ interface AdjustWeekSheetProps {
   /** Run20 (5): the day a new runner's first weeks end, for the eased runs
    *  (`planEasierWeek`). */
   newRunnerUntil?: string | null;
+  /** A3: and the day their build counts from (`planNewRunnerBuildFrom`). */
+  newRunnerBuildFrom?: string | null;
   /** Eng1 call 16: the highest long run the block has held, for the eased
    *  long run, a rung under it (`planEasierWeek`). */
   heldLong?: HeldLongRun | null;
@@ -282,6 +284,7 @@ export default function AdjustWeekSheet({
   initialIntent,
   uid,
   newRunnerUntil = null,
+  newRunnerBuildFrom = null,
   heldLong = null,
 }: AdjustWeekSheetProps) {
   const todayKey = localDateString();
@@ -289,8 +292,15 @@ export default function AdjustWeekSheet({
   // plan is easing the runs itself.
   const noEase = easedThisWeek || !!pause;
   const swaps = useMemo(
-    () => planEasierWeek(runDays, todayKey, newRunnerUntil, heldLong),
-    [runDays, todayKey, newRunnerUntil, heldLong]
+    () =>
+      planEasierWeek(
+        runDays,
+        todayKey,
+        newRunnerUntil,
+        heldLong,
+        newRunnerBuildFrom
+      ),
+    [runDays, todayKey, newRunnerUntil, heldLong, newRunnerBuildFrom]
   );
 
   // The inputs are applied on mount and again whenever one of them changes

@@ -36,6 +36,7 @@ const workoutVolume = require("./lib/workoutVolume");
 // (isVolumeEligible); keep all three in lockstep when the rule changes.
 const { isVolumeEligibleRun } = require("./lib/runEligibility");
 const { isActiveMealDoc } = require("./lib/mealDocs");
+const { runsThePlanHolds } = require("./lib/plannedRunDays");
 const { getNutritionPhase } = require("./lib/nutritionPhase");
 
 // Which calorie target adherence is scored against. Not always
@@ -735,9 +736,11 @@ async function computeAndWritePerformanceForUser(
   try {
     const now = options.now || new Date();
     // The profile first: the window's last day is the person's today.
-    const [profileSnap, lifetimeData] = await Promise.all([
-      db.collection("users").doc(uid).get(),
+    const userRef = db.collection("users").doc(uid);
+    const [profileSnap, lifetimeData, programSnap] = await Promise.all([
+      userRef.get(),
       fetchLifetimeData(uid),
+      userRef.collection("programState").doc("current").get(),
     ]);
     const profile = profileSnap.exists ? profileSnap.data() : {};
     const timezone = profile.timezone || null;
@@ -846,6 +849,10 @@ async function computeAndWritePerformanceForUser(
         weeklyWorkoutsTarget: profile.weeklyWorkoutsTarget,
         weeklyRunDaysTarget: profile.weeklyRunDaysTarget,
         weeklyRunsTarget: profile.weeklyRunsTarget,
+        runsInPlan: runsThePlanHolds(
+          programSnap.exists ? programSnap.data() : null,
+          computeKey
+        ),
         targetCalories: scoringCalories,
         targetProtein: profile.targetProtein,
       },

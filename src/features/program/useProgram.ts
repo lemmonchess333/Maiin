@@ -3962,7 +3962,8 @@ export function useProgram() {
     if (!saved || !planned) return refuse(inRecovery);
     const timing: RaceTiming = planned.belowFloor
       ? "below-floor"
-      : planned.compressed
+      : // B4: a runner ready for the few weeks runs the ordinary plan in them.
+        planned.compressed && !planned.blockInputs?.readyShort
         ? "compressible"
         : "healthy";
     logger.log(

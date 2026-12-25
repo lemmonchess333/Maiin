@@ -1,3 +1,4 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
 import type { UserProfile } from "@/lib/auth";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
 import { plannedIntervalPaceSPerKm } from "./intervalRest";
@@ -737,10 +738,13 @@ function sessionsAhead(
   const unit = resolveDistanceUnit(profile?.preferredDistanceUnit);
   const runName = (runDay: ScheduledRunDay) => {
     const template = templateOfRunDay(runDay);
-    return runSessionName(
-      template,
-      racePaceWorkFor(template, profile, programState?.runPlan),
-      unit
+    return nameWithOffer(
+      runSessionName(
+        template,
+        racePaceWorkFor(template, profile, programState?.runPlan),
+        unit
+      ),
+      runDay
     );
   };
   return (daysAhead) => {
@@ -874,10 +878,13 @@ function runNameAndPace(
   return {
     racePace,
     name: template
-      ? runSessionName(
-          template,
-          racePace,
-          resolveDistanceUnit(profile?.preferredDistanceUnit)
+      ? nameWithOffer(
+          runSessionName(
+            template,
+            racePace,
+            resolveDistanceUnit(profile?.preferredDistanceUnit)
+          ),
+          runDay
         )
       : null,
   };

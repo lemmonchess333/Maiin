@@ -88,8 +88,9 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
  *   within a quarter of it, 166 minutes after 139 where it was 163 after
  *   129 (`volume-jump`), and the 10K's own sharpener, 4 × 1 km at 10K pace,
  *   holds their first taper week at 94 minutes of the build's 180, where
- *   8 × 400 m held 90 of 182 (`taper-cut`). Sub-3:30 keeps its
- *   `volume-jump` with a second quality day.
+ *   8 × 400 m held 90 of 182 (`taper-cut`). Sub-3:30 kept its
+ *   `volume-jump` with a second quality day until B6: a week whose long run
+ *   holds race-pace blocks has one session beside it, and is shorter.
  * - F4 `lift:misses`: the lifting side's, on a hybrid.
  *
  * Since 24 December 2026 a new plan's lifts sit no further in a row than
@@ -107,16 +108,22 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      the week after a cutback is over a quarter on it, as every race plan's
      are. */
   "older-half-runner": ["spike", "volume-jump"],
-  "sub-3-30": ["spike", "volume-jump"],
+  "sub-3-30": ["spike"],
+  "fit-short-runway": ["spike"],
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],
   // The spaced week moves the holds: the squat's, which Eng1 call 9 brought,
   // is gone here, and the trimmed hybrid's bench waits through its race build.
   "year-out-marathon": ["spike", "volume-jump"],
+  /* C2: a marathon and the half after it, both on the ladder every race plan
+     climbs. */
+  "half-after-marathon": ["spike", "volume-jump"],
   "hybrid-3-4-trim": ["lift:stall:bench-press", "spike", "volume-jump"],
   "hybrid-3-4-no-trim": ["spike", "volume-jump"],
-  "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike"],
-  "hybrid-2-3-no-trim": ["lift:misses:overhead-press", "spike"],
+  /* B2: a step-back week gives up its faster run, so the week after it is
+     over a quarter on it. */
+  "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike", "volume-jump"],
+  "hybrid-2-3-no-trim": ["lift:misses:overhead-press", "spike", "volume-jump"],
   /* Run24 (3): a plan with no race date, build to 10K on four runs. Its
      long run climbs a 2 km rung at a time from the runner's own 8 km to
      the goal's 12 (Run24 (6)'s ladder), each rung past the single-run
@@ -125,19 +132,13 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   /* The owner's own set-up (R5): six run days and six lift days, a
      marathon 25 weeks out from about 3 km a run. The long run climbs a rung
      a done week from their 25 minutes, at the pace of their own runs, each
-     rung past the single-run guard (`spike`, Run23's one-rung steps). The
-     marathon read whole (R1) gives a benchmark 5 VDOT under them
-     (`derived-low`). It waits for them to accept it, so it sets no paces,
-     and the run summary judges no run against it: it no longer calls
-     their recovery runs too fast.
+     rung past the single-run guard (`spike`, Run23's one-rung steps). On
+     25 minutes a week the plan runs two or three of the six days to begin
+     with (B2), so the long run is a large share of them (`long-share`).
+     From the build it holds one faster session a week, whose time trials
+     keep their paces with them, and the taper keeps its long runs.
      Six lift days leave a major group out of some weeks
-     (`lift:acsm-coverage`). With the rolling base before its 20-week block
-     (Run24 (3)) and the block's sizes kept (`RaceBlockInputs`), the build
-     holds a 20 km long run, which this runner skips, so the taper's reduced
-     long runs (14 and 12 km) are past the 50 minutes their own running has
-     climbed to, and the starting point's fit makes each an easy run of
-     those minutes (a 6 km long run takes 51 at their pace): no long run in
-     the two weeks before race week (`taper-long`). With the race build's
+     (`lift:acsm-coverage`). With the race build's
      leg trim on by default (Eng1 call 4), their Romanian deadlift no longer
      stalls. */
   /* Run26 (2): a 50K over hills on four runs and about five hours a week,
@@ -145,17 +146,20 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      feet, each past the single-run guard (`spike`), as every race plan's
      rungs are; the week after each step-back climbs back over a quarter
      on the week before it (`volume-jump`) while it stays under Run24 (6)'s
-     15% over the last week that was not one; and on four runs a 3½-hour
-     long run is over half the week in most build weeks (`long-share`), the
-     price of an ultra on four days. Its two back-to-back weekends are the
-     pair the plan holds on purpose, which `back-to-back` leaves out. */
-  "trail-50k": ["long-share", "spike", "volume-jump"],
+     15% over the last week that was not one. B5 took its `long-share`: the
+     midweek run grew to 75 minutes, up to the week they run now. Its two
+     back-to-back weekends are the pair the plan holds on purpose, which
+     `back-to-back` leaves out. */
+  "trail-50k": ["spike", "volume-jump"],
   /* Run26 (2): a flat 100K on five runs. Its rungs, in kilometres in the
      rolling base and in time on feet in the block, each pass the
      single-run guard (`spike`). Its back-to-back weeks hold the
      medium-long under the hour where no weekday is clear of the weekend,
-     so Monday is not one more demanding day after it. */
-  "road-100k": ["spike"],
+     so Monday is not one more demanding day after it. B5's `volume-jump`:
+     its base weeks hold the 330 minutes they run now, so the week after a
+     cutback is over a quarter on it, as every race plan's are, and level
+     with the last week that was not one. */
+  "road-100k": ["spike", "volume-jump"],
   /* Eng1 call 3: a leg day that slides onto the long run's eve now gives
      the day to a lighter lift. The owner's season reorders from week 7,
      and its Romanian deadlift stall is gone from it. With calls 3, 4 and 9
@@ -168,12 +172,10 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      H3: the week after the race now opens on upper-body days and its squat
      is at half weight, which breaks that run. */
   "owner-marathon": [
-    "derived-low",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
     "long-share",
     "spike",
-    "taper-long",
     "volume-jump",
   ],
 };

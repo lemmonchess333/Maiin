@@ -1,4 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { generateRacePlanV2 } from "../runScheduler";
 import { dateForDayOfWeek } from "@/lib/dateHelpers";
@@ -10,7 +14,34 @@ import {
   rebuiltWeekFromToday,
   keptInFirstWeek,
 } from "../racePlanContinuation";
-import type { RunPlan, ScheduledRunDay } from "../programTypes";
+import type { RaceDistance, RunPlan, ScheduledRunDay } from "../programTypes";
+import {
+  firstWeekOf,
+  newBlockLine,
+  newBlockStart,
+  newOngoingStart,
+  usualRunningSource,
+} from "../runningStartDraft";
+import { RACE_CONFIGS } from "../runPlanTiming";
+import { plannedMinutes } from "../sessionDose";
+import type { RunningBaseline } from "../runningBaseline";
+import { usualRunning } from "../usualRunning";
+import { layoffFromRuns } from "../layoffDetection";
+import {
+  addDays,
+  follow,
+  longKmOf,
+  idsOf,
+  marathonRunner,
+  minutesOf,
+  mondayOf,
+  openOn,
+  plannedFrom,
+  runsRead,
+  seasonDay,
+  startSeason,
+  type SeasonAt,
+} from "@/test/runReturns";
 
 const goal = { distance: "marathon" as const, targetDate: "2026-11-29" };
 const base: PlanBuilderInput = {
@@ -457,6 +488,215 @@ describe("a race plan saved before its week has rolled", () => {
       true
     );
     expect(saved.liftWeekKey).toBe("2026-10-05");
+  });
+});
+
+/* C2 (23 December 2026): a new race started again from the numbers given at
+   setup. A marathon runner ten weeks in, at a 22 km long run, opened a half
+   on 10 km; the same marathon moved 29 days opened on 14 where 28 days kept
+   20. A runner on four days who told setup 180 minutes a week and an hour's
+   longest run, through ten weeks of the real engine. */
+describe("a new plan starts from the running done", () => {
+  const day = seasonDay(10);
+  const given = (at: SeasonAt) => at.profile.runningBaseline as RunningBaseline;
+  function tenWeeksIn(): SeasonAt {
+    const who = marathonRunner(18, 4);
+    const at = startSeason({
+      ...who,
+      before: { ...who.before!, weeklyMinutes: 180, longestMinutes: 60 },
+    });
+    return openOn(follow(at, seasonDay(1), day), day);
+  }
+  const at = tenWeeksIn();
+  const usual = usualRunning(at.runs, day, at.state.runPlan);
+  /** The first week of the plan saved today for `goal`, as the run plan
+   *  editor saves it. */
+  function firstWeek(raceGoal: { distance: RaceDistance; targetDate: string }) {
+    const start =
+      continuingRacePlan(at.state.runPlan, raceGoal, day) !== undefined
+        ? given(at)
+        : newBlockStart({
+            usual,
+            given: given(at),
+            peakKm: RACE_CONFIGS[raceGoal.distance].peakLongKm,
+            today: day,
+          })!;
+    const plan = buildPlan({
+      primaryGoal: "general",
+      nutritionPhase: "recomp",
+      experience: "intermediate",
+      liftDays: 0,
+      preferredSplit: "full_body",
+      runMode: "race_prep",
+      weeklyRunDays: 4,
+      equipment: "full_gym",
+      injuries: [],
+      weekSchedule: at.profile.weekSchedule,
+      currentDate: day,
+      raceGoal,
+      recentLayoff: layoffFromRuns(runsRead(at), day),
+      recentRuns: at.runs.filter((run) => run.date! > addDays(day, -30)),
+      runFitness: at.profile.runFitness,
+      runningBaseline: start,
+      existingState: at.state,
+      preserveHistory: true,
+    });
+    const runs = plannedFrom({ ...at, state: plan.programState }, day);
+    return {
+      start,
+      runDays: plan.programState.runDays,
+      longKm: longKmOf(idsOf(runs)),
+      minutes: runs.reduce(
+        (sum, run) => sum + minutesOf(run.templateId, at.easyPace),
+        0
+      ),
+    };
+  }
+  const longestDoneKm = Math.max(
+    ...at.runs
+      .filter((run) => run.date! > addDays(day, -30))
+      .map((run) => run.distance! / 1000)
+  );
+  const doneLastWeek = at.runs
+    .filter((run) => mondayOf(run.date!) === seasonDay(9))
+    .reduce((sum, run) => sum + run.duration! / 60, 0);
+
+  it("opens within a rung of each other on day 28 and day 29", () => {
+    const moved = (days: number) =>
+      firstWeek({
+        distance: "marathon",
+        targetDate: addDays(at.state.runPlan!.raceGoal!.targetDate, days),
+      });
+    const kept = moved(28);
+    const fresh = moved(29);
+    // Day 28 is the same block; day 29 is a new one, from what was run.
+    expect(kept.start).toBe(given(at));
+    expect(fresh.start.source).toBe("recorded");
+    expect(Math.abs(fresh.longKm - kept.longKm)).toBeLessThanOrEqual(2);
+    expect(Math.abs(fresh.minutes - kept.minutes)).toBeLessThanOrEqual(20);
+  });
+
+  it("opens a half where the marathon runner's long run is, never over what they ran", () => {
+    const half = firstWeek({ distance: "half", targetDate: seasonDay(16, 6) });
+    expect(longestDoneKm).toBeGreaterThan(20);
+    expect(half.longKm).toBeGreaterThanOrEqual(12);
+    expect(half.longKm).toBeLessThanOrEqual(longestDoneKm);
+    expect(half.minutes).toBeLessThanOrEqual(doneLastWeek);
+    // No longer than a half's own plan builds to.
+    expect(half.start.longestRunKm).toBeLessThanOrEqual(20);
+  });
+
+  /* It named the figures the plan is sized from: a 20.3 km long run and 320
+     minutes, over a first week of 18 km and 304. */
+  it("says the first week the plan holds, for a half and a 10K after a marathon block", () => {
+    for (const [distance, week] of [
+      ["half", 16],
+      ["10k", 15],
+    ] as const) {
+      const opened = firstWeek({ distance, targetDate: seasonDay(week, 6) });
+      expect(
+        newBlockLine(firstWeekOf(opened.runDays, at.easyPace)!, "km"),
+        distance
+      ).toBe(
+        `Starts from your last block: first long run ${opened.longKm} km, about ${Math.round(opened.minutes)} min in the first week.`
+      );
+      // The long run is held under theirs, and the reason holds for both.
+      expect(usualRunningSource(usual, opened.start)).toContain(
+        "Shorter than your last block’s long runs, because this plan needs less."
+      );
+    }
+    expect(
+      newBlockLine({ minutes: 140, longKm: null, shortRuns: false }, "km")
+    ).toBe("Starts from your last block: about 140 min in the first week.");
+  });
+
+  /* A switch to Keep fit started again from the numbers typed at setup, and
+     halved the week of someone who had built past them. */
+  it("an ongoing goal newly chosen starts from the running done too", () => {
+    for (const goal of ["keep_fit", "build_10k"] as const) {
+      const start = newOngoingStart({
+        usual,
+        given: given(at),
+        goal,
+        today: day,
+      })!;
+      expect(start.source, goal).toBe("recorded");
+      expect(start.confirmedAt).toBe(day);
+      expect(start.weeklyMinutes, goal).toBeGreaterThan(
+        given(at).weeklyMinutes
+      );
+      expect(start.longestRunKm, goal).toBeLessThanOrEqual(16);
+      const weekOf = (runningBaseline: RunningBaseline) =>
+        plannedMinutes(
+          buildPlan({
+            primaryGoal: "general",
+            nutritionPhase: "recomp",
+            experience: "intermediate",
+            liftDays: 0,
+            preferredSplit: "full_body",
+            runMode: "freeform",
+            rollingGoal: goal,
+            weeklyRunDays: 4,
+            equipment: "full_gym",
+            injuries: [],
+            weekSchedule: at.profile.weekSchedule,
+            currentDate: day,
+            recentLayoff: "none",
+            recentRuns: at.runs.filter((run) => run.date! > addDays(day, -30)),
+            runFitness: at.profile.runFitness,
+            runningBaseline,
+            existingState: at.state,
+            preserveHistory: true,
+          }).programState.runDays ?? [],
+          at.easyPace
+        );
+      expect(weekOf(start), goal).toBeGreaterThan(start.weeklyMinutes * 0.75);
+      expect(weekOf(start), goal).toBeGreaterThan(weekOf(given(at)));
+    }
+  });
+
+  it("keeps the numbers given with under two weeks of running recorded", () => {
+    const week = usualRunning(
+      at.runs.filter((run) => run.date! >= addDays(day, -6)),
+      day
+    );
+    expect(week.weeks).toBe(1);
+    const input = { given: given(at), peakKm: 22, today: day };
+    expect(newBlockStart({ ...input, usual: week })).toBeNull();
+    expect(
+      newBlockStart({ ...input, usual: usualRunning([], day) })
+    ).toBeNull();
+  });
+
+  it("takes the larger of the two within four weeks of the answer", () => {
+    const lately = { ...given(at), confirmedAt: addDays(day, -10) };
+    const input = { usual, peakKm: 32, today: day };
+    // More than was recorded, and fresh: theirs stands.
+    expect(
+      newBlockStart({
+        ...input,
+        given: { ...lately, weeklyMinutes: 400, longestRunMinutes: 200 },
+      })
+    ).toBeNull();
+    // Less of a week, and a longer long run than was recorded.
+    const mixed = newBlockStart({
+      ...input,
+      given: {
+        ...lately,
+        weeklyMinutes: 180,
+        longestRunMinutes: 170,
+        longestRunKm: 28,
+      },
+    })!;
+    expect(mixed.weeklyMinutes).toBeGreaterThan(200);
+    expect(mixed).toMatchObject({ longestRunMinutes: 170, longestRunKm: 28 });
+    // The same answer a month old gives way to the running done.
+    expect(
+      newBlockStart({
+        ...input,
+        given: { ...given(at), weeklyMinutes: 400, longestRunMinutes: 200 },
+      })!.weeklyMinutes
+    ).toBeLessThan(300);
   });
 });
 

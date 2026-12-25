@@ -1,3 +1,4 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
 import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
@@ -156,7 +157,10 @@ export default function RunCTACard({
     : null;
   /* A run day with no planned run yet (a new plan, or a legacy schedule)
      is a free run, the name Train's Run tab gives the same choice. */
-  const runLabel = runSessionName(tmpl, racePace, unit, "Free run");
+  const runLabel = nameWithOffer(
+    runSessionName(tmpl, racePace, unit, "Free run"),
+    todayRun
+  );
 
   // HOME-ACTION-01: a terminal/reconciliation run must not relaunch the run
   // flow, so it gets no Start. No todayRun (cold-start) is startable.

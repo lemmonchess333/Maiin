@@ -1855,7 +1855,7 @@ describe("the warning the Terms point at is in the app", () => {
 
   it("the warning names a doctor first and when to stop", () => {
     expect(EXERCISE_WARNING).toBe(
-      "Check with a doctor before you start if you have a health condition, an injury or are pregnant. Stop and get advice if you feel pain, dizziness or chest pain."
+      "Check with a doctor before you start if you have a health condition, an injury, are pregnant or have given birth recently. After a birth, a GP or pelvic health physio can check you’re ready. Stop and get advice if you feel pain, dizziness or chest pain."
     );
   });
 

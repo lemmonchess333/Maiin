@@ -1,3 +1,5 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
+import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { firstHardBack } from "@/features/program/returnWeek";
 import {
@@ -597,7 +599,10 @@ export default function DayActionContent({
                 <SectionLabel>Run</SectionLabel>
               </div>
               <p className="text-h3 font-bold text-foreground text-balance mt-0.5">
-                {runSessionName(selectedRunTemplate, selectedRacePace, unit)}
+                {nameWithOffer(
+                  runSessionName(selectedRunTemplate, selectedRacePace, unit),
+                  run.runDay
+                )}
               </p>
               {/* Run21 (2): the session's one feel line. Its shape is
                   "What it is", in "Why this run" below. */}
@@ -697,6 +702,13 @@ export default function DayActionContent({
               under the updated LEGAL_TRANSITIONS). No
               intermediate status is needed. */}
           <>
+            {run.isStartable && (
+              <OfferedTrialButton
+                run={run.runDay}
+                disabled={pending}
+                onSwap={overrideRunDay}
+              />
+            )}
             {lastSessionTo && (
               <div className="space-y-1">
                 <Button

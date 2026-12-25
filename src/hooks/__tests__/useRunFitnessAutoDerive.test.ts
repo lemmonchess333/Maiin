@@ -368,4 +368,26 @@ describe("Pgm8 R1: the benchmark comes from efforts only", () => {
       })
     ).toHaveBeenCalledTimes(1);
   });
+
+  /* C2: a race the person said was over three months old sets no pace, and
+     any newer effort is a better reading of today. */
+  it("gives an old race's place to a newer effort, and keeps it with none", async () => {
+    const old = manualRunFitness(
+      { benchmark: { distanceM: 10000, timeS: 2400 }, vdot: 51.9 },
+      new Date("2026-08-01T09:00:00.000Z"),
+      true
+    );
+    expect(await derive([easy(1), easy(3)], old)).not.toHaveBeenCalled();
+    const updateProfile = await derive([easy(1), race(9)], old);
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(written(updateProfile)).toMatchObject({
+      source: "derived",
+      sourceRunId: "race-9",
+      pendingConfirmation: true,
+    });
+    // A recent race the person typed is still theirs.
+    expect(
+      await derive([easy(1), race(9)], { ...old, pendingConfirmation: false })
+    ).not.toHaveBeenCalled();
+  });
 });

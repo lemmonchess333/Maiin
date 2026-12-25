@@ -1,3 +1,5 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
+import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
 import { firstHardBack, returnWeekOf } from "@/features/program/returnWeek";
 import {
@@ -156,6 +158,7 @@ import {
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
+import { planRunDaysLine } from "@/lib/planRunDaysLine";
 import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
@@ -186,7 +189,10 @@ import {
   getEasedWeekKey,
 } from "@/lib/easeWeekNudgeMarkers";
 import { planEasierWeek } from "@/lib/adjustWeek";
-import { planNewRunnerUntil } from "@/features/program/newRunner";
+import {
+  planNewRunnerBuildFrom,
+  planNewRunnerUntil,
+} from "@/features/program/newRunner";
 import { track as trackProgram } from "@/lib/programAnalytics";
 import RaceCockpitCard from "./RaceCockpitCard";
 import StarterGoalCard from "./StarterGoalCard";
@@ -319,6 +325,7 @@ interface ProgrammeRunSectionProps {
   applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
   /** D4: Sunday's long run on the Monday after, and back. */
   carryRunToMonday: (runDayId: string) => Promise<ProgramOutcome>;
+  overrideRunDay: (runDayId: string, templateId: string) => Promise<boolean>;
   undoCarriedRun: (runDayId: string) => Promise<ProgramOutcome>;
   revertCrowdedWeek: () => Promise<ProgramOutcome>;
   /** D2: save that something hurts, that the person is ill, or that it is
@@ -399,6 +406,7 @@ export default function ProgrammeRunSection({
   revertEaseWeek,
   applyCrowdedWeek,
   carryRunToMonday,
+  overrideRunDay,
   undoCarriedRun,
   revertCrowdedWeek,
   changeRunPause,
@@ -633,7 +641,11 @@ export default function ProgrammeRunSection({
   // still start.
   const planLocked = useRacePlanLocked(programState?.runPlan);
   const proCtaLabel = useProCtaLabel();
-  const raceCompressed = !!programState?.runPlan?.compressed;
+  // B4: a runner ready for a short run-up runs the ordinary plan in it, so
+  // the card's note on a compressed one is not theirs.
+  const raceCompressed =
+    !!programState?.runPlan?.compressed &&
+    !programState.runPlan.blockInputs?.readyShort;
   /* `belowFloor` is persisted on runPlan (programTypes.ts). This read was
      added to carry it to the cockpit — but the JSX prop was never passed, so
      until 2026-08-13 the value stopped here and every below-floor plan still
@@ -1002,6 +1014,14 @@ export default function ProgrammeRunSection({
   );
   const coachingReady =
     !runsLoading && !runsFailed && runsEvidenceReady !== false;
+  // B7: every run of the month, by its own day, for Keep fit's question.
+  const monthRuns = useMemo(
+    () =>
+      coachingReady
+        ? runs.map((r) => ({ ...r, date: runEvidenceDate(r) }))
+        : null,
+    [runs, coachingReady]
+  );
   // Run20 (5): the day a new runner's first weeks end, for easing a week.
   const newRunnerUntil = planNewRunnerUntil(profile, programState?.runPlan);
   // Eng1 call 16: the highest long run the block has held, for an easier
@@ -1319,7 +1339,10 @@ export default function ProgrammeRunSection({
   const selectedByFeel =
     selectedRacePace?.kind !== "tempo" &&
     firstHardBack(programState, selectedRun.runDay);
-  const selectedName = runSessionName(selectedTemplate, selectedRacePace, unit);
+  const selectedName = nameWithOffer(
+    runSessionName(selectedTemplate, selectedRacePace, unit),
+    selectedRun.runDay
+  );
   const selectedPurpose =
     selectedTemplate && selectedRun.runDay
       ? runSessionPresentation({
@@ -1558,6 +1581,17 @@ export default function ProgrammeRunSection({
   // mode pills + race-goal form lived on this surface. With both
   // removed, `currentMode` (the last-saved profile.runMode) is the
   // only source of truth for reads on this page.
+
+  // B2: a week of few minutes runs fewer days than chosen, and says so.
+  const runDaysLine = profile
+    ? planRunDaysLine({
+        profile,
+        programState,
+        recentLayoff,
+        recentRuns,
+        today: todayKeyDerivation,
+      })
+    : null;
 
   /** D3: run the race ahead easy, or take that back. */
   async function saveRaceEasy(easy: boolean): Promise<boolean> {
@@ -2457,6 +2491,12 @@ export default function ProgrammeRunSection({
                           openRunPage(selectedDateKey);
                         }}
                       />
+                      {!selectedLocked && (
+                        <OfferedTrialButton
+                          run={selectedRun.runDay}
+                          onSwap={overrideRunDay}
+                        />
+                      )}
                       {selectedLocked && (
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -2687,6 +2727,7 @@ export default function ProgrammeRunSection({
               programState={programState}
               recentLayoff={recentLayoff}
               recentRuns={recentRuns}
+              monthRuns={monthRuns}
               today={todayKeyDerivation}
               onAdjustWeek={openAdjustWeek}
             />
@@ -2739,13 +2780,21 @@ export default function ProgrammeRunSection({
               }
               /* R23: the plan's coming weeks, a week a row. */
               weeksAhead={
-                <RaceWeeksAhead
-                  profile={profile}
-                  programState={programState}
-                  recentLayoff={recentLayoff}
-                  recentRuns={recentRuns}
-                  today={todayKeyDerivation}
-                />
+                <>
+                  {/* Not in a taper, whose runs get shorter. */}
+                  {runDaysLine && !raceCockpitVM.inTaper && (
+                    <p className="text-sm text-muted-foreground">
+                      {runDaysLine}
+                    </p>
+                  )}
+                  <RaceWeeksAhead
+                    profile={profile}
+                    programState={programState}
+                    recentLayoff={recentLayoff}
+                    recentRuns={recentRuns}
+                    today={todayKeyDerivation}
+                  />
+                </>
               }
               /* Run13 (RUN-02): the standing, proactive week adjustment,
                    not gated on falling behind. Hidden in recovery and just
@@ -2952,6 +3001,7 @@ export default function ProgrammeRunSection({
           unit={unit}
           onClose={closeAdjust}
           newRunnerUntil={newRunnerUntil}
+          newRunnerBuildFrom={planNewRunnerBuildFrom(programState?.runPlan)}
           heldLong={heldLong}
           initialIntent={adjustInitialIntent}
           runDays={runDays}

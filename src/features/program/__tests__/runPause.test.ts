@@ -785,6 +785,37 @@ describe("back after a bone injury", () => {
 });
 
 describe("the plan around a pause", () => {
+  /* B7: someone sore was told the 5 km was theirs to run: the easy run that
+     offers a trial is a run a pause leaves as it is. */
+  it.each(["sore", "cold"] as const)(
+    "offers no time trial while the plan is paused (%s)",
+    (kind) => {
+      const [first, ...rest] = rolling.state.runDays!;
+      const offered = {
+        ...first,
+        type: "easy",
+        templateId: "easy_30",
+        date: rolling.date,
+        trainingBasis: {
+          reason: "trialOffer" as const,
+          originalTemplateId: "time_trial_5k",
+          confirmedAt: rolling.date,
+        },
+      };
+      const state = { ...rolling.state, runDays: [offered, ...rest] };
+      const paused = pausedPlan(
+        state,
+        rolling.profile,
+        kind,
+        readingOf(rolling)
+      )!;
+      expect(paused.runDays!.length).toBeGreaterThan(0);
+      expect(
+        paused.runDays!.map((run) => run.trainingBasis?.reason)
+      ).not.toContain("trialOffer");
+    }
+  );
+
   it("is not built again by the load, though its week is empty", () => {
     const paused = say(race, "ill");
     expect(paused.runDays).toEqual([]);

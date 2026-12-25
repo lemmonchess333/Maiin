@@ -2,6 +2,8 @@ import type { ReminderActivity } from "./useReminderActivity";
 import { useEffect, useMemo, useRef } from "react";
 import { useReminderPreferences } from "./useReminderPreferences";
 import { useAuth } from "@/lib/auth";
+import { localDateString } from "@/lib/dateHelpers";
+import { layoutForReminders, type RunWeekPlan } from "@/lib/plannedRunDays";
 import { layoutWithRunsOff } from "@/lib/runPause";
 import {
   scheduleNotification,
@@ -51,7 +53,8 @@ export function useWorkoutRemindersInternal(
   activity?: ReminderActivity,
   liftName?: string | null,
   runsOff = false,
-  liftsOff = false
+  liftsOff = false,
+  runWeek: RunWeekPlan | null = null
 ) {
   const { user, profile } = useAuth();
   const uid = user?.uid ?? null;
@@ -78,6 +81,19 @@ export function useWorkoutRemindersInternal(
    * already legitimately rescheduled, deleting a live reminder. CI caught
    * it — the control test lost exactly one id out of five.
    */
+  /* B2: the days chosen as this week's plan runs them; the same array until
+     one of them changes, so a programme save alone re-arms nothing. */
+  const today = activity?.dateKey ?? localDateString(new Date());
+  const laidOut =
+    profile?.weekSchedule &&
+    layoutWithRunsOff(
+      layoutForReminders(profile.weekSchedule, runWeek, today),
+      { runs: runsOff, lifts: liftsOff }
+    );
+  const layoutKey = laidOut?.map((d) => `${d.day}:${d.type}`).join(" ");
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by its days
+  const schedule = useMemo(() => laidOut, [layoutKey]);
+
   const passChain = useRef<Promise<void>>(Promise.resolve());
 
   // Schedule / reschedule reminders. One weekly-repeating notification
@@ -107,13 +123,6 @@ export function useWorkoutRemindersInternal(
         (activity && !activity.ready)
       )
         return;
-
-      const schedule =
-        profile?.weekSchedule &&
-        layoutWithRunsOff(profile.weekSchedule, {
-          runs: runsOff,
-          lifts: liftsOff,
-        });
 
       // Schedule one weekly-repeating notification per workout day.
       // Day index follows the existing `weekSchedule` convention
@@ -157,17 +166,7 @@ export function useWorkoutRemindersInternal(
     return () => {
       cancelled = true;
     };
-  }, [
-    uid,
-    reminders,
-    profile,
-    loading,
-    failed,
-    activity,
-    liftName,
-    runsOff,
-    liftsOff,
-  ]);
+  }, [uid, reminders, loading, failed, activity, liftName, schedule]);
 
   const resolvedLiftName = liftName ?? null;
   const doneDay = activity?.workout ? activity.dateKey : null;
@@ -184,6 +183,8 @@ export function useWorkoutRemindersInternal(
       requestPermission: requestNotificationPermission,
       /** The programme's next workout, as the reminders name it. */
       liftName: resolvedLiftName,
+      /** The week as the reminders go by it, for a preview of the first. */
+      schedule,
       /** The day a session was saved, today's or null: its reminder is not
        *  sent, so a preview must not name it (`reminderAtOn`). */
       doneDay,
@@ -196,6 +197,7 @@ export function useWorkoutRemindersInternal(
       retry,
       updateReminders,
       resolvedLiftName,
+      schedule,
       doneDay,
     ]
   );

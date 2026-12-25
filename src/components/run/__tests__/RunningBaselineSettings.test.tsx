@@ -66,7 +66,8 @@ describe("the running starting point, for someone new to running", () => {
       <RunningBaselineSettings
         value={{ ...baseline, weeklyMinutes: 10 }}
         onChange={() => {}}
-        preview={preview(newRunnerUntil("new", today))}
+        week={{ minutes: 60, longKm: null, shortRuns: true }}
+        runWalkWeeks
       />
     );
     expect(screen.queryByText(/more than your week/)).toBeNull();
@@ -79,7 +80,7 @@ describe("the running starting point, for someone new to running", () => {
       <RunningBaselineSettings
         value={baseline}
         onChange={() => {}}
-        preview={preview(null)}
+        week={{ minutes: 20, longKm: null, shortRuns: true }}
       />
     );
     expect(
@@ -92,6 +93,35 @@ describe("the running starting point, for someone new to running", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/won['’]t increase on its own/)).toBeNull();
     expect(screen.queryByText(/needs a review/)).toBeNull();
+  });
+
+  /* It told someone eleven weeks into a plan to drop run days, for a week
+     the plan had built. */
+  it("says the plan has built, and blames the run days only for a first week of short runs", () => {
+    const draw = (confirmedAt: string, shortRuns: boolean) =>
+      render(
+        <RunningBaselineSettings
+          value={{ ...baseline, confirmedAt }}
+          onChange={() => {}}
+          week={{ minutes: 60, longKm: null, shortRuns }}
+        />
+      );
+    const first = draw(today, true);
+    expect(screen.getByText(/even the shortest runs/)).toBeInTheDocument();
+    first.unmount();
+    const longer = draw(today, false);
+    expect(screen.queryByText(/even the shortest runs/)).toBeNull();
+    longer.unmount();
+    draw("2026-01-05", true);
+    expect(screen.queryByText(/even the shortest runs/)).toBeNull();
+    expect(
+      screen.getByText(
+        (_, node) =>
+          node?.tagName === "P" &&
+          node.textContent ===
+            "Your plan has built from 20 to about 60 min a week."
+      )
+    ).toBeInTheDocument();
   });
 
   /* C1: how far the longest run was, optional, beside its minutes. */
@@ -108,7 +138,7 @@ describe("the running starting point, for someone new to running", () => {
       <RunningBaselineSettings
         value={value}
         onChange={onChange}
-        preview={preview(null)}
+        week={{ minutes: 20, longKm: null, shortRuns: true }}
       />
     );
     expect(
@@ -130,7 +160,7 @@ describe("the running starting point, for someone new to running", () => {
       <RunningBaselineSettings
         value={{ ...value, longestRunKm: 108 }}
         onChange={onChange}
-        preview={preview(null)}
+        week={{ minutes: 20, longKm: null, shortRuns: true }}
       />
     );
     expect(screen.getByRole("status")).toHaveTextContent(

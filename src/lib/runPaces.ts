@@ -15,6 +15,7 @@
  */
 
 import type { RoadRaceDistance } from "@/features/program/programTypes";
+import type { RepeatsAt } from "./workoutTemplates";
 
 export type RunIntensity =
   "easy" | "marathon" | "threshold" | "interval" | "repetition";
@@ -44,8 +45,22 @@ export interface RunFitnessInput {
    *  AUTO-derived benchmark awaits the user's explicit acceptance. A pending
    *  benchmark informs measurement surfaces (predictions, the fitness
    *  section) but must NOT change a prescription — use
-   *  `prescriptivePaceTableFromFitness` at prescription call sites. */
+   *  `prescriptivePaceTableFromFitness` at prescription call sites. A race
+   *  the person typed that is over three months old waits the same way
+   *  (C2, `isOldRace`). */
   pendingConfirmation?: boolean;
+  /** How the benchmark was set (`UserProfile.runFitness.source`). */
+  source?: string;
+}
+
+/** C2: whether the benchmark is a race the person typed as over three months
+ *  old. It sets goals and predictions, never a training pace, and any newer
+ *  effort takes its place. */
+export function isOldRace(
+  fitness:
+    Pick<RunFitnessInput, "source" | "pendingConfirmation"> | null | undefined
+): boolean {
+  return fitness?.source === "manual" && fitness.pendingConfirmation === true;
 }
 
 const RACE_DISTANCES_M: Record<RaceDistanceKey, number> = {
@@ -233,24 +248,27 @@ export function benchmarkFromRaceTime(
 }
 
 /** How a benchmark the person typed is stored. Consented by definition
- *  (RUN-EV-08), so `pendingConfirmation` is a literal false: a pending
- *  auto-derived benchmark can't survive the merge. */
+ *  (RUN-EV-08), so `pendingConfirmation` is written out, never left off: a
+ *  pending auto-derived benchmark can't survive the merge. It is true only
+ *  for a race over three months old (C2, `isOldRace`), whose training paces
+ *  wait for a newer run. */
 export function manualRunFitness(
   entry: { benchmark: { distanceM: number; timeS: number }; vdot: number },
-  now: Date
+  now: Date,
+  oldRace = false
 ): {
   benchmark: { distanceM: number; timeS: number };
   vdot: number;
   source: "manual";
   updatedAt: string;
-  pendingConfirmation: false;
+  pendingConfirmation: boolean;
 } {
   return {
     benchmark: entry.benchmark,
     vdot: entry.vdot,
     source: "manual",
     updatedAt: now.toISOString(),
-    pendingConfirmation: false,
+    pendingConfirmation: oldRace,
   };
 }
 
@@ -643,8 +661,9 @@ export function firstPacesEfforts(
  * accepted): their best recent effort, whatever its distance from the
  * unconfirmed one, so the plan's week-2 time trial gives them paces. Null
  * with no effort, and where a hot day's run would come in under the
- * unconfirmed one (Run27 (14), `heatHoldsBenchmark`). Accepting still
- * writes the paces (RUN-EV-08).
+ * unconfirmed one (Run27 (14), `heatHoldsBenchmark`). An old race holds
+ * nothing back (C2): it isn't today's fitness, so a hot trial under it is
+ * still the newer reading. Accepting still writes the paces (RUN-EV-08).
  */
 export function resolveFirstPaces(
   fitness: RunFitnessInput | null | undefined,
@@ -653,7 +672,11 @@ export function resolveFirstPaces(
   if (fitness && fitness.pendingConfirmation !== true) return null;
   const best = bestEffort(firstPacesEfforts(efforts));
   if (!best) return null;
-  if (heatHoldsBenchmark(best, storedBenchmarkVdot(fitness))) return null;
+  if (
+    !isOldRace(fitness) &&
+    heatHoldsBenchmark(best, storedBenchmarkVdot(fitness))
+  )
+    return null;
   const suggested = derivedFitness(best);
   return {
     currentVdot: Math.round((fitness?.vdot ?? 0) * 10) / 10,
@@ -734,10 +757,6 @@ export function vdotFromIntervalPace(paceSPerKm: number): number {
   const vo2 = vo2AtVelocity(60000 / paceSPerKm);
   return vo2 > 0 ? vo2 / INTERVAL_PCT : 0;
 }
-
-/** What a session's repeats are run at where it is not the interval band
- *  (Run24 (5)): repetition pace, a 5K's or a 10K's race pace, or by feel. */
-export type RepeatsAt = "repetition" | "5k" | "10k" | "feel";
 
 /**
  * Run24 (5), deep dive D5: the pace a session's repeats are run at, from

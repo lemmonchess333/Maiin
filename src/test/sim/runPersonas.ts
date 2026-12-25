@@ -139,6 +139,20 @@ export const SUB_330: LiftPersona = {
   },
 };
 
+/** B4: the same runner with eleven weeks, one under a marathon's full plan,
+ *  and a 24 km run behind them. Setup reads no runs, so their plan starts as
+ *  the short one; the first tempo it gives them, on running the full plan
+ *  would have had them at, puts it on the ordinary rules. */
+export const FIT_SHORT_RUNWAY: LiftPersona = {
+  ...SUB_330,
+  name: "fit-short-runway",
+  answers: { ...SUB_330.answers, raceTargetDate: fromStart(10, 6) },
+  running: {
+    ...SUB_330.running!,
+    runner: { ...SUB_330.running!.runner, longestRunKm: 24 },
+  },
+};
+
 /** B. A 50-minute 10K on 30 km a week, a first marathon in a year, lifting
  *  three days: VDOT +2 to +5 expected, a finish about 3:45–3:50 (§6.5). Its
  *  year crosses both of Auckland's changes of clocks. */
@@ -166,6 +180,37 @@ export const YEAR_OUT_MARATHON: LiftPersona = {
     runner: { vdot: 40, weeklyMinutes: 195, runningWeeks: 150, lifts: true },
     runShare: 0.85,
     benchmark: { distanceM: 10000, timeS: 3000 },
+    // C2: with the marathon's recovery behind them, a half twelve weeks on.
+    newRace: { week: 57, distance: "half", inWeeks: 12 },
+  },
+};
+
+/** C2: a runner who tells setup three hours a week and an hour's longest run,
+ *  builds to a marathon on four runs, and once its four recovery weeks are
+ *  done picks a half twelve weeks on. */
+export const HALF_AFTER_MARATHON: LiftPersona = {
+  name: "half-after-marathon",
+  answers: {
+    ...RUNNING_ONLY,
+    runFrequency: "regular",
+    runMode: "race_prep",
+    weeklyRunDays: 4,
+    raceDistance: "marathon",
+    raceTargetDate: fromStart(17, 6),
+    experience: "intermediate",
+  },
+  nutrition: "recomp",
+  ...NO_LIFTING,
+  running: {
+    runner: {
+      vdot: 42,
+      weeklyMinutes: 180,
+      runningWeeks: 150,
+      longestRunKm: 11,
+    },
+    runShare: 0.9,
+    benchmark: { distanceM: 10000, timeS: 2880 },
+    newRace: { week: 23, distance: "half", inWeeks: 12 },
   },
 };
 
@@ -285,6 +330,31 @@ export const BUILD_10K_NO_DATE: LiftPersona = {
       weeklyMinutes: 140,
       runningWeeks: 60,
       longestRunKm: 9,
+    },
+    runShare: 1,
+  },
+};
+
+/** A regular runner who wants to keep what they have (B7): Keep fit, four
+ *  runs a week, on 105 minutes, for twenty-seven weeks. */
+export const KEEP_FIT_REGULAR: LiftPersona = {
+  name: "keep-fit-regular",
+  answers: {
+    ...RUNNING_ONLY,
+    runFrequency: "regular",
+    runMode: "freeform",
+    rollingGoal: "keep_fit",
+    weeklyRunDays: 4,
+    experience: "intermediate",
+  },
+  nutrition: "recomp",
+  ...NO_LIFTING,
+  running: {
+    runner: {
+      vdot: 38,
+      weeklyMinutes: 105,
+      runningWeeks: 80,
+      longestRunKm: 6.4,
     },
     runShare: 1,
   },
@@ -493,11 +563,14 @@ export const RUN_PERSONAS: readonly { persona: LiftPersona; weeks: number }[] =
     { persona: HALF_ON_3_DAYS, weeks: 20 },
     { persona: OLDER_HALF_RUNNER, weeks: 22 },
     { persona: SUB_330, weeks: 23 },
+    { persona: FIT_SHORT_RUNWAY, weeks: 17 },
     { persona: SICK_SIX_WEEKS, weeks: 25 },
     { persona: NEW_RUNNER_MARATHON, weeks: 27 },
     { persona: FREEFORM_RUNNER, weeks: 20 },
     { persona: BUILD_10K_NO_DATE, weeks: 20 },
-    { persona: YEAR_OUT_MARATHON, weeks: 59 },
+    { persona: KEEP_FIT_REGULAR, weeks: 27 },
+    { persona: YEAR_OUT_MARATHON, weeks: 72 },
+    { persona: HALF_AFTER_MARATHON, weeks: 38 },
     { persona: HYBRID_3_4_TRIM, weeks: 22 },
     { persona: HYBRID_3_4_NO_TRIM, weeks: 22 },
     { persona: HYBRID_2_3_TRIM, weeks: 17 },
