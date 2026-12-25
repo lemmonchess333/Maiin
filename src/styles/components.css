@@ -2032,3 +2032,22 @@ html.launching [data-brand-mark] {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
 }
+
+/* PROTOTYPE: the photograph's foot takes a breath of the session's colour,
+   and lets it out into the page behind the week. */
+.dark .photo-hero[data-hero-sport="run"] { --cover-ground: 345 26% 11%; }
+.dark .photo-hero[data-hero-sport="lift"] { --cover-ground: 250 24% 12%; }
+@media (max-width: 767px) {
+  .dark .photo-hero[data-hero-sport="run"]::after,
+  .dark .photo-hero[data-hero-sport="lift"]::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 100%;
+    right: calc(-1 * var(--cover-right, 0px));
+    left: calc(-1 * var(--cover-left, 0px));
+    height: 260px;
+    background: linear-gradient(to bottom, hsl(var(--cover-ground)) 0, hsl(var(--cover-ground) / 0.55) 45%, hsl(var(--cover-ground) / 0) 100%);
+    pointer-events: none;
+  }
+}

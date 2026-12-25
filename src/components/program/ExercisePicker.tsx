@@ -760,6 +760,41 @@ export default function ExercisePicker({
                   transition={SPRING_SNAP}
                   className="px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] border-t border-border"
                 >
+                  <ul
+                    data-no-page-swipe
+                    aria-label="Picked exercises"
+                    className="-mx-4 -mt-2 mb-3 flex gap-2.5 overflow-x-auto px-4 pt-2 [scrollbar-width:none]"
+                  >
+                    {allExercises
+                      .filter(
+                        (e) =>
+                          selectedIds.has(e.id) && !preExistingIds.has(e.id)
+                      )
+                      .map((e) => (
+                        <li key={e.id} className="relative shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Remove ${e.name}`}
+                            onClick={() =>
+                              setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                next.delete(e.id);
+                                return next;
+                              })
+                            }
+                            className={cn(
+                              "block rounded-xl bg-lifting/15",
+                              PRESS_ROUND
+                            )}
+                          >
+                            <ExerciseThumb exerciseId={e.id} />
+                            <span className="absolute -right-1.5 -top-1.5 flex size-[20px] items-center justify-center rounded-full bg-foreground text-background">
+                              <X className="size-[12px]" strokeWidth={3} />
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                  </ul>
                   <Button
                     variant="primary"
                     fullWidth

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import {
@@ -178,7 +178,12 @@ export default function WeekPreview({
           a day out of sight. A day too narrow for its three letters shows
           the first, and its place in the week tells the S's and T's apart.
           The icons are px, so larger text does not widen them. */}
-      <div className="grid grid-cols-7 gap-[2px] -mx-2">
+      <div
+        className={cn(
+          "grid grid-cols-7",
+          draft ? "gap-[5px] py-1" : "gap-[2px] -mx-2"
+        )}
+      >
         {orderedDays.map(({ day, type }, index) => (
           <Button
             key={day}
@@ -195,7 +200,20 @@ export default function WeekPreview({
             className={cn(
               "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-micro",
               !draft && "gap-1.5 px-[4px] py-2",
-              selected === day && "bg-muted ring-1 ring-primary"
+              draft
+                ? cn(
+                    "min-h-[84px] gap-2 rounded-full font-semibold",
+                    type === "both"
+                      ? "bg-[linear-gradient(180deg,hsl(var(--lifting))_50%,hsl(var(--running))_50%)] text-white hover:bg-transparent"
+                      : type === "lift"
+                        ? "bg-lifting text-white hover:bg-lifting"
+                        : type === "run"
+                          ? "bg-running text-white hover:bg-running"
+                          : "bg-muted text-muted-foreground",
+                    selected === day &&
+                      "ring-2 ring-foreground ring-offset-2 ring-offset-card"
+                  )
+                : selected === day && "bg-muted ring-1 ring-primary"
             )}
           >
             <span className="@max-[2.75em]:hidden">{DAY_LABELS[day]}</span>
@@ -208,13 +226,13 @@ export default function WeekPreview({
                 aria-hidden="true"
               >
                 {(type === "lift" || type === "both") && (
-                  <LiftIcon className="size-[16px] text-lifting-strong" />
+                  <LiftIcon className="size-[20px]" />
                 )}
                 {(type === "run" || type === "both") && (
-                  <RunIcon className="size-[16px] text-running-strong" />
+                  <RunIcon className="size-[20px]" />
                 )}
                 {type === "rest" && (
-                  <RestIcon className="size-[16px] text-muted-foreground" />
+                  <span className="h-[2px] w-[12px] rounded-full bg-current" />
                 )}
               </span>
             ) : (

@@ -1,3 +1,4 @@
+import "@/styles/archivo-cover.css";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -112,10 +113,15 @@ export default function Login() {
           <AuthLockup className="welcome-lockup text-stage-foreground" />
           <div className="welcome-copy">
             <div>
-              <h1 className="text-h2 font-extrabold text-stage-foreground text-balance">
-                Your training and food, planned together
+              <h1
+                className="photo-hero__title text-stage-foreground"
+                style={{ fontSize: "46px", lineHeight: 1.02 }}
+              >
+                Run. Lift.
+                <br />
+                Eat for both.
               </h1>
-              <p className="mt-1.5 text-sm text-stage-foreground/80">
+              <p className="mt-3 text-base text-stage-foreground/85">
                 Answer a few questions and get a week of training and a daily
                 calorie target that fit you.
               </p>

@@ -1,4 +1,6 @@
-import { Palette, Ruler, EyeOff, Vibrate } from "lucide-react";
+import { useState } from "react";
+import { Play } from "lucide-react";
+import { Palette, Ruler, EyeOff } from "lucide-react";
 import {
   BodyWeightIcon,
   LiftIcon,
@@ -223,31 +225,115 @@ export default function UnitsAppearanceSection({
               />
             }
           />
-          {/* Kept on this phone, like the sound switches: an iPhone and an
-              iPad on one account can differ. */}
-          <SettingsRow
-            icon={Vibrate}
-            label="Haptics"
-            description="A tap you feel on buttons, sets and rewards"
-            trailing={
-              <Toggle
-                label="Haptics"
-                checked={haptics}
-                onChange={() => {
-                  const next = !haptics;
-                  setHaptics(next);
-                  // Felt only as it comes on, which is the switch working.
-                  haptic("light");
-                  trackSettingsEvent("settings_toggle_changed", {
-                    toggle: "haptics",
-                    value: next ? "on" : "off",
-                  });
-                }}
-              />
-            }
-          />
         </SettingsGroup>
+        <TouchPrototype on={haptics} setOn={setHaptics} />
       </div>
     </AccordionSection>
+  );
+}
+
+/* PROTOTYPE: how much is felt, and what each one feels like. */
+const FEELS = [
+  {
+    name: "select",
+    label: "Option picked",
+    words: "One tick",
+    bars: [[5, 16]],
+  },
+  {
+    name: "setLogged",
+    label: "Set logged",
+    words: "Two quick taps",
+    bars: [
+      [5, 28],
+      [5, 14],
+    ],
+  },
+  {
+    name: "restOver",
+    label: "Rest over",
+    words: "Two firm pulses",
+    bars: [
+      [22, 18],
+      [22, 18],
+    ],
+  },
+  {
+    name: "newBest",
+    label: "New best",
+    words: "Three taps and a fade",
+    bars: [
+      [5, 12],
+      [5, 20],
+      [5, 28],
+      [30, 20],
+    ],
+  },
+] as const;
+function TouchPrototype({
+  on,
+  setOn,
+}: {
+  on: boolean;
+  setOn: (v: boolean) => void;
+}) {
+  const [level, setLevel] = useState<"off" | "key" | "all">(on ? "all" : "off");
+  return (
+    <SettingsGroup title="Haptics">
+      <div className="space-y-3 px-4 pb-1 pt-4">
+        <SegmentedControl
+          ariaLabel="Haptics"
+          options={[
+            { value: "off", label: "Off" },
+            { value: "key", label: "Key moments" },
+            { value: "all", label: "All" },
+          ]}
+          value={level}
+          onChange={(v) => {
+            setLevel(v);
+            setOn(v !== "off");
+          }}
+        />
+        <p className="text-sm text-muted-foreground">
+          {level === "all"
+            ? "Taps on buttons, sets, rests and rewards."
+            : level === "key"
+              ? "Only sets, rests, splits and new bests."
+              : "Nothing is felt on this phone."}
+        </p>
+      </div>
+      {FEELS.map((f) => (
+        <div
+          key={f.name}
+          className="row-divider flex min-h-[60px] items-center gap-3 px-4 py-2 [--row-start:1rem]"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="text-base text-foreground">{f.label}</p>
+            <p className="text-sm text-muted-foreground">{f.words}</p>
+          </div>
+          <span className="flex items-center gap-[4px]" aria-hidden="true">
+            {f.bars.map(([w, h], i) => (
+              <span
+                key={i}
+                className={
+                  f.name === "newBest"
+                    ? "rounded-[3px] bg-[#F5C451]"
+                    : "rounded-[3px] bg-lifting"
+                }
+                style={{ width: w, height: h, opacity: i === 3 ? 0.4 : 1 }}
+              />
+            ))}
+          </span>
+          <button
+            type="button"
+            aria-label={`Feel ${f.label}`}
+            onClick={() => haptic(f.name)}
+            className="flex size-[40px] shrink-0 items-center justify-center rounded-full bg-[var(--quiet-fill)] text-foreground active:scale-95"
+          >
+            <Play className="size-[15px] fill-current" />
+          </button>
+        </div>
+      ))}
+    </SettingsGroup>
   );
 }

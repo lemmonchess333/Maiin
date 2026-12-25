@@ -1,3 +1,5 @@
+import { HeroTitle, PhotoHeroFrame } from "@/components/home/SessionHero";
+import { liftPhoto } from "@/lib/homePhotos";
 import ShowAll from "@/components/ui/ShowAll";
 import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
@@ -146,6 +148,32 @@ interface PRsTabProps {
   hasAnyLifetimeRun: boolean;
   loading?: boolean;
   sportMode?: "run" | "lift" | "both";
+}
+
+/** PROTOTYPE: the newest best, as the page's picture. */
+function NewestBest({ pr }: { pr: LiftPR }) {
+  const liftUnit = useLiftUnit();
+  const exercise = findCatalogueExercise(pr.name);
+  const photo = liftPhoto({
+    dayType: "",
+    title: "",
+    muscleGroups: exercise?.category ?? "",
+  });
+  return (
+    <Link
+      to={`/history/exercise/${encodeURIComponent(pr.name)}`}
+      className="relative block active:scale-[0.98] transition-transform"
+    >
+      <PhotoHeroFrame card brief photo={photo}>
+        <p className="flex items-center gap-1.5 text-base font-semibold text-foreground">
+          <Trophy className="size-[18px] text-[#F5C451]" aria-hidden="true" />
+          New best · {formatDayMonth(parseLocalDate(pr.date))}
+        </p>
+        <HeroTitle title={`${formatLoad(pr.weight, liftUnit)} × ${pr.reps}`} />
+        <p className="mt-2 text-base font-medium text-foreground">{pr.name}</p>
+      </PhotoHeroFrame>
+    </Link>
+  );
 }
 
 function LiftPRRow({ pr }: { pr: LiftPR }) {
@@ -536,6 +564,7 @@ export default function PRsTab({
 
       {sport === "lift" && hasAnyLifetimeWorkout && (
         <section aria-label="Lifting bests" className="space-y-3">
+          {newestFirst[0]?.isNew && <NewestBest pr={newestFirst[0]} />}
           <LiftPRList
             prs={newestFirst}
             title="Lifting bests"
