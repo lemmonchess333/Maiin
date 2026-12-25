@@ -127,6 +127,13 @@ describe("usePlanLevelOffer", () => {
     expect(result.current.offer).toBeNull();
   });
 
+  it("asks nothing for a race's last weeks alone", async () => {
+    h.planned = { ...week(20), lastWeeksOnly: true };
+    const { result } = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(result.current.offer).toBeNull();
+  });
+
   it("Use saves the level, whose it is and its target in one patch; Undo puts them back", async () => {
     const { result } = renderHook(() => usePlanLevelOffer(2054));
     await waitFor(() => expect(result.current.offer).not.toBeNull());
