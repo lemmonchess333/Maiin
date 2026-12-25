@@ -106,7 +106,7 @@ export default function FreeRunRecent({
     );
   }
   return (
-    <Card tone="flat" className="space-y-3 rounded-xl" aria-busy={busy}>
+    <Card tone="flat" className="space-y-3" aria-busy={busy}>
       {/* R2-1 descriptive cadence headline (not a target). */}
       <p className="text-sm font-semibold text-foreground">
         <Held on={loading}>

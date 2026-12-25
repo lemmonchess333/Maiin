@@ -1653,11 +1653,7 @@ export default function ProgrammeRunSection({
               they are new to running and has not had it. Opens Run plan on
               it; dismissed once. */}
           {runOffer === "starter" && (
-            <Card
-              size="compact"
-              tone="flat"
-              className="@container flex items-center gap-3"
-            >
+            <Card tone="flat" className="@container flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -1699,11 +1695,7 @@ export default function ProgrammeRunSection({
               30-minute goal is offered and while the starter goal's Done
               shows, which offer their own next goal. */}
           {runOffer === "rolling" && (
-            <Card
-              size="compact"
-              tone="flat"
-              className="@container flex items-center gap-3"
-            >
+            <Card tone="flat" className="@container flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -1746,11 +1738,7 @@ export default function ProgrammeRunSection({
               One offer at a time (`runOffer`): for someone with no race this
               one leads, unless their plan says otherwise. */}
           {runOffer === "race-goal" && (
-            <Card
-              size="compact"
-              tone="flat"
-              className="@container flex items-center gap-3"
-            >
+            <Card tone="flat" className="@container flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => {

@@ -124,7 +124,7 @@ export default function FastestKilometresCard({
                       </p>
                     )}
                   </div>
-                  <div className="ml-auto shrink-0 text-right @max-[17em]:ml-0 @max-[17em]:w-full @max-[17em]:pl-[60px] @max-[17em]:text-left">
+                  <div className="ml-auto shrink-0 text-right @max-[17em]:ml-0 @max-[17em]:w-full @max-[17em]:pl-[60px] @max-[17em]:text-left @max-[13em]:pl-0">
                     {allTimePending ? (
                       /* The two lines an older fastest ever takes, the
                          taller of what can stand here, in their own
