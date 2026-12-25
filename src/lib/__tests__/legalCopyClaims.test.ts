@@ -1170,7 +1170,7 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
     );
     expect(healthRow).toContain("any illness you tell us about");
     expect(PRIVACY_PROSE).toMatch(
-      /what you say when something hurts or you’re ill, and the dates \(this only changes your plan\)/
+      /what you say when something hurts or you’re ill, and the dates \(these can change your plan, food targets, reminders and streak, and other people aren’t shown them\)/
     );
     expect(PRIVACY_PROSE).toMatch(
       /"Your health details: weight, height, injuries, any illness you tell us about, steps, the food you log, the heart rate from your runs, and anything else you allow from Apple Health"/

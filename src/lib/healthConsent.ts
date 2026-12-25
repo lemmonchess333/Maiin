@@ -90,8 +90,9 @@ export const HEALTH_CONSENT_COPY = {
     "Tropos stores your weight, height, injuries, steps, the food you log " +
     "and the heart rate from your runs, and builds your plan and calorie " +
     "target from them. If you say you’re ill, it stores whether it’s a cold " +
-    "or more, and the dates. That only changes your plan.",
-  use: "This is health data. Tropos uses it only for your plan, never for ads.",
+    "or more, and the dates. That can change your plan, food targets, " +
+    "reminders and streak. Other people aren’t shown it.",
+  use: "This is health data. Tropos uses it to run the app for you, never for ads.",
   withdraw:
     "You can delete all of it at any time by deleting your account in " +
     "Settings › Account. That also withdraws this agreement.",
