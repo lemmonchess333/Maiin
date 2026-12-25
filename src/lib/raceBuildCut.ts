@@ -167,11 +167,20 @@ export function slowCutOffer(
  * pace changed since in Settings is the person's own. The race that counts is
  * the plan's own once it has been run: one moved or added since the cut was
  * slowed was asked about the morning after it.
+ *
+ * Never while something hurts or they are ill (D2, `RunPlan.pause`): Tropos
+ * does not ask someone to eat less then. It asks once they say they are
+ * better.
  */
 export function resumeCutOffer(
-  input: RaceCutInput & { answers: RaceCutAnswers }
+  input: RaceCutInput & {
+    answers: RaceCutAnswers;
+    /** A pause is on the run plan, whatever became of the race. */
+    paused: boolean;
+  }
 ): RaceCutOffer | null {
   const { profile, target, learned, today, answers } = input;
+  if (input.paused) return null;
   const { slowedFrom: to } = answers;
   const run = profile.raceGoal?.targetDate;
   const race = run && run < today ? run : answers.race;
