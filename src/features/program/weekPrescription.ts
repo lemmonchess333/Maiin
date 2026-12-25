@@ -6,6 +6,7 @@ import {
   type RunPlan,
   type WeeklyPrescription,
 } from "./programTypes";
+import { liftsWait } from "@/lib/runPause";
 import { getPhaseForWeek, isRunStepBackWeek } from "./runPlanTiming";
 
 /**
@@ -81,13 +82,18 @@ export function firstWeekBack(
  * time, so not while this week is one or is the first week back after a
  * break, and never two in a row, so not when the week last trained was
  * one. Lighter weeks count trained weeks, as the calendar's do, so a week
- * with no session in between changes nothing. The server's command checks
- * the same (`applyDeloadWeekCommand`).
+ * with no session in between changes nothing. Nor while an illness has the
+ * lifts waiting (`liftsWait`): there is no training to make lighter. The
+ * server's command checks the same (`applyDeloadWeekCommand`).
  */
 export function lighterWeekAllowed(
-  state: Pick<ProgramState, "currentPhase" | "weekHistory" | "easingBack">
+  state: Pick<
+    ProgramState,
+    "currentPhase" | "weekHistory" | "easingBack" | "runPlan"
+  >
 ): boolean {
   return (
+    !liftsWait(state.runPlan?.pause) &&
     state.currentPhase !== "deload" &&
     !firstWeekBack(state) &&
     state.weekHistory?.at(-1)?.lighter !== true
