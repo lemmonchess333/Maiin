@@ -85,7 +85,9 @@ export default function CircuitRunner({
           variant="ghost"
           icon={<X className="size-5" />}
           onClick={onEnd}
-          className="-ml-3"
+          /* px: the page's own margin is 16px at every text size, and a
+             rem offset passed it, so the page slid sideways. */
+          className="-ml-[12px]"
         />
         <p className="min-w-0 text-balance text-center text-sm text-muted-foreground">
           {circuitPlaceLine(circuit, step)}
@@ -104,7 +106,7 @@ export default function CircuitRunner({
             )
           }
           onClick={onToggleVoice}
-          className="-mr-3"
+          className="-mr-[12px]"
         />
       </header>
 

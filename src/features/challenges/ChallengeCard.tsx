@@ -139,18 +139,18 @@ function TierMarker({
      Only the LABEL moves: the dot has to stay centred on its threshold,
      because its whole job is marking where the fill edge crosses. */
   const EDGE = 6; // % within which a label would overhang the bar
-  /* The wrapper is centred on the threshold, so the label already sits half
-     its own width either side of it. At the right edge it must move LEFT by
-     that half (ending ON the tick); at the left edge, right by the same. */
-  const labelShift =
+  /* At the right edge the label ends ON the tick; at the left edge it starts
+     there. It hangs from the dot rather than widening its wrapper, which at
+     larger text reached past the screen with only the words moved back. */
+  const labelPlace =
     pct >= 100 - EDGE
-      ? "-translate-x-1/2"
+      ? "right-1/2"
       : pct <= EDGE
-        ? "translate-x-1/2"
-        : "";
+        ? "left-1/2"
+        : "left-1/2 -translate-x-1/2";
   return (
     <div
-      className="absolute top-0 -translate-x-1/2 flex flex-col items-center"
+      className="absolute top-0 -translate-x-1/2"
       style={{ left: `${pct}%` }}
     >
       <div
@@ -162,7 +162,7 @@ function TierMarker({
           metals fail light AA (bronze 3.14:1, silver 1.82, gold 1.40 —
           2026-08-22 frame sweep). */}
       <span
-        className={`text-xs mt-0.5 font-medium whitespace-nowrap ${labelShift} ${achieved ? "text-foreground" : "text-muted-foreground"}`}
+        className={`absolute top-full mt-0.5 text-xs font-medium whitespace-nowrap ${labelPlace} ${achieved ? "text-foreground" : "text-muted-foreground"}`}
       >
         {formatChallengeValue(metric, value, liftUnit, distanceUnit)}
       </span>

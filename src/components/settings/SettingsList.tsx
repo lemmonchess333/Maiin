@@ -159,10 +159,11 @@ export function SettingsRow({
       >
         {/* Hyphenates a word wider than the room left (only "Subscription"
             beside its plan, on a 320px phone at larger text) rather than
-            running under the value. */}
+            running under the value. A shorter word goes to the next line
+            whole: "Rest be-tween sets" had the room for it. */}
         <span
           className={cn(
-            "block text-base font-medium break-words hyphens-auto",
+            "block text-base font-medium break-words hyphens-auto [-webkit-hyphenate-limit-before:5] [hyphenate-limit-chars:12]",
             destructive ? "text-destructive-strong" : "text-foreground"
           )}
         >

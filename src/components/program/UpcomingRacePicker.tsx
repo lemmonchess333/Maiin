@@ -79,10 +79,14 @@ export default function UpcomingRacePicker({
           haptic();
           setOpen((o) => !o);
         }}
-        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-card surface-flat dark:bg-muted dark:chip-edge px-3 py-2.5 text-left"
+        className="@container w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-card surface-flat dark:bg-muted dark:chip-edge px-[12px] py-2.5 text-left"
       >
         <span className="flex items-center gap-2 min-w-0">
-          <RaceIcon className="size-4 shrink-0 text-running" aria-hidden />
+          {/* Gives its room to the words at the largest text. */}
+          <RaceIcon
+            className="size-4 shrink-0 text-running @max-[10em]:hidden"
+            aria-hidden
+          />
           <span className="min-w-0 break-words text-sm font-medium text-foreground">
             {selected ? selected.name : "Choose an upcoming race"}
           </span>

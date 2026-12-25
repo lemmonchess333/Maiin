@@ -743,9 +743,12 @@ export default function TrainingHistory() {
                             />
                             {/* The name and the session's number, on one line
                                 while both fit; the number goes under the
-                                name at larger text. */}
-                            <div className="flex min-w-0 flex-1 items-center justify-between gap-x-3 gap-y-0.5 @max-[16em]:flex-col @max-[16em]:items-start">
-                              <div className="flex min-w-0 flex-col gap-0.5">
+                                name at larger text. It wraps as well as
+                                asking the card, because a row off screen
+                                keeps its old answer when the phone's text
+                                size changes with the list open. */}
+                            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 @max-[16em]:flex-col @max-[16em]:items-start">
+                              <div className="flex min-w-[min(100%,6rem)] flex-1 flex-col gap-0.5 @max-[16em]:flex-none">
                                 <span className="text-base font-semibold break-words [overflow-wrap:anywhere]">
                                   {session.title}
                                   {bestIds.has(session.id) &&

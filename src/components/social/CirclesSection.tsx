@@ -1750,7 +1750,7 @@ export default function CirclesSection({
                   className="flex flex-wrap gap-x-2 gap-y-3 pt-3"
                 >
                   {visibleMembers.map((m) => (
-                    <li key={m.uid} className="w-[76px]">
+                    <li key={m.uid} className="w-[max(76px,4rem)]">
                       <ProfileLink
                         uid={m.uid}
                         onClick={() => setDetailOf(null)}

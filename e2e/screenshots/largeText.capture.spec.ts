@@ -18,7 +18,7 @@
  * agreement, and its Not now) and the Pro page, and the same agreement as
  * an account set up before it meets it, before the app. The
  * sheets: the weight log,
- * the streak's days, Social's notifications and a run's share and
+ * the streak's days, Social's notifications and a run's share, options and
  * rename sheets,
  * with Food's two above.
  *
@@ -785,9 +785,15 @@ test.describe("large text", () => {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
 
-      // The same run's rename sheet.
-      await page.getByRole("button", { name: "Rename run" }).click();
+      // The same run's options, and the rename sheet they open.
+      await page.getByRole("button", { name: "More", exact: true }).click();
       await dialog.waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(800);
+      await measure(page, "run-options-sheet", width, found);
+      await dialog.getByRole("button", { name: "Rename run" }).click();
+      await page
+        .getByRole("dialog", { name: "Rename run" })
+        .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "rename-run-sheet", width, found);
 
