@@ -21,10 +21,9 @@ import {
 } from "./runningBaseline";
 import { recordedStart } from "./runningStartDraft";
 
-/** A goal's line (`ROLLING_GOAL_LINES`) for the plan they are on. Someone who runs already may skip
- *  how much they run now at setup, and Keep fit is then on its own first
- *  weeks (`ROLLING_SPECS`),
- *  so it says what those hold instead. */
+/** A goal's line (`ROLLING_GOAL_LINES`) for the plan they are on. Someone who
+ *  runs already may skip how much they run now at setup, and Keep fit is then
+ *  on its own first weeks (`ROLLING_SPECS`), so it says what those hold. */
 export function rollingPlanLine(
   goal: RollingGoal,
   runningBaseline: RunningBaseline | null | undefined
