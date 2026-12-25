@@ -12,7 +12,7 @@ import { loadsTheLegs } from "./easierToday";
 import { EASE_BACK_SHARE } from "./liftLayoff";
 import { planWeightOf, restingFrom, type Loads } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
-import type { ProgramExercise } from "./programTypes";
+import { loweredTo, type ProgramExercise } from "./programTypes";
 
 /** How a stand-in's own climb back stands after its last session: where the
  *  next one starts, and whether the last one missed its reps. */
@@ -86,9 +86,8 @@ export function standInLoads(
     ...(resting && full > stash
       ? {
           lowered: {
-            ...resting,
+            ...loweredTo(resting, full),
             exerciseId: to.exerciseId,
-            from: full,
             target: to.reps,
           },
         }

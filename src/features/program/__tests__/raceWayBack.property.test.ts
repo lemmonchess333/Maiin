@@ -1,7 +1,7 @@
 /**
  * The way back to a leg lift's own weight after a marathon. A session with
- * every rep made closes half of what is left, so the lift is back within four
- * of them: a step a session took a squat done once a week six weeks, and a
+ * every set inside its rep range closes half of what is left, so the lift is
+ * back within four of them: a step a session took a squat done once a week six weeks, and a
  * deadlift nearly eight, after one week of light legs (25 December 2026).
  */
 import { describe, expect, it } from "vitest";
@@ -188,6 +188,121 @@ describe("a leg lift on its way back from a marathon", () => {
     expect(
       climb({ ...down("deadlift", 122.5), lowered: misses }, 122.5)
     ).toHaveLength(6);
+  });
+
+  it("goes a step a session past the weight the race found it at", () => {
+    const small = { smallPlates: true };
+    // Two misses had it at 88.75 kg, from 98.75.
+    const missed = legLift({
+      exerciseId: "deadlift",
+      weight: 88.75,
+      lowered: {
+        exerciseId: "deadlift",
+        from: 98.75,
+        unit: "kg",
+        target: 5,
+        shown: true,
+      },
+    });
+    const back = legBackIn(missed, true, "kg");
+    expect(back.lowered).toMatchObject({ from: 98.75, atRace: 88.75 });
+    expect(climb(back, 98.75, small)).toEqual([
+      80, 85, 87.5, 88.75, 90, 91.25, 92.5, 93.75, 95, 96.25, 97.5, 98.75,
+    ]);
+    // A break had it at 110, on its way back to 122.5.
+    const eased = done(
+      easedBack(
+        legLift({ exerciseId: "deadlift", weight: 122.5 }),
+        0.1,
+        false,
+        "kg",
+        "break"
+      )
+    );
+    expect(eased.weight).toBe(112.5);
+    expect(climb(legBackIn(eased, false, "kg"), 122.5)).toEqual([
+      100, 107.5, 110, 112.5, 115, 117.5, 120, 122.5,
+    ]);
+    // Eased and not lifted since, the race takes nothing more off it.
+    const waiting = easedBack(
+      legLift({ exerciseId: "deadlift", weight: 122.5 }),
+      0.1,
+      false,
+      "kg",
+      "break"
+    );
+    expect(legBackIn(waiting, false, "kg")).toBe(waiting);
+  });
+
+  it("takes the next race's step from where that race found it", () => {
+    const first = legBackIn(
+      legLift({
+        exerciseId: "deadlift",
+        weight: 110,
+        lowered: {
+          exerciseId: "deadlift",
+          from: 122.5,
+          unit: "kg",
+          target: 5,
+          shown: true,
+        },
+      }),
+      false,
+      "kg"
+    );
+    expect(first.weight).toBe(100);
+    // Not lifted since: no second step.
+    expect(legBackIn(first, false, "kg")).toBe(first);
+    const part = done(first);
+    expect(part.weight).toBe(105);
+    expect(legBackIn(part, false, "kg")).toMatchObject({
+      weight: 100,
+      lowered: { from: 122.5, atRace: 110 },
+    });
+    const past = done(done(done(done(part))));
+    expect(past.weight).toBe(115);
+    expect(legBackIn(past, false, "kg")).toMatchObject({
+      weight: 102.5,
+      lowered: { from: 122.5, atRace: 115 },
+    });
+  });
+
+  it("climbs past it no faster than after two misses, on any kit", () => {
+    let past = 0;
+    assertProperty(
+      fc.property(
+        fc.constantFrom(...LIFTS),
+        fc.double({ min: 40, max: 250, noNaN: true }),
+        fc.integer({ min: 1, max: 6 }),
+        fc.boolean(),
+        fc.constantFrom<LiftUnit>("kg", "lbs"),
+        (exerciseId, near, steps, smallPlates, unit) => {
+          const grid = loadGridFor(exerciseId, smallPlates, unit);
+          const race = grid.nearest(near);
+          let from = race;
+          for (let n = 0; n < steps; n++) from = grid.above(from);
+          const start = legBackIn(
+            legLift({
+              exerciseId,
+              weight: race,
+              lowered: { exerciseId, from, unit: "kg", target: 5, shown: true },
+            }),
+            smallPlates,
+            unit
+          );
+          const asked = climb(start, from, { smallPlates, unit });
+          const said = `${exerciseId} ${unit} ${race}: ${asked.join(" ")}`;
+          expect(asked.at(-1), said).toBeCloseTo(from, 3);
+          for (const [i, weight] of asked.slice(1).entries()) {
+            if (asked[i] >= race - 1e-3) {
+              past++;
+              expect(weight, said).toBeCloseTo(grid.above(asked[i]), 3);
+            } else expect(weight, said).toBeLessThanOrEqual(race + 1e-3);
+          }
+        }
+      )
+    );
+    expect(past).toBeGreaterThan(50);
   });
 
   it("never leaves what was lifted, whatever is left", () => {

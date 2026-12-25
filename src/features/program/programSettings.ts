@@ -1,4 +1,5 @@
 import { loadsOnPlates, onTheKitOrLighter } from "./loadSteps";
+import { loweredTo } from "./programTypes";
 import type {
   ProgramExercise,
   ProgramSettings,
@@ -66,10 +67,10 @@ export function smallPlatesPutAway(
         : {}),
       ...(ex.lowered?.unit === "kg"
         ? {
-            lowered: {
-              ...ex.lowered,
-              from: onPlates(ex.exerciseId, ex.lowered.from),
-            },
+            lowered: loweredTo(
+              ex.lowered,
+              onPlates(ex.exerciseId, ex.lowered.from)
+            ),
           }
         : {}),
     } as E;

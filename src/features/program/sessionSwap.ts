@@ -13,7 +13,11 @@
  */
 import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { normalizeExercise, type ProgramExercise } from "./programTypes";
+import {
+  loweredTo,
+  normalizeExercise,
+  type ProgramExercise,
+} from "./programTypes";
 import { isStepOf, steppedReps, UNASSISTED_PULL_IDS } from "./bodyweightSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
@@ -150,6 +154,7 @@ export function swappedForToday(
         ) || load.weight
       : load.weight;
   const back = last?.climbing;
+  const way = restingFrom(planned);
   const full =
     lastWeight > 0 ? (last ? atSlotReps(last) : lastWeight) : seeded.weight;
   // On its way back up it goes on from the last session as the slot's own
@@ -161,7 +166,7 @@ export function swappedForToday(
         weight: back.missed
           ? atSlotReps(back)
           : nextOnTheWayBack(
-              { from: full, rested: restingFrom(planned)?.rested },
+              way ? loweredTo(way, full) : { from: full },
               atSlotReps(back),
               true,
               replacementId,
@@ -170,7 +175,7 @@ export function swappedForToday(
             ),
         missed: back.missed,
       }
-    : lastWeight > 0 && restingFrom(planned)?.lifted
+    : lastWeight > 0 && way?.lifted
       ? { weight: full, missed: false }
       : undefined;
   return normalizeExercise({

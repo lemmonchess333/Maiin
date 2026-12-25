@@ -286,6 +286,11 @@ export interface LoweredBy {
    *  then takes it down again (`easedBack`), where one not lifted since
    *  stays as it is. */
   lifted?: true;
+  /** The weight it was at when a race brought it down, where it was already
+   *  under `from` then, on its way back from two misses or a break. The way
+   *  back closes by halves only this far, and the rest goes on a step a
+   *  session as it was before the race (`nextOnTheWayBack`). */
+  atRace?: number;
 }
 
 /** The plan's own lowering of this lift, if it was this lift's. */
@@ -296,6 +301,26 @@ export function loweringOf(
     ? exercise.lowered
     : undefined;
 }
+
+/** A way back moved to another weight at its top, a new lift's or the same
+ *  one's at new reps or on other plates, with the race's own part of it moved
+ *  as far. The server's copy is in `functions/lib/loadKit.js`. */
+export function loweredTo(lowering: LoweredBy, from: number): LoweredBy {
+  const { atRace, ...rest } = lowering;
+  return atRace === undefined || !(lowering.from > 0)
+    ? { ...rest, from }
+    : {
+        ...rest,
+        from,
+        atRace:
+          from === lowering.from ? atRace : (atRace * from) / lowering.from,
+      };
+}
+
+/** The weight the race found a lift at that it has on its way back: where it
+ *  was then, or the top of the way back where it was at that. */
+export const weightAtRace = (lowering: Pick<LoweredBy, "from" | "atRace">) =>
+  Math.min(lowering.from, lowering.atRace ?? lowering.from);
 
 /** How far the plan stretched a lift's target, and why: the weight it
  *  climbs at, and the next one, too big a step to take on its own. The

@@ -18,6 +18,7 @@ import {
 import { restingFrom, restingSince } from "./fullLoad";
 import {
   loweringOf,
+  weightAtRace,
   type LoweredBy,
   type ProgramExercise,
 } from "./programTypes";
@@ -34,6 +35,12 @@ import { HOLD_STEP_SECONDS, MIN_HOLD_SECONDS } from "./repUnits";
  * lower, and so is one eased after a break when a race follows, so it is
  * never a step off a step. One still climbing back from a race when the next
  * comes takes the same step from its own weight, not from part of the way up.
+ *
+ * A lift already on its way back when a race brings it down, from two misses or
+ * a break, keeps the weight the race found it at too (`atRace`): that is the
+ * weight the race's light weeks cost it. With only the older one, a deadlift
+ * two misses had at 88.75 kg was past it two sessions after a marathon, on
+ * its way to 98.75 by halves (25 December 2026).
  */
 export function easedBack(
   ex: ProgramExercise,
@@ -67,22 +74,29 @@ export function easedBack(
   const grid = loadGridFor(ex.exerciseId, smallPlates, unit);
   const lower = (from: number) =>
     lowerWithinKit(ex.exerciseId, from, lighterBy(grid, from, share), unit);
-  const to = already
-    ? Math.min(own, lower(climbing!.from) ?? climbing!.from)
-    : lower(own);
+  // What the last race found it at, for one still on its way back from it.
+  const raced =
+    climbing?.rested === "race"
+      ? Math.max(own, weightAtRace(climbing))
+      : undefined;
+  const full = already ? (raced ?? climbing!.from) : own;
+  const to = already ? Math.min(own, lower(full) ?? full) : lower(own);
   if (to === null || (already && to >= own)) return ex;
   const { stretched: _line, preDeloadWeight: _stash, ...lift } = ex;
+  const from = Math.max(own, climbing?.from ?? own);
+  const rested = already ? climbing!.rested : why;
   return {
     ...lift,
     weight: Math.min(ex.weight, to),
     ...(ex.weight < to ? { preDeloadWeight: to } : {}),
     lowered: {
       exerciseId: ex.exerciseId,
-      from: Math.max(own, climbing?.from ?? own),
+      from,
       unit: "kg",
       target: ex.reps,
       shown: true,
-      rested: already ? climbing!.rested : why,
+      rested,
+      ...(rested === "race" && full < from ? { atRace: full } : {}),
     },
   };
 }
@@ -111,13 +125,15 @@ export function legBackIn(
  * week of light legs is not weeks off, and a step a session, on a lift done
  * once a week, had a marathon runner's squat back in six weeks and their
  * deadlift in nearly eight (25 December 2026). Halving is a Tropos heuristic.
+ * It goes as far as the weight the race found the lift at (`atRace`): what two
+ * misses or a break had taken off before the race still goes a step a session.
  *
  * No race's own step back needs more than the largest step the plan takes on
  * its own (`AUTOMATIC_STEP_SHARE`), so a bigger gap is one the person made by
  * lifting much less than the plan asked, and is closed no faster than that.
  */
 export function nextOnTheWayBack(
-  way: Pick<LoweredBy, "from" | "rested">,
+  way: Pick<LoweredBy, "from" | "rested" | "atRace">,
   at: number,
   everyRep: boolean,
   exerciseId: string,
@@ -126,8 +142,10 @@ export function nextOnTheWayBack(
 ): number {
   const grid = loadGridFor(exerciseId, smallPlates, unit);
   const step = grid.above(at);
-  if (way.rested !== "race" || !everyRep) return Math.min(way.from, step);
-  const half = (at + way.from) / 2;
+  const raced = weightAtRace(way);
+  if (way.rested !== "race" || !everyRep || at >= raced)
+    return Math.min(way.from, step);
+  const half = (at + raced) / 2;
   const under = grid.nearest(half);
   const over = grid.above(under);
   // Halfway between two weights goes to the heavier, so 110 kg on its way to
@@ -137,5 +155,7 @@ export function nextOnTheWayBack(
   if (at > 0 && !isBodyweightExerciseId(exerciseId))
     while (to > step && to > at * (1 + AUTOMATIC_STEP_SHARE) + 1e-3)
       to = grid.below(to);
+  // One moved with its lift to new reps can fall between two weights.
+  while (to > step && to > raced + 1e-3) to = grid.below(to);
   return Math.min(way.from, Math.max(step, to));
 }

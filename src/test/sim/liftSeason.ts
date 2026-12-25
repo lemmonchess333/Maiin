@@ -823,8 +823,8 @@ function outcomeOf(
  *   weight, or the reps stretched when the step is too big), when the
  *   person lifted more (the plan follows, and can step from there), or on
  *   a lowered lift's way back after a session that is not a miss: a step, or
- *   where a race brought it down no more than half of what is left, to the
- *   nearest weight;
+ *   where a race brought it down no more than half of what is left to the
+ *   weight the race found it at, to the nearest weight;
  * - it comes down only when the person lifted less, or on the second miss
  *   in a row at the plan's weight, to 10% lighter by at least one step,
  *   and never under the empty bar or to nothing (`lowerWithinKit`);
@@ -863,13 +863,15 @@ export function unexplainedChange(
     return null;
   }
   /** The most a lowered lift takes on its way back from this weight. */
+  const raced =
+    before.lowered?.rested === "race" ? (before.lowered.atRace ?? from) : null;
   const wayBack = (at: number) =>
     from === null || at >= from
       ? null
-      : before.lowered?.rested === "race"
+      : raced !== null && at < raced
         ? Math.max(
             Math.min(from, grid.above(at)),
-            Math.min(from, grid.above(grid.nearest((at + from) / 2)))
+            Math.min(raced, grid.above(grid.nearest((at + raced) / 2)))
           )
         : Math.min(from, grid.above(at));
   if (!atPlan) {

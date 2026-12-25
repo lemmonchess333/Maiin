@@ -30,6 +30,7 @@ import type { LiftUnit } from "@/lib/liftLoad";
 import { fullLoadOf, restingFrom } from "./fullLoad";
 import type { LastSet } from "./lastSets";
 import {
+  loweredTo,
   loweringOf,
   type ProgramExercise,
   type WorkoutDay,
@@ -194,7 +195,11 @@ export function withPlanClimb(
   return from > exercise.weight
     ? {
         ...known,
-        lowered: { ...climb, from, target: exercise.reps, shown: true },
+        lowered: {
+          ...loweredTo(climb, from),
+          target: exercise.reps,
+          shown: true,
+        },
       }
     : known;
 }

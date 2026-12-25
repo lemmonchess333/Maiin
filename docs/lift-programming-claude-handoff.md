@@ -665,20 +665,38 @@ marathon start it only where its slot is that light; in a taper it is as much
 lighter as the slot.
 
 STATUS 2026-12-25: a leg lift a race brought down closes half of what is left
-to its own weight with each session that makes every rep, rounded to its own
-steps with a tie to the heavier, by at least one step and never past its own
+to its own weight with each session whose every set is inside the lift's rep
+range, rounded to its own steps with a tie to the heavier, by at least one step and never past its own
 weight (`nextOnTheWayBack`): 77.5 kg goes to 82.5, 85 and 87.5, and 110 to
 117.5, 120 and 122.5. A step a session, on a lift done once a week, took six and
 nearly eight weeks after one week of light legs. A miss holds. A set under the
 range's bottom, or a weight the person took under the plan's, earns one step.
-No jump is over the 15% the plan ever takes on its own, which only a lift taken
-much lighter by hand would meet. A tenth is closed in at most four sessions, or
+No jump is over the 15% the plan ever takes on its own, unless one step of that
+lift is; only a lift taken much lighter by hand would meet it. A tenth is closed in at most four sessions, or
 five on small plates above about 175 kg; a lighter week on the way repeats the
 last weight done, as for every lift. It is one rule for the session's own
 lift, an easier session, automatic progression off and a lift swapped in, and
 it reads `rested: "race"`, which every rebuild keeps. Lifts coming back from a
 break, or from two misses, still climb a step a session. Halving is a Tropos
 heuristic. The app writes it; no server code moves a weight on its way back.
+
+STATUS 2026-12-25: a lift already on its way back from two misses or a break
+when a marathon brings it down keeps two weights: the one it came down from
+(`from`) and the one the race found it at (`atRace`, only where that is lower).
+Halves go up to `atRace`, which is what the light weeks cost it, and the rest a
+step a session as before the race: a deadlift at 88.75 kg from 98.75 goes 80,
+85, 87.5, 88.75, 90. With `from` alone it was past its race-day weight in two
+sessions. A race's cuts, half weight and a stand-in are worked out from
+`atRace` too (`weightAtRace`). Whatever moves `from` moves it as far
+(`loweredTo`, with a copy in `functions/lib/loadKit.js`: other plates, a new
+focus, Replace).
+
+STATUS 2026-12-25: from the third week after a marathon, a leg lift a sore area
+or new kit brings in is as far on its way back as the lift it takes the place of
+(`swapsAsFarBack`, `planBuilder.ts`). One that comes back once its stand-in has
+finished its own climb starts 10% down, for four weeks after the race
+(`CLIMB_BACK_DAYS`, a Tropos heuristic): it has not been lifted since. A sore
+back marked on day 8 and cleared on day 15 took the deadlift from 50 kg to 102.5.
 
 STATUS 2026-12-25: days to lift moved in the week after a race, by the weekly
 layout or by a Run plan save, have the sessions still to do laid again on the

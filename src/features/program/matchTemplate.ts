@@ -1,5 +1,6 @@
 import {
   loweringOf,
+  weightAtRace,
   type MovementCategory,
   type ProgramExercise,
   type WorkoutDay,
@@ -124,7 +125,8 @@ function replaceExercise(
   // From the plan's own weight, not a lighter week's, and with neither of the
   // old lift's others: a split squat put in for a sore knee was asked for the
   // squat's 92.5 kg the week after a marathon. A race's weeks make the new
-  // lift lighter themselves (`withSwapsLighter` in `planBuilder.ts`).
+  // lift lighter themselves (`withSwapsLighter` in `planBuilder.ts`), and one
+  // for a lift still on its way back after them is as light (`swapsAsFarBack`).
   const lowering = loweringOf(ex);
   const calibrated = weightAfterExerciseSwap(
     {
@@ -133,7 +135,7 @@ function replaceExercise(
         ex.weight,
         ex.preDeloadWeight ?? 0,
         lowering?.unit === "kg" && lowering.rested === "race"
-          ? lowering.from
+          ? weightAtRace(lowering)
           : 0
       ),
     },
