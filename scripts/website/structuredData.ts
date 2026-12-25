@@ -40,10 +40,12 @@ function breadcrumb(page: SitePage, section: SitePage, sectionName: string) {
   };
 }
 
-/** The page's objects, or none. `pages` finds the section it is in. */
+/** The page's objects, or none. `pages` finds the section it is in. Before
+ *  the App Store release there is no app to list and nothing on offer. */
 export function structuredData(
   page: DescribedPage,
-  pages: readonly SitePage[]
+  pages: readonly SitePage[],
+  beforeRelease = false
 ): object | null {
   const graph: object[] = [];
   const section = (key: SitePage["key"], name: string) => {
@@ -55,6 +57,7 @@ export function structuredData(
       graph.push(ORGANIZATION);
       break;
     case "app":
+      if (beforeRelease) break;
       graph.push({
         "@type": "SoftwareApplication",
         name: "Tropos",

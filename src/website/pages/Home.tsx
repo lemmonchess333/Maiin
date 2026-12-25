@@ -30,6 +30,7 @@ import { grouped } from "@/website/parts/grouped";
 import later from "@/website/parts/later";
 import Segmented from "@/website/parts/Segmented";
 import { sitePage } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { useLandingContext } from "@/website/useLandingContext";
 import { usePageHead } from "@/website/usePageHead";
 import { landingContext } from "@/website/websiteAddress";
@@ -148,7 +149,9 @@ export default function Home() {
           {note === "space" && (
             <p className="hero-note">
               <MapPin aria-hidden="true" />
-              Get Tropos on your iPhone to open this Space.
+              {BEFORE_RELEASE
+                ? "This Space opens in the Tropos app, which isn’t on the App Store yet."
+                : "Get Tropos on your iPhone to open this Space."}
             </p>
           )}
           {note === "fromEmail" && (

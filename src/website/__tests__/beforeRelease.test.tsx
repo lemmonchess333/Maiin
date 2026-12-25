@@ -8,6 +8,10 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { APP_STORE_URL } from "@/lib/publicLinks";
 
+vi.mock("@/website/inviterName", () => ({
+  lookupInviterName: async () => null,
+}));
+
 async function pages(beforeRelease: string) {
   vi.resetModules();
   vi.stubEnv("VITE_BEFORE_RELEASE", beforeRelease);
@@ -55,5 +59,35 @@ describe("before the App Store release", () => {
       site.querySelectorAll(`a[href="${APP_STORE_URL}"]`).length
     ).toBeGreaterThan(3);
     expect(site.textContent).not.toContain("Not on the App Store yet");
+  });
+
+  /** Home as a friend's invite to a Space brings someone to it. */
+  async function invited(beforeRelease: string) {
+    vi.resetModules();
+    vi.stubEnv("VITE_BEFORE_RELEASE", beforeRelease);
+    const { default: Home } = await import("@/website/pages/Home");
+    const { container, findByText } = render(
+      <MemoryRouter initialEntries={["/space/abc?invite=K7P49M2H"]}>
+        <Home />
+      </MemoryRouter>
+    );
+    await findByText(/invited you to Tropos/);
+    return container.textContent;
+  }
+
+  it("doesn't tell someone with an invite or a Space's link to get the app now", async () => {
+    const words = await invited("on");
+    expect(words).toContain(
+      "This Space opens in the Tropos app, which isn’t on the App Store yet."
+    );
+    expect(words).toContain("isn’t on the App Store yet, so keep this code");
+    expect(words).not.toMatch(/get Tropos on your iPhone/i);
+    expect(words).not.toContain("Got Tropos already?");
+  });
+
+  it("does once it is out", async () => {
+    const words = await invited("");
+    expect(words).toContain("Get Tropos on your iPhone to open this Space.");
+    expect(words).toContain("Copy the code, get Tropos on your iPhone");
   });
 });

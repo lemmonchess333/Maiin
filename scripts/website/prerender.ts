@@ -37,7 +37,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import type { DescribedPage } from "../../src/website/pageDescriptions";
 import type { SitePage, SitePageKey } from "../../src/website/sitePages";
 import { chunksOf, pageFiles, type Manifest } from "./pageChunks";
-import { fillNotFound, fillPage, robotsTxt, sitemapXml } from "./pageHtml";
+import {
+  beforeReleaseTemplate,
+  fillNotFound,
+  fillPage,
+  robotsTxt,
+  sitemapXml,
+} from "./pageHtml";
 import { structuredData } from "./structuredData";
 import { WEBSITE_HTML } from "./websiteEntry";
 
@@ -73,6 +79,7 @@ const server = (await import(
   NOT_FOUND_TITLE: string;
   canonicalUrl: (page: SitePage) => string;
   PAGE_ALIASES: Readonly<Record<string, SitePageKey>>;
+  BEFORE_RELEASE: boolean;
 };
 
 /** A page drawn whole: one headline, no part React left for the browser to
@@ -138,13 +145,16 @@ function writePage(path: string, html: string): void {
   writeFileSync(file, html);
 }
 
-const template = readFileSync(join(dist, "index.html"), "utf8");
+const { BEFORE_RELEASE: beforeRelease } = server;
+const built = readFileSync(join(dist, "index.html"), "utf8");
+const template = beforeRelease ? beforeReleaseTemplate(built) : built;
 for (const page of server.SITE_PAGES) {
   const body = await server.renderPage(page.path);
   assertDrawn(page.path, body);
   const html = fillPage(template, page, body, server.canonicalUrl(page), {
     ...chunksFor(page),
-    data: structuredData(page, server.SITE_PAGES),
+    data: structuredData(page, server.SITE_PAGES, beforeRelease),
+    beforeRelease,
   });
   writePage(page.path, html);
   // An older address of the same page, where its own HTML is needed: the

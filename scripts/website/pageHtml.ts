@@ -31,6 +31,23 @@ const PREVIEW_META =
 
 const ROOT = '<div id="root"></div>';
 
+const NOSCRIPT = /<noscript[\s\S]*?<\/noscript\s*>/g;
+
+/**
+ * The template for a build made before the App Store release: its line for
+ * a browser without scripts, which every page carries, says the app isn't
+ * out rather than lead to a listing that answers 404. Fails on a template
+ * with no such line.
+ */
+export function beforeReleaseTemplate(template: string): string {
+  if (template.match(NOSCRIPT)?.length !== 1)
+    throw new Error("the template has no single <noscript>");
+  return template.replace(
+    NOSCRIPT,
+    '<noscript><div style="padding: 2rem; text-align: center">Tropos is an iPhone app. It is not on the App Store yet.</div></noscript>'
+  );
+}
+
 /**
  * What a page that signs a person in may reach, on top of the site's own
  * policy (`website.html`): Google's sign-in script, Firebase's two sign-in
@@ -66,6 +83,9 @@ export interface PageFiles {
   js?: readonly string[];
   /** Its JSON-LD (`structuredData.ts`). */
   data?: object | null;
+  /** Built before the App Store release (`BEFORE_RELEASE`): no Smart App
+   *  Banner for an app Safari cannot find. */
+  beforeRelease?: boolean;
 }
 
 /**
@@ -109,8 +129,8 @@ export function fillPage(
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
     ...(page.path === "/" ? [] : [`<link rel="canonical" href="${url}" />`]),
-    // Not over a payment.
-    ...(page.path === "/" || page.signsIn
+    // Not over a payment, nor for an app that isn't out.
+    ...(page.path === "/" || page.signsIn || files.beforeRelease
       ? []
       : [`<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`]),
     ...(page.noindex ? [`<meta name="robots" content="noindex" />`] : []),

@@ -208,7 +208,12 @@ The App Store address answers 404 until the app is released, so the workflow
 that publishes the site builds it with `VITE_BEFORE_RELEASE=on` until the
 repository variable `APP_RELEASED` is `on`. Before release the badge gives
 way to "Not on the App Store yet", the "Get the app" buttons and the QR code
-are gone, and the build refuses to sell Pro. A build made anywhere else is
+are gone, the notes for an invite and a Space's link say to wait, and the
+build refuses to sell Pro. The HTML itself follows: the line for a browser
+without scripts, Safari's app banner and Pro's structured data name no
+listing (`scripts/website/beforeRelease.test.ts`). The banner that
+`publicPostPage` and `sharedCardPage` add is not switched: Safari draws none
+for an app it cannot find. A build made anywhere else is
 the site as it stands after release.
 
 ## Buying Pro on the website

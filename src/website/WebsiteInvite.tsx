@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Copy, UserPlus } from "lucide-react";
 import { formatInviteCode } from "@/lib/inviteCode";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { lookupInviterName } from "@/website/inviterName";
 
 /**
@@ -60,9 +61,10 @@ export default function WebsiteInvite({ code }: { code: string }) {
               : "A friend invited you to Tropos"}
           </p>
           <p className="mt-1">
-            They’ll follow you once you’ve set up your plan. Copy the code, get
-            Tropos on your iPhone, then paste it into “Invited by a friend?”
-            during setup.
+            They’ll follow you once you’ve set up your plan.{" "}
+            {BEFORE_RELEASE
+              ? "Tropos isn’t on the App Store yet, so keep this code. When it is, paste it into “Invited by a friend?” during setup."
+              : "Copy the code, get Tropos on your iPhone, then paste it into “Invited by a friend?” during setup."}
           </p>
         </div>
       </div>
@@ -84,8 +86,9 @@ export default function WebsiteInvite({ code }: { code: string }) {
         </p>
       </div>
       <p className="site-small mt-4 text-muted-foreground">
-        Got Tropos already? Tap the link in the message again, or open Social,
-        then Find people. The code works for your account’s first 14 days.
+        {!BEFORE_RELEASE &&
+          "Got Tropos already? Tap the link in the message again, or open Social, then Find people. "}
+        The code works for your account’s first 14 days.
       </p>
     </div>
   );

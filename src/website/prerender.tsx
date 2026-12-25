@@ -22,6 +22,7 @@ export {
   PAGE_ALIASES,
   canonicalUrl,
 } from "@/website/sitePages";
+export { BEFORE_RELEASE } from "@/website/switches";
 
 /** Every page, with the description only its HTML carries. */
 export const SITE_PAGES = PAGES.map(described);
