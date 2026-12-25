@@ -176,17 +176,26 @@ export default function RunCTACard({
   /* No rationale and no plan week on the hero: the plan's position is the
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
-  const meta = tmpl && dose ? dose.split(" · ") : [];
-  const line: HeroLine | null = locked
-    ? LOCKED_LINE
-    : tmpl
-      ? runHeroLine(
-          withPlannedRest(tmpl, intervalPaceSPerKm),
-          easyPaceSPerKm,
-          unit,
-          firstHard
-        )
-      : freeLine;
+  /* The run being recorded is not always the planned one: "Go easier
+     today" and a free run both start on a planned day. The card then names
+     that run, and the planned one's dose, repeats and line are not its. */
+  const other =
+    tmpl && startable && inProgress && inProgress.name !== runLabel
+      ? inProgress.name
+      : null;
+  const meta = tmpl && dose && !other ? dose.split(" · ") : [];
+  const line: HeroLine | null = other
+    ? null
+    : locked
+      ? LOCKED_LINE
+      : tmpl
+        ? runHeroLine(
+            withPlannedRest(tmpl, intervalPaceSPerKm),
+            easyPaceSPerKm,
+            unit,
+            firstHard
+          )
+        : freeLine;
 
   /* A planned run to start today reads the weather now, so the run page
      finds it known and, on a hot day, shows the run's card with its heat
@@ -203,7 +212,7 @@ export default function RunCTACard({
 
   /* The hero's line states an interval run's repeats, so its name does not;
      a locked run's line says why it does not start instead. */
-  const saysRepeats = variant === "hero" && !locked;
+  const saysRepeats = variant === "hero" && !locked && !other;
   const openLabel = tmpl ? `Open ${runLabel} in Train` : "Open today in Train";
   const openDay = function () {
     haptic();
@@ -333,12 +342,14 @@ export default function RunCTACard({
     <SessionHero
       sport="run"
       variant={variant}
-      title={saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel}
+      title={other ?? (saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel)}
       repeats={saysRepeats ? runHeroRepeats(tmpl) : null}
       meta={meta}
       /* The compact card draws no line, so a locked run says why here. */
       description={
-        locked && variant === "compact" ? LOCKED_LINE.title : undefined
+        locked && !other && variant === "compact"
+          ? LOCKED_LINE.title
+          : undefined
       }
       photo={runPhoto(tmpl?.type, day)}
       line={line}
