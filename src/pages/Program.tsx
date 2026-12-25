@@ -26,6 +26,7 @@ import { usePageSearchParams } from "@/hooks/usePageSearchParams";
 import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
+import { lightLegsBeforeLine } from "@/features/program/beforeRace";
 import { isRaceRestDay } from "@/features/program/raceRest";
 import { legFreeLine, weekAfterNextLine } from "@/features/program/afterRace";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
@@ -1032,7 +1033,7 @@ function ProgramInner() {
         deloadActive={programState.currentPhase === "deload"}
         runsEased={deloadRunSwapCount(programState)}
         raceWeek={programState.raceWeek}
-        legFree={legFreeLine(programState)}
+        legFree={lightLegsBeforeLine(programState) ?? legFreeLine(programState)}
         nextWeek={weekAfterNextLine(programState)}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
         returning={

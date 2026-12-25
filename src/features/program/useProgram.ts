@@ -22,6 +22,7 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
+import { hasLightLegsBefore } from "./beforeRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
@@ -288,9 +289,12 @@ function declineWithReason(base: string, reason: string): ProgramOutcome {
 
 /** What "next week" says when it opens a lighter week, naming which of a
  *  race's final weeks it is (Lift4 (10)). */
-function lighterWeekStarted(raceWeek: ProgramState["raceWeek"]): string {
+function lighterWeekStarted(state: ProgramState): string {
+  const { raceWeek } = state;
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
+  if (hasLightLegsBefore(state))
+    return "A lighter week before your race: fewer sets, and light legs as it gets close";
   if (raceWeek === "taper")
     return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
@@ -1822,7 +1826,7 @@ export function useProgram() {
     if (!saved) return;
 
     if (saved.currentPhase === "deload") {
-      toast.info(lighterWeekStarted(saved.raceWeek));
+      toast.info(lighterWeekStarted(saved));
     } else {
       toast.success(`Week ${saved.weekNumber} started`);
     }

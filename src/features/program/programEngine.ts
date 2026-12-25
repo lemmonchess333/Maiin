@@ -100,6 +100,7 @@ import {
   withLightLegs,
   withPlacesBack,
 } from "./afterRace";
+import { layBeforeRace } from "./beforeRace";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
@@ -3761,6 +3762,17 @@ export function advanceWeek(
   if (raceWeek === "race") {
     workouts = raceWeekSession(
       workouts,
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg"
+    );
+  }
+  // The week before race week, where the race falls early in it: light legs
+  // in the sessions within five days of the race.
+  if (raceWeek === "taper" && nextWeekKey) {
+    workouts = layBeforeRace(
+      workouts,
+      liftDatesOf(nextWeekKey, schedule),
+      state.runPlan,
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );

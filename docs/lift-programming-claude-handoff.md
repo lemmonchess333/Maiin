@@ -745,6 +745,20 @@ session is tried once, so a refusal can't loop. Train's banner says why
 ("No lifting in the two days before your race, or on the day, so your legs
 are fresh for it."), and the rules sheet's race rule says so.
 
+STATUS 2026-12-25 (batch 5, waiting for the owner's yes to its weeks): the
+days with light legs are counted to the race, not read from its calendar week
+(`src/features/program/beforeRace.ts`). A race on a Monday had squats at full
+weight three days before it, in the week before race week. A session within
+five days of the race now has its leg lifts at half weight, as race week's
+are; the week keeps its sessions, order, sets and upper-body weights, and the
+plan's own weights come back after the race. Five days is a Tropos heuristic:
+as far as a Saturday race's own week reaches back, so a race on a Saturday or
+Sunday changes nothing, and one from Monday to Friday gets what a Saturday one
+had. The days are where the sessions are laid out on the Monday, or on the day
+a race is added or moved; a session left until a later day keeps the weight it
+was laid out with. "Why this session", Train's Taper card and the week's
+message say half weight where it is, and no longer "at the same weights".
+
 STATUS 2026-10-08 (Lift4 (7), "after a return"): the miss counts start
 again with the first session back after two weeks or more away, however
 the person came back. "Ease back in" reset them already; "Keep my old

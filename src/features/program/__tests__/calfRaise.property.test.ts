@@ -107,7 +107,7 @@ describe("a runner's week keeps a calf raise", () => {
       fc.property(person, (p) => {
         // Someone who only lifts, whose week is as full as time made it; the
         // raise is a longer session's.
-        const sizedTo = (sessionMinutes: number) =>
+        const sizedTo = (sessionMinutes: Person["sessionMinutes"]) =>
           build({ ...p, sessionMinutes }, {
             runMode: "freeform",
             weeklyRunDays: 0,

@@ -51,7 +51,9 @@ interface DeloadBannerProps {
    *  says in place of the taper's line. */
   returning?: boolean;
   /** In the week after a race: the days with nothing heavy for the legs
-   *  (`legFreeLine`), null after a race too short to have any. */
+   *  (`legFreeLine`), null after a race too short to have any. In the week
+   *  before race week: the days whose leg lifts are light
+   *  (`lightLegsBeforeLine`), null where every weight is the plan's. */
   legFree?: string | null;
   /** How the week after that one starts, where it is not simply the plan
    *  again (`weekAfterNextLine`). */
@@ -181,7 +183,9 @@ export default function DeloadBanner({
           : raceWeek === "taper"
             ? {
                 title: "Taper",
-                body: "Fewer sets this week, at the same weights, so you start the race fresh.",
+                body: legFree
+                  ? `Fewer sets this week, so you start the race fresh. ${legFree}`
+                  : "Fewer sets this week, at the same weights, so you start the race fresh.",
               }
             : raceWeek === "race"
               ? {

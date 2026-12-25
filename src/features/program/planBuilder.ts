@@ -125,6 +125,7 @@ import {
   liftDatesOf,
   raceRunBefore,
 } from "./afterRace";
+import { layBeforeRace, withLegsAsPlanned } from "./beforeRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
@@ -1149,6 +1150,23 @@ function backFromRaceWeek(workouts: WorkoutDay[]): WorkoutDay[] {
   );
 }
 
+/** The days still to lift on, as the week lays them from today. The plan
+ *  doesn't hold which day a session was done on, so today counts as done once
+ *  as many are as the week has had days to lift: counting it again put every
+ *  session after it a day too near the race. */
+function liftDatesLeft(
+  workouts: readonly WorkoutDay[],
+  weekKey: string,
+  today: string,
+  schedule: readonly ScheduleDay[]
+): string[] {
+  const dates = liftDatesOf(weekKey, schedule);
+  const doneToday =
+    workouts.filter((day) => day.completed).length >=
+    dates.filter((date) => date <= today).length;
+  return dates.filter((date) => date > today || (date === today && !doneToday));
+}
+
 /**
  * A rebuild inside a lighter week keeps the week lighter (the precedence
  * table in the lifting handoff): half the sets in a lighter week, with race
@@ -1198,19 +1216,16 @@ function keepWeekLighter(
     const unit = kept.settings?.loadUnit ?? "kg";
     if (kept.raceWeek === "race")
       return raceWeekSession(lighter, smallPlates, unit);
-    // The days still to lift on, as the week lays them from today. The plan
-    // doesn't hold which day a session was done on, so today counts as done
-    // once as many are as the week has had days to lift: counting it again
-    // put every session after it a day too near the race.
     const today = input.currentDate;
     if (kept.raceWeek === "after" && today) {
-      const dates = liftDatesOf(localWeekKey(parseLocalDate(today)), schedule);
-      const doneToday =
-        lighter.filter((day) => day.completed).length >=
-        dates.filter((date) => date <= today).length;
       return layAfterRace(
         lighter,
-        dates.filter((date) => date > today || (date === today && !doneToday)),
+        liftDatesLeft(
+          lighter,
+          localWeekKey(parseLocalDate(today)),
+          today,
+          schedule
+        ),
         legFreeWindow({ raceRun: raceRunKept(input) }),
         smallPlates,
         unit,
@@ -1316,7 +1331,8 @@ function raceFinalWeekNow(
   input: PlanBuilderInput,
   workouts: WorkoutDay[],
   run: { runPlan: RunPlan | undefined; runDays: readonly ScheduledRunDay[] },
-  settings: Pick<ProgramSettings, "smallPlates" | "loadUnit">
+  settings: ProgramSettings,
+  schedule: readonly ScheduleDay[]
 ): { workouts: WorkoutDay[]; raceWeek?: "taper" | "race" } {
   const current = raceBlockWeek(run.runPlan);
   if (current === null) return { workouts };
@@ -1332,18 +1348,33 @@ function raceFinalWeekNow(
   if (weekIndex >= current.totalWeeks) return { workouts };
   const raceWeek = raceLiftWeek({ ...current, weekIndex }, undefined);
   if (raceWeek === null || raceWeek === "after") return { workouts };
-  const lighter = workouts.map((day) =>
+  // A race moved inside the week before its own has other days before it.
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  const planned =
+    kept?.raceWeek === "taper"
+      ? withLegsAsPlanned(workouts, settings)
+      : workouts;
+  const lighter = planned.map((day) =>
     day.completed || day.skipped === true ? day : applyDeload([day])[0]
   );
+  const smallPlates = settings.smallPlates === true;
+  const unit = settings.loadUnit ?? "kg";
   return {
     workouts:
       raceWeek === "race"
-        ? raceWeekSession(
+        ? raceWeekSession(lighter, smallPlates, unit)
+        : layBeforeRace(
             lighter,
-            settings.smallPlates === true,
-            settings.loadUnit ?? "kg"
-          )
-        : lighter,
+            liftDatesLeft(
+              lighter,
+              firstLiftWeekKey(input),
+              input.currentDate,
+              schedule
+            ),
+            run.runPlan,
+            smallPlates,
+            unit
+          ),
     raceWeek,
   };
 }
@@ -1817,7 +1848,8 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     input,
     trimmedWorkouts,
     { runPlan, runDays },
-    settings
+    settings,
+    weekSchedule
   );
   // A race's final weeks with no race left: the save took the race away
   // (F7). The week goes back to the plan's own sessions, as the week after
