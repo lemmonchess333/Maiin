@@ -9,6 +9,8 @@
 import { useState } from "react";
 import { CalendarMinus } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { SHEET_TILE } from "@/components/ui/buttonClasses";
+import { FilterChip } from "@/components/ui/FilterChip";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import {
   crowdedWeekChoices,
@@ -78,21 +80,15 @@ export default function CrowdedWeekStep({
       </div>
       <div className="flex flex-wrap gap-2">
         {choices.map((n) => (
-          <button
+          <FilterChip
             key={n}
-            type="button"
-            aria-pressed={keep === n}
+            picked={keep === n}
             disabled={busy}
             onClick={() => setKeep(n)}
-            className={cn(
-              "min-h-[44px] flex-1 rounded-xl px-4 text-sm font-semibold active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none",
-              keep === n
-                ? "bg-segment-selected text-segment-selected-foreground"
-                : "bg-muted text-foreground chip-edge"
-            )}
+            className="min-h-[44px] flex-1 disabled:opacity-50 disabled:pointer-events-none"
           >
             {n === 1 ? "1 run" : `${n} runs`}
-          </button>
+          </FilterChip>
         ))}
       </div>
       {week && (
@@ -106,7 +102,10 @@ export default function CrowdedWeekStep({
               easy run in place of a faster one.
             </p>
           )}
-          <ul aria-label="Your runs this week" className="space-y-2">
+          <ul
+            aria-label="Your runs this week"
+            className={cn(SHEET_TILE, "overflow-hidden rounded-xl")}
+          >
             {[...week.kept, ...week.out]
               .sort((a, b) => a.date.localeCompare(b.date))
               .map((run) => {
@@ -114,7 +113,7 @@ export default function CrowdedWeekStep({
                 return (
                   <li
                     key={run.id}
-                    className="flex flex-wrap items-center gap-x-2 rounded-xl bg-muted px-3 py-2 text-sm chip-edge"
+                    className="row-divider flex min-h-11 flex-wrap items-center gap-x-2 px-4 py-2 text-sm [--row-start:1rem]"
                   >
                     <span className="w-9 shrink-0 text-muted-foreground">
                       {formatShortWeekday(parseLocalDate(run.date))}

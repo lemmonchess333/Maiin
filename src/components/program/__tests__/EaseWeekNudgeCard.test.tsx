@@ -33,7 +33,8 @@ describe("easier-week evidence card", () => {
     const { rerender } = render(
       card({ trigger: "harder_ratings", count: 2, total: 2 })
     );
-    expect(screen.getByText("Repeat this week?")).toBeInTheDocument();
+    // The row opens the sheet that asks.
+    fireEvent.click(screen.getByRole("button", { name: /Repeat this week\?/ }));
     expect(document.body).toHaveTextContent(
       /2 of your last 2 rated runs harder than expected\. Next week can be the same runs again\./
     );

@@ -2965,16 +2965,24 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     const props = { ...commonProps(), profile: starterProfile() };
     mockRecentRuns = [hard(0), hard(2)] as never;
     const { unmount } = renderSection(props, starterState(2));
-    expect(screen.getByText("Repeat this week?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Repeat this week" }));
+    const offer = { name: /Repeat this week\?/ };
+    fireEvent.click(screen.getByRole("button", offer));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Repeat this week" })
+    );
     await waitFor(() => expect(props.repeatRunWeek).toHaveBeenCalledWith(true));
     unmount();
     // Closed, the goal's own card keeps it.
     const closed = renderSection(props, starterState(2));
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText("Repeat this week?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", offer));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Not this week" })
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("Repeat this week?")).toBeNull()
+    );
     expect(
-      screen.getByRole("button", { name: "Repeat this week" })
+      await screen.findByRole("button", { name: "Repeat this week" })
     ).toBeInTheDocument();
     closed.unmount();
     // Asked for: said, with the way back, and not offered again.
@@ -2993,8 +3001,9 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     said.unmount();
     mockRecentRuns = [{ ...runOn(dayOfThisWeek(1)), ranAll: "short" }] as never;
     renderSection(props, starterState(2));
+    fireEvent.click(screen.getByRole("button", offer));
     expect(
-      screen.getByText(/You stopped a run early this week/)
+      await screen.findByText(/You stopped a run early this week/)
     ).toBeInTheDocument();
     vi.useRealTimers();
   });

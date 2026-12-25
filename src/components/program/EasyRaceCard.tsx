@@ -31,7 +31,7 @@ export default function EasyRaceCard({
         No goal time and no splits. You should be able to talk the whole way,
         and walk breaks are part of it.
       </p>
-      <Button variant="ghost" className="-ml-3" onClick={onRaceIt}>
+      <Button variant="ghost" className="-ml-[16px]" onClick={onRaceIt}>
         Race it instead
       </Button>
     </section>

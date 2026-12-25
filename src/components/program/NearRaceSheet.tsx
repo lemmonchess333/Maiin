@@ -18,7 +18,7 @@
  * Adjust sheet's to ask and to save ("I'm ill", D2).
  */
 import { useEffect, useRef, useState } from "react";
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import {
@@ -235,7 +235,7 @@ export default function NearRaceSheet({
       logTag="nearRace"
     >
       <div className="flex items-start gap-2.5">
-        <Footprints
+        <RunIcon
           className="mt-0.5 size-5 shrink-0 text-running"
           aria-hidden="true"
         />

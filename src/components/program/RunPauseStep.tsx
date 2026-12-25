@@ -8,6 +8,8 @@
 import { useState } from "react";
 import { HeartPulse } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { optionTile, PRESS_BUTTON } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import type { RunPauseChange } from "@/features/program/runPauseChange";
 import {
   BONE_QUESTION,
@@ -83,16 +85,20 @@ export function RunPauseAsk({
               disabled={busy}
               onClick={() => setPicked(answer.kind)}
               className={cn(
-                "w-full min-h-[56px] rounded-xl bg-muted px-4 py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none",
-                on ? "ring-2 ring-inset ring-running" : "chip-edge"
+                "flex w-full min-h-[56px] items-center gap-3 rounded-xl px-4 py-3 text-left disabled:opacity-50 disabled:pointer-events-none",
+                PRESS_BUTTON,
+                optionTile(on, "sheet")
               )}
             >
-              <span className="block text-sm font-semibold text-foreground">
-                {answer.label}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">
+                  {answer.label}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {answer.result}
+                </span>
               </span>
-              <span className="block text-xs text-muted-foreground">
-                {answer.result}
-              </span>
+              <OptionMark picked={on} />
             </button>
           );
         })}
@@ -101,7 +107,7 @@ export function RunPauseAsk({
       {/* Stays in view: at large text on a small phone the answers and the
           lines under them are taller than the sheet. It covers the sheet's
           own bottom padding. */}
-      <div className="sticky -bottom-6 z-10 -mx-4 -mb-6 flex gap-2 border-t border-border/60 bg-background px-4 pb-6 pt-3">
+      <div className="sticky -bottom-6 z-10 -mx-[16px] -mb-6 flex gap-2 border-t border-border/60 bg-background px-[16px] pb-6 pt-3">
         <Button variant="outline" fullWidth onClick={onBack} disabled={busy}>
           Back
         </Button>
@@ -232,14 +238,14 @@ export function RunPauseStatus({
                 true
               )}
               {row(BONE_QUESTION.notYet, { kind: "same" })}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                fullWidth
                 disabled={busy}
                 onClick={() => onChange({ kind: "same", bone: false })}
-                className="min-h-[44px] text-xs text-muted-foreground underline underline-offset-2 disabled:opacity-50"
               >
                 {BONE_QUESTION.undo}
-              </button>
+              </Button>
             </>
           ) : (
             <>
