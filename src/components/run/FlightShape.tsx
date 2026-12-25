@@ -167,9 +167,15 @@ export default function FlightShape({
             </div>
           </div>
           {grip && (
-            <div ref={place} className="absolute inset-0 will-change-transform">
-              <span className="absolute inset-y-0 left-0 w-[1.5px] -translate-x-1/2 bg-stage-foreground/70" />
-              <span ref={knob} className="absolute top-0 left-0">
+            // As wide as the shape, so a share of the run is a share of its
+            // own width, and carried in from the left: at the run's end it
+            // would otherwise reach a screen past the right edge.
+            <div
+              ref={place}
+              className="absolute inset-y-0 right-full w-full will-change-transform"
+            >
+              <span className="absolute inset-y-0 left-full w-[1.5px] -translate-x-1/2 bg-stage-foreground/70" />
+              <span ref={knob} className="absolute top-0 left-full">
                 <span className="absolute -top-[7px] -left-[7px] size-[14px] rounded-full bg-stage-foreground ring-[3px] ring-running" />
               </span>
             </div>
