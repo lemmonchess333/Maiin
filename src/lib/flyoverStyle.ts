@@ -97,7 +97,9 @@ const LONGEST_SHADOW = 3;
  * them down. What they are moved by is the slide of a metre of height, in
  * pixels, which doubles with each zoom level as the ground does.
  */
-function shadows(scene: FlyoverScene) {
+export function flyoverShadows(
+  scene: FlyoverScene
+): FillExtrusionLayerSpecification {
   const { light, lat, cityFrom } = scene;
   const { azimuth, altitude } = light.sun;
   const slide = Math.min(
@@ -296,7 +298,7 @@ export function flyoverStyle(scene: FlyoverScene): StyleSpecification {
       },
       // Shadows are laid on flat ground, and would hang over a hill's.
       ...(!hills && light.sun.altitude >= SHADOWS_FROM_DEG
-        ? [shadows(scene)]
+        ? [flyoverShadows(scene)]
         : []),
       buildings(scene),
     ],

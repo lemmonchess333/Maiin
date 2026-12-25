@@ -7,9 +7,10 @@ import {
   buildFlyoverTrack,
   sampleFlyover,
   type FlyoverSample,
+  type FlyoverTrack,
 } from "@/lib/runFlyover";
 import { lapMetresFor } from "@/lib/distanceUnits";
-import { createFlightClock, momentOf } from "./clock";
+import { createFlightClock, momentOf, type FlightClock } from "./clock";
 import type { RunTotals } from "./figures";
 import { paddingFor, type FlightFrame, type Pose } from "./framing";
 import { lightFor } from "./light";
@@ -21,6 +22,7 @@ import {
   postsFor,
   type FlightCaption,
   type FlightSplit,
+  type FlightMoment,
 } from "./moments";
 import { shapeOf } from "./shape";
 import { planShots, type FlightShots } from "./shots";
@@ -66,26 +68,23 @@ function unplanned(lon: number, lat: number, totalDistM: number): FlightShots {
   };
 }
 
-/** Null for a route too short to fly. `finish` is the flight a run's finish
- *  opens on; `still` (Reduce Motion) starts at its end. */
-export function planFlight(
-  run: FlownRun,
-  { finish, still }: { finish: boolean; still: boolean }
+/** The run as every film of it has it. */
+interface FlownTrack {
+  track: FlyoverTrack;
+  lapM: number;
+  moments: FlightMoment[];
+  laps: ReturnType<typeof captionsFor>;
+  /** The number of its fastest kilometre. */
+  fastest: number | null;
+}
+
+/** One film of the run with a clock of its own: the one on the screen, or
+ *  the one a video is made of. */
+function createReel(
+  { track, lapM, moments, laps, fastest }: FlownTrack,
+  clock: FlightClock
 ) {
-  const track = buildFlyoverTrack(
-    run.points,
-    run.durationSec,
-    run.avgPaceSecPerKm,
-    run.distanceM
-  );
-  if (!track) return null;
   const { totalDistM } = track;
-  const lapM = lapMetresFor(run.unit);
-  const moments = momentsOf(track, run.splits, run.unit);
-  const laps = captionsFor(run.splits, run.unit);
-  const fastest = fastestLap(run.splits);
-  const best = fastest && lapStretch(fastest, run.unit);
-  const clock = createFlightClock(still ? 1 : 0);
   let shots = unplanned(track.points[0].lon, track.points[0].lat, totalDistM);
   let frame: FlightFrame | null = null;
   const reading = () =>
@@ -94,46 +93,23 @@ export function planFlight(
     );
   let moment = reading();
   const now = () => moment();
-  /** The clock's old time says another place in a new film. */
-  const load = (film: FlightShots, onFrame: FlightFrame, ms: number) => {
-    shots = film;
-    frame = onFrame;
-    moment = reading();
-    clock.set(ms);
-  };
   return {
-    run,
-    track,
     clock,
-    /** The light the run had, which the whole map is drawn in. */
-    light: lightFor(run.points),
-    /** The fastest kilometre, the posts and the timeline's shape: what is
-     *  drawn of the run beside its line. */
-    best,
-    posts: postsFor(totalDistM, run.unit, best),
-    shape: shapeOf(track),
-    /** The film as it stands. */
+    /** The film as it stands, and the part of the screen it is planned for. */
     get shots() {
       return shots;
     },
-    now,
-    /** Plans the film for a screen, or again for another speed, and goes on
-     *  from the same place in the run. A tenth of a second's work on an old
-     *  phone: never while something is being drawn. */
-    layOut(onFrame: FlightFrame, speed: number) {
-      const { distM } = now();
-      const landed = clock.ms >= shots.landedMs && clock.ms > 0;
-      const kind = finish ? "finish" : "player";
-      const film = planShots(track, { kind, frame: onFrame, moments, speed });
-      load(film, onFrame, landed ? film.durationMs : film.msAtDistance(distM));
-    },
-    /** The film a video is made of, whichever flight asked for it. */
-    film: (onFrame: FlightFrame) =>
-      planShots(track, { kind: "finish", frame: onFrame, moments }),
-    /** Another film, or this one back again, with its clock at `ms`. */
-    show: load,
     get frame() {
       return frame;
+    },
+    now,
+    /** Another film, with its clock at `ms`: the old time says another place
+     *  in it. */
+    load(film: FlightShots, onFrame: FlightFrame, ms: number) {
+      shots = film;
+      frame = onFrame;
+      moment = reading();
+      clock.set(ms);
     },
     /** A pose as MapLibre takes it. */
     viewOf: ({ lon, lat, zoom, bearing, pitch }: Pose): FlightView => ({
@@ -160,7 +136,7 @@ export function planFlight(
       const { distM } = now();
       const lap = Math.floor(distM / lapM);
       // Gold in the words for as long as it is gold on the road.
-      if (held || lap + 1 === fastest?.km) return laps[lap] ?? null;
+      if (held || lap + 1 === fastest) return laps[lap] ?? null;
       if (lap === 0 || (lapM / shots.cruiseMps) * 1000 < LAPS_APART_MS)
         return null;
       return ms - shots.msAtDistance(lap * lapM) < LAP_SHOWN_MS
@@ -168,6 +144,69 @@ export function planFlight(
         : null;
     },
   };
+}
+
+export type Reel = ReturnType<typeof createReel>;
+
+/** Null for a route too short to fly. `finish` is the flight a run's finish
+ *  opens on; `still` (Reduce Motion) starts at its end. */
+export function planFlight(
+  run: FlownRun,
+  { finish, still }: { finish: boolean; still: boolean }
+) {
+  const track = buildFlyoverTrack(
+    run.points,
+    run.durationSec,
+    run.avgPaceSecPerKm,
+    run.distanceM
+  );
+  if (!track) return null;
+  const { totalDistM } = track;
+  const moments = momentsOf(track, run.splits, run.unit);
+  const fastest = fastestLap(run.splits);
+  const best = fastest && lapStretch(fastest, run.unit);
+  const flown: FlownTrack = {
+    track,
+    lapM: lapMetresFor(run.unit),
+    moments,
+    laps: captionsFor(run.splits, run.unit),
+    fastest: fastest?.km ?? null,
+  };
+  const reel = createReel(flown, createFlightClock(still ? 1 : 0));
+  const { clock, now, load } = reel;
+  return Object.assign(reel, {
+    run,
+    track,
+    /** The light the run had, which the whole map is drawn in. */
+    light: lightFor(run.points),
+    /** The fastest kilometre, the posts and the timeline's shape: what is
+     *  drawn of the run beside its line. */
+    best,
+    posts: postsFor(totalDistM, run.unit, best),
+    shape: shapeOf(track),
+    /** Plans the film for a screen, or again for another speed, and goes on
+     *  from the same place in the run. A tenth of a second's work on an old
+     *  phone: never while something is being drawn. */
+    layOut(onFrame: FlightFrame, speed: number) {
+      const { distM } = now();
+      const landed = clock.ms >= reel.shots.landedMs && clock.ms > 0;
+      const kind = finish ? "finish" : "player";
+      const film = planShots(track, { kind, frame: onFrame, moments, speed });
+      load(film, onFrame, landed ? film.durationMs : film.msAtDistance(distM));
+    },
+    /** The film a video is made of, whichever flight asked for it. The one
+     *  on the screen stays where it is. */
+    film(onFrame: FlightFrame): Reel {
+      const film = createReel(flown, createFlightClock());
+      const shots = planShots(track, {
+        kind: "finish",
+        frame: onFrame,
+        moments,
+      });
+      film.load(shots, onFrame, 0);
+      return film;
+    },
+  });
 }
 
 export type PlannedFlight = NonNullable<ReturnType<typeof planFlight>>;

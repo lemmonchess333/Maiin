@@ -10,19 +10,16 @@ import {
   type FlownRun,
   type PlannedFlight,
 } from "@/lib/flyover/flight";
-import { flightFigures, saidWhen } from "@/lib/flyover/figures";
-import { flightFigureScale } from "@/lib/runFlyover";
-import { distanceUnitLabel } from "@/lib/distanceUnits";
-import { distanceValue } from "@/lib/runLabels";
+import { saidWhen } from "@/lib/flyover/figures";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useDarkStage } from "@/hooks/useDarkStage";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useFlightPlayer } from "@/hooks/useFlightPlayer";
 import { useFlightVideo } from "@/hooks/useFlightVideo";
 import { useBackDismiss } from "@/lib/backDismiss";
-import { cn } from "@/lib/utils";
 import FinishFlightHud from "@/components/run/FinishFlightHud";
 import FlightShape from "@/components/run/FlightShape";
+import FlightStage from "@/components/run/FlightStage";
 import PlayerHud, { type FlyoverGhost } from "@/components/run/PlayerHud";
 
 /** The flyover as a run's finish opens on it (`useFinishFlight`): it plays
@@ -120,10 +117,12 @@ function Flyover({
   useDarkStage();
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const stillRef = useRef<HTMLCanvasElement>(null);
   const player = useFlightPlayer({
     flight,
     stageRef: dialogRef,
     containerRef: mapContainerRef,
+    stillRef,
     finish: finish !== undefined,
     still,
     ghost: ghost?.race ?? null,
@@ -137,29 +136,12 @@ function Flyover({
   const when = saidWhen(run.points, finish !== undefined);
 
   const { video, share, cancel, drop } = useFlightVideo({
+    flight,
     title,
     player,
     // Its own foot says how it went (`FinishFlightHud`): a toast there
     // would stand over Save run.
     quiet: finish !== undefined,
-    // The same clip whichever flight asks for it, in the finish's words.
-    words: () => {
-      const at = now();
-      return {
-        title,
-        caption: flight.caption(false),
-        distanceValue: distanceValue(at.distM, run.unit, 2),
-        distanceUnit: distanceUnitLabel(run.unit),
-        figureScale: flightFigureScale(
-          distanceValue(track.totalDistM, run.unit, 2)
-        ),
-        figures: flightFigures(run, "average").map(({ say, label }) => ({
-          figure: say(at),
-          label,
-        })),
-        progress: at.progress,
-      };
-    },
   });
 
   // Closing stops a video being made, which nobody is waiting for now.
@@ -178,26 +160,12 @@ function Flyover({
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
-  // Full-bleed MapLibre 3D stage, up out of the dark once it has drawn.
-  const mapStage = (
-    <div
-      className={cn(
-        "absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none",
-        player.ready ? "opacity-100" : "opacity-0"
-      )}
-    >
-      <div
-        ref={mapContainerRef}
-        data-map-theme="dark"
-        // The map alone: its credit can always be opened.
-        className={cn(
-          "size-full",
-          player.handsOff &&
-            "[&_.maplibregl-canvas-container]:pointer-events-none"
-        )}
-        {...player.hands}
-      />
-    </div>
+  const stage = (
+    <FlightStage
+      player={player}
+      containerRef={mapContainerRef}
+      stillRef={stillRef}
+    />
   );
 
   if (finish) {
@@ -211,7 +179,7 @@ function Flyover({
         data-testid="finish-flight"
         className="fixed inset-0 z-50 flex flex-col [container:flight/size] bg-stage text-stage-foreground outline-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
       >
-        {mapStage}
+        {stage}
         <FinishFlightHud
           title={title}
           when={when}
@@ -251,7 +219,7 @@ function Flyover({
       data-testid="run-flyover-modal"
       className="fixed inset-0 z-50 flex flex-col [container:flight/size] bg-stage text-stage-foreground pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
-      {mapStage}
+      {stage}
       <PlayerHud
         title={title}
         when={when}

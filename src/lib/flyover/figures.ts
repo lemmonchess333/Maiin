@@ -97,10 +97,19 @@ export function saidWhen(
   const at = setOffAt(points);
   if (!at) return null;
   const time = formatTimeOfDay(at);
-  if (justRun) return time;
-  const thisYear = at.getFullYear() === new Date().getFullYear();
-  const day = thisYear ? formatDayMonthLong(at) : formatDayMonthYearLong(at);
-  return `${day}, ${time}`;
+  return justRun ? time : `${dayOf(at)}, ${time}`;
+}
+
+const dayOf = (at: Date) =>
+  at.getFullYear() === new Date().getFullYear()
+    ? formatDayMonthLong(at)
+    : formatDayMonthYearLong(at);
+
+/** The day alone, for a video anyone may be sent: when someone is out on
+ *  their road is for them to say. */
+export function saidDay(points: readonly { timestamp: number }[]) {
+  const at = setOffAt(points);
+  return at && dayOf(at);
 }
 
 /** Where the flight is, for someone who hears it: "2.3 km of 7.2 km, 11:38,

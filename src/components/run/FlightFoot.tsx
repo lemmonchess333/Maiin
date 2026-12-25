@@ -99,7 +99,7 @@ export default function FlightFoot({
             <FlightText
               clock={clock}
               say={() => say(now())}
-              className="font-bold tabular-nums text-stage-foreground"
+              className="font-mono font-bold tabular-nums text-stage-foreground"
             />{" "}
             {label}
           </li>

@@ -192,22 +192,29 @@ describe("one run's flight", () => {
   });
 
   it("makes the same film of a run from either flight", () => {
-    const fromPlayer = planned().film(PHONE);
-    const fromFinish = planned({ finish: true }).film(PHONE);
+    const fromPlayer = planned().film(PHONE).shots;
+    const fromFinish = planned({ finish: true }).film(PHONE).shots;
     expect(fromPlayer.durationMs).toBe(fromFinish.durationMs);
     expect(fromPlayer.at(4_000)).toEqual(fromFinish.at(4_000));
   });
 
-  it("puts one film away for another, with the clock's time read in it", () => {
+  it("films it by a clock of its own, and the screen stays where it was", () => {
     const flight = planned();
-    const { shots } = flight;
     flight.clock.set(8_000);
     const { distM } = flight.now();
-    const film = flight.film(PHONE);
-    flight.show(film, PHONE, 8_000);
-    expect(flight.now().distM).toBeCloseTo(film.at(8_000).distM, 6);
-    expect(flight.now().distM).not.toBeCloseTo(distM, 0);
-    flight.show(shots, PHONE, 8_000);
-    expect(flight.now().distM).toBeCloseTo(distM, 6);
+    const { shots } = flight;
+    const story = frameFor(360, 640, { headPx: 97, footPx: 230 });
+    const film = flight.film(story);
+    expect(film.now().distM).toBe(0);
+    film.clock.set(8_000);
+    expect(film.now().distM).toBeCloseTo(film.shots.at(8_000).distM, 6);
+    expect(film.now().distM).not.toBeCloseTo(distM, 0);
+    expect(film.frame).toBe(story);
+    // Each says what it is at itself, and neither has moved the other.
+    film.clock.set(film.shots.durationMs);
+    expect(film.caption(false)?.label).toBe("Fastest km");
+    expect(flight.shots).toBe(shots);
+    expect(flight.frame).toBe(PHONE);
+    expect(flight.now().distM).toBe(distM);
   });
 });

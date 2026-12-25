@@ -18,6 +18,7 @@ import {
   FLYOVER_ROADS_FROM,
   FLYOVER_SHADOWS_ID,
   flyoverHillshade,
+  flyoverShadows,
   flyoverStyle,
 } from "@/lib/flyoverStyle";
 import { patchCity } from "@/lib/flyover/cityPatch";
@@ -31,13 +32,23 @@ import {
 import { RibbonLayer, type RunRibbon } from "@/lib/flyover/ribbonLayer";
 import { SkyLayer } from "@/lib/flyover/skyLayer";
 import type { FlightView, PlannedFlight } from "@/lib/flyover/flight";
-import { LENS_DEG, UNDER_TITLE_PX } from "@/lib/flyover/framing";
+import {
+  LENS_DEG,
+  UNDER_TITLE_PX,
+  type FlightFrame,
+} from "@/lib/flyover/framing";
 import { HILLS_FROM_M } from "@/lib/flyover/moments";
 import { LINE, type FlightLight } from "@/lib/flyover/light";
+import { readAhead } from "@/lib/flyover/warm";
+import { FINISH_FLIGHT_WAIT_MS } from "@/lib/finishFlight";
 import { logger } from "@/lib/logger";
 
 /** A phone's third pixel is lost on a moving map, and costs twice the work. */
 const MAX_PIXEL_RATIO = 2;
+/** The dark is this much longer at most for tiles read ahead, ms: less of
+ *  it for a finish, which someone is waiting to see. */
+const WARM_MS = 1_500;
+const FINISH_WARM_MS = 1_200;
 
 interface FlyoverMapOptions {
   /** Filled here, and emptied when the map goes: what the flight moves, for
@@ -48,6 +59,8 @@ interface FlyoverMapOptions {
   flight: PlannedFlight;
   /** Reduce Motion: nothing on the map moves by itself. */
   still: boolean;
+  /** The flight a run's finish opens on, which has only so long to start. */
+  finish: boolean;
   /** Where the camera is before the first frame is drawn. */
   openingView: () => FlightView;
   /** The map is drawn and the run is on it, before it is shown. */
@@ -66,6 +79,9 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
   /** A frame of the flight took this long, ms: a phone that falls behind
    *  has less of the light to draw. */
   onFlightFrame: (gapMs: number) => void;
+  /** For a video, which waits for every picture: all of the light, and the
+   *  posts kept in its own frame. Null when it is done. */
+  dress: (frame: FlightFrame | null) => void;
 } {
   const [ready, setReady] = useState(false);
   /** Which map this is, counted up for a new one. */
@@ -73,6 +89,11 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
   /** What this phone can carry, for as long as the flight is up. */
   const [watch] = useState(() => new QualityWatch());
   const applyQuality = useRef<() => void>(() => {});
+  const filmed = useRef<FlightFrame | null>(null);
+  const dress = useCallback((frame: FlightFrame | null) => {
+    filmed.current = frame;
+    applyQuality.current();
+  }, []);
   const onFlightFrame = useCallback(
     (gapMs: number) => {
       if (watch.fly(gapMs)) applyQuality.current();
@@ -101,7 +122,8 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     const container = containerRef.current;
     if (!container) return;
     const { track, clock, light } = flight;
-    const { still, openingView } = latest.current;
+    const { still, finish, openingView } = latest.current;
+    const askedMs = performance.now();
     const view = openingView();
     const lat = track.points[0].lat;
     // A flatter route has nothing to show for the height tiles.
@@ -111,11 +133,12 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       container.clientHeight || window.innerHeight
     );
 
+    const scene = { light, lat, hills, cityFrom };
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container,
-        style: flyoverStyle({ light, lat, hills, cityFrom }),
+        style: flyoverStyle(scene),
         ...view,
         maxPitch: 75,
         attributionControl: false,
@@ -128,8 +151,9 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
         // The flight comes back over ground it has flown.
         maxTileCacheZoomLevels: 20,
         canvasContextAttributes: {
-          // Retain WebGL drawing buffer so 9:16 flyover video export composites crisp frames.
-          preserveDrawingBuffer: true,
+          // Kept, it is a copy of the screen on every frame. What reads the
+          // picture (a still, a video) does so in the task that drew it.
+          preserveDrawingBuffer: false,
           // The far city is all edges a pixel wide, and they crawl without.
           antialias: true,
         },
@@ -147,8 +171,12 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     mapRef.current = map;
     const removeCredit = addBasemapCredit(map, "top-right");
 
-    const drop = (id: string) => {
-      if (map.getLayer(id)) map.removeLayer(id);
+    /** Taken out to save this phone the work, and wanted for a video. */
+    let shadowsOut = false;
+    const dropShadows = () => {
+      if (!map.getLayer(FLYOVER_SHADOWS_ID)) return false;
+      map.removeLayer(FLYOVER_SHADOWS_ID);
+      return true;
     };
     // Before the map has drawn anything, so none of it is drawn unlit.
     const gl = map.getCanvas().getContext("webgl2");
@@ -156,7 +184,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       ? patchCity(gl, light, lat, {
           onLinked: (program) => sky.shine(gl, program),
           // Without ours it is the buildings again, black and leaning.
-          onMissed: (part) => part === "shadows" && drop(FLYOVER_SHADOWS_ID),
+          onMissed: (part) => part === "shadows" && dropShadows(),
         })
       : null;
     const sky = new SkyLayer(light, {
@@ -170,16 +198,24 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       still,
       best: flight.best,
       posts: flight.posts,
-      room: () =>
-        flight.frame && {
-          top: flight.frame.top - UNDER_TITLE_PX,
-          bottom: flight.frame.height - flight.frame.bottom,
-        },
+      room: () => {
+        const frame = filmed.current ?? flight.frame;
+        return (
+          frame && {
+            top: frame.top - UNDER_TITLE_PX,
+            bottom: frame.height - frame.bottom,
+          }
+        );
+      },
     });
     applyQuality.current = () => {
-      const effects = EFFECTS[watch.quality];
+      const effects = EFFECTS[filmed.current ? "full" : watch.quality];
       sky.effects = effects;
-      if (!effects.shadows) drop(FLYOVER_SHADOWS_ID);
+      if (!effects.shadows) shadowsOut = dropShadows() || shadowsOut;
+      else if (shadowsOut) {
+        map.addLayer(flyoverShadows(scene), FLYOVER_BUILDINGS_ID);
+        shadowsOut = false;
+      }
       map.triggerRepaint();
     };
     // Fewer pixels is a new picture, so it waits for the next flight.
@@ -202,6 +238,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
           : FLYOVER_BUILDINGS_ID
       );
     };
+    let stopReading = () => {};
     const onLoad = () => {
       map.addLayer(ribbon);
       if (ribbon.failed) {
@@ -214,7 +251,17 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       }
       applyQuality.current();
       latest.current.onDrawn();
-      setReady(true);
+      const show = () => setReady(true);
+      // A picture that stands still has its tiles when it has loaded, and a
+      // map made again is one somebody is looking at.
+      if (still || made > 0) return show();
+      const limitMs = finish
+        ? Math.min(
+            FINISH_WARM_MS,
+            askedMs + FINISH_FLIGHT_WAIT_MS - performance.now()
+          )
+        : WARM_MS;
+      stopReading = readAhead(map, flight, limitMs, show);
     };
     // A phone short of memory takes the drawing away from an app left in
     // the background. MapLibre brings its layers back, without ours and
@@ -235,6 +282,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     else map.once("load", onLoad);
 
     return () => {
+      stopReading();
       stopWatching();
       removeCredit();
       map.remove();
@@ -243,7 +291,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     };
   }, [flight, containerRef, mapRef, ribbonRef, made, watch]);
 
-  return { ready, onFlightFrame };
+  return { ready, onFlightFrame, dress };
 }
 
 /** The land as it really rises, under the city. No height tiles, no hills:

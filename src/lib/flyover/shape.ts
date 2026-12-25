@@ -5,7 +5,8 @@
  */
 import type { FlyoverTrack } from "@/lib/runFlyover";
 import { clamp } from "./curves";
-import { smoothHeights } from "./moments";
+import { LINE } from "./light";
+import { smoothHeights, type Stretch } from "./moments";
 import { speedsOf } from "./pacing";
 
 export interface RunShape {
@@ -81,4 +82,68 @@ export function heightAt({ heights }: RunShape, share: number): number {
   const at = clamp(share, 0, 1) * SHAPE_STEPS;
   const i = Math.min(SHAPE_STEPS - 1, Math.floor(at));
   return heights[i] + (heights[i + 1] - heights[i]) * (at - i);
+}
+
+/** Pixels tall as it is drawn, with room at the top and the foot for the
+ *  line's own width. */
+export const SHAPE_TALL = 44;
+const TOP = 4;
+const FOOT = 42;
+/** How far down from its top a height is, px. */
+export const shapeY = (height: number) => FOOT - (FOOT - TOP) * height;
+
+export const SHAPE_LABELS = {
+  elevation: "Elevation",
+  pace: "Pace",
+  rail: null,
+} as const;
+
+/** The outline from one share of the run to another: how far along it, and
+ *  how far down. */
+export function outlineOf(
+  shape: RunShape,
+  from: number,
+  to: number
+): (readonly [share: number, y: number])[] {
+  const shares = [from];
+  for (let i = Math.floor(from * SHAPE_STEPS) + 1; i < to * SHAPE_STEPS; i++)
+    shares.push(i / SHAPE_STEPS);
+  shares.push(to);
+  return shares.map((share) => [share, shapeY(heightAt(shape, share))]);
+}
+
+/** One colour's part of the shape. */
+export interface ShapePart {
+  from: number;
+  to: number;
+  color: string;
+  /** How strongly the outline and the area under it are painted. */
+  line: number;
+  area: number;
+}
+
+/** What is still to come is the whole shape, faint, under what is done. */
+export const SHAPE_AHEAD = { line: 0.4, area: 0.16 } as const;
+
+/** What is done, in the line's own colours. */
+export function flownParts(
+  best: Stretch | null,
+  totalDistM: number
+): ShapePart[] {
+  // Gold thinned over the dark is brown: it takes more of it than coral.
+  const part = (from: number, to: number, color: string): ShapePart => ({
+    from,
+    to,
+    color,
+    line: 1,
+    area: color === LINE.best ? 0.6 : 0.38,
+  });
+  if (!best) return [part(0, 1, LINE.trail)];
+  const from = best.fromM / totalDistM;
+  const to = Math.min(1, best.toM / totalDistM);
+  return [
+    part(0, from, LINE.trail),
+    part(from, to, LINE.best),
+    part(to, 1, LINE.trail),
+  ].filter((p) => p.to > p.from);
 }

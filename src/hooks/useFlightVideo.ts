@@ -1,24 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlightPlayer } from "@/hooks/useFlightPlayer";
-import { basemapCreditText } from "@/lib/basemap";
-import type {
-  FlyoverHudFrame,
-  FlyoverVideoRecorder,
-} from "@/lib/flyoverVideoExport";
-import { canRecordFlyoverVideo } from "@/lib/flyoverVideoSupport";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import type { PlannedFlight } from "@/lib/flyover/flight";
+import { canMakeFlyoverVideo } from "@/lib/flyoverVideoSupport";
 import { haptic } from "@/lib/haptic";
+import { logger } from "@/lib/logger";
 import { shareFile } from "@/lib/shareFile";
 import { toast } from "@/lib/toast";
 
-/** The video rests on the whole route for this long before it ends, ms, with
- *  its sway: time to read what it says. */
-const REST_MS = 1_800;
-
 interface FlightVideoOptions {
+  flight: PlannedFlight;
   title: string;
   player: FlightPlayer;
-  /** What the video says over the picture, at the film's present moment. */
-  words: () => FlyoverHudFrame;
   /** The screen says how it went in its own words: no toast over them. */
   quiet: boolean;
 }
@@ -32,39 +25,39 @@ export type FlightVideo =
   | { state: "ready" };
 
 /**
- * Makes a video of the flight and shares it. The video is its own film, the
- * same one whichever screen asks: planned for the part of the screen a 9:16
- * video keeps, under the video's own words, and played by its own clock, so
- * a slow phone's video has the same shots in it as a quick one's.
+ * Makes a video of the flight (`flyover/film.ts`) and shares it. Making one
+ * has the map until it is done, cancelled, or left: a phone stops drawing
+ * for an app nobody is looking at, and half a film is no film.
  */
 export function useFlightVideo({
+  flight,
   title,
   player,
-  words,
   quiet,
 }: FlightVideoOptions) {
-  const supported = useMemo(() => canRecordFlyoverVideo(), []);
+  const supported = useMemo(() => canMakeFlyoverVideo(), []);
   const [percent, setPercent] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  /** The one being made. Anything that comes back to find another here, or
-   *  none, was cancelled. */
-  const making = useRef<object | null>(null);
-  const recorder = useRef<FlyoverVideoRecorder | null>(null);
-  const frame = useRef(0);
+  /** The one being made. Aborted, it has given the map back already. */
+  const making = useRef<AbortController | null>(null);
+  // A phone that locks itself halfway has left the app.
+  const screenOn = useWakeLock({ onNative: true });
 
   const drop = useCallback(() => {
+    making.current?.abort();
     making.current = null;
-    cancelAnimationFrame(frame.current);
-    recorder.current?.cancel();
-    recorder.current = null;
   }, []);
   useEffect(() => drop, [drop]);
 
-  const cancel = () => {
-    if (!making.current) return;
+  /** However it ended, the flight goes on from where it was. */
+  const over = () => {
     drop();
     setPercent(null);
-    player.endFilm();
+    void screenOn.release();
+    player.takeBack();
+  };
+  const cancel = () => {
+    if (making.current) over();
   };
 
   const give = async (video: File) => {
@@ -81,69 +74,57 @@ export function useFlightVideo({
   };
 
   const make = async () => {
-    if (making.current) return;
-    const map = player.beginFilm();
-    if (!map) return;
-    const mine = {};
+    const lent = making.current ? null : player.lend();
+    if (!lent) return;
+    const mine = new AbortController();
+    const { signal } = mine;
     making.current = mine;
     haptic("select");
     setFile(null);
     setPercent(0);
+    void screenOn.request();
 
-    let made: FlyoverVideoRecorder | null = null;
-    let film: ReturnType<FlightPlayer["showFilm"]> | null = null;
-    try {
-      const video = await import("@/lib/flyoverVideoExport");
-      await video.loadFlyoverVideoFonts();
-      if (making.current !== mine) return;
-      const { clientWidth, clientHeight } = map.getContainer();
-      film = player.showFilm(
-        video.flyoverVideoFrame(clientWidth, clientHeight)
+    const left = () => {
+      if (signal.aborted) return;
+      over();
+      toast.error(
+        "The video stopped when you left the app. Tap Share video to make it again."
       );
-      made = video.createFlyoverVideoRecorder(title);
-    } catch {
-      made = null;
+    };
+    document.addEventListener(
+      "visibilitychange",
+      () => document.hidden && left(),
+      { signal }
+    );
+    // Its graphics card taken away, which is the same thing seen later.
+    const { map } = lent;
+    map.on("webglcontextlost", left);
+    signal.addEventListener("abort", () => map.off("webglcontextlost", left));
+
+    let video: File | null = null;
+    try {
+      const { filmFlight } = await import("@/lib/flyover/film");
+      video = await filmFlight({
+        flight,
+        title,
+        lent,
+        signal,
+        // Started again at a smaller size, it does not count back.
+        onShare: (share) =>
+          setPercent((was) => Math.max(was ?? 0, Math.round(share * 100))),
+      });
+    } catch (error) {
+      logger.warn("[RunFlyover] video not made", error);
     }
-    if (making.current !== mine) return made?.cancel();
-    if (!made || !film) {
-      cancel();
-      toast.error("Video export isn’t supported on this device.");
+    if (signal.aborted) return;
+    over();
+    if (!video) {
+      toast.error("Couldn’t create the flyover video. Try again.");
       return;
     }
-    recorder.current = made;
-
-    const lastMs = film.durationMs + REST_MS;
-    const creditText = basemapCreditText(map);
-    let from = 0;
-    let shownMs = 0;
-    /** What the map has just drawn, then on to the next: words worked out
-     *  after the camera had moved would be a frame ahead of the picture. */
-    const draw = (atMs: number) => {
-      if (making.current !== mine) return;
-      made.drawFrame(map.getCanvas(), { ...words(), creditText });
-      from ||= atMs;
-      if (shownMs >= lastMs) return void finish();
-      shownMs = Math.min(lastMs, atMs - from);
-      player.filmTo(shownMs, atMs);
-      setPercent(Math.round((shownMs / lastMs) * 100));
-      frame.current = requestAnimationFrame(draw);
-    };
-    const finish = async () => {
-      const video = await made.stop();
-      if (making.current !== mine) return;
-      making.current = null;
-      recorder.current = null;
-      setPercent(null);
-      player.endFilm();
-      if (!video) {
-        toast.error("Couldn’t create the flyover video. Try again.");
-        return;
-      }
-      setFile(video);
-      haptic("heavy");
-      void give(video);
-    };
-    frame.current = requestAnimationFrame(draw);
+    setFile(video);
+    haptic("heavy");
+    void give(video);
   };
 
   const video: FlightVideo =

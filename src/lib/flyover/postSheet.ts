@@ -13,7 +13,7 @@ export const TAB_UP = POST_HEIGHT - TAB.top - TAB.height / 2;
 const POLE = 2;
 const NUMBER = "700 15px Barlow, sans-serif";
 /** The stage's own colour (`--stage`), so a post is a piece of the words. */
-const FACE = "rgba(17, 17, 19, 0.88)";
+const FACE = "#111113E0";
 
 export interface PostInk {
   edge: string;

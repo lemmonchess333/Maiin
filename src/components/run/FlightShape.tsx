@@ -2,9 +2,19 @@ import { useMemo, useRef, type ComponentProps } from "react";
 import { useOnFlightClock } from "@/hooks/useFlightClock";
 import type { FlightClock } from "@/lib/flyover/clock";
 import type { FlightPlace } from "@/lib/flyover/figures";
-import { LINE } from "@/lib/flyover/light";
 import type { Stretch } from "@/lib/flyover/moments";
-import { heightAt, SHAPE_STEPS, type RunShape } from "@/lib/flyover/shape";
+import {
+  flownParts,
+  heightAt,
+  outlineOf,
+  SHAPE_AHEAD,
+  SHAPE_LABELS,
+  SHAPE_STEPS,
+  SHAPE_TALL,
+  shapeY,
+  type RunShape,
+  type ShapePart,
+} from "@/lib/flyover/shape";
 
 export interface FlightShapeProps {
   shape: RunShape;
@@ -18,47 +28,24 @@ export interface FlightShapeProps {
   grip?: ComponentProps<"div">;
 }
 
-/** Pixels tall, with room at the top and the foot for the line's own width. */
-const HEIGHT = 44;
-const TOP = 4;
-const FOOT = 42;
-const yOf = (height: number) => FOOT - (FOOT - TOP) * height;
-
-const LABELS = { elevation: "Elevation", pace: "Pace", rail: null };
-
-/** A part of the run, from one share of it to another, as SVG paths: its
- *  outline, and what is under it. */
+/** A part of the run as SVG paths, a step of the shape to a unit across:
+ *  its outline, and what is under it. */
 function pathsOf(shape: RunShape, from: number, to: number) {
-  const steps = [from * SHAPE_STEPS];
-  for (let x = Math.floor(steps[0]) + 1; x < to * SHAPE_STEPS; x++)
-    steps.push(x);
-  steps.push(to * SHAPE_STEPS);
-  const line = `M${steps
-    .map(
-      (x) =>
-        `${x.toFixed(2)},${yOf(heightAt(shape, x / SHAPE_STEPS)).toFixed(1)}`
-    )
+  const x = (share: number) => (share * SHAPE_STEPS).toFixed(2);
+  const line = `M${outlineOf(shape, from, to)
+    .map(([share, y]) => `${x(share)},${y.toFixed(1)}`)
     .join("L")}`;
   return {
     line,
-    area: `${line}L${steps.at(-1)!.toFixed(2)},${HEIGHT}L${steps[0].toFixed(2)},${HEIGHT}Z`,
+    area: `${line}L${x(to)},${SHAPE_TALL}L${x(from)},${SHAPE_TALL}Z`,
   };
 }
 
-interface Part {
-  from: number;
-  to: number;
-  color: string;
-  /** How strongly the outline and the area under it are painted. */
-  line: number;
-  area: number;
-}
-
-function Outline({ shape, parts }: { shape: RunShape; parts: Part[] }) {
+function Outline({ shape, parts }: { shape: RunShape; parts: ShapePart[] }) {
   const rail = shape.kind === "rail";
   return (
     <svg
-      viewBox={`0 0 ${SHAPE_STEPS} ${HEIGHT}`}
+      viewBox={`0 0 ${SHAPE_STEPS} ${SHAPE_TALL}`}
       preserveAspectRatio="none"
       className="absolute inset-0 size-full"
     >
@@ -109,50 +96,31 @@ export default function FlightShape({
     move(cover.current, `translateX(${(share - 1) * 100}%)`);
     move(drawing.current, `translateX(${(1 - share) * 100}%)`);
     move(place.current, `translateX(${share * 100}%)`);
-    move(knob.current, `translateY(${yOf(heightAt(shape, share))}px)`);
+    move(knob.current, `translateY(${shapeY(heightAt(shape, share))}px)`);
   });
-  const [ahead, flown] = useMemo(() => {
-    // Gold thinned over the dark is brown: it takes more of it than coral.
-    const part = (from: number, to: number, color: string): Part => ({
-      from,
-      to,
-      color,
-      line: 1,
-      area: color === LINE.best ? 0.6 : 0.38,
-    });
-    const fast = best && {
-      from: best.fromM / totalDistM,
-      to: Math.min(1, best.toM / totalDistM),
-    };
-    return [
+  const [ahead, flown] = useMemo(
+    () => [
       [
         {
           from: 0,
           to: 1,
           color: "hsl(var(--stage-foreground))",
-          line: 0.4,
-          area: 0.16,
+          ...SHAPE_AHEAD,
         },
       ],
-      fast
-        ? [
-            part(0, fast.from, LINE.trail),
-            part(fast.from, fast.to, LINE.best),
-            part(fast.to, 1, LINE.trail),
-          ].filter(({ from, to }) => to > from)
-        : [part(0, 1, LINE.trail)],
-    ];
-  }, [best, totalDistM]);
-  const label = LABELS[shape.kind];
+      flownParts(best, totalDistM),
+    ],
+    [best, totalDistM]
+  );
   return (
     <div className="w-full">
       <p
         aria-hidden="true"
         className="min-h-[16px] text-xs/[1.33] font-medium text-stage-muted [@container_flight_(max-height:26.5rem)]:hidden"
       >
-        {label}
+        {SHAPE_LABELS[shape.kind]}
       </p>
-      <div {...grip} className={grip?.className} style={{ height: HEIGHT }}>
+      <div {...grip} className={grip?.className} style={{ height: SHAPE_TALL }}>
         <div aria-hidden="true" className="relative size-full">
           <Outline shape={shape} parts={ahead} />
           <div

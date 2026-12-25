@@ -1,19 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  canMakeFlyoverVideo,
   canRecordFlyoverVideo,
-  computeCoverRect,
   createFlyoverVideoRecorder,
   drawFlyoverExportFrame,
   FLYOVER_VIDEO_HEIGHT,
   FLYOVER_VIDEO_WIDTH,
   flyoverVideoFilename,
-  flyoverVideoFrame,
   pickFlyoverVideoMimeType,
 } from "../flyoverVideoExport";
+import type { FilmWords } from "../flyover/filmWords";
 
 function makeMockCtx() {
   const fillTexts: string[] = [];
   const drawImages: unknown[] = [];
+  const scales: unknown[] = [];
   const ctx = {
     fillStyle: "",
     strokeStyle: "",
@@ -25,21 +26,25 @@ function makeMockCtx() {
     drawImage: vi.fn((...args: unknown[]) => drawImages.push(args)),
     createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
     beginPath: vi.fn(),
-    roundRect: vi.fn(),
+    closePath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    clip: vi.fn(),
     rect: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
     save: vi.fn(),
     restore: vi.fn(),
     translate: vi.fn(),
-    scale: vi.fn(),
-    measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
+    scale: vi.fn((...by: unknown[]) => scales.push(by)),
+    measureText: vi.fn((text: string) => ({ width: text.length * 4 })),
     fillText: vi.fn((text: string) => fillTexts.push(text)),
   };
   return {
     ctx: ctx as unknown as CanvasRenderingContext2D,
     fillTexts,
     drawImages,
+    scales,
   };
 }
 
@@ -48,26 +53,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the frame the video is filmed for", () => {
-  it("is the 9:16 of the screen it keeps, less its own words", () => {
-    // A phone is taller than the video: it loses its top and its foot.
-    const kept = computeCoverRect(393, 852, 720, 1280);
-    const frame = flyoverVideoFrame(393, 852);
-    expect(frame.width).toBe(393);
-    expect(frame.height).toBe(852);
-    expect(frame.top).toBeGreaterThan(kept.sy + 40);
-    expect(frame.bottom).toBeGreaterThan(852 - kept.sy - kept.sh + 100);
-    // What it looks at is in the picture's own middle, clear of both.
-    expect(frame.anchor).toBeGreaterThan(kept.sy + 0.35 * kept.sh);
-    expect(frame.anchor).toBeLessThan(kept.sy + 0.7 * kept.sh);
-  });
-
-  it("is only as wide as the video on a wide screen", () => {
-    const frame = flyoverVideoFrame(1024, 768);
-    expect(frame.width).toBeCloseTo(768 * (9 / 16), 6);
-    expect(frame.height).toBe(768);
-  });
-});
+const WORDS: FilmWords = {
+  title: "Tempo 8K",
+  day: "20 December",
+  distanceValue: "5.00",
+  distanceUnit: "km",
+  figureScale: 1,
+  caption: { kind: "fastest", label: "Fastest km", figure: "4:11" },
+  captionStrength: 1,
+  figures: [
+    { figure: "22:15", label: "time" },
+    { figure: "4:27", label: "/km" },
+  ],
+  progress: 0.62,
+  shape: { kind: "rail", heights: Array(121).fill(0.5) },
+  parts: [],
+  creditText: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+};
 
 describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
   it("prefers MP4 when supported and falls back cleanly to WebM or null", () => {
@@ -110,6 +112,15 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
     expect(canRecordFlyoverVideo()).toBe(true);
   });
 
+  it("offers a video to a phone with either way of making one", () => {
+    vi.stubGlobal("MediaRecorder", undefined);
+    expect(canMakeFlyoverVideo()).toBe(false);
+    vi.stubGlobal("VideoEncoder", class {});
+    expect(canMakeFlyoverVideo()).toBe(false);
+    vi.stubGlobal("VideoFrame", class {});
+    expect(canMakeFlyoverVideo()).toBe(true);
+  });
+
   it("builds safe filenames from run titles", () => {
     expect(flyoverVideoFilename("Morning 10K · River Loop!", "mp4")).toBe(
       "tropos-flyover-morning-10k-river-loop.mp4"
@@ -117,56 +128,32 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
     expect(flyoverVideoFilename("   ", "webm")).toBe("tropos-flyover.webm");
   });
 
-  it("cover-crops wider and taller viewports to 9:16 without distortion", () => {
-    // 16:9 desktop canvas cropped to 9:16 portrait
-    const wide = computeCoverRect(1600, 900, 720, 1280);
-    expect(wide.sy).toBe(0);
-    expect(wide.sh).toBe(900);
-    expect(wide.sw).toBeCloseTo(506.25, 2);
-    expect(wide.sx).toBeCloseTo((1600 - 506.25) / 2, 2);
+  it("puts the map in the picture whole, with its words and its credit over it", () => {
+    const { ctx, fillTexts, drawImages, scales } = makeMockCtx();
+    // Lent to a video the map is the video's own shape: nothing is cut off.
+    const map = { width: 1080, height: 1920 } as HTMLCanvasElement;
+    drawFlyoverExportFrame(ctx, 1080, 1920, map, WORDS);
+    expect(drawImages).toEqual([[map, 0, 0, 1080, 1920]]);
+    expect(scales[0]).toEqual([3, 3]);
+    for (const text of ["Tempo 8K", "TROPOS", WORDS.creditText])
+      expect(fillTexts).toContain(text);
 
-    // Tall phone canvas cropped vertically to 9:16
-    const tall = computeCoverRect(390, 844, 720, 1280);
-    expect(tall.sx).toBe(0);
-    expect(tall.sw).toBe(390);
-    expect(tall.sh).toBeCloseTo(693.33, 1);
-  });
-
-  it("composites the live MapLibre canvas, Tropos HUD, caption, and basemap credit", () => {
-    const { ctx, fillTexts, drawImages } = makeMockCtx();
-    const fakeMapCanvas = { width: 1200, height: 800 } as HTMLCanvasElement;
-
+    const small = makeMockCtx();
     drawFlyoverExportFrame(
-      ctx,
+      small.ctx,
       FLYOVER_VIDEO_WIDTH,
       FLYOVER_VIDEO_HEIGHT,
-      fakeMapCanvas,
-      {
-        title: "Tempo 8K",
-        distanceValue: "5.00",
-        distanceUnit: "km",
-        figureScale: 1,
-        caption: { kind: "fastest", label: "Fastest km", figure: "4:11" },
-        figures: [
-          { figure: "22:15", label: "time" },
-          { figure: "4:27", label: "/km" },
-        ],
-        progress: 0.62,
-        creditText: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
-      }
+      map,
+      WORDS
     );
+    expect(small.scales[0]).toEqual([2, 2]);
+  });
 
-    expect(drawImages).toHaveLength(1);
+  it("keeps its words where a picture of the map could not be had", () => {
+    const { ctx, fillTexts, drawImages } = makeMockCtx();
+    drawFlyoverExportFrame(ctx, 720, 1280, null, WORDS);
+    expect(drawImages).toEqual([]);
     expect(fillTexts).toContain("Tempo 8K");
-    expect(fillTexts).toContain("TROPOS");
-    expect(fillTexts).toContain("Fastest km  4:11");
-    expect(fillTexts).toContain("5.00");
-    expect(fillTexts).toEqual(
-      expect.arrayContaining(["22:15", "time", "4:27", "/km"])
-    );
-    expect(fillTexts).toContain(
-      "OpenFreeMap © OpenMapTiles Data from OpenStreetMap"
-    );
   });
 
   it("records frames into a shareable File and cleans up stream tracks on stop and cancel", async () => {
@@ -212,15 +199,7 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
     expect(recorder).not.toBeNull();
     expect(recorder!.ext).toBe("mp4");
 
-    recorder!.drawFrame(null, {
-      title: "Evening 5K",
-      distanceValue: "2.50",
-      distanceUnit: "km",
-      figureScale: 1,
-      caption: null,
-      figures: [{ figure: "12:00", label: "time" }],
-      progress: 0.5,
-    });
+    recorder!.drawFrame(null, WORDS);
 
     const file = await recorder!.stop();
     expect(file).toBeInstanceOf(File);

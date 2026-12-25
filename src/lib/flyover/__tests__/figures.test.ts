@@ -3,6 +3,7 @@ import { sampleFlyover } from "@/lib/runFlyover";
 import {
   flightFigures,
   placeInWords,
+  saidDay,
   saidWhen,
   type RunTotals,
 } from "../figures";
@@ -35,6 +36,11 @@ describe("when it was run", () => {
     expect(saidWhen(from(new Date(year - 1, 11, 20, 17, 42)), false)).toBe(
       `20 December ${year - 1}, 17:42`
     );
+  });
+
+  it("is the day alone in a video, which may be sent to anyone", () => {
+    expect(saidDay(from(new Date(year, 2, 7, 9, 5)))).toBe("7 March");
+    expect(saidDay([{ timestamp: 0 }])).toBeNull();
   });
 
   it("is left out where the points only count from their start", () => {

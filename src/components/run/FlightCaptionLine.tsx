@@ -28,7 +28,9 @@ export default function FlightCaptionLine({
       {said && (
         <>
           <span>{said.label}</span>{" "}
-          <span className="font-bold tabular-nums">{said.figure}</span>
+          <span className="font-mono font-bold tabular-nums">
+            {said.figure}
+          </span>
         </>
       )}
     </p>

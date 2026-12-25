@@ -52,6 +52,10 @@ export function addPlainRibbon(
     drawnAt = performance.now();
     map.getSource<GeoJSONSource>(SOURCE_ID)?.setData(data());
   };
+  const drawNow = () => {
+    if (waiting !== null) clearTimeout(waiting);
+    draw();
+  };
   const change = () => {
     if (waiting !== null) return;
     const due = drawnAt + EVERY_MS - performance.now();
@@ -107,10 +111,10 @@ export function addPlainRibbon(
     showGhost(place) {
       const leaves = ghost !== null && place === null;
       ghost = place;
-      if (!leaves) return change();
       // Out of a video from its first frame, not from the next tenth.
-      if (waiting !== null) clearTimeout(waiting);
-      draw();
+      if (leaves) drawNow();
+      else change();
     },
+    cut: drawNow,
   };
 }

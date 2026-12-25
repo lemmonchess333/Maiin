@@ -136,7 +136,7 @@ export default function PlayerHud({
                   say={() =>
                     gapWords(ghost.race.at(now().clockMs).gapSec, ghost.choice)
                   }
-                  className="tabular-nums"
+                  className="font-mono tabular-nums"
                 />
               </p>
               {ghost.onSwitch && (
@@ -177,7 +177,7 @@ export default function PlayerHud({
         {/* Under Reduce Motion nothing plays, and the one camera there is
             brings back the whole route. */}
         {making ? (
-          <div className="mt-[12px] flex min-h-[44px] flex-wrap items-center gap-[8px]">
+          <div className="mt-[12px]">
             <FlightVideoMaking
               percent={video.percent}
               onCancel={onCancelVideo}
@@ -219,7 +219,7 @@ export default function PlayerHud({
                   }}
                   className={cn(
                     IN_DOCK,
-                    "-mr-[12px] min-w-[52px] justify-self-end tabular-nums"
+                    "-mr-[12px] min-w-[52px] justify-self-end font-mono tabular-nums"
                   )}
                 >
                   {speed}×

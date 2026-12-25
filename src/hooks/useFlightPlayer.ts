@@ -12,15 +12,16 @@ import { useFlyoverMap } from "@/hooks/useFlyoverMap";
 import { TERRAIN_DEM_SOURCE_ID } from "@/lib/basemap";
 import { FlightCamera, type CameraMode } from "@/lib/flyover/camera";
 import type { PlannedFlight } from "@/lib/flyover/flight";
+import type { LentMap } from "@/lib/flyover/filmSet";
 import {
-  cameraPx,
   frameFor,
   UNDER_TITLE_PX,
   type FlightFrame,
   type Pose,
 } from "@/lib/flyover/framing";
 import { SteadyGround } from "@/lib/flyover/ground";
-import { SWAY_MS, type FlightShots } from "@/lib/flyover/shots";
+import { placeCamera } from "@/lib/flyover/placing";
+import { SWAY_MS } from "@/lib/flyover/shots";
 import type { RunRibbon } from "@/lib/flyover/ribbonLayer";
 import { haptic } from "@/lib/haptic";
 import { completedLapsAt } from "@/lib/runFlyover";
@@ -28,8 +29,7 @@ import { pointAtClock, type GhostRace } from "@/lib/runGhost";
 
 /** `landed` is the count at its end, wherever the camera is: it has a second
  *  more to rise, and then it sways. */
-export type FlightPhase =
-  "loading" | "flying" | "paused" | "landed" | "filming";
+export type FlightPhase = "loading" | "flying" | "paused" | "landed";
 
 /** With a map to do it on. */
 type Act = Exclude<FlightPhase, "loading">;
@@ -49,6 +49,8 @@ interface FlightPlayerOptions {
   /** The dialog, which the words are measured on. */
   stageRef: RefObject<HTMLElement | null>;
   containerRef: RefObject<HTMLDivElement | null>;
+  /** Where the last picture is kept while a video is made (`FlightStage`). */
+  stillRef: RefObject<HTMLCanvasElement | null>;
   /** The flight a run's finish opens on. */
   finish: boolean;
   /** Reduce Motion: it opens where it would end, and nothing moves but the
@@ -70,6 +72,7 @@ export function useFlightPlayer({
   flight,
   stageRef,
   containerRef,
+  stillRef,
   finish,
   still,
   ghost,
@@ -93,6 +96,9 @@ export function useFlightPlayer({
     setShown(next);
     wake.current();
   }, []);
+  /** The map is lent to a video, and the flight stands where it was. */
+  const [filming, setFilming] = useState(false);
+  const lent = useRef(false);
   /** Landed and to be left alone: no more swaying. */
   const settled = useRef(false);
   const plannedSpeed = useRef<number>(1);
@@ -103,14 +109,15 @@ export function useFlightPlayer({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const ribbonRef = useRef<RunRibbon | null>(null);
 
-  /** The run as it stands at the clock's time. */
+  /** The run as it stands at the clock's time. While a video is made the
+   *  map has the video's own run on it, and no ghost. */
   const drawRun = useCallback(() => {
+    if (lent.current) return;
     const at = now();
     ribbonRef.current?.moveTo(at.distM);
     // The ghost, on the line where you were when you had covered what it
-    // had. Not on a part of the line the flyover leaves off, and never
-    // while a video is made.
-    const race = act.current === "filming" ? null : ghostRef.current;
+    // had. Not on a part of the line the flyover leaves off.
+    const race = ghostRef.current;
     ribbonRef.current?.showGhost(
       race
         ? pointAtClock(flight.run.points, race.at(at.clockMs).ghostClockMs)
@@ -122,28 +129,10 @@ export function useFlightPlayer({
     (atMs: number) => {
       const pose = camera.look(flight.shots.at(clock.ms), atMs);
       const map = mapRef.current;
-      const { frame } = flight;
       // The whole route, looked at, is the same picture every frame.
-      if (!pose || !map || !frame || pose === lastPose.current) return;
+      if (!pose || !map || pose === lastPose.current) return;
       lastPose.current = pose;
-      const stance = ground.stance(
-        map,
-        camera.way(flight.shots),
-        clock.ms,
-        atMs,
-        cameraPx(frame.height)
-      );
-      map.setCenterClampedToGround(!stance);
-      const view = flight.viewOf(pose);
-      map.jumpTo(
-        stance
-          ? {
-              ...view,
-              pitch: view.pitch - stance.tilt,
-              elevation: stance.height,
-            }
-          : view
-      );
+      placeCamera(map, flight, camera, ground, pose, atMs);
     },
     [camera, flight, clock, mapRef, ground]
   );
@@ -163,10 +152,13 @@ export function useFlightPlayer({
     [flight, camera, still, stageRef, containerRef]
   );
   // Declared before the map's own effect, which opens it on the first shot.
+  const missedResize = useRef(false);
+  const onResize = useRef(() => {});
   useEffect(() => {
     layOut(plannedSpeed.current);
-    const onResize = () => {
-      if (act.current === "filming") return;
+    onResize.current = () => {
+      missedResize.current = lent.current;
+      if (missedResize.current) return;
       layOut(plannedSpeed.current);
       const at = performance.now();
       const { shots } = flight;
@@ -178,16 +170,18 @@ export function useFlightPlayer({
         );
       moveCamera(at);
     };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const heard = () => onResize.current();
+    window.addEventListener("resize", heard);
+    return () => window.removeEventListener("resize", heard);
   }, [layOut, moveCamera, camera, clock, flight, still]);
 
-  const { ready, onFlightFrame } = useFlyoverMap({
+  const { ready, onFlightFrame, dress } = useFlyoverMap({
     mapRef,
     ribbonRef,
     containerRef,
     flight,
     still,
+    finish,
     openingView: () => {
       const plan = flight.shots.at(clock.ms);
       return flight.viewOf(camera.look(plan, performance.now()) ?? plan);
@@ -200,8 +194,7 @@ export function useFlightPlayer({
   });
 
   useEffect(() => clock.subscribe(drawRun), [clock, drawRun]);
-  // Drawn again where it now is: a switch between your best and last time,
-  // and the end of a video, which left it out.
+  // Drawn again where it now is: a switch between your best and last time.
   useEffect(() => {
     ghostRef.current = ghost;
     drawRun();
@@ -248,7 +241,7 @@ export function useFlightPlayer({
       if (swaying && !camera.moving && gap < SWAY_FRAME_MS)
         return wake.current();
       last = atMs;
-      if (act.current !== "filming" && step(gap, atMs)) wake.current();
+      if (!lent.current && step(gap, atMs)) wake.current();
       else last = 0;
     };
     wake.current = () => {
@@ -279,6 +272,8 @@ export function useFlightPlayer({
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
+    // The map stood in other places while it read ahead.
+    ground.cut();
     const stand = () => {
       if (camera.mode === "free") map.setCenterClampedToGround(true);
     };
@@ -320,8 +315,7 @@ export function useFlightPlayer({
   const finger = useRef<{ x: number; y: number } | null>(null);
   /** A finish plays its flight through, and a video is not to be nudged:
    *  the map takes no hands until they are over. */
-  const handsOff =
-    shown === "filming" || (finish && shown !== "landed" && !still);
+  const handsOff = filming || (finish && shown !== "landed" && !still);
   const letGo = () => {
     finger.current = null;
     camera.release(flight.shots.at(clock.ms), performance.now());
@@ -429,53 +423,46 @@ export function useFlightPlayer({
     if (act.current === "flying") go("paused");
   };
 
-  /* The video plays its own film on this same map: what was on the screen
-     is put away, and brought back when it is done. */
-  const putAway = useRef<{
-    shots: FlightShots;
-    frame: FlightFrame;
-    ms: number;
-    phase: "paused" | "landed";
-  } | null>(null);
-  const beginFilm = (): maplibregl.Map | null => {
-    const { shots, frame } = flight;
-    if (!ready || !mapRef.current || !frame || act.current === "filming")
-      return null;
-    const landed = act.current === "landed";
+  /* A video is a film of its own on this same map. What is on the screen
+     stays as it is, behind a still of itself, until the map comes back. */
+  const lend = (): LentMap | null => {
+    const map = mapRef.current;
+    const ribbon = ribbonRef.current;
+    const container = containerRef.current;
+    if (!ready || !map || !ribbon || !container || lent.current) return null;
+    if (stillRef.current) takeStill(map, stillRef.current);
     settled.current = true;
-    putAway.current = {
-      shots,
-      frame,
-      ms: landed ? shots.durationMs : clock.ms,
-      phase: landed ? "landed" : "paused",
+    pause();
+    lent.current = true;
+    setFilming(true);
+    // Never in a video: nobody else sees your ghost (Run32 call 4).
+    ribbon.showGhost(null);
+    return {
+      map,
+      ribbon,
+      container,
+      still,
+      dress,
+      there: () => mapRef.current === map && Boolean(map.style),
     };
-    go("filming");
-    // The ghost leaves before the first frame of the video, not with it.
+  };
+  const takeBack = () => {
+    if (!lent.current) return;
+    lent.current = false;
+    setFilming(false);
     drawRun();
-    return mapRef.current;
-  };
-  const showFilm = (frame: FlightFrame): FlightShots => {
-    flight.show(flight.film(frame), frame, 0);
-    startAgain();
-    return flight.shots;
-  };
-  const filmTo = (ms: number, atMs: number) => {
-    clock.set(ms);
-    moveCamera(atMs);
-  };
-  const endFilm = () => {
-    const before = putAway.current;
-    if (!before) return;
-    putAway.current = null;
-    flight.show(before.shots, before.frame, before.ms);
-    startAgain();
-    go(before.phase);
+    ribbonRef.current?.cut();
+    lastPose.current = null;
+    if (missedResize.current) onResize.current();
+    else moveCamera(performance.now());
+    wake.current();
   };
 
   return {
     mapRef,
     ready,
     phase: ready ? shown : ("loading" as const),
+    filming,
     camera: mode,
     speed,
     hands,
@@ -485,10 +472,8 @@ export function useFlightPlayer({
     togglePlay,
     seek,
     pause,
-    beginFilm,
-    showFilm,
-    filmTo,
-    endFilm,
+    lend,
+    takeBack,
   };
 }
 
@@ -510,6 +495,16 @@ const poseOf = (map: maplibregl.Map): Pose => {
     pitch: map.getPitch(),
   };
 };
+
+/** What the map shows now, kept while something else is drawn on it. In one
+ *  task: a map's canvas is empty once the browser has shown it. */
+function takeStill(map: maplibregl.Map, still: HTMLCanvasElement) {
+  map.redraw();
+  const shown = map.getCanvas();
+  still.width = shown.width;
+  still.height = shown.height;
+  still.getContext("2d")?.drawImage(shown, 0, 0);
+}
 
 /** The screen as it is, with what its words take, at this phone's text
  *  size. Each end's own fade into the picture is the padding on its inner

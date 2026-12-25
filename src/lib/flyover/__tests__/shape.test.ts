@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { heightAt, shapeOf, SHAPE_STEPS } from "../shape";
+import { LINE } from "../light";
+import {
+  flownParts,
+  heightAt,
+  outlineOf,
+  shapeOf,
+  SHAPE_STEPS,
+  SHAPE_TALL,
+} from "../shape";
 import { loop, trackOf } from "./flightRoutes";
 
 /** One hill in the middle of 10 km. */
@@ -54,5 +62,39 @@ describe("the timeline's shape", () => {
     expect(heightAt(shape, 1)).toBe(shape.heights[SHAPE_STEPS]);
     expect(heightAt(shape, 1.2)).toBe(shape.heights[SHAPE_STEPS]);
     expect(heightAt(shape, -1)).toBe(shape.heights[0]);
+  });
+});
+
+describe("the shape as it is drawn", () => {
+  const shape = shapeOf(hill(80));
+
+  it("runs from one place to another, with every step between", () => {
+    const outline = outlineOf(shape, 0.305, 0.5);
+    expect(outline[0][0]).toBe(0.305);
+    expect(outline.at(-1)![0]).toBe(0.5);
+    for (let i = 1; i < outline.length; i++)
+      expect(outline[i][0]).toBeGreaterThan(outline[i - 1][0]);
+    // The top of the hill is higher up, inside what it is drawn in.
+    expect(outline.at(-1)![1]).toBeLessThan(outline[0][1]);
+    for (const [, y] of outline) {
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(SHAPE_TALL);
+    }
+  });
+
+  it("is gold for the fastest kilometre, wherever in the run that is", () => {
+    const from = (parts: ReturnType<typeof flownParts>) =>
+      parts.map((p) => [p.from, p.to, p.color === LINE.best]);
+    expect(from(flownParts(null, 10_000))).toEqual([[0, 1, false]]);
+    expect(from(flownParts({ fromM: 3_000, toM: 4_000 }, 10_000))).toEqual([
+      [0, 0.3, false],
+      [0.3, 0.4, true],
+      [0.4, 1, false],
+    ]);
+    // The first of it and the last of it have nothing on one side.
+    expect(from(flownParts({ fromM: 0, toM: 1_000 }, 10_000))).toHaveLength(2);
+    expect(
+      from(flownParts({ fromM: 9_000, toM: 10_002 }, 10_000)).at(-1)
+    ).toEqual([0.9, 1, true]);
   });
 });

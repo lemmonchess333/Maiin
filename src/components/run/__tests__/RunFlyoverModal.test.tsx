@@ -46,6 +46,7 @@ const mapMock = vi.hoisted(() => ({
     getContext: () => null,
   })),
   setPixelRatio: vi.fn(),
+  redraw: vi.fn(),
 }));
 
 vi.mock("@/lib/maplibreWorker", () => ({}));
@@ -58,11 +59,28 @@ vi.mock("@/lib/basemap", () => ({
   basemapCreditText: () => "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
 }));
 vi.mock("@/lib/flyoverVideoSupport", () => ({
-  canRecordFlyoverVideo: () => exportSupport.value,
+  canMakeFlyoverVideo: () => exportSupport.value,
+}));
+/* What it reads ahead, and for how long: `warm.test.ts`. Here it is all to
+   hand, unless a test holds it back. */
+const warm = vi.hoisted(() => ({
+  held: false,
+  readAhead:
+    vi.fn<
+      (map: unknown, film: unknown, limitMs: number, onWarm: () => void) => void
+    >(),
+  stop: vi.fn(),
+}));
+vi.mock("@/lib/flyover/warm", () => ({
+  readAhead: (...args: Parameters<typeof warm.readAhead>) => {
+    warm.readAhead(...args);
+    if (!warm.held) args[3]();
+    return warm.stop;
+  },
+  fetchWay: vi.fn(),
 }));
 vi.mock("@/lib/flyoverVideoExport", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/flyoverVideoExport")>()),
-  loadFlyoverVideoFonts: () => Promise.resolve(),
   createFlyoverVideoRecorder: () =>
     exportSupport.value
       ? {
@@ -110,7 +128,15 @@ vi.mock("maplibre-gl", () => {
     }
     loaded = () => true;
     setVerticalFieldOfView = vi.fn();
+    style = {};
     setPixelRatio = mapMock.setPixelRatio;
+    getPixelRatio = () => 2;
+    resize = vi.fn();
+    redraw = mapMock.redraw;
+    areTilesLoaded = () => true;
+    getPadding = () => ({ top: 0, bottom: 0, left: 0, right: 0 });
+    getCenterElevation = () => 0;
+    getCenterClampedToGround = () => true;
     triggerRepaint = vi.fn();
     setSourceTileLodParams = vi.fn();
     getStyle = () => ({ layers: [{ id: "ground" }] });
@@ -148,7 +174,14 @@ vi.mock("maplibre-gl", () => {
       this.lat = lat;
     }
   }
-  return { Map: MockMap, Marker: MockMarker, LngLat };
+  return {
+    Map: MockMap,
+    Marker: MockMarker,
+    LngLat,
+    now: () => performance.now(),
+    setNow: vi.fn(),
+    restoreNow: vi.fn(),
+  };
 });
 
 import RunFlyoverModal from "../RunFlyoverModal";
@@ -197,6 +230,7 @@ beforeEach(() => {
   reduced.value = false;
   exportSupport.value = false;
   ribbonFails.value = false;
+  warm.held = false;
   hillsMock.under = null;
   vi.clearAllMocks();
 });
@@ -421,10 +455,6 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     act(() => {
       const finalFrame = rafQueue.pop();
       finalFrame?.(20_000);
-    });
-    // The last picture is on the map a frame before it is in the video.
-    act(() => {
-      rafQueue.pop()?.(20_016);
     });
 
     await waitFor(() =>
@@ -996,6 +1026,83 @@ describe("RunFlyoverModal: the finish's flight", () => {
     expect(distance()).toBe("5.00");
     expect(lastView()).toEqual(landed);
     expect(screen.getByRole("button", { name: "Save run" })).toBeEnabled();
+  });
+
+  it("leaves what the screen says alone while the video is made", async () => {
+    exportSupport.value = true;
+    renderFinish();
+    fly(24_000);
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    fly(3_000);
+    // The video's run is a few hundred metres in. This one has landed.
+    const [, first] = recorderMocks.drawFrame.mock.lastCall!;
+    expect(Number(first.distanceValue)).toBeLessThan(4);
+    expect(ribbon().headM).toBeLessThan(4_000);
+    expect(distance()).toBe("5.00");
+    expect(screen.getByRole("button", { name: "Details" })).toBeEnabled();
+    // The map is a story's shape, behind the picture it had.
+    const map = document.querySelector<HTMLElement>("[data-map-theme]")!;
+    // Reduce Motion's rule for every change would leave it its old size for
+    // the first pictures.
+    expect(map).toHaveClass("transition-none", "[&_canvas]:transition-none");
+    expect(map.style.width).toBe("360px");
+    expect(map.style.height).toBe("640px");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(map.style.width).toBe("");
+    expect(mapMock.setPixelRatio.mock.calls).toEqual([[2], [2]]);
+    expect(ribbon().headM).toBe(5_000);
+  });
+
+  it("stops the video when the app is left, keeps nothing, and says so", async () => {
+    exportSupport.value = true;
+    renderFinish();
+    fly(24_000);
+    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    fly(3_000);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    hidden.mockReturnValue(false);
+    expect(recorderMocks.cancel).toHaveBeenCalledTimes(1);
+    expect(toastMock.error).toHaveBeenCalledWith(
+      "The video stopped when you left the app. Tap Share video to make it again."
+    );
+    expect(screen.queryByText(/Making your video/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Share video" })).toBeEnabled();
+    await act(async () => {});
+    expect(shareFileMock).not.toHaveBeenCalled();
+    // Left again with nothing being made, it has nothing to say.
+    hidden.mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    expect(toastMock.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays dark until what it flies over first has been read", () => {
+    warm.held = true;
+    const { finish } = renderFinish();
+    // The finish is told at once: it waits only so long for a map.
+    expect(finish.onReady).toHaveBeenCalledTimes(1);
+    const [, film, limitMs, onWarm] = warm.readAhead.mock.lastCall!;
+    expect(film).toHaveProperty("shots");
+    expect(limitMs).toBeLessThanOrEqual(1_200);
+    fly(2_000);
+    expect(distance()).toBe("0.00");
+    act(() => onWarm());
+    fly(4_000);
+    expect(Number(distance())).toBeGreaterThan(0.2);
+    // One made again for a flight in the air has nobody wait in the dark.
+    const restored = mapMock.on.mock.calls.find(
+      ([event]) => event === "webglcontextrestored"
+    )![1];
+    act(() => restored());
+    expect(warm.readAhead).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops reading ahead when it is closed", () => {
+    warm.held = true;
+    renderFinish().unmount();
+    expect(warm.stop).toHaveBeenCalled();
   });
 
   it("is one move from the opening to the landing", () => {

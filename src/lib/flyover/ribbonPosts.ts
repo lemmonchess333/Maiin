@@ -150,6 +150,12 @@ export class RibbonPosts {
     gl.deleteProgram(held.post.program);
   }
 
+  /** The next picture is a new one: they are there in it or they are not,
+   *  and none is on its way from the last. */
+  cut() {
+    this.drawnAt = null;
+  }
+
   /** Draws them, far to near. True while one is still coming or going. */
   draw(gl: WebGL2RenderingContext, view: PostView): boolean {
     const { held, posts } = this;

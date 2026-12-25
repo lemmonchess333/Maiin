@@ -51,6 +51,8 @@ export interface RunRibbon {
   moveTo(distM: number): void;
   /** The ghost (`runGhost.ts`) is here, or is not drawn. */
   showGhost(place: { lat: number; lon: number } | null): void;
+  /** The next picture is a new one: nothing fades into it from the last. */
+  cut(): void;
 }
 
 export interface RibbonInk {
@@ -114,6 +116,9 @@ const NOWHERE: Stretch = { fromM: -2e5, toM: -1e5 };
  *  finish. */
 const RUNNER = { glow: 24, disc: 7, landedDisc: 5, ring: 3 };
 const GHOST = { disc: 6, ring: 2 };
+/** Pixels to one of the posts': the most any picture of them has, which is
+ *  a video's. */
+const POSTS_RATIO = 3;
 
 type Colour = [number, number, number];
 const mixed = (a: Colour, b: Colour, share: number) =>
@@ -223,12 +228,19 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     this.map?.triggerRepaint();
   }
 
+  cut() {
+    this.posts.cut();
+    // A run seen at its end has long been there.
+    this.landedAt = -Infinity;
+    this.map?.triggerRepaint();
+  }
+
   onAdd(map: MapLibreMap, gl: WebGL2RenderingContext) {
     this.map = map;
     this.laidAtZoom = null;
     try {
       this.held = this.upload(gl);
-      this.posts.upload(gl, map.getPixelRatio(), () => map.triggerRepaint());
+      this.posts.upload(gl, POSTS_RATIO, () => map.triggerRepaint());
     } catch (error) {
       logger.warn("[RunFlyover] ribbon not drawn", error);
       this.failed = true;
