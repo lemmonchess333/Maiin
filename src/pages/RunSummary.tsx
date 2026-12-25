@@ -2851,7 +2851,7 @@ export default function RunSummary() {
                 it lasted most of the session. */}
             {!isInvalid && asksIfRanAll && (
               <div className="space-y-2">
-                <SectionHeading size="compact" className="px-1">
+                <SectionHeading size="compact">
                   {RAN_ALL_QUESTION}
                 </SectionHeading>
                 <SegmentedControl

@@ -845,7 +845,7 @@ export default function DayActionContent({
                               aria-label={RAN_ALL_QUESTION}
                               className="space-y-2 py-1"
                             >
-                              <p className="text-sm font-bold text-foreground">
+                              <p className="text-sm font-semibold text-foreground">
                                 {RAN_ALL_QUESTION}
                               </p>
                               <div className="flex flex-wrap gap-2">
@@ -853,7 +853,7 @@ export default function DayActionContent({
                                   <Button
                                     key={option.value}
                                     variant="secondary"
-                                    className="flex-1 whitespace-nowrap"
+                                    className="max-w-full flex-1 whitespace-nowrap"
                                     disabled={pending}
                                     onClick={() =>
                                       void act(async () => {
