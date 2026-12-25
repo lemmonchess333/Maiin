@@ -218,6 +218,10 @@ export interface PlanBuilderInput {
   /** The limits and kit as the settings form found them, for the lifts a
    *  save that changes them picks again (`restoreSwappedLifts`). */
   previousLimits?: LiftLimits;
+  /** The weekly layout as saved before this save: a week after a race whose
+   *  days to lift move has its leg lifts laid again on the new ones
+   *  (`relaidAfterRace`). Omitted, the week keeps the weights it has. */
+  previousWeekSchedule?: ScheduleDay[];
 
   /** Bodyweight (kg), sex and age in years: seed bodyweight-relative
    *  cold-start starting loads (D-LIFT-5). Optional: with no bodyweight the
@@ -522,6 +526,7 @@ type LiftProgramInput = Pick<
   | "sessionMinutes"
   | "previousSessionMinutes"
   | "previousLimits"
+  | "previousWeekSchedule"
   | "bodyweightKg"
   | "sex"
   | "age"
@@ -919,10 +924,14 @@ function buildLiftProgram(
   const weekBuilt =
     !preserve || refit
       ? keepWeekLighter(input, weekHeld, buildWeekSchedule(input))
-      : withSwapsLighter(
+      : relaidAfterRace(
           input,
-          levelled,
-          levelSets?.workouts ?? keptLength,
+          withSwapsLighter(
+            input,
+            levelled,
+            levelSets?.workouts ?? keptLength,
+            buildWeekSchedule(input)
+          ),
           buildWeekSchedule(input)
         );
   return {
@@ -1279,6 +1288,53 @@ function keepWeekLighter(
   }
   if (stillBack) return legsBackIn(workouts, smallPlates, unit, { down });
   return firstWeekBack(kept) ? oneSetFewer(workouts) : workouts;
+}
+
+/**
+ * The week after a race with its days to lift moved: the sessions still to do
+ * laid again on the new days, from the plan's own weights. Only a new number
+ * of days did that, so a layout saved the Monday after a Sunday half marathon,
+ * with Friday's session moved to Tuesday, asked for deadlifts at full weight
+ * two days after the race. A week whose days stay as they are keeps its
+ * weights to the letter.
+ *
+ * Today counts as done only where the old layout and the new one both say so
+ * by the sessions done: the plan doesn't hold which day each was on, and a
+ * session laid a day early is lighter, never heavier.
+ */
+export function relaidAfterRace(
+  input: Pick<
+    LiftProgramInput,
+    "existingState" | "preserveHistory" | "currentDate" | "previousWeekSchedule"
+  >,
+  workouts: WorkoutDay[],
+  schedule: readonly ScheduleDay[]
+): WorkoutDay[] {
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  const today = input.currentDate;
+  const before = input.previousWeekSchedule;
+  if (kept?.raceWeek !== "after" || !before?.length || !today) return workouts;
+  const week = localWeekKey(parseLocalDate(today));
+  if ((kept.liftWeekKey ?? week) !== week) return workouts;
+  const old = liftDatesOf(week, before);
+  const dates = liftDatesOf(week, schedule);
+  if (old.join() === dates.join()) return workouts;
+  const done = workouts.filter((day) => day.completed).length;
+  const upTo = (days: readonly string[]) =>
+    days.filter((date) => date <= today).length;
+  const doneToday =
+    old.includes(today) && done >= Math.max(upTo(old), upTo(dates));
+  return layAfterRace(
+    workouts.map((day) =>
+      day.completed || day.skipped === true
+        ? day
+        : applyDeload(resetToBaseSets([day]))[0]
+    ),
+    dates.filter((date) => date > today || (date === today && !doneToday)),
+    legFreeAfter(raceRunKept(input)),
+    kept.settings?.smallPlates === true,
+    kept.settings?.loadUnit ?? "kg"
+  );
 }
 
 /**

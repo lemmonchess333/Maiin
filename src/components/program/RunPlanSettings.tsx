@@ -1084,6 +1084,7 @@ export default function RunPlanSettings({
         newRunnerUntil,
         cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
+        previousWeekSchedule: profile.weekSchedule,
         // Run17: the long-run ceiling is measured at the confirmed easy pace.
         runFitness: profile.runFitness ?? null,
         runTimeLimits,

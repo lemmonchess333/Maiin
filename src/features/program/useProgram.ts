@@ -2705,11 +2705,36 @@ export function useProgram() {
         return;
       }
       // Run24 (3): free running with a plan with no race date is refreshed
-      // as a plan; free running with none has nothing to refresh.
-      if (runModeWithPlan(profile, programState) === "freeform") return;
+      // as a plan; free running with none has only the lifts of the week
+      // after a race to lay again.
+      const noRunPlan = runModeWithPlan(profile, programState) === "freeform";
+      if (noRunPlan && programState.raceWeek !== "after") return;
 
       const weekSchedule =
         overrides?.weekSchedule ?? profile.weekSchedule ?? [];
+      // Loaded here, as the reset does: only this week needs the builder.
+      const relaidAfterRace =
+        programState.raceWeek === "after"
+          ? (await import("./planBuilder")).relaidAfterRace
+          : null;
+      const lifts = (base: ProgramState) =>
+        relaidAfterRace?.(
+          {
+            existingState: base,
+            preserveHistory: true,
+            currentDate: localDateString(),
+            previousWeekSchedule: profile.weekSchedule,
+          },
+          base.workouts,
+          weekSchedule
+        ) ?? base.workouts;
+      if (noRunPlan) {
+        await saveProgram(
+          (base) => ({ ...base, workouts: lifts(base) }),
+          overrides?.profileUpdates
+        );
+        return;
+      }
       const runTarget =
         overrides?.weeklyRunDaysTarget ?? (getWeeklyRunTarget(profile) || 3);
       const weekStart = localWeekKey();
@@ -2720,6 +2745,7 @@ export function useProgram() {
       await saveProgram(
         (base) => ({
           ...base,
+          workouts: lifts(base),
           // The run plan where it is, its week laid again on the layout
           // (`layoutRunWeek`, which a change of lift days builds with too).
           ...layoutRunWeek({
