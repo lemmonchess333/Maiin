@@ -1,13 +1,11 @@
 import { useId, useState } from "react";
 import { m } from "framer-motion";
-import { Check, Trophy } from "lucide-react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { DURATION_BASE, EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
-import { cn } from "@/lib/utils";
 
 /**
- * The tick at the end of a set row: a grey tile that completes the set, or
- * the done set's filled check, which opens the set to correct it.
+ * The tick at the end of a set row: an empty box that completes the set,
+ * or the done set's green check, which opens the set to correct it.
  *
  * A set ticked while its row is on screen pops its box (0.72 to 1 with a
  * slight overshoot) and draws its check, short stroke first (Pol1). A
@@ -60,16 +58,14 @@ export default function SetCheck({
         onClick={onComplete}
         className="group mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95]"
       >
-        {/* A grey tile with the tick it is waiting for. It was an empty
-            square in a heavy line, and eight of them were the loudest marks
-            on a light screen while still not saying "tick"; the glyph says
-            it, and it is the glyph that holds 3:1 (guide §8). */}
+        {/* Light draws the 3:1 boundary. Dark draws a filled square on the
+            hairline, as the dark field does: a bright ring there was the
+            loudest edge on the screen, and the set's number and fields
+            beside it already say what the box is for. */}
         <span
           data-testid="set-check-empty"
-          className="flex size-[32px] items-center justify-center rounded-lg bg-track text-muted-foreground transition-colors group-hover:text-foreground dark:bg-muted-foreground/15"
-        >
-          <Check className="size-4" strokeWidth={3} aria-hidden="true" />
-        </span>
+          className="size-[32px] rounded-lg border-2 border-control-edge transition-colors group-hover:border-primary/60 dark:border dark:bg-muted"
+        />
       </button>
     );
   }
@@ -80,7 +76,7 @@ export default function SetCheck({
       aria-label={editLabel}
       aria-describedby={best ? bestId : undefined}
       onClick={onEdit}
-      className="mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95]"
+      className="mx-auto flex min-h-[44px] w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95]"
     >
       <m.span
         key={ticks}
@@ -88,46 +84,37 @@ export default function SetCheck({
         initial={fresh ? { scale: 0.72 } : false}
         animate={{ scale: 1 }}
         transition={{ duration: DURATION_BASE, ease: EASE_OVERSHOOT }}
-        className={cn(
-          "flex size-[32px] items-center justify-center rounded-lg",
-          best
-            ? "bg-achievement/15 text-achievement-strong ring-1 ring-inset ring-achievement/35"
-            : "bg-lifting-fill text-white"
-        )}
+        className="flex size-[32px] items-center justify-center rounded-lg bg-lifting-fill text-white"
       >
-        {/* A best is the gold tile the guide gives it, in the tick's own
-            place. The word "Best" under the tick pushed it 8px above its
-            row's centre; it is still read out. */}
-        {best ? (
-          <Trophy className="size-4" aria-hidden="true" />
-        ) : (
-          /* Lucide's Check, drawn from its short stroke: the same two
-             lines a hand writes, in the order it writes them. */
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <m.path
-              d="M4 12l5 5L20 6"
-              initial={fresh ? { pathLength: 0 } : false}
-              animate={{ pathLength: 1 }}
-              transition={{
-                duration: DURATION_BASE,
-                ease: EASE_OUT,
-                delay: 0.08,
-              }}
-            />
-          </svg>
-        )}
+        {/* Lucide's Check, drawn from its short stroke: the same two
+            lines a hand writes, in the order it writes them. */}
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <m.path
+            d="M4 12l5 5L20 6"
+            initial={fresh ? { pathLength: 0 } : false}
+            animate={{ pathLength: 1 }}
+            transition={{
+              duration: DURATION_BASE,
+              ease: EASE_OUT,
+              delay: 0.08,
+            }}
+          />
+        </svg>
       </m.span>
       {best && (
-        <span id={bestId} className="sr-only">
+        <span
+          id={bestId}
+          className="text-micro font-semibold leading-none text-achievement-strong"
+        >
           Best
         </span>
       )}

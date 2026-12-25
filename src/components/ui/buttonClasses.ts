@@ -112,6 +112,15 @@ const BASE_CLASSES = [
  * (the prior `${THEME.running}1A` — 1A hex alpha ≈ 10%). The token is
  * theme-invariant — coral is a fixed sport-coding identity, identical in
  * light and dark. */
+/** The edge of a workout's own buttons: Add set, Rest, Effort, Undo, the
+ *  rest's. They keep the line they had, on the owner's choice of
+ *  25 December 2026 (DESIGN_DECISIONS §14at); every other labelled button
+ *  has none. Dark has no border: the plate's lit rim is its edge, and a
+ *  border under it, even a transparent one, would push that rim a pixel in.
+ *  In light the line stands in for the plate's shadow. */
+export const SECONDARY_ON_CARD_EDGE =
+  "border border-control-edge [--quiet-shadow:0_0_transparent] dark:border-0 dark:[--quiet-shadow:var(--ds-shadow-chip)]";
+
 /** The edge a field takes, and an outline's one meaning: type, or choose,
  *  here (DESIGN_GUIDE §7). `--control-edge` is 3:1 on the card and the
  *  page in light. On dark it is the hairline `.ds-input` rests on: the

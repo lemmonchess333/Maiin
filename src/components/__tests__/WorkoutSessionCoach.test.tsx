@@ -222,11 +222,10 @@ describe("the coach in a workout", () => {
     expect(h.said.at(-1)).toBe("Next, Plank. 30 seconds.");
     await tick(8);
     expect(h.said.at(-1)).toBe("Last set of the day. 30 seconds.");
-    // A hold is started and stopped on the bar's one button, which then
-    // logs what was held.
-    await press("Start 30 s hold");
+    // A hold is timed in its own card, and "Use" puts it on the set.
+    await press("Start hold");
     await tick(12);
-    await press("Stop at 12 s");
+    await press("Use 12 s");
     expect(logButton()).toHaveTextContent("12 s");
     await log();
     expect(h.said.at(-1)).toMatch(/^(Workout|All) done\./);

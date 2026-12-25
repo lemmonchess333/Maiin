@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { IconButton } from "@/components/ui/IconButton";
+import { cn } from "@/lib/utils";
 
 /**
  * Asked in a workout's first rest, above the countdown, until it is
@@ -23,7 +25,7 @@ export default function WorkoutCoachOffer({
       <div
         role="group"
         aria-label="Coach"
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 @max-[16em]:hidden"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-2 @max-[16em]:hidden"
       >
         <p className="min-w-[min(100%,9em)] flex-1 text-sm leading-snug text-foreground">
           <span className="font-semibold">Hear your next set</span>
@@ -34,7 +36,7 @@ export default function WorkoutCoachOffer({
         <div className="ml-auto flex items-center">
           <Button
             variant="secondary"
-            className="whitespace-nowrap"
+            className={cn("whitespace-nowrap", SECONDARY_ON_CARD_EDGE)}
             onClick={onAccept}
           >
             Turn on

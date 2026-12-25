@@ -918,12 +918,19 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
-  it("text-lg does not appear (17 is text-base, 20 is text-h3)", () => {
+  it("text-lg does not appear (17 is text-base, 20 is text-h3) but in a workout's two set fields", () => {
+    /* Weight and reps keep the 18 px they had: the owner chose the
+       workout's earlier layout and sizes on 25 December 2026
+       (DESIGN_DECISIONS §14at). */
     expect(
       offenders((src) =>
-        classNameChunks(src).filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+        classNameChunks(src)
+          .filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+          .map(() => "text-lg")
       )
-    ).toEqual([]);
+    ).toEqual(
+      Array<string>(2).fill("src/components/WorkoutSession.tsx: text-lg")
+    );
   });
 
   it("a heading size carries its own tracking and line height", () => {

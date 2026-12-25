@@ -42,15 +42,15 @@ import {
   ArrowRight,
   RotateCcw,
   Check,
+  X,
+  Trophy,
   Info,
+  Disc,
   Timer,
   Trash2,
-  Play,
   Plus,
-  Square,
   MoreHorizontal,
   ChevronDown,
-  ChevronRight,
   Pin,
   PinOff,
   Volume2,
@@ -82,7 +82,11 @@ import {
 
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { FIELD_EDGE, optionTile } from "@/components/ui/buttonClasses";
+import {
+  FIELD_EDGE,
+  optionTile,
+  SECONDARY_ON_CARD_EDGE,
+} from "@/components/ui/buttonClasses";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
@@ -152,7 +156,11 @@ import {
   markLiftRecordsStale,
   type LiftRecords,
 } from "@/lib/liftRecordsStore";
-import { effortCueFor, effortQuestion } from "@/features/program/effortCue";
+import {
+  effortCueFor,
+  RPE_OPTIONS,
+  rpeReserveWords,
+} from "@/features/program/effortCue";
 import {
   needsLoad,
   validateSet,
@@ -200,10 +208,6 @@ import { useScreenOverApp } from "@/hooks/useScreenOverApp";
 import NewBestMoment, {
   type NewBest,
 } from "@/components/workout/NewBestMoment";
-import type {
-  HoldState,
-  HoldTimerHandle,
-} from "@/components/workout/IsometricHoldTimer";
 import LivePRPreviewPill from "@/components/workout/LivePRPreviewPill";
 import { elapsedSecondsSince } from "@/hooks/useElapsedSeconds";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -340,13 +344,6 @@ function previousLabel(
   return bodyweight ? `BW × ${prev.reps}` : null;
 }
 
-/** The set in hand: its row is tinted, and its two fields are the only
- *  white boxes on it. On dark a field is a hole cut to the page's own
- *  black with a line in the lift's colour, since a grey field on a grey
- *  row was the same shade as the row (1.00:1). */
-const ACTIVE_ROW = "bg-lifting/10 dark:bg-lifting/15";
-const ACTIVE_FIELD = "bg-card dark:border-lifting dark:bg-background/70";
-
 /** How much of an exercise's sets are done, 0 to 1. Warm-ups are left out,
  *  as in the "0/14 sets" above it: with four of them ticked the bar was
  *  half full beside a line that said none were done. */
@@ -364,18 +361,16 @@ function withoutEffort<T extends { rpe?: number }>(set: T): Omit<T, "rpe"> {
   return rest;
 }
 
-/** "5 + 1.25 a side", "Just the bar", or what the plates cannot make. */
-function platesLine(load: PlateBreakdown | null, unit: LiftUnit): string {
-  if (!load) return "Plates";
-  if (load.perSide.length === 0 && load.remainder <= 0) return "Just the bar";
+/** "5 + 1.25 kg a side", "Just the bar", and what the plates cannot make. */
+function platesLine(load: PlateBreakdown, unit: LiftUnit): string {
+  const label = liftUnitLabel(unit);
   const side = load.perSide
     .flatMap(({ plate, count }) => Array<number>(count).fill(plate))
     .join(" + ");
-  const short =
-    load.remainder > 0
-      ? `${load.remainder} ${liftUnitLabel(unit)} short`
-      : null;
-  return joinFacts([side ? `${side} a side` : "Just the bar", short]);
+  return joinFacts([
+    side ? `${side} ${label} a side` : "Just the bar",
+    load.remainder > 0 ? `${load.remainder} ${label} short` : null,
+  ]);
 }
 
 /** The load on the target line: " · 60 kg", " · Bodyweight", or a
@@ -1484,8 +1479,6 @@ export default function WorkoutSession({
       setIndex: at.setIndex,
     };
   })();
-  const holdRef = useRef<HoldTimerHandle>(null);
-  const [hold, setHold] = useState<HoldState | null>(null);
   const [listScrolled, setListScrolled] = useState(false);
   const [expandedWarmups, setExpandedWarmups] = useState<
     Record<number, boolean>
@@ -3001,14 +2994,6 @@ export default function WorkoutSession({
   const focusType = asSetType(focusSet?.type ?? "working");
   const focusOpen = Boolean(focusSet && !focusSet.completed);
   const focusTimed = currentExercise?.repUnit === "seconds";
-  /* A timed set's bar button is the hold itself until there is a hold to
-     log. Null while the timer loads, or if it could not: then the button
-     logs, as for any set. */
-  const holdOpen =
-    focusTimed &&
-    focusOpen &&
-    hold !== null &&
-    (hold.running || hold.seconds === 0);
   const displayedRestSec = (() => {
     if (!currentExercise) return DEFAULT_REST_SECONDS;
     const custom = restOverrides[currentExercise.exerciseId];
@@ -3035,7 +3020,7 @@ export default function WorkoutSession({
   return (
     <div
       ref={setScreenEl}
-      className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb pl-[var(--safe-left)] pr-[var(--safe-right)]"
+      className="workout-screen fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       <div className="flex-1 min-h-0 flex flex-col max-w-lg mx-auto w-full">
         <GuideHint
@@ -3177,6 +3162,7 @@ export default function WorkoutSession({
               {finishEarlyOffered && (
                 <Button
                   variant="secondary"
+                  className={SECONDARY_ON_CARD_EDGE}
                   aria-label="Finish workout"
                   onClick={() => {
                     haptic("medium");
@@ -3206,8 +3192,6 @@ export default function WorkoutSession({
                   )
                 }
               />
-              {/* A chevron, not a cross: this puts the workout away and keeps
-                it, and Home and Train both offer it back. */}
               <IconButton
                 variant="ghost"
                 aria-label="Close workout"
@@ -3215,13 +3199,13 @@ export default function WorkoutSession({
                   haptic("light");
                   onClose();
                 }}
-                className="-mr-3"
-                icon={<ChevronDown className="size-5 text-muted-foreground" />}
+                icon={<X className="size-5 text-muted-foreground" />}
               />
             </div>
           </div>
-          {/* As tall as the best's pill, which ran 3px under Finish. */}
-          <div className="relative flex min-h-7 items-center">
+          {/* As tall as the best's pill, which ran 3px under Finish, in the
+            line's own place. */}
+          <div className="relative -my-1 flex min-h-7 items-center">
             <div
               className={cn(
                 "min-w-0 flex-1",
@@ -3253,90 +3237,85 @@ export default function WorkoutSession({
         {/* Exercise navigation rail: Tropos drawn ExerciseThumbs in order,
           with the active lift ringed and named beside its drawing and
           overflow-aware edge fades. */}
-        {day.exercises.length > 1 && (
-          <nav aria-label="Exercises" className="relative">
-            <div
-              ref={tabsRef}
-              data-no-page-swipe
-              className="flex items-stretch gap-1.5 overflow-x-auto px-4 pb-2 pt-3 short:pb-1 short:pt-2"
-              style={{ scrollbarWidth: "none" }}
-            >
-              {day.exercises.map((ex, i) => {
-                const setsForEx = setLogs[i] ?? [];
-                const skipped = skippedRows[i] !== undefined;
-                const done = !skipped && isExerciseDone(setsForEx);
-                const active = i === currentExIndex;
-                return (
-                  <button
-                    type="button"
-                    key={i}
-                    aria-label={
-                      skipped
-                        ? `${ex.name}, skipped`
-                        : done
-                          ? `${ex.name}, done`
-                          : ex.name
-                    }
-                    aria-current={active ? "step" : undefined}
-                    onClick={() => {
-                      clearNewBest();
-                      haptic("select");
-                      setCurrentExIndex(i);
-                      const nextIncomplete = setsForEx.findIndex((_, si) =>
-                        isSetOutstanding(setsForEx, si)
-                      );
-                      setCurrentSetIndex(
-                        nextIncomplete >= 0 ? nextIncomplete : 0
-                      );
-                    }}
+        <nav aria-label="Exercises" className="relative">
+          <div
+            ref={tabsRef}
+            data-no-page-swipe
+            className="flex items-stretch gap-1.5 overflow-x-auto px-4 pb-2 pt-3 short:pb-1 short:pt-2"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {day.exercises.map((ex, i) => {
+              const setsForEx = setLogs[i] ?? [];
+              const skipped = skippedRows[i] !== undefined;
+              const done = !skipped && isExerciseDone(setsForEx);
+              const active = i === currentExIndex;
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  aria-label={
+                    skipped
+                      ? `${ex.name}, skipped`
+                      : done
+                        ? `${ex.name}, done`
+                        : ex.name
+                  }
+                  aria-current={active ? "step" : undefined}
+                  onClick={() => {
+                    clearNewBest();
+                    haptic("select");
+                    setCurrentExIndex(i);
+                    const nextIncomplete = setsForEx.findIndex((_, si) =>
+                      isSetOutstanding(setsForEx, si)
+                    );
+                    setCurrentSetIndex(
+                      nextIncomplete >= 0 ? nextIncomplete : 0
+                    );
+                  }}
+                  className={cn(
+                    "flex min-w-[56px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1.5 pb-1.5 pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] motion-safe:transition-transform",
+                    active && "bg-card dark:bg-muted"
+                  )}
+                >
+                  <ExerciseThumb
+                    exerciseId={ex.exerciseId}
+                    size="sm"
+                    className={cn((done || skipped) && !active && "opacity-60")}
+                  />
+                  {/* Its sets, done of planned: the session's progress is
+                      these bars read together, so nothing else draws it. */}
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      "flex min-w-[56px] shrink-0 flex-col items-center gap-1.5 rounded-xl px-1.5 pb-1.5 pt-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] motion-safe:transition-transform",
-                      active &&
-                        "bg-card surface-flat dark:bg-muted dark:shadow-none"
+                      "h-[4px] w-full overflow-hidden rounded-full bg-foreground/15",
+                      // Skipped: no sets to fill, so no bar.
+                      skipped && "invisible"
                     )}
                   >
-                    <ExerciseThumb
-                      exerciseId={ex.exerciseId}
-                      size="sm"
-                      className={cn(
-                        (done || skipped) && !active && "opacity-60"
-                      )}
-                    />
-                    {/* Its sets, done of planned: the session's progress is
-                      these bars read together, so nothing else draws it. */}
                     <span
-                      aria-hidden="true"
-                      className={cn(
-                        "h-[4px] w-full overflow-hidden rounded-full bg-foreground/15",
-                        // Skipped: no sets to fill, so no bar.
-                        skipped && "invisible"
-                      )}
-                    >
-                      <span
-                        className="block h-full rounded-full bg-lifting motion-safe:transition-[width] duration-300"
-                        style={{ width: `${setsShare(setsForEx) * 100}%` }}
-                      />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <div
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-background to-transparent motion-safe:transition-opacity",
-                railAtStart ? "opacity-0" : "opacity-100"
-              )}
-            />
-            <div
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-background to-transparent motion-safe:transition-opacity",
-                railAtEnd ? "opacity-0" : "opacity-100"
-              )}
-            />
-          </nav>
-        )}
+                      className="block h-full rounded-full bg-lifting motion-safe:transition-[width] duration-300"
+                      style={{ width: `${setsShare(setsForEx) * 100}%` }}
+                    />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-background to-transparent motion-safe:transition-opacity",
+              railAtStart ? "opacity-0" : "opacity-100"
+            )}
+          />
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-background to-transparent motion-safe:transition-opacity",
+              railAtEnd ? "opacity-0" : "opacity-100"
+            )}
+          />
+        </nav>
 
         {/* The list fades under what is pinned above it once it has moved;
           it was cut flat, mid-letter. */}
@@ -3432,7 +3411,7 @@ export default function WorkoutSession({
               <IconButton
                 aria-label={`More for ${currentExercise.name}`}
                 variant="ghost"
-                className="-mr-3 shrink-0"
+                className="-mr-2 shrink-0"
                 icon={
                   <MoreHorizontal className="size-5 text-muted-foreground" />
                 }
@@ -3451,8 +3430,6 @@ export default function WorkoutSession({
             <RevealBoundary onError={() => {}}>
               <Suspense fallback={null}>
                 <IsometricHoldTimer
-                  ref={holdRef}
-                  onState={setHold}
                   key={`${safeExIndex}-${currentSetIndex}`}
                   targetSeconds={focusSet.reps || currentExercise.reps}
                   onApplySeconds={(seconds) =>
@@ -3552,7 +3529,6 @@ export default function WorkoutSession({
                 : needsLoad(equipment) && !isTimedExercise
                   ? "–"
                   : "0";
-              const effort = effortQuestion(isTimedExercise);
               const columns =
                 "grid grid-cols-[44px_minmax(0,1.1fr)_minmax(0,1.25fr)_minmax(0,1fr)_44px] @max-[19em]:grid-cols-[44px_minmax(0,1.25fr)_minmax(0,1fr)_44px] items-center gap-x-[8px]";
 
@@ -3570,7 +3546,21 @@ export default function WorkoutSession({
                     <div className="min-w-0 text-center @max-[19em]:hidden">
                       Previous
                     </div>
-                    <div className="text-center">{liftUnitLabel(liftUnit)}</div>
+                    <div className="flex items-center justify-center">
+                      {liftUnitLabel(liftUnit)}
+                      {isBarbell && (
+                        <IconButton
+                          variant="ghost"
+                          aria-label="Plate calculator"
+                          icon={<Disc className="size-3.5" />}
+                          onClick={() => {
+                            haptic("light");
+                            setShowPlates(true);
+                          }}
+                          className="-my-3 text-muted-foreground hover:text-foreground @max-[12em]:-mx-[10px]"
+                        />
+                      )}
+                    </div>
                     <div className="text-center">
                       {isTimedExercise ? "Seconds" : "Reps"}
                     </div>
@@ -3685,7 +3675,7 @@ export default function WorkoutSession({
                                 // On the whole row, once: the tint is see-
                                 // through, so two parts of it that met by a
                                 // pixel drew a line between them.
-                                isActive && ACTIVE_ROW
+                                isActive && "bg-lifting/10"
                               )}
                             >
                               <div
@@ -3819,9 +3809,9 @@ export default function WorkoutSession({
                                   disabled={set.completed}
                                   className={cn(
                                     isActive
-                                      ? cn(FIELD_EDGE, ACTIVE_FIELD)
+                                      ? cn(FIELD_EDGE, "bg-muted")
                                       : "border border-transparent bg-transparent",
-                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-base font-semibold font-mono tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                   )}
                                 />
                                 <input
@@ -3854,9 +3844,9 @@ export default function WorkoutSession({
                                   disabled={set.completed}
                                   className={cn(
                                     isActive
-                                      ? cn(FIELD_EDGE, ACTIVE_FIELD)
+                                      ? cn(FIELD_EDGE, "bg-muted")
                                       : "border border-transparent bg-transparent",
-                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-base font-semibold font-mono tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                   )}
                                 />
                                 <SetCheck
@@ -3886,30 +3876,6 @@ export default function WorkoutSession({
                                   }}
                                 />
                               </div>
-                              {/* What to load for this set, on its row: the
-                                line was under the whole table and spoke for
-                                another set, and the calculator was a 14px
-                                disc in the header. */}
-                              {isActive && isBarbell && (
-                                <div className="px-3 pb-0.5">
-                                  <Button
-                                    variant="ghost"
-                                    fullWidth
-                                    aria-label={`Plate calculator. ${platesLine(plateLoad, liftUnit)}`}
-                                    onClick={() => {
-                                      haptic("light");
-                                      setShowPlates(true);
-                                    }}
-                                    className="gap-1 px-2 font-medium text-foreground hover:bg-lifting/10"
-                                  >
-                                    {platesLine(plateLoad, liftUnit)}
-                                    <ChevronRight
-                                      className="size-4 shrink-0 text-muted-foreground"
-                                      aria-hidden="true"
-                                    />
-                                  </Button>
-                                </div>
-                              )}
                               {isActive && currentExercise && (
                                 <div className={cn(rowPreview && "px-3 pb-2")}>
                                   <LivePRPreviewPill
@@ -3919,47 +3885,64 @@ export default function WorkoutSession({
                                   />
                                 </div>
                               )}
-                              {showRPE && isActive && type !== "warmup" && (
-                                <div data-effort-row className="px-3 pb-2">
-                                  <div className="flex min-h-[32px] items-center justify-between gap-2">
-                                    <span className="text-sm text-foreground">
-                                      {effort.title}
-                                    </span>
+                              {showRPE &&
+                                !set.completed &&
+                                set.type !== "warmup" && (
+                                  <div
+                                    data-rpe-row
+                                    className="space-y-1 border-t border-border/30 bg-muted/30 px-3 py-1.5"
+                                  >
+                                    <SegmentedControl
+                                      ariaLabel={`RPE for ${lowerFirst(name)}`}
+                                      value={set.rpe ?? null}
+                                      layout="wrap"
+                                      options={RPE_OPTIONS.map((rpe) => ({
+                                        value: rpe,
+                                        label: rpe,
+                                      }))}
+                                      onChange={(rpe) => {
+                                        haptic("select");
+                                        updateSetRPE(
+                                          currentExIndex,
+                                          setIdx,
+                                          rpe
+                                        );
+                                      }}
+                                      className="grid grid-cols-5 gap-1 @max-[14rem]:grid-cols-3 [&_button]:min-w-[44px] [&_button]:px-1 [&_button]:text-xs [&_button]:font-mono [&_button]:tabular-nums"
+                                    />
                                     {typeof set.rpe === "number" && (
-                                      <Button
-                                        variant="ghost"
-                                        className="-my-2 -mr-2 px-2 text-muted-foreground"
-                                        aria-label={`Clear ${lowerFirst(effort.title)} for ${lowerFirst(name)}`}
-                                        onClick={(event) => {
-                                          haptic("soft");
-                                          event.currentTarget
-                                            .closest("[data-effort-row]")
-                                            ?.querySelector<HTMLButtonElement>(
-                                              '[role="radio"]'
-                                            )
-                                            ?.focus();
-                                          updateSetRPE(
-                                            currentExIndex,
-                                            setIdx,
-                                            undefined
-                                          );
-                                        }}
-                                      >
-                                        Clear
-                                      </Button>
+                                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                        <span className="pl-1 text-xs text-muted-foreground">
+                                          <span className="font-mono tabular-nums">
+                                            {set.rpe}
+                                          </span>{" "}
+                                          · {rpeReserveWords(set.rpe)}
+                                        </span>{" "}
+                                        <Button
+                                          variant="ghost"
+                                          className="px-2 text-xs text-muted-foreground"
+                                          aria-label={`Clear RPE for ${lowerFirst(name)}`}
+                                          onClick={(event) => {
+                                            haptic("soft");
+                                            event.currentTarget
+                                              .closest("[data-rpe-row]")
+                                              ?.querySelector<HTMLButtonElement>(
+                                                '[role="radio"]'
+                                              )
+                                              ?.focus();
+                                            updateSetRPE(
+                                              currentExIndex,
+                                              setIdx,
+                                              undefined
+                                            );
+                                          }}
+                                        >
+                                          Clear
+                                        </Button>
+                                      </div>
                                     )}
                                   </div>
-                                  <SegmentedControl
-                                    ariaLabel={`${effort.title} for ${lowerFirst(name)}`}
-                                    value={set.rpe ?? null}
-                                    options={effort.whole}
-                                    onChange={(rpe) => {
-                                      haptic("select");
-                                      updateSetRPE(currentExIndex, setIdx, rpe);
-                                    }}
-                                  />
-                                </div>
-                              )}
+                                )}
                             </div>
                           );
                         })}
@@ -3974,7 +3957,10 @@ export default function WorkoutSession({
             <div className="flex flex-wrap gap-2 px-3 pb-3 pt-2">
               <Button
                 variant="secondary"
-                className="flex-1 whitespace-nowrap px-3 text-sm"
+                className={cn(
+                  "flex-1 whitespace-nowrap px-3 text-sm",
+                  SECONDARY_ON_CARD_EDGE
+                )}
                 leftIcon={<Plus className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   haptic("light");
@@ -3986,7 +3972,10 @@ export default function WorkoutSession({
               {currentExercise && (
                 <Button
                   variant="secondary"
-                  className="flex-1 whitespace-nowrap px-3 text-sm"
+                  className={cn(
+                    "flex-1 whitespace-nowrap px-3 text-sm",
+                    SECONDARY_ON_CARD_EDGE
+                  )}
                   aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(displayedRestSec)}`}
                   onClick={() => {
                     haptic("light");
@@ -4004,7 +3993,11 @@ export default function WorkoutSession({
               <Button
                 variant="secondary"
                 aria-pressed={showRPE}
-                className="flex-1 whitespace-nowrap px-3 text-sm"
+                aria-label="Effort (RPE)"
+                className={cn(
+                  "flex-1 whitespace-nowrap px-3 text-sm",
+                  SECONDARY_ON_CARD_EDGE
+                )}
                 onClick={() => {
                   haptic("select");
                   setShowRPE(!showRPE);
@@ -4015,11 +4008,13 @@ export default function WorkoutSession({
             </div>
           </Card>
 
-          {/* Why today's load is what it is. */}
+          {/* Why today's load is what it is, and the plates for the set in
+            hand. */}
           {currentExercise && (
             <div className="-mt-1 space-y-1 px-1 text-sm text-muted-foreground">
               <LoweredLine exercise={currentExercise} />
               <StretchedLine exercise={currentExercise} />
+              {plateLoad && <p>{platesLine(plateLoad, liftUnit)}</p>}
             </div>
           )}
 
@@ -4144,11 +4139,7 @@ export default function WorkoutSession({
 
           {/* Up next preview card */}
           {upNext && (
-            <Card
-              size="compact"
-              tone="flat"
-              className="space-y-2 dark:bg-muted dark:chip-edge"
-            >
+            <Card size="compact" tone="muted" className="space-y-2">
               <SectionLabel>Up next</SectionLabel>
               <ExerciseRowSummary exercise={upNext} thumbSize="sm" />
             </Card>
@@ -4258,7 +4249,10 @@ export default function WorkoutSession({
                 aria-label="Undo last set"
                 onClick={handleUndo}
                 leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
-                className="shrink-0 px-3.5 text-sm font-semibold"
+                className={cn(
+                  "shrink-0 px-3.5 text-sm font-semibold",
+                  SECONDARY_ON_CARD_EDGE
+                )}
               >
                 {/* At the largest text on a narrow phone the arrow stands
                     alone, so Log keeps inside the screen. */}
@@ -4272,8 +4266,7 @@ export default function WorkoutSession({
                 return (
                   <Button
                     variant="neutral"
-                    size="lg"
-                    className="flex-1"
+                    className="flex-1 text-base"
                     fullWidth
                     disabled={
                       !setLogs.some((sets) =>
@@ -4286,7 +4279,7 @@ export default function WorkoutSession({
                       haptic("medium");
                       completeSession();
                     }}
-                    leftIcon={<Check className="size-4" aria-hidden="true" />}
+                    leftIcon={<Trophy className="size-4" aria-hidden="true" />}
                   >
                     Finish workout
                   </Button>
@@ -4296,8 +4289,7 @@ export default function WorkoutSession({
                 return (
                   <Button
                     variant="neutral"
-                    size="lg"
-                    className="flex-1"
+                    className="flex-1 text-base"
                     fullWidth
                     onClick={() => {
                       if (next) {
@@ -4315,49 +4307,10 @@ export default function WorkoutSession({
                   </Button>
                 );
               }
-              if (holdOpen && hold && focusSet) {
-                return (
-                  <Button
-                    variant="neutral"
-                    size="lg"
-                    className="flex-1"
-                    fullWidth
-                    leftIcon={
-                      hold.running ? (
-                        <Square
-                          className="size-4 fill-current"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Play
-                          className="size-4 fill-current"
-                          aria-hidden="true"
-                        />
-                      )
-                    }
-                    onClick={() => {
-                      stopRest();
-                      holdRef.current?.toggle();
-                    }}
-                  >
-                    {hold.running ? (
-                      <span>
-                        Stop at{" "}
-                        <span className="font-mono tabular-nums">
-                          {formatRestChipLabel(hold.seconds)}
-                        </span>
-                      </span>
-                    ) : (
-                      `Start ${formatRestChipLabel(focusSet.reps || currentExercise.reps)} hold`
-                    )}
-                  </Button>
-                );
-              }
               return (
                 <Button
                   variant="neutral"
-                  size="lg"
-                  className="h-auto min-w-0 flex-1 py-2 @max-[14em]:px-3 @max-[14em]:[&>span:has(>svg)]:hidden"
+                  className="h-auto min-w-0 flex-1 py-2 text-base @max-[14em]:px-3 @max-[14em]:[&>span:has(>svg)]:hidden"
                   fullWidth
                   onClick={() => {
                     stopRest();

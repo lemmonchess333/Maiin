@@ -112,7 +112,9 @@ or coloured `rgba()` into components.
   edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
   on a white card and a white one on the page or a sheet, with no outline:
   its word is what identifies it. The ground sets which (`QUIET_PLATE`), so a
-  call site never says; an unpicked loose chip is the same plate.
+  call site never says; an unpicked loose chip is the same plate. A workout is
+  the one exception: its buttons and the empty box of a set not done keep
+  their outline (`SECONDARY_ON_CARD_EDGE`, owner, 25 December 2026).
 - **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
   light, under the one bold label. In a list of options, `optionTile(picked, on)`
   with an `OptionMark`: a white tile with a solid line and a filled mark.
@@ -368,7 +370,8 @@ reference at `/dev/ui`):
 - **Gold is the standing best.** On an exercise's page one point of the chart
   and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
-  times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
+  times. Mid-workout PRs fire `haptic("newBest")`, say "Best" under the set's
+  tick in gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,
   3.5 s auto-clear); full PR celebration cards appear post-workout on
   `SessionCompleteScreen`.
@@ -378,12 +381,11 @@ reference at `/dev/ui`):
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **A session under way** (workout, circuit, run): each fact once, only the set
   in hand boxed, the row's buttons one shape, and progress as one thin line on
-  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). What belongs to
-  one set is on its row: its plates, and how hard it was, asked in the plan's
-  words ("Reps to spare") under the set in hand and nowhere else. A set not
-  done yet shows a grey tick to press, never an empty square; one that is a
-  best shows the gold trophy. The bar's one button does the next thing, so it
-  starts and stops a hold as it logs a set. A circuit shows the move by name,
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A workout keeps
+  the layout and the sizes it had before light mode was redrawn (owner,
+  25 December 2026, §14at): an empty box for each set to do, the plates for the
+  set in hand as the quiet line under the table, and the note whole above the
+  button. A circuit shows the move by name,
   large, with "Next" above it in a rest and "Then ..." below. A workout rises
   over the page that started it and goes back down (`WorkoutRise`). A run's
   panel is as tall as what it holds, its buttons never scroll away, and the

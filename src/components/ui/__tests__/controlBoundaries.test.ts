@@ -13,12 +13,17 @@
  * is the one bold label on a raised plate, a loose choice is a filled pill
  * (3:1 against what is round it), and the dark field is a filled box with a
  * hairline rim. A labelled button needs no edge at all: its word is what
- * identifies it, so an outline is left to mean "type here".
+ * identifies it, so an outline is left to mean "type here". A workout is
+ * the exception: its buttons and its empty boxes keep their outline.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { FIELD_EDGE, FIELD_FOCUS_RING } from "@/components/ui/buttonClasses";
+import {
+  FIELD_EDGE,
+  FIELD_FOCUS_RING,
+  SECONDARY_ON_CARD_EDGE,
+} from "@/components/ui/buttonClasses";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const CSS = read("src/index.css");
@@ -124,19 +129,45 @@ describe("controls draw that boundary", () => {
     }
   });
 
-  it("the empty set check is told by its glyph, on a plain grey tile", () => {
-    /* The tick itself is the 3:1 mark (muted-foreground, a text colour), so
-       the tile needs no line. The filled ink of `tokenContrast` holds it. */
+  it("the empty set check's box is the boundary in light, a filled square in dark", () => {
+    /* A grey tile with a grey tick stood here for two days; the owner chose
+       the empty box back on 25 December 2026. */
     const src = read("src/components/workout/SetCheck.tsx");
-    expect(src).toMatch(
-      /data-testid="set-check-empty"\s+className="[^"]*bg-track text-muted-foreground/
-    );
-    expect(src).not.toMatch(/\bborder(-|\b)/);
+    expect(src).toContain("rounded-lg border-2 border-control-edge");
+    expect(src).toContain("dark:border dark:bg-muted");
+    expect(src).not.toContain("border-2 border-border");
   });
 
-  it("the set row's fields take the shared edge, and its buttons none", () => {
+  it("the control edge is 3:1 on every ground a workout stands on", () => {
+    /* The card, the page, the near-white fill inside a field, and the set
+       in hand's tint. */
+    const light = THEMES.light;
+    const edge = readHsl(light, "control-edge");
+    const card = readHsl(light, "card");
+    const fill = /@utility workout-screen \{[\s\S]*?--fill:\s*([^;]+);/.exec(
+      CSS
+    )?.[1];
+    const grounds: [string, Rgb][] = [
+      ["card", card],
+      ["background", readHsl(light, "background")],
+      ["the workout's fill", readHsl(`--fill: ${fill};`, "fill")],
+      ["the set in hand", over(readHsl(light, "lifting"), card, 0.1)],
+    ];
+    for (const [name, ground] of grounds)
+      expect(ratio(edge, ground), name).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the set row's fields and a workout's buttons take the shared edge, and no other button", () => {
+    /* A workout's buttons have the outline again (owner, 25 December
+       2026). */
     const src = read("src/components/WorkoutSession.tsx");
     expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
+    expect(SECONDARY_ON_CARD_EDGE).toContain("border border-control-edge");
+    // Finish and Undo beside the table's three, and the import.
+    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(6);
+    expect(read("src/components/workout/CompactRestTimer.tsx")).toContain(
+      "SECONDARY_ON_CARD_EDGE"
+    );
     const quiet = read("src/components/ui/buttonClasses.ts").match(
       /\n {2}(secondary|outline):\s*`([^`]*)`/g
     );
