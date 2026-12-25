@@ -46,6 +46,7 @@ import {
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "@/lib/onboardingDraft";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 import { readPendingInvite, savePendingInvite } from "@/lib/pendingInvite";
 import { NOT_A_CODE } from "@/lib/invites";
 
@@ -74,7 +75,7 @@ const draft: OnboardingDraft = {
   trainingActivity: "lifting",
   displayName: "Test athlete",
   // Agreed on its step (Priv1 call 1).
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 const open = () =>

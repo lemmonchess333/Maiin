@@ -19,7 +19,7 @@
  *     it (functions/lib/healthConsent.js);
  *   - the gate: the app writes it through `updateDocGuarded`, and
  *     firestore.rules let the owner set it to `{ at: request.time,
- *     version: 1 }` and nothing else.
+ *     version: 2 }` and nothing else.
  *
  * There is no switch to take it back: withdrawing is deleting the account,
  * which the screen says, and Settings › Social & privacy says again.
@@ -29,8 +29,10 @@
  * also holds the version in firestore.rules to this one.
  */
 
-/** The wording the app asks for now. A later wording is a higher number. */
-export const HEALTH_DATA_CONSENT_VERSION = 1;
+/** The wording the app asks for now. A later wording is a higher number.
+ *  1, 21 November 2026. 2, 25 December 2026: it names illness, which "I'm
+ *  ill" on Train stores (`runPause.ts`). */
+export const HEALTH_DATA_CONSENT_VERSION = 2;
 
 /** The stable reason `completeOnboarding` gives when setup arrives without
  *  the agreement (functions/lib/healthConsent.js). The app never sends a
@@ -87,7 +89,8 @@ export const HEALTH_CONSENT_COPY = {
   stored:
     "Tropos stores your weight, height, injuries, steps, the food you log " +
     "and the heart rate from your runs, and builds your plan and calorie " +
-    "target from them.",
+    "target from them. If you say you’re ill, it stores whether it’s a cold " +
+    "or more, and the dates. That only changes your plan.",
   use: "This is health data. Tropos uses it only for your plan, never for ads.",
   withdraw:
     "You can delete all of it at any time by deleting your account in " +
