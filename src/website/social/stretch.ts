@@ -1,6 +1,6 @@
 /**
  * The run a stretch is cut from on the Social page, and what cutting one
- * comes to. The route is the site's 10 km example along the Thames
+ * comes to. The route is a made-up 10 km along the Thames
  * (`scripts/website/flight/thames10k.json`), in metres on the picture
  * `art/stretch-streets-*.webp`; the streets are OpenFreeMap's, drawn on
  * 24 December 2026 in the app's dark map colours.

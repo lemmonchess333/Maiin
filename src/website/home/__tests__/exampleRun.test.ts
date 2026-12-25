@@ -12,14 +12,9 @@ import { resolve } from "node:path";
 import { format } from "prettier";
 import { expect, it } from "vitest";
 import { ROUTE_PACE_STEPS, routePaceRatios } from "@/components/run/routePace";
-import {
-  calculateSplits,
-  segmentMetres,
-  totalElevationGain,
-  type GPSPoint,
-} from "@/lib/gps";
-import { WEEK6 } from "@/website/data/week";
+import { calculateSplits, totalElevationGain, type GPSPoint } from "@/lib/gps";
 import trace from "./exampleTrace.json";
+import { longRun } from "./longRun";
 
 const FILE = resolve(__dirname, "../exampleRun.ts");
 const ROUTE = resolve(__dirname, "../art/route.svg");
@@ -27,51 +22,6 @@ const ROUTE = resolve(__dirname, "../art/route.svg");
 /** The part of the map drawn, in metres from the route's top left corner:
  *  the frame `art/streets.webp` was drawn in. */
 const FRAME = [-420, -230, 3953, 2224] as const;
-
-/** An easy run keeps closer to one pace than the trace does: this much of
- *  its ups and downs are kept. */
-const UNEVEN = 0.6;
-
-/** The trace, cut at the long run's distance and stretched to its time. */
-function run(): { points: GPSPoint[]; km: number; seconds: number } {
-  const long = WEEK6.days
-    .flatMap((day) => day.sessions)
-    .find((session) => session.kind === "long");
-  if (!long?.km) throw new Error("The told week has no long run.");
-  const raw = trace.points.map(([lat, lon, altitude, s]): GPSPoint => ({
-    lat,
-    lon,
-    altitude,
-    accuracy: 5,
-    speed: null,
-    timestamp: s * 1000,
-    rawLat: lat,
-    rawLon: lon,
-  }));
-  let metres = 0;
-  const points = [raw[0]];
-  const along = [0];
-  for (let i = 1; i < raw.length; i++) {
-    metres += segmentMetres(raw[i - 1], raw[i]);
-    // The point past the distance is kept, so its last split closes.
-    points.push(raw[i]);
-    along.push(metres);
-    if (metres >= long.km * 1000) break;
-  }
-  const seconds = long.minutes * 60;
-  const last = points[points.length - 1].timestamp;
-  return {
-    km: long.km,
-    seconds,
-    points: points.map((p, i) => ({
-      ...p,
-      timestamp:
-        seconds *
-        1000 *
-        (UNEVEN * (p.timestamp / last) + (1 - UNEVEN) * (along[i] / metres)),
-    })),
-  };
-}
 
 /** The app's shades run from deep to pale, for a light map. On the site's
  *  dark one the deepest would be 2.8:1, so each step is drawn in a coral
@@ -113,7 +63,7 @@ const onThePicture = ([x, y]: number[]) => [
 ];
 
 it("prints the run the app would show", async () => {
-  const { points, km, seconds } = run();
+  const { points, km, seconds } = longRun(trace.points);
   const at = onTheMap(points);
   const ratios = routePaceRatios(points, seconds / km);
   const shadeOf = (ratio: number | null) =>

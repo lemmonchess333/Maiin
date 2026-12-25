@@ -42,7 +42,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   "run-detail": screen(
     runDetail,
-    "A saved run: a map of London with the route along both banks of the Thames, then 10.02 km in 1:07:15, 6:43 /km on average, 14 m climbed, and the first of its kilometre splits."
+    "A saved run: a map of London with the route through the City and back along the south bank of the Thames, then 10.00 km in 1:09:00, 6:54 /km on average, 34 m climbed, and the first of its kilometre splits."
   ),
   "race-day": screen(
     raceDay,

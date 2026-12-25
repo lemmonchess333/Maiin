@@ -22,13 +22,16 @@ import {
   calculateSplits,
   estimateRunCalories,
   totalElevationGain,
-  type GPSPoint,
 } from "../../src/lib/gps";
 import { FOOD_LOG, WEIGHT_TREND } from "../../src/website/data/food";
 import { FOOD_TARGET } from "../../src/website/data/week";
 import { EXAMPLE } from "../../src/website/data/example";
 import { RACE_DAY } from "../../src/website/data/raceDay";
 import type { SiteMeal } from "../../src/website/data/types";
+import {
+  longRun,
+  type TracePoint,
+} from "../../src/website/home/__tests__/longRun";
 import { signInAsTestUser } from "./auth";
 import { seededHealthConsent } from "./healthConsent";
 import { openJourney } from "./journey";
@@ -106,57 +109,31 @@ function mealDoc(date: string, meal: SiteMeal): DocumentData {
 }
 
 /**
- * The told week's long run on real ground: ten kilometres along the Thames
- * (`scripts/website/flight/thames10k.json`), at the easy pace the plan gives
- * with a person's drift in it, saved as the app saves a run it recorded.
+ * The told week's long run, saved as the app saves a run it recorded: the
+ * same made-up trace, distance and time as the site's own example run
+ * (`src/website/home/exampleRun.ts`), so the screen and the words agree.
  */
-export function thamesRun(date: string, kg: number): DocumentData {
+export function longRunDoc(date: string, kg: number): DocumentData {
   const { Timestamp } = emulatorAdmin();
   const { points } = JSON.parse(
-    readFileSync(join(root, "scripts/website/flight/thames10k.json"), "utf8")
-  ) as { points: [number, number, number][] };
+    readFileSync(
+      join(root, "src/website/home/__tests__/exampleTrace.json"),
+      "utf8"
+    )
+  ) as { points: TracePoint[] };
+  const run = longRun(points);
   const start = at(date, "08:10").getTime();
-  const metres = (a: number[], b: number[]) =>
-    Math.hypot(
-      (a[0] - b[0]) * 111_320,
-      (a[1] - b[1]) * 111_320 * Math.cos((51.5 * Math.PI) / 180)
-    );
-  let along = 0;
-  let ms = 0;
-  const trace: GPSPoint[] = points.map((p, i) => {
-    if (i > 0) {
-      const step = metres(points[i - 1], p);
-      along += step;
-      const km = along / 1000;
-      // Seconds a kilometre: easy, a little quicker once warm and over the
-      // last two, slower at the steps and crossings by the bridges.
-      const pace =
-        412 -
-        9 * Math.min(1, km / 2) +
-        7 * Math.sin(km * 1.9) +
-        (km > 3.9 && km < 4.6 ? 14 : 0) -
-        (km > 8 ? 11 : 0);
-      ms += step * pace;
-    }
-    const [lat, lon, altitude] = p;
-    return {
-      lat,
-      lon,
-      altitude,
-      accuracy: 5,
-      speed: null,
-      timestamp: Math.round(start + ms),
-      rawLat: lat,
-      rawLon: lon,
-    };
-  });
-  const duration = Math.round(ms / 1000);
+  const metres = run.km * 1000;
+  const trace = run.points.map((point) => ({
+    ...point,
+    timestamp: Math.round(start + point.timestamp),
+  }));
   return {
     name: "Long 10 km",
-    distance: Math.round(along),
-    duration,
-    avgPace: Math.round(duration / (along / 1000)),
-    calories: Math.round(estimateRunCalories(along, kg)),
+    distance: metres,
+    duration: run.seconds,
+    avgPace: Math.round(run.seconds / run.km),
+    calories: Math.round(estimateRunCalories(metres, kg)),
     elevationGain: totalElevationGain(trace),
     points: trace.map(({ lat, lon, altitude, timestamp }) => ({
       lat,
@@ -167,7 +144,7 @@ export function thamesRun(date: string, kg: number): DocumentData {
     splits: calculateSplits(trace, 1000),
     bestEfforts: [],
     startedAt: Timestamp.fromMillis(start),
-    completedAt: Timestamp.fromMillis(start + ms + 30_000),
+    completedAt: Timestamp.fromMillis(start + run.seconds * 1000 + 30_000),
     date,
     notes: "",
     relativeEffort: null,
@@ -303,7 +280,7 @@ export async function makeExampleAccount(
     };
     const doc =
       run.activityType === "long" && run.date === "2027-02-13"
-        ? thamesRun(run.date, EXAMPLE.weightKg)
+        ? longRunDoc(run.date, EXAMPLE.weightKg)
         : {
             ...rest,
             duration: Math.round(run.duration as number),

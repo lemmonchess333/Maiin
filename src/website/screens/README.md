@@ -14,31 +14,33 @@ simulated season the site's words are printed from
 Hale" and everyone else named on them are made up, and none is a real
 person's data.
 
-| File                | Day        | Shows                                                    | Used by                       |
-| ------------------- | ---------- | -------------------------------------------------------- | ----------------------------- |
-| `home-today.webp`   | Mon 8 Feb  | Home on a lift day: Full Body A and the week             | Home, Press                   |
-| `train-week.webp`   | Mon 8 Feb  | Train: the week's days and today's exercises             | Lift and run                  |
-| `set-log.webp`      | Mon 8 Feb  | A workout in progress, two squat sets done               | Lifting, Press                |
-| `muscle-map.webp`   | Fri 12 Feb | Progress: the muscles trained each week                  | Press                         |
-| `food-day.webp`     | Fri 12 Feb | A day with three of its four meals logged                | Food, Press                   |
-| `run-detail.webp`   | Sat 13 Feb | The long run, 10 km along the Thames                     | Press, Home behind the flight |
-| `race-day.webp`     | Fri 12 Feb | The plan for race day at 55:00                           | Nowhere yet                   |
-| `circle.webp`       | Fri 12 Feb | A Circle and its Saturday meet-up                        | Social                        |
-| `challenge.webp`    | Fri 12 Feb | The month's distance challenge                           | Nowhere yet                   |
-| `league.webp`       | Fri 12 Feb | The week's league, scored against each person's own plan | Nowhere yet                   |
-| `import-count.webp` | Sat 13 Feb | Settings after a lifting file has been brought in        | Bring your history            |
+| File                | Day        | Shows                                                    | Used by            |
+| ------------------- | ---------- | -------------------------------------------------------- | ------------------ |
+| `home-today.webp`   | Mon 8 Feb  | Home on a lift day: Full Body A and the week             | Home, Press        |
+| `train-week.webp`   | Mon 8 Feb  | Train: the week's days and today's exercises             | Lift and run       |
+| `set-log.webp`      | Mon 8 Feb  | A workout in progress, two squat sets done               | Lifting, Press     |
+| `muscle-map.webp`   | Fri 12 Feb | Progress: the muscles trained each week                  | Press              |
+| `food-day.webp`     | Fri 12 Feb | A day with three of its four meals logged                | Food, Press        |
+| `run-detail.webp`   | Sat 13 Feb | The long run, the site’s own 10 km loop of London        | Press              |
+| `race-day.webp`     | Fri 12 Feb | The plan for race day at 55:00                           | Nowhere yet        |
+| `circle.webp`       | Fri 12 Feb | A Circle and its Saturday meet-up                        | Social             |
+| `challenge.webp`    | Fri 12 Feb | The month's distance challenge                           | Nowhere yet        |
+| `league.webp`       | Fri 12 Feb | The week's league, scored against each person's own plan | Nowhere yet        |
+| `import-count.webp` | Sat 13 Feb | Settings after a lifting file has been brought in        | Bring your history |
 
 The run's map is OpenStreetMap's data drawn by OpenFreeMap; its credit is
 the "i" at the map's corner, and a page that shows this screen large also
-says "Map: OpenFreeMap, OpenStreetMap contributors". The route is
-`scripts/website/flight/thames10k.json`, on paths and bridges throughout.
+says "Map: OpenFreeMap, OpenStreetMap contributors". The route is the
+site's own example run (`src/website/home/exampleRun.ts`), so the map, the
+distance, the time and the climb are Saturday's on Home.
 
 All eleven were taken on 25 December 2026 from this branch with the settled
 design (#3937) merged in. Ten were taken again that evening, once training
 batch 4 (#3944) and the speed work (#3943) were in it: only `food-day` had
-changed, with the runner's new target. The eleventh, `run-detail`, shows a
-page neither touched. A change to the drawings, the plan or a screen's
-layout means taking them again, then `pressScreens.ts` and
+changed, with the runner's new target. `run-detail` was taken last, on the
+example run's own trace: until then it showed another route, 1:45 quicker.
+A change to the drawings, the plan or a screen's layout means taking them
+again, then `pressScreens.ts` and
 `renderOgImages.ts lifting running food social press`, whose share pictures
 are cut from them: look at each one, since a sheet that opens a little lower
 moves its crop (`renderOgImagesParts.ts`).
