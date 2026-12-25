@@ -40,6 +40,7 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel2 } from "@/lib/runLabels";
 import { runNameOf } from "@/lib/runName";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import type { RanAll } from "@/types/run";
 import type { RunSessionIdentity } from "@/lib/runSessionIdentity";
 import type { HeartRateSummary } from "@/lib/hrZones";
 import type { GoalRaceRecord } from "@/lib/racePrediction";
@@ -74,6 +75,9 @@ export interface FinishedRun {
   intervalData?: RunConfig["intervals"];
   notes: string;
   relativeEffort: "easier" | "matched" | "harder" | null;
+  /** "Did you run all of it?", asked of a run-walk or non-stop session.
+   *  Absent where it isn't asked. */
+  ranAll?: RanAll | null;
   /** The verdict on the session's target, if it had one. */
   paceVerdictTone: string | null;
   isInvalid: boolean;
@@ -195,6 +199,8 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
     // RUN-03 and A6: null, not absent, when skipped or not judged, so
     // the field's shape does not split.
     relativeEffort: run.relativeEffort,
+    // Only where it was asked: null for an answer skipped.
+    ...(run.ranAll !== undefined ? { ranAll: run.ranAll } : {}),
     paceVerdictTone: run.paceVerdictTone,
     visibility: "followers" as const,
     type: "run",

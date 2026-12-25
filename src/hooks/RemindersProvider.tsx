@@ -2,7 +2,7 @@ import { createContext, use, useMemo, type ReactNode } from "react";
 import { useReminderActivity } from "@/hooks/useReminderActivity";
 import { useMealRemindersInternal } from "@/hooks/useMealReminders";
 import { useWorkoutRemindersInternal } from "@/hooks/useWorkoutReminders";
-import { useNextLiftName } from "@/hooks/useNextLiftName";
+import { useReminderProgramme } from "@/hooks/useReminderProgramme";
 import { useStreakReminderInternal } from "@/hooks/useStreakReminder";
 import { useTrialReminderInternal } from "@/hooks/useTrialReminder";
 import { useTrialPriceReport } from "@/hooks/useTrialPriceReport";
@@ -51,8 +51,14 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
   const { activity, push, refreshKey } = useReminderActivity();
   const meal = useMealRemindersInternal(activity);
   // A lift day's reminder names the programme's next workout.
-  const liftName = useNextLiftName();
-  const workout = useWorkoutRemindersInternal(activity, liftName);
+  const { liftName, runsOff, liftsOff, runWeek } = useReminderProgramme();
+  const workout = useWorkoutRemindersInternal(
+    activity,
+    liftName,
+    runsOff,
+    liftsOff,
+    runWeek
+  );
   const streak = useStreakReminderInternal(push, refreshKey);
   // Monday's "Your week, reviewed", when a review will be waiting. A first
   // log is what makes a new account's first review, so today's logging

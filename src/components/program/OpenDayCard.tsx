@@ -35,6 +35,7 @@ export default function OpenDayCard({
   runs,
   nextLift,
   onQuickStart,
+  runsOff = false,
 }: {
   day: LayoutDay;
   /** The saved sessions, to name the one a done day holds. */
@@ -43,6 +44,8 @@ export default function OpenDayCard({
   /** The lift to do next, while the week has one. */
   nextLift?: { name: string; onOpen: () => void } | null;
   onQuickStart: () => void;
+  /** The plan has taken the runs off (D2): a rest day is only that. */
+  runsOff?: boolean;
 }) {
   const navigate = useNavigate();
   const unit = useDistanceUnit();
@@ -150,15 +153,17 @@ export default function OpenDayCard({
               Next lift ({nextLift.name})
             </Button>
           )}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              haptic("light");
-              onQuickStart();
-            }}
-          >
-            Quick start
-          </Button>
+          {!runsOff && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                haptic("light");
+                onQuickStart();
+              }}
+            >
+              Quick start
+            </Button>
+          )}
         </div>
       }
     />

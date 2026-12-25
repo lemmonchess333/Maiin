@@ -105,6 +105,8 @@ vi.mock("@/components/social/SavedSessionKudos", () => ({
 }));
 
 import RunSummary from "../RunSummary";
+import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
+import { pendingDocumentWrites } from "@/lib/offlineQueue";
 import { addLocalDays, localDateString, localWeekKey } from "@/lib/dateHelpers";
 import {
   releaseAllReads,
@@ -182,8 +184,8 @@ beforeEach(() => {
       date: localDateString(earlier),
       completedAt: Timestamp.fromMillis(earlier.getTime()),
       distance: 5000,
-      duration: 1800,
-      avgPace: 360,
+      duration: 2400,
+      avgPace: 480,
       activityType: "freerun",
     },
     "users/runner/workouts/last-month": {
@@ -205,6 +207,21 @@ afterEach(() => {
   releaseAllReads();
   cleanup();
 });
+
+/** The starter's last session, 30 minutes without stopping, answered. */
+function renderLastSession(answer?: string) {
+  renderFinished({
+    elapsed: 40 * 60,
+    runConfig: {
+      activityType: "easy",
+      planMetadata: {
+        ...freeformPlanMetadata("starter"),
+        actualTemplateId: "run_nonstop_30",
+      },
+    },
+  });
+  if (answer) fireEvent.click(screen.getByRole("radio", { name: answer }));
+}
 
 /** Save, once the whole history has been read online; the run then
  *  waits in the queue. */
@@ -231,7 +248,7 @@ describe("RunSummary — the run that reaches the starter goal", () => {
       },
     };
     // The last stage, begun last week: the run three days ago is one of
-    // its two days, and this run the other.
+    // its two days by its length, and this run the other.
     h.programState = {
       runDays: [],
       runPlan: {
@@ -244,7 +261,7 @@ describe("RunSummary — the run that reaches the starter goal", () => {
   });
 
   it("opens on the full reward in coral: the runner, the sentence, every stage filled", async () => {
-    renderFinished();
+    renderLastSession("Yes");
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
     await save();
     const reward = document.querySelector('[data-finish-register="reward"]');
@@ -267,7 +284,7 @@ describe("RunSummary — the run that reaches the starter goal", () => {
   });
 
   it("offers what comes next on the spot, the 5K with today's predicted time", async () => {
-    renderFinished();
+    renderLastSession("Yes");
     await save();
     const next = await screen.findByRole("group", { name: "What’s next" });
     expect(
@@ -291,13 +308,32 @@ describe("RunSummary — the run that reaches the starter goal", () => {
   });
 
   it("leaves Home's Done card asking when the runner only taps Done", async () => {
-    renderFinished();
+    renderLastSession("Yes");
     await save();
     expect(
       Object.keys(localStorage).some((key) =>
         key.includes("tropos-starter-done-")
       )
     ).toBe(false);
+  });
+
+  it("is the calm summary until the runner says they ran all of it (E1)", async () => {
+    renderLastSession();
+    expect(screen.getByText("Did you run all of it?")).toBeInTheDocument();
+    await save();
+    expect(
+      document.querySelector('[data-finish-register="summary"]')
+    ).not.toBeNull();
+    // The question stays, and the answer is saved as a change.
+    fireEvent.click(screen.getByRole("radio", { name: "Walked some" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Save changes/ })
+    );
+    await waitFor(() =>
+      expect(
+        pendingDocumentWrites("runner", "users/runner/runs").at(-1)?.data
+      ).toMatchObject({ ranAll: "some" })
+    );
   });
 
   it("is the calm summary for a run before the last stage is done", async () => {

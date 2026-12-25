@@ -198,7 +198,7 @@ export function unsizedRunHeading(args: { saveStatus: SaveStatus }): string {
 /**
  * Has the user edited the post-save fields since the run was written?
  *
- * Notes and effort stay editable after saving, but the Save button is gone
+ * Notes, effort and "Did you run all of it?" stay editable after saving, but the Save button is gone
  * by then and Done only navigates — so a correction typed at that point was
  * silently dropped. `saved` is null before the write: there is nothing to
  * update yet, and the ordinary Save button is still on screen.
@@ -207,13 +207,19 @@ export function unsizedRunHeading(args: { saveStatus: SaveStatus }): string {
  * a trailing space is not an edit worth offering to save.
  */
 export function hasUnsavedFieldEdits(args: {
-  saved: { notes: string; relativeEffort: string | null } | null;
+  saved: {
+    notes: string;
+    relativeEffort: string | null;
+    ranAll?: string | null;
+  } | null;
   notes: string;
   relativeEffort: string | null;
+  ranAll?: string | null;
 }): boolean {
   if (!args.saved) return false;
   return (
     args.saved.notes !== args.notes.trim() ||
-    args.saved.relativeEffort !== args.relativeEffort
+    args.saved.relativeEffort !== args.relativeEffort ||
+    (args.saved.ranAll ?? null) !== (args.ranAll ?? null)
   );
 }

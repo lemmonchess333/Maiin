@@ -1032,6 +1032,26 @@ describe("the easy cue's source", () => {
     expect(h.easyCeiling).toHaveBeenCalled();
   });
 
+  it("is nobody's where the easy band could only be walked (F2)", async () => {
+    // A 45:00 5K: easy is slower than 10:38 /km, so the run goes by feel.
+    h.runFitness = { benchmark: { distanceM: 5000, timeS: 2700 }, vdot: null };
+    const onTheMove = async () => {
+      const { view } = await resumeFromSnapshot("active");
+      h.gps.points = Array.from({ length: 41 }, (_, i) =>
+        point(i * 2, Date.now() - (40 - i) * 1000)
+      );
+      h.gps.distance = 80;
+      view.rerender(tree());
+      return view;
+    };
+    h.hr = { bpm: null, maxHr: 187, maxHrSource: "measured" };
+    (await onTheMove()).unmount();
+    h.hr = { bpm: 165, maxHr: 187, maxHrSource: "measured" };
+    await onTheMove();
+    expect(h.easyCeiling).not.toHaveBeenCalled();
+    expect(h.easyHeartRate).not.toHaveBeenCalled();
+  });
+
   it("asks nothing of heart rate with no reading, or no max to read it against", async () => {
     h.hr = { bpm: null, maxHr: 187, maxHrSource: "measured" };
     const first = await resumeFromSnapshot("active");

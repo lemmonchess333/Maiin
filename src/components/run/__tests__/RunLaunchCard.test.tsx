@@ -226,6 +226,19 @@ describe("RunLaunchCard", () => {
       expect(screen.queryByText(/\/km/)).not.toBeInTheDocument();
     });
 
+    it("the first hard session back says to go by feel first (F3)", () => {
+      setup({
+        workout: tempo,
+        prefill: { activityType: "tempo", byFeel: true },
+      });
+      expect(
+        screen.getByText(
+          /^First harder run back\. Go by feel\. Comfortably hard/,
+          { selector: "p" }
+        )
+      ).toBeInTheDocument();
+    });
+
     it("an interval session says hard, and even", () => {
       setup({
         workout: intervals,

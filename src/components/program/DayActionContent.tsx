@@ -1,5 +1,12 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
+import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import { firstHardBack } from "@/features/program/returnWeek";
+import {
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
@@ -40,6 +47,7 @@ import {
   Check,
   X,
   TriangleAlert,
+  ArrowLeftRight,
   RotateCcw,
   CalendarDays,
 } from "lucide-react";
@@ -63,6 +71,7 @@ import { runTemplateName, sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
@@ -76,20 +85,39 @@ import {
   formatWeekday,
 } from "@/utils/formatters";
 import { parseLocalDate, localWeekKey } from "@/lib/dateHelpers";
-import { resolveRunMoveOptions } from "@/lib/runReschedule";
+import {
+  resolveRunMoveOptions,
+  swapsPlannedRun,
+  type MoveWarning,
+} from "@/lib/runReschedule";
+import { runCalled } from "@/lib/crowdedWeek";
+import {
+  movedToTomorrow,
+  type LongRunOffer,
+} from "@/features/program/carriedRun";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
+import LongRunNotice from "@/components/program/LongRunNotice";
 import {
   resolveTrainingDayForDate,
   type ResolvedLift,
 } from "@/lib/trainingResolver";
+import { skippedRunLabel } from "@/lib/scheduledRunStatus";
 import { hasHybridInterference } from "@/lib/runProgrammeViewModel";
 import {
   getCompletionKind,
+  isRunDayComplete,
   type ClaimState,
 } from "@/lib/scheduledRunCompletion";
 import { earlierRunToPair, type SavedRunDoc } from "@/lib/runClaims";
 import type { UserProfile } from "@/lib/auth";
 import type { RollingSessionContext } from "@/features/program/rollingWeeksAhead";
-import type { ProgramState } from "@/features/program/programTypes";
+import type { ManualMark, ProgramState } from "@/features/program/programTypes";
+import { ladderPlace, sessionBefore } from "@/features/program/ladderChoice";
+import {
+  asksRanAll,
+  RAN_ALL_OPTIONS,
+  RAN_ALL_QUESTION,
+} from "@/features/program/ranAllOfIt";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -129,7 +157,7 @@ export interface DayActionContentProps {
    *  surfaces ✅ via the claim map (Q2 P27). */
   markManualComplete: (
     runDayId: string,
-    pairing?: { savedRunId: string }
+    mark?: ManualMark
   ) => Promise<ProgramOutcome>;
   skipRunDay: (idOrDayIndex: string | number) => Promise<ProgramOutcome>;
   skipWorkoutDay: (dayIndex: number) => Promise<ProgramOutcome>;
@@ -145,6 +173,11 @@ export interface DayActionContentProps {
     idOrDayIndex: string | number,
     targetDayIndex: number
   ) => Promise<ProgramOutcome>;
+  /** D4: Sunday's long run, as today can offer it (`useClaimMapForProgram`),
+   *  the command that puts it on Monday, and the one that puts it back. */
+  longRunOffer: LongRunOffer | null;
+  carryRunToMonday: (runDayId: string) => Promise<ProgramOutcome>;
+  undoCarriedRun: (runDayId: string) => Promise<ProgramOutcome>;
   /** Which blocks to surface.
    *
    *  - "day" (default) — the whole-day manager: run + lift blocks. Used by
@@ -166,6 +199,12 @@ export interface DayActionContentProps {
    *  terms. Home and Train pass them; without them such a run has none. */
   rollingContexts?: ReadonlyMap<string, RollingSessionContext> | null;
 }
+
+/** What a swap trades off, in the picker's few words. */
+const SWAP_WARNING: Record<MoveWarning, string> = {
+  clashes_lift: "Puts a hard run on a lift day.",
+  beside_hard: "Puts two hard runs on days in a row.",
+};
 
 const NO_LIFT: ResolvedLift = {
   index: null,
@@ -190,14 +229,20 @@ export default function DayActionContent({
   restoreRunDay,
   restoreWorkoutDay,
   moveRunDay,
+  longRunOffer,
+  carryRunToMonday,
+  undoCarriedRun,
   scope = "day",
   lift = NO_LIFT,
   rollingContexts = null,
 }: DayActionContentProps) {
   const unit = useDistanceUnit();
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   // RUN-RESCHEDULE-01: reveal the destination-day picker inline.
   const [showMovePicker, setShowMovePicker] = useState(false);
+  // Mark as done, on a run-walk session, asks how it went first.
+  const [askingRanAll, setAskingRanAll] = useState(false);
   /* One action at a time, and each once: its buttons are disabled while
    * its command is on its way, so a second tap cannot run it again or,
    * on a run's page, go back twice and past Train. The ref holds it
@@ -264,6 +309,41 @@ export default function DayActionContent({
       ? earlierRun
       : null;
   const hasRun = run.runDay !== null;
+  // The days this run can go to: free ones, and the ones whose own run
+  // would take its place (D4).
+  const moveOptions = run.runDay
+    ? resolveRunMoveOptions({
+        source: run.runDay,
+        runDays: programState?.runDays ?? [],
+        lastWeeks: programState?.runWeekHistory,
+        weekSchedule: profile?.weekSchedule ?? [],
+        todayKey,
+        doneIds: new Set(
+          [...claimMap.keys()].filter((id) => isRunDayComplete(id, claimMap))
+        ),
+      })
+    : [];
+  const swaps = moveOptions
+    .filter(swapsPlannedRun)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  // Moved from here to tomorrow: Sunday's page says so, with the way back.
+  const moved =
+    dateKey === todayKey ? movedToTomorrow(programState, todayKey) : null;
+  // Sunday's long run can wait for Monday, and once there goes back or
+  // stays: Tuesday is a new week's.
+  const tomorrow =
+    longRunOffer?.when === "tomorrow" && longRunOffer.run.id === run.runDay?.id
+      ? longRunOffer
+      : null;
+  const mondayType = profile?.weekSchedule?.find((d) => d.day === 1)?.type;
+  const carried = run.runDay?.carried;
+  // A mark that counts a saved run asks nothing: that run has its answer.
+  const markAsksRanAll =
+    !pairWith &&
+    asksRanAll(
+      run.runDay?.userOverride || run.runDay?.templateId,
+      programState?.runPlan?.mode === "starter"
+    );
   // Run-scoped invocations (Programme Run tab) never surface the lift block —
   // see the `scope` prop doc. Home keeps the full whole-day view.
   const showLift = scope === "day" && hasLift;
@@ -272,6 +352,34 @@ export default function DayActionContent({
         (t) => t.id === (run.runDay?.userOverride || run.runDay?.templateId)
       )
     : null;
+  // E2: on a ladder of stages, the session before the plan's own, one tap
+  // away, and the ladder's sessions first in the list under it.
+  const ladder = ladderPlace(
+    programState,
+    profile,
+    run.runDay?.weekKey ?? localWeekKey(parseLocalDate(dateKey))
+  );
+  const ownSession = ladder?.sessions[ladder.stage - 1] ?? null;
+  const lastSession = sessionBefore(ladder);
+  const repeatsLast = !!lastSession && selectedRunTemplate?.id === lastSession;
+  const lastSessionTo =
+    run.isStartable && lastSession
+      ? selectedRunTemplate?.id === ownSession
+        ? lastSession
+        : repeatsLast
+          ? ownSession
+          : null
+      : null;
+  const nameOf = (id: string | null) =>
+    RUN_TEMPLATES.find((t) => t.id === id)?.name ?? "";
+  const swapTemplates = [
+    ...(ladder?.sessions ?? []).flatMap(
+      (id) => RUN_TEMPLATES.find((t) => t.id === id) ?? []
+    ),
+    ...RUN_TEMPLATES.filter(
+      (t) => t.type !== "race" && !ladder?.sessions.includes(t.id)
+    ),
+  ];
   // Run21 (2): a long run that finishes at race pace says so, by the
   // launch's own gate.
   const selectedRacePace = racePaceWorkFor(
@@ -285,9 +393,18 @@ export default function DayActionContent({
   // only for race pace). Null when there's no benchmark, for run-walk,
   // which is run by feel (Run20 (5)), and for a time trial, whose run is how
   // its pace is found (Run24 (4)).
+  const easyAdvice = easyRunAdvice(
+    prescriptivePaceTableFromFitness(profile?.runFitness)
+  );
+  // F3: the first hard session back from three weeks off is run by feel. A
+  // tempo at the goal pace keeps the goal's.
+  const byFeel =
+    selectedRacePace?.kind !== "tempo" &&
+    firstHardBack(programState, run.runDay);
   const selectedRunPace: string | null = (() => {
     if (
       !selectedRunTemplate ||
+      byFeel ||
       isRunWalkTemplateId(selectedRunTemplate.id) ||
       isTimeTrialTemplateId(selectedRunTemplate.id)
     )
@@ -311,17 +428,21 @@ export default function DayActionContent({
       unit
     );
   })();
-  const selectedRunMeta = selectedRunTemplate
+  // Its distance, minutes and pace, each its own fact, so the line breaks
+  // between them.
+  const selectedRunMeta: string[] = selectedRunTemplate
     ? [
         // Run21 (5): a long run's minutes at the runner's own pace.
-        runDoseLine(
+        ...runDoseLine(
           selectedRunTemplate,
           longRunPaceSPerKm(profile, programState?.runPlan),
           plannedIntervalPaceSPerKm(profile?.runFitness)
-        ),
+        )
+          .split(" · ")
+          .filter(Boolean),
         ...(selectedRunPace ? [selectedRunPace] : []),
-      ].join(" · ")
-    : null;
+      ]
+    : [];
   // Its fuelling, from the minutes that line gives it.
   const selectedRunFueling = selectedRunTemplate
     ? sessionFuelingLine(
@@ -335,7 +456,8 @@ export default function DayActionContent({
   // Uses the measured max HR, else the age estimate; null when neither exists
   // (then we just don't show the pill — the pace pill still stands alone).
   const selectedRunHr: string[] = (() => {
-    if (!selectedRunTemplate) return [];
+    // The first hard run back is by feel: no pace, and no heart rate.
+    if (!selectedRunTemplate || byFeel) return [];
     const { maxHr } = profileMaxHr(profile);
     return targetHeartRateItems(selectedRunTemplate.type, maxHr, {
       raceDistanceKm: selectedRunTemplate.config.targetDistanceKm,
@@ -366,8 +488,9 @@ export default function DayActionContent({
       returning: returnRunWhy(
         run.runDay,
         programState?.runDays,
-        rp?.comingBack,
-        unit
+        returnSpokenOf(rp),
+        unit,
+        byFeel
       ),
     }).purpose;
   })();
@@ -421,7 +544,7 @@ export default function DayActionContent({
       </div>
 
       {/* Empty state — nothing to manage in this scope. */}
-      {(scope === "run" ? !hasRun : !showLift && !hasRun) && (
+      {!moved && (scope === "run" ? !hasRun : !showLift && !hasRun) && (
         <p className="text-sm text-muted-foreground py-4 text-center">
           {scope === "run"
             ? "No run scheduled for this day."
@@ -444,6 +567,20 @@ export default function DayActionContent({
         </p>
       )}
 
+      {/* D4: Monday's page and Home's sheet offer Sunday's long run here,
+          above the run it would take the place of, and Sunday's page the way
+          back from tomorrow. */}
+      {dateKey === todayKey && (moved || longRunOffer?.when === "today") && (
+        <LongRunNotice
+          offer={longRunOffer}
+          moved={moved}
+          liftLine={mondayLift}
+          unit={unit}
+          onCarry={(id) => act(() => carryRunToMonday(id))}
+          onUndo={(id) => act(() => undoCarriedRun(id))}
+        />
+      )}
+
       {/* Run section */}
       {hasRun && run.runDay && (
         <section
@@ -464,7 +601,10 @@ export default function DayActionContent({
                 <SectionLabel>Run</SectionLabel>
               </div>
               <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
-                {runSessionName(selectedRunTemplate, selectedRacePace, unit)}
+                {nameWithOffer(
+                  runSessionName(selectedRunTemplate, selectedRacePace, unit),
+                  run.runDay
+                )}
               </p>
               {/* Run21 (2): the session's one feel line. Its shape is
                   "What it is", in "Why this run" below. */}
@@ -474,6 +614,7 @@ export default function DayActionContent({
                     runSessionAbout(selectedRunTemplate, {
                       racePace: selectedRacePace,
                       timedForNow: isTimedLongRun(run.runDay),
+                      easyAdvice,
                     }).feel
                   }
                 </p>
@@ -488,6 +629,7 @@ export default function DayActionContent({
                   )
                 }
                 racePace={selectedRacePace}
+                easyAdvice={easyAdvice}
                 run={run.runDay}
                 runDays={programState?.runDays ?? []}
               />
@@ -498,17 +640,14 @@ export default function DayActionContent({
                   {selectedRunFueling}
                 </p>
               )}
-              {(selectedRunMeta || selectedRunHr.length > 0) && (
+              {selectedRunMeta.length + selectedRunHr.length > 0 && (
                 /* Distance/duration and the HR zone are facts about the
                    session, so they read as one line — the same MetaLine
                    the command card uses — not as two pills. */
                 <MetaLine
                   size="xs"
                   className="mt-2"
-                  items={[
-                    ...(selectedRunMeta ? [selectedRunMeta] : []),
-                    ...selectedRunHr,
-                  ]}
+                  items={[...selectedRunMeta, ...selectedRunHr]}
                 />
               )}
             </div>
@@ -546,7 +685,7 @@ export default function DayActionContent({
                 })()}
               {run.status === "skipped" && (
                 <span className="text-xs font-medium text-muted-foreground">
-                  Skipped
+                  {skippedRunLabel(run.runDay)}
                 </span>
               )}
               {run.status === "race_no_show" && (
@@ -565,6 +704,37 @@ export default function DayActionContent({
               under the updated LEGAL_TRANSITIONS). No
               intermediate status is needed. */}
           <>
+            {run.isStartable && (
+              <OfferedTrialButton
+                run={run.runDay}
+                disabled={pending}
+                onSwap={overrideRunDay}
+              />
+            )}
+            {lastSessionTo && (
+              <div className="space-y-1">
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  disabled={pending}
+                  onClick={() =>
+                    overrideRunDay(
+                      run.runDay!.id ?? run.runDay!.dayIndex,
+                      lastSessionTo
+                    )
+                  }
+                >
+                  {repeatsLast
+                    ? `Back to ${nameOf(ownSession)}`
+                    : "Repeat last session"}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {repeatsLast
+                    ? `${nameOf(lastSession)} again doesn’t count towards moving on.`
+                    : `${nameOf(lastSession)} in place of ${nameOf(ownSession)}. It doesn’t count towards moving on.`}
+                </p>
+              </div>
+            )}
             {/* Template swap — enabled only when startable AND not a
                 race. RUN-RACE-GUARD-01: a race's template is locked so
                 its identity can't be swapped away and completed as an
@@ -589,10 +759,7 @@ export default function DayActionContent({
                       : `${run.status} · template locked`
                 }
               >
-                {(isRaceTemplate
-                  ? RUN_TEMPLATES
-                  : RUN_TEMPLATES.filter((t) => t.type !== "race")
-                ).map((t) => (
+                {(isRaceTemplate ? RUN_TEMPLATES : swapTemplates).map((t) => (
                   <option key={t.id} value={t.id}>
                     {runTemplateName(t.name, unit)} ({t.type})
                   </option>
@@ -653,27 +820,74 @@ export default function DayActionContent({
                       slot. Skip stays available — see Q1 P7 (skip
                       is reversible). */}
                   {!isRaceTemplate && (
-                    <Button
-                      variant="outline"
-                      fullWidth
-                      disabled={pending}
-                      leftIcon={<Check className="size-4" />}
-                      onClick={() =>
-                        void act(async () => {
-                          if (!run.runDay?.id) return;
-                          // Eng2 call 2: the pairing the person chose, or a mark.
-                          await (pairWith
-                            ? markManualComplete(run.runDay.id, {
-                                savedRunId: pairWith.id,
-                              })
-                            : markManualComplete(run.runDay.id));
-                        })
-                      }
-                    >
-                      {pairWith?.date
-                        ? `Count ${formatWeekday(parseLocalDate(pairWith.date))}’s run for this`
-                        : "Mark as done"}
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        fullWidth
+                        disabled={pending}
+                        leftIcon={<Check className="size-4" />}
+                        {...(markAsksRanAll
+                          ? { "aria-expanded": askingRanAll }
+                          : {})}
+                        onClick={() => {
+                          if (markAsksRanAll) {
+                            setAskingRanAll((asking) => !asking);
+                            return;
+                          }
+                          void act(async () => {
+                            if (!run.runDay?.id) return;
+                            // Eng2 call 2: the pairing the person chose, or a mark.
+                            await (pairWith
+                              ? markManualComplete(run.runDay.id, {
+                                  savedRunId: pairWith.id,
+                                })
+                              : markManualComplete(run.runDay.id));
+                          });
+                        }}
+                      >
+                        {pairWith?.date
+                          ? `Count ${formatWeekday(parseLocalDate(pairWith.date))}’s run for this`
+                          : "Mark as done"}
+                      </Button>
+                      {/* The run-walk ladder counts a mark by its answer
+                          (`countsForLadder`), so each answer is the mark. */}
+                      {markAsksRanAll && (
+                        <Collapse open={askingRanAll}>
+                          {() => (
+                            <div
+                              role="group"
+                              aria-label={RAN_ALL_QUESTION}
+                              className="space-y-2 py-1"
+                            >
+                              <p className="text-sm font-bold text-foreground">
+                                {RAN_ALL_QUESTION}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {RAN_ALL_OPTIONS.map((option) => (
+                                  <Button
+                                    key={option.value}
+                                    variant="secondary"
+                                    className="flex-1 whitespace-nowrap"
+                                    disabled={pending}
+                                    onClick={() =>
+                                      void act(async () => {
+                                        if (!run.runDay?.id) return;
+                                        await markManualComplete(
+                                          run.runDay.id,
+                                          { ranAll: option.value }
+                                        );
+                                      })
+                                    }
+                                  >
+                                    {option.label}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </Collapse>
+                      )}
+                    </>
                   )}
                   {/* Skip — only on planned slots. A skipped slot
                     surfaced for the P86 reconciliation path
@@ -740,80 +954,177 @@ export default function DayActionContent({
                       race) are disabled, days with a coaching trade-off
                       (hard run onto a lift day / beside another hard run)
                       are flagged but still selectable. */}
-                  {run.isStartable && !isRaceTemplate && run.runDay && (
-                    <>
+                  {run.isStartable &&
+                    !isRaceTemplate &&
+                    run.runDay &&
+                    !carried && (
+                      <>
+                        <Button
+                          variant="outline"
+                          fullWidth
+                          disabled={pending}
+                          onClick={() => setShowMovePicker((v) => !v)}
+                          aria-expanded={showMovePicker}
+                          leftIcon={<CalendarDays className="size-4" />}
+                        >
+                          Move to another day
+                        </Button>
+                        <Collapse open={showMovePicker}>
+                          {() => (
+                            <div className="space-y-2 pt-1">
+                              {tomorrow && (
+                                <div className="space-y-1">
+                                  <Button
+                                    variant="secondary"
+                                    fullWidth
+                                    disabled={pending}
+                                    onClick={() =>
+                                      void act(() =>
+                                        carryRunToMonday(tomorrow.run.id!)
+                                      )
+                                    }
+                                  >
+                                    Tomorrow
+                                  </Button>
+                                  {(mondayType === "run" ||
+                                    mondayType === "both") && (
+                                    <p className="text-xs text-muted-foreground">
+                                      Monday’s own run comes out, and next
+                                      week’s other runs are lighter.
+                                    </p>
+                                  )}
+                                  {mondayLift && (
+                                    <p className="text-xs text-muted-foreground">
+                                      {mondayLift}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                              {moveOptions.some(
+                                (opt) => opt.available && !swapsPlannedRun(opt)
+                              ) && (
+                                <div
+                                  className="grid grid-cols-7 gap-1.5"
+                                  role="group"
+                                  aria-label="Move to which day"
+                                >
+                                  {moveOptions.map((opt) => {
+                                    // A swap is offered below, in words.
+                                    const free =
+                                      opt.available && !swapsPlannedRun(opt);
+                                    const label = [
+                                      "Sun",
+                                      "Mon",
+                                      "Tue",
+                                      "Wed",
+                                      "Thu",
+                                      "Fri",
+                                      "Sat",
+                                    ][opt.dayIndex].slice(0, 1);
+                                    return (
+                                      <button
+                                        key={opt.dayIndex}
+                                        type="button"
+                                        disabled={!free || pending}
+                                        aria-label={`${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][opt.dayIndex]}${!free ? ", unavailable" : opt.warning ? ", has a trade-off" : ""}`}
+                                        onClick={() =>
+                                          void act(() =>
+                                            moveRunDay(
+                                              run.runDay!.id ??
+                                                run.runDay!.dayIndex,
+                                              opt.dayIndex
+                                            )
+                                          )
+                                        }
+                                        className={cn(
+                                          "min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-transform",
+                                          free
+                                            ? "bg-background border border-border active:scale-[0.95]"
+                                            : "bg-muted/40 text-muted-foreground cursor-not-allowed"
+                                        )}
+                                        style={
+                                          free && opt.warning
+                                            ? { borderColor: THEME.warning }
+                                            : undefined
+                                        }
+                                      >
+                                        <span>{label}</span>
+                                        {free && opt.warning && (
+                                          <TriangleAlert
+                                            className="size-3"
+                                            style={{ color: THEME.warning }}
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              {swaps.map((opt) => (
+                                <div key={opt.dayIndex} className="space-y-1">
+                                  <Button
+                                    variant="secondary"
+                                    fullWidth
+                                    disabled={pending}
+                                    leftIcon={
+                                      <ArrowLeftRight className="size-4" />
+                                    }
+                                    onClick={() =>
+                                      void act(() =>
+                                        moveRunDay(
+                                          run.runDay!.id ??
+                                            run.runDay!.dayIndex,
+                                          opt.dayIndex
+                                        )
+                                      )
+                                    }
+                                  >
+                                    Swap with{" "}
+                                    {formatWeekday(parseLocalDate(opt.date))}’s{" "}
+                                    {runCalled(opt.swapWith!)}
+                                  </Button>
+                                  {opt.warning && (
+                                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                                      <TriangleAlert
+                                        className="mt-0.5 size-3 shrink-0 text-warning-strong"
+                                        aria-hidden="true"
+                                      />
+                                      {SWAP_WARNING[opt.warning]}
+                                    </p>
+                                  )}
+                                </div>
+                              ))}
+                              {!tomorrow &&
+                                !moveOptions.some((opt) => opt.available) && (
+                                  <p className="text-sm text-muted-foreground">
+                                    No day left this week can take it.
+                                  </p>
+                                )}
+                            </div>
+                          )}
+                        </Collapse>
+                      </>
+                    )}
+                  {run.isStartable && carried && run.runDay?.id && (
+                    <div className="space-y-1">
                       <Button
                         variant="outline"
                         fullWidth
                         disabled={pending}
-                        onClick={() => setShowMovePicker((v) => !v)}
-                        aria-expanded={showMovePicker}
-                        leftIcon={<CalendarDays className="size-4" />}
+                        leftIcon={<RotateCcw className="size-4" />}
+                        onClick={() =>
+                          void act(() => undoCarriedRun(run.runDay!.id!))
+                        }
                       >
-                        Move to another day
+                        {carried.inPlaceOf
+                          ? `Put Monday’s ${runCalled(carried.inPlaceOf)} back`
+                          : "Take it off Monday"}
                       </Button>
-                      <Collapse open={showMovePicker}>
-                        {() => (
-                          <div
-                            className="grid grid-cols-7 gap-1.5 pt-1"
-                            role="group"
-                            aria-label="Move to which day"
-                          >
-                            {resolveRunMoveOptions({
-                              source: run.runDay!,
-                              runDays: programState?.runDays ?? [],
-                              weekSchedule: profile?.weekSchedule ?? [],
-                              todayKey,
-                            }).map((opt) => {
-                              const label = [
-                                "Sun",
-                                "Mon",
-                                "Tue",
-                                "Wed",
-                                "Thu",
-                                "Fri",
-                                "Sat",
-                              ][opt.dayIndex].slice(0, 1);
-                              return (
-                                <button
-                                  key={opt.dayIndex}
-                                  type="button"
-                                  disabled={!opt.available || pending}
-                                  aria-label={`${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][opt.dayIndex]}${opt.warning ? ", has a trade-off" : opt.available ? "" : ", unavailable"}`}
-                                  onClick={() =>
-                                    void act(() =>
-                                      moveRunDay(
-                                        run.runDay!.id ?? run.runDay!.dayIndex,
-                                        opt.dayIndex
-                                      )
-                                    )
-                                  }
-                                  className={cn(
-                                    "min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-transform",
-                                    opt.available
-                                      ? "bg-background border border-border active:scale-[0.95]"
-                                      : "bg-muted/40 text-muted-foreground cursor-not-allowed"
-                                  )}
-                                  style={
-                                    opt.warning
-                                      ? { borderColor: THEME.warning }
-                                      : undefined
-                                  }
-                                >
-                                  <span>{label}</span>
-                                  {opt.warning && (
-                                    <TriangleAlert
-                                      className="size-3"
-                                      style={{ color: THEME.warning }}
-                                    />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </Collapse>
-                    </>
+                      <p className="text-xs text-muted-foreground">
+                        This is Sunday’s long run. It can only be done on
+                        Monday.
+                      </p>
+                    </div>
                   )}
                 </div>
               )}

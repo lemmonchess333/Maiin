@@ -31,7 +31,7 @@ import {
   paceUnitLabel,
   type DistanceUnit,
 } from "./distanceUnits";
-import type { RepeatsAt } from "./runPaces";
+import type { RepeatsAt } from "./workoutTemplates";
 import {
   BACK_TO_EASY_CUE,
   blockCue,

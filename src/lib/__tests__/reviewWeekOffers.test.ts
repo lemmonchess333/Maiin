@@ -7,6 +7,7 @@ import { reviewWeekOffers, type WeekOffersInput } from "../reviewWeekOffers";
 
 const NOTHING: WeekOffersInput = {
   fellBehind: null,
+  realignChanges: true,
   recentLayoff: "none",
   raceCheck: null,
   lighterWeek: null,
@@ -39,6 +40,26 @@ describe("reviewWeekOffers", () => {
     expect(offer.reason).toBe(
       "You ran 1 of 4 planned runs. Realigning keeps your race date and plans from today."
     );
+  });
+
+  it("D3: a realign that would change nothing is not offered, and says why", () => {
+    const starts = "Your plan already starts from where you are.";
+    const [missed] = offers({
+      fellBehind: { realRunCount: 1, weeklyTarget: 4 },
+      realignChanges: false,
+    });
+    expect(missed.acceptLabel).toBeNull();
+    expect(missed.reason).toBe(
+      "You ran 1 of 4 planned runs. This week’s runs stay as planned. If that’s too much, you can make the week easier."
+    );
+    expect(missed.route?.label).toBe("My race moved");
+    const [away] = offers({
+      fellBehind: { realRunCount: 0, weeklyTarget: 3 },
+      recentLayoff: "detrained",
+      realignChanges: false,
+    });
+    expect(away.acceptLabel).toBeNull();
+    expect(away.reason).toContain(starts);
   });
 
   it("after a long break the same prompt is a rebuild, without the count", () => {
@@ -185,6 +206,18 @@ describe("reviewWeekOffers", () => {
     expect(offer.change).toMatch(/^Easy runs become \d:\d\d–\d:\d\d \/km\.$/);
   });
 
+  it("names no easy pace for a run that goes by feel (F2)", () => {
+    const change = (
+      direction: "first" | "faster" | "slower",
+      currentVdot: number,
+      suggestedVdot: number
+    ) => offers({ paces: { direction, currentVdot, suggestedVdot } })[0].change;
+    const byFeel = "They set your faster runs. Easy runs go by feel.";
+    expect(change("first", 0, 18)).toBe(byFeel);
+    expect(change("slower", 26, 18)).toBe(byFeel);
+    expect(change("faster", 18, 26)).toMatch(/\/km, from by feel\.$/);
+  });
+
   it("orders the race plan first, then the week's load, then the paces", () => {
     const list = offers({
       paces: { direction: "faster", currentVdot: 40, suggestedVdot: 44 },
@@ -216,7 +249,7 @@ describe("reviewWeekOffers", () => {
         .filter(Boolean)
         .join(" ");
       expect(words).not.toMatch(/[—!']/);
-      expect(offer.acceptLabel.length).toBeLessThanOrEqual(20);
+      expect(offer.acceptLabel?.length).toBeLessThanOrEqual(20);
     }
   });
 });

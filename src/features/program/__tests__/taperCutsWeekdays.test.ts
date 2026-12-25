@@ -44,13 +44,9 @@ const lastTaperWeek = [1, 2, 3, 4, 5, 0].map((day) => easy(day));
 
 describe("a week with no long run", () => {
   it("in the taper keeps its weekday runs to their own minutes, at 20 each", () => {
-    const fitted = fitWeekToRunningBaseline(
-      lastTaperWeek,
-      start,
-      climb,
-      null,
-      true
-    );
+    const fitted = fitWeekToRunningBaseline(lastTaperWeek, start, climb, null, {
+      cutting: true,
+    });
     expect(fitted.map((row) => row.templateId)).toEqual(
       Array(6).fill("easy_20")
     );
@@ -73,7 +69,7 @@ it("a taper week with a long run is fitted as it was", () => {
     easy(5),
     { dayIndex: 0, templateId: "long_6k", type: "long" } as ScheduledRunDay,
   ];
-  expect(fitWeekToRunningBaseline(week, start, climb, null, true)).toEqual(
-    fitWeekToRunningBaseline(week, start, climb, null)
-  );
+  expect(
+    fitWeekToRunningBaseline(week, start, climb, null, { cutting: true })
+  ).toEqual(fitWeekToRunningBaseline(week, start, climb, null));
 });

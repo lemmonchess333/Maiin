@@ -26,6 +26,23 @@
  */
 export const MATERIAL_CLIMB_GAIN_PER_KM = 8;
 
+/**
+ * The climb a km from which a tempo's work is hilly (F3): one that then
+ * reads slow is not judged slow. By the model above a loop that climbs 30 m a
+ * km costs 4.6% more than the flat, about 14 seconds a km at a 5:06 tempo,
+ * past the 10 seconds a verdict allows (`ON_TARGET_TOLERANCE_S`); the same
+ * climb is worth less to a faster runner, so from a VDOT of 50 it takes 40 m,
+ * 8%. The two limits are Tropos heuristics set by the model.
+ */
+export function hillyClimbPerKm(vdot: number): number {
+  return vdot >= 50 ? 40 : 30;
+}
+
+/** How much more a stretch comes down than it climbs, metres a km, from which
+ *  running it quicker than its pace is the hill's doing: 10 m a km down
+ *  costs about 5% less by the model. A Tropos heuristic. */
+export const DOWNHILL_DROP_PER_KM = 10;
+
 /** Under 1 km there is no meaningful average grade to speak of. */
 export const MIN_DISTANCE_METERS = 1000;
 

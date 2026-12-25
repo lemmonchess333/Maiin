@@ -15,6 +15,12 @@
  *     lines a race plan's gap is a scheduling miss, which the weekly check's
  *     realign already answers.
  *
+ * One race is asked about from two weeks (D3, `nearRace.ts`): a race with no
+ * week left to build in, where the fell-behind sheet asks whether to run it
+ * easy, move it or skip it. Someone whose runs are off because they said it
+ * hurts to run, or that they are ill (D2), is asked about that race and
+ * greeted for nothing else: they have not come back.
+ *
  * Only someone whose plan has running in it is greeted (`runningPlan`, from
  * `trainingKind`), and only once they have a run to be back from: a new
  * account has none, and a lift-only plan has nothing to return to.
@@ -29,26 +35,32 @@
  * changes here.
  */
 import type { UserProfile } from "@/lib/auth";
+import { easyRaceChosen } from "@/lib/easyRace";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { runsAreOff } from "@/lib/runPause";
 import { trainingKind, type TrainingKindProfile } from "@/lib/trainingKind";
-import type { ProgramState, ScheduledRunDay } from "./programTypes";
+import type { ProgramState } from "./programTypes";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
+import { raceIsNear } from "./nearRace";
 import { classifyLayoff, type SportAbsence } from "./layoffDetection";
 
 /**
  * What the person's running is, as far as a welcome back cares.
  *
- *   - `none`: no running in the plan (a lift-only programme).
+ *   - `none`: nothing to greet: no running in the plan (a lift-only
+ *     programme), its runs are off (D2), or the race ahead is to be run
+ *     easy (`easyRace.ts`).
  *   - `free`: running with no race ahead: free running, or a race plan
  *     whose race has passed or is in its recovery weeks.
  *   - `race`: a race still ahead, which the plan builds toward and a
  *     rebuild can re-plan from today.
+ *   - `race-near`: a race ahead with no week left before its taper, not yet
+ *     set to be run easy (`raceIsNear`).
  */
-export type RunningPlan = "none" | "free" | "race";
+export type RunningPlan = "none" | "free" | "race" | "race-near";
 
-/** What the welcome back offers: an easy run, or the race plan's rebuild. */
+/** What the welcome back offers: an easy run, or the race plan's sheet (its
+ *  rebuild, or what to do about a near race). */
 export type RunReturnOffer = "easy-run" | "rebuild";
 
 export interface RunReturnAssessment {
@@ -68,29 +80,6 @@ export interface RunReturnAssessment {
 /** The easy run the free runner's welcome back starts: Easy 20, the short
  *  easy run in the library, at conversational effort. */
 export const RETURN_RUN_TEMPLATE_ID = "easy_20";
-
-/** The easy run a return sheet starts: the first one left in the plan's
- *  week, so the sheet and the plan say the same run, else the short one. */
-export function returnRunTemplateId(
-  runDays: readonly ScheduledRunDay[] | undefined,
-  todayKey: string
-): string {
-  const weekKey = localWeekKey(parseLocalDate(todayKey));
-  const next = (runDays ?? [])
-    .filter(
-      (run) =>
-        run.weekKey === weekKey &&
-        !!run.date &&
-        run.date >= todayKey &&
-        !run.completed &&
-        (run.status ?? "planned") === "planned"
-    )
-    .sort((a, b) => a.date!.localeCompare(b.date!))[0];
-  const template = RUN_TEMPLATES.find(
-    (t) => t.id === (next?.userOverride ?? next?.templateId)
-  );
-  return template?.type === "easy" ? template.id : RETURN_RUN_TEMPLATE_ID;
-}
 
 type RunningProfile = TrainingKindProfile &
   Partial<Pick<UserProfile, "raceGoal">>;
@@ -112,10 +101,16 @@ export function runningPlan(
 ): RunningPlan {
   if (!profile) return "none";
   if (profile.runMode === "race_prep" && profile.raceGoal) {
+    if (raceIsNear(profile, programState, todayKey)) return "race-near";
+    // Asked, and answered: nothing more to greet before the race.
+    if (easyRaceChosen(programState, profile.raceGoal.targetDate))
+      return "none";
+    if (runsAreOff(programState?.runPlan?.pause)) return "none";
     const plan = resolveRunPlan(profile, programState, todayKey);
     if (!plan.isElapsed && !plan.inRecovery) return "race";
     return "free";
   }
+  if (runsAreOff(programState?.runPlan?.pause)) return "none";
   return trainingKind(profile, programState).runs ? "free" : "none";
 }
 
@@ -135,7 +130,12 @@ export function runReturnFrom(
   if (absence === null)
     return { daysAway: null, dismissKey: null, offer: null };
   const { daysAway, lastDay } = absence;
-  return { daysAway, dismissKey: lastDay, offer: offerFor(plan, daysAway) };
+  return {
+    daysAway,
+    // A race that has come near is a new question about the same absence.
+    dismissKey: plan === "race-near" && lastDay ? `${lastDay}:race` : lastDay,
+    offer: offerFor(plan, daysAway),
+  };
 }
 
 function offerFor(
@@ -143,6 +143,8 @@ function offerFor(
   daysAway: number | null
 ): RunReturnOffer | null {
   if (daysAway === null) return null;
+  if (plan === "race-near")
+    return daysAway >= WELCOME_BACK_DAYS ? "rebuild" : null;
   if (plan === "race")
     return classifyLayoff(daysAway) === "detrained" ? "rebuild" : null;
   if (plan === "free") return daysAway >= WELCOME_BACK_DAYS ? "easy-run" : null;

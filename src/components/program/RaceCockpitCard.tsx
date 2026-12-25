@@ -31,17 +31,16 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import SectionLabel from "@/components/ui/SectionLabel";
 import InlineNumerals from "@/components/ui/InlineNumerals";
-import { haptic } from "@/lib/haptic";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import { resolveRaceDistancePhoto } from "@/lib/planPhotos";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonthYear } from "@/utils/formatters";
 import PhaseRail from "./PhaseRail";
+import PlanCardRow from "./PlanCardRow";
 
 interface RaceCockpitCardProps {
   /** Readable distance — "Marathon", "Half Marathon", "10K", "5K". */
@@ -253,14 +252,14 @@ export default function RaceCockpitCard({
       {hasRows && (
         <div className="space-y-2">
           {onAdjustWeek && (
-            <CardRow
+            <PlanCardRow
               icon={SlidersHorizontal}
               label="Adjust this week"
               onClick={onAdjustWeek}
             />
           )}
           {onRaceStrategy && (
-            <CardRow
+            <PlanCardRow
               icon={Timer}
               label="Race pacing & fueling"
               onClick={onRaceStrategy}
@@ -268,7 +267,7 @@ export default function RaceCockpitCard({
           )}
           {!hideSocialRows && (
             <>
-              <CardRow
+              <PlanCardRow
                 icon={UserPlus}
                 label="Train together"
                 onClick={() =>
@@ -282,7 +281,7 @@ export default function RaceCockpitCard({
               {raceSpaceLinked && (
                 /* Races plan PR4: cockpit → race space cross-link. The community
                    is a place to visit, not an action to take. */
-                <CardRow
+                <PlanCardRow
                   icon={Users}
                   label="Race community"
                   onClick={() => navigate(`/space/${raceSpace!.id}`)}
@@ -347,38 +346,5 @@ export default function RaceCockpitCard({
         )
       )}
     </section>
-  );
-}
-
-/** One quiet row inside the card: a muted fill, an icon, the words and a
- *  chevron, 44px tall. For the card's ways out to somewhere else, which
- *  must not compete with the session card's one filled button. */
-function CardRow({
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        haptic("light");
-        onClick();
-      }}
-      className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl bg-muted/60 px-3.5 text-sm font-medium text-foreground active:scale-[0.97] transition-transform"
-    >
-      <span className="flex items-center gap-2 min-w-0">
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="truncate">{label}</span>
-      </span>
-      <ChevronRight
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden
-      />
-    </button>
   );
 }

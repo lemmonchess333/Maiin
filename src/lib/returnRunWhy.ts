@@ -12,8 +12,8 @@
  * fitness lost.
  */
 import type { ComingBack } from "@/features/program/layoffDetection";
-import type { ScheduledRunDay } from "@/features/program/programTypes";
-import { returnWeekOf } from "@/features/program/returnWeek";
+import type { RunPlan, ScheduledRunDay } from "@/features/program/programTypes";
+import { returnWeekOf, type ReturnWeek } from "@/features/program/returnWeek";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { longRunDistanceLabel } from "@/lib/runLabels";
@@ -26,7 +26,27 @@ const templateOf = (run: ScheduledRunDay) =>
 export const TIMED_LONG_RUN_WHY =
   "This long run is by time until a saved run gives us your pace.";
 
-/** Whether a day holds that run, as the plan gave it. */
+/** F3: said on the first hard session back (`firstHardBack`), wherever that
+ *  day's session is shown. */
+export const FIRST_HARD_BACK_WHY =
+  "Your first harder run since your break. Go by feel, with no pace to hit.";
+/** The same, in the card's one line. */
+export const FIRST_HARD_BACK_LINE = "First harder run back. Go by feel.";
+
+/** The return a plan's runs speak of: none while something hurts or they are
+ *  ill (D2), as someone sore was told their runs were building back up;
+ *  none for a gap that is a crowded week's (D1); and none once the week is
+ *  the plan's own again (B7). */
+export const returnSpokenOf = (
+  runPlan: Pick<RunPlan, "comingBack" | "pause"> | null | undefined
+): ComingBack | null =>
+  runPlan?.pause ||
+  runPlan?.comingBack?.crowdedOut ||
+  runPlan?.comingBack?.planWeek
+    ? null
+    : (runPlan?.comingBack ?? null);
+
+/** Whether a day holds that run by time, as the plan gave it. */
 export const isTimedLongRun = (
   runDay: ScheduledRunDay | null | undefined
 ): boolean =>
@@ -77,9 +97,19 @@ export function returnRunWhy(
   runDay: ScheduledRunDay,
   runDays: readonly ScheduledRunDay[] | null | undefined,
   comingBack: ComingBack | null | undefined,
-  unit: DistanceUnit
+  unit: DistanceUnit,
+  /** F3: the first hard session back (`firstHardBack`), run by feel. */
+  firstHard = false
 ): string | null {
   if (isTimedLongRun(runDay)) return TIMED_LONG_RUN_WHY;
+  if (firstHard) return FIRST_HARD_BACK_WHY;
+  // A3: a new runner's long run back from a break (`withBuildStart`).
+  const start =
+    !runDay.userOverride && runDay.trainingBasis?.reason === "build"
+      ? runDay.trainingBasis.minutes
+      : undefined;
+  if (start)
+    return `This week starts from your last long run: ${String(start)} minutes.`;
   if (!comingBack || !runDay.weekKey || !runDay.date) return null;
   const at = returnWeekOf(comingBack, runDay.weekKey);
   if (!at || runDay.date < comingBack.back) return null;
@@ -93,20 +123,20 @@ export function returnRunWhy(
   if (isHardRun(runDay)) return hard === 1 ? ONE_HARDER : null;
   if (at.week > 1)
     return type === "long"
-      ? `${weekBack(at.week)}. The long run is building back up.`
+      ? at.share < 1
+        ? `${weekBack(at.week)}. The long run is building back up.`
+        : `${weekBack(at.week)}. The long run is easy, and the plan carries on from here.`
       : null;
 
   const sinceBack = week
     .filter((run) => run.date! >= comingBack.back)
     .sort((a, b) => a.date!.localeCompare(b.date!));
   const isFirst = sinceBack[0]?.date === runDay.date;
+  const isShortBreak = isAboutFullLength(at);
   /** Back on a weekend, the week after is the return's first full one, and
    *  the welcome has been said. */
   const isBackWeek =
     runDay.weekKey === localWeekKey(parseLocalDate(comingBack.back));
-  /** 7 to 9 days off: a week with one harder session, about as long as the
-   *  plan's own. */
-  const isShortBreak = at.of === 1;
   if (isFirst && type === "easy") {
     if (comingBack.daysOff >= WELCOMED_DAYS && isBackWeek) {
       const long = sinceBack.find((run) => templateOf(run)?.type === "long");
@@ -151,9 +181,8 @@ export function returnWeekNote(
     return null;
   const hard = hardRunsIn(runDays, weekKey, comingBack);
   const back = weekBack(at.week);
-  // A run-walk session is as long as the plan has it, and 7 to 9 days off
-  // leave the week about as long as it was.
-  if (at.of === 1 || runWalks(runDays))
+  // A run-walk session is as long as the plan has it.
+  if (isAboutFullLength(at) || runWalks(runDays))
     return hard === 1
       ? `${back}: one harder session, and the rest is easy.`
       : hard === 0
@@ -168,6 +197,10 @@ export function returnWeekNote(
     ? `${back}: ${size}, with one harder session.`
     : `${back}: ${size}, and every run is easy.`;
 }
+
+/** Whether a week back is about as long as the plan's own: after 7 to 9 days
+ *  off, or easy running through whatever hurt (D2). */
+const isAboutFullLength = (at: ReturnWeek) => at.of === 1 || at.share === 1;
 
 const runWalks = (runs: readonly ScheduledRunDay[]) =>
   runs.some((run) => isRunWalkTemplateId(run.userOverride ?? run.templateId));

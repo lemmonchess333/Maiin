@@ -27,9 +27,9 @@ const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
   },
   {
     purpose:
-      "Your health details: weight, height, injuries, steps, the food you log, the heart rate from your runs, and anything else you allow from Apple Health",
+      "Your health details: weight, height, injuries, any illness you tell us about, steps, the food you log, the heart rate from your runs, and anything else you allow from Apple Health",
     basis:
-      "Your explicit consent (UK GDPR Article 9(2)(a)), which you give in setup before the questions about your body, or, for an account made before that question was added, the first time you open Tropos after the update. You can withdraw it by deleting your account.",
+      "Your explicit consent (UK GDPR Article 9(2)(a)), which you give in setup before the questions about your body, or, for an account made before that question was added, the first time you open Tropos after the update. If what you agree to changes, Tropos asks you again. You can withdraw it by deleting your account.",
   },
   {
     purpose: "Sending a meal photo or a typed meal to Google’s Gemini",
@@ -147,14 +147,17 @@ export default function PrivacyPolicy() {
                 goals and your first lifting weights (an older account may hold
                 an age or an age range instead), height and weight, activity
                 level, training experience and how many pull-ups you can do (if
-                you say), any injury limits you tell us about, your maximum
-                heart rate, your goals (including a goal weight), and the
-                details of any race you are training for, such as its distance,
-                date and event. Sex is optional: choose Prefer not to say in
-                setup, or Not set on your profile in Settings, and Tropos stores
-                none and uses a figure halfway between the male and female ones.
-                We also keep when you agreed to Tropos storing your health
-                details, and to which wording of that question.
+                you say), any injury limits you tell us about, what you say when
+                something hurts or you’re ill, and the dates (these can change
+                your plan, food targets, reminders and streak, and other people
+                aren’t shown them), your maximum heart rate, your goals
+                (including a goal weight), and the details of any race you are
+                training for, such as its distance, date and event. Sex is
+                optional: choose Prefer not to say in setup, or Not set on your
+                profile in Settings, and Tropos stores none and uses a figure
+                halfway between the male and female ones. We also keep when you
+                agreed to Tropos storing your health details, and to which
+                wording of that question.
               </li>
               <li>
                 <strong className="text-foreground">

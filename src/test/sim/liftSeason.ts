@@ -51,8 +51,12 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
 import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
+import { lighterAfterCarry, longRunOffer } from "@/features/program/carriedRun";
 import type { SavedRun } from "@/lib/savedRuns";
-import type { ClaimState } from "@/lib/scheduledRunCompletion";
+import {
+  isRunDayComplete,
+  type ClaimState,
+} from "@/lib/scheduledRunCompletion";
 import {
   markDayDone,
   workoutCompletionDayIdentity,
@@ -83,6 +87,7 @@ import { easeBackIn } from "@/features/program/programEngine";
 import {
   deloadIsThisWeeks,
   deloadWeekKey,
+  easeWeekKey,
 } from "@/features/program/reductionWeek";
 import {
   normalizeProgramState,
@@ -116,6 +121,7 @@ import { getPhaseForWeek } from "@/features/program/runPlanTiming";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import {
+  RACE_LET_GO,
   rebuiltOnReturn,
   rollLiftWeeks,
   rollRunWeeks,
@@ -123,6 +129,7 @@ import {
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import { sequentialInstanceIds } from "@/test/instanceIds";
+import { mulberry32 } from "@/test/prng";
 import {
   BASE_VARIANT,
   VirtualLifter,
@@ -142,6 +149,14 @@ import {
 } from "./runSeason";
 import type { RunningBaseline } from "@/features/program/runningBaseline";
 import { trainingBands } from "@/lib/runPaces";
+import type { RunPauseKind } from "@/lib/runPause";
+import {
+  betterPlan,
+  pausedPlan,
+  stillPaused,
+} from "@/features/program/runPauseChange";
+import { keepsEasyFirst } from "@/features/program/crowdedRunWeeks";
+import { crowdedWeekLine, planCrowdedWeek } from "@/lib/crowdedWeek";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
 import { buildEasierSession } from "@/features/program/easierToday";
@@ -225,9 +240,26 @@ export interface PersonActions {
   /** "Skip this run" on this share of the planned runs Home offers that
    *  they don't go out for (`transitionRunDay`). */
   skipsRuns?: number;
+  /** In these weeks only this many runs fit. They tell "My week is crowded"
+   *  on the Monday (`applyCrowdedWeek`), or, `atRandom`, skip as many runs
+   *  without saying so, any of them (`transitionRunDay`). */
+  crowdedWeeks?: {
+    weeks: readonly number[];
+    runs: number;
+    atRandom?: boolean;
+  };
+  /** "Something hurts" or "I'm ill" on this week's Monday, answered the
+   *  same each Monday until they say it is better, this many weeks on
+   *  (`pausedPlan`, `betterPlan`). */
+  pauses?: { week: number; kind: RunPauseKind; weeks: number };
   /** They move each week's long run to this weekday (0 = Sunday) where the
    *  move sheet allows it (`moveRunDay`). */
   longRunOn?: number;
+  /** D4: in these weeks their Sunday goes, and the long run on it. They do
+   *  it on the Monday after where the app offers it, saying so on the
+   *  Sunday ("Tomorrow") and on the Monday by turns (`carryRunToMonday`);
+   *  or they miss it. */
+  sundaysOut?: { weeks: readonly number[]; onMonday: boolean };
   /** "Not now" on the fell-behind sheet (`dismissFellBehindPrompt`). */
   dismissesFellBehind?: boolean;
   /** Start on Train, on this share of the days Home's card offers no lift
@@ -592,7 +624,8 @@ function expectedWeekNumber(
 
 /** The rollover as the app runs it each time it opens: the run-side effect,
  *  then the lift-side one, each again on what was saved, until neither
- *  moves. Each save stamps `updatedAt` (`commitProgramTransition`). */
+ *  moves. Each save stamps `updatedAt` (`commitProgramTransition`), and one
+ *  that let a race go takes it off the profile with it (`RACE_LET_GO`). */
 function rollOver(
   state: ProgramState,
   profile: UserProfile,
@@ -600,13 +633,14 @@ function rollOver(
   failures: RuleFailure[],
   layoff: LayoffClass,
   recentRuns: readonly DatedRun[] | null
-): ProgramState {
+): { state: ProgramState; profile: UserProfile } {
   const todayKey = weekOf(today);
   for (let pass = 0; pass < 20; pass++) {
     // The day: the week reached plans no run before it.
     const run = rollRunWeeks(state, profile, today, layoff, recentRuns);
     if (run.weeks > 0) {
       state = { ...run.state, updatedAt: Date.now() };
+      if (run.isRaceLetGo) profile = { ...profile, ...RACE_LET_GO };
       continue;
     }
     const returned = rebuiltOnReturn(state, profile, today, layoff, recentRuns);
@@ -614,7 +648,7 @@ function rollOver(
       state = { ...returned, updatedAt: Date.now() };
       continue;
     }
-    const lift = rollLiftWeeks(state, profile, todayKey);
+    const lift = rollLiftWeeks(state, profile, todayKey, recentRuns);
     if (lift.weeks > 0) {
       const trained = state.workouts.some((d) => d.completed);
       // A lighter week taken from Train: the command's snapshot of this
@@ -638,7 +672,7 @@ function rollOver(
       state = { ...lift.state, updatedAt: Date.now() };
       continue;
     }
-    return state;
+    return { state, profile };
   }
   throw new Error("the rollover kept moving after 20 passes");
 }
@@ -724,6 +758,25 @@ function weekStartFailures(state: ProgramState, date: string): RuleFailure[] {
   return out;
 }
 
+/** Whether the persona sat their race out with the runs off, or on the run
+ *  and walk, and said so before it. */
+function isRaceSatOut(
+  persona: LiftPersona,
+  season: Season,
+  raceDate: string
+): boolean {
+  const pauses = persona.actions?.pauses;
+  if (!pauses || pauses.kind === "sore" || pauses.kind === "cold") return false;
+  const raceWeek =
+    season.runWeeks.findIndex((w) => weekOf(w.weekStart) === weekOf(raceDate)) +
+    1;
+  return (
+    raceWeek >= pauses.week &&
+    raceWeek < pauses.week + pauses.weeks &&
+    !season.runs.some((run) => run.date === raceDate)
+  );
+}
+
 /**
  * Lift4 (10)'s race weeks, read off the calendar rather than the run plan's
  * own count: the two weeks before race week are lighter (`taper`), race
@@ -731,19 +784,25 @@ function weekStartFailures(state: ProgramState, date: string): RuleFailure[] {
  * and the week after is light (`after`). After a marathon or longer the week
  * after that starts its legs a step back (`back`), at full length. On a yes at race setup the leg
  * lifts are trimmed (`build`) in the run plan's build weeks before those,
- * and never on a no.
+ * and never on a no. A race not run (`isRaceUnrun`) has no weeks after it:
+ * the lifts go on.
  */
 function raceWeekFailures(
   season: Season,
   raceDate: string,
   distance: string | undefined,
-  legTrim: boolean
+  legTrim: boolean,
+  isRaceUnrun: boolean,
+  /** The first day of the weeks that are another race's (C2), theirs to
+   *  check; the season's end without one. */
+  until = "9999-12-31"
 ): RuleFailure[] {
   const out: RuleFailure[] = [];
   const add = (at: string, detail: string) =>
     out.push({ rule: "race-weeks", at, detail });
   const raceWeek = parseLocalDate(weekOf(raceDate)).getTime();
   season.weeks.forEach((w, i) => {
+    if (w.weekStart >= until) return;
     const toRace = Math.round(
       (raceWeek - parseLocalDate(weekOf(w.weekStart)).getTime()) / (7 * DAY_MS)
     );
@@ -752,9 +811,9 @@ function raceWeekFailures(
         ? "taper"
         : toRace === 0
           ? "race"
-          : toRace === -1
+          : toRace === -1 && !isRaceUnrun
             ? "after"
-            : toRace === -2 && legFreeDays(distance) >= 5
+            : toRace === -2 && !isRaceUnrun && legFreeDays(distance) >= 5
               ? "back"
               : null;
     const phase = expected === "back" ? "progression" : "deload";
@@ -1075,14 +1134,19 @@ export function simulateLiftSeason(
 
       if (!(resting && persona.awayFromApp)) {
         // Opening the app: the rollover, and a new week's first look.
-        state = rollOver(
+        const hadRace = profile.raceGoal;
+        ({ state, profile } = rollOver(
           state,
           profile,
           date,
           season.failures,
           runSide?.layoff(date) ?? "none",
           runSide?.recentRuns() ?? null
-        );
+        ));
+        if (hadRace && !profile.raceGoal)
+          season.events.push(
+            `${date}: the ${hadRace.distance} of ${hadRace.targetDate} went by on the run and walk, and was let go`
+          );
         if (varyPlan) state = varyPlan(state, date, profile);
         if (runSide && raceWeekNeedsBuilding(state, profile, date))
           fail(
@@ -1101,6 +1165,14 @@ export function simulateLiftSeason(
         const weekOpened = opened === null || weekOf(opened) !== weekOf(date);
         if (weekOpened) season.failures.push(...weekStartFailures(state, date));
         opened = date;
+        const newRace = persona.running?.newRace;
+        if (runSide && newRace && weekOpened && week === newRace.week)
+          ({ state, profile } = runSide.saveNewRace(
+            state,
+            profile,
+            date,
+            newRace
+          ));
 
         // Home's welcome back after a break: answered the day the person
         // comes back to train, once per break.
@@ -1158,6 +1230,8 @@ export function simulateLiftSeason(
             { kind: "dismissFellBehindPrompt" },
             "said not now to falling behind"
           );
+
+        if (actions?.sundaysOut?.onMonday) longRunOnMonday(actions, date);
 
         // Home's card, and the session it starts, from the week laid out
         // as Home lays it out (TrainWk1).
@@ -1239,9 +1313,17 @@ export function simulateLiftSeason(
               : null;
           const planned = race ?? offeredRun ?? fromTrain;
           if (planned) {
+            // D4: a Sunday that went, and the long run they mean to do on
+            // the Monday after it.
+            const busy =
+              parseLocalDate(date).getDay() === 0 &&
+              !!persona.actions?.sundaysOut?.weeks.includes(week);
             const goes =
               able &&
-              (planned === race || runSide.runner.chance(running.runShare));
+              !busy &&
+              (planned === race ||
+                runSide.runner.chance(running.runShare) ||
+                !!planned.carried);
             if (planned === fromTrain && goes)
               season.events.push(
                 `${date}: started the ${planned.userOverride || planned.templateId} from Train`
@@ -1249,6 +1331,7 @@ export function simulateLiftSeason(
             if (!goes) {
               const skips = persona.actions?.skipsRuns;
               if (
+                !busy &&
                 planned === offeredRun &&
                 planned.id &&
                 skips !== undefined &&
@@ -1432,7 +1515,9 @@ export function simulateLiftSeason(
             raceDate,
             persona.answers.raceDistance,
             // Setup's switch is on unless turned off (Eng1 call 4).
-            persona.answers.raceLegTrim !== false
+            persona.answers.raceLegTrim !== false,
+            isRaceSatOut(persona, season, raceDate),
+            running?.newRace && day(start, 7 * (running.newRace.week - 1))
           )
         );
       season.events.push(...runSide.events);
@@ -1524,6 +1609,31 @@ export function simulateLiftSeason(
           );
         }
       }
+      const pauses = actions.pauses;
+      if (pauses && runSide && week >= pauses.week) {
+        const reading = {
+          today: date,
+          recentLayoff: runSide.layoff(date),
+          recentRuns: runSide.recentRuns(),
+        };
+        const at = week - pauses.week;
+        const said =
+          at === 0
+            ? pausedPlan(state, profile, pauses.kind, reading)
+            : at === pauses.weeks
+              ? betterPlan(state, profile, reading)
+              : at < pauses.weeks
+                ? stillPaused(state, date)
+                : null;
+        if (said) {
+          state = { ...said, updatedAt: Date.now() };
+          season.events.push(
+            `${date}: ${at === 0 ? `said it: ${pauses.kind}` : at === pauses.weeks ? "said it is better" : "said it is the same"}`
+          );
+        }
+      }
+      const crowded = actions.crowdedWeeks;
+      if (crowded?.weeks.includes(week)) cutTheWeek(crowded, date);
       const target = actions.longRunOn;
       if (target !== undefined) {
         const long = (state.runDays ?? []).find(
@@ -1548,6 +1658,72 @@ export function simulateLiftSeason(
             `moved the long run from ${DAY_NAMES[long.dayIndex]} to ${DAY_NAMES[target]}`
           );
       }
+    }
+
+    /** D4: Sunday's long run, put on tomorrow or done today, where the app
+     *  offers it. */
+    function longRunOnMonday(actions: PersonActions, date: string): void {
+      const { weeks } = actions.sundaysOut!;
+      const today = parseLocalDate(date).getDay();
+      const at = weeks.indexOf(today === 0 ? week : week - 1);
+      if (!runSide || at < 0 || today !== at % 2) return;
+      const offer = longRunOffer(state, date, runSide.saved);
+      if (offer?.run.id)
+        send(
+          date,
+          {
+            kind: "carryRunToMonday",
+            runDayId: offer.run.id,
+            ...(today === 1
+              ? {
+                  runSwaps: lighterAfterCarry(state, date),
+                  movesLifts: true,
+                }
+              : {}),
+          },
+          today === 0
+            ? "put the long run on tomorrow"
+            : "did Sunday’s long run on Monday"
+        );
+    }
+
+    /** A week only some of the runs fit in, told to the app or not. */
+    function cutTheWeek(
+      crowded: NonNullable<PersonActions["crowdedWeeks"]>,
+      date: string
+    ): void {
+      const claims = runSide!.claims(state, date);
+      const cut = planCrowdedWeek(state.runDays ?? [], date, crowded.runs, {
+        isDone: (id) => isRunDayComplete(id, claims),
+        returning: false,
+        easyFirst: keepsEasyFirst(state.runWeekHistory, weekOf(date)),
+      });
+      if (!cut) return;
+      if (!crowded.atRandom) {
+        send(
+          date,
+          {
+            kind: "applyCrowdedWeek",
+            expectedWeekNumber: state.weekNumber,
+            expectedWeekKey: easeWeekKey(state) ?? weekOf(date),
+            runDayIds: [...cut.out, ...cut.missed].map((run) => run.id),
+          },
+          `said the week is crowded. ${crowdedWeekLine(cut)}`
+        );
+        return;
+      }
+      // Its own draws, so the runner's days are the same either way.
+      const draw = mulberry32(options.seed * 1009 + week);
+      const runs = [...cut.kept, ...cut.out]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((run) => ({ run, at: draw() }))
+        .sort((a, b) => a.at - b.at);
+      for (const { run } of runs.slice(crowded.runs))
+        send(
+          date,
+          { kind: "transitionRunDay", runDayId: run.id, to: "skipped" },
+          `skipped the ${run.template.id}`
+        );
     }
 
     /** The plan's runs in a week, what Home counted, and the runner then. */

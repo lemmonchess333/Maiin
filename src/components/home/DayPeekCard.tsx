@@ -1,5 +1,10 @@
 import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import { firstHardBack } from "@/features/program/returnWeek";
+import {
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -60,6 +65,10 @@ import { workoutTitle } from "@/hooks/useWorkouts";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { runDoseLine, runMinutesLine } from "@/lib/runDose";
+import {
+  easyRunAdvice,
+  prescriptivePaceTableFromFitness,
+} from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -72,7 +81,10 @@ import {
 } from "@/lib/heatAdjustment";
 import { deviceTemperatureUnit } from "@/lib/temperature";
 import { useHotDay } from "@/hooks/useHotDay";
-import { isScheduledRunStartable } from "@/lib/scheduledRunStatus";
+import {
+  isScheduledRunStartable,
+  skippedRunLabel,
+} from "@/lib/scheduledRunStatus";
 
 /* Closed when Home first draws, and it brings the bottom sheet (vaul and
    Radix) with it: it loads once the card has drawn, as Home's
@@ -488,6 +500,9 @@ export default function DayPeekCard({
         {
           racePace: runRacePace,
           timedForNow: isTimedLongRun(resolved.run.runDay),
+          easyAdvice: easyRunAdvice(
+            prescriptivePaceTableFromFitness(profile?.runFitness)
+          ),
         }
       )
     : null;
@@ -521,8 +536,10 @@ export default function DayPeekCard({
             returnRunWhy(
               resolved.run.runDay,
               programState?.runDays,
-              programState?.runPlan?.comingBack,
-              unit
+              returnSpokenOf(programState?.runPlan),
+              unit,
+              runRacePace?.kind !== "tempo" &&
+                firstHardBack(programState, resolved.run.runDay)
             ),
         }).purpose
       : null;
@@ -811,7 +828,10 @@ export default function DayPeekCard({
                           ) : resolved.run.status === "skipped" ? (
                             <span className="text-muted-foreground">
                               {" "}
-                              · skipped
+                              ·{" "}
+                              {skippedRunLabel(
+                                resolved.run.runDay
+                              ).toLowerCase()}
                             </span>
                           ) : resolved.run.status === "race_no_show" ? (
                             <span className="text-muted-foreground">

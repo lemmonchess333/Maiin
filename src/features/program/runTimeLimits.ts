@@ -1,6 +1,6 @@
 import {
   isRunWalkTemplateId,
-  RETIRED_RUN_TEMPLATE_IDS,
+  OFF_LADDER_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   sameTimeOnFeetFamily,
   type RunTemplate,
@@ -106,7 +106,7 @@ export function fitRunToTimeLimit(
     (template) =>
       shorteningRank(original, template) !== null &&
       !isRunWalkTemplateId(template.id) &&
-      !RETIRED_RUN_TEMPLATE_IDS.has(template.id) &&
+      !OFF_LADDER_RUN_TEMPLATE_IDS.has(template.id) &&
       // A time trial is fitted to a shorter trial, never to an interval
       // session, nor an interval session to a trial (Run24 (4)).
       Boolean(template.config.timeTrial) ===

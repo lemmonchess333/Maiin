@@ -21,7 +21,7 @@ import {
 } from "../runScheduler";
 import { newRunnerUntil } from "../newRunner";
 import { generateSchedule } from "@/lib/scheduleUtils";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { NEW_RUNNER_LONG_RUN_IDS, RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   addLocalDays,
   localDateString,
@@ -74,8 +74,11 @@ const easyMinutes = (week: { templateId: string }[]) =>
     .map((t) => t.estimatedDuration);
 const minutes = (week: { templateId: string }[]) =>
   week.reduce((sum, d) => sum + template(d.templateId).estimatedDuration, 0);
-/** The plan's own long-run sizes, as `long_<km>k`. */
-const LONG_SIZES = RUN_TEMPLATES.filter((t) => /^long_\d+k$/.test(t.id))
+/** The plan's own long-run sizes, as `long_<km>k`: 7 and 9 km are a new
+ *  runner's 10K's (A3), and no plan here is one. */
+const LONG_SIZES = RUN_TEMPLATES.filter(
+  (t) => /^long_\d+k$/.test(t.id) && !NEW_RUNNER_LONG_RUN_IDS.has(t.id)
+)
   .map((t) => t.config.targetDistanceKm ?? 0)
   .sort((a, b) => a - b);
 const largestAtMost = (km: number) =>
@@ -290,7 +293,7 @@ const sessionLimited = {
 };
 
 describe("the taper retains quality only when the fitted build held it", () => {
-  const quality = (week: { type: string }[]) =>
+  const quality = <T extends { type: string }>(week: T[]) =>
     week.filter((run) => run.type === "tempo" || run.type === "intervals");
   const startingPoint = (experience: "building" | "returning" | "regular") =>
     ({
@@ -302,7 +305,9 @@ describe("the taper retains quality only when the fitted build held it", () => {
       source: "self_reported",
     }) as const;
 
-  it.each(["building", "returning"] as const)(
+  // Someone building a routine earns one faster session a week (B2), so
+  // their build holds quality; someone returning stays easy.
+  it.each(["returning"] as const)(
     "does not introduce intervals after an all-easy %s runner's build",
     (experience) => {
       for (const days of [3, 4, 6]) {
@@ -350,7 +355,7 @@ describe("the taper retains quality only when the fitted build held it", () => {
   );
 
   it("keeps the same easy taper when regenerated after the build has passed", () => {
-    const more = { runningBaseline: startingPoint("building") };
+    const more = { runningBaseline: startingPoint("returning") };
     const p = built("marathon", 16, more);
     for (const at of [12, 13, 14]) {
       const week = built("marathon", 16, more, at).weeks[0];
@@ -363,9 +368,6 @@ describe("the taper retains quality only when the fitted build held it", () => {
     for (const more of [
       {},
       { runningBaseline: startingPoint("regular") },
-      // A building runner's build now holds none: it climbs toward the
-      // marathon's longer long run all block, and a climbing runner who is
-      // not a regular one runs easy (Run24 (1)).
       { ...runDays(2), runningBaseline: startingPoint("regular") },
     ]) {
       const p = built("marathon", 16, more);
@@ -376,6 +378,22 @@ describe("the taper retains quality only when the fitted build held it", () => {
           { templateId: "sharpener_marathon" },
         ]);
     }
+  });
+
+  // B2: a building runner's build holds one a week from the fifth week, while
+  // their running still climbs toward the plan's. The marathon's sharpener is
+  // 24 hard minutes, over a fifth of the last taper week (two easy 30s and
+  // the session), so that one holds a gentler one (`buildingRunner`).
+  it("keeps a gentler one in the taper of a runner building a routine", () => {
+    const p = built("marathon", 16, {
+      runningBaseline: startingPoint("building"),
+    });
+    expect(quality(p.weeks.slice(0, 12).flat()).length).toBeGreaterThan(0);
+    expect(
+      p.weeks
+        .slice(12, -1)
+        .map((week) => quality(week).map((r) => r.templateId))
+    ).toEqual([["sharpener_marathon"], ["sharpener_marathon"], ["tempo_20"]]);
   });
 });
 

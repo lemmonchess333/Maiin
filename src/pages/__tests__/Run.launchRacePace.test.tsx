@@ -54,13 +54,16 @@ vi.mock("@/components/run/RunLaunchCard", () => ({
   default: ({
     purpose,
     racePace,
+    prefill,
   }: {
     purpose?: string | null;
+    prefill: unknown;
     racePace?: { kind: string } | null;
   }) => (
     <div>
       <p data-testid="finish">{racePace?.kind ?? "none"}</p>
       <p data-testid="purpose">{purpose}</p>
+      <p data-testid="prefill">{JSON.stringify(prefill)}</p>
     </div>
   ),
 }));
@@ -76,7 +79,8 @@ function launchLong(
   targetTimeS?: number,
   templateId = "long_15k",
   type = "long",
-  tier: "pro" | "free" = "pro"
+  tier: "pro" | "free" = "pro",
+  more: { profile?: object; runPlan?: object } = {}
 ) {
   const today = new Date();
   const raceGoal = { distance: "half", targetDate: "2099-04-18" };
@@ -87,6 +91,7 @@ function launchLong(
     uid: "launch-test",
     runMode: "race_prep",
     raceGoal: { ...raceGoal, ...(targetTimeS ? { targetTimeS } : {}) },
+    ...more.profile,
   };
   programState = {
     runDays: [
@@ -101,7 +106,13 @@ function launchLong(
         status: "planned",
       },
     ],
-    runPlan: { mode: "race_prep", raceGoal, totalWeeks: 10, currentWeek: 5 },
+    runPlan: {
+      mode: "race_prep",
+      raceGoal,
+      totalWeeks: 10,
+      currentWeek: 5,
+      ...more.runPlan,
+    },
   } as unknown as ProgramState;
   render(
     <MemoryRouter
@@ -123,6 +134,7 @@ function launchLong(
     };
   }
   return {
+    prefill: screen.getByTestId("prefill").textContent ?? "",
     finish: screen.getByTestId("finish").textContent,
     purpose: screen.getByTestId("purpose").textContent ?? "",
   };
@@ -157,5 +169,54 @@ describe("Run launch card — race pace in a long run is the plan's alone (Eng1 
     const { finish, purpose } = launchLong();
     expect(finish).toBe("none");
     expect(purpose).toMatch(/^The week’s anchor run/);
+  });
+});
+
+describe("Run launch card — the first hard session back from three weeks off (F3)", () => {
+  const paced = {
+    profile: {
+      runFitness: {
+        benchmark: { distanceM: 5000, timeS: 1500 },
+        vdot: 38.3,
+        source: "race",
+        updatedAt: "2026-09-01T00:00:00.000Z",
+        pendingConfirmation: false,
+      },
+    },
+  };
+  const back = {
+    ...paced,
+    runPlan: {
+      comingBack: {
+        lastRun: "2020-01-01",
+        back: localDateString(new Date(Date.now() - 8 * 86_400_000)),
+        daysOff: 60,
+        before: {
+          longestKm: 14,
+          longestMinutes: 80,
+          otherMinutes: 90,
+          ranHard: true,
+          backToBack: false,
+        },
+      },
+    },
+  };
+
+  it("sets no pace and says to go by feel", () => {
+    const plain = launchLong(undefined, "tempo_20", "tempo", "pro", paced);
+    expect(plain.prefill).toMatch(/"paceTarget"|"type":"pace"/);
+    expect(plain.prefill).not.toContain("byFeel");
+    cleanup();
+    const first = launchLong(undefined, "tempo_20", "tempo", "pro", back);
+    expect(first.prefill).toContain('"byFeel":true');
+    expect(first.prefill).not.toMatch(/"paceTarget"|"type":"pace"/);
+    expect(first.purpose).toMatch(/^Your first harder run since your break/);
+  });
+
+  it("keeps the runner's own goal pace on a tempo at it", () => {
+    // 1:55:00, near what a 25:00 5K gives for a half.
+    const goal = launchLong(6900, "tempo_20", "tempo", "pro", back);
+    expect(goal.finish).toBe("tempo");
+    expect(goal.prefill).not.toContain("byFeel");
   });
 });

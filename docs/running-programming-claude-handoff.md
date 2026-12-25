@@ -400,6 +400,25 @@ predictions and the race-goal feasibility read keep the full table.
 | RUN-EV-09 — P1, investigation then correction | Planned-dose execution is not complete until the generated row survives launch, edits, saved completion, slot claim, history, analytics, and lifecycle effects. First trace: runPlanMetadata/template prefill, Run, RunLaunchCard, RunSummary, scheduledRunCompletion, and lifecycle writers.                      | Add journey tests across generated, custom, and modified completion; do not declare a scheduler helper complete on its own.                                                                                                                                         |
 | RUN-EV-10 — P2, owner decision                | Hard-session placement needs a documented cyclic and hybrid constraint model. First trace: runScheduler, week schedule, lifting overlap, and date-boundary tests.                                                                                                                                                  | When changing placement, test Saturday-to-Sunday and other adjacent hard/easy relationships plus heavy-lift stress. Flag conflicts and offer choices rather than silently deleting work.                                                                            |
 
+STATUS 2026-12-24 (C2, training build list): two starting points changed.
+A race the person types as over three months old is stored with
+`source: "manual"` and `pendingConfirmation: true` (`isOldRace`): it keeps
+its predictions and goals, gives no training pace, and any newer effort
+takes its place. And a new race, or one moved past four weeks, starts from
+the usual training week on record (`usualRunning.ts`, `newRaceStart`), not
+from the numbers typed at setup; a taper, race week and recovery are not a
+usual week, and neither is anything before a break of three weeks.
+
+STATUS 2026-12-25 (C2): a race with no run saved that day counts as run where
+the plan says so, by the rule the lifts go by (`raceStands` in
+`afterRace.ts`), so the next plan starts on a share of the usual week. Any
+run saved that day counts as the race, however short: a watch that died at 36
+km of a marathon left the next plan opening on a 20 km long run a week later.
+Such a run is not last week's training either (`lastWeekMinutes`). The weeks
+held easy after a race (`racedUntil`) still read saved runs alone, and know a
+race by its own template or a race tag, so a marathon a watch saved as an
+ordinary run is followed by a light fartlek in its first week.
+
 ## What Runna-like quality means in Tropos
 
 | Quality                | Tropos behavior                                                                                                                  | Anti-pattern                                               |

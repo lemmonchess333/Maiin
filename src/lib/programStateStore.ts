@@ -20,7 +20,7 @@ interface Entry {
 }
 
 // Single ref-counted Firestore subscription to users/{uid}/programState/current
-// shared across root-level readers (useStreaks, useNextLiftName,
+// shared across root-level readers (useStreaks, useReminderProgramme,
 // useTrainingFuelData, useHomeProgram). Entries tear down immediately when
 // their last subscriber unsubscribes or on stream error so retries open fresh.
 const entries = new Map<string, Entry>();

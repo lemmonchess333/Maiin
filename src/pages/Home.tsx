@@ -15,7 +15,6 @@ import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
-import { returnRunTemplateId } from "@/features/program/runReturn";
 import {
   raceCheckDismissKey,
   raceLongRunCheck,
@@ -32,11 +31,14 @@ import {
   isFirstWeekWorkoutEligible,
   type FirstWeekItemKey,
 } from "@/lib/firstWeek";
+import { EASY_RACE_SAVED } from "@/lib/easyRace";
+import { currentFellBehindPrompt } from "@/lib/fellBehindPrompt";
 import { firstWeekAction, firstWeekPriorityTask } from "@/lib/firstWeekAction";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import FirstWeekCard from "@/components/home/FirstWeekCard";
 import StarterDoneCard from "@/components/run/StarterDoneCard";
 import { starterGoalReached } from "@/features/program/starterProgress";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
 import { firstScreenReady } from "@/lib/firstScreen";
@@ -68,6 +70,9 @@ import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
 import { weekDays } from "@/lib/trainingWeek";
+import LongRunNotice from "@/components/program/LongRunNotice";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
+import { movedToTomorrow } from "@/features/program/carriedRun";
 import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
@@ -230,8 +235,12 @@ export default function Home() {
     restoreRunDay,
     restoreWorkoutDay,
     moveRunDay,
+    carryRunToMonday,
+    undoCarriedRun,
     dismissFellBehindPrompt,
     realignRacePlan,
+    setRaceEasy,
+    returnToStage,
     easeBackIn,
     recentLayoff,
     recentRuns,
@@ -269,6 +278,7 @@ export default function Home() {
   // tomorrow's session all read it, so an app resumed the next morning
   // names the new day rather than the one it was opened on.
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   // Run24 (3): a plan with no race date's weeks, for each run's reason on
   // the day peek and the day's sheet.
   const rollingContexts = useRollingSessionContexts({
@@ -379,19 +389,15 @@ export default function Home() {
     claimMap,
     unclaimedByDate,
     runs: savedRuns,
+    longRunOffer,
     loading: savedRunsLoading,
     refresh: refreshClaimMap,
   } = useClaimMapForProgram(programState);
 
-  // Run9's starter goal reached, by the days of the saved runs as the
-  // rollover weighs them: Home says Done, with the next goal offered once.
+  // Run9's starter goal reached, by the saved runs as the rollover weighs
+  // them: Home says Done, with the next goal offered once.
   const starterDone = useMemo(
-    () =>
-      starterGoalReached(
-        profile,
-        programState,
-        savedRuns.map((run) => run.day)
-      ),
+    () => starterGoalReached(profile, programState, datedRuns(savedRuns)),
     [profile, programState, savedRuns]
   );
 
@@ -598,6 +604,12 @@ export default function Home() {
   // starts.
   // The hook also records the account's free week as used, once.
   const runPlanLocked = useRacePlanLocked(programState?.runPlan);
+  // D4: Sunday's long run, offered on Monday. Not on a plan that waits on
+  // Pro, whose runs don't start.
+  const mondayOffer =
+    longRunOffer?.when === "today" && !runPlanLocked ? longRunOffer : null;
+  // On Sunday, the long run already put on tomorrow.
+  const longRunMoved = movedToTomorrow(programState, todayKey);
   const proStripOffersTrial =
     proStripTrialEligible && effectiveTargets.personalTarget != null;
   const showProStrip = shouldShowHomeProStrip({
@@ -858,7 +870,7 @@ export default function Home() {
   const [fellBehindDismissedFor, setFellBehindDismissedFor] = useState<
     string | null
   >(null);
-  const fellBehindPrompt = programState?.pendingFellBehindPrompt;
+  const fellBehindPrompt = currentFellBehindPrompt(programState, todayKey);
   const fellBehindOpen =
     !!fellBehindPrompt && fellBehindDismissedFor !== fellBehindPrompt.weekKey;
 
@@ -956,7 +968,6 @@ export default function Home() {
     eligible: runReturn.offer !== null && !runReturnDismissed,
     suppressedBy: ["fell-behind"],
   });
-  const returnRunId = returnRunTemplateId(programState?.runDays, todayKey);
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -991,6 +1002,12 @@ export default function Home() {
       profile ? { profile, programState, recentRuns, today: todayKey } : null,
     [profile, programState, recentRuns, todayKey]
   );
+  /** D3: the race ahead run easy, saved and said. */
+  const runRaceEasy = async () => {
+    if ((await setRaceEasy(true)).status !== "applied")
+      throw new Error("The race wasn’t set to easy");
+    toast.success(EASY_RACE_SAVED);
+  };
   /** Re-plan the race from today, and say what was built. A refusal or a
    *  failed save has already been said by the writer. Whether it landed. */
   const realignAndSay = async (): Promise<boolean> => {
@@ -1001,7 +1018,7 @@ export default function Home() {
         realignResultMessage({
           timing: result.timing,
           distance: profile.raceGoal.distance,
-          totalWeeks: result.totalWeeks,
+          weeksLeft: result.weeksLeft,
         })
       );
     }
@@ -1544,6 +1561,20 @@ export default function Home() {
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
                       isPro={isPro}
+                      longRunNotice={
+                        (mondayOffer || longRunMoved) && (
+                          <LongRunNotice
+                            offer={mondayOffer}
+                            moved={longRunMoved}
+                            liftLine={mondayLift}
+                            unit={resolveDistanceUnit(
+                              profile?.preferredDistanceUnit
+                            )}
+                            onCarry={carryRunToMonday}
+                            onUndo={undoCarriedRun}
+                          />
+                        )
+                      }
                       navigate={function (p: string) {
                         closePeek();
                         navigate(p);
@@ -1839,6 +1870,9 @@ export default function Home() {
           restoreRunDay={restoreRunDay}
           restoreWorkoutDay={restoreWorkoutDay}
           moveRunDay={moveRunDay}
+          longRunOffer={longRunOffer}
+          carryRunToMonday={carryRunToMonday}
+          undoCarriedRun={undoCarriedRun}
           lift={manageLift}
           rollingContexts={rollingContexts}
         />
@@ -1900,17 +1934,19 @@ export default function Home() {
               if (!(await realignAndSay()))
                 throw new Error("The plan wasn’t realigned");
             }}
-            onRaceMoved={() => {
+            onRaceMoved={(path) => {
               // "My race moved" — clear the flag and route to the dedicated
               // run-plan editor (Run-Split); retired the +7d auto-shift guess.
-              void dismissFellBehindPrompt();
-              navigate("/settings/run-plan");
+              // Left before the engine loaded, the flag stands until Monday.
+              void dismissFellBehindPrompt().catch(() => {});
+              navigate(path);
             }}
             raceModeActive={
               profile?.runMode === "race_prep" && !!profile.raceGoal
             }
             recentLayoff={recentLayoff}
             raceReach={raceReach}
+            onRunEasy={runRaceEasy}
           />
         )}
       </Suspense>
@@ -1924,19 +1960,27 @@ export default function Home() {
           <RunReturnSheet
             open={runReturnSurface.active}
             onClose={closeRunReturn}
-            onEasyRun={() => {
+            profile={profile}
+            programState={programState}
+            todayKey={todayKey}
+            returnToStage={returnToStage}
+            onStart={(run) => {
               // Settled before the page goes, so the run back is not
               // greeted on the way home. Unlock speech inside the tap so
               // start-on-arrival audio cues work on iOS Safari.
               unlockSpeech();
               closeRunReturn();
               closePeek();
-              navigate(
-                `/run?template=${returnRunId}&${START_ON_ARRIVAL_PARAM}=1`
-              );
+              const params = new URLSearchParams({
+                template: run.templateId,
+                ...(run.scheduledRunId && {
+                  scheduledRunId: run.scheduledRunId,
+                }),
+                [START_ON_ARRIVAL_PARAM]: "1",
+              });
+              navigate(`/run?${params.toString()}`);
             }}
             daysAway={runReturn.daysAway}
-            templateId={returnRunId}
           />
         )}
         {runReturn.offer === "rebuild" && (
@@ -1952,15 +1996,16 @@ export default function Home() {
               if (!(await realignAndSay()))
                 throw new Error("The plan wasn’t rebuilt");
             }}
-            onRaceMoved={() => {
+            onRaceMoved={(path) => {
               closeRunReturn();
-              navigate("/settings/run-plan");
+              navigate(path);
             }}
             raceModeActive
             // The offer is made from the detrained line, so this is the
             // layoff a rebuild plans from.
             recentLayoff="detrained"
             raceReach={raceReach}
+            onRunEasy={runRaceEasy}
           />
         )}
         {raceCheck && profile?.raceGoal && (
@@ -1974,12 +2019,13 @@ export default function Home() {
               if (!(await realignAndSay()))
                 throw new Error("The plan wasn’t realigned");
             }}
-            onRaceMoved={() => {
+            onRaceMoved={(path) => {
               closeRaceCheck();
-              navigate("/settings/run-plan");
+              navigate(path);
             }}
             raceModeActive
             recentLayoff="none"
+            raceReach={raceReach}
             raceCheck={{
               ...raceCheck,
               distance: profile.raceGoal.distance,

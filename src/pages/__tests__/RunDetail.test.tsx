@@ -378,6 +378,36 @@ describe("RunDetail — what the runner said", () => {
   });
 });
 
+/* E1: an unanswered run-walk session is counted by its length alone, so its
+   page asks. */
+describe("RunDetail — did you run all of it", () => {
+  it("shows the answer beside how it felt, and asks when there is none", () => {
+    h.run = savedRun({
+      plannedTemplateId: "run_walk_4",
+      ranAll: "some",
+      relativeEffort: "matched",
+    });
+    renderDetail();
+    expect(screen.getByText("Walked some · About right")).toBeVisible();
+    expect(screen.queryByText("Did you run all of it?")).toBeNull();
+    cleanup();
+
+    h.run = savedRun({
+      plannedTemplateId: "run_walk_4",
+      relativeEffort: "matched",
+    });
+    renderDetail();
+    expect(screen.getByText("Did you run all of it?")).toBeVisible();
+    cleanup();
+
+    // An easy run outside the starter goal is never asked.
+    h.run = savedRun({ relativeEffort: null, notes: "" });
+    renderDetail();
+    expect(screen.queryByText("Did you run all of it?")).toBeNull();
+    expect(screen.getByText("Add notes or effort")).toBeVisible();
+  });
+});
+
 describe("RunDetail — splits and the route key", () => {
   it("shows the splits as the one table, not a chart", () => {
     h.run = savedRun();

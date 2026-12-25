@@ -1,4 +1,5 @@
 import CompletionExtras from "@/components/workout/CompletionExtras";
+import { hillsOver, type RunHills } from "@/lib/workHills";
 import SessionBadge from "@/components/workout/SessionBadge";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
@@ -94,6 +95,14 @@ import { usePrivacyZones } from "../hooks/usePrivacyZones";
 import { applyPrivacyZones, type PrivacyZone } from "../lib/privacyZones";
 import { useShoes } from "../hooks/useShoes";
 import { useProgram } from "../features/program/useProgram";
+import { datedRuns } from "../features/program/fetchRecentLayoff";
+import { isStarterPlanRunning } from "../features/program/programMaintenance";
+import {
+  asksRanAll,
+  RAN_ALL_OPTIONS,
+  RAN_ALL_QUESTION,
+} from "../features/program/ranAllOfIt";
+import type { RanAll } from "../types/run";
 import { changeStands } from "../features/program/programOutcome";
 import { getAdherenceLabel, runTemplateIdOf } from "../lib/runPlanMetadata";
 import { RUN_TEMPLATES } from "../lib/workoutTemplates";
@@ -442,6 +451,7 @@ interface RunData {
     id: string;
     notes: string;
     relativeEffort: "easier" | "matched" | "harder" | null;
+    ranAll?: RanAll | null;
     /** The name the run was saved and posted under. */
     name?: string;
   };
@@ -458,6 +468,8 @@ interface RunData {
   /** The time and distance in the session's work segments
    *  (`useSessionPlayer`), null for a run with none. */
   workPortion?: WorkPortion | null;
+  /** F3: the hills in them (`hillsOver`). */
+  workHills?: RunHills | null;
   /** Per-interval or manual lap splits captured during the run. */
   lapSplits?: RunLapSplit[];
 }
@@ -637,9 +649,14 @@ export default function RunSummary() {
   const [savedFields, setSavedFields] = useState<{
     notes: string;
     relativeEffort: "easier" | "matched" | "harder" | null;
+    ranAll: RanAll | null;
   } | null>(
     receipt
-      ? { notes: receipt.notes, relativeEffort: receipt.relativeEffort }
+      ? {
+          notes: receipt.notes,
+          relativeEffort: receipt.relativeEffort,
+          ranAll: receipt.ranAll ?? null,
+        }
       : null
   );
   const [updating, setUpdating] = useState(false);
@@ -731,6 +748,10 @@ export default function RunSummary() {
   const [relativeEffort, setRelativeEffort] = useState<
     "easier" | "matched" | "harder" | null
   >(receipt?.relativeEffort ?? null);
+  /* "Did you run all of it?", asked after a run-walk or non-stop session:
+     what moves the run-walk ladder on (`countsForLadder`). Null while
+     unanswered, as saved. */
+  const [ranAll, setRanAll] = useState<RanAll | null>(receipt?.ranAll ?? null);
   /* The run's name as typed in its field; null until the runner types,
      so the field shows the name the run was given (`runPostName`) and
      follows it while the plan and profile load. */
@@ -1017,6 +1038,17 @@ export default function RunSummary() {
   // A redirect is an element, not a call made while rendering: React Router
   // warns on navigate() in render, and a re-render before the navigation
   // commits would fire it twice.
+  // F3: a tempo is judged by its work, so by the hills in it; any other run,
+  // and a tempo with no record of its work, by the whole route's.
+  const workPace = workPaceSeconds(state?.workPortion);
+  const judgedHills = useMemo(
+    () =>
+      state?.runConfig?.activityType === "tempo" && workPace
+        ? (state.workHills ?? null)
+        : hillsOver(state?.points),
+    [state, workPace]
+  );
+
   if (
     !state ||
     (state.savedRun && state.savedRun.uid !== user?.uid) ||
@@ -1139,6 +1171,11 @@ export default function RunSummary() {
   //   Extra / null → fall through to the generic celebratory copy.
   // Source of truth for template name: RUN_TEMPLATES looked up by
   // plannedTemplateId or actualTemplateId.
+  /* Whether "Did you run all of it?" is asked (`asksRanAll`). */
+  const asksIfRanAll = asksRanAll(
+    runTemplateIdOf(runConfig?.planMetadata),
+    !!programState && !!profile && isStarterPlanRunning(programState, profile)
+  );
   /* Apply a correction made AFTER the run was written. Scoped to the two
      fields that stay editable — a distance or a route change post-save is
      a different operation with different downstream effects (PRs, weekly
@@ -1148,6 +1185,7 @@ export default function RunSummary() {
     saved: savedFields,
     notes,
     relativeEffort,
+    ranAll,
   });
 
   const handleUpdateFields = async (opts?: { leaving?: boolean }) => {
@@ -1162,7 +1200,11 @@ export default function RunSummary() {
     }
     updatingRef.current = true;
     setUpdating(true);
-    const next = { notes: notes.trim(), relativeEffort };
+    const next = {
+      notes: notes.trim(),
+      relativeEffort,
+      ...(asksIfRanAll ? { ranAll } : {}),
+    };
     try {
       if (pendingSync || !navigator.onLine) {
         queueDurableWrite(
@@ -1179,7 +1221,7 @@ export default function RunSummary() {
           next
         );
       }
-      setSavedFields(next);
+      setSavedFields({ ...next, ranAll });
       if (!opts?.leaving) {
         navigate(".", {
           replace: true,
@@ -1250,13 +1292,17 @@ export default function RunSummary() {
     goalRace: isGoalRace,
     profile,
     programState,
-    earlierRunDays:
+    earlierRuns:
       historyRead && historyRead.uid === uid && historyRead.known
-        ? historyRead.runs
-            .filter((run) => run.id !== savedRunId)
-            .map((run) => run.day)
+        ? datedRuns(historyRead.runs.filter((run) => run.id !== savedRunId))
         : null,
-    runDay: pendingWeekRun?.date ?? localDateString(),
+    run: {
+      date: pendingWeekRun?.date ?? localDateString(),
+      distance,
+      duration: elapsed,
+      templateId: runTemplateIdOf(runConfig?.planMetadata) ?? undefined,
+      ...(ranAll ? { ranAll } : {}),
+    },
     counts: !(pendingWeekRun?.isInvalid ?? false),
   });
 
@@ -1372,7 +1418,10 @@ export default function RunSummary() {
         planMetadata: runConfig?.planMetadata,
         place: runConfig?.place,
         avgPaceSeconds,
-        workPaceSeconds: workPaceSeconds(state.workPortion),
+        workPaceSeconds: workPace,
+        workClimbPerKm: judgedHills?.climbPerKm ?? null,
+        workDropPerKm: judgedHills?.dropPerKm ?? null,
+        byFeel: runConfig?.byFeel === true,
         pinnedPaceSeconds: pinnedWorkPace(runConfig?.segments),
         distance,
         runFitness: profile?.runFitness,
@@ -1660,6 +1709,7 @@ export default function RunSummary() {
         intervalData,
         notes,
         relativeEffort,
+        ...(asksIfRanAll ? { ranAll } : {}),
         paceVerdictTone: paceVerdict?.tone ?? null,
         isInvalid,
         invalidReason: invalidReason ?? null,
@@ -1754,13 +1804,14 @@ export default function RunSummary() {
             id: savedId,
             notes: notes.trim(),
             relativeEffort,
+            ranAll,
             name: nameToSave,
           },
         },
       });
       // The baseline for "edited since saving" — the values that actually
       // went into the document, not the ones on screen a moment later.
-      setSavedFields({ notes: notes.trim(), relativeEffort });
+      setSavedFields({ notes: notes.trim(), relativeEffort, ranAll });
 
       // Activation funnel: a real saved run, once a run (a resumed save
       // has fired it). A run saved anyway is not one.
@@ -2730,6 +2781,23 @@ export default function RunSummary() {
                 </p>
               )
             )}
+            {/* What the run-walk ladder counts by, so it is asked first. As
+                skippable as the effort below: unanswered, the run counts if
+                it lasted most of the session. */}
+            {!isInvalid && asksIfRanAll && (
+              <div className="space-y-2">
+                <SectionHeading size="compact" className="px-1">
+                  {RAN_ALL_QUESTION}
+                </SectionHeading>
+                <SegmentedControl
+                  options={[...RAN_ALL_OPTIONS]}
+                  value={ranAll}
+                  onChange={(v) => setRanAll((cur) => (cur === v ? null : v))}
+                  ariaLabel={RAN_ALL_QUESTION}
+                  layout="fill-wrap"
+                />
+              </div>
+            )}
             {/* RUN-03: optional one-tap effort check-in. Hidden for invalid
                 runs (nothing meaningful to calibrate against). Skippable —
                 null is a first-class answer, so no segment starts selected
@@ -2752,6 +2820,7 @@ export default function RunSummary() {
                     setRelativeEffort((cur) => (cur === v ? null : v))
                   }
                   ariaLabel="How did this run feel compared to what you expected?"
+                  layout="fill-wrap"
                 />
               </div>
             )}

@@ -4,6 +4,40 @@ import { describe, expect, it, vi } from "vitest";
 import EaseWeekNudgeCard from "../EaseWeekNudgeCard";
 
 describe("easier-week evidence card", () => {
+  it("offers a beginner the week again, after hard runs or one stopped early (E2)", () => {
+    const repeat = vi.fn();
+    const card = (rest: {
+      trigger: "harder_ratings" | "stopped_early";
+      count: number;
+      total: number;
+    }) => (
+      <MemoryRouter>
+        <EaseWeekNudgeCard
+          {...rest}
+          repeat
+          evidence={[]}
+          unit="km"
+          onEase={repeat}
+          onDismiss={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(
+      card({ trigger: "harder_ratings", count: 2, total: 2 })
+    );
+    expect(screen.getByText("Repeat this week?")).toBeInTheDocument();
+    expect(document.body).toHaveTextContent(
+      /2 of your last 2 rated runs harder than expected\. Next week can be the same runs again\./
+    );
+    rerender(card({ trigger: "stopped_early", count: 0, total: 0 }));
+    expect(document.body).toHaveTextContent(
+      "You stopped a run early this week."
+    );
+    expect(document.body).not.toHaveTextContent(/See runs|0 of/);
+    fireEvent.click(screen.getByRole("button", { name: "Repeat this week" }));
+    expect(repeat).toHaveBeenCalledTimes(1);
+  });
+
   it("reveals actual saved targets and keeps changes behind the preview action", () => {
     const ease = vi.fn();
     const dismiss = vi.fn();

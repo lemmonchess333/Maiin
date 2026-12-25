@@ -760,7 +760,13 @@ server's date.
       Home; Settings › Social & privacy shows "Health details" with
       "Agreed on" today's date, and its row opens Account at Delete
       account. In the Firebase console the account's `healthDataConsent`
-      is `{ at: <today>, version: 1 }`.
+      is `{ at: <today>, version: 2 }`.
+- [ ] **Someone who agreed before illness was named is asked once more.**
+      Install the first TestFlight build with "I'm ill" over an older one,
+      on an account whose `healthDataConsent.version` is 1. Passing: the
+      first open shows "Your health details" with the sentence about being
+      ill, all of it readable with I agree in reach; I agree opens Home,
+      the version reads 2 and the next open goes straight to Home.
 - [ ] **A new account sees the step.** Make a new account on the same
       build. Passing: setup shows "Your health details" after the kit (a
       lifter) or after the run (a runner), before any body question; Not
@@ -772,8 +778,8 @@ server's date.
 - [ ] **An older build is told to update.** On a TestFlight build from
       before this change, start a new account's setup after the functions
       deploy. Passing: Start my plan is refused with "Agree to Tropos
-      storing your health details to finish setting up. If setup didn’t
-      ask you, update Tropos and try again." and nothing is saved.
+      storing your health details to finish setting up. If you already
+      agreed, or setup didn’t ask you, update Tropos and try again." and nothing is saved.
 
 ## Share usage analytics turns Google Analytics off (Priv1 call 2, 2026-11-21)
 

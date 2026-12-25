@@ -2,6 +2,7 @@ import {
   climbFromDone,
   doneRungOf,
   fitWeekToRunningBaseline,
+  readyForOneFaster,
   isRunningBaseline,
   runningClimb,
   timedLongRun,
@@ -32,11 +33,13 @@ import {
   backToBackId,
   BASE_LIGHT_TEMPLATE_IDS,
   DESCENT_BASE_LIGHT_TEMPLATE_IDS,
+  isLongRunTemplate,
   racePaceLongTemplateId,
   RUN_TEMPLATES,
   TIME_ON_FEET_LONG_MINUTES,
   timeOnFeetLongId,
 } from "@/lib/workoutTemplates";
+import { buildTempoAtRacePace } from "@/lib/racePace";
 import {
   breaksInRuns,
   trialWaits,
@@ -55,11 +58,26 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { HARD_RUN_TYPES } from "./programTypes";
+import {
+  fillToOwnWeek,
+  midweekLongFirst,
+  ownWeekMinutes,
+  type OwnWeekMinutes,
+} from "./ownWeekFill";
+import {
+  heldToKeepFit,
+  KEEP_FIT_LIGHTER,
+  keepFitLongRungs,
+  keepFitTopMinutes,
+} from "./keepFitHold";
 import { onReturn, returnWeekOf, type RunSizing } from "./returnWeek";
 import {
   keptBeginnerQualityWeek,
+  newRunnerHoldsLongRun,
+  newRunnerLongRuns,
   newRunnerLongRungCap,
   newRunnerTemplate,
+  withBuildStart,
   runWalkProgressFor,
 } from "./newRunner";
 import { starterRunSlots, starterTemplateId } from "./starterPlan";
@@ -76,7 +94,20 @@ import {
   type RunTimeLimits,
 } from "./runTimeLimits";
 import {
+  holdsTimeTrials,
+  trialWithin,
+  ranFasterSessionLately,
+  readyForShortRunway,
+  sessionDoseFor,
+  weekMinutesOf,
+  type RunningLoad,
+  type SessionDose,
+} from "./sessionDose";
+import { buildingRunner } from "./buildingFaster";
+import { racedUntil } from "./usualRunning";
+import {
   raceBaseRolling,
+  ROLLING_GOAL_DISTANCE,
   ROLLING_SPECS,
   ROLLING_WEEKS_PER_EASY_TIER,
   type RollingGoal,
@@ -110,6 +141,7 @@ import {
   startsPartway,
   TAPER_WEEKS_BY_DISTANCE,
   trainingWeeksOf,
+  racePaceLongWeeks,
 } from "./runPlanTiming";
 export {
   clampPlanWeek,
@@ -194,7 +226,15 @@ export type RunVolumePreset = "lighter" | "standard" | "bigger";
 
 /** Quality-work preset — the "difficulty" knob. Controls how much
  *  tempo/interval work a week carries, never the pace targets (paces
- *  stay VDOT-derived in runPaces). */
+ *  stay VDOT-derived in runPaces). B8: each is a step in faster sessions a
+ *  week from Standard, whose block holds two for a regular runner on five
+ *  days or more and one for anyone else. Gentler holds one where Standard
+ *  holds two and one every other week where it holds one, on the ladders'
+ *  first rung, with no all-out time trial and two days between it and the
+ *  long run where the days allow. Harder holds two where Standard holds
+ *  one, on four days or more, and where Standard holds two, each is a rung
+ *  larger. The steps are Tropos heuristics; `tuningEffect.ts` says which of
+ *  them change a person's own plan. */
 export type RunDifficultyPreset = "gentler" | "standard" | "harder";
 
 export interface RunTuning {
@@ -240,7 +280,7 @@ export function runTuningFromProfile(profile: {
  * (4→8 km and 6→12 km) sat at or below the first rung, so a 10K trainee got
  * the identical week 27 times. Measured, not inferred.
  */
-const LONG_RUN_TIERS: ReadonlyArray<{
+export const LONG_RUN_TIERS: ReadonlyArray<{
   id: string;
   km: number;
   minutes: number;
@@ -353,6 +393,29 @@ const KM_LADDER: LongLadder = {
   })),
   inTime: false,
 };
+
+/** A3: a new runner's ladder at the pace their plan is sized at
+ *  (`newRunnerLongRuns`), for a race of `distance` or a plan's own. */
+const newRunnerLadder = (
+  paceSPerKm: number | null,
+  distance: string | null
+): LongLadder => ({
+  tiers: newRunnerLongRuns(LONG_RUN_TIERS, paceSPerKm, distance).map(
+    ({ id, km, minutes }) => ({ id, size: km, minutes })
+  ),
+  inTime: false,
+});
+
+/** A row with another run in its place, of that run's own type: an easy rung
+ *  of a new runner's ladder is an easy run. */
+const withRun = (
+  row: ScheduledRunDay,
+  templateId: string
+): ScheduledRunDay => ({
+  ...row,
+  templateId,
+  type: templateTypeOf(templateId) ?? row.type,
+});
 
 const TIME_LADDER: LongLadder = {
   tiers: TIME_ON_FEET_LONG_MINUTES.map((minutes) => ({
@@ -472,6 +535,9 @@ const TRIAL_EVERY_WEEKS = 5;
 /** Run24 (5), deep dive D5: the run days on which a regular runner's build
  *  holds a second quality session by default. */
 const SECOND_QUALITY_RUN_DAYS = 5;
+/** B8: the minutes a run of the runner's own week averages before Harder
+ *  gives them larger sessions. A Tropos heuristic. */
+const LARGER_SESSION_RUN_MINUTES = 40;
 /** Run24 (2), deep dive D3: how far above a runner's own week the plan
  *  builds them, the middle of the lock's 20 to 30%. A Tropos heuristic. */
 const OWN_PEAK_SHARE = 1.25;
@@ -531,7 +597,8 @@ function isRaceBlockInputs(value: unknown): value is RaceBlockInputs {
         v.heldLongMinutes >= 0)) &&
     (v.qualityFrom === undefined ||
       (typeof v.qualityFrom === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(v.qualityFrom)))
+        /^\d{4}-\d{2}-\d{2}$/.test(v.qualityFrom))) &&
+    (v.readyShort === undefined || v.readyShort === true)
   );
 }
 /** Run24 (6): how far a base or build week's planned minutes may rise over
@@ -717,6 +784,22 @@ const LIBRARY_LADDERS = {
   downhill: ["downhill_5x60s", "downhill_6x90s", "downhill_6x2min"],
 } as const;
 type LibraryFamily = keyof typeof LIBRARY_LADDERS;
+/** The library as one runner is given it (`sessionDoseFor`). */
+type LibraryLadders = Readonly<Record<LibraryFamily, readonly string[]>>;
+/** The library sized at one easy pace (B1), the last asked kept: a plan is
+ *  built many times over at one pace. */
+let lastDose: {
+  pace: number | null;
+  dose: SessionDose<LibraryLadders>;
+} | null = null;
+function libraryDoseFor(
+  easyPaceSPerKm: number | null | undefined
+): SessionDose<LibraryLadders> {
+  const pace = easyPaceSPerKm ?? null;
+  if (!lastDose || lastDose.pace !== pace)
+    lastDose = { pace, dose: sessionDoseFor(LIBRARY_LADDERS, pace) };
+  return lastDose.dose;
+}
 
 /**
  * Run24 (5): which families a build's quality sessions take in turn, by
@@ -725,11 +808,10 @@ type LibraryFamily = keyof typeof LIBRARY_LADDERS;
  * hold repeats by time and up hills. Every distance from the 10K up holds
  * cruise intervals and a progression run beside its tempo, the 5K a
  * progression run, under its 20-minute threshold ceiling. A half's or a
- * marathon's tempo and cruise intervals run at race pace in the weeks that
- * run race pace (`buildTempoAtRacePace`, Run24 (9)), so a marathon's
- * race-pace work is in blocks, at the marathon band when no goal time is
- * typed; a progression run's finish is always threshold. The order and the
- * turns are a Tropos heuristic.
+ * marathon's tempo runs at race pace in the weeks that run race pace
+ * (`buildTempoAtRacePace`, Run24 (9)), at the marathon band when no goal
+ * time is typed; cruise intervals (B3) and a progression run's finish are
+ * always threshold. The order and the turns are a Tropos heuristic.
  */
 const BUILD_FAMILIES: Record<
   RaceDistance,
@@ -814,12 +896,17 @@ function templateTypeOf(id: string): string | undefined {
   return RUN_TEMPLATES.find((t) => t.id === id)?.type;
 }
 
-/** Run24 (5): the library session on a flavour ladder's rung. */
-function librarySessionId(ladderId: string, family: LibraryFamily): string {
+/** Run24 (5): the library session on a flavour ladder's rung, as the runner
+ *  is given it (`ladders`). */
+function librarySessionId(
+  ladderId: string,
+  family: LibraryFamily,
+  ladders: LibraryLadders
+): string {
   const rung = (
     TEMPO_TIERS.some((t) => t.id === ladderId) ? TEMPO_TIERS : INTERVAL_TIERS
   ).findIndex((t) => t.id === ladderId);
-  return LIBRARY_LADDERS[family][Math.max(0, rung)];
+  return ladders[family][Math.max(0, rung)];
 }
 
 /**
@@ -1273,6 +1360,10 @@ export function qualityTemplateId(input: {
    *  one rung past it (Run20), so the first is the first rung however far
    *  into the block it falls. Omitted, the block's position alone decides. */
   highestBefore?: number;
+  /** B8: Harder for a runner whose Standard week holds two already: the rung
+   *  over the one this gives, up to the distance's own top, never in a
+   *  step-back week. */
+  rungLarger?: boolean;
 }): string {
   const tiers = input.flavour === "tempo" ? TEMPO_TIERS : INTERVAL_TIERS;
   const sizeOf = (t: (typeof tiers)[number]) =>
@@ -1295,13 +1386,19 @@ export function qualityTemplateId(input: {
       : ramped;
   }
 
-  let rung = 0;
-  tiers.forEach((tier, i) => {
-    if (sizeOf(tier) <= target) rung = i;
-  });
+  const rungAt = (size: number) => {
+    let at = 0;
+    tiers.forEach((tier, i) => {
+      if (sizeOf(tier) <= size) at = i;
+    });
+    return at;
+  };
+  let rung = rungAt(target);
   if (input.highestBefore != null) {
     rung = Math.min(rung, input.highestBefore + 1);
   }
+  if (input.rungLarger && shape && !shape.isCutback)
+    rung = Math.max(rung, Math.min(rung + 1, rungAt(peak)));
   return tiers[rung].id;
 }
 
@@ -1355,8 +1452,8 @@ function pickLongTemplateId(input: {
   fromStart?: boolean;
   /** Run26 (2): the ladder the sizes are on, kilometres when absent. */
   ladder?: LongLadder;
-  /** The highest rung a new runner's window holds week `weekIndex`'s long
-   *  run to (`newRunnerLongRungCap`), null outside it. */
+  /** The rung a new runner's window holds week `weekIndex`'s long run at
+   *  (`newRunnerLongRungCap`), null outside it. */
   heldRung?: (weekIndex: number) => number | null;
 }): string {
   if (input.phase === "race") return "easy_30";
@@ -1457,8 +1554,7 @@ function rampLongTierId(
     // A new runner's window holds the climb at what their running has
     // built to, -1 while no rung fits it, so the week after the window
     // climbs a rung from there (`newRunnerLongRungCap`).
-    const windowRung = input.heldRung?.(k) ?? null;
-    const rung = windowRung === null ? climbed : Math.min(climbed, windowRung);
+    const rung = input.heldRung?.(k) ?? climbed;
     held.rungs.push(rung);
     held.highest = Math.max(held.highest, rung);
   }
@@ -1547,6 +1643,8 @@ export function scheduleRecoveryWeekV2(input: {
   weekStart: string;
   /** Run20 (5): as the race plan takes it (`RacePlanV2Input`). */
   newRunnerUntil?: string | null;
+  /** A3: and the day their build counts from (`planNewRunnerBuildFrom`). */
+  newRunnerBuildFrom?: string | null;
   /** The race the recovery follows (`runPlan.raceGoal`). */
   race?: { distance: string; targetDate: string } | null;
 }): ScheduledRunDay[] {
@@ -1560,8 +1658,13 @@ export function scheduleRecoveryWeekV2(input: {
   // A new runner's recovery week is that week's run-walk, or the runs the
   // running has built to, as the race plan's weeks are.
   const forRunner = (templateId: string) =>
-    newRunnerTemplate(templateId, weekKey, input.newRunnerUntil)?.id ??
-    templateId;
+    newRunnerTemplate(
+      templateId,
+      weekKey,
+      input.newRunnerUntil,
+      null,
+      input.newRunnerBuildFrom
+    )?.id ?? templateId;
   const steps =
     input.race && input.race.distance in RECOVERY_STEPS
       ? RECOVERY_STEPS[input.race.distance as keyof typeof RECOVERY_STEPS]
@@ -1846,7 +1949,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     : null;
   const trail = isTrailRace(input.raceGoal);
   const descentHeavy = isDescentHeavy(input.raceGoal);
-  const ladder = sizesLongRunsInTime(input.raceGoal) ? TIME_LADDER : KM_LADDER;
   const target = parseLocalDate(input.raceGoal.targetDate);
   // Normalised to the anchor, the way `migrateProgramState` normalises its
   // weekStart: `buildRunDayV2` already keys every run to the week that
@@ -1927,10 +2029,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     weekKey: thisWeekKey,
     runsReadOn,
     runs: input.recentRuns ?? null,
+    runDays: input.weeklyRunDays,
   });
   /** The day a new runner's first weeks end, as the weeks done have moved
    *  it. */
   const newRunnerUntil = runWalk?.until ?? null;
+  /** A3: and the day their build counts from, as the runs done have. */
+  const newRunnerFrom = runWalk?.buildFrom;
 
   // Both of these describe the BLOCK, not the days left. Deriving them from
   // weeks-remaining meant every plan became "compressed" in its final weeks —
@@ -1963,6 +2068,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      no runs read to climb back from. */
   const detrained = input.recentLayoff === "detrained" && !comingBack;
   const gapAlone = input.recentLayoff !== "none" && !comingBack;
+  /* B4, C2: the weeks of a new block that begin inside the recovery from the
+     race before it are easy, without so much as strides: a half set eight
+     days after a marathon had 1 km repeats at day 17 and race pace at 21. */
+  const recoveringUntil = racedUntil(returnRuns, runsReadOn);
+  const recoversIn = (blockWeek: number) =>
+    recoveringUntil !== null &&
+    localDateString(
+      addLocalDays(weekStartDate, (blockWeek - startIndex) * 7)
+    ) <= recoveringUntil;
 
   // `offset` walks the CALENDAR (weeks[0] is always this week); `w` is the
   // runner's position in the BLOCK, which drives phase and load. They
@@ -1985,6 +2099,19 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     !!newRunnerUntil &&
     localDateString(addLocalDays(weekStartDate, -Math.max(0, planStart) * 7)) <
       newRunnerUntil;
+  /** A3: a new runner's first plan for a 5K or a 10K: one whose first week
+   *  was inside the window their long run is held in, the run-walk weeks and
+   *  the build to 40 minutes in one go. A half's or a marathon's climbs the
+   *  plans' own ladder from that window: on the closer rungs it ran out of
+   *  weeks before the race, and the simulated new runner's marathon was one
+   *  to five minutes slower with no fewer injuries. */
+  const newRunnerBlock =
+    (input.raceGoal.distance === "5k" || input.raceGoal.distance === "10k") &&
+    newRunnerHoldsLongRun(
+      localWeekKey(addLocalDays(weekStartDate, -Math.max(0, planStart) * 7)),
+      newRunnerUntil,
+      newRunnerFrom
+    );
   /** Run24 (5): a runner whose starting point says they run regularly. */
   const regularRunner =
     isRunningBaseline(input.runningBaseline) &&
@@ -2025,6 +2152,12 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  template minutes. Sizes only: a prescription keeps the confirmed pace
    *  alone (RUN-EV-08). */
   const blockPace = input.easyPaceSPerKm ?? runsPaceSPerKm ?? statedPace;
+  /** The ladder in km this plan's long runs climb: a new runner's own
+   *  (A3), else the plans'. A plan in time climbs its own in its block. */
+  const kmLadder = newRunnerBlock
+    ? newRunnerLadder(blockPace, input.raceGoal.distance)
+    : KM_LADDER;
+  const ladder = sizesLongRunsInTime(input.raceGoal) ? TIME_LADDER : kmLadder;
   /* Eng1 call 10 (owner, 28 November 2026): every minutes check of the
      block (the runner's time limits, the week held to 15% over the last,
      the taper's minutes) sizes a run at the block's pace too, confirmed or
@@ -2033,6 +2166,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      long-run limit gave a runner at 7:30 /km 16 km long runs, 120 minutes
      of running. What a run shows stays the confirmed pace's (Run21 (5)). */
   const minutesPace = blockPace;
+  /* B1: the session library sized for this runner: by time once their
+     kilometre repeat takes over five minutes. */
+  const dose = libraryDoseFor(blockPace);
   /* Run24 (8): a block whose quality waits for a 40-minute run: one begun
      as a new runner, or a runner who came through the starter goal. */
   const qualityWaits = beginnerBlock || input.cameThroughStarter === true;
@@ -2053,6 +2189,40 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           localDateString(addLocalDays(parseLocalDate(runsReadOn), 1))
         ).longestKm ?? 0)
       : 0;
+  /* B4: a block under its distance's minimum weeks keeps the ordinary rules
+     for a runner already running what the full-length plan would have reached
+     by the week this one starts at (`readyForShortRunway`). Asked when the
+     block is made and, while the answer is no, on the rebuilds of its first
+     four weeks: setup reads no runs, so a runner who joins with a race close
+     shows it by the faster session they then run. Kept once yes. Not a
+     beginner's block, a detrained runner's, nor one below the taper-safe
+     floor, whose weeks are easy whoever runs them. */
+  const readyShort =
+    kept?.readyShort === true ||
+    (compressed &&
+      !belowFloor &&
+      !detrained &&
+      !beginnerBlock &&
+      planStart < READY_ASKED_WEEKS &&
+      isRunningBaseline(input.runningBaseline) &&
+      readyForShortRunway({
+        experience: input.runningBaseline.experience,
+        ranFasterSession: ranFasterSessionLately(input.recentRuns, runsReadOn),
+        now: runningLoadNow(
+          input.runningBaseline,
+          input.recentRuns ?? [],
+          runsReadOn
+        ),
+        planHolds: () =>
+          fullPlanLoadBy(input, {
+            weekStartDate,
+            weeksLeft: totalWeeks,
+            fullWeeks: config.minWeeks + (planWeeks - trainingWeeks),
+            paceSPerKm: blockPace,
+          }),
+      }));
+  /** Whether the block's faster running is held for its few weeks. */
+  const heldShort = compressed && !readyShort;
   /** The inputs to keep, with the long run of `weeks[0]`, the week being
    *  reached, held too. None for a carried block from before they were kept
    *  that had no runs read, which reads them again on its next rebuild. */
@@ -2084,6 +2254,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         ? { qualityFrom: beginnerQualityFrom }
         : {}),
       ...(runWalk ? { runWalk } : {}),
+      ...(readyShort ? { readyShort } : {}),
     };
   };
 
@@ -2177,6 +2348,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const baselineOwnWeek = ladder.inTime
     ? ownWeekOn(ladder, baseLong)
     : kmOwnWeek;
+  /** B5: the minutes a regular runner above the plan's base runs now,
+   *  which a week is topped up to (`fillToOwnWeek`). */
+  const ownMinutes: OwnWeekMinutes | null = baselineOwnWeek
+    ? ownWeekMinutes(
+        input.runningBaseline,
+        Math.min(input.weeklyRunDays, availableRunSlots.length),
+        input.recentRuns ? { runs: input.recentRuns, asOf: runsReadOn } : null
+      )
+    : null;
   /* Run24 (3), deep dive D9: the weeks before a capped block are a rolling
      run (`raceBaseRolling`) on the cycle that runs on into the block's
      step-backs, opening where the block would and climbing to the long run
@@ -2187,8 +2367,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       : w >= -preBlock && isRollingStepBack(w + preBlock, preBlock);
   /** The kilometre ladder's rungs in minutes at the block's pace, which a
    *  new runner's window holds the rolling base's long run to. */
-  const kmLadderMinutes = LONG_RUN_TIERS.map((tier) =>
-    tierMinutesForRunner(tier, blockPace)
+  const kmLadderMinutes = kmLadder.tiers.map((tier) =>
+    tierMinutesForRunner({ km: tier.size, minutes: tier.minutes }, blockPace)
   );
   const rollingBase =
     preBlock > 0
@@ -2199,23 +2379,29 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           },
           isStepBack: (k) => stepsBack(k - preBlock),
           own: kmOwnWeek,
+          longerRuns: ownMinutes?.longerRuns ?? false,
           ownWeekMinutes:
             kmOwnWeek && isRunningBaseline(input.runningBaseline)
               ? input.runningBaseline.weeklyMinutes
               : undefined,
           detrained,
           easyPaceSPerKm: input.easyPaceSPerKm,
+          ladders: dose.ladders,
           ceiling: kmCeiling,
+          ladder: kmLadder,
+          newRunnerSteps: newRunnerBlock,
           holdsNoQuality: (k) => holdsNoQuality(k - preBlock),
+          holdsNoStrides: (k) => recoversIn(k - preBlock),
           gentler: tuning.difficulty === "gentler",
-          holdsTrial: (k) => trialWeeks.has(k - preBlock),
+          holdsTrial: (k) => trialTakesSession(k - preBlock),
           newRunnerLongRung: (k) =>
             newRunnerLongRungCap(
               localDateString(
                 addLocalDays(weekStartDate, (k - preBlock - startIndex) * 7)
               ),
               newRunnerUntil,
-              kmLadderMinutes
+              kmLadderMinutes,
+              newRunnerFrom
             ),
         })
       : null;
@@ -2234,13 +2420,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           (t) =>
             t.id ===
             longTierForKm(
-              inMinutes(LONG_RUN_TIERS[open.longRung].km),
+              inMinutes(kmLadder.tiers[open.longRung].size),
               null,
               longCeiling,
               ladder
             )
         )!.size
-      : LONG_RUN_TIERS[open.longRung].km;
+      : kmLadder.tiers[open.longRung].size;
     if (longKm <= baseLong && open.easyMinutes <= EASY_BASE_MINUTES)
       return baselineOwnWeek;
     const cap =
@@ -2317,6 +2503,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      the block's earlier weeks too, so a ladder starts at its first rung
      when quality begins (Run20 (4)). */
   const holdsNoQuality = (blockWeek: number) =>
+    recoversIn(blockWeek) ||
     isNewRunnerWeek(blockWeek) ||
     (qualityWaits &&
       (beginnerQualityFrom === null ||
@@ -2340,7 +2527,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     const held = newRunnerLongRungCap(
       localDateString(addLocalDays(weekStartDate, (w - startIndex) * 7)),
       newRunnerUntil,
-      ladderMinutes
+      ladderMinutes,
+      newRunnerFrom
     );
     if (held !== null || w !== 0 || !beginnerBlock || !rollingBase) return held;
     // The block's first week after a beginner's rolling base, whose long
@@ -2353,7 +2541,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     ladderMinutes.forEach((minutes, i) => {
       if (minutes <= baseMinutes) rung = i;
     });
-    return rung + 1;
+    // A new runner's 5K or 10K ladder ends at the race, which a long base
+    // may have reached.
+    return Math.min(ladderMinutes.length - 1, rung + 1);
   };
   /** The block's weeks whose long run a return from a break holds under the
    *  plan's, as each is fitted (`fittedWeek`). */
@@ -2406,9 +2596,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
        run-walk weeks and before it holds quality, has 6 x 1 minute
        pick-ups by time in place of its strides every other week. */
     const stridesRunOf = (id: string) =>
-      qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
-        ? pickUpsVariantOf(id)
-        : stridesVariantOf(id);
+      recoversIn(w)
+        ? id
+        : qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
+          ? pickUpsVariantOf(id)
+          : stridesVariantOf(id);
     const longSlot = pickLongRunSlot(runEligibleSlots, input.weekSchedule);
     /** The week's run days besides the long run. */
     const runDays = runEligibleSlots.filter((d) => d !== longSlot);
@@ -2477,6 +2669,29 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // Run20: a medium-long run of an hour or more is demanding, so it is
     // kept off the days beside the long run and the quality sessions.
     const midLongDemanding = tierMinutesOfEasy(midLongId) >= 60;
+    /** Deep dive D16's midweek run, for a week with no day clear of its hard
+     *  ones. */
+    const crowdedMidLongId = easyTierForMinutes(
+      Math.max(CROWDED_MEDIUM_LONG_MINUTES, tierMinutesOfEasy(easyId))
+    );
+    /** The week's easy days in fill order, the day of the runner's midweek
+     *  long run first where theirs has one (B5, `midweekLongFirst`). */
+    const easyDaysInOrder = (order: {
+      easyDays: number[];
+      demandingDays: number[];
+    }): number[] => {
+      const days = easyDaysInFillOrder({
+        ...order,
+        mediumLongDemanding: midLongDemanding,
+      });
+      return ownMinutes?.longerRuns
+        ? midweekLongFirst(
+            days,
+            order.demandingDays.filter((d) => d !== longSlot),
+            longSlot
+          )
+        : days;
+    };
 
     // RUN-M2: race week is identical whether or not the plan is belowFloor —
     // the race on `targetDate` (so `date === raceGoal.targetDate`) plus easy
@@ -2571,7 +2786,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         buildRunDayV2({
           dayIndex: longSlot,
           templateId: floorLongId,
-          type: floorLongId === "easy_30" ? "easy" : "long",
+          type: templateTypeOf(floorLongId) ?? "long",
           weekStart,
         })
       );
@@ -2621,7 +2836,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       buildRunDayV2({
         dayIndex: longSlot,
         templateId: longId,
-        type: longId === "easy_30" ? "easy" : "long",
+        type: templateTypeOf(longId) ?? "long",
         weekStart,
       })
     );
@@ -2652,11 +2867,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // skip intervals if heavily compressed (totalWeeks < minWeeks/2).
       //
       // Pgm6 difficulty knob composes with the safety rules, never
-      // against them — caps only ever tighten:
-      //   gentler → quality every OTHER build week, tempo only (no
-      //             intervals), taper quality dropped.
+      // against them — caps only ever tighten. B8's steps:
+      //   gentler → one session a week where Standard holds two, else one
+      //             every OTHER week; in the build a tempo, on the first
+      //             rung.
       //   harder  → a second quality session in uncompressed build
-      //             weeks with spare slots. Compressed/below-floor
+      //             weeks with spare slots, or, where Standard holds
+      //             two, each a rung larger. Compressed/below-floor
       //             plans IGNORE "harder" (safety caps win).
       const gentler = tuning.difficulty === "gentler";
       // Heavy compression zeroes out ALL build quality — that safety
@@ -2666,7 +2883,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // lost the quality setup's preview and Train's outline showed for
       // them, once the days left dropped under half the minimum (the
       // engine tree's Q7; Eng1 call 19's fix).
-      const skipQualityEntirely = compressed && planWeeks < config.minWeeks / 2;
+      const skipQualityEntirely = heldShort && planWeeks < config.minWeeks / 2;
       /* Run15 — a returning runner gets no hard sessions at all. Intensity is
          simultaneously the least effective way to rebuild an aerobic base and
          the most likely to injure: tempo work in the first six weeks of a
@@ -2680,16 +2897,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
          short horizon spends every week in taper, so the build gate never
          fires and they were handed `8x400` in weeks 2-3 regardless. */
       const detrainedSkipsQuality = detrained;
-      const hardCapApplies = compressed || gentler;
       /* Run24 (5): harder holds a second quality session on four run days
          or more; a regular runner holds one by default on five or more,
          a block begun as a new runner never (Run24 (8)), and gentler
          never. By default only where both sessions have a day clear of
          lifting: harder may put one on a lifting day, a default does not
          (a Tropos heuristic, for a plan beside lifting). */
-      const defaultSecondQuality =
+      const standardHoldsTwo =
         regularRunner &&
-        !gentler &&
         !beginnerBlock &&
         runEligibleSlots.length >= SECOND_QUALITY_RUN_DAYS &&
         runDays.length >= 3 &&
@@ -2702,18 +2917,33 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           (d) =>
             input.weekSchedule.find((day) => day.day === d)?.type !== "both"
         );
+      const harder = tuning.difficulty === "harder";
+      /* B8: a larger rung needs a week with room for it. On a small week
+         over many days it is the fits that size the session, and one a rung
+         larger was given up where the plan's own stood. */
+      const holdsLargerSessions =
+        !heldShort &&
+        !!input.runningBaseline &&
+        input.runningBaseline.weeklyMinutes / runEligibleSlots.length >=
+          LARGER_SESSION_RUN_MINUTES;
       const allowSecondQuality =
-        !compressed && (tuning.difficulty === "harder" || defaultSecondQuality);
+        !heldShort && !gentler && (harder || standardHoldsTwo);
+      /* B8: gentler's week with a session: every week where Standard holds
+         two, every other where it holds one, through the base, the build and
+         the taper, so no two weeks running are without one. */
+      const everyOtherWeek = gentler && !standardHoldsTwo;
+      const gentlerSkips = everyOtherWeek && w % 2 !== 0;
+      const hardCapApplies = heldShort || everyOtherWeek;
       /* Run24 (5), deep dive D5: a base week holds light quality, a
          fartlek or short hills in turn, in place of being all easy, where
          it has a run besides the long run and the medium-long. Not where a
          build would hold none (heavily compressed, a returner, a new
          runner's weeks and a beginner's block before 40 minutes in one go),
-         nor a compressed or gentler block, whose quality is capped. */
+         nor a compressed block, whose quality is capped. */
       const lightBase =
         remaining.length >= 2 &&
-        !compressed &&
-        !gentler &&
+        !heldShort &&
+        !gentlerSkips &&
         !detrainedSkipsQuality &&
         !holdsNoQuality(w);
 
@@ -2727,6 +2957,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
               longDay: longSlot,
               count: 1,
               weekSchedule: input.weekSchedule,
+              easyBeforeLong: gentler,
             })
           : [];
         // Run26 (2): a descent-heavy race's base takes a gentle downhill
@@ -2734,20 +2965,20 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         const baseLight = descentHeavy
           ? DESCENT_BASE_LIGHT_TEMPLATE_IDS
           : BASE_LIGHT_SESSIONS;
+        const lightTurn = everyOtherWeek ? Math.floor(w / 2) : w;
         lightDays.forEach((d) =>
           week.push(
             buildRunDayV2({
               dayIndex: d,
-              templateId: baseLight[w % baseLight.length],
+              templateId: baseLight[lightTurn % baseLight.length],
               type: "intervals",
               weekStart,
             })
           )
         );
-        const baseEasyDays = easyDaysInFillOrder({
+        const baseEasyDays = easyDaysInOrder({
           easyDays: remaining.filter((d) => !lightDays.includes(d)),
           demandingDays: [longSlot, ...lightDays],
-          mediumLongDemanding: midLongDemanding,
         });
         /* Run24 (5), deep dive D5 ("strides twice"): on three run days the
            light session takes the strides run's day, so the week's one
@@ -2786,28 +3017,53 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           distance: input.raceGoal.distance,
           difficulty: tuning.difficulty,
         };
+        const flavoursOf = (k: number) =>
+          qualityFlavoursForWeek({
+            weekIndex: k,
+            phase: phaseOf(k),
+            ...rules,
+            secondQuality: secondQualityIn(k),
+          });
+        /** B6: which of week `k`'s sessions its race-pace long run makes
+         *  easy (`easedBesideRacePace`): one of two, or the one of a two-run
+         *  week. Null where it makes none, or has no such long run. */
+        const easedIn = (k: number): "tempo" | "intervals" | null => {
+          if (!racePaceWeeks.has(k)) return null;
+          const known = racePaceEased.get(k);
+          if (known !== undefined) return known;
+          const flavours = flavoursOf(k);
+          const eased = holdsNoQuality(k)
+            ? null
+            : flavours.length < 2
+              ? runDays.length === 1
+                ? (flavours[0] ?? null)
+                : null
+              : tempoRunsAtRacePace(k, sessionOf("tempo", true, k))
+                ? "tempo"
+                : "intervals";
+          racePaceEased.set(k, eased);
+          return eased;
+        };
         /* Run20: the highest rung each ladder reached in the block's
            earlier weeks, walked under the same rules, so the first session
            of each kind is its first rung and a regenerated week climbs on
            from where the plan had got to; and how many of the week's
            families' turns they took (Run24 (5)). */
-        const ladderBefore = (flavour: "tempo" | "intervals") => {
+        const ladderBefore = (
+          flavour: "tempo" | "intervals",
+          at: number
+        ): { highest: number; turns: number } => {
           const tiers = flavour === "tempo" ? TEMPO_TIERS : INTERVAL_TIERS;
           let highest = -1;
           let turns = 0;
-          for (let k = 0; k < w; k++) {
-            const planned = qualityFlavoursForWeek({
-              weekIndex: k,
-              phase: phaseOf(k),
-              ...rules,
-              secondQuality: secondQualityIn(k),
-            });
+          for (let k = 0; k < at; k++) {
+            const planned = flavoursOf(k);
             if (!planned.includes(flavour)) continue;
             // Run24 (4): a week's time trial takes its tempo, or its one
             // quality session, which then climbs nothing and takes no
             // family's turn.
             if (
-              trialWeeks.has(k) &&
+              trialTakesSession(k) &&
               flavour === (planned.includes("tempo") ? "tempo" : planned[0])
             )
               continue;
@@ -2815,6 +3071,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             // took a family's turn, so a beginner's first session of each
             // kind is its first family's, at its first rung (Run24 (8)).
             if (holdsNoQuality(k)) continue;
+            // B6: the session a race-pace long run's week holds easy waits
+            // for its flavour's next week.
+            if (easedIn(k) === flavour) continue;
             turns += 1;
             const id = qualityTemplateId({
               ...ladder,
@@ -2831,22 +3090,40 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         };
         /** The week's session of a flavour: its ladder's rung, in the
          *  family whose turn it is. */
-        const sessionOf = (flavour: "tempo" | "intervals") => {
-          const before = ladderBefore(flavour);
+        const sessionOf = (
+          flavour: "tempo" | "intervals",
+          /** The week holds a tempo's turn as well. */
+          besideTempo: boolean,
+          at = w
+        ): string => {
+          const before = ladderBefore(flavour, at);
           const families = (
             trail
               ? trailFamilies(descentHeavy)
               : BUILD_FAMILIES[input.raceGoal.distance]
           )[flavour];
-          return librarySessionId(
-            qualityTemplateId({
-              ...ladder,
-              flavour,
-              weekIndex: w,
-              highestBefore: before.highest,
-            }),
-            families[before.turns % families.length]
+          const rung = qualityTemplateId({
+            ...ladder,
+            flavour,
+            weekIndex: at,
+            highestBefore: before.highest,
+            // Over the rung Standard's own walk gives, so its first is the
+            // second rung and no week is two over it.
+            rungLarger: harder && standardHoldsTwo && holdsLargerSessions,
+          });
+          const session = librarySessionId(
+            rung,
+            families[before.turns % families.length],
+            dose.ladders
           );
+          // B1: a 10K's repeats that became cruise intervals would be the
+          // week's second threshold session beside its tempo, so there the
+          // turn is repeats by time.
+          return besideTempo &&
+            flavour === "intervals" &&
+            templateTypeOf(session) === "tempo"
+            ? librarySessionId(rung, "timed", dose.ladders)
+            : session;
         };
         const flavours = qualityFlavoursForWeek({
           weekIndex: w,
@@ -2859,14 +3136,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         });
         if (flavours.length > 0) {
           const qualityType = flavours[0];
-          const qualityId = sessionOf(qualityType);
           const secondQualityHere = flavours.length === 2;
+          const qualityId = sessionOf(qualityType, secondQualityHere);
           const qualitySlots = chooseQualityRunSlots({
             availableDays: remaining,
             longDay: longSlot,
             count: secondQualityHere ? 2 : 1,
             weekSchedule: input.weekSchedule,
             otherDemanding: pairDays,
+            easyBeforeLong: gentler,
           });
           week.push(
             buildRunDayV2({
@@ -2887,7 +3165,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           // remaining slots, i.e. four run days or more.
           if (secondQualityHere) {
             const secondType = flavours[1];
-            const secondId = sessionOf(secondType);
+            const secondId = sessionOf(secondType, true);
             week.push(
               buildRunDayV2({
                 dayIndex: qualitySlots[1],
@@ -2897,10 +3175,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
               })
             );
           }
-          const easyOrder = easyDaysInFillOrder({
+          const easyOrder = easyDaysInOrder({
             easyDays: remaining.filter((day) => !qualitySlots.includes(day)),
             demandingDays: [longSlot, ...pairDays, ...qualitySlots],
-            mediumLongDemanding: midLongDemanding,
           });
           /* Deep dive D16: a week with two quality sessions and no day clear
              of them and the long run put an hour-and-a-half run between
@@ -2909,13 +3186,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
              under the hour, so it is not one more demanding run beside
              them. A Tropos heuristic in the RUN-EV-06 register. Run26 (2):
              the same in a week with a back-to-back run, whose weekend is
-             two demanding days already. */
+             two demanding days already. B5: never under the week's other
+             easy runs, which it was the shortest of for a runner of hour
+             easy runs. */
           const weekMidLongId =
             (secondQualityHere || b2bDay !== null) &&
             midLongDemanding &&
             easyOrder.length > 0 &&
             !clearOf(easyOrder[0], [longSlot, ...pairDays, ...qualitySlots])
-              ? easyTierForMinutes(CROWDED_MEDIUM_LONG_MINUTES)
+              ? crowdedMidLongId
               : midLongId;
           easyOrder.forEach((d, i) =>
             week.push(
@@ -2938,10 +3217,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           // Skip quality this week — all easy; first slot carries the
           // medium-long (RUN-EV-11), the second gains strides
           // (WAVE1-STRIDES).
-          const easyOrder = easyDaysInFillOrder({
+          const easyOrder = easyDaysInOrder({
             easyDays: remaining,
             demandingDays: [longSlot, ...pairDays],
-            mediumLongDemanding: midLongDemanding,
           });
           // Run26 (2): a back-to-back week's medium-long, as above.
           const weekMidLongId =
@@ -2949,7 +3227,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             midLongDemanding &&
             easyOrder.length > 0 &&
             !clearOf(easyOrder[0], [longSlot, ...pairDays])
-              ? easyTierForMinutes(CROWDED_MEDIUM_LONG_MINUTES)
+              ? crowdedMidLongId
               : midLongId;
           easyOrder.forEach((d, i) =>
             week.push(
@@ -2969,8 +3247,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         }
       } else if (phase === "taper") {
         // Taper: 1 short quality + easy. Compressed plans skip the
-        // taper quality entirely (already low volume); gentler drops
-        // it too (freshness over sharpening); a detrained runner drops
+        // taper quality entirely (already low volume); gentler holds it
+        // in the weeks it holds a session (B8); a detrained runner drops
         // it because there is no base to sharpen. Harder does NOT add
         // taper work — taper is about arriving fresh. The easy days take
         // the medium-long first, stepped down (Run22), in the build's
@@ -2978,10 +3256,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         // lower taper volume can release a running-baseline fit, but that
         // must not introduce intensity the build never prescribed.
         if (
-          !compressed &&
-          !gentler &&
+          !heldShort &&
+          !gentlerSkips &&
           !detrainedSkipsQuality &&
-          !newRunnerWeek
+          !newRunnerWeek &&
+          !recoversIn(w)
         ) {
           // Placed like every quality session (RUN-EV-10): away from the
           // long-run slot and off a lifting day where the week allows.
@@ -2990,6 +3269,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             longDay: longSlot,
             count: 1,
             weekSchedule: input.weekSchedule,
+            easyBeforeLong: gentler,
           });
           // Keep the sharpener's slot and the other easy runs' fill order.
           // The easy replacement is shorter than the sharpener: dropping
@@ -2999,7 +3279,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           const heldQuality = taperBuild().heldQuality;
           const sharpenerId = trail
             ? TRAIL_SHARPENER
-            : TAPER_SHARPENER[input.raceGoal.distance];
+            : dose.sized(TAPER_SHARPENER[input.raceGoal.distance]);
           week.push(
             buildRunDayV2({
               dayIndex: taperDay,
@@ -3079,6 +3359,12 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  rolling base before a capped block (Run24 (3)), the trials start there
    *  and run on into the block on the same five weeks. */
   const firstTrialWeek = 1 - preBlock;
+  /** B8: whether the trial takes week `w`'s session. Gentler holds no
+   *  all-out trial, so its weeks keep theirs, but for the first of a runner
+   *  with no paces, an easy run that offers the trial in its place. */
+  const trialTakesSession = (w: number): boolean =>
+    trialWeeks.has(w) &&
+    (tuning.difficulty !== "gentler" || (noBenchmark && w === firstTrialWeek));
   /* Run26 (2): a trail plan speaks in effort and holds no time trial: its
      sessions take no pace for one to set. */
   if (!belowFloor && !detrained && !trail) {
@@ -3097,15 +3383,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       if (fits(at)) trialWeeks.add(at);
     }
   }
-  /* Run24 (5), deep dive D5: a marathon's or a half's later build weeks
-     hold a session of their own at race pace, a long run with blocks at it
-     (`racePaceLongTemplateId`: 2 or 3 x 3 km), every other week from the
-     build's second half, in place of the plain long run. It is the same
-     distance and minutes, so the week runs as far and the weekly hold is
-     the plain run's. Not in a step-back week, the ramp's last (the peak
-     long run stays easy), nor a time trial's, nor a new runner's, a
-     detrained, compressed or gentler block. The order and the turns are a
-     Tropos heuristic. */
+  /* Run24 (5), deep dive D5: a marathon's or a half's build weeks hold a
+     session of their own at race pace, a long run with blocks at it
+     (`racePaceLongTemplateId`), in place of the plain long run, counted
+     back from the race (B6, `racePaceLongWeeks`). It is the same distance
+     and minutes, so the week runs as far and the weekly hold is the plain
+     run's. Not in a step-back week, nor a time trial's, which is the
+     week's hard run, nor the ramp's last (the peak long run stays easy),
+     nor inside the recovery from a race, nor a new runner's, a detrained,
+     compressed or gentler block. */
   const racePaceRace =
     !ladder.inTime &&
     (input.raceGoal.distance === "marathon" ||
@@ -3117,22 +3403,20 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     racePaceRace &&
     !beginnerBlock &&
     !detrained &&
-    !compressed &&
+    !heldShort &&
     !belowFloor &&
     tuning.difficulty !== "gentler"
   ) {
-    const build = Array.from({ length: blockWeeks }, (_, w) => w).filter(
-      (w) => phaseOf(w) === "build"
-    );
-    const from = (build[0] ?? 0) + Math.floor(build.length / 2);
-    let turn = 0;
-    for (const w of build) {
-      if (w < from || stepsBack(w) || w === lastRampWeek || trialWeeks.has(w))
-        continue;
-      if (turn % 2 === 0) racePaceWeeks.add(w);
-      turn += 1;
-    }
+    for (const w of racePaceLongWeeks({
+      lastRampWeek,
+      isBuild: (k) => k >= 0 && phaseOf(k) === "build",
+      skips: (k) => stepsBack(k) || trialTakesSession(k),
+    }))
+      if (!recoversIn(w)) racePaceWeeks.add(w);
   }
+  /** B6: the session week `w` runs easy when its long run holds race-pace
+   *  blocks (`easedBesideRacePace`), by flavour, once asked. */
+  const racePaceEased = new Map<number, "tempo" | "intervals" | null>();
   /* Run26 (2): an ultra's back-to-back weeks (`BACK_TO_BACK_WEEKS`): its
      last build weeks before the taper, counting back from the peak, never
      a step-back week, where the week has a run day beside the long run.
@@ -3145,7 +3429,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     backToBackSlot !== null &&
     !beginnerBlock &&
     !detrained &&
-    !compressed &&
+    !heldShort &&
     !belowFloor &&
     tuning.volume !== "lighter"
   ) {
@@ -3165,7 +3449,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  Eng1 call 12 made the blocks the only race pace a long run holds; read
    *  from every run of the week, a climb that held one easy run or session
    *  short kept the long run plain in every week that would hold them, so a
-   *  runner with a starting point (every plan since R5) never ran them. */
+   *  runner with a starting point (every plan since R5) never ran them.
+   *  B6: a climb held short keeps them out for a runner still building the
+   *  habit. A regular runner's long run is often a rung or two under the
+   *  ramp's all the way to the taper, so the sub-3:30 marathoner whose
+   *  plans this session is for ran none; theirs holds the blocks of the
+   *  distance they do run, fewer kilometres in a shorter run. Who counts as
+   *  regular is their own answer, and the rule is a Tropos heuristic. */
   const withRacePaceLong = (
     week: ScheduledRunDay[],
     w: number
@@ -3174,31 +3464,42 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       !racePaceRace ||
       !racePaceWeeks.has(w) ||
       longHeldBack.has(w) ||
-      week.some((run) => run.type === "long" && run.trainingBasis) ||
+      (baseline?.experience !== "regular" &&
+        week.some((run) => run.type === "long" && run.trainingBasis)) ||
       returnWeekOf(comingBack, week[0]?.weekKey ?? "") !== null
     )
       return week;
-    return week.map((run) => {
-      if (run.type !== "long" || run.userOverride) return run;
-      const templateId = racePaceLongTemplateId(run.templateId, racePaceRace);
-      return templateId
-        ? {
-            ...run,
-            templateId,
-            id: generateScheduledRunId(
-              { dayIndex: run.dayIndex, templateId },
-              run.weekKey!
-            ),
-          }
-        : run;
+    const long = week.find((run) => run.type === "long" && !run.userOverride);
+    const twin = long && racePaceLongTemplateId(long.templateId, racePaceRace);
+    if (!twin) return week;
+    const eased = easedBesideRacePace(week, w);
+    const as = (
+      run: ScheduledRunDay,
+      templateId: string,
+      type: ScheduledRunDay["type"]
+    ): ScheduledRunDay => ({
+      ...run,
+      templateId,
+      type,
+      id: generateScheduledRunId(
+        { dayIndex: run.dayIndex, templateId },
+        run.weekKey!
+      ),
     });
+    return week.map((run) =>
+      run === long
+        ? as(run, twin, "long")
+        : run === eased
+          ? as(run, easyInPlaceOf(run.templateId), "easy")
+          : run
+    );
   };
 
   /* Eng3 call 5 (running 13): the breaks between the runs, for the time
      trials that wait after one. */
   const breaks = returnRuns ? breaksInRuns(returnRuns, runsReadOn) : [];
   const hardSessions = {
-    ladders: LIBRARY_LADDERS,
+    ladders: dose.ladders,
     families: trail
       ? trailFamilies(descentHeavy)
       : BUILD_FAMILIES[input.raceGoal.distance],
@@ -3210,16 +3511,29 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const blockWeekRunsWithTrial = (w: number): ScheduledRunDay[] => {
     const week = blockWeekRuns(w);
     // Eng3 call 5: too soon after a break the week keeps its own session in
-    // the trial's place; the next trial stays where it was.
-    if (!trialWeeks.has(w) || trialWaits(comingBack, breaks, weekKeyOf(w)))
+    // the trial's place; the next trial stays where it was. So does one of a
+    // runner too slow for a trial, and the sessions after it stay the sizes
+    // they were: without the trials they climbed a size sooner each.
+    if (
+      !trialWeeks.has(w) ||
+      !holdsTimeTrials(blockPace) ||
+      trialWaits(comingBack, breaks, weekKeyOf(w))
+    )
       return week;
+    if (tuning.difficulty === "gentler")
+      return gentlerTrialWeek(week, {
+        setsPaces: noBenchmark && w === firstTrialWeek,
+        weekKey: weekKeyOf(w),
+      });
     // The week's tempo, else its quality session (`ladderBefore` skips the
     // one taken), a base week's light session among them. A base week with
     // none takes its strides run where it has a day between it and the long
     // run; a week with neither holds no trial.
     return withTimeTrial(
       week,
-      noBenchmark && w === firstTrialWeek ? "time_trial_3k" : "time_trial_5k",
+      noBenchmark && w === firstTrialWeek
+        ? "time_trial_3k"
+        : dose.sized("time_trial_5k"),
       phaseOf(w) === "base"
     );
   };
@@ -3264,10 +3578,47 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      and the quality are the ramp's own (Run23). A property of the ladder,
      never a rule shown to the runner, and a Tropos heuristic. */
   const cappedWeeks = new Map<number, ScheduledRunDay[]>();
+  /** Week `w` topped up to the runner's own minutes (B5), before the hold
+   *  on its step from the week before. Not in a taper or race week, a plan
+   *  with too few weeks to build (`belowFloor`), or on the lighter volume,
+   *  which asks for less. A week back from a break holds its share of this
+   *  one (`onReturn`). */
+  const ownWeekFilled = (
+    w: number,
+    week: ScheduledRunDay[]
+  ): ScheduledRunDay[] => {
+    const phase = w < 0 ? "base" : phaseOf(w);
+    const weekKey = week[0]?.weekKey;
+    if (
+      !ownMinutes ||
+      !weekKey ||
+      w < -preBlock ||
+      belowFloor ||
+      tuning.volume === "lighter" ||
+      (phase !== "base" && phase !== "build")
+    )
+      return week;
+    return fillToOwnWeek(week, ownMinutes, {
+      stage: stepsBack(w) ? "stepBack" : w > 0 ? phase : "base",
+      keep: [backToBackWeeks.has(w) ? backToBackSlot : null],
+      easyPaceSPerKm: minutesPace,
+      weeksAhead: w - startIndex,
+    });
+  };
+  /** A3: the day of a new runner's long run; null in anyone else's plan. */
+  const buildLongDay = newRunnerUntil
+    ? pickLongRunSlot(
+        beginnerBlock ? starterRunSlots(input.weekSchedule) : availableRunSlots,
+        input.weekSchedule
+      )
+    : null;
+  /** The same day where that run may be an easy run by time
+   *  (`newRunnerLadder`). */
+  const newRunnerLongDay = newRunnerBlock ? buildLongDay : null;
   const blockWeekRuns = (w: number): ScheduledRunDay[] => {
     const cached = cappedWeeks.get(w);
     if (cached) return cached;
-    let week = blockWeekRunsFloored(w);
+    let week = ownWeekFilled(w, blockWeekRunsFloored(w));
     const phase = phaseOf(w);
     // Run24 (3): the rolling base's weeks are held the same way, and the
     // block's first week against the base's last.
@@ -3276,13 +3627,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     if (
       (phase === "base" || phase === "build") &&
       w >= -preBlock &&
-      previous >= -preBlock
+      previous >= -preBlock &&
+      // A new runner's window goes by its own minutes (`newRunnerTemplate`).
+      newRunnerLongRung(w) === null
     )
       week = easeEasyRunsUnder(
         week,
         plannedWeekMinutes(blockWeekRuns(previous), minutesPace) *
           WEEK_RISE_CAP,
-        minutesPace
+        minutesPace,
+        newRunnerLongDay
       );
     cappedWeeks.set(w, week);
     return week;
@@ -3349,6 +3703,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     );
     return { longestKm, easyMinutes: climbed.otherMinutes / otherRuns };
   })();
+  /** A3: whether a run is a new runner's long run by time, an easy rung of
+   *  their ladder past the window that holds it: the ladder's own step holds
+   *  it from there, as it does a long run by distance. */
+  const climbsPastWindow = (row: ScheduledRunDay): boolean =>
+    row.type === "easy" &&
+    row.dayIndex === newRunnerLongDay &&
+    !newRunnerHoldsLongRun(row.weekKey ?? "", newRunnerUntil, newRunnerFrom);
   /* A1, A2: what a return from a break makes of the plan's weeks, one rule
      for the week given and every week shown ahead (Pgm9 STATUS, owner). */
   const returning = onReturn({
@@ -3370,6 +3731,26 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         .flat()
         .map(({ weekKey, templateId }) => ({ weekKey: weekKey!, templateId })),
   });
+  /** B2: the faster runs of someone building a routine, gentle first. */
+  const building =
+    baseline?.experience === "building"
+      ? buildingRunner({
+          baseline,
+          easyPaceSPerKm: climbPace,
+          firstWeek: -preBlock,
+          weekKeyOf,
+          stepsBack,
+          planned: blockWeekRuns,
+          climb: {
+            easyPaceSPerKm: climbPace,
+            atRacePace: !!input.easyPaceSPerKm,
+            timeOnFeet: ladder.inTime,
+            isStepBack: isStepBackWeek,
+          },
+          now: startIndex,
+          runs: hasSavedRuns(returnRuns) ? returnRuns : null,
+        })
+      : null;
   /** A week of the block as the plan holds it: every fit applied, and the
    *  clash flag. As `given` it is the week the person has, whose long run is
    *  by time while no pace of theirs is known (C1). As `build` it is the
@@ -3395,17 +3776,28 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       : week;
     const walked = eligibleWeek.map((row) => {
       const next =
-        row.type === "race"
+        row.type === "race" || climbsPastWindow(row)
           ? null
           : newRunnerTemplate(
               row.templateId,
               row.weekKey ?? "",
               newRunnerUntil,
-              minutesPace
+              minutesPace,
+              newRunnerFrom
             );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
-    const limited = walked.map((row) =>
+    const atWeek = week[0]?.weekKey
+      ? wholeWeeksBetween(blockWeekZero, week[0].weekKey)
+      : null;
+    const buildingWeek = (
+      runs: ScheduledRunDay[],
+      stage: "planned" | "fitted"
+    ) =>
+      building && atWeek !== null && atWeek >= -preBlock
+        ? building.week(runs, atWeek, stage)
+        : runs;
+    const limited = buildingWeek(walked, "planned").map((row) =>
       fitRunToTimeLimit(row, input.runTimeLimits, minutesPace)
     );
     // The person's running, as it has climbed from their starting point by
@@ -3435,27 +3827,41 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             longRunDayOf(limited, weekKey)
           )
         : null;
+    const climbOptions = (from: typeof done) => ({
+      easyPaceSPerKm: climbPace,
+      atRacePace: !!input.easyPaceSPerKm,
+      timeOnFeet: ladder.inTime,
+      isStepBack: isStepBackWeek,
+      done: from,
+    });
     const climbTo = (from: typeof done) =>
       baseline && weekKey
-        ? runningClimb(baseline, weekKey, {
-            easyPaceSPerKm: climbPace,
-            atRacePace: !!input.easyPaceSPerKm,
-            timeOnFeet: ladder.inTime,
-            isStepBack: isStepBackWeek,
-            done: from,
-          })
+        ? runningClimb(baseline, weekKey, climbOptions(from))
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
     const climb = climbTo(lately && lately.week);
-    const fitted = fitWeekToRunningBaseline(
+    const fittedToClimb = fitWeekToRunningBaseline(
       limited,
       baseline,
       climb,
       climbPace,
-      // A taper or race week cuts its running (deep dive D13).
-      isCuttingWeek,
-      !!lately && !!weekKey && returning.sparesSessions(weekKey)
+      {
+        // A taper or race week cuts its running (deep dive D13).
+        cutting: isCuttingWeek,
+        ready:
+          !!baseline &&
+          !!weekKey &&
+          readyForOneFaster(
+            baseline,
+            weekKey,
+            wholeWeeksBetween(blockWeekZero, weekKey) + preBlock,
+            climbOptions(lately && lately.week)
+          ),
+        sparesSessions:
+          !!lately && !!weekKey && returning.sparesSessions(weekKey),
+      }
     );
+    const fitted = buildingWeek(fittedToClimb, "fitted");
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
     // climb does (`holdLongRunToDone`); the weeks ahead climb by the
@@ -3467,10 +3873,17 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       !baseline && lately
         ? holdLongRunToDone(fitted, fitted, {
             tiers: ladder.tiers,
-            floorRung: gapAlone ? Math.min(0, baseLongRung) : baseLongRung,
+            // A3: a new runner's climbs from what they have run, not from
+            // the rung the plan opens anyone else on.
+            floorRung: newRunnerBlock
+              ? 0
+              : gapAlone
+                ? Math.min(0, baseLongRung)
+                : baseLongRung,
             done: lately.longRun,
             paceSPerKm: climbPace,
             readOn: runsReadOn,
+            easyLongDay: newRunnerLongDay,
           })
         : fitted;
     const sized =
@@ -3502,9 +3915,22 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             longRunLimitMinutes: input.runTimeLimits?.longRunMinutes,
           })
         : paired;
-    return given.map((row, index) => {
+    // A3: and a new runner's says the run it starts from after a break.
+    const said =
+      weekKey && weekKey === thisWeekKey && weekKey <= runsReadOn
+        ? withBuildStart(given, {
+            weekKey,
+            longDay: buildLongDay,
+            progress: runWalk,
+            runs: input.recentRuns ?? null,
+            runDays: input.weeklyRunDays,
+            readOn: runsReadOn,
+          })
+        : given;
+    return said.map((row) => {
       const rd =
-        row === week[index]
+        // A fit may give a run up (B2), which moves the rest along.
+        week.includes(row)
           ? row
           : { ...row, id: generateScheduledRunId(row, row.weekKey!) };
       return HARD_RUN_TYPES.has(rd.type) && bothDays.has(rd.dayIndex)
@@ -3576,11 +4002,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // the ramp's size held to no more than the medium-long was; with no
       // easy run at all, the ramp's sizes stand.
       const easy = planned
-        .map((run, i) => ({
-          run,
-          planned: minutesOf(run),
-          held: minutesOf(week[i]),
-        }))
+        .flatMap((run) => {
+          // A run the fit gave up (B2) was not held.
+          const kept = week.find((day) => day.dayIndex === run.dayIndex);
+          return kept
+            ? [{ run, planned: minutesOf(run), held: minutesOf(kept) }]
+            : [];
+        })
         // Run26 (2): an ultra's back-to-back run is the weekend's, not
         // the week's medium-long; the taper keeps none.
         .filter(
@@ -3689,32 +4117,6 @@ function pickRaceTemplateId(distance: RaceDistance): string {
   }
 }
 
-/**
- * PR-D / PR-E: recovery duration by race distance, in whole weeks.
- * Used by `completeRunDay` to set `runPlan.recoveryEndDate` when a
- * race-day runDay transitions to completed_*. Standard coach
- * periodisation: bigger races → longer recovery.
- */
-export function recoveryWeeksForDistance(distance: RaceDistance): number {
-  switch (distance) {
-    case "5k":
-      return 1;
-    case "10k":
-      return 2;
-    case "half":
-      return 3;
-    case "marathon":
-      return 4;
-    // Run26 (2): a 50K the marathon's four weeks, a 50 miler and a 100K
-    // five (`RECOVERY_STEPS`). Tropos heuristics.
-    case "50k":
-      return 4;
-    case "50mi":
-    case "100k":
-      return 5;
-  }
-}
-
 /* ─────────────────────────────────────────────
    Run24 (3) · Rolling plans, and the base before a far race
    ───────────────────────────────────────────── */
@@ -3777,6 +4179,83 @@ function ownWeekOf(input: {
   };
 }
 
+/** B4: how many weeks into a short block its runner's readiness is still
+ *  asked, the four the starting point's own running counts for
+ *  (`runningClimb`). A Tropos heuristic. */
+const READY_ASKED_WEEKS = 4;
+
+/** B4: the running a person does now: the larger of what they said within
+ *  the last four weeks and what their saved runs of that month show. */
+function runningLoadNow(
+  baseline: RunningBaseline,
+  runs: readonly DatedRun[],
+  onKey: string
+): RunningLoad {
+  const done = recentRunning(
+    runs,
+    localDateString(addLocalDays(parseLocalDate(onKey), 1))
+  );
+  const saidLately =
+    wholeWeeksBetween(baseline.confirmedAt, onKey) < READY_ASKED_WEEKS;
+  const longest = done.longestMinutes ?? 0;
+  return {
+    longestMinutes: Math.max(
+      longest,
+      saidLately ? baseline.longestRunMinutes : 0
+    ),
+    weeklyMinutes: Math.max(
+      longest + (done.otherMinutes ?? 0),
+      saidLately ? baseline.weeklyMinutes : 0
+    ),
+  };
+}
+
+/**
+ * B4: the longest run and the biggest week the race's shortest full plan has
+ * reached by the week that leaves `weeksLeft`: the same race on the same run
+ * days at the same pace, made `fullWeeks` out by a runner who gave no
+ * starting point. The most of the weeks up to it, so a step-back week does
+ * not lower what is asked.
+ */
+function fullPlanLoadBy(
+  input: RacePlanV2Input,
+  at: {
+    weekStartDate: Date;
+    weeksLeft: number;
+    fullWeeks: number;
+    paceSPerKm: number | null;
+  }
+): RunningLoad {
+  const index = Math.max(0, at.fullWeeks - at.weeksLeft);
+  const start = localDateString(addLocalDays(at.weekStartDate, -index * 7));
+  const full = generateRacePlanV2({
+    weekSchedule: input.weekSchedule,
+    raceGoal: input.raceGoal,
+    weeklyRunDays: input.weeklyRunDays,
+    tuning: input.tuning,
+    currentDate: start,
+    weekStart: start,
+    recentLayoff: "none",
+    easyPaceSPerKm: at.paceSPerKm,
+  });
+  const weeks = full.weeks.slice(0, index + 1);
+  return {
+    longestMinutes: Math.max(
+      0,
+      ...weeks.flat().flatMap((run) => {
+        const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+        return template && run.type === "long"
+          ? [plannedRunMinutes(template, at.paceSPerKm)]
+          : [];
+      })
+    ),
+    weeklyMinutes: Math.max(
+      0,
+      ...weeks.map((week) => plannedWeekMinutes(week, at.paceSPerKm))
+    ),
+  };
+}
+
 /** A week's planned minutes, every run but the race, at `easyPaceSPerKm`. */
 function plannedWeekMinutes(
   week: readonly ScheduledRunDay[],
@@ -3787,7 +4266,7 @@ function plannedWeekMinutes(
     return (
       total +
       (template && run.type !== "race"
-        ? plannedRunMinutes(template, easyPaceSPerKm)
+        ? weekMinutesOf(template, easyPaceSPerKm)
         : 0)
     );
   }, 0);
@@ -3796,12 +4275,16 @@ function plannedWeekMinutes(
 /**
  * A week held to `capMinutes` (Run24 (6)'s weekly hold, and a rolling
  * week's horizon): its easy runs give way, the longest first, a tier at a
- * time, never under the base 30. The long run and the quality stay.
+ * time, never under the base 30. The long run and the quality stay, and so
+ * do the run on `longDay`, a new runner's long run by time (A3), and an easy
+ * run a starting point put in the long run's place (B2): in a week of two
+ * runs it was the one to give way, 50 minutes to 30.
  */
 function easeEasyRunsUnder(
   week: ScheduledRunDay[],
   capMinutes: number,
-  easyPaceSPerKm: number | null | undefined
+  easyPaceSPerKm: number | null | undefined,
+  longDay: number | null = null
 ): ScheduledRunDay[] {
   let held = week;
   while (
@@ -3810,7 +4293,17 @@ function easeEasyRunsUnder(
   ) {
     const easy = held
       .map((run, i) => ({ run, i, tier: easyTierBelow(run.templateId) }))
-      .filter(({ run, tier }) => run.type === "easy" && tier !== null)
+      .filter(
+        ({ run, tier }) =>
+          run.type === "easy" &&
+          tier !== null &&
+          run.dayIndex !== longDay &&
+          !isLongRunTemplate(
+            RUN_TEMPLATES.find(
+              (t) => t.id === run.trainingBasis?.originalTemplateId
+            )
+          )
+      )
       .sort(
         (a, b) =>
           tierMinutesOfEasy(easyVariantOf(b.run.templateId).plain) -
@@ -3838,13 +4331,19 @@ function easeEasyRunsUnder(
  * A week with a time trial in it (Run24 (4)): the trial takes the week's
  * tempo, else its quality session, else, where `onStrides`, its strides run
  * when that has a day between it and the long run. A week with none of
- * those holds no trial.
+ * those holds no trial. `offers` (B7) is the trial an easy run is given in
+ * place of and says is there to take.
  */
 function withTimeTrial(
   week: ScheduledRunDay[],
   trialId: string,
-  onStrides: boolean
+  onStrides: boolean,
+  offers: { trialId: string; on: string } | null = null
 ): ScheduledRunDay[] {
+  const type =
+    RUN_TEMPLATES.find((t) => t.id === trialId)?.type === "easy"
+      ? "easy"
+      : "intervals";
   const tempo = week.findIndex((run) => run.type === "tempo");
   const quality =
     tempo >= 0 ? tempo : week.findIndex((run) => run.type === "intervals");
@@ -3867,14 +4366,91 @@ function withTimeTrial(
       ? {
           ...run,
           templateId: trialId,
-          type: "intervals",
+          type,
           id: generateScheduledRunId(
             { dayIndex: run.dayIndex, templateId: trialId },
             run.weekKey!
           ),
+          ...(offers
+            ? {
+                trainingBasis: {
+                  originalTemplateId: offers.trialId,
+                  confirmedAt: offers.on,
+                  reason: "trialOffer" as const,
+                },
+              }
+            : {}),
         }
       : run
   );
+}
+
+/**
+ * B8: a gentler plan's week whose turn a time trial comes round in. None is
+ * all out. For a runner with no paces the first is an easy run that offers
+ * the trial (B7's way), since running it is what sets them; a later one is a
+ * light session in a week that holds none, and nothing in a week with one.
+ */
+function gentlerTrialWeek(
+  week: ScheduledRunDay[],
+  at: { setsPaces: boolean; weekKey: string }
+): ScheduledRunDay[] {
+  if (at.setsPaces)
+    return withTimeTrial(week, easyInPlaceOf("time_trial_3k"), true, {
+      trialId: "time_trial_3k",
+      on: at.weekKey,
+    });
+  return week.some((run) => run.type === "tempo" || run.type === "intervals")
+    ? week
+    : withTimeTrial(week, BASE_LIGHT_SESSIONS[0], true);
+}
+
+/** Whether build week `w`'s tempo runs at race pace (`racePaceWork`): a
+ *  tempo's blocks, never a progression run's finish or cruise intervals. */
+const tempoRunsAtRacePace = (w: number, templateId: string): boolean =>
+  !!RUN_TEMPLATES.find((t) => t.id === templateId)?.config.tempo &&
+  buildTempoAtRacePace(w, templateId);
+
+/**
+ * B6: the session that is run easy in a week whose long run holds race-pace
+ * blocks. Those blocks are a hard session, so a week with two others keeps
+ * one of them: the tempo gives way where it would be at race pace too
+ * (`tempoRunsAtRacePace`), else the repeats do. A week with one other keeps
+ * it, where a third run is easy: on two runs a week the other is the easy
+ * one. Holding such a week to two hard runs, and which one gives way, are
+ * Tropos heuristics.
+ */
+function easedBesideRacePace(
+  week: readonly ScheduledRunDay[],
+  w: number
+): ScheduledRunDay | null {
+  const hard = week.filter(
+    (run) => run.type === "tempo" || run.type === "intervals"
+  );
+  const may = hard.filter(
+    (run) => !run.userOverride && !run.templateId.startsWith("time_trial")
+  );
+  if (hard.length < 2) return week.length === 2 ? (may[0] ?? null) : null;
+  return (
+    may.find((run) => tempoRunsAtRacePace(w, run.templateId)) ??
+    may.find((run) => run.type === "intervals") ??
+    null
+  );
+}
+
+/**
+ * The easy run that takes a session's place, of its length: the longest
+ * everyday easy rung (30 to 50 minutes) not past the session's minutes. B6:
+ * the second session of a week whose long run holds race-pace blocks.
+ */
+function easyInPlaceOf(sessionId: string): string {
+  const minutes =
+    RUN_TEMPLATES.find((t) => t.id === sessionId)?.estimatedDuration ??
+    EASY_BASE_MINUTES;
+  const everyday = EASY_RUN_TIERS.filter((t) => t.minutes <= 50);
+  return (
+    [...everyday].reverse().find((t) => t.minutes <= minutes) ?? everyday[0]
+  ).id;
 }
 
 /** A rolling run's level in one week: the long run's rung, an easy run's
@@ -3917,6 +4493,10 @@ function holdLongRunToDone(
     paceSPerKm: number | null | undefined;
     /** The day the runs were read, "YYYY-MM-DD". */
     readOn: string;
+    /** A3: the day of a new runner's long run past their window, an easy run
+     *  by time on their ladder's first rungs. Unheld, it asked for 50
+     *  minutes of someone whose longest run ever was 30. */
+    easyLongDay?: number | null;
   }
 ): ScheduledRunDay[] {
   if (input.floorRung < 0) return week;
@@ -3937,9 +4517,10 @@ function holdLongRunToDone(
     input.done.longestMinutes ?? 0,
     input.done.longestKm ?? 0
   );
-  return week.map((row, index) => {
+  const heldWeek = week.map((row, index) => {
     if (
-      row.type !== "long" ||
+      (row.type !== "long" &&
+        (row.type !== "easy" || row.dayIndex !== input.easyLongDay)) ||
       row.completed ||
       row.userOverride ||
       row.trainingBasis ||
@@ -3957,14 +4538,50 @@ function holdLongRunToDone(
     });
     if (held >= rung) return row;
     return {
-      ...row,
-      templateId: input.tiers[held].id,
+      ...withRun(row, input.tiers[held].id),
       trainingBasis: {
         originalTemplateId: planned[index]?.templateId ?? row.templateId,
         confirmedAt: input.readOn,
         reason: "runs" as const,
       },
     };
+  });
+  const long = heldWeek.find((row) => row.dayIndex === input.easyLongDay);
+  return long ? withEasyRunsUnder(heldWeek, long, input.paceSPerKm) : heldWeek;
+}
+
+/**
+ * A3: a new runner's week with no other easy run longer than its long run.
+ * The runs done hold the long run, and the easy runs beside it went on up the
+ * plan's own calendar: 60 minutes the day before a long run held to 50.
+ */
+function withEasyRunsUnder(
+  week: ScheduledRunDay[],
+  long: ScheduledRunDay,
+  paceSPerKm: number | null | undefined
+): ScheduledRunDay[] {
+  const templateFor = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
+  const minutesOf = (id: string) => {
+    const template = templateFor(id);
+    return template ? plannedRunMinutes(template, paceSPerKm) : 0;
+  };
+  const most = minutesOf(long.templateId);
+  return week.map((row) => {
+    if (
+      row === long ||
+      row.type !== "easy" ||
+      row.completed ||
+      row.userOverride ||
+      (row.status && row.status !== "planned") ||
+      minutesOf(row.templateId) <= most
+    )
+      return row;
+    const tier = EASY_RUN_TIERS.filter((t) => t.minutes <= most).at(-1);
+    if (!tier)
+      return long.type === "easy" ? withRun(row, long.templateId) : row;
+    const variant = /_[a-z]+$/.exec(row.templateId)?.[0] ?? "";
+    const same = `${tier.id}${variant}`;
+    return withRun(row, templateFor(same) ? same : tier.id);
   });
 }
 
@@ -3992,15 +4609,29 @@ function rollingRun(input: {
   /** The runner's own week's minutes, which the horizon's week is never
    *  under. */
   ownWeekMinutes?: number;
+  /** B5: their runs besides the long one average an hour or more, so the
+   *  week's midweek long run has a day of its own (`midweekLongFirst`). */
+  longerRuns: boolean;
   /** A detrained runner's: the run stays at its opening and holds no
    *  quality or strides, as a race plan's weeks back do (Run15). */
   detrained: boolean;
   easyPaceSPerKm: number | null | undefined;
+  /** The session library sized for the runner (`sessionDoseFor`). */
+  ladders: LibraryLadders;
   ceiling: LongRunCeiling | null;
+  /** The ladder in km its long run climbs: a new runner's own (A3), else
+   *  the plans'. */
+  ladder: LongLadder;
+  /** A3: a new runner's first plan, whose long run climbs from the window
+   *  that held it, on rungs closer than the plans' 2 km. */
+  newRunnerSteps: boolean;
   /** Week `k` holds no tempo, intervals or light session, only strides: a
    *  new runner's weeks, a block begun as one until they have run 40
    *  minutes (Run24 (8)). */
   holdsNoQuality: (k: number) => boolean;
+  /** Week `k` holds no strides either: it is inside the recovery from a
+   *  race. */
+  holdsNoStrides: (k: number) => boolean;
   gentler: boolean;
   /** Week `k` holds a time trial, which takes its quality session, so that
    *  session climbs nothing and takes no family's turn (as `ladderBefore`
@@ -4011,9 +4642,12 @@ function rollingRun(input: {
   newRunnerLongRung?: (k: number) => number | null;
 }) {
   const { spec, isStepBack } = input;
+  const { tiers } = input.ladder;
   const rungOf = (km: number) =>
-    LONG_RUN_TIERS.findIndex(
-      (t) => t.id === longTierForKm(km, input.easyPaceSPerKm, input.ceiling)
+    tiers.findIndex(
+      (t) =>
+        t.id ===
+        longTierForKm(km, input.easyPaceSPerKm, input.ceiling, input.ladder)
     );
   const startRung = Math.max(0, rungOf(input.own?.longKm ?? spec.startLongKm));
   const topRung = input.detrained
@@ -4045,6 +4679,27 @@ function rollingRun(input: {
    *  after and one every `spec.weeksPerLongRung` builds, not from where the
    *  plan's own climb got to while they walked. */
   let window: { rung: number; builds: number } | null = null;
+  /** A3: how many builds a new runner's long run takes to its next rung: the
+   *  plan's own rate, a 2 km rung every `spec.weeksPerLongRung`, and one a
+   *  build on the rungs closer than that. */
+  const buildsTo = (rung: number) =>
+    Math.max(
+      1,
+      Math.round(
+        (spec.weeksPerLongRung * (tiers[rung].size - tiers[rung - 1].size)) / 2
+      )
+    );
+  /** A3: a new runner's rung `done` builds past the window at `from`: one on
+   *  the week after it, then at the plan's rate. */
+  const newRunnerRung = (from: number, done: number) => {
+    let rung = Math.min(topRung, Math.max(0, from + 1));
+    let left = done;
+    while (rung < topRung && left >= buildsTo(rung + 1)) {
+      rung += 1;
+      left -= buildsTo(rung);
+    }
+    return rung;
+  };
   /** `highestRung` as each week left it. */
   const highestThrough: number[] = [];
   let lastEasy = startEasy;
@@ -4055,8 +4710,17 @@ function rollingRun(input: {
       let level: RollingLevel;
       if (j > 0 && isStepBack(j)) {
         const easy = Math.max(EASY_BASE_MINUTES, lastEasy - 10);
+        // A3: inside a new runner's window the long run is the window's,
+        // the size of the week's other runs, which no step back is under.
+        const held = input.newRunnerSteps
+          ? (input.newRunnerLongRung?.(j) ?? null)
+          : null;
+        if (held !== null) {
+          window = { rung: held, builds };
+          highestRung = Math.max(highestRung, held);
+        }
         level = {
-          longRung: Math.max(0, highestRung - 1),
+          longRung: Math.max(0, held ?? highestRung - 1),
           easyMinutes: easy,
           mediumLongMinutes: easy,
         };
@@ -4069,15 +4733,21 @@ function rollingRun(input: {
         if (held !== null) window = { rung: held, builds: builds + 1 };
         const climbed =
           held !== null
-            ? Math.min(planned, held)
-            : window
-              ? Math.min(
-                  planned,
-                  window.rung +
-                    1 +
-                    Math.floor((builds - window.builds) / spec.weeksPerLongRung)
-                )
-              : planned;
+            ? input.newRunnerSteps
+              ? held
+              : Math.min(planned, held)
+            : window && input.newRunnerSteps
+              ? newRunnerRung(window.rung, builds - window.builds)
+              : window
+                ? Math.min(
+                    planned,
+                    window.rung +
+                      1 +
+                      Math.floor(
+                        (builds - window.builds) / spec.weeksPerLongRung
+                      )
+                  )
+                : planned;
         // A week the window holds under the ladder's first rung runs the
         // window's own run (`newRunnerTemplate`); the ladder's foot stands in.
         const longRung = Math.max(0, climbed);
@@ -4088,7 +4758,7 @@ function rollingRun(input: {
         // The medium-long is a tier over the easy runs, and stays under
         // the long run, by its minutes at the runner's pace.
         const longMinutes = tierMinutesForRunner(
-          LONG_RUN_TIERS[longRung],
+          { km: tiers[longRung].size, minutes: tiers[longRung].minutes },
           input.easyPaceSPerKm
         );
         level = {
@@ -4120,6 +4790,9 @@ function rollingRun(input: {
     ownReps: spec.rotation.includes("reps"),
   });
   let buildsSeen = 0;
+  /** B8: gentler's last week with a session, and the turns it has taken. */
+  let gentlerLast = -2;
+  let gentlerTurns = 0;
   /** How far up each ladder the run has climbed, and how many turns each
    *  kind of session has taken. */
   const climbed = { tempo: 0, intervals: 0, reps: 0 };
@@ -4151,8 +4824,21 @@ function rollingRun(input: {
         buildsSeen += 1;
       }
       if (input.detrained || input.holdsNoQuality(j)) quality = "strides";
-      // Gentler keeps to the tempo ladder's first rung, as a block's does.
-      if (input.gentler && quality !== "tempo") quality = "strides";
+      // B8: gentler holds a session every other week, the rotation's own
+      // turns with a tempo in place of the intervals and a light session in
+      // place of the short reps, on the tempo ladder's first rung.
+      if (input.gentler && quality !== "strides") {
+        if (j - gentlerLast < 2) quality = "strides";
+        else {
+          gentlerLast = j;
+          if (j > 0) {
+            const turn = spec.rotation[gentlerTurns % spec.rotation.length];
+            quality =
+              turn === "intervals" ? "tempo" : turn === "reps" ? "light" : turn;
+            gentlerTurns += 1;
+          }
+        }
+      }
       // A trial takes the week's session, which then climbs nothing and
       // takes no family's turn.
       const counts = !input.holdsTrial(j);
@@ -4165,9 +4851,7 @@ function rollingRun(input: {
         // Short reps at repetition pace climb their own ladder, as far as
         // the spec's intervals do.
         session =
-          LIBRARY_LADDERS.repetition[
-            Math.min(topOf("intervals"), climbed.reps)
-          ];
+          input.ladders.repetition[Math.min(topOf("intervals"), climbed.reps)];
         if (counts) climbed.reps += 1;
       } else if (quality === "tempo" || quality === "intervals") {
         const tiers = quality === "tempo" ? TEMPO_TIERS : INTERVAL_TIERS;
@@ -4175,7 +4859,8 @@ function rollingRun(input: {
         session = librarySessionId(
           tiers[input.gentler ? 0 : Math.min(topOf(quality), climbed[quality])]
             .id,
-          kinds[turns[quality] % kinds.length]
+          kinds[turns[quality] % kinds.length],
+          input.ladders
         );
         if (counts) {
           climbed[quality] += 1;
@@ -4200,12 +4885,12 @@ function rollingRun(input: {
     const remaining = runSlots.filter((d) => d !== longSlot);
     const easyId = easyTierForMinutes(level.easyMinutes);
     const mediumLongId = easyTierForMinutes(level.mediumLongMinutes);
-    const longId = LONG_RUN_TIERS[level.longRung].id;
+    const longId = tiers[level.longRung].id;
     const week: ScheduledRunDay[] = [
       buildRunDayV2({
         dayIndex: longSlot,
         templateId: longId,
-        type: "long",
+        type: templateTypeOf(longId) ?? "long",
         weekStart,
       }),
     ];
@@ -4223,6 +4908,7 @@ function rollingRun(input: {
             longDay: longSlot,
             count: 1,
             weekSchedule,
+            easyBeforeLong: input.gentler,
           })
         : [];
     if (session && qualityDays.length > 0)
@@ -4230,21 +4916,26 @@ function rollingRun(input: {
         buildRunDayV2({
           dayIndex: qualityDays[0],
           templateId: session,
-          type: planned.quality === "tempo" ? "tempo" : "intervals",
+          // B1: a slower runner's 10K repeats are cruise intervals.
+          type: templateTypeOf(session) === "tempo" ? "tempo" : "intervals",
           weekStart,
         })
       );
-    const easyDays = easyDaysInFillOrder({
+    const inOrder = easyDaysInFillOrder({
       easyDays: remaining.filter((d) => !qualityDays.includes(d)),
       demandingDays: [longSlot, ...qualityDays],
       mediumLongDemanding: tierMinutesOfEasy(mediumLongId) >= 60,
     });
+    const easyDays = input.longerRuns
+      ? midweekLongFirst(inOrder, qualityDays, longSlot)
+      : inOrder;
     easyDays.forEach((d, i) => {
       // The medium-long first, then strides on the next easy run, or on
       // the medium-long when it is the week's one easy run and the week
       // holds no session.
       const strides =
         !input.detrained &&
+        !input.holdsNoStrides(k) &&
         (i === 1 || (easyDays.length === 1 && qualityDays.length === 0));
       const id = i === 0 ? mediumLongId : easyId;
       week.push(
@@ -4257,19 +4948,22 @@ function rollingRun(input: {
       );
     });
     // The horizon's week: past it, the easy runs give way.
-    return easeEasyRunsUnder(week, topWeek, input.easyPaceSPerKm).sort(
-      (a, b) => weekPosition(a.dayIndex) - weekPosition(b.dayIndex)
-    );
+    return easeEasyRunsUnder(
+      week,
+      topWeek,
+      input.easyPaceSPerKm,
+      input.newRunnerSteps ? longSlot : null
+    ).sort((a, b) => weekPosition(a.dayIndex) - weekPosition(b.dayIndex));
   };
 
-  /** The highest rung (`LONG_RUN_TIERS`) the long run has held by the end
+  /** The highest rung of the ladder the long run has held by the end
    *  of week `k`, -1 where a new runner's window held none. */
   const highestRungThrough = (k: number): number => {
     levelAt(k);
     return highestThrough[k];
   };
 
-  /** The rung the long run opens on (`LONG_RUN_TIERS`), which the one
+  /** The rung the long run opens on, on its ladder, which the one
    *  climb rule never holds it under (Eng1 call 13). */
   return { levelAt, weekRuns, startRung, highestRungThrough };
 }
@@ -4299,6 +4993,9 @@ export interface RollingPlanInput {
   runningBaseline?: RunningBaseline | null;
   runTimeLimits?: RunTimeLimits | null;
   newRunnerUntil?: string | null;
+  /** A3: the day a new runner's build counts from, where the runs done have
+   *  moved it (`RunWalkProgress.buildFrom`). */
+  newRunnerBuildFrom?: string | null;
   /** Run24 (8), as `RacePlanV2Input.cameThroughStarter`. */
   cameThroughStarter?: boolean;
   /** Run24 (8): the first week a plan whose quality waits may hold it, as
@@ -4357,8 +5054,9 @@ function rollingPlanBegunAsNewRunner(
  * the goal's time trials (Run24 (4)) and every fit a race plan's weeks take:
  * a new runner's run-walk weeks, the time limits, and the climb from the
  * runner's starting point. Pgm6's knobs apply: a lighter or bigger long
- * run moves the horizon's long run, and gentler keeps the sessions to
- * strides and the tempo ladder's first rung. Its sessions are the session
+ * run moves the horizon's long run, and gentler holds a session every other
+ * week, light or on the tempo ladder's first rung, with no all-out trial
+ * (B8); harder changes none of these plans. Its sessions are the session
  * library's (Run24 (5)), chosen as `rollingRun` says. One week per entry,
  * from `weekStart`.
  * Tropos heuristics in the RUN-EV-06 register.
@@ -4378,6 +5076,10 @@ export function generateRollingPlan(
       ),
     },
   };
+  /** B7: the most a week of a regular runner's Keep fit holds. */
+  const topMinutes = isRunningBaseline(input.runningBaseline)
+    ? keepFitTopMinutes(input.goal, input.runningBaseline)
+    : null;
   const count = Math.max(1, Math.trunc(input.weeks ?? 1));
   const weekStartDate = startOfLocalWeek(parseLocalDate(input.weekStart));
   const planWeek = Math.max(0, Math.trunc(input.planWeek));
@@ -4411,7 +5113,13 @@ export function generateRollingPlan(
   const beginnerQualityFrom = qualityWaits
     ? keptBeginnerQualityWeek(input.qualityFrom, input.recentRuns)
     : null;
+  const recoveringUntil = racedUntil(returnRuns, runsReadOn);
+  /** B4, C2: a week inside the recovery from a race just run is easy, as a
+   *  race block's is. */
+  const recoversIn = (k: number) =>
+    recoveringUntil !== null && weekKeyOf(k) <= recoveringUntil;
   const holdsNoQuality = (k: number) =>
+    recoversIn(k) ||
     (!!input.newRunnerUntil && weekKeyOf(k) < input.newRunnerUntil) ||
     (qualityWaits &&
       (beginnerQualityFrom === null || weekKeyOf(k) < beginnerQualityFrom));
@@ -4429,7 +5137,19 @@ export function generateRollingPlan(
     input.easyPaceSPerKm ??
     (input.recentRuns ? recentPace(input.recentRuns, runsReadOn) : null) ??
     statedPaceSPerKm(baseline);
-  const own =
+  /* A3: a new runner's first plan climbs its long run on their own ladder,
+     as a race block does, to the distance the goal builds to. */
+  const newRunnerPlan = newRunnerHoldsLongRun(
+    weekKeyOf(0),
+    input.newRunnerUntil,
+    input.newRunnerBuildFrom
+  );
+  const kmLadder = newRunnerPlan
+    ? newRunnerLadder(climbPace, ROLLING_GOAL_DISTANCE[input.goal])
+    : KM_LADDER;
+  /* B1: the session library sized for this runner, as a race block's. */
+  const dose = libraryDoseFor(climbPace);
+  const startingWeek =
     detrained || beginnerPlan
       ? null
       : ownWeekOf({
@@ -4440,6 +5160,59 @@ export function generateRollingPlan(
           runSlots: availableRunSlots.length,
           openingLongKm: spec.startLongKm,
         });
+  /* B7: a regular runner's Keep fit holds the long run they gave, not the
+     rung under it (`keepFitLongRungs`), and has the top week's minutes to
+     grow into whatever they start from: past the goal's own 180 minutes a
+     week it held 200 and 250 at 200 and 250. */
+  const keptRungs =
+    startingWeek && baseline && topMinutes !== null
+      ? keepFitLongRungs(
+          kmLadder.tiers.map((tier) =>
+            tierMinutesForRunner(
+              { km: tier.size, minutes: tier.minutes },
+              climbPace
+            )
+          ),
+          baseline,
+          input.weeklyRunDays
+        )
+      : null;
+  const own =
+    startingWeek && keptRungs && tuning.volume !== "lighter"
+      ? {
+          ...startingWeek,
+          longKm: Math.max(
+            startingWeek.longKm,
+            kmLadder.tiers[keptRungs.kept].size
+          ),
+        }
+      : startingWeek;
+  if (own && keptRungs && topMinutes !== null) {
+    const { horizon } = spec;
+    const long = kmLadder.tiers[keptRungs.top];
+    if (tuning.volume !== "lighter")
+      horizon.longKm = Math.max(horizon.longKm, long.size);
+    const otherRuns = Math.max(
+      1,
+      Math.min(input.weeklyRunDays, availableRunSlots.length) - 1
+    );
+    // An hour at most, the longest easy run beside a session and a long run.
+    horizon.easyMinutes = Math.max(
+      horizon.easyMinutes,
+      Math.min(
+        60,
+        Math.ceil(
+          (topMinutes -
+            tierMinutesForRunner(
+              { km: long.size, minutes: long.minutes },
+              climbPace
+            )) /
+            otherRuns /
+            10
+        ) * 10
+      )
+    );
+  }
   const stepsBack = (k: number) => k >= 0 && isRollingStepBack(k);
   /* The time trials, as a race block holds them: without a benchmark a
      3 km one in the second week, then a 5 km one every five weeks, a week
@@ -4451,48 +5224,92 @@ export function generateRollingPlan(
   /* Eng3 call 5 (running 13): the breaks between the runs, for the time
      trials that wait after one. */
   const breaks = returnRuns ? breaksInRuns(returnRuns, runsReadOn) : [];
+  const gentler = tuning.difficulty === "gentler";
   const holdsTrial = (k: number) =>
     trialFits(k) &&
     ((noBenchmark && k === 1) ||
       (onTrialBeat(k) && !stepsBack(k)) ||
       (onTrialBeat(k + 1) && stepsBack(k + 1)));
+  /* B5: a regular runner's weeks are topped up to the minutes they run now,
+     as a race block's are. */
+  const ownMinutes = own
+    ? ownWeekMinutes(
+        baseline,
+        Math.min(input.weeklyRunDays, availableRunSlots.length),
+        input.recentRuns ? { runs: input.recentRuns, asOf: runsReadOn } : null
+      )
+    : null;
   const rolling = rollingRun({
     spec,
     isStepBack: stepsBack,
     own,
-    ownWeekMinutes: own && baseline ? baseline.weeklyMinutes : undefined,
+    longerRuns: ownMinutes?.longerRuns ?? false,
+    ownWeekMinutes:
+      own && baseline ? (topMinutes ?? baseline.weeklyMinutes) : undefined,
     detrained,
     easyPaceSPerKm: input.easyPaceSPerKm,
+    ladders: dose.ladders,
     ceiling: null,
+    ladder: kmLadder,
+    newRunnerSteps: newRunnerPlan,
     holdsNoQuality,
-    gentler: tuning.difficulty === "gentler",
-    holdsTrial,
+    holdsNoStrides: recoversIn,
+    gentler,
+    // B8: a gentler week keeps its session, but for the first trial's.
+    holdsTrial: (k) => holdsTrial(k) && (!gentler || (noBenchmark && k === 1)),
     newRunnerLongRung: (k) =>
       newRunnerLongRungCap(
         weekKeyOf(k),
         input.newRunnerUntil,
-        LONG_RUN_TIERS.map((tier) => tierMinutesForRunner(tier, climbPace))
+        kmLadder.tiers.map((tier) =>
+          tierMinutesForRunner(
+            { km: tier.size, minutes: tier.minutes },
+            climbPace
+          )
+        ),
+        input.newRunnerBuildFrom
       ),
   });
+  /** A3: a new runner's window, whose weeks go by its own minutes
+   *  (`newRunnerTemplate`), and the day of their long run past it. */
+  const inNewRunnerWindow = (weekKey: string) =>
+    newRunnerHoldsLongRun(
+      weekKey,
+      input.newRunnerUntil,
+      input.newRunnerBuildFrom
+    );
+  const newRunnerLongDay = newRunnerPlan
+    ? pickLongRunSlot(runSlots, input.weekSchedule)
+    : null;
   const held = new Map<number, ScheduledRunDay[]>();
   /** Week `k` as planned, held to 15% over the last week that did not
    *  step back (Run24 (6)). */
   const heldWeek = (k: number): ScheduledRunDay[] => {
     const cached = held.get(k);
     if (cached) return cached;
-    let week = rolling.weekRuns(
+    const laid = rolling.weekRuns(
       k,
       weekStartOf(k),
       runSlots,
       input.weekSchedule
     );
+    let week =
+      ownMinutes && tuning.volume !== "lighter"
+        ? fillToOwnWeek(laid, ownMinutes, {
+            stage: stepsBack(k) ? "stepBack" : "base",
+            keep: [],
+            easyPaceSPerKm: climbPace,
+            weeksAhead: k - planWeek,
+          })
+        : laid;
     let previous = k - 1;
     while (previous >= 0 && stepsBack(previous)) previous -= 1;
-    if (previous >= 0)
+    if (previous >= 0 && !inNewRunnerWindow(weekKeyOf(k)))
       week = easeEasyRunsUnder(
         week,
         plannedWeekMinutes(heldWeek(previous), climbPace) * WEEK_RISE_CAP,
-        climbPace
+        climbPace,
+        newRunnerLongDay
       );
     held.set(k, week);
     return week;
@@ -4501,7 +5318,7 @@ export function generateRollingPlan(
     input.weekSchedule.filter((d) => d.type === "both").map((d) => d.day)
   );
   const hardSessions = {
-    ladders: LIBRARY_LADDERS,
+    ladders: dose.ladders,
     families: BUILD_FAMILIES[spec.distance],
   };
   // A1, A2: what a return makes of the plan's weeks, as a race block's.
@@ -4509,39 +5326,89 @@ export function generateRollingPlan(
     comingBack,
     runs: returnRuns,
     readOn: runsReadOn,
-    sizing: runSizing(KM_LADDER, climbPace, null),
+    sizing: runSizing(kmLadder, climbPace, null),
     sessions: hardSessions,
     baseline,
-    openingRung: LONG_RUN_TIERS.findIndex(
-      (tier) => tier.id === longTierForKm(spec.startLongKm, climbPace)
+    openingRung: kmLadder.tiers.findIndex(
+      (tier) =>
+        tier.id === longTierForKm(spec.startLongKm, climbPace, null, kmLadder)
     ),
     weekRuns: (weekKey) =>
       heldWeek(Math.max(0, wholeWeeksBetween(weekKeyOf(0), weekKey))),
   });
+  /** B2: as a race block's (`buildingRunner`). */
+  const building =
+    baseline?.experience === "building"
+      ? buildingRunner({
+          baseline,
+          easyPaceSPerKm: climbPace,
+          firstWeek: 0,
+          weekKeyOf,
+          stepsBack,
+          planned: heldWeek,
+          climb: {
+            easyPaceSPerKm: climbPace,
+            atRacePace: !!input.easyPaceSPerKm,
+            isStepBack: (key: string) =>
+              stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
+          },
+          now: planWeek,
+          runs: hasSavedRuns(returnRuns) ? returnRuns : null,
+        })
+      : null;
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
+    // B7: Keep fit's trials after the one that sets the paces are easy runs
+    // that offer the trial, on the day (`RunPlanPurpose`), one no longer than
+    // the longest run they gave.
+    const offersTrial = input.goal === "keep_fit" && !(noBenchmark && k === 1);
+    const sizedTrial = dose.sized("time_trial_5k");
+    const trialId =
+      noBenchmark && k === 1
+        ? "time_trial_3k"
+        : offersTrial
+          ? trialWithin(sizedTrial, baseline?.longestRunMinutes, climbPace)
+          : sizedTrial;
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place, as a race block's does.
     const planned =
-      holdsTrial(k) && !trialWaits(comingBack, breaks, weekKeyOf(k))
-        ? withTimeTrial(
-            heldWeek(k),
-            noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k",
-            true
-          )
-        : heldWeek(k);
+      !holdsTrial(k) ||
+      !trialId ||
+      !holdsTimeTrials(climbPace) ||
+      trialWaits(comingBack, breaks, weekKeyOf(k))
+        ? heldWeek(k)
+        : gentler
+          ? gentlerTrialWeek(heldWeek(k), {
+              setsPaces: noBenchmark && k === 1,
+              weekKey: weekKeyOf(k),
+            })
+          : withTimeTrial(
+              heldWeek(k),
+              offersTrial ? easyInPlaceOf(trialId) : trialId,
+              true,
+              offersTrial ? { trialId, on: weekKeyOf(k) } : null
+            );
     const walked = planned.map((row) => {
+      // A3: past the window, a long run by time is the ladder's own, as a
+      // race block's.
+      if (
+        row.type === "easy" &&
+        row.dayIndex === newRunnerLongDay &&
+        !inNewRunnerWindow(row.weekKey ?? "")
+      )
+        return row;
       const next = newRunnerTemplate(
         row.templateId,
         row.weekKey ?? "",
         input.newRunnerUntil,
-        climbPace
+        climbPace,
+        input.newRunnerBuildFrom
       );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
-    const limited = walked.map((row) =>
-      fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
+    const limited = (building?.week(walked, k, "planned") ?? walked).map(
+      (row) => fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
     );
     const weekKey = planned[0]?.weekKey;
     const done =
@@ -4556,26 +5423,77 @@ export function generateRollingPlan(
             longRunDayOf(limited, weekKey)
           )
         : null;
+    const climbOptions = (from: typeof done) => ({
+      easyPaceSPerKm: climbPace,
+      atRacePace: !!input.easyPaceSPerKm,
+      isStepBack: (key: string) =>
+        stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
+      done: from,
+    });
     const climbTo = (from: typeof done) =>
       baseline && weekKey
-        ? runningClimb(baseline, weekKey, {
-            easyPaceSPerKm: climbPace,
-            atRacePace: !!input.easyPaceSPerKm,
-            isStepBack: (key) =>
-              stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
-            done: from,
-          })
+        ? runningClimb(baseline, weekKey, climbOptions(from))
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
-    const climb = climbTo(lately && lately.week);
-    const fitted = fitWeekToRunningBaseline(
+    const climbed = climbTo(lately && lately.week);
+    // B7: a regular runner's Keep fit stops a fifth over their start.
+    const climb =
+      climbed && baseline && topMinutes !== null
+        ? heldToKeepFit(
+            climbed,
+            baseline,
+            topMinutes * (stepsBack(k) ? KEEP_FIT_LIGHTER : 1),
+            input.weeklyRunDays,
+            (longestMinutes) => {
+              const long = limited.find((row) => row.type === "long");
+              return plannedWeekMinutes(
+                fitWeekToRunningBaseline(
+                  long ? [long] : [],
+                  baseline,
+                  { longestMinutes, otherMinutes: Infinity },
+                  climbPace
+                ),
+                climbPace
+              );
+            }
+          )
+        : climbed;
+    const fittedToClimb = fitWeekToRunningBaseline(
       limited,
       baseline,
       climb,
       climbPace,
-      false,
-      !!lately && !!weekKey && returning.sparesSessions(weekKey)
+      {
+        ready:
+          !!baseline &&
+          !!weekKey &&
+          readyForOneFaster(
+            baseline,
+            weekKey,
+            k,
+            climbOptions(lately && lately.week)
+          ),
+        sparesSessions:
+          !!lately && !!weekKey && returning.sparesSessions(weekKey),
+      }
     );
+    /* B7: a run the plan's own top holds, not the climb, says nothing of
+       being shorter for now: there is no later week it is longer in. */
+    const atTop =
+      !!climbed &&
+      !!climb &&
+      topMinutes !== null &&
+      (climb.longestMinutes < climbed.longestMinutes ||
+        climb.otherMinutes < climbed.otherMinutes);
+    const atOwnSize = atTop
+      ? fittedToClimb.map((row) => {
+          const reason = row.trainingBasis?.reason;
+          if (reason !== "weekly" && reason !== "longest") return row;
+          const { trainingBasis: _held, ...own } = row;
+          return own;
+        })
+      : fittedToClimb;
+    const fitted = building?.week(atOwnSize, k, "fitted") ?? atOwnSize;
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
     // (`holdLongRunToDone`); the weeks ahead, and a person with no saved
@@ -4583,11 +5501,12 @@ export function generateRollingPlan(
     const heldToDone =
       !baseline && lately
         ? holdLongRunToDone(fitted, fitted, {
-            tiers: LONG_RUN_TIERS,
-            floorRung: gapAlone ? 0 : rolling.startRung,
+            tiers: kmLadder.tiers,
+            floorRung: newRunnerPlan || gapAlone ? 0 : rolling.startRung,
             done: lately.longRun,
             paceSPerKm: climbPace,
             readOn: runsReadOn,
+            easyLongDay: newRunnerLongDay,
           })
         : fitted;
     const sized = returning.week(
@@ -4603,11 +5522,27 @@ export function generateRollingPlan(
             climb,
             longRunLimitMinutes: input.runTimeLimits?.longRunMinutes,
           });
-    return given.map((row, index) => {
-      const rd =
-        row === planned[index]
-          ? row
-          : { ...row, id: generateScheduledRunId(row, row.weekKey!) };
+    // A3: as a race block's week back from a break says.
+    const said =
+      weekKey && weekKey === thisWeekKey && weekKey <= runsReadOn
+        ? withBuildStart(given, {
+            weekKey,
+            longDay: newRunnerLongDay,
+            progress: input.newRunnerUntil
+              ? {
+                  until: input.newRunnerUntil,
+                  buildFrom: input.newRunnerBuildFrom ?? undefined,
+                }
+              : null,
+            runs: input.recentRuns ?? null,
+            runDays: input.weeklyRunDays,
+            readOn: runsReadOn,
+          })
+        : given;
+    return said.map((row) => {
+      const rd = planned.includes(row)
+        ? row
+        : { ...row, id: generateScheduledRunId(row, row.weekKey!) };
       return HARD_RUN_TYPES.has(rd.type) && bothDays.has(rd.dayIndex)
         ? { ...rd, clashesWithLift: true }
         : rd;

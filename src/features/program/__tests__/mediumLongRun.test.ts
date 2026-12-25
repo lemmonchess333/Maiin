@@ -15,6 +15,7 @@ import {
   mediumLongMinutesForWeek,
   DEFAULT_RUN_TUNING,
 } from "../runScheduler";
+import { midweekLongDay } from "../ownWeekFill";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import {
@@ -212,4 +213,56 @@ describe("the medium-long in generated plans", () => {
     expect(maxShare).toBeLessThan(0.54); // was 0.55
     expect(longestWeekShare).toBeLessThan(0.5); // was 0.53
   });
+});
+
+describe("B5: a regular runner's midweek long run", () => {
+  /* A week with two sessions held an easy_50 beside easy_60s: the run meant
+     to be the longer one was the shortest. */
+  it.each([
+    ["marathon", 393, 108, 5],
+    ["marathon", 466, 127, 6],
+    ["marathon", 540, 127, 7],
+    ["half", 466, 127, 6],
+  ] as const)(
+    "%s, %d min a week, longest %d, %d days: never shorter than another easy run",
+    (distance, weeklyMinutes, longestRunMinutes, runDays) => {
+      const today = localDateString(new Date());
+      const { weeks } = plan(distance, 16, runDays, {
+        weekSchedule: Array.from({ length: 7 }, (_, day) => ({
+          day,
+          type: [0, 2, 4, 5, 1, 3, 6].indexOf(day) < runDays ? "run" : "rest",
+        })),
+        easyPaceSPerKm: 295,
+        runningBaseline: {
+          version: 1,
+          experience: "regular",
+          weeklyMinutes,
+          longestRunMinutes,
+          confirmedAt: today,
+          source: "self_reported",
+        },
+      });
+      let checked = 0;
+      for (const week of weeks.slice(0, -4)) {
+        const long = week.find((run) => run.type === "long");
+        // A race-pace long run eases a session to a run placed after these.
+        if (!long || /_(hmp|mp)/.test(long.templateId)) continue;
+        const easy = week.filter((run) => run.type === "easy");
+        const day = midweekLongDay(
+          easy.map((run) => run.dayIndex),
+          week
+            .filter((run) => run.type !== "easy" && run !== long)
+            .map((run) => run.dayIndex),
+          long.dayIndex
+        );
+        if (day === null) continue;
+        checked += 1;
+        const midweek = easy.find((run) => run.dayIndex === day)!;
+        expect(minutes(midweek.templateId), week[0].weekKey).toBe(
+          Math.max(...easy.map((run) => minutes(run.templateId)))
+        );
+      }
+      expect(checked).toBeGreaterThan(4);
+    }
+  );
 });

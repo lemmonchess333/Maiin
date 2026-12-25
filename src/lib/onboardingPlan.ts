@@ -14,7 +14,10 @@ import {
 } from "./onboardingDraft";
 import { resolveOnboardingRunMode } from "./onboardingRunMode";
 import { MIN_RACE_RUN_DAYS } from "./raceGoalPlanner";
-import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
+import {
+  newRunnerRunDays,
+  STARTER_MOST_RUNS_A_WEEK,
+} from "@/features/program/starterPlan";
 import { liftUnitForBodyWeight } from "./liftLoad";
 import { sexFromAnswer } from "./sex";
 
@@ -79,12 +82,22 @@ export function buildOnboardingPlan(
       : null;
   // A race plan, and a plan with no race date, need at least two run days
   // a week (Pgm7 A7); the starter goal takes two or three (Run9).
-  const weeklyRunDays =
+  const chosenRunDays =
     runMode === "freeform" && !rollingGoal
       ? 0
       : runMode === "starter"
         ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
         : Math.max(MIN_RACE_RUN_DAYS, draft.weeklyRunDays);
+  // C3: someone new to running may pick as few days as their first plan
+  // runs (`newRunnerRunDays`), and the days picked are then their run days.
+  const weeklyRunDays =
+    draft.trainingDays?.length &&
+    newRunnerUntil(draft.runFrequency, currentDate)
+      ? Math.min(
+          chosenRunDays,
+          Math.max(newRunnerRunDays(chosenRunDays), draft.trainingDays.length)
+        )
+      : chosenRunDays;
   // Eng1 call 2: the days that usually suit them, when they picked some;
   // "Lay it out for me" leaves the default week. Days that cannot hold the
   // week leave it too (setup asks for enough before it moves on).

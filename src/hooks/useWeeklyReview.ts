@@ -66,6 +66,7 @@ import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
 import { startDayKey } from "@/lib/startDay";
 import {
+  missedOnlySkippedRuns,
   trainingWeek,
   weekDaysTrained,
   type TrainingWeekInput,
@@ -666,6 +667,14 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           },
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
+          runsSkipped: missedOnlySkippedRuns({
+            weekKey,
+            profile,
+            programState: planState,
+            workouts: weekWorkoutDocs,
+            runs: savedRuns,
+            now: new Date(),
+          }),
           days,
           weekBefore: {
             weekKey: beforeKey,

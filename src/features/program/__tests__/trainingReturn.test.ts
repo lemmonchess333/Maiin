@@ -202,6 +202,8 @@ describe("which breaks from running are returns (A2)", () => {
           runDays: [
             planned(12),
             planned(9, { status: "skipped" }),
+            // D1: taken out of a crowded week, and not run all the same.
+            planned(7, { status: "skipped", skipReason: "crowded" }),
             planned(8, { completed: true, status: "completed_exact" }),
             planned(6),
           ],
@@ -209,12 +211,24 @@ describe("which breaks from running are returns (A2)", () => {
         },
       ],
     };
-    // Days 9 and 2: 12 was the last run's day, 8 done, 6 marked done, 0 is
+    // Days 9, 7 and 2: 12 was the last run's day, 8 done, 6 marked done, 0 is
     // today's, still to come.
-    expect(missedPlannedRuns(record, daysBefore(12), daysBefore(0))).toBe(2);
+    expect(missedPlannedRuns(record, daysBefore(12), daysBefore(0))).toBe(3);
     // A first plan, or running new to one, had none to miss.
     for (const none of [null, { runDays: [] }])
       expect(missedPlannedRuns(none, daysBefore(12), daysBefore(0))).toBeNull();
+  });
+
+  it("knows a gap that is only a crowded week's (D1)", () => {
+    const out = { status: "skipped", skipReason: "crowded" };
+    const back = (extra: object) =>
+      comingBackOn([ran(0), ran(8)], daysBefore(0), {
+        runDays: [planned(5, out), planned(2, extra), planned(0)],
+      });
+    expect(back(out)).toMatchObject({ daysOff: 8, crowdedOut: true });
+    // One missed besides is days away like any others.
+    expect(back({})).toMatchObject({ daysOff: 8 });
+    expect(back({})).not.toHaveProperty("crowdedOut");
   });
 
   it("two runs a week with one Wednesday missed is no return", () => {
@@ -268,5 +282,32 @@ describe("which breaks from running are returns (A2)", () => {
         runPlan: { comingBack },
       })
     ).toBeNull();
+  });
+
+  it("keeps its day back once six runs a week have pushed it out of the runs read", () => {
+    // The latest 20 runs go back 24 days, the return 40.
+    const comingBack = {
+      lastRun: daysBefore(85),
+      back: daysBefore(40),
+      daysOff: 45,
+      before: {
+        longestKm: 20,
+        longestMinutes: 120,
+        otherMinutes: 200,
+        ranHard: true,
+        backToBack: false,
+      },
+    };
+    const runs = Array.from({ length: 24 }, (_, i) => i)
+      .filter((ago) => ago % 7 !== 3)
+      .map((ago) => ran(ago))
+      .slice(0, 20);
+    expect(runs).toHaveLength(20);
+    expect(
+      comingBackOn(runs, daysBefore(0), {
+        runDays: [],
+        runPlan: { comingBack },
+      })
+    ).toEqual(comingBack);
   });
 });

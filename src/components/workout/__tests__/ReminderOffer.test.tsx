@@ -33,11 +33,6 @@ vi.mock("@/lib/auth", () => ({
     profile: {
       activationJourneyVersion: h.version,
       onboardingCompletedAt: { toMillis: () => h.startMs },
-      // Lifting every day but Sunday.
-      weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
-        day,
-        type: day === 0 ? "rest" : "lift",
-      })),
     },
   }),
 }));
@@ -51,6 +46,11 @@ vi.mock("@/hooks/RemindersProvider", () => ({
     updateReminders: h.updateReminders,
     requestPermission: h.requestPermission,
     liftName: "Pull B",
+    // The week as the reminders go by it: lifting every day but Sunday.
+    schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+      day,
+      type: day === 0 ? "rest" : "lift",
+    })),
     doneDay: h.doneDay,
   }),
   useStreakReminder: () => ({

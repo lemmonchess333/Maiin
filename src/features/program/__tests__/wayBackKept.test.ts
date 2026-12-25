@@ -18,11 +18,8 @@ import { CommandSender } from "@/test/sim/commands";
 import { loadsTheLegs } from "../easierToday";
 import { fullLoadOf, planWeightOf } from "../fullLoad";
 import { loadGridFor } from "../loadSteps";
-import {
-  buildPlan,
-  weekStartedOver,
-  type PlanBuilderInput,
-} from "../planBuilder";
+import { buildPlan, type PlanBuilderInput } from "../planBuilder";
+import { withKeptOnReset } from "../resetKeeps";
 import {
   advanceWeek,
   legsBackIn,
@@ -309,14 +306,19 @@ const startOver =
       undefined,
       (ex, reps) => climbingLoadFor(ex, reps, state.workouts)
     );
-    return {
-      ...state,
-      raceWeek: undefined,
-      raceRun: undefined,
-      splitType,
-      weekNumber: 1,
-      ...weekStartedOver(state, workouts, schedule, today),
-    };
+    return withKeptOnReset(
+      state,
+      {
+        ...state,
+        currentPhase: "base",
+        raceWeek: undefined,
+        raceRun: undefined,
+        splitType,
+        weekNumber: 1,
+        workouts,
+      },
+      { today, schedule }
+    );
   };
 
 describe("a change to the plan in the weeks after a marathon", () => {

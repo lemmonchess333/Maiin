@@ -22,6 +22,7 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
+import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
@@ -51,16 +52,11 @@ import {
 import { captureError } from "@/lib/errorReporting";
 import { doc, getDoc, getDocFromCache, onSnapshot } from "firebase/firestore";
 import {
-  hasPendingProgrammeCompletion,
   queuedWritesVersion,
   subscribeQueuedWrites,
   workoutCompletionDayIdentity,
 } from "@/lib/offlineQueue";
-import {
-  isLiftSessionOpen,
-  liftSessionVersion,
-  subscribeLiftSession,
-} from "./openLiftSession";
+import { liftSessionVersion, subscribeLiftSession } from "./openLiftSession";
 import { describeRejection, stripCallablePrefix } from "@/lib/callableErrors";
 import { auth, db } from "@/lib/firebase";
 import { useAuth, type UserProfile } from "@/lib/auth";
@@ -69,6 +65,7 @@ import type {
   BlockDurationWeeks,
   BlockPace,
   ManualCompletion,
+  ManualMark,
   PrimaryGoal,
   ProgramState,
   ProgramSettings,
@@ -95,7 +92,7 @@ import {
   resolveRecoveryExit,
 } from "./runModeResolution";
 import { starterWeekFrom } from "./starterWeek";
-import { keptManualCompletions, layoutRunWeek } from "./layoutRunWeek";
+import { layoutRunWeek } from "./layoutRunWeek";
 import { fetchRecentRuns, type RecentRuns } from "./fetchRecentLayoff";
 import type { LayoffClass } from "./layoffDetection";
 import { workoutDayPrecondition } from "./programCommandPrecondition";
@@ -104,10 +101,7 @@ import {
   storedRunClears,
   subscribeStoredRunClears,
 } from "@/lib/runResumeStorage";
-import {
-  earlierWeeksRunOnPhone,
-  planWeeksLiftOnPhone,
-} from "./sessionsOnPhone";
+import { earlierWeeksRunOnPhone, liftUnderWay } from "./sessionsOnPhone";
 import {
   migrateProgramState,
   backfillWeekScheduleIfMissing,
@@ -128,6 +122,7 @@ import {
   rollLiftWeeks,
   rebuiltFromToday,
   rebuiltOnReturn,
+  RACE_LET_GO,
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
@@ -137,6 +132,15 @@ import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import { hasCurrentHealthConsent } from "@/lib/healthConsent";
+import { keepingOffRecord, PAUSE_REFUSED } from "@/lib/runPause";
+import {
+  changedPause,
+  pauseSavedAs,
+  type RunPauseChange,
+} from "./runPauseChange";
+import { withWeekRepeated, type ReturnStage } from "./ladderChoice";
+import { withReturnStage } from "./ladderReturn";
 
 /** Per-set record from an active WorkoutSession run. */
 export interface CompletedSetLog {
@@ -214,24 +218,32 @@ export interface CompletedSessionData {
    *  workout. */
   moments?: LiftMomentFacts;
 }
-import { weekendHoldsBackToBacks, type RaceTiming } from "./runPlanTiming";
+import {
+  raceTrainingWeeks,
+  weekendHoldsBackToBacks,
+  type RaceTiming,
+} from "./runPlanTiming";
 import { plannedQualityRunDays } from "./runPlacement";
 import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { withLiftsAroundTodaysCarried } from "./carriedLifts";
+import { carriedToMonday, carryUndone, lighterAfterCarry } from "./carriedRun";
+import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/crowdedWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "./programTypes";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import {
   getScheduledRunStatus,
   isScheduledRunEditable,
+  plannedAgain,
 } from "@/lib/scheduledRunStatus";
 import { isScheduledRaceRunDay } from "@/lib/workoutTemplates";
 import {
   canRescheduleRun,
-  computeRunMove,
   resolveRunMoveOptions,
+  runDaysAfterMove,
   runMoveSourceSignature,
   type RunMovePrecondition,
 } from "@/lib/runReschedule";
@@ -249,6 +261,7 @@ import {
   QUEUED,
   changeStands,
   declined,
+  type PauseOutcome,
   type ProgramOutcome,
   type RealignOutcome,
 } from "./programOutcome";
@@ -324,11 +337,8 @@ function finishOutstanding(
   programState: ProgramState
 ): boolean {
   return (
-    isLiftSessionOpen() ||
-    (!!uid &&
-      (hasPendingProgrammeCompletion(uid) ||
-        earlierWeeksRunOnPhone(uid, todayKey) ||
-        planWeeksLiftOnPhone(uid, programState)))
+    liftUnderWay(uid, programState) ||
+    (!!uid && earlierWeeksRunOnPhone(uid, todayKey))
   );
 }
 
@@ -388,15 +398,22 @@ export function useProgram() {
    * One read per account and day, shared: the effect below holds its
    * answer, and a rebuild that starts before it lands waits on the same
    * read rather than making a second. Read again once a run stored on this
-   * phone has gone (saved, it is a run the last read did not have).
+   * phone has gone (saved, it is a run the last read did not have), and
+   * after a read that failed: kept, it refused every "Better" until the
+   * next day, under words that said to try again.
    */
   const recentRunReads = useRef(new Map<string, Promise<RecentRuns>>());
   const recentRunsFor = useCallback((uid: string, day: string) => {
     const key = `${uid}|${day}|${storedRunClears()}`;
     let read = recentRunReads.current.get(key);
     if (!read) {
-      read = fetchRecentRuns(uid, day);
-      recentRunReads.current.set(key, read);
+      const reads = recentRunReads.current;
+      const asked = fetchRecentRuns(uid, day);
+      read = asked;
+      reads.set(key, asked);
+      void asked.then(({ runs }) => {
+        if (!runs && reads.get(key) === asked) reads.delete(key);
+      });
     }
     return read;
   }, []);
@@ -1292,6 +1309,7 @@ export function useProgram() {
       state: rolling,
       weeks,
       starterFinishedOn,
+      isRaceLetGo,
     } = rollRunWeeks(programState, profile, today, recentLayoff, recentRuns);
     if (weeks === 0) return;
 
@@ -1331,14 +1349,21 @@ export function useProgram() {
             profile.starterGoal ?? { startedOn: starterFinishedOn },
             starterFinishedOn
           )
-        : undefined,
+        : // On the run and walk ladder as their race went by: the plan goes
+          // on without it.
+          isRaceLetGo
+          ? RACE_LET_GO
+          : undefined,
       { quiet: true }
     ).catch((err) => {
       logger.warn("[auto-rollover] save failed", err);
       // A finish refused over the profile: the profile held here is behind
       // the stored one, and the next pass would be refused the same way.
       // Read it again, so the next pass plans from what is stored.
-      if (starterFinishedOn && err instanceof ProgrammeConflictError)
+      if (
+        (starterFinishedOn || isRaceLetGo) &&
+        err instanceof ProgrammeConflictError
+      )
         void refreshProfile?.();
     });
   }, [
@@ -1389,7 +1414,11 @@ export function useProgram() {
      plan for a layoff to reshape, so the read is not worth making for
      them. */
   // A plan with no race date is reshaped by a layoff too (Run24 (3)).
-  const readsLayoff = runModeWithPlan(profile, programState) !== "freeform";
+  // And a race left as not run is asked again until its week is over, on
+  // free running too (`weekAsRaceSaid`).
+  const readsLayoff =
+    runModeWithPlan(profile, programState) !== "freeform" ||
+    !!programState?.raceUnrun;
   useEffect(() => {
     if (!user?.uid) return;
     if (!readsLayoff) return;
@@ -1433,11 +1462,25 @@ export function useProgram() {
     const todayKey = localWeekKey();
     if (anchor >= todayKey) return;
 
+    // Whether a race was run is read from today's runs (`raceNotRun`), so the
+    // week after one waits for them, as the run side does. Free running reads
+    // none: the server has marked a race it let go.
+    if (
+      programState.raceWeek === "race" &&
+      readsLayoff &&
+      user &&
+      (layoffRead.uid !== user.uid ||
+        layoffRead.day !== today ||
+        layoffRead.clears !== runClears)
+    )
+      return;
+
     // As the run side: one write per MAX_ROLLOVER_WEEKS weeks at most.
     const { state: rolling, weeks } = rollLiftWeeks(
       programState,
       profile,
-      todayKey
+      todayKey,
+      recentRuns
     );
     if (weeks === 0) return;
 
@@ -1450,7 +1493,7 @@ export function useProgram() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     saveProgram(
       (stored) => {
-        const rolled = rollLiftWeeks(stored, profile, todayKey);
+        const rolled = rollLiftWeeks(stored, profile, todayKey, recentRuns);
         return rolled.weeks === 0 ? null : rolled.state;
       },
       undefined,
@@ -1463,6 +1506,51 @@ export function useProgram() {
     profile,
     saveProgram,
     mirrorReady,
+    readsLayoff,
+    layoffRead,
+    recentRuns,
+    user,
+    queuedWrites,
+    openSessions,
+    runClears,
+    today,
+  ]);
+
+  /* The week after a race whose answer changed since its lifts were laid
+     (`weekAsRaceSaid`): a run of it saved late, from a watch that hadn't
+     synced. The same waits as the rollovers above, today's runs included,
+     and after them: a week still to roll over is theirs to move first. */
+  useEffect(() => {
+    if (!programState || !profile) return;
+    if (!mirrorReady) return;
+    if (programState.programSchemaVersion !== CURRENT_PROGRAM_SCHEMA_VERSION)
+      return;
+    if (!programState.raceUnrun && !programState.raceRun) return;
+    if (
+      user &&
+      (layoffRead.uid !== user.uid ||
+        layoffRead.day !== today ||
+        layoffRead.clears !== runClears)
+    )
+      return;
+    if (finishOutstanding(user?.uid, today, programState)) return;
+    const rollover = weekRolloverAnchor(programState, profile);
+    if (rollover && rollover.weekKey < localWeekKey()) return;
+    const asSaid = (state: ProgramState) =>
+      weekAsRaceSaid(state, recentRuns, today, profile.weekSchedule ?? []);
+    if (!asSaid(programState)) return;
+    // As the rollovers' own saves: state only after the awaited write.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    saveProgram(asSaid, undefined, { quiet: true }).catch((err) => {
+      logger.warn("[late-race] save failed", err);
+    });
+  }, [
+    programState,
+    profile,
+    saveProgram,
+    mirrorReady,
+    layoffRead,
+    recentRuns,
     user,
     queuedWrites,
     openSessions,
@@ -1830,6 +1918,7 @@ export function useProgram() {
             profile?.raceGoal
           ),
           qualityRunDays: plannedQualityRunDays(runs?.runDays),
+          recentRuns: read.runs,
         }
       );
     });
@@ -1900,13 +1989,12 @@ export function useProgram() {
    *
    * Eng2 call 2: `savedRunId` pairs the mark with a run done earlier in
    * the week ("Count Monday's run for this"), which then fills the
-   * planned run and is counted once.
+   * planned run and is counted once. `ranAll` is the answer to "Did you run
+   * all of it?", which a run-walk session's mark counts by
+   * (`countsForLadder`).
    */
   const markManualComplete = useCallback(
-    async (
-      runDayId: string,
-      pairing?: { savedRunId: string }
-    ): Promise<ProgramOutcome> => {
+    async (runDayId: string, mark?: ManualMark): Promise<ProgramOutcome> => {
       if (!programState?.runDays || !user) return FAILED;
       const targetIndex = programState.runDays.findIndex(
         (rd) => rd.id === runDayId
@@ -1948,18 +2036,14 @@ export function useProgram() {
           return declineStale("Couldn’t mark that complete.");
         }
         updatedDays = programState.runDays.slice();
-        updatedDays[targetIndex] = {
-          ...targetDay,
-          status: "planned" as ScheduledRunStatus,
-          completed: false,
-        };
+        updatedDays[targetIndex] = plannedAgain(targetDay);
       }
 
       const updatedMap: Record<string, ManualCompletion> = {
         ...(programState.manualCompletions ?? {}),
         [runDayId]: {
           completedAt: new Date(),
-          ...(pairing ? { savedRunId: pairing.savedRunId } : {}),
+          ...mark,
         },
       };
 
@@ -1969,7 +2053,7 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId,
           completed: true,
-          ...(pairing ? { savedRunId: pairing.savedRunId } : {}),
+          ...mark,
         },
         (state) => ({
           ...state,
@@ -2128,11 +2212,7 @@ export function useProgram() {
       }
 
       const updatedDays = programState.runDays.slice();
-      updatedDays[targetIndex] = {
-        ...targetDay,
-        status: "planned" as ScheduledRunStatus,
-        completed: false,
-      };
+      updatedDays[targetIndex] = plannedAgain(targetDay);
       return runProgramCommand(
         {
           kind: "transitionRunDay",
@@ -2238,35 +2318,29 @@ export function useProgram() {
         );
       }
       if (targetDayIndex === target.dayIndex) return APPLIED; // same day
-      // Review callers get the exact same destination rules as the picker.
-      // Legacy callers already pass through that picker, and keep their
-      // existing signature/payload while the server enforces every date.
+      // The picker's own rules, which name the run a swap changes places
+      // with (D4), so two runs never share a day. A review is held to all of
+      // them; a plain move came through the picker, and the server judges
+      // its dates.
+      const option = resolveRunMoveOptions({
+        source: target,
+        runDays: programState.runDays,
+        weekSchedule: profile?.weekSchedule ?? [],
+        todayKey: expected?.todayKey ?? localDateString(new Date()),
+      }).find((o) => o.dayIndex === targetDayIndex);
+      const swapWith = option?.swapWith;
       if (
-        expected &&
-        !resolveRunMoveOptions({
-          source: target,
-          runDays: programState.runDays,
-          weekSchedule: profile?.weekSchedule ?? [],
-          todayKey: expected.todayKey,
-        }).some(
-          (option) => option.dayIndex === targetDayIndex && option.available
-        )
+        (expected
+          ? !option?.available
+          : option?.blockReason === "occupied" ||
+            option?.blockReason === "race") ||
+        (swapWith?.id && programState.manualCompletions?.[swapWith.id])
       ) {
         return declineStale(
-          "That day is no longer available. Review the latest week."
+          expected
+            ? "That day is no longer available. Review the latest week."
+            : "Couldn’t move that run."
         );
-      }
-      // Integrity guard: never double-book a day (the UI already blocks
-      // occupied days, but two runs sharing a dayIndex corrupts the week).
-      if (
-        programState.runDays.some(
-          (rd) => rd.id !== target.id && rd.dayIndex === targetDayIndex
-        )
-      ) {
-        logger.warn(
-          `[moveRunDay] dayIndex=${targetDayIndex} already occupied; skipping`
-        );
-        return declineStale("Couldn’t move that run.");
       }
       if (!target.id) {
         logger.warn(
@@ -2275,17 +2349,19 @@ export function useProgram() {
         return declineStale("Couldn’t move that run.");
       }
       // Computed here for the OPTIMISTIC paint only. The command sends just
-      // the run id and the target day: the date, the move markers and the
-      // clash flag are all re-derived server-side from the run's own week
-      // anchor, so a client cannot place a run outside its week — the one
-      // thing this feature is defined not to do. Same shared rule both
-      // sides, pinned by runReschedule.cross.test.ts.
-      const patch = computeRunMove(
-        target,
-        targetDayIndex,
-        profile?.weekSchedule ?? []
-      );
-      if (!patch) {
+      // the run ids and the target day: the dates, the move markers and the
+      // clash flags are all re-derived server-side from each run's own week
+      // anchor, so a client cannot place a run outside its week. Same shared
+      // rule both sides, pinned by runReschedule.cross.test.ts.
+      const moved = (runDays: ScheduledRunDay[]) =>
+        runDaysAfterMove(
+          runDays,
+          target,
+          targetDayIndex,
+          profile?.weekSchedule ?? [],
+          swapWith
+        );
+      if (!moved(programState.runDays)) {
         logger.warn(
           `[moveRunDay] could not resolve a date for dayIndex=${targetDayIndex}; skipping`
         );
@@ -2301,32 +2377,86 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId: targetId,
           targetDayIndex,
+          ...(swapWith?.id ? { swapWithId: swapWith.id } : {}),
           ...(timeZone ? { timeZone } : {}),
           ...(expected ? { expected } : {}),
         },
         (state) => ({
           ...state,
-          runDays: (state.runDays ?? []).map((rd) => {
-            if (rd.id !== targetId) return rd;
-            // Rebuild the day so a snap-back-to-origin can DROP the move
-            // markers (setting them undefined would leave stale values).
-            const next: ScheduledRunDay = {
-              ...rd,
-              date: patch.date,
-              dayIndex: patch.dayIndex,
-              clashesWithLift: patch.clashesWithLift,
-            };
-            if (patch.movedFromDate) next.movedFromDate = patch.movedFromDate;
-            else delete next.movedFromDate;
-            if (patch.movedToDate) next.movedToDate = patch.movedToDate;
-            else delete next.movedToDate;
-            return next;
-          }),
+          runDays: moved(state.runDays ?? []) ?? state.runDays,
         }),
         "Couldn’t move that run."
       );
     },
     [programState, user, profile?.weekSchedule, runProgramCommand, declineStale]
+  );
+
+  /**
+   * D4: Sunday's long run on the Monday after, or back on its Sunday
+   * (`carriedRun.ts`). The server works out both days from the run's own
+   * date and the person's today, by the same rule.
+   */
+  const changeCarriedRun = useCallback(
+    async (
+      kind: "carryRunToMonday" | "undoCarriedRun",
+      runDayId: string
+    ): Promise<ProgramOutcome> => {
+      if (!programState || !user) return FAILED;
+      const active = readStoredRunSummary(user.uid);
+      const activeId = active?.config.planMetadata?.scheduledRunId;
+      if (active && (!activeId || activeId === runDayId)) {
+        return declineStale(
+          "Finish or discard the active run before moving it."
+        );
+      }
+      const today = localDateString(new Date());
+      const weekSchedule = profile?.weekSchedule ?? [];
+      // On the Monday, what the week gives up for it. On the Sunday the week
+      // isn't built, and the rollover works it out.
+      const runSwaps =
+        kind === "carryRunToMonday" && localWeekKey() === today
+          ? lighterAfterCarry(programState, today)
+          : [];
+      // And its lifts open with one that leaves the legs alone, or go back
+      // to the plan's order, but not under a session open on this phone or
+      // one not saved yet.
+      const movesLifts =
+        localWeekKey() === today && !liftUnderWay(user.uid, programState);
+      const apply = (state: ProgramState) =>
+        kind === "carryRunToMonday"
+          ? carriedToMonday(
+              state,
+              runDayId,
+              today,
+              weekSchedule,
+              runSwaps,
+              movesLifts
+            )
+          : carryUndone(state, runDayId, today, weekSchedule, movesLifts);
+      if (!apply(programState)) return declineStale("Couldn’t move that run.");
+      const timeZone = getDeviceTimezone();
+      return runProgramCommand(
+        {
+          kind,
+          commandId: generateInstanceId(),
+          runDayId,
+          ...(runSwaps.length > 0 ? { runSwaps } : {}),
+          ...(movesLifts ? { movesLifts } : {}),
+          ...(timeZone ? { timeZone } : {}),
+        },
+        (state) => apply(state) ?? state,
+        "Couldn’t move that run."
+      );
+    },
+    [programState, user, profile?.weekSchedule, runProgramCommand, declineStale]
+  );
+  const carryRunToMonday = useCallback(
+    (runDayId: string) => changeCarriedRun("carryRunToMonday", runDayId),
+    [changeCarriedRun]
+  );
+  const undoCarriedRun = useCallback(
+    (runDayId: string) => changeCarriedRun("undoCarriedRun", runDayId),
+    [changeCarriedRun]
   );
 
   // Override a run day template. Refuses to write when the target
@@ -2549,9 +2679,9 @@ export function useProgram() {
       // Each lift's last session, for the lifts the reset builds with no
       // history of their own (owner, 29 November 2026).
       const lastSets = await fetchLastSets(user?.uid);
-      // Loaded here: only a rebuild needs the plan builder, and this hook is
-      // Home's too.
-      const { weekStartedOver } = await import("./planBuilder");
+      // Loaded here: only a rebuild needs the plan builder it reads, and this
+      // hook is Home's too.
+      const { withKeptOnReset } = await import("./resetKeeps");
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
@@ -2577,13 +2707,9 @@ export function useProgram() {
         // the document, so neither field is written.
         if (runs.runPlan || runs.runDays.length > 0)
           ({ runDays, runPlan } = runs);
-        const manualCompletions = keptManualCompletions(
-          base?.manualCompletions,
-          runDays ?? []
-        );
 
         const schedule = overrides?.weekSchedule ?? profile.weekSchedule;
-        const { splitType, workouts: built } = generateProgram(
+        const { splitType, workouts } = generateProgram(
           weeklyTarget,
           // From the plan's own numbers, not a lighter week's.
           base?.workouts && resetToBaseSets(base.workouts),
@@ -2620,7 +2746,7 @@ export function useProgram() {
           }
         );
 
-        const newState: ProgramState = {
+        const rebuilt: ProgramState = {
           goal,
           // Persist primaryGoal across regenerate. Without this, the
           // engine USED primaryGoal to pick rep ranges when generating
@@ -2631,26 +2757,13 @@ export function useProgram() {
           ...(primaryGoal !== undefined && { primaryGoal }),
           // Lift4 (5): the session length the workouts were fitted to.
           sessionMinutes: sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          // The light legs of race week and the weeks after a long race.
-          ...weekStartedOver(base, built, schedule ?? [], localDateString()),
+          currentPhase: "base",
           weekNumber: 1,
           splitType,
+          workouts,
           updatedAt: Date.now(),
           settings: base?.settings ?? DEFAULT_PROGRAM_SETTINGS,
           weekHistory: [],
-          // Blk2 / H1. `saveProgram` is a no-merge full replace and this
-          // literal spreads nothing from `programState`, so an unnamed field
-          // is DELETED. Without this line a lift-day change from the weekly
-          // layout sheet — an ordinary two-tap edit, not a reset — destroys
-          // the active block while leaving its rep prescription and focus in
-          // force, with no `goalBefore` left to release to.
-          //
-          // `planBuilder.ts` carries the block through the SAME hazard and
-          // says so in a comment; the fix was never carried to this sibling
-          // path. Regenerating under a block is coherent because the engine
-          // re-authors from `primaryGoal`, which during a block IS the
-          // block's focus — so the rebuild is already in the block's terms.
-          ...(base?.trainingBlock ? { trainingBlock: base.trainingBlock } : {}),
           // PR-0b-ii: explicit schema version on regenerate so the
           // freshly-rebuilt state matches the current contract. Pre-
           // PR-0b-ii this was inherited from the prior doc (or
@@ -2665,11 +2778,21 @@ export function useProgram() {
           liftWeekKey: localWeekKey(),
           ...(runDays !== undefined && { runDays }),
           ...(runPlan !== undefined && { runPlan }),
-          // The week's days before today keep their ids, and a run marked
-          // done by hand on one stays done.
-          ...(manualCompletions && { manualCompletions }),
         };
-        return newState;
+        // Blk2 / H1: `saveProgram` replaces the document, so what the reset
+        // keeps of the plan is named there: a training block, and the light
+        // legs of race week and the weeks after a long race.
+        const kept = withKeptOnReset(base, rebuilt, {
+          today: localDateString(),
+          schedule: schedule ?? [],
+          recentRuns: read.runs,
+        });
+        // D4: a long run still to do on this Monday keeps its lift.
+        return withLiftsAroundTodaysCarried(
+          kept,
+          localDateString(),
+          schedule ?? []
+        );
       };
 
       const profilePatch = {
@@ -2724,6 +2847,7 @@ export function useProgram() {
             preserveHistory: true,
             currentDate: localDateString(),
             previousWeekSchedule: profile.weekSchedule,
+            recentRuns: read?.runs,
           },
           base.workouts,
           weekSchedule
@@ -2814,7 +2938,7 @@ export function useProgram() {
         if (exit.runMode === "freeform") {
           const next = { ...state, runDays: [] };
           delete next.runPlan;
-          return next;
+          return keepingOffRecord(state, next, localDateString());
         }
         const nextRunPlan = { ...state.runPlan } as Record<string, unknown>;
         delete nextRunPlan.phase;
@@ -3483,6 +3607,52 @@ export function useProgram() {
     [user, programState, awaitProgramState]
   );
 
+  /**
+   * D1 — "My week is crowded": the runs that don't fit come out of the week
+   * in one command, skipped with `skipReason: "crowded"`. Queued offline,
+   * unlike the easier week: it changes a status and no session, and the
+   * server refuses it once the week it was made for has ended.
+   */
+  const applyCrowdedWeek = useCallback(
+    async (runDayIds: readonly string[]): Promise<ProgramOutcome> => {
+      if (!programState || runDayIds.length === 0) return FAILED;
+      const out = new Set(runDayIds);
+      return runProgramCommand(
+        {
+          kind: "applyCrowdedWeek",
+          commandId: generateInstanceId(),
+          expectedWeekNumber: programState.weekNumber,
+          expectedWeekKey: easeWeekKey(programState) ?? localWeekKey(),
+          runDayIds: [...runDayIds],
+        },
+        (state) => ({
+          ...state,
+          runDays: cutCrowdedRuns(state.runDays ?? [], out),
+        }),
+        "Couldn’t change this week."
+      );
+    },
+    [programState, runProgramCommand]
+  );
+
+  /** D1 — the runs taken out of a crowded week, put back on their days. */
+  const revertCrowdedWeek = useCallback(async (): Promise<ProgramOutcome> => {
+    if (!programState) return FAILED;
+    return runProgramCommand(
+      {
+        kind: "revertCrowdedWeek",
+        commandId: generateInstanceId(),
+        expectedWeekNumber: programState.weekNumber,
+        expectedWeekKey: easeWeekKey(programState) ?? localWeekKey(),
+      },
+      (state) => ({
+        ...state,
+        runDays: restoreCrowdedRuns(state.runDays ?? []),
+      }),
+      "Couldn’t put those runs back."
+    );
+  }, [programState, runProgramCommand]);
+
   /** RUN-EASE-01 — restore the pre-ease week from the server snapshot. */
   const revertEaseWeek = useCallback(async (): Promise<{
     ok: boolean;
@@ -3729,7 +3899,7 @@ export function useProgram() {
    *  works WITHOUT it too, since the in-tab Realign banner can be triggered
    *  any time the user feels behind.
    *
-   *  Returns what happened. When it landed, the timing + totalWeeks, so the
+   *  Returns what happened. When it landed, the timing + weeks left, so the
    *  caller can toast the right copy; a refusal is said here, once, and the
    *  caller says nothing. A refusal carries no timing, so no screen can
    *  announce it as a realigned plan. */
@@ -3792,15 +3962,148 @@ export function useProgram() {
     if (!saved || !planned) return refuse(inRecovery);
     const timing: RaceTiming = planned.belowFloor
       ? "below-floor"
-      : planned.compressed
+      : // B4: a runner ready for the few weeks runs the ordinary plan in them.
+        planned.compressed && !planned.blockInputs?.readyShort
         ? "compressible"
         : "healthy";
     logger.log(
       `[realign] re-anchored race plan from today — timing=${timing}, ` +
         `totalWeeks=${planned.totalWeeks}, belowFloor=${!!planned.belowFloor}`
     );
-    return { status: "applied", timing, totalWeeks: planned.totalWeeks ?? 0 };
+    return {
+      status: "applied",
+      timing,
+      weeksLeft: raceTrainingWeeks({
+        currentDate: localDateString(),
+        targetDate: raceGoal.targetDate,
+      }),
+    };
   }, [programState, profile, saveProgram, resolveLayoff]);
+
+  /**
+   * D2: "Something hurts", "I'm ill", "Better", "The same" and "Worse", in
+   * one save on the live plan (`changedPause`). A health detail, so it is
+   * written only for an account that has agreed to those being stored
+   * (docs/data-model.md). Never queued: offline, the save fails and says so.
+   */
+  const changeRunPause = useCallback(
+    async (change: RunPauseChange): Promise<PauseOutcome> => {
+      const refuse = (reason: string) =>
+        declineWithReason("Couldn’t change your runs.", reason) as PauseOutcome;
+      if (!programState || !profile) return { status: "failed" };
+      if (!hasCurrentHealthConsent(profile.healthDataConsent))
+        return refuse(PAUSE_REFUSED.consent);
+      const read = await resolveLayoff();
+      if (change.kind === "better" && !read.runs)
+        return refuse(PAUSE_REFUSED.noRuns);
+      const today = localDateString();
+      let before = programState;
+      let saved: ProgramState | null;
+      try {
+        saved = await saveProgram((base) => {
+          before = base;
+          return changedPause(base, profile, change, {
+            today,
+            recentLayoff: read.layoff,
+            recentRuns: read.runs,
+          });
+        });
+      } catch {
+        // saveProgram has already said what went wrong.
+        return { status: "failed" };
+      }
+      return saved
+        ? {
+            status: "applied",
+            saved: pauseSavedAs(change, before, saved, today),
+          }
+        : refuse(PAUSE_REFUSED.notNow);
+    },
+    [programState, profile, saveProgram, resolveLayoff]
+  );
+
+  /**
+   * D3: say the race ahead will be run easy, or take that back
+   * (`easyRace.ts`). Choosing it answers the weekly check's prompt too, so
+   * both land in one save. Held to the race on the profile: with none, there
+   * is nothing to run easy.
+   */
+  const setRaceEasy = useCallback(
+    async (easy: boolean): Promise<ProgramOutcome> => {
+      const raceDate =
+        profile?.runMode === "race_prep" ? profile.raceGoal?.targetDate : null;
+      if (!programState || !raceDate) return FAILED;
+      try {
+        const saved = await saveProgram((base) => {
+          const next = { ...base };
+          delete next.easyRaceOn;
+          if (!easy) return next;
+          delete next.pendingFellBehindPrompt;
+          return { ...next, easyRaceOn: raceDate };
+        });
+        return saved ? APPLIED : FAILED;
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+    },
+    [programState, profile, saveProgram]
+  );
+
+  /**
+   * E2: do this week again, or take that back. The week's runs stay as they
+   * are; the rollover holds the next one (`ladderChoice.ts`).
+   */
+  const repeatRunWeek = useCallback(
+    async (repeat: boolean): Promise<ProgramOutcome> => {
+      if (!programState || !profile) return FAILED;
+      try {
+        const saved = await saveProgram((base) =>
+          withWeekRepeated(base, profile, localDateString(), repeat)
+        );
+        return saved
+          ? APPLIED
+          : declineWithReason(
+              "Couldn’t repeat this week.",
+              "Open your plan again, then try once more."
+            );
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+    },
+    [programState, profile, saveProgram]
+  );
+
+  /**
+   * E2: after three weeks away, start a few stages back or where they left
+   * off, this week's runs built again from today (`ladderReturn.ts`).
+   */
+  const returnToStage = useCallback(
+    async (choice: ReturnStage, daysAway: number): Promise<ProgramOutcome> => {
+      if (!programState || !profile) return FAILED;
+      const read = await resolveLayoff();
+      try {
+        const saved = await saveProgram((base) =>
+          withReturnStage(base, profile, choice, daysAway, {
+            today: localDateString(),
+            recentLayoff: read.layoff,
+            recentRuns: read.runs,
+          })
+        );
+        return saved
+          ? APPLIED
+          : declineWithReason(
+              "Couldn’t change your stage.",
+              "Open your plan again, then try once more."
+            );
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+    },
+    [programState, profile, saveProgram, resolveLayoff]
+  );
 
   // Week navigation
   const viewWeek = useCallback((historyIndex: number | null) => {
@@ -3859,6 +4162,8 @@ export function useProgram() {
     restoreRunDay,
     restoreWorkoutDay,
     moveRunDay,
+    carryRunToMonday,
+    undoCarriedRun,
     overrideRunDay,
     refreshRunSchedule,
     skipRecoveryEarly,
@@ -3871,6 +4176,12 @@ export function useProgram() {
     revertDeloadWeek,
     applyEaseWeek,
     revertEaseWeek,
+    applyCrowdedWeek,
+    revertCrowdedWeek,
+    changeRunPause,
+    setRaceEasy,
+    repeatRunWeek,
+    returnToStage,
     realignRacePlan,
     /** Run15 packet — exposed so the FellBehindSheet copy can match the
      *  plan realign will actually produce (the answer to the same read

@@ -5,18 +5,27 @@ import { Button } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
-import { formatShortWeekdayDayMonth } from "@/utils/formatters";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+  weekPosition,
+} from "@/lib/dateHelpers";
+import { formatShortWeekdayDayMonth, formatWeekday } from "@/utils/formatters";
 import {
   resolveRunMoveOptions,
+  swapsPlannedRun,
   runMoveSourceSignature,
   runMoveCompletionEvidence,
   type MoveBlockReason,
   type MoveWarning,
+  type RunMoveOption,
   type RunMovePrecondition,
 } from "@/lib/runReschedule";
+import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
+import { runCalled } from "@/lib/crowdedWeek";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
@@ -40,6 +49,16 @@ interface Props {
   blocked: boolean;
   /** The goal's last day, as `goalDayName` names it. */
   goalDay?: string;
+  /** The planned runs already done, by a saved run or by hand. */
+  doneIds: ReadonlySet<string>;
+  /** D4: Sunday's long run, which can also go to tomorrow. */
+  longRunOffer: LongRunOffer | null;
+  /** What Monday's lift does then (`liftBesideCarriedLine`), when it is one
+   *  that works the legs. */
+  mondayLift?: string | null;
+  /** The weeks just ended, for a move beside last Sunday's long run. */
+  lastWeeks?: Parameters<typeof resolveRunMoveOptions>[0]["lastWeeks"];
+  onCarry: (id: string) => Promise<ProgramOutcome>;
   onClose: () => void;
   onMove: (
     id: string,
@@ -69,6 +88,24 @@ function blockCopy(reason: MoveBlockReason, goalDay: string): string {
       return "This date is unavailable";
   }
 }
+/** A day past the week: Monday, for Sunday's long run (D4). */
+const TOMORROW = 7;
+const MONDAYS_RUN_OUT =
+  "Monday’s own run comes out, and next week’s other runs are lighter.";
+
+/** A day a run can go to by changing places with the one on it (D4). */
+function swapCopy(option: RunMoveOption): string | null {
+  return swapsPlannedRun(option) && option.swapWith
+    ? `Swap with ${formatWeekday(parseLocalDate(option.date))}’s ${runCalled(option.swapWith)}`
+    : null;
+}
+const SWAP_WARNING_COPY: Record<MoveWarning, string> = {
+  clashes_lift: "A demanding run will share a lifting day.",
+  beside_hard: "Two demanding runs will be on days in a row.",
+};
+const warningCopy = (option: RunMoveOption, warning: MoveWarning) =>
+  (option.swapWith ? SWAP_WARNING_COPY : WARNING_COPY)[warning];
+
 const WARNING_COPY: Record<MoveWarning, string> = {
   clashes_lift: "This demanding run will share a lifting day.",
   beside_hard: "This demanding run will be beside another demanding run.",
@@ -100,6 +137,11 @@ export default function MoveRunSheet({
   initialRunId,
   blocked,
   goalDay = "Race day",
+  doneIds,
+  longRunOffer,
+  mondayLift,
+  lastWeeks,
+  onCarry,
   onClose,
   onMove,
   onResult,
@@ -139,18 +181,31 @@ export default function MoveRunSheet({
     expected.completionEvidence !==
       runMoveCompletionEvidence(allRuns, savedRuns) ||
     expected.sourceSignature !== runMoveSourceSignature(source);
-  const options = useMemo(
-    () =>
-      source
-        ? resolveRunMoveOptions({
-            source,
-            runDays: allRuns,
-            weekSchedule,
-            todayKey,
-          }).sort((a, b) => weekPosition(a.dayIndex) - weekPosition(b.dayIndex))
-        : [],
-    [source, allRuns, weekSchedule, todayKey]
-  );
+  const toTomorrow =
+    longRunOffer?.when === "tomorrow" && longRunOffer.run.id === source?.id;
+  const mondayType = weekSchedule.find((d) => d.day === 1)?.type;
+  const mondayRuns = mondayType === "run" || mondayType === "both";
+  const options = useMemo(() => {
+    if (!source) return [];
+    const inWeek = resolveRunMoveOptions({
+      source,
+      runDays: allRuns,
+      lastWeeks,
+      weekSchedule,
+      todayKey,
+      doneIds,
+    }).sort((a, b) => weekPosition(a.dayIndex) - weekPosition(b.dayIndex));
+    return toTomorrow
+      ? [
+          ...inWeek,
+          {
+            dayIndex: TOMORROW,
+            date: localDateString(addLocalDays(parseLocalDate(todayKey), 1)),
+            available: true,
+          } satisfies RunMoveOption,
+        ]
+      : inWeek;
+  }, [source, allRuns, lastWeeks, weekSchedule, todayKey, doneIds, toTomorrow]);
   const option = options.find((o) => o.dayIndex === target);
   const warning = option?.warning;
   const rhythmPreview = useMemo(
@@ -183,7 +238,10 @@ export default function MoveRunSheet({
     setSaving(true);
     setError("");
     try {
-      const result = await onMove(source.id, option.dayIndex, expected);
+      const result =
+        option.dayIndex === TOMORROW
+          ? await onCarry(source.id)
+          : await onMove(source.id, option.dayIndex, expected);
       if (result.status === "applied" || result.status === "queued") {
         onResult(
           result,
@@ -265,11 +323,24 @@ export default function MoveRunSheet({
                   </div>
                 </Card>
               )}
-              {warning && (
+              {option && source?.date && swapCopy(option) && (
+                <p className="text-sm font-semibold">
+                  {formatWeekday(parseLocalDate(option.date))}’s{" "}
+                  {runCalled(option.swapWith!)} moves to{" "}
+                  {dateLabel(source.date)}.
+                </p>
+              )}
+              {option?.dayIndex === TOMORROW && mondayRuns && (
+                <p className="text-sm font-semibold">{MONDAYS_RUN_OUT}</p>
+              )}
+              {option?.dayIndex === TOMORROW && mondayLift && (
+                <p className="text-sm font-semibold">{mondayLift}</p>
+              )}
+              {option && warning && (
                 <div className="space-y-2">
                   <Banner
                     variant="warning"
-                    description={WARNING_COPY[warning]}
+                    description={warningCopy(option, warning)}
                   />
                   <label className="flex items-start gap-3 min-h-[44px] py-2 text-sm">
                     <input
@@ -284,7 +355,9 @@ export default function MoveRunSheet({
                 </div>
               )}
               <p className="text-sm text-muted-foreground">
-                {nextLiftName ? `Your next lift stays ${nextLiftName}. ` : ""}
+                {nextLiftName && !(option?.dayIndex === TOMORROW && mondayLift)
+                  ? `Your next lift stays ${nextLiftName}. `
+                  : ""}
                 Completed sessions stay as logged.
               </p>
             </>
@@ -419,10 +492,26 @@ export default function MoveRunSheet({
                     />
                     <span>
                       <span className="block font-semibold">
+                        {candidate.dayIndex === TOMORROW ? "Tomorrow, " : ""}
                         {candidate.date
                           ? dateLabel(candidate.date)
                           : "Date unavailable"}
                       </span>
+                      {swapCopy(candidate) && (
+                        <span className="block text-xs text-muted-foreground">
+                          {swapCopy(candidate)}
+                        </span>
+                      )}
+                      {candidate.dayIndex === TOMORROW && mondayRuns && (
+                        <span className="block text-xs text-muted-foreground">
+                          {MONDAYS_RUN_OUT}
+                        </span>
+                      )}
+                      {candidate.dayIndex === TOMORROW && mondayLift && (
+                        <span className="block text-xs text-muted-foreground">
+                          {mondayLift}
+                        </span>
+                      )}
                       {candidate.blockReason && (
                         <span className="block text-xs text-muted-foreground">
                           {blockCopy(candidate.blockReason, goalDay)}
@@ -430,7 +519,7 @@ export default function MoveRunSheet({
                       )}
                       {candidate.warning && (
                         <span className="block text-xs text-muted-foreground">
-                          {WARNING_COPY[candidate.warning]}
+                          {warningCopy(candidate, candidate.warning)}
                         </span>
                       )}
                     </span>

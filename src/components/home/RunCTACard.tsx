@@ -1,3 +1,4 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
 import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
@@ -12,12 +13,14 @@ import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
 import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
   getScheduledRunStatus,
   isScheduledRunCompleted,
   isScheduledRunStartable,
+  skippedRunLabel,
 } from "@/lib/scheduledRunStatus";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
@@ -95,6 +98,7 @@ export default function RunCTACard({
   startTarget,
   easyPaceSPerKm = null,
   intervalPaceSPerKm = null,
+  firstHard = false,
   freeLine = null,
   variant = "hero",
   readiness = null,
@@ -107,6 +111,8 @@ export default function RunCTACard({
   completed?: boolean;
   /** The planned run waits on Pro (`todaySession`); Start is a free run's. */
   locked?: boolean;
+  /** F3: the first hard session back, run by feel. */
+  firstHard?: boolean;
   /** The session's dose, as `todaySession` decided it (Run21 (5)). */
   dose?: string | null;
   /** The reader's unit: a long run is named in it. */
@@ -120,7 +126,7 @@ export default function RunCTACard({
   startTarget: string;
   /** The confirmed easy pace, s/km (`planningEasyPaceSPerKm`), for the
    *  line of an easy or long run. */
-  easyPaceSPerKm?: number | null;
+  easyPaceSPerKm?: HeroEasyPace;
   /** The confirmed interval pace, s/km (`plannedIntervalPaceSPerKm`): the
    *  rest an interval session's line states (deep dive D15). */
   intervalPaceSPerKm?: number | null;
@@ -145,7 +151,10 @@ export default function RunCTACard({
     : null;
   /* A run day with no planned run yet (a new plan, or a legacy schedule)
      is a free run, the name Train's Run tab gives the same choice. */
-  const runLabel = runSessionName(tmpl, racePace, unit, "Free run");
+  const runLabel = nameWithOffer(
+    runSessionName(tmpl, racePace, unit, "Free run"),
+    todayRun
+  );
 
   // HOME-ACTION-01: a terminal/reconciliation run must not relaunch the run
   // flow, so it gets no Start. No todayRun (cold-start) is startable.
@@ -155,7 +164,7 @@ export default function RunCTACard({
   const statusLabel = isCompleted
     ? "Completed"
     : status === "skipped"
-      ? "Skipped"
+      ? skippedRunLabel(todayRun)
       : "Needs review";
 
   // The hero opens today's run in Train's Run tab to look it over; Start
@@ -172,7 +181,8 @@ export default function RunCTACard({
       ? runHeroLine(
           withPlannedRest(tmpl, intervalPaceSPerKm),
           easyPaceSPerKm,
-          unit
+          unit,
+          firstHard
         )
       : freeLine;
 

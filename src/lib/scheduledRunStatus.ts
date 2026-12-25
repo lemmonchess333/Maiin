@@ -49,8 +49,7 @@ import type {
  *  scheduler) can type their signatures against the same surface
  *  the helper produces. */
 export type AnyScheduledRunStatus =
-  | ScheduledRunStatus
-  | LegacyScheduledRunStatus;
+  ScheduledRunStatus | LegacyScheduledRunStatus;
 
 /**
  * Effective status of a ScheduledRunDay. Resolves legacy docs
@@ -73,6 +72,34 @@ export function getScheduledRunStatus(
 ): AnyScheduledRunStatus {
   if (rd.status) return rd.status;
   return rd.completed ? "completed_exact" : "planned";
+}
+
+/**
+ * D1: a run the person took out of a crowded week ("My week is crowded" on
+ * Adjust this week). The week no longer plans it, so nothing counts it as
+ * missed. Server copy: `isNotThisWeek` in functions/lib/programCommands.js
+ * and fellBehindWeek.js (pinned by crowdedWeek.cross.test.ts).
+ */
+export function isNotThisWeek(rd: {
+  status?: string;
+  skipReason?: string;
+}): boolean {
+  return rd.status === "skipped" && rd.skipReason === "crowded";
+}
+
+/** A skipped run back on the plan: its day, move and swap as they were, and
+ *  the reason it was off the week gone (the server's `plannedAgain`). */
+export function plannedAgain(rd: ScheduledRunDay): ScheduledRunDay {
+  const { skipReason: _reason, ...rest } = rd;
+  return { ...rest, status: "planned", completed: false };
+}
+
+/** What a run off the week is called: "Not this week" for one taken out of
+ *  a crowded week, "Skipped" for one skipped on the day. */
+export function skippedRunLabel(
+  rd: ScheduledRunDay | null | undefined
+): "Not this week" | "Skipped" {
+  return rd && isNotThisWeek(rd) ? "Not this week" : "Skipped";
 }
 
 /**

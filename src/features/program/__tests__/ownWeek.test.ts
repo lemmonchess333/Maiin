@@ -85,6 +85,7 @@ describe("a regular runner on 330 minutes a week, a half 16 weeks out", () => {
   it("starts from their own long run and weekday runs", () => {
     expect(longKm(own.weeks[0])).toBe(20);
     // Its fifth run is the base's light session (Run24 (5)).
+    // B5: their runs are 52 minutes each, so no hour goes beside a session.
     expect(easyMinutes(own.weeks[0])).toEqual([50, 50, 50]);
     expect(own.weeks[0].map((run) => run.templateId)).toContain("fartlek_30");
     // 0.85, not 0.9: the half-hour light session holds a run of 50 minutes'

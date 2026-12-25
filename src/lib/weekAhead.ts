@@ -134,11 +134,7 @@ export function weekAheadView({
   });
   // One week, so one answer: are its runs written? A run then sits on the
   // date the plan holds it, whatever the weekday (`dayTypeFor`).
-  const runsWritten = runsWrittenForWeek(
-    programState?.runDays,
-    weekKey,
-    weekKey
-  );
+  const runsWritten = runsWrittenForWeek(programState, weekKey, weekKey);
   const days = resolveTrainingWindow({
     startDate: parseLocalDate(weekKey),
     days: 7,

@@ -58,7 +58,7 @@ export const SETUP = {
   noInjuries: "None",
   weight: "Weight (kg)",
   height: "Height (cm)",
-  sex: "Sex (used for calories and first weights)",
+  sex: "Sex",
   /** App1 (Q57): the year of birth that replaced the age range. */
   birthYear: "Year of birth",
   name: "Your public display name",
@@ -201,6 +201,10 @@ export const WELCOME_BACK = {
 export const RUN_RETURN = {
   sheet: "Welcome back",
   easyRun: /^Start with an easy run/,
+  /** E2: a ladder's own next session, named in the button. */
+  session: /^Start Run-walk/,
+  stagesBack: /^Start a few stages back/,
+  leftOff: /^Where I left off/,
   notNow: "Not now",
 } as const;
 
@@ -323,6 +327,9 @@ export const STARTER = {
   notNow: "Not now",
   /** Train's starter card once this week's runs are in. */
   weekDone: "This stage is complete. The next one starts on Monday.",
+  /** A run-walk day's button, and the question it opens (E1). */
+  markDone: "Mark as done",
+  ranAll: "Did you run all of it?",
 } as const;
 
 /**

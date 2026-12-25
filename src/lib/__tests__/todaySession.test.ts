@@ -1746,3 +1746,74 @@ describe("the next session after today", () => {
     });
   });
 });
+
+describe("while something hurts, or the person is ill (D2)", () => {
+  // Lifts on Monday and Thursday, runs on Wednesday and Friday; a plan with
+  // no race date.
+  const profile = profileWith(
+    { 1: "lift", 3: "run", 4: "lift", 5: "run" },
+    { runMode: "freeform" }
+  );
+  const plan = (pause: object | null, runDays: object[] = []) =>
+    programStateWith({
+      workouts: [PUSH, PULL],
+      runDays,
+      runPlan: {
+        mode: "rolling",
+        rollingGoal: "keep_fit",
+        ...(pause ? { pause } : {}),
+      },
+    });
+  const off = { kind: "stopped", since: MONDAY, askedWeek: MONDAY };
+
+  it("holds no run on a run day whose runs are off, and names none ahead", () => {
+    const session = todaySession(input({ profile, programState: plan(off) }));
+    expect(session.type).toBe("rest");
+    expect(session.run).toBeNull();
+    // Thursday's lift, not Friday's run or next Wednesday's.
+    expect(session.next).toMatchObject({ daysAhead: 1, sport: "lift" });
+    const friday = todaySession(
+      input({
+        today: FRIDAY,
+        profile: profileWith({ 3: "run", 5: "run" }, { runMode: "freeform" }),
+        programState: plan(off),
+      })
+    );
+    expect(friday.next).toBeNull();
+    expect(session.pause).toEqual({
+      title: "Your runs are off",
+      body: "Running comes back when you say so.",
+      off: true,
+      target: "/program?tab=run&adjust=1",
+      action: "How is it?",
+    });
+  });
+
+  it("keeps the easy run of an eased week, and says so", () => {
+    const session = todaySession(
+      input({
+        profile,
+        programState: plan({ ...off, kind: "sore" }, [runDay(WEDNESDAY)]),
+      })
+    );
+    expect(session.type).toBe("run");
+    expect(session.pause).toMatchObject({
+      title: "Easy running for now",
+      off: false,
+    });
+  });
+
+  it("says nothing with no pause, or no plan of runs to pause", () => {
+    expect(
+      todaySession(input({ profile, programState: plan(null) })).pause
+    ).toBeNull();
+    expect(
+      todaySession(
+        input({
+          profile,
+          programState: programStateWith({ runPlan: { pause: off } }),
+        })
+      ).pause
+    ).toBeNull();
+  });
+});

@@ -66,8 +66,16 @@ const {
 // "who does exiting recovery return to?" rule on this side, and already
 // pinned to the client copy by a cross-test.
 const { resolveRecoveryExit } = require("./runModeResolution");
+const { offRecorded, todayFor } = require("./runsOff");
 // One-off run move (RUN-RESCHEDULE-01), pinned by a parity cross-test.
-const { computeRunMove, dateForDay, runMoveSourceSignature } = require("./runReschedule");
+const {
+  computeRunMove,
+  dateForDay,
+  runDaysAfterMove,
+  runMoveSourceSignature,
+} = require("./runReschedule");
+// Sunday's long run on the Monday after (D4), pinned by a cross-test.
+const { carriedToMonday, carryUndone } = require("./carriedRun");
 // Goal-prescription engine (pinned by a parity cross-test). The transform a
 // training block applies at start and un-applies at release.
 const {
@@ -138,6 +146,8 @@ const CLIENT_COMMAND_KINDS = Object.freeze([
   "revertDeloadWeek",
   "applyEaseWeek",
   "revertEaseWeek",
+  "applyCrowdedWeek",
+  "revertCrowdedWeek",
   "restoreExercise",
   "clearNextWorkout",
   "restoreWorkoutDay",
@@ -145,6 +155,8 @@ const CLIENT_COMMAND_KINDS = Object.freeze([
   "endTrainingBlockKeepingFocus",
   "skipRecoveryEarly",
   "moveRunDay",
+  "carryRunToMonday",
+  "undoCarriedRun",
   "startTrainingBlock",
   "releaseTrainingBlock",
 ]);
@@ -160,6 +172,9 @@ const PROGRAM_GOALS = new Set(["cut", "lean bulk", "recomp"]);
 // cross-test pins set-equal to the client union — so a new goal cannot be
 // accepted here without the prescription table gaining a row for it.
 const PRIMARY_GOAL_SET = new Set(require("./represcribe").PRIMARY_GOALS);
+// The answers to "Did you run all of it?" (`RanAll`, src/types/run.ts),
+// pinned to the client's by programCommands.cross.test.ts.
+const RAN_ALL_ANSWERS = new Set(["all", "some", "short"]);
 const BLOCK_PACES = new Set(["full", "lighter", "easing"]);
 const BLOCK_DURATION_WEEKS = new Set([4, 8, 12]);
 const MAX_ANCHOR_EXERCISE_IDS = 3;
@@ -830,7 +845,7 @@ const KIND_VALIDATORS = {
       command,
       "setManualRunCompletion",
       ["kind", "commandId", "runDayId", "completed"],
-      ["savedRunId"]
+      ["savedRunId", "ranAll"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
     out.completed = assertBoolean(command.completed, "completed");
@@ -839,6 +854,13 @@ const KIND_VALIDATORS = {
     if (command.savedRunId !== undefined) {
       out.savedRunId = assertString(command.savedRunId, "savedRunId", MAX_ID_LEN);
       if (!out.completed) invalidCommand("savedRunId comes only with a mark.");
+    }
+    // "Did you run all of it?", asked as a run-walk session is marked done.
+    // A mark that counts a saved run has none: that run has its own answer.
+    if (command.ranAll !== undefined) {
+      out.ranAll = assertEnum(command.ranAll, "ranAll", RAN_ALL_ANSWERS);
+      if (!out.completed || out.savedRunId)
+        invalidCommand("ranAll comes only with a mark of its own.");
     }
   },
 
@@ -863,7 +885,7 @@ const KIND_VALIDATORS = {
       command,
       "moveRunDay",
       ["kind", "commandId", "runDayId", "targetDayIndex"],
-      ["expected", "timeZone"]
+      ["expected", "timeZone", "swapWithId"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
     out.targetDayIndex = assertBoundedInt(
@@ -872,14 +894,17 @@ const KIND_VALIDATORS = {
       0,
       6
     );
-    // The device's IANA zone when the move was asked for. The profile's is
-    // saved once a session, so it is stale for anyone who has travelled.
-    if (command.timeZone !== undefined) {
-      out.timeZone = assertString(command.timeZone, "timeZone", 64);
-      if (!isTimeZone(out.timeZone)) {
-        invalidCommand("timeZone must be an IANA time zone.");
-      }
+    // D4: the run on that day, which the person agreed to swap with. Named
+    // rather than inferred: a run that has since moved there is not theirs
+    // to have agreed to.
+    if (command.swapWithId !== undefined) {
+      out.swapWithId = assertString(
+        command.swapWithId,
+        "swapWithId",
+        MAX_ID_LEN
+      );
     }
+    validateTimeZone(command, out);
     if (command.expected !== undefined) {
       assertKeys(command.expected, "expected", ["sourceSignature", "todayKey", "completionEvidence"], []);
       const todayKey = assertString(command.expected.todayKey, "expected.todayKey", 10, 10);
@@ -892,6 +917,35 @@ const KIND_VALIDATORS = {
         completionEvidence: assertString(command.expected.completionEvidence, "expected.completionEvidence", 64000),
       };
     }
+  },
+
+  // D4 — Sunday's long run on the Monday after, and back. The two days are
+  // the server's to work out, so only the run's id crosses, with what the
+  // week gives up for it (`runSwaps`, as an easier week's).
+  carryRunToMonday(command, out) {
+    assertKeys(
+      command,
+      "carryRunToMonday",
+      ["kind", "commandId", "runDayId"],
+      ["timeZone", "runSwaps", "movesLifts"]
+    );
+    out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    validateMovesLifts(command, out);
+    if (command.runSwaps !== undefined)
+      out.runSwaps = assertRunSwaps(command.runSwaps, "carryRunToMonday");
+    validateTimeZone(command, out);
+  },
+
+  undoCarriedRun(command, out) {
+    assertKeys(
+      command,
+      "undoCarriedRun",
+      ["kind", "commandId", "runDayId"],
+      ["timeZone", "movesLifts"]
+    );
+    out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    validateMovesLifts(command, out);
+    validateTimeZone(command, out);
   },
 
   overrideRunDay(command, out) {
@@ -1011,7 +1065,79 @@ const KIND_VALIDATORS = {
     );
     validateExpectedWeekKey(command, out);
   },
+
+  // D1: "My week is crowded". The client works out which runs the week
+  // keeps (the templates it ranks them by live in RUN_TEMPLATES, which this
+  // side cannot read) and names the ones that come out. One command for the
+  // week, as the easier week's is, so a half-cut week can't be reached.
+  applyCrowdedWeek(command, out) {
+    assertKeys(
+      command,
+      "applyCrowdedWeek",
+      [
+        "kind",
+        "commandId",
+        "expectedWeekNumber",
+        "expectedWeekKey",
+        "runDayIds",
+      ],
+      []
+    );
+    out.expectedWeekNumber = assertBoundedInt(
+      command.expectedWeekNumber,
+      "expectedWeekNumber",
+      1,
+      MAX_WEEK_NUMBER
+    );
+    validateExpectedWeekKey(command, out);
+    if (
+      !Array.isArray(command.runDayIds) ||
+      command.runDayIds.length === 0 ||
+      command.runDayIds.length > MAX_DELOAD_RUN_SWAPS
+    ) {
+      invalidCommand("runDayIds must name the runs that come out.");
+    }
+    out.runDayIds = command.runDayIds.map((id, i) =>
+      assertString(id, `runDayIds[${i}]`, MAX_ID_LEN)
+    );
+  },
+
+  revertCrowdedWeek(command, out) {
+    assertKeys(
+      command,
+      "revertCrowdedWeek",
+      ["kind", "commandId", "expectedWeekNumber", "expectedWeekKey"],
+      []
+    );
+    out.expectedWeekNumber = assertBoundedInt(
+      command.expectedWeekNumber,
+      "expectedWeekNumber",
+      1,
+      MAX_WEEK_NUMBER
+    );
+    validateExpectedWeekKey(command, out);
+  },
 };
+
+/** Whether the lifts may move with a carried run, there or back: only the
+ *  phone knows of a session open on it. Which move is the server's
+ *  (`carriedRun.js`). */
+function validateMovesLifts(command, out) {
+  if (command.movesLifts === undefined) return;
+  if (typeof command.movesLifts !== "boolean")
+    invalidCommand(`${command.kind}.movesLifts must be a boolean.`);
+  out.movesLifts = command.movesLifts;
+}
+
+/** The device's IANA zone when a move was asked for. The profile's is saved
+ *  once a session, so it is stale for anyone who has travelled. */
+function validateTimeZone(command, out) {
+  if (command.timeZone === undefined) return;
+  out.timeZone = assertString(command.timeZone, "timeZone", 64);
+  if (!isTimeZone(out.timeZone)) {
+    invalidCommand("timeZone must be an IANA time zone.");
+  }
+}
 
 /**
  * Shape-check a client-computed run-swap list.
@@ -1143,6 +1269,21 @@ function transitionStatus(from, to) {
 function getScheduledRunStatus(rd) {
   if (rd && rd.status) return rd.status;
   return rd && rd.completed ? "completed_exact" : "planned";
+}
+
+// Mirror of scheduledRunStatus.ts isNotThisWeek (D1): a run the person took
+// out of a crowded week, which is not one they missed or skipped on the day.
+function isNotThisWeek(rd) {
+  return (
+    getScheduledRunStatus(rd) === "skipped" && rd.skipReason === "crowded"
+  );
+}
+
+/** A run day back on the plan, without the reason it was skipped for:
+ *  deleted, never `undefined`, which the Admin SDK refuses to write. */
+function plannedAgain(rd) {
+  const { skipReason: _reason, ...rest } = rd;
+  return { ...rest, status: "planned", completed: false };
 }
 
 // Mirror of scheduledRunStatus.ts isScheduledRunEditable — only planned edits.
@@ -1333,8 +1474,7 @@ function restoreWorkoutDay(state, command) {
  * the transaction-current profile and runPlan, so a client that believes it
  * still has a race cannot talk the server into preserving one.
  */
-function skipRecoveryEarly(state, profile, command) {
-  void command;
+function skipRecoveryEarly(state, profile, now) {
   const runPlan = isPlainObject(state.runPlan) ? state.runPlan : null;
   if (!runPlan || runPlan.phase !== "recovery") {
     failedPrecondition("You are not in a recovery window.");
@@ -1360,8 +1500,13 @@ function skipRecoveryEarly(state, profile, command) {
     // The race is done and no successor exists. Drop the plan wholesale —
     // `runPlan` is DELETED rather than set undefined (Firestore rejects
     // undefined), matching every other clear in this reducer.
+    // A pause said of it goes too, and leaves the days it held (D2).
     const { runPlan: _dropped, ...withoutPlan } = state;
-    return { state: { ...withoutPlan, runDays: [] }, profile: exit };
+    const runsOff = offRecorded(state, todayFor(profile, now));
+    return {
+      state: { ...withoutPlan, runDays: [], ...(runsOff ? { runsOff } : {}) },
+      profile: exit,
+    };
   }
 
   // Back-to-back: a newer future race was set during the window, so stay in
@@ -1531,11 +1676,7 @@ function setManualRunCompletion(state, command, now) {
       if (!transitionStatus("skipped", "planned")) {
         failedPrecondition("That run can't be marked complete.");
       }
-      next = mapRunDay(state, idx, (rd) => ({
-        ...rd,
-        status: "planned",
-        completed: false,
-      }));
+      next = mapRunDay(state, idx, plannedAgain);
     }
     return {
       ...next,
@@ -1544,6 +1685,7 @@ function setManualRunCompletion(state, command, now) {
         [command.runDayId]: {
           completedAt: now,
           ...(command.savedRunId ? { savedRunId: command.savedRunId } : {}),
+          ...(command.ranAll ? { ranAll: command.ranAll } : {}),
         },
       },
     };
@@ -1578,12 +1720,13 @@ function transitionRunDay(state, command) {
   // read-time repair. For `skipped` it is a no-op (the only legal `from` is
   // `planned`); for `planned` it is the restore path's explicit reset, and
   // matches what `setManualRunCompletion` already does on its own
-  // skipped → planned step.
-  return mapRunDay(state, idx, (rd) => ({
-    ...rd,
-    status: command.to,
-    completed: false,
-  }));
+  // skipped → planned step. Restoring takes the reason a crowded week gave
+  // the run with it (D1).
+  return mapRunDay(state, idx, (rd) =>
+    command.to === "planned"
+      ? plannedAgain(rd)
+      : { ...rd, status: command.to, completed: false }
+  );
 }
 
 /**
@@ -1699,6 +1842,10 @@ function moveRunDay(state, profile, command, now) {
   if (command.expected && command.expected.sourceSignature !== runMoveSourceSignature(target)) {
     failedPrecondition("Your plan changed. Review the latest week.");
   }
+  // Sunday's long run on Monday stays there or goes back (D4).
+  if (target.carried) {
+    failedPrecondition("Sunday's long run can only be done on Monday.");
+  }
   const today = runMoveToday(command, profile, now);
   if (target.dayIndex === command.targetDayIndex) {
     return state; // no-op: already there
@@ -1722,29 +1869,70 @@ function moveRunDay(state, profile, command, now) {
   }
   // Occupancy is a date claim. Carried rows from another week can share a
   // weekday without occupying the requested destination.
-  if (state.runDays.some((rd, i) => i !== idx && rd && (
+  const other = state.runDays.find((rd, i) => i !== idx && rd && (
     rd.date ? rd.date === patch.date :
       (!rd.weekKey || rd.weekKey === target.weekKey) && rd.dayIndex === command.targetDayIndex
-  ))) {
-    failedPrecondition("There is already a run on that day.");
+  ));
+  if (other ? !command.swapWithId || other.id !== command.swapWithId : !!command.swapWithId) {
+    failedPrecondition(
+      other
+        ? "There is already a run on that day."
+        : "Your plan changed. Review the latest week."
+    );
+  }
+  // D4: the two change places. One still to do has to land on a day that
+  // hasn't passed; one off the week only has to leave this one.
+  if (other) {
+    const status = getScheduledRunStatus(other);
+    if (
+      isRaceRunDay(other) ||
+      other.carried ||
+      (status !== "planned" && status !== "skipped") ||
+      state.manualCompletions?.[other.id] ||
+      (status === "planned" && !(target.date >= today))
+    ) {
+      failedPrecondition("Those two runs can't be swapped.");
+    }
   }
 
-  return mapRunDay(state, idx, (rd) => {
-    // Rebuilt rather than spread-with-undefined so a snap-back to the origin
-    // DELETES the move markers; Firestore rejects undefined, and a stale
-    // marker would read as "this run was moved" forever.
-    const next = {
-      ...rd,
-      date: patch.date,
-      dayIndex: patch.dayIndex,
-      clashesWithLift: patch.clashesWithLift,
-    };
-    if (patch.movedFromDate) next.movedFromDate = patch.movedFromDate;
-    else delete next.movedFromDate;
-    if (patch.movedToDate) next.movedToDate = patch.movedToDate;
-    else delete next.movedToDate;
-    return next;
-  });
+  const runDays = runDaysAfterMove(
+    state.runDays,
+    target,
+    command.targetDayIndex,
+    (profile && profile.weekSchedule) || [],
+    other
+  );
+  if (!runDays) {
+    failedPrecondition("That day isn't part of this run's week.");
+  }
+  return { ...state, runDays };
+}
+
+/** D4 — Sunday's long run on the Monday after, or back on its Sunday. */
+function changeCarriedRun(state, profile, command, now) {
+  const today = runMoveToday(command, profile, now);
+  const weekSchedule = (profile && profile.weekSchedule) || [];
+  const next =
+    command.kind === "carryRunToMonday"
+      ? carriedToMonday(
+          state,
+          command.runDayId,
+          today,
+          weekSchedule,
+          command.runSwaps,
+          command.movesLifts
+        )
+      : carryUndone(
+          state,
+          command.runDayId,
+          today,
+          weekSchedule,
+          command.movesLifts
+        );
+  if (!next) {
+    failedPrecondition("Your plan changed. Review the latest week.");
+  }
+  return next;
 }
 
 function overrideRunDay(state, command) {
@@ -2031,6 +2219,11 @@ function revertDeloadWeekCommand(state, command) {
  * hand-swapped while it was still planned is NOT distinguishable from one
  * the reduction swapped — both carry `userOverride` — so that case keeps
  * the existing behaviour (the undo wins) rather than being guessed at.
+ *
+ * A run taken out of a crowded week (D1) gets its own session back and
+ * stays out of the week: "Put them back" returns the run, and it has to be
+ * the plan's. And the undo gives back sessions, never a status: a run that
+ * was out of the week when it was eased, and is on it again now, stays on.
  */
 function restoreRunDays(current, snapshot) {
   if (!Array.isArray(current)) return snapshot;
@@ -2042,10 +2235,18 @@ function restoreRunDays(current, snapshot) {
     if (!isPlainObject(rd)) return rd;
     const before = was.get(key(rd));
     if (before === undefined) return rd;
+    if (isNotThisWeek(rd)) {
+      return {
+        ...before,
+        status: "skipped",
+        completed: false,
+        skipReason: "crowded",
+      };
+    }
     // The athlete has moved this day on since. Their decision outranks the
     // undo, exactly as it outranks the apply.
     if (!isScheduledRunEditable(getScheduledRunStatus(rd))) return rd;
-    return before;
+    return isNotThisWeek(before) ? plannedAgain(before) : before;
   });
 }
 
@@ -2117,6 +2318,60 @@ function revertEaseWeekCommand(state, command) {
   // tx.set replaces the whole doc, so omitting the key deletes it.
   delete next.easeSnapshot;
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// D1 — a crowded week (apply / revert).
+//
+// The runs that don't fit are skipped with `skipReason: "crowded"`, and the
+// weekly check leaves them out of what the week planned (`fellBehindWeek.js`).
+// No snapshot, unlike the easier week: a skip changes the run's status and
+// nothing else, so its day, a move and a swap are still on it, and Undo is
+// the status back. The run rollover replaces the run days, so the cut ends
+// with its week.
+// ---------------------------------------------------------------------------
+
+function applyCrowdedWeekCommand(state, command) {
+  requireWeekCursor(state, command, easeWeekKey);
+  if (!Array.isArray(state.runDays) || state.runDays.length === 0) {
+    failedPrecondition("There are no scheduled runs this week.");
+  }
+  // Race week is already cut, and its runs are there for the race.
+  if (state.runDays.some(isRaceRunDay)) {
+    failedPrecondition("Race week stays as it is planned.");
+  }
+  const out = new Set(command.runDayIds);
+  // A run done by hand, or skipped since the phone last read the plan, is a
+  // fact: it is left alone and the rest of the cut stands.
+  const done = isPlainObject(state.manualCompletions)
+    ? state.manualCompletions
+    : {};
+  const runDays = state.runDays.map((rd) =>
+    isPlainObject(rd) &&
+    out.has(rd.id) &&
+    !(rd.id in done) &&
+    transitionStatus(getScheduledRunStatus(rd), "skipped")
+      ? { ...rd, status: "skipped", completed: false, skipReason: "crowded" }
+      : rd
+  );
+  if (!runDays.some((rd, i) => rd !== state.runDays[i])) {
+    failedPrecondition("None of those runs can be changed now.");
+  }
+  return { ...state, runDays };
+}
+
+function revertCrowdedWeekCommand(state, command) {
+  requireWeekCursor(state, command, easeWeekKey);
+  const runDays = Array.isArray(state.runDays) ? state.runDays : [];
+  if (!runDays.some((rd) => isPlainObject(rd) && isNotThisWeek(rd))) {
+    failedPrecondition("There are no runs to put back this week.");
+  }
+  return {
+    ...state,
+    runDays: runDays.map((rd) =>
+      isPlainObject(rd) && isNotThisWeek(rd) ? plannedAgain(rd) : rd
+    ),
+  };
 }
 
 // Build the exercise catalog lookup + validation for add/replace. Rejects an
@@ -2573,7 +2828,7 @@ function applyProgramCommand({ state, profile, command, now }) {
   // here for the same reason completeWorkoutDay is: the plain switch below
   // returns state alone.
   if (validated.kind === "skipRecoveryEarly") {
-    const result = skipRecoveryEarly(current, profile || {}, validated);
+    const result = skipRecoveryEarly(current, profile || {}, now);
     return {
       state: { ...result.state, updatedAt: now },
       effects: { profile: result.profile },
@@ -2679,6 +2934,10 @@ function applyProgramCommand({ state, profile, command, now }) {
     case "moveRunDay":
       next = moveRunDay(current, profile || {}, validated, now);
       break;
+    case "carryRunToMonday":
+    case "undoCarriedRun":
+      next = changeCarriedRun(current, profile || {}, validated, now);
+      break;
     case "startTrainingBlock":
       next = startTrainingBlock(current, profile || {}, validated, now);
       break;
@@ -2696,6 +2955,12 @@ function applyProgramCommand({ state, profile, command, now }) {
       break;
     case "revertEaseWeek":
       next = revertEaseWeekCommand(current, validated);
+      break;
+    case "applyCrowdedWeek":
+      next = applyCrowdedWeekCommand(current, validated);
+      break;
+    case "revertCrowdedWeek":
+      next = revertCrowdedWeekCommand(current, validated);
       break;
     default:
       invalidCommand(`Unsupported programme command "${validated.kind}".`);

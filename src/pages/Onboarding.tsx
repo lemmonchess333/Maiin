@@ -1,6 +1,9 @@
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { plannedIntervalPaceSPerKm } from "@/lib/intervalRest";
-import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
+import {
+  newRunnerRunDays,
+  STARTER_MOST_RUNS_A_WEEK,
+} from "@/features/program/starterPlan";
 import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";
 import { setStarterGoalPatch } from "@/features/program/runModeResolution";
 import { Toggle } from "@/components/ui/Toggle";
@@ -13,7 +16,7 @@ import { httpsCallable } from "firebase/functions";
 import { db } from "@/lib/firebase";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { calculateTDEE } from "@/lib/tdee";
-import { sexFromAnswer } from "@/lib/sex";
+import { SEX_USE_LINE, sexFromAnswer } from "@/lib/sex";
 import {
   MAINTAIN_DEADBAND_KG,
   isBelowDeficitBmi,
@@ -43,6 +46,7 @@ import {
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import { rollingSetupWeeks } from "@/features/program/rollingWeek";
 import AccountFormLead, {
   type AccountFormMessage,
 } from "@/components/auth/AccountFormLead";
@@ -79,6 +83,13 @@ import {
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
 } from "@/lib/raceGoalPlanner";
+import {
+  layoutThePlanRuns,
+  newRunnerDaysLine,
+  newRunnerWeek,
+  runDaysForNowLine,
+  runsAWeekLine,
+} from "@/lib/runDaysForNow";
 import {
   adoptSignedOutDraft,
   clearSignedOutDraft,
@@ -191,6 +202,12 @@ import { setupActivityLevel } from "@/features/program/setupActivityLevel";
 import { runDoseLine } from "@/lib/runDose";
 import { liftUnitForBodyWeight } from "@/lib/liftLoad";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import {
+  oldRacePacesLine,
+  RACE_AGE_OPTIONS,
+  raceIsOld,
+  type RaceAge,
+} from "@/lib/raceAge";
 import NewAccountMethodNote from "@/components/onboarding/NewAccountMethodNote";
 import { chosenDraftName, startingDisplayName } from "@/lib/onboardingName";
 import {
@@ -692,6 +709,10 @@ export default function Onboarding() {
   const [recentRaceSeconds, setRecentRaceSeconds] = useState(
     draft?.recentRaceSeconds ?? ""
   );
+  // C2: how long ago it was, which decides whether it sets the paces.
+  const [recentRaceAge, setRecentRaceAge] = useState(
+    draft?.recentRaceAge ?? null
+  );
   // R5: the running a race plan starts from.
   const [runningWeekMinutes, setRunningWeekMinutes] = useState(
     draft?.runningWeekMinutes ?? ""
@@ -792,6 +813,7 @@ export default function Onboarding() {
       recentRaceHours,
       recentRaceMinutes,
       recentRaceSeconds,
+      ...(recentRaceAge ? { recentRaceAge } : {}),
       runningWeekMinutes,
       runningLongestMinutes,
       runningLongestDistance,
@@ -846,6 +868,7 @@ export default function Onboarding() {
       recentRaceHours,
       recentRaceMinutes,
       recentRaceSeconds,
+      recentRaceAge,
       runningWeekMinutes,
       runningLongestMinutes,
       runningLongestDistance,
@@ -1014,6 +1037,8 @@ export default function Onboarding() {
   ]);
   const recentRaceBenchmark =
     recentRace && !("error" in recentRace) ? recentRace : null;
+  // Until it's answered, no pace is set from it.
+  const recentRaceIsOld = recentRaceAge === null || raceIsOld(recentRaceAge);
   /* R5: someone who runs already, setting up a race plan or a plan with
      no race date (Run24 (3)), says how much they run, and the plan starts
      there. Someone new to running starts with the run-walk weeks instead. */
@@ -1067,7 +1092,13 @@ export default function Onboarding() {
      too, so the longest run setup states is the plan's: the typed race over
      the stored benchmark, and the starting point typed here over the stored
      one. */
-  const planRunFitness = recentRaceBenchmark ?? profile?.runFitness;
+  const planRunFitness = useMemo(
+    () =>
+      recentRaceBenchmark
+        ? { ...recentRaceBenchmark, pendingConfirmation: recentRaceIsOld }
+        : profile?.runFitness,
+    [recentRaceBenchmark, recentRaceIsOld, profile?.runFitness]
+  );
   const planRunningBaseline = isRunningBaseline(runningStart)
     ? runningStart
     : (profile?.runningBaseline ?? null);
@@ -1201,6 +1232,14 @@ export default function Onboarding() {
   // Run21 (5): a long run's minutes at a confirmed easy pace, the one the
   // plan itself uses: a race typed here is the benchmark the save keeps.
   const easyPaceSPerKm = planningEasyPaceSPerKm(planRunFitness);
+  // C3: a new runner's plan spaces its runs, so the days picked can hold
+  // more than it takes. The day picker says so.
+  const newRunnerDaysInput = {
+    weekSchedule: plan.weekSchedule,
+    newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
+    today: currentDate,
+  };
+  const newRunnerDays = newRunnerDaysLine(newRunnerDaysInput);
   const intervalPaceSPerKm = plannedIntervalPaceSPerKm(planRunFitness);
   // C1: a long run's minutes on a card, at the pace the plan sizes it at:
   // that one, or the longest run's typed here.
@@ -1221,6 +1260,7 @@ export default function Onboarding() {
         currentDate,
         liftDays: daysPerWeek,
         weeklyRunDays,
+        weekSchedule: plan.weekSchedule,
         newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
         runningBaseline: planRunningBaseline,
         runTimeLimits: profile?.runTimeLimits,
@@ -1234,6 +1274,7 @@ export default function Onboarding() {
       currentDate,
       daysPerWeek,
       weeklyRunDays,
+      plan.weekSchedule,
       runFrequency,
       planRunningBaseline,
       profile?.runTimeLimits,
@@ -1241,6 +1282,49 @@ export default function Onboarding() {
       injuries,
     ]
   );
+  /** The plan with no race date being saved, if any (Run24 (3)). */
+  const savedRollingGoal =
+    plan.programState.runPlan?.mode === "rolling"
+      ? (plan.programState.runPlan.rollingGoal ?? null)
+      : null;
+  /* B2: the weeks the plan holds, its first whole one first. A week of few
+     minutes runs fewer days than chosen: the days control says so, and the
+     draft week and the summary show the runs the plan has. */
+  const planWeeks = useMemo(
+    () =>
+      savedRollingGoal
+        ? rollingSetupWeeks(revealProfile, savedRollingGoal, currentDate)
+        : effectiveRunMode === "race_prep"
+          ? racePreview.wholeWeeks
+          : [],
+    [
+      savedRollingGoal,
+      revealProfile,
+      currentDate,
+      effectiveRunMode,
+      racePreview.wholeWeeks,
+    ]
+  );
+  const runsInWeeks = planWeeks.map((week) => week.length);
+  const runsForNow = runDaysForNowLine({
+    runsAWeek: runsInWeeks,
+    runDays: weeklyRunDays,
+    today: currentDate,
+    newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
+  });
+  const runsAWeek = runsAWeekLine(runsInWeeks, effectiveRunDays);
+  const firstTrialWeek =
+    planWeeks.findIndex((week) =>
+      week.some((run) => run.templateId === "time_trial_3k")
+    ) + 1 || null;
+  const shownWeek = newRunnerWeek({
+    ...newRunnerDaysInput,
+    weekSchedule: layoutThePlanRuns(plan.weekSchedule, planWeeks[0]),
+  });
+  // B5: or that a race plan's days can't hold the week they run now.
+  const runDaysNote =
+    runsForNow ??
+    (draftRunMode === "race_prep" ? racePreview.runDaysHold : null);
   /* The name step is the last; the word filter loads from the first, and
      until it has, the name waits (valid false, nothing to say). */
   const wordFilter = useWordFilter();
@@ -1268,6 +1352,7 @@ export default function Onboarding() {
         raceClimbM === null)
     ) &&
     !(recentRace && "error" in recentRace) &&
+    !(recentRaceBenchmark && recentRaceAge === null) &&
     runningStartValid;
   const validBody =
     birthYear !== null &&
@@ -1286,7 +1371,9 @@ export default function Onboarding() {
   const usualDaysOnRunStep = trainingActivity !== "lifting";
   const fewestDays = fewestDaysFor(
     hasLifting ? daysPerWeek : 0,
-    effectiveRunDays
+    newRunnerDaysInput.newRunnerUntil !== null
+      ? newRunnerRunDays(effectiveRunDays)
+      : effectiveRunDays
   );
   const usualDaysHold =
     fewestDays === 0 ||
@@ -1518,7 +1605,13 @@ export default function Onboarding() {
         preferredSplit: "auto",
         runFrequency,
         ...(recentRaceBenchmark
-          ? { runFitness: manualRunFitness(recentRaceBenchmark, new Date()) }
+          ? {
+              runFitness: manualRunFitness(
+                recentRaceBenchmark,
+                new Date(),
+                recentRaceIsOld
+              ),
+            }
           : {}),
         // #975: race_prep without a date → freeform substrate (Run9a),
         // never a dangling race_prep with no raceGoal. Single source of
@@ -1849,11 +1942,6 @@ export default function Onboarding() {
       (template) =>
         template.id === (firstRun.userOverride || firstRun.templateId)
     );
-  /** The plan with no race date being saved, if any (Run24 (3)). */
-  const savedRollingGoal =
-    plan.programState.runPlan?.mode === "rolling"
-      ? (plan.programState.runPlan.rollingGoal ?? null)
-      : null;
   const freeRunning =
     runConfirmed &&
     runFrequency !== "none" &&
@@ -1864,14 +1952,14 @@ export default function Onboarding() {
     : runFrequency === "none"
       ? "No running selected"
       : (savedRollingGoal
-          ? `${ROLLING_GOAL_NAMES[savedRollingGoal]} · ${effectiveRunDays} runs per week`
+          ? `${ROLLING_GOAL_NAMES[savedRollingGoal]} · ${runsAWeek}`
           : effectiveRunMode === "freeform"
             ? "Just log runs · no scheduled runs"
             : effectiveRunMode === "starter"
               ? `${STARTER_GOAL_NAME} · ${effectiveRunDays} runs per week`
-              : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${effectiveRunDays} runs per week${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
+              : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${runsAWeek}${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
         (recentRaceBenchmark
-          ? ` · recent ${raceWord(recentRaceDistance)} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
+          ? ` · ${recentRaceIsOld ? "past" : "recent"} ${raceWord(recentRaceDistance)} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
           : "");
   /* DS12 call 3: the plan revealed at setup's end. A race plan counts down
      to its race over its season; every other plan opens on its week. */
@@ -1895,8 +1983,8 @@ export default function Onboarding() {
     runs:
       freeRunning || runFrequency === "none"
         ? 0
-        : plan.weekSchedule.filter((d) => d.type === "run" || d.type === "both")
-            .length,
+        : shownWeek.filter((d) => d.type === "run" || d.type === "both").length,
+    runsLater: Math.min(effectiveRunDays, Math.max(0, ...runsInWeeks)),
     freeRunning,
   });
   const revealPredicted =
@@ -1912,6 +2000,7 @@ export default function Onboarding() {
         recentDistance: recentRaceDistance,
         raceDistance,
         predictedS: revealPredicted,
+        old: recentRaceIsOld,
         label: finishTimeLabel,
       })
     : null;
@@ -2289,7 +2378,7 @@ export default function Onboarding() {
               )}
               {hasLifting && (
                 <WeekPreview
-                  schedule={plan.weekSchedule}
+                  schedule={shownWeek}
                   workouts={plan.programState.workouts}
                   runDays={plan.programState.runDays}
                   draft
@@ -2388,6 +2477,7 @@ export default function Onboarding() {
                       </p>
                       <RollingGoalPicker
                         value={rollingGoal}
+                        runningBaseline={planRunningBaseline ?? null}
                         onChange={setRollingGoal}
                       />
                       <label className="block text-sm">
@@ -2407,6 +2497,11 @@ export default function Onboarding() {
                           }
                         />
                       </label>
+                      {runDaysNote && (
+                        <p className="text-sm text-muted-foreground">
+                          {runDaysNote}
+                        </p>
+                      )}
                       {runningNowFields}
                     </div>
                   )}
@@ -2429,6 +2524,11 @@ export default function Onboarding() {
                           }
                         />
                       </label>
+                      {runDaysNote && (
+                        <p className="text-sm text-muted-foreground">
+                          {runDaysNote}
+                        </p>
+                      )}
                       <SegmentedControl<RoadRaceDistance>
                         ariaLabel="Race distance"
                         value={
@@ -2602,8 +2702,9 @@ export default function Onboarding() {
                         ]}
                       />
                       <p className="text-sm text-muted-foreground">
-                        Optional. A recent race or hard solo run sets your
-                        training paces. You can add one later in Settings.
+                        Optional. A race or hard solo run from the last three
+                        months sets your training paces. You can add one later
+                        in Settings.
                       </p>
                       {/* Each box holds its digits at any text size: the
                           three wrap onto more rows before one is cut. */}
@@ -2674,6 +2775,34 @@ export default function Onboarding() {
                             : "That time doesn’t look right. Check it and try again."}
                         </p>
                       )}
+                      {recentRaceBenchmark && (
+                        <div className="space-y-2">
+                          <h3 className="text-sm font-semibold">
+                            When was it?
+                          </h3>
+                          <SegmentedControl<RaceAge>
+                            ariaLabel="When was it?"
+                            layout="fill-wrap"
+                            value={recentRaceAge}
+                            onChange={setRecentRaceAge}
+                            options={[...RACE_AGE_OPTIONS]}
+                          />
+                          {recentRaceAge !== null && recentRaceIsOld && (
+                            <p
+                              role="status"
+                              className="text-sm text-muted-foreground"
+                            >
+                              {oldRacePacesLine(
+                                runMode === "race_prep" && raceTargetDate
+                                  ? racePreview.firstTrialWeek
+                                  : savedRollingGoal
+                                    ? firstTrialWeek
+                                    : null
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </section>
                   )}
                 </div>
@@ -2685,9 +2814,14 @@ export default function Onboarding() {
                   fewest={fewestDays}
                 />
               )}
+              {runConfirmed && newRunnerDays && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {newRunnerDays}
+                </p>
+              )}
               {runConfirmed && (
                 <WeekPreview
-                  schedule={plan.weekSchedule}
+                  schedule={shownWeek}
                   workouts={plan.programState.workouts}
                   runDays={plan.programState.runDays}
                   draft
@@ -2746,7 +2880,7 @@ export default function Onboarding() {
                   See the exercises this builds
                 </summary>
                 <WeekPreview
-                  schedule={plan.weekSchedule}
+                  schedule={shownWeek}
                   workouts={plan.programState.workouts}
                   runDays={plan.programState.runDays}
                   draft
@@ -2815,11 +2949,11 @@ export default function Onboarding() {
                 onValidityChange={setMetricsValid}
               />
               <div className="space-y-3">
-                <h2 className="text-base font-semibold">
-                  Sex (used for calories and first weights)
-                </h2>
+                <h2 className="text-base font-semibold">Sex</h2>
+                <p className="text-sm text-muted-foreground">{SEX_USE_LINE}</p>
                 <SegmentedControl<OnboardingDraft["gender"]>
-                  ariaLabel="Sex (used for calories and first weights)"
+                  ariaLabel="Sex"
+                  layout="wrap"
                   value={gender}
                   onChange={setGender}
                   options={[
@@ -3007,7 +3141,7 @@ export default function Onboarding() {
                 </Suspense>
               )}
               <WeekPreview
-                schedule={plan.weekSchedule}
+                schedule={shownWeek}
                 workouts={plan.programState.workouts}
                 runDays={plan.programState.runDays}
                 freeRunning={freeRunning}
@@ -3039,7 +3173,7 @@ export default function Onboarding() {
                       {firstRunTemplate
                         ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
                         : effectiveRunMode === "race_prep" || savedRollingGoal
-                          ? `${effectiveRunDays} runs per week · see your upcoming week in Train.`
+                          ? `${runsAWeek} · see your upcoming week in Train.`
                           : "Choose your route and pace. No scheduled runs or weekly quota."}
                     </InlineNumerals>
                   </p>
@@ -3369,6 +3503,9 @@ export default function Onboarding() {
                   }
                   if (recentRace && "error" in recentRace) {
                     missing.push("a valid recent race time");
+                  }
+                  if (recentRaceBenchmark && recentRaceAge === null) {
+                    missing.push("when your race was");
                   }
                   if (usualDaysOnRunStep && !usualDaysHold) {
                     missing.push(

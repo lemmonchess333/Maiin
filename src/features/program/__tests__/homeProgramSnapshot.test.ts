@@ -36,6 +36,19 @@ describe("Home programme maintenance boundary", () => {
       homeProgramSnapshot(clean, profile, "2026-09-21").needsMaintenance
     ).toBe(true);
   });
+  it("loads the engine, without holding the session, for a race left as not run", () => {
+    // Its run may still be saved late, and the engine reads the runs.
+    const result = homeProgramSnapshot(
+      {
+        ...clean,
+        raceUnrun: { distance: "marathon", targetDate: "2026-09-13" },
+      },
+      profile,
+      date
+    );
+    expect(result.needsMaintenance).toBe(true);
+    expect(result.sessionPending).toBe(false);
+  });
   it("draws a plan that only wants its shape stored, as setup and a rebuild save one", () => {
     const { splitType, workouts } = generateProgram(2);
     expect(workouts[0]).not.toHaveProperty("skipped");

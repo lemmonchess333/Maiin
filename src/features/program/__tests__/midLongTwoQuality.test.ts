@@ -71,12 +71,13 @@ describe("a harder marathon plan on six days", () => {
 
   it("keeps every run, the medium-long held at 50 minutes, not dropped", () => {
     for (const week of twoQuality) expect(week).toHaveLength(6);
-    // The weeks whose medium-long was over the hour hold a 50.
+    // The weeks whose medium-long was over the hour hold a 50. B6: a week
+    // whose long run holds race-pace blocks has one session, not two.
     expect(
       twoQuality.filter((week) =>
         week.some((run) => run.templateId === "easy_50")
       ).length
-    ).toBeGreaterThan(3);
+    ).toBeGreaterThanOrEqual(3);
   });
 });
 

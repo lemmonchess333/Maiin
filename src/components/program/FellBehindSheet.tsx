@@ -24,26 +24,40 @@
  * is always in the welcome-back register, and "Not now" there changes
  * nothing on the server.
  *
+ * D3 — what the sheet may say:
+ *   - a rebuild that would give the same week is not offered: "Your plan
+ *     already starts from where you are" (`rebuildChangesWeek`);
+ *   - back from a break with no build week left, the sheet is about the race
+ *     instead (`NearRaceSheet`);
+ *   - someone who has run two or three times a week for a month is asked
+ *     once a block whether to plan for that (`plannedDaysOffer`).
+ *
  * The choice machine (pending state + double-tap guard + opacity
  * dim on non-active siblings + "Verb…" label idiom) lives in the
  * `ChoiceSheet` primitive; this file owns only the prompt copy +
  * which buttons appear when.
  */
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Footprints } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
+import { nearRaceAfterBreak } from "@/features/program/nearRace";
 import { raceLongRunReach } from "@/features/program/raceWeeksAhead";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { returnWeekOf } from "@/features/program/returnWeek";
+import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import { ADJUST_WEEK_PATH } from "@/lib/runPause";
 import { hardRunsIn } from "@/lib/returnRunWhy";
 import { raceOutOfReach } from "@/features/program/runPlanTiming";
+import { useDismissOnce } from "@/hooks/useDismissOnce";
 import type { UserProfile } from "@/lib/auth";
 import { formatDuration } from "@/utils/formatters";
 import { resolveDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
+import { PLAN_STARTS_HERE, WEEK_STAYS } from "@/lib/fellBehindPrompt";
+import { plannedDaysCopy, plannedDaysOffer } from "@/lib/plannedDaysOffer";
 import { distanceLabel } from "@/lib/runLabels";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import {
@@ -51,6 +65,7 @@ import {
   type ReturnChoice,
   type ReturnSurface,
 } from "@/lib/lifecycleAnalytics";
+import NearRaceSheet, { MOVE_RACE_PATH } from "./NearRaceSheet";
 
 interface FellBehindSheetProps {
   open: boolean;
@@ -75,9 +90,14 @@ interface FellBehindSheetProps {
   /** Re-anchor the plan to today (keep the race date). Already wrapped by the
    *  caller to clear the flag, persist, and toast the timing result. */
   realignRacePlan: () => Promise<void>;
-  /** Route to /settings/run-plan to edit the race date. Should also clear the
-   *  flag (the user is fixing the date directly). */
-  onRaceMoved: () => void;
+  /** Open the run plan at `path`, to move the race, plan without it or
+   *  change the run days. Should also clear the flag (the user is changing
+   *  the plan directly). */
+  onRaceMoved: (path: string) => void;
+  /** D3: save that the race will be run easy. Throws when it didn't land,
+   *  so the sheet stays open to try again. Without it the sheet never asks
+   *  about a near race. */
+  onRunEasy?: () => Promise<void>;
   /** True when the user is in race_prep mode AND has a raceGoal.
    *  When false, the realign / race-moved actions are hidden — only the
    *  dismiss path applies (e.g. structured-mode users). */
@@ -142,8 +162,17 @@ export default function FellBehindSheet({
   recentLayoff,
   raceReach = null,
   raceCheck = null,
+  onRunEasy,
   surface = "fell-behind",
 }: FellBehindSheetProps) {
+  /** D3: back from a break with no build week left. A break three weeks and
+   *  longer, or the weekly check's flag, opens the sheet; what it says is
+   *  then the race's. */
+  const asksAboutRace = raceModeActive && !!onRunEasy;
+  const nearRace = useMemo(
+    () => (asksAboutRace && raceReach ? nearRaceAfterBreak(raceReach) : null),
+    [asksAboutRace, raceReach]
+  );
   // The week's ledger, when there is one to show and the gap is a missed
   // week rather than a return.
   // A week the plan has already eased for the return: a rebuild would give
@@ -199,6 +228,39 @@ export default function FellBehindSheet({
         };
       })()
     : null;
+  /** D3: whether the rebuild or realign would give this week other runs. A
+   *  week already eased for the return is what the rebuild would give. */
+  const changesWeek = useMemo(
+    () =>
+      !alreadyEased &&
+      (!raceModeActive ||
+        !raceReach ||
+        rebuildChangesWeek({ ...raceReach, recentLayoff })),
+    [alreadyEased, raceModeActive, raceReach, recentLayoff]
+  );
+  /** D3: "Plan for three?", in place of the missed week's realign, once a
+   *  block. */
+  const daysOffer = useMemo(
+    () =>
+      ledger && raceModeActive && raceReach
+        ? plannedDaysOffer(raceReach)
+        : null,
+    [ledger, raceModeActive, raceReach]
+  );
+  const { dismissed: daysAnswered, dismiss: answerDays } = useDismissOnce(
+    daysOffer?.dismissKey ?? "tropos-planned-days:none"
+  );
+  /* Closing answers it, and the sheet keeps its words while it slides
+     away. */
+  const [daysJustAnswered, setDaysJustAnswered] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) setDaysJustAnswered(false);
+  }
+  const planDays =
+    daysOffer && (!daysAnswered || daysJustAnswered) ? daysOffer : null;
+  const daysCopy = planDays ? plannedDaysCopy(planDays) : null;
   /** Lead with moving the race: a return whose race is past what the
    *  plan can build to, or the weekly check's race register. */
   const moveFirst = outOfReach !== null || checked !== null;
@@ -222,54 +284,70 @@ export default function FellBehindSheet({
     trackLifecycleEvent("return_choice", { returnSurface: surface, choice });
   };
 
-  const raceChoices: Choice[] = raceModeActive
-    ? [
-        {
-          id: "realign",
-          label: detrained ? "Rebuild my plan" : "Realign my plan",
-          pendingLabel: detrained ? "Rebuilding…" : "Realigning…",
-          /* `sport`, not `primary`: this is the RUN return sheet, and
-               the canonical CTA mapping gives running its coral. The
-               surface already says so — its icon carries the running
-               identity — so
-               purple here was the one element on the sheet not
-               sport-coded. `LiftReturnSheet`, the same sheet for lifting,
-               is purple throughout and stays that way. */
-          variant: "sport" as const,
-          onSelect: async () => {
-            reportChoice(detrained ? "rebuild" : "realign");
-            await realignRacePlan();
-          },
+  /* `sport`, not `primary`: this is the RUN return sheet, and the canonical
+     CTA mapping gives running its coral. Its icon carries the running
+     identity already, so purple here was the one element on the sheet not
+     sport-coded. `LiftReturnSheet`, the same sheet for lifting, is purple
+     throughout and stays that way. One of the choices takes it; a second
+     way beside it takes the secondary look. */
+  const realign: Choice = {
+    id: "realign",
+    label: detrained ? "Rebuild my plan" : "Realign my plan",
+    pendingLabel: detrained ? "Rebuilding…" : "Realigning…",
+    variant: "sport" as const,
+    onSelect: async () => {
+      reportChoice(detrained ? "rebuild" : "realign");
+      await realignRacePlan();
+    },
+  };
+  const raceMoved: Choice = {
+    id: "race-moved",
+    label: moveFirst ? "Move my race →" : "My race moved →",
+    variant: moveFirst ? ("sport" as const) : ("secondary" as const),
+    onSelect: async () => {
+      reportChoice("shift");
+      onRaceMoved(MOVE_RACE_PATH);
+    },
+  };
+  /** A missed week the plan hasn't eased, and wouldn't: the week as it is, or
+   *  a lighter one. */
+  const canEase =
+    raceModeActive && !changesWeek && !alreadyEased && !detrained && !checked;
+  // D3: a realign that would give the same week is not among them.
+  let offered: Choice[] = [];
+  if (planDays && daysCopy)
+    offered = [
+      {
+        id: "plan-days",
+        label: daysCopy.accept,
+        variant: "sport",
+        onSelect: async () => {
+          reportChoice("plan_days");
+          onRaceMoved(daysCopy.path);
         },
-        {
-          id: "race-moved",
-          label: moveFirst ? "Move my race →" : "My race moved →",
-          variant: "secondary" as const,
-          onSelect: async () => {
-            reportChoice("shift");
-            onRaceMoved();
-          },
+      },
+      ...(changesWeek ? [{ ...realign, variant: "secondary" as const }] : []),
+    ];
+  else if (canEase)
+    offered = [
+      {
+        id: "ease",
+        label: "Make this week easier",
+        variant: "sport",
+        onSelect: async () => {
+          reportChoice("ease_back");
+          onRaceMoved(ADJUST_WEEK_PATH);
         },
-      ]
-    : [];
-  // Moving the race first: it takes the sport colour, and the rebuild the
-  // secondary one.
-  const ordered: Choice[] = alreadyEased
-    ? raceModeActive
-      ? [
-          moveFirst
-            ? { ...raceChoices[1], variant: "sport" as const }
-            : raceChoices[1],
-        ]
-      : []
-    : moveFirst
-      ? [
-          { ...raceChoices[1], variant: "sport" as const },
-          { ...raceChoices[0], variant: "secondary" as const },
-        ]
-      : raceChoices;
+      },
+      raceMoved,
+    ];
+  else if (raceModeActive && !changesWeek) offered = [raceMoved];
+  else if (raceModeActive && moveFirst)
+    // Moving the race first: it takes the sport colour.
+    offered = [raceMoved, { ...realign, variant: "secondary" as const }];
+  else if (raceModeActive) offered = [realign, raceMoved];
   const choices: Choice[] = [
-    ...ordered,
+    ...offered,
     {
       id: "skip",
       label: "Not now",
@@ -282,11 +360,55 @@ export default function FellBehindSheet({
     },
   ];
 
+  if (nearRace && onRunEasy)
+    return (
+      <NearRaceSheet
+        open={open}
+        onClose={onClose}
+        race={nearRace}
+        onRunEasy={onRunEasy}
+        onEditPlan={onRaceMoved}
+        onNotNow={dismissFellBehindPrompt}
+        surface={surface}
+      />
+    );
+
+  /** What the sheet says under its heading, and what moving the race or
+   *  taking the rebuild gives. */
+  const body = checked
+    ? `Building on that a little each week, your long run gets to about ${checked.reach} before the taper. ${checked.raceName} is ${checked.race}. Moving the race gives your running time to build up to it${changesWeek ? ", or realign the plan and keep the date" : ""}.`
+    : outOfReach
+      ? `By race day your long run gets to ${outOfReach.longest}. ${outOfReach.raceName} is ${outOfReach.race}. Moving the race gives your running time to build up to it${changesWeek ? ", or rebuild the plan and keep the date" : ""}.`
+      : daysCopy
+        ? `${daysCopy.title}. ${daysCopy.body}`
+        : alreadyEased
+          ? returnWeek?.of === 1
+            ? `After a few days off, the week starts with an easy run${holdsOneHarder ? " and holds one harder session" : ""}. Then the plan carries on.`
+            : `Your plan eases you back in and builds again from here.${raceModeActive ? " Your race date stays unless you move it." : ""}`
+          : !changesWeek
+            ? null
+            : detrained
+              ? raceModeActive
+                ? "Your plan eases you back in with easy running first. Your race goal stays."
+                : "Ease back in with a couple of short, easy runs this week."
+              : raceModeActive
+                ? "Want to adjust the plan to match where you are now?"
+                : "Your weekly target stays the same.";
+
+  // What a race plan's sheet says is read from the runs: whether the week
+  // would change, whether the race is what to ask about, or the run days.
+  // Drawn before they land it changed its question under the thumb.
+  if (raceModeActive && raceReach && !raceReach.recentRuns) return null;
+
   return (
     <ChoiceSheet
       open={open}
       onClose={() => {
         reportChoice("dismissed");
+        if (planDays) {
+          setDaysJustAnswered(true);
+          answerDays();
+        }
         onClose();
       }}
       title={
@@ -324,23 +446,12 @@ export default function FellBehindSheet({
         </div>
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        {checked
-          ? `Building on that a little each week, your long run gets to about ${checked.reach} before the taper. ${checked.raceName} is ${checked.race}. Moving the race gives your running time to build up to it, or realign the plan and keep the date.`
-          : outOfReach
-            ? `By race day your long run gets to ${outOfReach.longest}. ${outOfReach.raceName} is ${outOfReach.race}. ${alreadyEased ? "Moving the race gives your running time to build up to it." : "Moving the race gives your running time to build up to it, or rebuild the plan and keep the date."}`
-            : alreadyEased
-              ? returnWeek?.of === 1
-                ? `After a few days off, the week starts with an easy run${holdsOneHarder ? " and holds one harder session" : ""}. Then the plan carries on.`
-                : `Your plan eases you back in and builds again from here.${raceModeActive ? " Your race date stays unless you move it." : ""}`
-              : detrained
-                ? raceModeActive
-                  ? "Your plan eases you back in with easy running first. Your race goal stays."
-                  : "Ease back in with a couple of short, easy runs this week."
-                : raceModeActive
-                  ? "Want to adjust the plan to match where you are now?"
-                  : "Your weekly target stays the same."}
-      </p>
+      {body && <p className="text-sm text-muted-foreground">{body}</p>}
+      {!changesWeek && !alreadyEased && !daysCopy && (
+        <p className="text-sm text-muted-foreground">
+          {canEase ? WEEK_STAYS : PLAN_STARTS_HERE}
+        </p>
+      )}
     </ChoiceSheet>
   );
 }

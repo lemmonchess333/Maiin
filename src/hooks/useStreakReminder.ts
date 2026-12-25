@@ -53,7 +53,8 @@ import {
  *      covers the mid-day case, but we re-check here on every eval to
  *      avoid scheduling a stale reminder right after a fresh log.
  *   5. `restToday` is false — one of the plan's rest days keeps the streak
- *      with no log (App1 Q32), so there is nothing to remind about.
+ *      with no log (App1 Q32), and a day held for being ill or hurt leaves
+ *      it standing (D2), so there is nothing to remind about.
  */
 
 /**

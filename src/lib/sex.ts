@@ -13,6 +13,11 @@
  */
 export type Sex = "male" | "female";
 
+/** C3: what the answer is for, under the question in setup and in Settings,
+ *  and what the privacy policy names. Nothing in a run plan reads it. */
+export const SEX_USE_LINE =
+  "Sets your calories, nutrition goals and first weights. Your runs are the same either way.";
+
 export function isSex(value: unknown): value is Sex {
   return value === "male" || value === "female";
 }
