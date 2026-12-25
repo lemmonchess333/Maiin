@@ -787,6 +787,11 @@ export function newRunnerLongRuns(
  *  in minutes: every 10 from the run-walk ladder's last 20. */
 const NEW_RUNNER_EASY_RUNGS = [20, 30, 40, 50, 60] as const;
 
+/** The shortest easy run a new runner's plan ends with strides, in minutes:
+ *  the first weeks past the run-walk ladder hold runs of 20 and 25. A Tropos
+ *  heuristic. */
+const STRIDES_FROM_MINUTES = 30;
+
 /**
  * The template a new runner's run takes in the week starting `weekKey`
  * (Run20 (5)), or null when it keeps its own: that week's run-walk session
@@ -825,6 +830,9 @@ export function newRunnerTemplate(
       !isRunWalkTemplateId(t.id) &&
       !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
       !t.config.timeTrial &&
+      // B2 gave a small week of someone who runs already strides in a run of
+      // 20 minutes. A new runner's first unbroken weeks stay plain.
+      !(t.config.strides && t.estimatedDuration < STRIDES_FROM_MINUTES) &&
       // Run26 (2): time on feet stays time on feet, a back-to-back a
       // back-to-back, and no other run becomes either.
       (sameTimeOnFeetFamily(original, t) ||
