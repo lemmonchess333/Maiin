@@ -32,6 +32,10 @@ describe("LegalPage", () => {
     fireEvent.click(within(list).getByRole("button", { name: "2. Second" }));
     expect(screen.getByRole("heading", { name: "2. Second" })).toHaveFocus();
     expect(scrolled).toHaveBeenCalledOnce();
+    expect(scrolled).toHaveBeenCalledWith({
+      block: "start",
+      behavior: "instant",
+    });
   });
 
   it("has no list on a page that is one screen long", () => {

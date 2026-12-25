@@ -61,11 +61,64 @@ export const PAGE_DESCRIPTIONS: Readonly<Record<SitePageKey, string>> = {
     "See and cancel the Tropos Pro subscription you bought by card on this website.",
 };
 
+const planPicture = (race: string) =>
+  `A column for each week of ${race} plan, its long run in a deeper colour, up to race week in black.`;
+
+/** What each preview picture shows beside its page's title, for someone who
+ *  cannot see it (`scripts/website/renderOgImagesParts.ts` draws them). */
+export const PICTURE_WORDS: Readonly<Record<string, string>> = {
+  "/og/home.jpg":
+    "A week of training as seven photographs, Monday to Sunday: two lifts, three runs and two rest days.",
+  "/og/lifting.jpg":
+    "Two screens of the app: a barbell squat logged set by set, and a map of the muscles trained each week.",
+  "/og/running.jpg":
+    "Two screens of the app: a finished run on its map of the Thames, and a pacing plan for a 10K.",
+  "/og/food.jpg":
+    "The app’s Food page: a dial of the calories left today, over protein, carbs and fat.",
+  "/og/social.jpg":
+    "Two screens of the app: a month’s distance challenge with its leaderboard, and a Circle with its next meet-up.",
+  "/og/pro.jpg":
+    "A bar chart of carbs for each day of a week, higher on the two hardest days.",
+  "/og/race-plans.jpg":
+    "The 5K, 10K, half marathon and marathon plans side by side, a column for each week.",
+  "/og/race-plans-first-5k.jpg":
+    "Nine rows, one a stage: short runs between walks at the top, one long run at the bottom.",
+  "/og/race-plans-5k.jpg": planPicture("a 5K"),
+  "/og/race-plans-10k.jpg": planPicture("a 10K"),
+  "/og/race-plans-half-marathon.jpg": planPicture("a half marathon"),
+  "/og/race-plans-marathon.jpg": planPicture("a marathon"),
+  "/og/hybrid.jpg":
+    "A week as bars of minutes: two lifts in purple, three runs in coral, and rest on Thursday and Sunday.",
+  "/og/bring-your-history.jpg":
+    "A list of the files Tropos reads: runs as GPX or TCX, and lifts, weigh-ins and meals as CSV.",
+  "/og/tools.jpg":
+    "Four answers from the calculators: an easy pace, a one-rep max, a day’s calories and the plates for each side.",
+  "/og/tools-pace-calculator.jpg":
+    "A table of easy, marathon, tempo and interval paces worked out from one 10K time.",
+  "/og/tools-one-rep-max.jpg":
+    "A one-rep max worked out from one set, shown as a range along a scale in kilograms.",
+  "/og/tools-calorie-calculator.jpg":
+    "A day’s calories, split into protein, carbs and fat.",
+  "/og/tools-plate-calculator.jpg":
+    "One end of a barbell with its two plates on, and what each side weighs.",
+  "/og/help.jpg":
+    "A list of what the answers cover: your plan, runs, lifts, food, Pro and your account.",
+  "/og/about.jpg": "Three women running past a stone building, laughing.",
+  "/og/press.jpg":
+    "Two screens of the app on a lift day: Home, and the Train page with the week.",
+  "/og/pro-information.jpg":
+    "A list of what to read before paying by card: the price, cancelling, refunds, who sells it and where to write.",
+};
+
 export interface DescribedPage extends SitePage {
   description: string;
+  /** What the page's picture shows. */
+  imageAlt: string;
 }
 
 /** The page with its description, as the build writes it out. */
 export function described(page: SitePage): DescribedPage {
-  return { ...page, description: PAGE_DESCRIPTIONS[page.key] };
+  const imageAlt = PICTURE_WORDS[page.image];
+  if (!imageAlt) throw new Error(`No words for the picture ${page.image}`);
+  return { ...page, description: PAGE_DESCRIPTIONS[page.key], imageAlt };
 }

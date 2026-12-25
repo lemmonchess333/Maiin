@@ -136,7 +136,9 @@ describe("fillPage", () => {
       '<link rel="modulepreload" fetchpriority="low" crossorigin href="/assets/Lifting.js" />'
     );
     expect(html).toContain('property="og:locale" content="en_GB"');
-    expect(html).toContain('property="og:image:alt" content="Tropos. Lifting:');
+    expect(html).toContain(
+      'property="og:image:alt" content="Two screens of the app: a barbell squat'
+    );
   });
 
   it("asks for every script after the styles and the fonts", () => {

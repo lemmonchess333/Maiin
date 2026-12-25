@@ -59,7 +59,10 @@ describe("the page table", () => {
       expect(existsSync(join(root, "src/website", page.image)), page.path).toBe(
         true
       );
-      expect(page.imageAlt).toMatch(/^Tropos\. /);
+      // What the picture shows, and not the title over again.
+      const { imageAlt } = page;
+      expect(imageAlt, page.path).toMatch(/^[A-Z].+\.$/);
+      expect(imageAlt).not.toContain(page.title.replace(/ · Tropos$/, ""));
     }
     const own = ALL.filter((p) => p.inSitemap && p.image !== "/og/home.jpg");
     expect(new Set(own.map((p) => p.image)).size).toBe(own.length);

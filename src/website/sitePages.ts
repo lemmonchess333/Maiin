@@ -1,8 +1,9 @@
 /**
  * troposfit.com's pages, from the website’s design: each page's address,
  * its title, the picture a pasted link shows, whether it is in the sitemap,
- * and which of the header's links it belongs under (its description, which
- * the first script has no use for, is in `pageDescriptions.ts`). One
+ * and which of the header's links it belongs under (its description and its
+ * picture's words, which the first script has no use for, are in
+ * `pageDescriptions.ts`). One
  * table, read by the routes, by the build step that writes each page out as
  * its own HTML (`scripts/website/prerender.ts`) and by the sitemap, so a
  * page cannot be in one and missing from another.
@@ -59,8 +60,6 @@ export interface SitePage {
   /** A pasted link's picture, 1200 x 630, under `/og/`
    *  (`src/website/og/`, made by `scripts/website/renderOgImages.ts`). */
   image: string;
-  /** What that picture shows, for someone who cannot see it. */
-  imageAlt: string;
   /** Listed in sitemap.xml. */
   inSitemap: boolean;
   section?: SiteSection;
@@ -78,7 +77,7 @@ export interface SitePage {
   signsIn?: boolean;
 }
 
-type Row = Omit<SitePage, "image" | "imageAlt" | "inSitemap"> & {
+type Row = Omit<SitePage, "image" | "inSitemap"> & {
   image?: string;
   inSitemap?: boolean;
 };
@@ -279,7 +278,6 @@ export function sitePagesWith(webAccount: boolean): readonly SitePage[] {
   return ROWS.filter((row) => webAccount || !row.webAccount).map((row) => ({
     inSitemap: true,
     image: pictureOf(row.path),
-    imageAlt: `Tropos. ${row.title.replace(/ · Tropos$/, "")}`,
     ...row,
   }));
 }
