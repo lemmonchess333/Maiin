@@ -13,6 +13,7 @@ import {
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
+import { restoreRealTimers } from "@/test/fakeTimers";
 import { savedWorkoutDoc } from "@/test/sessionFixtures";
 
 const h = vi.hoisted(() => ({
@@ -230,6 +231,82 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     expect(unsaid.own).toBe(0);
     expect(unsaid.post).toEqual({ before: 0, after: 1 });
     expect(said.post).toEqual(unsaid.post);
+  });
+
+  it("goes on reading the same to other people on the visits after, from the certificate it saved", async () => {
+    const PUBLIC = "users/lifter/public/profile";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    try {
+      /** Logged for 21 days, off for ten, back today and tomorrow: what is
+       *  stored after each of the two visits. */
+      const twoVisits = async (isIll: boolean) => {
+        cleanup();
+        resetFirestore();
+        vi.setSystemTime(noon);
+        const today = day(0);
+        const logged = Array.from({ length: 21 }, (_, n) => day(11 + n));
+        h.profile = {
+          ...lifterOn(0, 1, 2, 3, 4, 5, 6),
+          showStreakOnProfile: true,
+        };
+        seedFirestore({
+          // As the last visit before the days off left it.
+          [STREAKS]: {
+            badges: [],
+            currentStreak: 21,
+            longestStreak: 21,
+            anchorStreak: 21,
+            anchorDate: day(11),
+            lastActiveDate: day(11),
+          },
+          ...(isIll && {
+            "users/lifter/programState/current": {
+              runDays: [],
+              runsOff: [{ from: day(10), until: today, lifts: true }],
+            },
+          }),
+        });
+        const visit = async () => {
+          cleanup();
+          logged.push(day(0));
+          const ago = (key: string) =>
+            Math.round(
+              (parseLocalDate(day(0)).getTime() -
+                parseLocalDate(key).getTime()) /
+                86_400_000
+            );
+          h.workouts = workouts(logged.map(ago));
+          await settle();
+          await waitFor(() =>
+            expect(readDoc(PUBLIC)?.lastActiveDate).toBe(day(0))
+          );
+          return {
+            own: readDoc(STREAKS)?.currentStreak,
+            saved: readDoc(STREAKS)?.publicStreak,
+            shown: readDoc(PUBLIC),
+          };
+        };
+        const first = await visit();
+        vi.setSystemTime(addLocalDays(noon, 1));
+        return { today, first, second: await visit() };
+      };
+      const said = await twoVisits(true);
+      const unsaid = await twoVisits(false);
+      expect([said.first.own, said.second.own]).toEqual([22, 23]);
+      expect(said.first.saved).toEqual({
+        streak: 1,
+        date: said.today,
+        longest: 21,
+      });
+      expect(unsaid.first.shown).toMatchObject({ currentStreak: 1 });
+      expect(unsaid.second.shown).toMatchObject({ currentStreak: 2 });
+      expect(said.first.shown).toEqual(unsaid.first.shown);
+      expect(said.second.shown).toEqual(unsaid.second.shown);
+    } finally {
+      await restoreRealTimers();
+    }
   });
 
   it("on a rest day, the day counts and nothing is asked of it", async () => {
