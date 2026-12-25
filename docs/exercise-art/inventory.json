@@ -3,8 +3,8 @@
   "inScope": 142,
   "existingSets": 0,
   "newlyApproved": 0,
-  "ownerReleasedWithFindings": 152,
-  "releasedBytes": 338636046,
+  "ownerReleasedWithFindings": 153,
+  "releasedBytes": 340490326,
   "errors": [],
   "inventory": [
     {
@@ -356,7 +356,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 886922
+      "bytes": 886618
     },
     {
       "id": "reverse-flyes",
@@ -500,7 +500,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2969296
+      "bytes": 2967872
     },
     {
       "id": "cross-body-hammer-curl",
@@ -608,7 +608,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1445018
+      "bytes": 1445390
     },
     {
       "id": "tricep-dips",
@@ -714,9 +714,9 @@
       "name": "Goblet Squat to Bench",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1855636
     },
     {
       "id": "sissy-squat",

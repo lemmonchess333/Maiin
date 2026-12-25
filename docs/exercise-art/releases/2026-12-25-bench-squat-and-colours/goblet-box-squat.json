@@ -1,0 +1,140 @@
+{
+  "exerciseId": "goblet-box-squat",
+  "version": "anatomy-v3-2026-12-25-bench-squat-v1",
+  "width": 1146,
+  "height": 1497,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T09:00:00+00:00",
+  "withoutPriorApproval": true,
+  "reference": {
+    "path": "form-frames/goblet-box-squat/1.webp",
+    "sha256": "910879e9b6b930a7dd6711b8c94971942719e2113f3451b5b24634e533ca0247"
+  },
+  "cueSha256": "fe596c20d02a5308d1ce2d914d31012e6d1b791b260936cc461f171720295b85",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/goblet-box-squat/1.webp",
+      "sha256": "910879e9b6b930a7dd6711b8c94971942719e2113f3451b5b24634e533ca0247",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/goblet-box-squat/2026-12-25/bench.webp",
+        "sha256": "eb4e074a55789e5f183d2ab370265757f07cd3145abe6ab463464d77fe57143e"
+      }
+    },
+    {
+      "path": "form-frames/goblet-box-squat/2.webp",
+      "sha256": "18f9eb9155371319eabcb2a9888d04cd85c7eb0e525ce217764a1c88d8601e45",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/goblet-box-squat/2026-12-25/bench.webp",
+        "sha256": "eb4e074a55789e5f183d2ab370265757f07cd3145abe6ab463464d77fe57143e"
+      }
+    },
+    {
+      "path": "form-frames/goblet-box-squat/3.webp",
+      "sha256": "2f18a17cb56e48ff1ccfa42a75e35a5011eced7d12cafb76339c25ce2c61103e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/goblet-box-squat/2026-12-25/bench.webp",
+        "sha256": "eb4e074a55789e5f183d2ab370265757f07cd3145abe6ab463464d77fe57143e"
+      }
+    },
+    {
+      "path": "form-frames/goblet-box-squat/4.webp",
+      "sha256": "2f18a17cb56e48ff1ccfa42a75e35a5011eced7d12cafb76339c25ce2c61103e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/goblet-box-squat/2026-12-25/bench.webp",
+        "sha256": "eb4e074a55789e5f183d2ab370265757f07cd3145abe6ab463464d77fe57143e"
+      }
+    },
+    {
+      "path": "form-frames/goblet-box-squat/5.webp",
+      "sha256": "18f9eb9155371319eabcb2a9888d04cd85c7eb0e525ce217764a1c88d8601e45",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/goblet-box-squat/2026-12-25/bench.webp",
+        "sha256": "eb4e074a55789e5f183d2ab370265757f07cd3145abe6ab463464d77fe57143e"
+      }
+    },
+    {
+      "path": "form-frames/goblet-box-squat/6.webp",
+      "sha256": "910879e9b6b930a7dd6711b8c94971942719e2113f3451b5b24634e533ca0247",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/goblet-box-squat/2026-12-25/bench.webp",
+        "sha256": "eb4e074a55789e5f183d2ab370265757f07cd3145abe6ab463464d77fe57143e"
+      }
+    }
+  ],
+  "changes": [
+    "The exercise's first drawings. It came with the training safety work of 24 December 2026 and its guide had none.",
+    "The figure is the Goblet Squat's, pixel for pixel, at the start, halfway and with the thighs just above level. A bench stands behind it, the same bench in the same place in all six positions, and the hips just touch it at the bottom."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The bench is a generated drawing: an illustration, not a named product.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah do it continue till u run out of credits",
+    "context": "25 December 2026. The owner asked for every lift to move, and for the exercise drawings to be one set. The owner is shown these drawings moving, and they go live only when the owner has this change merged."
+  },
+  "provenance": {
+    "method": "The bench drawn by gemini-nano-banana-3 behind the Goblet Squat's figure, then alone; the released figure set in front of it in code"
+  }
+}

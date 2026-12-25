@@ -2033,6 +2033,19 @@ export const RELEASED_FORM_PLACARDS = {
       [0.25, "Finish rising", "Finish standing without leaning back."],
     ]
   ),
+  "goblet-box-squat": placard(
+    "goblet-box-squat",
+    ["Quads"],
+    ["Glutes", "Core"],
+    [
+      [0, "Stand tall", "Stand just in front of the bench."],
+      [0.5, "Sit back", "Push your hips back and keep your chest up."],
+      [1, "Touch", "Touch the bench lightly without resting on it."],
+      [1, "Stay tight", "Keep your weight over your whole feet."],
+      [0.5, "Drive up", "Push through your whole feet to rise."],
+      [0, "Finish", "Stand straight, dumbbell still at your chest."],
+    ]
+  ),
   "push-ups": placard(
     "push-ups",
     ["Pectorals"],

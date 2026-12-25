@@ -112,10 +112,42 @@ function releaseRow(
   };
 }
 
+/** `withoutPriorApproval` holds only on an owner decision, and only while true. */
+function checkWithoutPriorApproval(
+  { folder, name, record }: ReleaseRecordFile,
+  records: readonly ReleaseRecordFile[]
+): void {
+  const where = `${RELEASES_DIR}/${folder}/${name}.json`;
+  if (
+    record.withoutPriorApproval !== true ||
+    record.decision !== "owner-released-with-findings" ||
+    Object.hasOwn(record, "supersedesApprovedRelease")
+  )
+    throw new Error(
+      `${where}: withoutPriorApproval is true, on an owner decision that supersedes nothing`
+    );
+  const reviewedAt = Date.parse(String(record.reviewedAt));
+  if (!Number.isFinite(reviewedAt))
+    throw new Error(`${where}: an owner decision needs its review date`);
+  if (
+    records.some(
+      (other) =>
+        other.name === name &&
+        other.record.decision === "approved" &&
+        Date.parse(String(other.record.reviewedAt)) <= reviewedAt
+    )
+  )
+    throw new Error(
+      `${where}: this set has a strict approval, so name it in supersedesApprovedRelease`
+    );
+}
+
 /**
  * The release in force for each set, keyed and sorted by exercise ID: its
  * newest strict approval, or the newest owner decision that supersedes that
- * approval. Ordinary owner records, which name no approval, are history.
+ * approval. A set that has never had a strict approval is released by an
+ * owner decision that says so (`withoutPriorApproval`). Ordinary owner
+ * records, which say neither, are history.
  */
 export function releasesInForce(
   records: readonly ReleaseRecordFile[]
@@ -123,7 +155,9 @@ export function releasesInForce(
   const approved = approvedReleases(records);
   const owner = new Map<string, { at: number; release: FormArtRelease }>();
   for (const file of records) {
-    if (!Object.hasOwn(file.record, "supersedesApprovedRelease")) continue;
+    if (Object.hasOwn(file.record, "withoutPriorApproval"))
+      checkWithoutPriorApproval(file, records);
+    else if (!Object.hasOwn(file.record, "supersedesApprovedRelease")) continue;
     if (Object.hasOwn(approved, file.name)) continue;
     const at = Date.parse(String(file.record.reviewedAt));
     const current = owner.get(file.name);

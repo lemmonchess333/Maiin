@@ -470,8 +470,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "front-raise": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-redraw-v1",
+    folder: "2026-12-25-bench-squat-and-colours",
+    version: "anatomy-v3-2026-12-25-colours-v1",
     width: 553,
     height: 891,
     reference: 1,
@@ -500,6 +500,14 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
     height: 1072,
     reference: 1,
   },
+  "goblet-box-squat": {
+    status: "owner-released-with-findings",
+    folder: "2026-12-25-bench-squat-and-colours",
+    version: "anatomy-v3-2026-12-25-bench-squat-v1",
+    width: 1146,
+    height: 1497,
+    reference: 1,
+  },
   "goblet-squat": {
     status: "owner-released-with-findings",
     folder: "2026-12-24",
@@ -518,8 +526,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "hammer-curl": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-25-bench-squat-and-colours",
+    version: "anatomy-v3-2026-12-25-colours-v1",
     width: 1024,
     height: 1536,
     reference: 1,
@@ -750,8 +758,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "overhead-cable-tricep-extension": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-redraw-v1",
+    folder: "2026-12-25-bench-squat-and-colours",
+    version: "anatomy-v3-2026-12-25-colours-v1",
     width: 693,
     height: 892,
     reference: 1,

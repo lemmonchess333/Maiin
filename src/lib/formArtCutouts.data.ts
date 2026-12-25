@@ -617,6 +617,16 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
       "57841459e98139ec6a75e21c76a27d30c0f86ab44e47ce7d4918ccae2338d907",
     sha256: "e857a76e245af3a7e3a5f5d4123556eef6dc11abd76a0ba8254e68a22e860e81",
   },
+  "goblet-box-squat": {
+    src: "form-art/goblet-box-squat.webp",
+    width: 450,
+    height: 480,
+    keyed: true,
+    source: "form-frames/goblet-box-squat/3.webp",
+    sourceSha256:
+      "2f18a17cb56e48ff1ccfa42a75e35a5011eced7d12cafb76339c25ce2c61103e",
+    sha256: "483ae05b9a3f6b998d3e9f624411cd06bf40e499ea7b146a9bf3ab2bf0f1bc9a",
+  },
   "goblet-squat": {
     src: "form-art/goblet-squat.webp",
     width: 252,
