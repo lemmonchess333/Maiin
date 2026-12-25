@@ -1,15 +1,11 @@
 import { sessionOn } from "@/website/home/facts";
 import { grouped } from "@/website/parts/grouped";
 import card from "@/website/social/art/shared-card.webp";
+import { CARD_KG } from "@/website/social/cardFacts";
 
 /** The card is the app's own (`ShareCardRenderer`), drawn from the example
- *  week's Monday and kept as a picture. */
+ *  week's Monday by `scripts/website/sharedCard.ts` and kept as a picture. */
 const session = sessionOn("mon");
-const lifted = (session.exercises ?? []).reduce(
-  (sum, lift) => sum + lift.sets * lift.reps * lift.kg,
-  0
-);
-
 /** A card as a friend gets it: the picture in a message, and the page its
  *  link opens. */
 export default function SendACard() {
@@ -37,7 +33,7 @@ export default function SendACard() {
         <figure className="card-thread">
           <img
             src={card}
-            alt={`A shared card: ${session.name} done, ${grouped(lifted)} kg lifted in ${String(session.minutes)} min, with a drawing of a barbell squat.`}
+            alt={`A shared card: ${session.name} done, ${grouped(CARD_KG)} kg lifted in ${String(session.minutes)} min, with a drawing of a barbell squat.`}
             width={960}
             height={960}
             loading="lazy"
