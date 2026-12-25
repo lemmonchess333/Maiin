@@ -218,13 +218,22 @@
   .site-price-option {
     position: relative;
     display: grid;
-    grid-template-columns: 22px 1fr auto;
+    grid-template-columns: 22px minmax(0, 1fr);
     align-items: baseline;
     gap: 2px 12px;
     padding: 16px;
     border-radius: 18px;
     box-shadow: inset 0 0 0 1px hsl(var(--border));
     cursor: pointer;
+  }
+  /* The price at the row's end, or under its plan's name where a reader's
+     larger text leaves no room beside it. */
+  .site-price-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 12px;
   }
   .site-price-option input {
     position: absolute;

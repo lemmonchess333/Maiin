@@ -12,7 +12,7 @@
     },
     "home-run-tempo": {
       "source": "src/assets/home/home-run-tempo.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A woman running hard down a dark alley.",
       "photographer": "Curated Lifestyle",
@@ -21,7 +21,7 @@
     },
     "home-run-street-crew": {
       "source": "src/assets/home/home-run-street-crew.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "Three women running down a stone street.",
       "photographer": "A. C.",
@@ -30,7 +30,7 @@
     },
     "home-run-night-crew": {
       "source": "src/assets/home/home-run-night-crew.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A man leaning forward at night, the city’s lights behind him.",
       "photographer": "A. C.",
@@ -39,7 +39,7 @@
     },
     "home-rest-coffee": {
       "source": "src/assets/home/home-rest-coffee.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "Women in training clothes walking and talking.",
       "photographer": "A. C.",
@@ -48,7 +48,7 @@
     },
     "home-push-dumbbell-press": {
       "source": "src/assets/home/home-push-dumbbell-press.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A man pressing dumbbells on a bench.",
       "photographer": "Stephanie Berbec",
@@ -57,7 +57,7 @@
     },
     "home-run-long-forest": {
       "source": "src/assets/home/home-run-long-forest.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A man running through a dark wood.",
       "photographer": "Johannes Kopf",
@@ -66,7 +66,7 @@
     },
     "home-rest-laugh": {
       "source": "src/assets/home/home-rest-laugh.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A woman laughing after training.",
       "photographer": "Daniel Neuhaus",
@@ -75,7 +75,7 @@
     },
     "home-run-city-night": {
       "source": "src/assets/home/home-run-city-night.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A woman running at night, the city’s lights behind her.",
       "photographer": "A. C.",
@@ -93,7 +93,7 @@
     },
     "home-pull-pull-up": {
       "source": "src/assets/home/home-pull-pull-up.webp",
-      "widths": [400, 800, 1200],
+      "widths": [400, 600, 800, 1200],
       "focus": "50% 30%",
       "alt": "A woman at the top of a pull-up, from behind.",
       "photographer": "A. C.",

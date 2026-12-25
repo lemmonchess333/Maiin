@@ -57,14 +57,16 @@ export default function PriceCard({
               defaultChecked={plan.recommended === true}
             />
             <span aria-hidden="true" className="site-radio" />
-            <span className="text-lg font-bold">{plan.label}</span>
-            <span className="whitespace-nowrap text-muted-foreground">
-              <b className="text-2xl font-bold tracking-tight text-foreground">
-                {plan.price}
-              </b>{" "}
-              {plan.periodPhrase}
+            <span className="site-price-row">
+              <span className="text-lg font-bold">{plan.label}</span>{" "}
+              <span className="whitespace-nowrap text-muted-foreground">
+                <b className="text-2xl font-bold tracking-tight text-foreground">
+                  {plan.price}
+                </b>{" "}
+                {plan.periodPhrase}
+              </span>
             </span>
-            <span className="col-start-2 col-end-4 text-base text-muted-foreground">
+            <span className="col-start-2 text-base text-muted-foreground">
               {beside(plan)}
             </span>
           </label>

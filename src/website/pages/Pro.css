@@ -6,6 +6,7 @@
      the headline stops short of the site’s 88px, which pushes the price off the screen. */
   .pro-opening {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     padding-block: 12px var(--site-gap);
   }

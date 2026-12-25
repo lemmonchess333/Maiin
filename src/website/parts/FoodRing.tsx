@@ -72,7 +72,7 @@ export default function FoodRing({
           </span>
         </p>
       </div>
-      <ul className="mt-2 grid grid-cols-3 gap-4 md:gap-5">
+      <ul className="food-ring-macros mt-2 grid gap-4 md:gap-5">
         {MACROS.map(({ key, name }) => (
           <li key={key} style={share(left[key], target[key])}>
             <span className="flex items-center gap-1.5 text-base">

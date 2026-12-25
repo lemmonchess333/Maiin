@@ -160,12 +160,24 @@
     border-radius: 5px;
   }
 
+  /* The card and its week numbers give the cells their width, so the
+     longest name ("Fartlek") stands clear of its cell's edges. */
   @media (max-width: 359px) {
+    .plan-grid {
+      margin-inline: -8px;
+      padding-inline: 3px;
+    }
     .plan-grid table {
       border-spacing: 2px;
     }
+    .plan-grid thead th:first-child {
+      width: 16px;
+    }
+    .plan-grid tbody th {
+      font-size: 13px;
+    }
     .plan-cell {
-      font-size: 11px;
+      font-size: 11.5px;
       letter-spacing: -0.03em;
     }
   }

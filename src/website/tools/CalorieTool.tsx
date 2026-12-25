@@ -57,8 +57,9 @@ function Activity({
               onChange={() => onChange(option.value)}
             />
             <span aria-hidden="true" className="site-radio" />
-            <b>{option.title}</b>
-            <span>{option.line}</span>
+            <span className="tool-activity-words">
+              <b>{option.title}</b> {option.line}
+            </span>
           </label>
         ))}
       </div>

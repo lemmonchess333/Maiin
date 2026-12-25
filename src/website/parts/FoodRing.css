@@ -41,7 +41,23 @@
     inset: 0;
     display: grid;
     place-content: center;
+    /* Its line wraps inside the dial at a larger text size. */
+    padding-inline: 16%;
     text-align: center;
+  }
+  /* Three across, and fewer where larger text would run them together. */
+  .food-ring-macros {
+    grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  }
+  /* "115g left" does not fit a third of a small phone and "41g left" does,
+     which would set one bar higher than the others. */
+  @media (max-width: 359px) {
+    .food-ring-macros {
+      column-gap: 8px;
+    }
+    .food-ring-macros b {
+      display: block;
+    }
   }
   .food-ring-bar {
     display: block;
@@ -62,6 +78,7 @@
   }
   /* The app's own marks, printed (`home/__tests__/icons.test.tsx`). */
   .food-ring-icon {
+    flex: none;
     width: 16px;
     height: 16px;
     background: currentColor;

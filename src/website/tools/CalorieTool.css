@@ -39,15 +39,16 @@
   .tool-activity label {
     position: relative;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0 12px;
+    gap: 12px;
     min-height: 48px;
     padding: 8px;
     border-radius: 14px;
     cursor: pointer;
   }
-  .tool-activity label > :last-child {
+  /* In one box, so a hint that wraps stands under its title. */
+  .tool-activity-words {
+    min-width: 0;
     color: hsl(var(--muted-foreground));
   }
   .tool-activity label:has(:checked) {
@@ -67,10 +68,13 @@
     cursor: pointer;
   }
   .tool-activity .site-radio {
+    flex: none;
     margin-top: 0;
   }
   .tool-activity b {
+    margin-right: 8px;
     font-weight: 600;
+    color: hsl(var(--foreground));
   }
 
   /* ─── The answer ───────────────────────────────────────────── */

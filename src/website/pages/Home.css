@@ -87,6 +87,16 @@
   .monday {
     padding-top: 0;
   }
+  /* Monday has no space over it, so its name stands nearer its section's
+     edge than the other days' and a jump to it needs more room. */
+  #monday[data-day] {
+    scroll-margin-top: 36px;
+  }
+  @media (min-width: 768px) {
+    #monday[data-day] {
+      scroll-margin-top: 48px;
+    }
+  }
   .monday-column {
     padding-inline: 0;
   }
@@ -333,6 +343,11 @@
     min-width: 0;
     min-height: 2lh;
     color: hsl(var(--foreground));
+  }
+  @media (max-width: 359px) {
+    .composer-type p {
+      min-height: 3lh;
+    }
   }
   .composer-type p[data-typing] span {
     display: inline-block;
@@ -625,6 +640,13 @@
   }
   .free-day:has(img) {
     padding: 0;
+  }
+  @media (max-width: 359px) {
+    .free-day:not(:has(img)) {
+      padding: 10px 8px;
+      font-size: 16px;
+      line-height: 18px;
+    }
   }
   .free-day > img {
     width: 100%;

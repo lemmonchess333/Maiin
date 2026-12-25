@@ -291,6 +291,7 @@
   .shopping li > :last-child:not(:only-child) {
     margin-left: auto;
     text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
   .shopping small {
@@ -302,6 +303,18 @@
   .shopping [data-sum] {
     font-weight: 700;
     color: hsl(var(--nutrition-strong));
+  }
+  @media (max-width: 359px) {
+    .shopping {
+      padding-inline: 16px;
+    }
+    .shopping li {
+      gap: 8px;
+    }
+    .shopping small {
+      margin-right: 4px;
+      font-size: 14px;
+    }
   }
 
   /* ─── The trend ────────────────────────────────────────────── */
