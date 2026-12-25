@@ -54,7 +54,8 @@ export const LINES: readonly FreeProGroup[] = [
   {
     name: "Progress",
     rows: [
-      { what: "Charts and history", free: "3 months", pro: "All time" },
+      both("Every session you’ve logged"),
+      { what: "Charts", free: "Last 3 months", pro: "All time" },
       {
         what: "Weekly score",
         free: "This week",

@@ -112,7 +112,7 @@ export default function Tools() {
     <SiteLayout>
       <div className="site-container pb-10 pt-10 md:pb-14 md:pt-16">
         <SiteHeadline className="max-w-[11em]">
-          The sums Tropos does, free to use
+          The app’s calculators, free to use
         </SiteHeadline>
         <p className="site-lede mt-5 max-w-[34em] text-muted-foreground">
           Four calculators that use the same sums as the app. What you type

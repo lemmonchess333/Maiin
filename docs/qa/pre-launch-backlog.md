@@ -4018,6 +4018,9 @@ Nothing sells until the owner sets the switches (`docs/iap/revenuecat-setup.md`,
 - [ ] **A sandbox purchase, there and back.** Signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, pay the sandbox link with a Stripe test card. Passing: `/account` says Pro is on within 30 seconds, the confirmation email arrives with the seller's address and the cancellation form, and the iPhone app shows Pro after it is opened again.
 - [ ] **Cancel it.** From `/account`, "Cancel, change card or get invoices" opens RevenueCat's portal; cancel. Passing: `/account` says when Pro ends and that it will not renew.
 - [ ] **Already paying Apple.** On an account with Pro from the App Store, `/pro/buy` shows no payment button and says where to manage it.
+- [ ] **The app is on the App Store, and `APP_RELEASED` is `on`.** The build refuses to sell before that. Passing: `https://apps.apple.com/app/id6762416918` opens Tropos, and troposfit.com shows Apple's badge.
+- [ ] **What Pro sells is proven on a phone.** "Sleep and heart (Pro)", under "Readiness, and the Health plugin that reads sleep and heart", is ticked: `/pro` and the buying pages say Pro reads both.
+- [ ] **Deleting a Tropos account stops a card subscription, or tells the owner.** The pull request that gives the server RevenueCat's key is merged, or the owner has a way to see it (`docs/iap/revenuecat-setup.md`, "Someone who deletes their Tropos account").
 - [ ] **The words (owner, solicitor).** `/pro/information`, `/pro/buy` and Terms section 4, against the UK subscription rules in force from 1 January 2027; and the owner agrees "We’ll refund the second payment made here" for somebody paying twice.
 
 ## App Review submission checks (launch audit, 2026-11-18)

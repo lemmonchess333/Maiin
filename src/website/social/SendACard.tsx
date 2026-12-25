@@ -26,8 +26,8 @@ export default function SendACard() {
           </h2>
           <p className="site-lede mt-4 text-muted-foreground">
             Finish a session and send its card in a message. The link under it
-            opens that card in a browser for 30 days, with no app and no
-            account.
+            opens that card in a browser, with no app and no account, until you
+            delete the session.
           </p>
           <p className="mt-4 text-muted-foreground">
             It shows your first name and the figures on the card. A figure you

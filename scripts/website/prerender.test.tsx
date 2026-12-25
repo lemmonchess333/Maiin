@@ -37,7 +37,7 @@ const HEADINGS: Record<string, string> = {
   planMarathon: "A 16-week marathon plan with two lifts a week",
   hybrid: "Lift and run on the same week",
   history: "Bring what you’ve already logged",
-  tools: "The sums Tropos does, free to use",
+  tools: "The app’s calculators, free to use",
   toolPace: "Your paces from one race",
   toolMax: "Your one-rep max, as a range",
   toolCalories: "What to eat, before you count anything",

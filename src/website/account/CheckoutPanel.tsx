@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
 import { formatDayMonthYearLong } from "@/utils/formatters";
 import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { WEB_REFUND_DAYS } from "@/lib/webPlanInformation";
 import { isAppleRelayEmail } from "@/lib/appleRelay";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
@@ -166,7 +167,9 @@ export default function CheckoutPanel({
       {words}
     </a>
   );
-  const getTheApp = (
+  const getTheApp = BEFORE_RELEASE ? (
+    <p className="account-aside">The iPhone app isn’t on the App Store yet.</p>
+  ) : (
     <a href={APP_STORE_URL} className="site-button w-full">
       Get the app
     </a>

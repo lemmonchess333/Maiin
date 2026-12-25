@@ -61,6 +61,11 @@ export function checkWebSales(env) {
       "REVENUECAT_WEB_PURCHASE_TOKEN is not a token. It is the last part of the Web Purchase Link, letters and digits, not the whole address."
     );
   }
+  if (value("VITE_BEFORE_RELEASE") === "on") {
+    problems.push(
+      "REVENUECAT_WEB_PURCHASE_TOKEN is set and APP_RELEASED is not on: the site would sell Pro for an app nobody can download yet. Set the repository variable APP_RELEASED to on once the app is on the App Store."
+    );
+  }
   if (account !== "on") {
     problems.push(
       "REVENUECAT_WEB_PURCHASE_TOKEN is set and VITE_WEB_ACCOUNT is not on, so the site would sell Pro with no page to cancel it on. Set the repository variable VITE_WEB_ACCOUNT to on."

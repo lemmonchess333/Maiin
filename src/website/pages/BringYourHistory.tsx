@@ -1,5 +1,6 @@
 import "./BringYourHistory.css";
 import AppScreen from "@/website/parts/AppScreen";
+import { FREE_TO_DOWNLOAD } from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import PageOpening from "@/website/blocks/PageOpening";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -103,7 +104,7 @@ export default function BringYourHistory() {
       </section>
       <GetTheApp
         title="Start from where you are"
-        line="Tropos is free to download. Bring your files in whenever you like, before your first session or after it."
+        line={`${FREE_TO_DOWNLOAD} Bring your files in whenever you like, before your first session or after it.`}
         badge
       />
     </SiteLayout>

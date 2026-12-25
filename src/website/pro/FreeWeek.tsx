@@ -35,7 +35,7 @@ export default function FreeWeek() {
     >
       <div className="site-container">
         <h2 id="free-week-title" className="site-h2">
-          Seven days, drawn as a week
+          We email you before the free week ends
         </h2>
         <p className="site-lede mt-4 max-w-[34em] text-muted-foreground md:mt-6">
           Start on a {starts.name} and it looks like this, around a week of

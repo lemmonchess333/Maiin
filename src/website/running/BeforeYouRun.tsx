@@ -9,7 +9,7 @@ const QUESTIONS: readonly Question[] = [
   {
     id: "free-plans",
     q: "Which plans are free?",
-    a: `5K and 10K plans are free to race day. A half marathon, marathon or ultra plan is free for its first week, and the rest is part of Pro at ${PRICES.monthly} a month or ${PRICES.yearly} a year.`,
+    a: `5K and 10K plans are free to race day. The first week of your first half marathon, marathon or ultra plan is free too, and the rest is part of Pro at ${PRICES.monthly} a month or ${PRICES.yearly} a year.`,
   },
   {
     id: "first-run",

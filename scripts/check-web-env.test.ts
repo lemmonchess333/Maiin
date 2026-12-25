@@ -46,6 +46,14 @@ describe("the website's checkout settings", () => {
     expect(check(ON).join()).toMatch(/WEB_SELLER_ADDRESS is not/);
   });
 
+  it("refuses to sell Pro for an app nobody can download yet", () => {
+    const before = { VITE_BEFORE_RELEASE: "on" };
+    expect(check({ ...before, ...ON, ...ADDRESS })).toEqual([]);
+    expect(check({ ...before, ...TOKEN, ...ON, ...ADDRESS }).join()).toMatch(
+      /APP_RELEASED is not on/
+    );
+  });
+
   it("refuses the whole link where its token goes", () => {
     const pasted = (token: string) =>
       check({
@@ -74,12 +82,13 @@ describe("the website's checkout settings", () => {
     expect(half.stderr).toContain("half set up");
   });
 
-  it("the Hosting deploy gives the check and the build the same three settings", () => {
+  it("the Hosting deploy gives the check and the build the same settings", () => {
     const workflow = readFileSync(
       join(root, ".github/workflows/deploy-hosting.yml"),
       "utf8"
     );
     for (const line of [
+      "VITE_BEFORE_RELEASE: ${{ vars.APP_RELEASED != 'on' && 'on' || '' }}",
       "VITE_WEB_ACCOUNT: ${{ vars.VITE_WEB_ACCOUNT }}",
       "VITE_WEB_SELLER_ADDRESS: ${{ vars.WEB_SELLER_ADDRESS }}",
       "VITE_REVENUECAT_WEB_PURCHASE_TOKEN: ${{ vars.REVENUECAT_WEB_PURCHASE_TOKEN }}",

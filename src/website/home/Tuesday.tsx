@@ -139,8 +139,8 @@ export default function Tuesday() {
                 <Voices cue={cue} />
               </Suspense>
             ) : (
-              <TwoTone lead="Your phone’s voice calls the splits and the changes,">
-                so it can stay in a pocket.
+              <TwoTone lead="Your phone’s voice">
+                calls the splits and the changes as you run.
               </TwoTone>
             )}
           </div>

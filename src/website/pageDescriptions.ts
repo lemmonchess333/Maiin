@@ -19,7 +19,7 @@ export const PAGE_DESCRIPTIONS: Readonly<Record<SitePageKey, string>> = {
     "Race plans built back from race day, paces set from your last 10K, GPS runs with splits, and a plan for the day itself. Free 5K and 10K plans.",
   food: "A daily calorie target with protein, carbs and fat. Log by typing, searching or scanning a barcode, free. Photo logging is part of Pro.",
   social: `Circles of up to 8 with meet-ups, Spaces for ${RACE_COUNT} races, challenges with medals, and a weekly league scored against your own plan.`,
-  pro: `Tropos Pro is ${MONTHLY} a month or ${YEARLY} a year, with ${TRIAL_DAYS} days free. See what Pro adds, what stays free and how to cancel.`,
+  pro: `Tropos Pro is ${MONTHLY} a month or ${YEARLY} a year, with ${TRIAL_DAYS} days free for new subscribers. See what Pro adds, what stays free and how to cancel.`,
   racePlans:
     "See every week of a 5K, 10K, half marathon or marathon plan before you download. Printed from Tropos, with lifting on the same week.",
   first5k:

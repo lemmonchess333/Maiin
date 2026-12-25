@@ -59,8 +59,8 @@ export default function FreeAndPro() {
           <p className="site-lede max-w-[36em] text-muted-foreground">
             The plan, the log, the runs, the food log and the weekly review cost
             nothing, and there are no adverts. Pro adds meals read from a photo,
-            a calorie target that adapts to you, longer race plans and your full
-            history.
+            a calorie target that adapts to you, longer race plans and charts
+            past 3 months.
           </p>
           <div>
             <p className="flex items-baseline gap-2.5">
@@ -68,8 +68,8 @@ export default function FreeAndPro() {
               <span className="text-xl">a year</span>
             </p>
             <p className="site-lede mt-2 text-muted-foreground">
-              or {PRICES.monthly} a month. The first {inWords(FREE_DAYS)} days
-              are free, which is one week like this.
+              or {PRICES.monthly} a month. For new subscribers the first{" "}
+              {inWords(FREE_DAYS)} days are free, which is one week like this.
             </p>
             <SiteLink to={sitePage("pro").path} className="site-button mt-6">
               Compare free and Pro

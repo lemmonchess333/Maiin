@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import AppStoreBadge from "@/website/AppStoreBadge";
+import AppStoreBadge, { DOWNLOAD_LINE } from "@/website/AppStoreBadge";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLink from "@/website/chrome/SiteLink";
 import { PLAN_FACTS } from "@/website/data/planFacts";
@@ -39,9 +39,7 @@ export default function RunHero() {
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 md:mt-7">
           <AppStoreBadge />
-          <p className="site-small text-muted-foreground">
-            Free to download on iPhone.
-          </p>
+          <p className="site-small text-muted-foreground">{DOWNLOAD_LINE}</p>
         </div>
       </div>
       <nav className="run-road" aria-label="Race plans">

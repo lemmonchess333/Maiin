@@ -77,8 +77,12 @@ export default function PriceCard({
               <p className="text-lg text-muted-foreground">
                 <b className="font-semibold text-foreground">
                   {TRIAL_DAYS} days free
-                </b>
-                {getBilledPriceLine(plan, true).replace(/^\d+ days free/, "")}{" "}
+                </b>{" "}
+                for new subscribers
+                {getBilledPriceLine(plan, true).replace(
+                  /^\d+ days free/,
+                  ""
+                )}{" "}
                 until you cancel. No adverts, on Pro or free.
               </p>
             </div>

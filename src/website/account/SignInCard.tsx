@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
 import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 import AccountButton from "@/website/account/AccountButton";
 import { AppleMark, GoogleMark } from "@/website/account/marks";
 import type { AccountControls, AccountView } from "@/website/account/start";
@@ -164,9 +165,13 @@ export default function SignInCard({
       )}
       <p className="account-aside">
         New to Tropos? Accounts start in the{" "}
-        <a href={APP_STORE_URL} className="site-inline-link">
-          iPhone app
-        </a>
+        {BEFORE_RELEASE ? (
+          "iPhone app, which isn’t on the App Store yet"
+        ) : (
+          <a href={APP_STORE_URL} className="site-inline-link">
+            iPhone app
+          </a>
+        )}
         .
       </p>
     </div>

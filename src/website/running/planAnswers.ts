@@ -59,5 +59,5 @@ export const costOf = (free: "whole" | "first-week") =>
       }
     : {
         lead: "The first week is free.",
-        rest: `After that this plan is part of Pro, at ${PRICES.yearly} a year or ${PRICES.monthly} a month. Your lifting, your log and your runs stay free either way.`,
+        rest: `That is once an account, on your first longer plan. After it this plan is part of Pro, at ${PRICES.yearly} a year or ${PRICES.monthly} a month. Your lifting, your log and your runs stay free either way.`,
       };

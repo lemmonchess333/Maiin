@@ -42,7 +42,7 @@ const DIFFERENCES: readonly Difference[] = [
     className: "lg:col-span-5",
   },
   {
-    title: "Charts and history",
+    title: "How far back charts go",
     free: "The last 3 months of every chart.",
     pro: "Back to your first session, with 12 weeks of your score and what moved it.",
     picture: <ChartsTile />,

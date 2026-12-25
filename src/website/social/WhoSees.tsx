@@ -31,7 +31,11 @@ const PEOPLE: readonly {
     sees: ["followers", "public"],
   },
   { who: "Alex", about: "Asked to follow you", sees: ["public"] },
-  { who: "Anyone else", about: "On Tropos", sees: ["public"] },
+  {
+    who: "Anyone else",
+    about: "On Tropos, or on the web with the link",
+    sees: ["public"],
+  },
 ];
 
 /** One run, and who sees it: the finish's own three choices. */

@@ -32,6 +32,7 @@ import {
 } from "@/website/social/stretch";
 import { TIME_LEFT } from "@/website/social/standings";
 import { timeLeftWords } from "@/utils/formatters";
+import SendACard from "@/website/social/SendACard";
 import WhoSees from "@/website/social/WhoSees";
 
 interface ChallengeDef {
@@ -50,6 +51,17 @@ describe("what the page copies from the app", () => {
   it("cuts no segment shorter than the app does, and says so in its words", () => {
     expect(MIN_METRES).toBe(MIN_SEGMENT_METRES);
     expect(TOO_SHORT).toBe(STRETCH_REFUSALS.short);
+  });
+
+  it("says how long a session’s card opens as the server keeps it", () => {
+    // Only a card of a day's food or of a week carries an end date.
+    const server = readFileSync("functions/lib/sharedCards.js", "utf8");
+    expect(server).toContain(
+      'const SESSION_TEMPLATES = Object.freeze(["run", "lift", "hybrid"]);'
+    );
+    const { container } = render(<SendACard />);
+    expect(container.textContent).toContain("until you delete the session");
+    expect(container.textContent).not.toMatch(/\d+ days/);
   });
 
   it("names every race with a Space, once, at its distance", () => {

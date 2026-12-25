@@ -123,7 +123,7 @@ export default function Pro() {
 
       <GetTheApp
         title="Start with the free plan"
-        line={`If you want Pro, the ${String(FREE_DAYS)} free days begin inside the app.`}
+        line={`If you want Pro later, a new subscriber’s ${String(FREE_DAYS)} free days begin inside the app.`}
       />
     </SiteLayout>
   );

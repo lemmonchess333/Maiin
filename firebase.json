@@ -3,6 +3,19 @@
     "public": "dist",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "trailingSlash": false,
+    "redirects": [
+      {
+        "source": "/legal/privacy.html",
+        "destination": "/privacy",
+        "type": 301
+      },
+      { "source": "/legal/terms.html", "destination": "/terms", "type": 301 },
+      {
+        "source": "/legal/support.html",
+        "destination": "/support",
+        "type": 301
+      }
+    ],
     "rewrites": [
       {
         "source": "/activity/**",

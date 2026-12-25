@@ -90,7 +90,9 @@ export function stateWords(
       };
     }
     case "unpaid": {
-      const pro = state.proOn ? "Pro is still on" : "Pro is off until it is";
+      const pro = state.proOn
+        ? "Pro is still on."
+        : "Pro is off until it is paid.";
       if (!state.refused)
         return {
           title: "Your renewal hasn’t arrived yet",
@@ -99,11 +101,11 @@ export function stateWords(
       if (state.by === "app_store")
         return {
           title: "Apple couldn’t take your last payment",
-          lede: `${pro}. Apple tries again by itself, so paying here as well could charge you twice.`,
+          lede: `${pro} Apple tries again by itself, so paying here as well could charge you twice.`,
         };
       return {
         title: "Your renewal payment didn’t go through",
-        lede: `${pro} paid. It is tried again for up to 30 days, so don’t pay again. Change the card, or cancel and nothing more is taken.`,
+        lede: `${pro} It is tried again for up to 30 days, so don’t pay again. Change the card, or cancel and nothing more is taken.`,
       };
     }
     case "hasOther":

@@ -9,6 +9,7 @@ import { FOOT_COLUMNS } from "@/website/chrome/footPages";
 import { useWeekPlace } from "@/website/chrome/useWeekPlace";
 import { HEADER_PAGES } from "@/website/headerPages";
 import { SITE_PAGES, websiteRoute } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 const NAMED: ReadonlySet<string> = new Set(HEADER_PAGES.map((p) => p.to));
 
@@ -134,9 +135,11 @@ export default function SiteHeader({
           ))}
         </nav>
         {place && <WeekStrip place={place} />}
-        <a href={APP_STORE_URL} className="site-button site-button--small">
-          Get the app
-        </a>
+        {!BEFORE_RELEASE && (
+          <a href={APP_STORE_URL} className="site-button site-button--small">
+            Get the app
+          </a>
+        )}
         <details ref={menu} className="site-menu">
           <summary aria-label="Menu">
             <svg

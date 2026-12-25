@@ -95,8 +95,8 @@ export default function Downloads() {
               The race plans, in figures
             </h2>
             <p className="mt-4 text-muted-foreground">
-              {EXAMPLE_LINE} A plan for a half marathon or longer is free for
-              its first week, then part of Pro.
+              {EXAMPLE_LINE} The first week of a person’s first plan for a half
+              marathon or longer is free, and the rest is part of Pro.
             </p>
           </div>
           <table>

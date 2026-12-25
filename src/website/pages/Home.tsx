@@ -7,7 +7,7 @@ import { Suspense, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Mail, MapPin } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
-import AppStoreBadge from "@/website/AppStoreBadge";
+import AppStoreBadge, { DOWNLOAD_LINE } from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
@@ -174,7 +174,7 @@ export default function Home() {
             <div className="hero-get">
               <AppStoreBadge />
               <p className="site-small text-muted-foreground">
-                Free to download.
+                {DOWNLOAD_LINE}
                 <br />
                 Pro is optional.
               </p>

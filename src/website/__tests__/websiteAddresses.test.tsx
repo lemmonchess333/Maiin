@@ -320,7 +320,7 @@ const KEPT: Kept[] = [
     hosting: { kind: "file", file: "tools/index.html" },
     shows: {
       page: "site",
-      heading: "The sums Tropos does, free to use",
+      heading: "The app’s calculators, free to use",
     },
   },
   {
@@ -543,7 +543,17 @@ const KEPT: Kept[] = [
   {
     address: "/legal/privacy.html",
     from: "the static legal copies (docs/public-legal-pages.md)",
-    hosting: { kind: "file", file: "legal/privacy.html" },
+    hosting: { kind: "redirect", destination: "/privacy" },
+  },
+  {
+    address: "/legal/terms.html",
+    from: "the static legal copies (docs/public-legal-pages.md)",
+    hosting: { kind: "redirect", destination: "/terms" },
+  },
+  {
+    address: "/legal/support.html",
+    from: "the static legal copies (docs/public-legal-pages.md)",
+    hosting: { kind: "redirect", destination: "/support" },
   },
   {
     address: "/sw.js",

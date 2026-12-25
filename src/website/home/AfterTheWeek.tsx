@@ -12,7 +12,7 @@ import { sitePage } from "@/website/sitePages";
 const QUESTIONS = [
   {
     q: "Is it free?",
-    a: `Yes. The plan, the workout log, GPS runs, 5K and 10K race plans and the food log are free, with no adverts. Pro is ${PRICES.monthly} a month or ${PRICES.yearly} a year.`,
+    a: `Yes. The plan, the workout log, GPS runs, 5K and 10K race plans and the food log are free, with no adverts, and so is the first week of your first longer plan. Pro is ${PRICES.monthly} a month or ${PRICES.yearly} a year.`,
   },
   {
     q: "Do I have to do all three?",
@@ -30,8 +30,13 @@ const QUESTIONS = [
     q: "What happens to my data?",
     a: (
       <>
-        It isn’t sold, and you can export or delete all of it. If you photograph
-        a meal with Pro: {PHOTO_WORDS.charAt(0).toLowerCase()}
+        It isn’t sold, and you can export it or delete your account whenever you
+        like. The{" "}
+        <SiteLink to={sitePage("privacy").path} className="site-inline-link">
+          Privacy Policy
+        </SiteLink>{" "}
+        lists the few records that are kept. If you photograph a meal with Pro:{" "}
+        {PHOTO_WORDS.charAt(0).toLowerCase()}
         {PHOTO_WORDS.slice(1)}
       </>
     ),

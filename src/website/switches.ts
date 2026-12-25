@@ -1,6 +1,7 @@
 /**
- * The two switches that decide whether the website has accounts and sells
- * Pro by card. Both are set by the owner, in the Hosting workflow, and
+ * What the site shows by a setting of the build and not by its code.
+ *
+ * Two decide whether the website has accounts and sells Pro by card. Both are set by the owner, in the Hosting workflow, and
  * both are off until then:
  *
  * - `VITE_WEB_ACCOUNT=on`: `/account`, `/pro/buy` and `/pro/information`
@@ -36,3 +37,14 @@ export const WEB_SELLING =
     () => import.meta.env.VITE_REVENUECAT_WEB_PURCHASE_TOKEN,
     "VITE_REVENUECAT_WEB_PURCHASE_TOKEN"
   ) !== "";
+
+/**
+ * Before the app is on the App Store, where its listing answers 404: the
+ * badge, the QR code and every "Get the app" give way to a line that says
+ * so. The publishing workflow sets it until the owner's `APP_RELEASED`
+ * variable is `on` (deploy-hosting.yml); a build anywhere else is the site
+ * as it stands after release.
+ */
+export const BEFORE_RELEASE =
+  read(() => import.meta.env.VITE_BEFORE_RELEASE, "VITE_BEFORE_RELEASE") ===
+  "on";

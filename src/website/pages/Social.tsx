@@ -1,4 +1,5 @@
 import "./Social.css";
+import { FREE_TO_DOWNLOAD } from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -44,7 +45,7 @@ export default function Social() {
       <Rest />
       <GetTheApp
         title="Bring someone with you"
-        line="Tropos is free to download. Set up your plan, then send a friend your invite link."
+        line={`${FREE_TO_DOWNLOAD} Set up your plan, then send a friend your invite link.`}
         badge
         next={{ to: sitePage("racePlans").path, label: "See the race plans" }}
       />

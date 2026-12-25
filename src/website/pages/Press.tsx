@@ -1,9 +1,11 @@
 import "./Press.css";
 import { PRO_PLANS, TRIAL_DAYS, getInlinePriceSummary } from "@/lib/proPlans";
+import { DOWNLOAD_LINE } from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import CopyText from "@/website/press/CopyText";
 import later from "@/website/parts/later";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import PageOpening from "@/website/blocks/PageOpening";
@@ -21,10 +23,11 @@ const FACTS: readonly [string, string][] = [
   ["Name", "Tropos"],
   ["What it is", "A lifting, running and food planner"],
   ["Platform", "iPhone, iOS 15.4 or later"],
+  ...(BEFORE_RELEASE ? [["Released", "Not yet"] as [string, string]] : []),
   ["Category", "Health & Fitness"],
   [
     "Price",
-    `Free to download. Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers. There are no adverts on any plan.`,
+    `${DOWNLOAD_LINE} Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers. There are no adverts on any plan.`,
   ],
   ["Website", "troposfit.com"],
   ["Press contact", "support@troposfit.com, with “Press” in the subject"],

@@ -27,7 +27,7 @@ headings it came from.
 **The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
 consoles and 15 an agent can prove from this repo; phone check 21 was
 added on 1 December 2026, phone check 22 on 19 December and console check
-14 on 24 December. All 15 agent checks were proven on 29 November
+14 on 24 December and console check 15 on 25 December. All 15 agent checks were proven on 29 November
 and are ticked below with their evidence. 11 rows were obsolete and are
 ticked in the backlog with what replaced them. The other 824 rows are
 after-launch work.
@@ -141,6 +141,13 @@ submitting".
       `REVENUECAT_WEB_PURCHASE_TOKEN` is not set, and
       `https://troposfit.com/pro/buy` answers 404. It stays that way until
       every row under "Pro by card on the website" passes.
+      From: "Pro by card on the website".
+- [ ] **15. The website points at the App Store.** Added 25 December 2026.
+      On release day only: open `https://apps.apple.com/app/id6762416918`
+      signed out; when it shows Tropos, set the repository variable
+      `APP_RELEASED` to `on` and run "Deploy to Firebase Hosting". Passing:
+      troposfit.com shows Apple's badge, and pressing it opens the listing.
+      Until then the site says the app isn't on the App Store yet.
       From: "Pro by card on the website".
 
 ## On the phone

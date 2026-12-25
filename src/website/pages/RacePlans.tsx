@@ -110,8 +110,8 @@ export default function RacePlans() {
             lead="Further than a marathon?"
             className="mt-10 max-w-[24em] md:mt-14"
           >
-            Plans for 50K, 50 miles and 100K are part of Pro, with the first
-            week free.
+            Plans for 50K, 50 miles and 100K are part of Pro. The first week of
+            your first longer plan is free.
           </TwoTone>
         </div>
       </section>

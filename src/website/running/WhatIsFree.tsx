@@ -10,8 +10,8 @@ export default function WhatIsFree({ className = "" }: { className?: string }) {
         <div>
           <dt>Free</dt>
           <dd>
-            Run tracking, 5K and 10K plans to race day, the first week of any
-            longer plan, splits, segments and race day.
+            Run tracking, 5K and 10K plans to race day, the first week of your
+            first longer plan, splits, segments and race day.
           </dd>
         </div>
         <div>

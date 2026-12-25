@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { APP_STORE_URL } from "@/lib/publicLinks";
-import AppStoreBadge from "@/website/AppStoreBadge";
+import AppStoreBadge, { FREE_TO_DOWNLOAD } from "@/website/AppStoreBadge";
 import qr from "@/website/art/app-store-qr.svg?no-inline";
 import SiteLink from "@/website/chrome/SiteLink";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 /**
  * The end of a page, on the dark ground it shares with the foot: one line
@@ -15,7 +16,7 @@ import SiteLink from "@/website/chrome/SiteLink";
  */
 export default function GetTheApp({
   title = "Plan your first week",
-  line = "Setup takes a few questions, and your first week is ready at the end of them. Tropos is free to download.",
+  line = `Setup takes a few questions, and your first week is ready at the end of them. ${FREE_TO_DOWNLOAD}`,
   next,
   badge = false,
 }: {
@@ -33,7 +34,7 @@ export default function GetTheApp({
             {line}
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
-            {badge ? (
+            {badge || BEFORE_RELEASE ? (
               <AppStoreBadge />
             ) : (
               <a href={APP_STORE_URL} className="site-button">
@@ -48,18 +49,20 @@ export default function GetTheApp({
             )}
           </div>
         </div>
-        <div className="site-qr shrink-0">
-          <img
-            src={qr}
-            alt="QR code that opens Tropos on the App Store"
-            width={208}
-            height={208}
-            loading="lazy"
-          />
-          <p className="site-small text-center text-muted-foreground">
-            Point your iPhone’s camera here.
-          </p>
-        </div>
+        {!BEFORE_RELEASE && (
+          <div className="site-qr shrink-0">
+            <img
+              src={qr}
+              alt="QR code that opens Tropos on the App Store"
+              width={208}
+              height={208}
+              loading="lazy"
+            />
+            <p className="site-small text-center text-muted-foreground">
+              Point your iPhone’s camera here.
+            </p>
+          </div>
+        )}
       </div>
     </section>
   );

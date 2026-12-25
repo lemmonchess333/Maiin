@@ -1,5 +1,6 @@
 import badge from "@/assets/app-store/download-on-the-app-store-black.svg";
 import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 /**
  * The website's one way on: Apple's "Download on the App Store" badge,
@@ -29,9 +30,21 @@ export const BADGE_CLEAR_SPACE_PX = BADGE_HEIGHT_PX / 4;
 export const APPLE_CREDIT =
   "Apple, the Apple logo, and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.";
 
+/** What stands beside the badge. */
+export const DOWNLOAD_LINE = BEFORE_RELEASE
+  ? "It will be free to download."
+  : "Free to download.";
+
+/** The same as a sentence of its own. */
+export const FREE_TO_DOWNLOAD = BEFORE_RELEASE
+  ? "Tropos will be free to download."
+  : "Tropos is free to download.";
+
 /** The badge with its clear space above and below it. Beside it there is
  *  nothing: the page's margin on its left, the empty row on its right. */
 export default function AppStoreBadge() {
+  if (BEFORE_RELEASE)
+    return <p className="site-not-yet">Not on the App Store yet</p>;
   return (
     <div style={{ paddingBlock: BADGE_CLEAR_SPACE_PX }}>
       <a
