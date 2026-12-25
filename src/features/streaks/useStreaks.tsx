@@ -997,6 +997,9 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
   // Without the programme the plan's rest days are partly unknown, and a
   // streak walked without them is shorter than the person's.
   const [programFailed, setProgramFailed] = useState(false);
+  // The programme read is the phone's own copy, which can be older than the
+  // plan: days off said on another device are not on it yet.
+  const [programFromCache, setProgramFromCache] = useState(false);
   // Bumped by retryLoad: Firestore ends a listener that fails, so trying
   // again means opening the two below afresh.
   const [streamsAttempt, setStreamsAttempt] = useState(0);
@@ -1023,6 +1026,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     setStreaksDocFailed(false);
     setMealsFailed(false);
     setProgramFailed(false);
+    setProgramFromCache(false);
   }
 
   // The reveal queue: the server's awards this device has not revealed
@@ -1213,6 +1217,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       uid,
       (snap) => {
         setProgram(snap.data);
+        setProgramFromCache(snap.fromCache);
         setProgramLoaded(true);
       },
       onSubscriptionError("programme", setProgramLoaded, setProgramFailed)
@@ -1576,6 +1581,10 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     // day, or the stored one where the streak is already broken. Never the
     // morning-after 0, which threw a long streak's certificate away.
     const anchor = anchorToStore ?? storedAnchor;
+    // Nothing shorter is saved from the phone's copy of the plan. Without
+    // the days off it lacks, a streak kept through an illness counted 1, and
+    // saving that lost every day older than the window for good.
+    if (programFromCache && anchor.streak < storedAnchor.streak) return;
     // The last active day is the counted span's newest logged day. It was
     // "today if active, else the stored day", so a backfilled yesterday
     // saved 101 against the day before.
@@ -1697,6 +1706,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     allLoaded,
     uid,
     readFailed,
+    programFromCache,
     currentStreak,
     anchorToStore,
     keptThrough,
