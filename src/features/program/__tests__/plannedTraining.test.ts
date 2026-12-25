@@ -18,6 +18,7 @@ import {
   activityLevelForPlan,
   planLevelMove,
 } from "@/lib/trainingActivityLevel";
+import { cutCrowdedRuns } from "@/lib/crowdedWeek";
 import { asIfBetter, keepPause } from "../pausedRunWeek";
 import { plannedTraining } from "../plannedTraining";
 import type { ProgramState } from "../programTypes";
@@ -210,6 +211,34 @@ describe("the plan's ordinary week", () => {
         expect(back.runPlan?.comingBack).toBeDefined();
         same(read({ ...state, runPlan: back.runPlan }), `back from ${kind}`);
       }
+    }
+  });
+
+  it("is the same in a crowded week, whose runs left out are still the plan's", () => {
+    // D1 beside G1: "Not this week" is one week, not fewer runs a week.
+    for (const over of [
+      {},
+      { runMode: "freeform", rollingGoal: "build_10k", weeklyRunDays: 4 },
+      { runMode: "starter", runFrequency: "new", weeklyRunDays: 3 },
+    ] as Partial<OnboardingDraft>[]) {
+      const { profile, state } = setUp(over);
+      const read = (programState: ProgramState) =>
+        plannedTraining({ profile, programState, today: TODAY })!;
+      const well = read(state);
+      const runDays = state.runDays ?? [];
+      expect(runDays.length).toBeGreaterThan(1);
+      const crowded = read({
+        ...state,
+        runDays: cutCrowdedRuns(
+          runDays,
+          new Set(runDays.slice(1).map((run) => run.id!))
+        ),
+      });
+      expect(crowded.runs, over.runMode).toBe(well.runs);
+      expect(
+        planLevelMove(activityLevelForPlan(profile, well), profile, crowded),
+        over.runMode
+      ).toBeNull();
     }
   });
 
