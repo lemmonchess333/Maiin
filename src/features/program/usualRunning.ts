@@ -69,18 +69,14 @@ const RACE_TEMPLATES = new Map<string, RaceDistance>(
   ])
 );
 
-/** How much of a race's distance a run on its day covers to be that race, as
- *  a phone measures it. A Tropos heuristic. */
-const RACED_SHARE = 0.9;
-
 /** The races the plan built to: the one it holds, and the ones run as a
  *  plan's race. A parkrun or a race outside a plan had no taper of ours, so
  *  its week is a week like any other. The plan's own race is one they ran
- *  where a run saved that day is about its distance: someone who pulled out
- *  and went on training was started at half their week, as if they had raced
- *  it. With no run saved that day, `programme` says what the lifts go by
- *  (`raceStands`): a marathon run without the app, or marked done by hand,
- *  opened the next plan on 20 km a week later. */
+ *  where any run is saved that day, however short, as it is for the lifts: a
+ *  watch that dies at 36 km left the next plan opening on a 20 km long run a
+ *  week after the marathon. With none saved, `programme` says what the lifts
+ *  go by (`raceStands`): a marathon run without the app, or marked done by
+ *  hand, opened the next plan on 20 km too. */
 function planRaces(
   runs: readonly DatedRun[],
   plan: RunPlan | null | undefined,
@@ -105,19 +101,10 @@ function planRaces(
   return [
     ...run,
     ...held.map(({ distance, targetDate }) => {
-      const thatDay = runs.filter((r) => r.date === targetDate);
-      const raceKm =
-        RUN_TEMPLATES.find((t) => t.id === `${distance}_race`)?.config
-          .targetDistanceKm ?? 0;
       const ranIt =
-        thatDay.length > 0
-          ? thatDay.some(
-              (r) =>
-                RACE_TEMPLATES.get(r.templateId ?? "") === distance ||
-                (r.distance ?? 0) / 1000 >= raceKm * RACED_SHARE
-            )
-          : !!programme &&
-            raceStands(programme, { distance, targetDate }, runs) !== null;
+        runs.some((r) => r.date === targetDate) ||
+        (!!programme &&
+          raceStands(programme, { distance, targetDate }, runs) !== null);
       return { distance, date: targetDate, missed: !ranIt };
     }),
   ];

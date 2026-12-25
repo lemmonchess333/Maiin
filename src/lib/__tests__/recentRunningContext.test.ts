@@ -196,9 +196,10 @@ describe("recorded running context", () => {
         currentWeek: 16,
         raceGoal: { distance: "marathon", targetDate: "2026-08-30" },
       } as RunPlan;
-      const trained = [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((back) =>
-        trainingWeek(back, long)
-      );
+      const raceDay = new Date(2026, 7, 30, 9);
+      const trained = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+        .flatMap((back) => trainingWeek(back, long))
+        .filter((r) => r.completedAt.toDateString() !== raceDay.toDateString());
       for (const plan of [half, marathon])
         for (const at of [
           now,
@@ -210,13 +211,24 @@ describe("recorded running context", () => {
           // The last date has a week with nothing recorded in it.
           expect(missed.averageWeeklyMinutes).toBeGreaterThan(150);
         }
-      // A run of the race's distance that day stands for it, tagged or not.
-      const ran = [
-        ...trained,
-        run("raced", -1, { duration: 6600, distance: 20800 }),
-      ];
-      expect(recentRunningContext(ran, now, half).startShare.long).toBe(0.5);
-      expect(recentRunningContext(ran, now, marathon).startShare.long).toBe(1);
+      // Any run saved that day stands for it, tagged or not and however
+      // short, as it does for the lifts: a watch died at 36 km of a marathon,
+      // and the next plan opened as if nothing had been raced.
+      for (const metres of [42400, 36000, 20800, 5000]) {
+        const ran = [
+          ...trained,
+          run("raced", 0, {
+            duration: metres * 0.36,
+            distance: metres,
+            completedAt: raceDay,
+          }),
+        ];
+        for (const plan of [half, marathon])
+          expect(
+            recentRunningContext(ran, now, plan).startShare.long,
+            `${plan.raceGoal!.distance}, ${metres} m`
+          ).toBe(0.5);
+      }
     });
 
     /* A marathon run with a watch the app doesn't read opened the next plan
