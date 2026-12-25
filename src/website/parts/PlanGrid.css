@@ -164,14 +164,13 @@
      longest name ("Fartlek") stands clear of its cell's edges. */
   @media (max-width: 359px) {
     .plan-grid {
-      margin-inline: -8px;
-      padding-inline: 3px;
+      padding-inline: 1px;
     }
     .plan-grid table {
       border-spacing: 2px;
     }
     .plan-grid thead th:first-child {
-      width: 16px;
+      width: 15px;
     }
     .plan-grid tbody th {
       font-size: 13px;

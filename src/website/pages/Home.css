@@ -87,14 +87,17 @@
   .monday {
     padding-top: 0;
   }
-  /* Monday has no space over it, so its name stands nearer its section's
-     edge than the other days' and a jump to it needs more room. */
+  /* Monday has no space over it, so it starts in the space the hero leaves
+     and a jump to it lands with its name clear of the header, as a jump to
+     any other day does. Nothing on the page moves. */
   #monday[data-day] {
-    scroll-margin-top: 36px;
+    margin-top: -20px;
+    padding-top: 20px;
   }
   @media (min-width: 768px) {
     #monday[data-day] {
-      scroll-margin-top: 48px;
+      margin-top: -48px;
+      padding-top: 48px;
     }
   }
   .monday-column {
