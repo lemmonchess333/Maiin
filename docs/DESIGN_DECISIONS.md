@@ -1233,7 +1233,7 @@ On Together the weekly challenge had lost its card.
 
 The owner preferred the trial offer as it was (§14as): a photograph beside three reasons. The price change of 24 December had cut the reasons to one, and the light pass moved the small print under the plans and set the page a step larger.
 
-- **The order is the earlier one**: the plan just built, the heading, the lead, the photograph beside three reasons, the small print, the plans, what stays free, the trial's days, the links. At 393 px every box above the reasons, and the footer, stands where the live app of 25 December has it, and the yearly plan is whole on the first screen.
+- **The order is the earlier one**: the plan just built, the heading, the lead, the photograph beside three reasons, the small print, the plans, what stays free, the trial's days, the links. At 393 px every box above the reasons, and the footer, stands where the live app of 25 December has it, and the yearly plan is whole on the first screen. For someone whose long race plan waits on Pro, the line that says so starts the plans lower, and the button covers most of the yearly one.
 - **Three reasons, each true of the person** (`trialOfferReasons`): the meals Pro reads, then higher carbs on training days where theirs would move, the target that adapts, and charts past 3 months. A long race plan that waits on Pro leads; a target set by hand is never sold as one that adapts, and readiness takes its place.
 - **"From day one" is gone from the lead**, since the target needs two weeks and the charts three months: it reads "Your plan stays free. Pro adds:". The small print says what waits.
 - **The plans are outlined cards with a radio that fills** (`PlanPicker`), on the trial offer, the Pro page and the Pro sheet.
