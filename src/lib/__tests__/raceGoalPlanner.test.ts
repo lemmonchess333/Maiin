@@ -865,8 +865,13 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
         ...more,
       })!.line;
     expect(verdict()).toMatch(
-      / At the 160 minutes a week you told us, 3:59 to 4:2\d is more likely\.$/
+      /^Goal pace 5:41 \/km · at the 160 minutes a week you told us, 3:59 to 4:2\d is more likely \(a Tropos estimate, not a promise\)\.$/
     );
+    // The race they typed is named, not running nobody has recorded.
+    expect(verdict({ statedWeeklyMinutes: null })).toMatch(
+      /· your 10K time points to this \(/
+    );
+    expect(verdict({ avgWeeklyKm: 95 })).toMatch(/· your recent running /);
     // Runs on record are read before what they said.
     expect(verdict({ avgWeeklyKm: 22 })).toMatch(/At 22 km\/wk of recent/);
     // Neither, or a goal the week holds, says nothing.

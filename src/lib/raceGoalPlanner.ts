@@ -6,7 +6,7 @@ import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
-import { runDaysHoldLine } from "./runDaysForNow";
+import { runDaysHoldLine, wholeWeeksOf } from "./runDaysForNow";
 import { statedPaceSPerKm } from "@/lib/sizingPace";
 import { isTimedLongRun } from "@/lib/returnRunWhy";
 import {
@@ -462,6 +462,9 @@ export interface RaceGoalPlannerState {
   /** B5: the line that says the run days can't hold the week they run now
    *  (`runDaysHoldLine`); null where they can. */
   runDaysHold: string | null;
+  /** The plan's weeks before race week, the first whole one first: what a
+   *  usual week of it holds (`runDaysForNowLine`). */
+  wholeWeeks: readonly (readonly ScheduledRunDay[])[];
   /** The plan's week that holds the 3 km time trial a runner with no paces
    *  sets them from; null where it holds none. */
   firstTrialWeek: number | null;
@@ -605,6 +608,7 @@ export function getRaceGoalPlannerState(
     newRunnerNote: null,
     shortOfRace: null,
     runDaysHold: null,
+    wholeWeeks: [],
     firstTrialWeek: null,
     recoveryWeeks,
     compressed: false,
@@ -862,6 +866,10 @@ export function getRaceGoalPlannerState(
     doubleDays,
     hardClashDays,
     firstTrialWeek: trialAt < 0 ? null : trialAt + 1,
+    wholeWeeks:
+      weekStart === localWeekKey(now)
+        ? wholeWeeksOf(plan.weeks.slice(0, -1), currentDate)
+        : plan.weeks.slice(0, -1),
     timeLimitedRuns,
     firstWeekMinutes: week0.reduce((total, run) => {
       const template = RUN_TEMPLATES.find(
@@ -958,9 +966,20 @@ export function raceTargetVerdict(input: {
   statedWeeklyMinutes?: number | null;
 }): RaceTargetVerdict | null {
   const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
-  const running = input.afterBreak
-    ? "your running before your break"
-    : "your recent running";
+  const recordedKm =
+    avgWeeklyKm != null && avgWeeklyKm > 0 ? avgWeeklyKm : null;
+  // C3: with no runs on record the fitness is the race time they typed.
+  const typedRace =
+    recordedKm === null && runFitness?.source === "manual"
+      ? (Object.keys(DISTANCE_METERS) as RaceDistance[]).find(
+          (d) => DISTANCE_METERS[d] === runFitness.benchmark?.distanceM
+        )
+      : undefined;
+  const running = typedRace
+    ? `your ${RACE_IN_A_SENTENCE[typedRace]} time`
+    : input.afterBreak
+      ? "your running before your break"
+      : "your recent running";
   if (!targetTimeS || targetTimeS <= 0) return null;
   const meters = DISTANCE_METERS[distance];
   const targetVdot = vdotFromRace(meters, targetTimeS);
@@ -972,7 +991,9 @@ export function raceTargetVerdict(input: {
   const gap = targetVdot - currentVdot;
   const band = raceTargetBand(gap);
   const phrase: Record<RaceTargetBand, string> = {
-    on_track: `${running} already implies this shape`,
+    on_track: typedRace
+      ? `${running} points to this`
+      : `${running} already implies this shape`,
     within_reach: `within reach of ${running}`,
     stretch: `a stretch beyond ${running}`,
     long_shot: `well beyond what ${running} implies`,
@@ -993,8 +1014,6 @@ export function raceTargetVerdict(input: {
   /* The runs on record, else the minutes they gave, at the middle of their
      easy band: most of a week is run there, and a week's distance is all the
      range reads. */
-  const recordedKm =
-    avgWeeklyKm != null && avgWeeklyKm > 0 ? avgWeeklyKm : null;
   const stated =
     recordedKm === null && (input.statedWeeklyMinutes ?? 0) > 0
       ? input.statedWeeklyMinutes!
@@ -1012,12 +1031,17 @@ export function raceTargetVerdict(input: {
     durability && durability.slowS > targetTimeS + 600
       ? `${toTheMinute(durability.fastS)} to ${toTheMinute(durability.slowS)}`
       : null;
-  const durabilityNote = !range
-    ? ""
-    : recordedKm !== null
+  const durabilityNote =
+    range && recordedKm !== null
       ? ` At ${Math.round(distanceIn(recordedKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${range}.`
-      : ` At the ${stated} minutes a week you told us, ${range} is more likely.`;
-  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
+      : "";
+  // The minutes they gave come first where they doubt the goal: the race
+  // time approved it in one sentence and the week questioned it in the next.
+  const reading =
+    range && recordedKm === null
+      ? `at the ${stated} minutes a week you told us, ${range} is more likely (a Tropos estimate, not a promise)`
+      : `${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise)`;
+  const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${reading}.${holdNote}${durabilityNote}`;
   return {
     band,
     goalPaceS,

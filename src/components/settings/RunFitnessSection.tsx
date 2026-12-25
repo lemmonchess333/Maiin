@@ -294,7 +294,7 @@ export default function RunFitnessSection({
                 ariaLabel="Benchmark race distance"
                 value={distance}
                 onChange={(v) => setDistance(v as RaceDistanceKey)}
-                layout="fill"
+                layout="fill-wrap"
                 options={RACE_OPTIONS.map((o) => ({
                   value: o.value,
                   label: o.label,

@@ -7,6 +7,7 @@ import type { ProgramState } from "@/features/program/programTypes";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useAuth, type UserProfile } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
+import { scopedKey } from "@/lib/localStore";
 import { logger } from "@/lib/logger";
 
 /**
@@ -34,7 +35,10 @@ export default function KeepFitHeld({
 }) {
   const { refreshProfile } = useAuth();
   const { dismissed, dismiss } = useDismissOnce(
-    `tropos-keep-fit-held:${profile.runningBaseline?.confirmedAt ?? ""}`
+    scopedKey(
+      `tropos-keep-fit-held:${profile.runningBaseline?.confirmedAt ?? ""}`,
+      profile.uid
+    )
   );
   const [saving, setSaving] = useState(false);
   if (dismissed) return null;
