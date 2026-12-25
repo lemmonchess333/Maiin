@@ -7,6 +7,10 @@
  *
  * First event set: the Adjust-this-week sheet (Run13 lock acceptance —
  * "records anonymized event metadata for selection, preview, apply, cancel").
+ * Its cancel is no longer sent (D2). "Something hurts", "I'm ill" and "Better"
+ * send nothing, so with an event for every other close, an open with nothing
+ * after it said one of them had been answered. A sheet closed with nothing
+ * changed now reads the same.
  */
 import { emit } from "./analyticsClient";
 
@@ -14,7 +18,6 @@ export type ProgramEvent =
   | "adjust_week_opened"
   | "adjust_week_intent_selected"
   | "adjust_week_applied"
-  | "adjust_week_cancelled"
   // Run14 ease-week nudge (RUN-05): shown (with which signal fired),
   // applied (CTA → AdjustWeekSheet), or dismissed. Lets us tell later
   // whether nudges get acted on or waved away.

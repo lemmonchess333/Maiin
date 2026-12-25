@@ -984,6 +984,15 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
     expect(emitted).not.toHaveBeenCalled();
   });
 
+  it("sends the same for a sheet closed with nothing changed", () => {
+    // Train says the sheet was opened. A close that sent an event of its own
+    // left an open with nothing after it to mean one of these answers.
+    const { onClose } = openPause();
+    tap("Close sheet");
+    expect(onClose).toHaveBeenCalled();
+    expect(emitted).not.toHaveBeenCalled();
+  });
+
   it("stays open, and says nothing worked, when the writer refuses", async () => {
     const { changeRunPause, onClose } = openPause(
       null,

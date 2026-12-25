@@ -89,7 +89,15 @@ describe("what the agreement names", () => {
 
   it("says what is stored when someone says they are ill, and what it does", () => {
     expect(HEALTH_CONSENT_COPY.stored).toContain(
-      "If you say you’re ill, it stores whether it’s a cold or more, and the dates. That only changes your plan."
+      "If you say you’re ill, it stores whether it’s a cold or more, and the dates. That can change your plan, food targets, reminders and streak. Other people aren’t shown it."
+    );
+  });
+
+  // The streak holds the days (restDays.ts), a day's food follows the layout
+  // with them out (useEffectiveTargets) and no reminder comes for them.
+  it("never says the details are used for the plan alone", () => {
+    expect(Object.values(HEALTH_CONSENT_COPY).join(" ")).not.toMatch(
+      /only (changes|for) your plan/
     );
   });
 
