@@ -9,11 +9,9 @@ import { Mail, MapPin } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import AppStoreBadge from "@/website/AppStoreBadge";
 import { DOWNLOAD_LINE } from "@/website/downloadLines";
-import GetTheApp from "@/website/blocks/GetTheApp";
 import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
-import CoverWord from "@/website/parts/CoverWord";
 import AppScreen from "@/website/parts/AppScreen";
-import { SCREENS } from "@/website/screens";
+import { HOME_TODAY } from "@/website/screens/homeToday";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { EXAMPLE_LINE } from "@/website/copy";
@@ -193,7 +191,6 @@ export default function Home() {
         aria-label="The answers it was planned from"
       >
         <div className="site-container">
-          {" "}
           <div>
             <p className="site-h2 max-w-[17em]">
               A{" "}
@@ -215,7 +212,7 @@ export default function Home() {
             </p>
           </div>
           <div className="answers-app">
-            <AppScreen {...SCREENS["home-today"]} from={0} shape="4 / 5" />
+            <AppScreen {...HOME_TODAY} from={0} shape="4 / 5" />
             <p className="site-small">The app that Monday morning.</p>
           </div>
         </div>
@@ -230,21 +227,6 @@ export default function Home() {
       <Sunday />
 
       <AfterTheWeek />
-
-      <GetTheApp
-        title={
-          <>
-            See you
-            <CoverWord
-              as="span"
-              word="Monday"
-              tone="white"
-              className="see-you"
-            />
-          </>
-        }
-        line="Or start today. Setup takes a few questions, and your first week is ready at the end of them."
-      />
     </SiteLayout>
   );
 }

@@ -11,7 +11,6 @@ import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import challenge from "./challenge.webp";
 import circle from "./circle.webp";
 import foodDay from "./food-day.webp";
-import homeToday from "./home-today.webp";
 import importCount from "./import-count.webp";
 import league from "./league.webp";
 import muscleMap from "./muscle-map.webp";
@@ -19,28 +18,12 @@ import raceDay from "./race-day.webp";
 import runDetail from "./run-detail.webp";
 import setLog from "./set-log.webp";
 import trainWeek from "./train-week.webp";
-import { SCREEN_HEIGHT, SCREEN_WIDTH, type ScreenName } from "./names";
-
-export interface SiteScreen {
-  src: string;
-  /** What the screen shows, for someone who cannot see it. */
-  alt: string;
-  width: number;
-  height: number;
-}
-
-const screen = (src: string, alt: string): SiteScreen => ({
-  src,
-  alt,
-  width: SCREEN_WIDTH,
-  height: SCREEN_HEIGHT,
-});
+import { HOME_TODAY } from "./homeToday";
+import type { ScreenName } from "./names";
+import { screen, type SiteScreen } from "./screen";
 
 export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
-  "home-today": screen(
-    homeToday,
-    "Home in the Tropos app on Monday 8 February, week 6 of 10: Full Body A, about 49 minutes, opening with the barbell squat at 52.5 kg for 8, 2.5 kg more than last time. Below it, the week’s two lifts and three runs."
-  ),
+  "home-today": HOME_TODAY,
   "train-week": screen(
     trainWeek,
     "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A and its exercises."

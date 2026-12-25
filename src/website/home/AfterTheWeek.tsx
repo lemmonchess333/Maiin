@@ -1,9 +1,11 @@
 import { ArrowRight } from "lucide-react";
+import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLink from "@/website/chrome/SiteLink";
 import { PHOTO_WORDS, PRICES } from "@/website/copy";
 import { FACTS } from "@/website/data/facts";
 import Closer from "@/website/home/Closer";
 import FreeAndPro from "@/website/home/FreeAndPro";
+import CoverWord from "@/website/parts/CoverWord";
 import Questions from "@/website/parts/Questions";
 import { sitePage } from "@/website/sitePages";
 
@@ -42,7 +44,7 @@ const QUESTIONS = [
 ];
 
 /** Home past Sunday: a week closer to the visitor's own, what is free, what
- *  they have already logged, and the questions. */
+ *  they have already logged, the questions and the way out. */
 export default function AfterTheWeek() {
   return (
     <>
@@ -70,6 +72,21 @@ export default function AfterTheWeek() {
           <ArrowRight className="size-[18px]" aria-hidden="true" />
         </SiteLink>
       </Questions>
+
+      <GetTheApp
+        title={
+          <>
+            See you
+            <CoverWord
+              as="span"
+              word="Monday"
+              tone="white"
+              className="see-you"
+            />
+          </>
+        }
+        line="Or start today. Setup takes a few questions, and your first week is ready at the end of them."
+      />
     </>
   );
 }
