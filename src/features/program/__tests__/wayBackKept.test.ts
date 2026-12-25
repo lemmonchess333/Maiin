@@ -507,7 +507,9 @@ describe("a swap put in the plan at Finish in the weeks after a marathon", () =>
       }
       done += 1;
       const stand = swappedForToday(planned[index], "leg-press", {
-        lastSets: lastSetsByExercise(saved).get("leg-press"),
+        lastSets: lastSetsByExercise(saved)
+          .get("leg-press")
+          ?.map((set) => ({ ...set, weight: set.weightKg })),
       });
       own = planWeightOf(stand);
       const exercises = planned.map((ex, i) => (i === index ? stand : ex));
