@@ -62,18 +62,18 @@ const plus = (day: string, days: number) =>
 const MONDAY = plus(START, 7);
 const RACE = plus(START, 14 * 7 - 1);
 
-/** A half marathon plan as setup makes it, four lifts and two runs. */
-const setUp = () => {
+/** A half marathon plan as setup makes it. */
+const setUp = (daysPerWeek = 4, weeklyRunDays = 2) => {
   const plan = buildOnboardingPlan(
     {
       primaryGoal: "hypertrophy",
       trainingActivity: "both",
-      daysPerWeek: 4,
+      daysPerWeek,
       equipment: "full_gym",
       sessionMinutes: 60,
       runFrequency: "regular",
       runMode: "race_prep",
-      weeklyRunDays: 2,
+      weeklyRunDays,
       raceDistance: "half",
       raceTargetDate: RACE,
       injuries: ["none"],
@@ -286,7 +286,8 @@ describe("what a reset makes of the plan", () => {
 });
 
 it("lays the new lifts around Sunday's long run on its Monday", async () => {
-  const { state, profile } = setUp();
+  // Six lifts and four runs open on a leg session; four and two don't.
+  const { state, profile } = setUp(6, 4);
   const sunday = plus(MONDAY, -1);
   const long = state.runDays!.find(
     (run) => run.date === sunday && isLongScheduledRun(run)

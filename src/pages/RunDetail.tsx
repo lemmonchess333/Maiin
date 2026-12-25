@@ -81,7 +81,7 @@ import {
   raceHistoryLine,
   raceSplitGhostRace,
 } from "@/lib/raceGhost";
-import type { FlyoverGhost } from "@/components/run/RunFlyoverModal";
+import type { FlyoverGhost } from "@/components/run/PlayerHud";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { PlacedRun } from "@/lib/runPlacings";
 import { keptBestEfforts, parseSavedRun } from "@/lib/savedRuns";
@@ -1371,7 +1371,9 @@ function RunDetailContent() {
             distanceM={typeof run.distance === "number" ? run.distance : 0}
             durationSec={typeof run.duration === "number" ? run.duration : 0}
             avgPaceSecPerKm={avgPace}
+            climbM={run.elevationGain ?? 0}
             unit={unit}
+            splits={lapUnit === unit ? displaySplits : undefined}
             onClose={() => setFlyoverOpen(false)}
             ghost={flyoverGhost}
           />

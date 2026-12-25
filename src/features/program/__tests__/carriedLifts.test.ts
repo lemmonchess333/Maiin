@@ -79,6 +79,25 @@ function setUp(lifts: number, runs: number) {
 }
 type Home = ReturnType<typeof setUp>;
 
+/** The same four lifts and two runs on the days setup gave them until 25
+ *  December 2026, which the plans made before then keep: Monday, Thursday,
+ *  Friday and Saturday, opening on legs. Made since, it opens on an upper
+ *  session (`withLiftsSpaced`). */
+function setUpBeforeSpacing(): Home {
+  const { profile, state } = setUp(4, 2);
+  const [first, ...rest] = state.workouts;
+  const type = { 2: "rest", 6: "lift" } as Record<number, "rest" | "lift">;
+  return {
+    profile: {
+      ...profile,
+      weekSchedule: profile.weekSchedule!.map((d) =>
+        type[d.day] ? { ...d, type: type[d.day] } : d
+      ),
+    },
+    state: { ...state, workouts: [...rest, first] },
+  };
+}
+
 const names = (state: ProgramState) => state.workouts.map((d) => d.dayName);
 const plain = (state: ProgramState) =>
   state.workouts.map(({ placeBeforeRace: _place, ...day }) => day);
@@ -111,7 +130,7 @@ const said = (home: Home, state: ProgramState, today: string) =>
   );
 
 describe("upper and lower days, four lifts, the long run on Sunday", () => {
-  const home = setUp(4, 2);
+  const home = setUpBeforeSpacing();
   const opensOnLegs = done(home.state);
   const opening = (state: ProgramState) => state.workouts.map(isLowerBodyDay);
   const own = roll(home, opensOnLegs, MONDAY);
@@ -250,6 +269,16 @@ describe("upper and lower days, four lifts, the long run on Sunday", () => {
     expect(names(monday)).toEqual(names(roll(home, one, MONDAY)));
   });
 
+  it("moves and says nothing in a plan made now, which opens on an upper day", () => {
+    const now = setUp(4, 2);
+    const week = done(now.state);
+    expect(isLowerBodyDay(now.state.workouts[0])).toBe(false);
+    expect(said(now, week, SUNDAY)).toBeNull();
+    expect(names(roll(now, carriedOn(now, week, SUNDAY), MONDAY))).toEqual(
+      names(roll(now, week, MONDAY))
+    );
+  });
+
   it("says nothing where Monday has no lift", () => {
     const rested = schedule.map((d) =>
       d.day === 1 ? { ...d, type: "rest" as const } : d
@@ -300,7 +329,8 @@ describe("lifts built again on the Monday the long run is on", () => {
   ])(
     "$lifts lifts and $runs runs, now $to: no leg session goes back beside it",
     ({ lifts, runs, to }) => {
-      const home = setUp(lifts, runs);
+      // Four and two open on legs only as they were made before.
+      const home = lifts === 4 ? setUpBeforeSpacing() : setUp(lifts, runs);
       const { profile } = home;
       const all = done(home.state);
       const plan = roll(home, all, MONDAY);

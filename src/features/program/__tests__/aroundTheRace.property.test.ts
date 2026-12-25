@@ -7,6 +7,8 @@
  *
  * - the legs are light in the week after exactly when the race was run, or
  *   nobody said otherwise;
+ * - it stays so to its end, whatever is built again in it, unless the answer
+ *   changes;
  * - every leg lift is back at its own weight in the weeks promised;
  * - nothing the person did or skipped comes back to do.
  */
@@ -95,6 +97,12 @@ const SAID = [
 ] as const;
 /** The race's run: saved that day, on the Tuesday after, or never. */
 const RAN = ["saved in time", "saved late", "never saved"] as const;
+/** What the run is: one the server matches to the race, as long but taken for
+ *  some other run that day, or well short of it, which the server takes for no
+ *  race. A run that day is a race run to the plan, whichever it is
+ *  (`raceVerdict`): someone who stopped short of the finish needs the light
+ *  week too. */
+const RUNS = ["the race", "not matched", "well short of it"] as const;
 const CHANGES = [
   "nothing",
   "reset",
@@ -112,9 +120,7 @@ interface Life {
   change: (typeof CHANGES)[number];
   /** Days from race week's Monday to the change. */
   changedOn: number;
-  /** Whether the server matches the run to the race, or takes it for some
-   *  other run that day. */
-  matched: boolean;
+  run: (typeof RUNS)[number];
   /** A session of the week after skipped by hand on the Monday. */
   skips: boolean;
 }
@@ -306,9 +312,11 @@ function live(life: Life) {
 
   const theRun = {
     date: race,
-    distance: life.distance === "half" ? 21_300 : 42_400,
+    distance:
+      (life.distance === "half" ? 21_300 : 42_400) *
+      (life.run === "well short of it" ? 0.4 : 1),
     duration: 14_400,
-    ...(life.matched
+    ...(life.run !== "not matched"
       ? {
           status: "completed",
           actualTemplateId: `${life.distance}_race`,
@@ -604,33 +612,38 @@ function check(life: Life) {
     }
   });
 
-  // The weeks promised: at once with no race run and after a half, and a
-  // step a session from the second week on after a marathon.
+  // The weeks promised: at once with no race run and after a half, and half
+  // of what is left a session from the second week on after a marathon.
   // Where nobody said anything and the server found no run, the second week is
   // the plan's own.
   const isBackSlowly = life.distance === "marathon" && wasRun(life);
   const second = plus(AFTER, 7);
-  lived.days(second, second);
-  expect(lived.state().raceWeek === "back", `${said}: second week`).toBe(
-    isBackSlowly
-  );
-  // Five steps of 2.5 kg on the heaviest here, one lighter week among them.
-  const weeks = isBackSlowly ? 7 : 0;
-  if (weeks > 0) lived.days(plus(second, 1), plus(second, weeks * 7 - 1));
-  const end = legsOf(lived.state());
-  for (const { ex } of end)
-    expect(
-      ex.weight,
-      `${said}, ${weeks} weeks on: ${at(ex)}`
-    ).toBeGreaterThanOrEqual(stillOwn(ex.exerciseId));
-  expect(end.length).toBeGreaterThan(2);
+  const isOwn = (when: string) => {
+    for (const { ex } of legsOf(lived.state()))
+      expect(ex.weight, `${said}, ${when}: ${at(ex)}`).toBeGreaterThanOrEqual(
+        stillOwn(ex.exerciseId)
+      );
+  };
+  lived.days(second, plus(second, 6), (today, when) => {
+    expect(lived.state().raceWeek, `${said} on ${today}`).toBe(
+      isBackSlowly ? "back" : undefined
+    );
+    if (today === second && when === "opened" && !isBackSlowly)
+      isOwn("the second Monday");
+  });
+  // Three sessions for the heaviest here, one lighter week among them, or two
+  // where a reset has started the count of weeks again.
+  const weeks = isBackSlowly ? (life.change === "reset" ? 6 : 5) : 1;
+  if (weeks > 1) lived.days(plus(second, 7), plus(second, weeks * 7 - 1));
+  isOwn(`${weeks} weeks on`);
+  expect(legsOf(lived.state()).length).toBeGreaterThan(2);
   return { light, heavyBeforeTheRunWasSaved };
 }
 
 const plain = {
   change: "nothing",
   changedOn: 0,
-  matched: true,
+  run: "the race",
   skips: false,
 } as const;
 
@@ -666,15 +679,15 @@ describe("the lifts around a race", () => {
           ran: fc.constantFrom(...RAN),
           change: fc.constantFrom(...CHANGES),
           changedOn: fc.integer({ min: 0, max: 19 }),
-          matched: fc.boolean(),
+          run: fc.constantFrom(...RUNS),
           skips: fc.boolean(),
         }),
         (life: Life) => {
           check(life);
-          seen.add(life.change).add(life.said);
+          seen.add(life.change).add(life.said).add(life.run);
         }
       )
     );
-    expect(seen.size).toBeGreaterThan(CHANGES.length + SAID.length - 4);
+    expect(seen.size).toBeGreaterThan(CHANGES.length + SAID.length - 2);
   }, 60_000);
 });

@@ -13,7 +13,11 @@
  */
 import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { normalizeExercise, type ProgramExercise } from "./programTypes";
+import {
+  loweredTo,
+  normalizeExercise,
+  type ProgramExercise,
+} from "./programTypes";
 import { isStepOf, steppedReps, UNASSISTED_PULL_IDS } from "./bodyweightSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
@@ -24,7 +28,7 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { fullLoadOf, planWeightOf, restingFrom } from "./fullLoad";
-import { loadGridFor } from "./loadSteps";
+import { nextOnTheWayBack } from "./easedBack";
 import { standInLoads } from "./standInLoads";
 import {
   weightAfterExerciseSwap,
@@ -150,21 +154,28 @@ export function swappedForToday(
         ) || load.weight
       : load.weight;
   const back = last?.climbing;
+  const way = restingFrom(planned);
   const full =
     lastWeight > 0 ? (last ? atSlotReps(last) : lastWeight) : seeded.weight;
-  // On its way back up it goes on a step from the last session, or holds
-  // what was lifted where that fell short. In a slot lifted since its rest,
+  // On its way back up it goes on from the last session as the slot's own
+  // lift would (`nextOnTheWayBack`), or holds what was lifted where that fell
+  // short. In a slot lifted since its rest,
   // one last done at its own weight is back at it already.
   const climb = back
     ? {
         weight: back.missed
           ? atSlotReps(back)
-          : loadGridFor(replacementId, from.smallPlates === true, unit).above(
-              atSlotReps(back)
+          : nextOnTheWayBack(
+              way ? loweredTo(way, full) : { from: full },
+              atSlotReps(back),
+              true,
+              replacementId,
+              from.smallPlates === true,
+              unit
             ),
         missed: back.missed,
       }
-    : lastWeight > 0 && restingFrom(planned)?.lifted
+    : lastWeight > 0 && way?.lifted
       ? { weight: full, missed: false }
       : undefined;
   return normalizeExercise({

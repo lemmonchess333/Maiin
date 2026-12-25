@@ -53,7 +53,7 @@ export interface LighterThan {
   /** The lift's own weight, and the reps it was for. */
   weightKg: number;
   reps: number;
-  /** The lift was climbing back to it a step a session, not down for the
+  /** The lift was climbing back to it, not down for the
    *  week or the day: a miss then says what the person can lift. */
   climbing?: true;
   /** The person took the session easier; the plan had the lift at its own

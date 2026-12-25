@@ -1179,7 +1179,7 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
     // under contract, and the health row does not name it.
     expect(healthRow).not.toMatch(/\bsex\b/);
     expect(PRIVACY_PROSE).toMatch(
-      /"Your account, your plan and logs \(with your sex, if you give it, and your year of birth, for the calorie calculation, your iron, calcium and magnesium goals and your first lifting weights\)/
+      /"Your account, your plan and logs \(with your sex, if you give it, and your year of birth, for the calorie calculation, your iron, calcium, magnesium and vitamin D goals and your first lifting weights\)/
     );
     // The consent row for the chosen emails rests on the server's record.
     expect(FUNCTIONS("emailConsent.js")).toMatch(/givenAt/);

@@ -6,10 +6,12 @@
  *     --down down.mp4 --up up.mp4
  *
  * The clips run between two reviewed form frames, there and back, so the
- * rep reaches both ends the guide's steps describe. They are joined into
- * one round (the frames where they meet are drawn once), every second
- * frame is kept, and the round plays at FPS: about 3.6 seconds, a
- * controlled rep.
+ * rep reaches both ends the guide's steps describe. Give one of them alone
+ * and it is played back the other way for the other half: a controlled rep
+ * looks the same both ways, the ends meet exactly, and only one clip is
+ * paid for. The two are joined into one round (the frames where they meet
+ * are drawn once), every second frame is kept, and the round plays at FPS:
+ * about 3.6 seconds, a controlled rep.
  *
  * The figure is drawn on black and the guide's stage is not quite black,
  * so everything darker than the stage is lifted to the stage's own colour
@@ -51,7 +53,9 @@ const { values } = parseArgs({
   },
 });
 const { id, down, up } = values;
-if (!id || !down || !up) throw new Error("--id, --down and --up are required");
+const given = [down, up].filter((clip) => clip !== undefined);
+if (!id || given.length === 0)
+  throw new Error("--id and --down or --up (or both) are required");
 if (!/^[a-z0-9-]+$/.test(id)) throw new Error("--id: a-z, 0-9 and -");
 
 const run = (tool: string, args: string[]) =>
@@ -79,14 +83,14 @@ function frames(clip: string) {
   };
 }
 
-const there = frames(down);
-const back = frames(up);
-const { w, h } = there;
-if (back.w !== w || back.h !== h) throw new Error("the clips differ in size");
+const read = given.map(frames);
+const { w, h } = read[0];
+if (read.some((clip) => clip.w !== w || clip.h !== h))
+  throw new Error("the clips differ in size");
+const there = down ? read[0].list : [...read[0].list].reverse();
+const back = up ? read[read.length - 1].list : [...read[0].list].reverse();
 // The second clip starts where the first ends and ends where it started.
-const round = [...there.list, ...back.list.slice(1, -1)].filter(
-  (_, i) => i % 2 === 0
-);
+const round = [...there, ...back.slice(1, -1)].filter((_, i) => i % 2 === 0);
 
 let [x0, y0, x1, y1] = [w, h, 0, 0];
 for (const frame of round)

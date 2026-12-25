@@ -14,6 +14,7 @@ import { liftSessionPurpose } from "@/lib/liftSessionPurpose";
 import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import { lastRaceWas, legFreeLine, weekAfterNextLine } from "../afterRace";
 import { loadsTheLegs } from "../easierToday";
+import { weekAsRaceSaid } from "../lateRace";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek, raceWeekSession } from "../programEngine";
 import type {
@@ -150,23 +151,43 @@ describe("a race never run", () => {
     );
   });
 
-  it("keeps the light week to its end through a rebuild", () => {
-    // Nobody has said it wasn't run, so days built again are as light as the
-    // days they replace.
-    const rebuilt = buildPlan({
+  const rebuild = (existingState: ProgramState) =>
+    buildPlan({
       ...input,
       raceGoal: undefined,
       runMode: "freeform",
       currentDate: plus(AFTER, 3),
-      existingState: marked,
+      existingState,
       preserveHistory: true,
       rebuildLiftDays: true,
     } as PlanBuilderInput).programState;
+
+  it("keeps the light week to its end through a rebuild", () => {
+    // Nobody has said it wasn't run, so days built again are as light as the
+    // days they replace.
+    const rebuilt = rebuild(marked);
     expect(rebuilt.raceRun).toEqual({ ...marked.raceRun, noShow: true });
     expect(lastRaceWas(rebuilt)).toBe("not-run");
     for (const ex of legs(rebuilt))
       if (ex.weight > 0) expect(ex.weight).toBeLessThan(ex.preDeloadWeight!);
     expectOwnWeek(roll(rebuilt, SECOND));
+  });
+
+  it("gives the weights back once its day is skipped, a rebuild after it too", () => {
+    const skipped = weekAsRaceSaid(
+      { ...week, runDays: [raceDay("skipped")] },
+      [],
+      plus(AFTER, 3),
+      built.weekSchedule
+    )!;
+    expectOwnWeek(skipped);
+    const rebuilt = rebuild(skipped);
+    expect(rebuilt.raceRun).toBeUndefined();
+    expect(rebuilt.raceWeek).toBeUndefined();
+    for (const ex of legs(rebuilt)) {
+      expect(ex.preDeloadWeight).toBeUndefined();
+      expect(ex.lowered).toBeUndefined();
+    }
   });
 });
 

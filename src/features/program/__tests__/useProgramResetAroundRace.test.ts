@@ -266,3 +266,61 @@ describe("starting the plan again around a marathon", () => {
     }
   );
 });
+
+describe("the weekly layout saved in the week after a marathon", () => {
+  // With the race still on the run plan, and once it is taken off it, when
+  // the layout had nothing of the running to lay.
+  it.each(["race_prep", "freeform"] as const)(
+    "lays the leg lifts again on the new days: %s",
+    async (runMode) => {
+      vi.setSystemTime(new Date(2027, 3, 12, 12));
+      const start = around("after");
+      const isRace = runMode === "race_prep";
+      const { runPlan, ...plan } = start;
+      mockProfile = {
+        uid: USER.uid,
+        weekSchedule: built.weekSchedule,
+        weekScheduleVersion: 1,
+        weeklyWorkoutsTarget: 3,
+        weeklyRunDaysTarget: isRace ? 2 : 0,
+        experience: "intermediate",
+        weightKg: 78,
+        runMode,
+        ...(isRace ? { raceGoal: runPlan!.raceGoal } : {}),
+        primaryGoal: "general",
+        program: { goal: "recomp" },
+      };
+      seedFirestore({
+        [`users/${USER.uid}`]: mockProfile,
+        [PATH]: (isRace ? start : { ...plan, runDays: [] }) as never,
+      });
+      const { result } = renderHook(() => useProgram());
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      // Lifts on Monday, Tuesday and Wednesday, all inside the five days.
+      const weekSchedule = built.weekSchedule.map(({ day }) => ({
+        day,
+        type: [1, 2, 3].includes(day) ? ("lift" as const) : ("rest" as const),
+      }));
+      await act(async () => {
+        await result.current.refreshRunSchedule({
+          weekSchedule,
+          profileUpdates: { weekSchedule },
+        });
+      });
+      const saved = readDoc(PATH) as unknown as ProgramState;
+      expect(saved.raceWeek).toBe("after");
+      let compared = 0;
+      for (const ex of legs(saved)) {
+        const weight = own.get(ex.exerciseId);
+        if (weight === undefined) continue;
+        compared++;
+        expect(ex.weight / weight, ex.exerciseId).toBeLessThan(0.6);
+        expect(ex.preDeloadWeight, ex.exerciseId).toBe(weight);
+      }
+      expect(compared).toBeGreaterThan(2);
+      expect(
+        (readDoc(`users/${USER.uid}`) as Record<string, unknown>).weekSchedule
+      ).toEqual(weekSchedule);
+    }
+  );
+});

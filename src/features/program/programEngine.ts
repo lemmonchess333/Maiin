@@ -26,7 +26,7 @@ import {
   type RaceBlockWeek,
 } from "./weekPrescription";
 import { loadsTheLegs } from "./easierToday";
-import { easedBack, legBackIn } from "./easedBack";
+import { easedBack, legBackIn, nextOnTheWayBack } from "./easedBack";
 import { effortCueFor } from "./effortCue";
 import { restingFrom } from "./fullLoad";
 import {
@@ -3041,8 +3041,9 @@ function countMiss(
  *   plan's own step does: the target climbed at the lighter weight isn't
  *   one for it.
  *
- * A lift the plan lowered climbs back first: a step a session that is not a
- * miss, to the weight it came down from (`lowered`), and then the usual
+ * A lift the plan lowered climbs back first, after each session that is not a
+ * miss, to the weight it came down from (`lowered`): a step at a time, or half
+ * of what is left where a race brought it down (`nextOnTheWayBack`). Then the usual
  * rules resume. Its line was the next session's alone, so the record goes
  * on only as that way back.
  *
@@ -3097,7 +3098,7 @@ export function applySessionSets(
   const lowering = loweringOf(exercise);
   const { lowered: _line, ...base } = exercise;
 
-  // Climbing back to where the plan lowered the lift from: a step a session
+  // Climbing back to where the plan lowered the lift from: on after a session
   // that is not a miss, reaches at least the rep floor even at a lighter
   // load, and is not redlined on RPE — at most to that weight, and the rep
   // target as it was. At it or past it, the usual rules take over.
@@ -3129,9 +3130,15 @@ export function applySessionSets(
         weight: lifted,
       };
     }
-    const weight = Math.min(
-      lowering.from,
-      loadGridFor(exercise.exerciseId, smallPlates, unit).above(lifted)
+    // Half the way back after a race takes the plan's weight with every set
+    // made; one the person took lighter goes on a step from there.
+    const weight = nextOnTheWayBack(
+      lowering,
+      lifted,
+      weakest >= repFloor && lifted > exercise.weight - 0.01,
+      exercise.exerciseId,
+      smallPlates,
+      unit
     );
     return {
       ...recorded(
@@ -3158,15 +3165,18 @@ export function applySessionSets(
 }
 
 /**
- * A lift on its way back from a rest, a step on after a session that got
- * every rep, for the two that don't progress it (`applySessionSets`): an
- * easier session's, and any with automatic progression off.
+ * A lift on its way back from a rest, its next weight up (`nextOnTheWayBack`)
+ * after a session that got every rep, for the two that don't progress it
+ * (`applySessionSets`): an easier session's, and any with automatic
+ * progression off, whose lift is at the weight followed. `asPlanned`: not a
+ * weight the person took under the plan's.
  */
-export function backUpAStep(
+export function backUpTheWay(
   exercise: ProgramExercise,
   read: SessionRead,
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  asPlanned = true
 ): ProgramExercise {
   const climb = restingFrom(exercise);
   if (!climb) return exercise;
@@ -3177,9 +3187,17 @@ export function backUpAStep(
     read.counted.every((set) => set.reps >= floor) &&
     (effort === undefined || effort < RPE_HOLD_THRESHOLD);
   const { weight: at } = exercise;
-  const grid = loadGridFor(exercise.exerciseId, smallPlates, unit);
   const weight =
-    earned && at < climb.from ? Math.min(climb.from, grid.above(at)) : at;
+    earned && at < climb.from
+      ? nextOnTheWayBack(
+          climb,
+          at,
+          asPlanned,
+          exercise.exerciseId,
+          smallPlates,
+          unit
+        )
+      : at;
   const { lowered: _wayBack, ...back } = exercise;
   return weight < climb.from ? { ...exercise, weight } : { ...back, weight };
 }
@@ -3735,7 +3753,7 @@ export function advanceWeek(
   if (legTrim) workouts = withRaceLegTrim(workouts, true);
   /* The second week after a marathon or longer. The week before had the legs
      at half weight, then a step back, so the plan's own is a jump: they start
-     at that step back again, and climb a step a session. With the next race
+     at that step back again, and climb from there. With the next race
      two or three weeks after the first this week is its taper or its race
      week, whose fewer sets stay. One a week after it leaves no week after,
      so its race week takes the step. */
@@ -3933,8 +3951,8 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
 
 /**
  * The second week after a marathon or longer (`stepsBackIn`): each loaded
- * leg lift starts a step back (`legBackIn`), climbs from there a step a
- * session, and has one set fewer this week. In a lighter week, the next
+ * leg lift starts a step back (`legBackIn`), climbs back from there
+ * (`nextOnTheWayBack`), and has one set fewer this week. In a lighter week, the next
  * race's taper, it keeps that week's sets, which are as few. Sessions done
  * keep what they were.
  */

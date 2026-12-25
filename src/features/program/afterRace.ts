@@ -40,6 +40,7 @@ import { restingFrom, restingSince } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
 import {
   loweringOf,
+  weightAtRace,
   type ProgramExercise,
   type ProgramState,
   type RaceDistance,
@@ -654,9 +655,11 @@ export function withLightLegs(
   return withLegsAt(
     day,
     (ex, full) => {
-      // Half its own weight, where the last race still has it on the way up.
+      // Half its own weight, where the last race still has it on the way up
+      // to what that race found it at.
       const race = restingFrom(ex);
-      const own = race?.rested === "race" ? Math.max(full, race.from) : full;
+      const own =
+        race?.rested === "race" ? Math.max(full, weightAtRace(race)) : full;
       return halfWeight(ex.exerciseId, own, smallPlates, unit);
     },
     toNone

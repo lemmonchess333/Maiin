@@ -97,7 +97,7 @@ const {
 } = require("./roleTable");
 // The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
 // move the plan's weights onto the plates left (setProgramSettings).
-const { smallPlatesPutAway } = require("./loadKit");
+const { loweredTo, smallPlatesPutAway } = require("./loadKit");
 // Deload-transform mirror (pinned by a parity cross-test). Used by the
 // applyDeloadWeek reducer (PROGRAM-DELOAD-01).
 const {
@@ -2459,9 +2459,8 @@ function planWeightBehind(old, command, reps) {
   return resting
     ? {
         lowered: {
-          ...lowering,
+          ...loweredTo(lowering, plan),
           exerciseId: command.replacementExerciseId,
-          from: plan,
           target: reps,
         },
       }
