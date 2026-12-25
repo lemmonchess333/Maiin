@@ -325,6 +325,9 @@ export default function SettingsIndex() {
       displayKcal !== null
         ? `${formatCalories(displayKcal)} ${CALORIE_UNIT}`
         : "Not set up";
+    // Who can follow. Absent is approved only, as the rules read it.
+    rowValues["privacy"] =
+      profile.approveFollowers === false ? "Open to all" : "Approved only";
     const weightU = resolveLiftUnit(profile.liftingWeightUnit);
     const distU = resolveDistanceUnit(profile.preferredDistanceUnit);
     rowValues["units-appearance"] = joinFacts([liftUnitLabel(weightU), distU]);

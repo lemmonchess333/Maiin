@@ -49,7 +49,7 @@ export default function RaceHero() {
     <Link
       to={`/space/${race.def.id}`}
       className={cn(
-        "relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow",
+        "relative flex min-h-[228px] flex-col justify-end overflow-hidden rounded-2xl card-shadow",
         photo ? "bg-stage" : "bg-running/10",
         photo ? PRESS_PHOTO : PRESS_CARD
       )}
