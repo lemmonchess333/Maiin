@@ -27,8 +27,11 @@ export function splitRouteSegments<T extends { breakBefore?: boolean }>(
 export const KEPT_ROUTE_POINTS = 500;
 
 /** Keep the point budget and both endpoints of every represented segment.
- * If the budget cannot represent all disconnected pieces, omit whole pieces
- * rather than joining across a cut. The share preview uses this exact result. */
+ * Each piece keeps its two ends and a share of the rest by how many points
+ * it had: taken in turn, the first piece used the whole budget and a run
+ * with a gap ended in a straight line across the city. If the budget cannot
+ * represent all disconnected pieces, omit whole pieces rather than joining
+ * across a cut. The share preview uses this exact result. */
 export function sampleRoute<T extends RouteCoordinate>(
   points: T[],
   limit: number
@@ -39,11 +42,15 @@ export function sampleRoute<T extends RouteCoordinate>(
   const segments = splitRouteSegments(points)
     .filter((segment) => segment.length > 1)
     .slice(0, Math.floor(budget / 2));
-  let remaining = budget;
-  return segments.flatMap((segment, index) => {
-    const reserved = (segments.length - index - 1) * 2;
-    const count = Math.min(segment.length, remaining - reserved);
-    remaining -= count;
+  const inner = segments.reduce((sum, { length }) => sum + length - 2, 0);
+  const spare = Math.min(inner, budget - segments.length * 2);
+  let seen = 0;
+  return segments.flatMap((segment) => {
+    // Rounded on the running total, so the shares add up to `spare`.
+    const before = inner > 0 ? Math.floor((spare * seen) / inner) : 0;
+    seen += segment.length - 2;
+    const after = inner > 0 ? Math.floor((spare * seen) / inner) : 0;
+    const count = 2 + after - before;
     const step = (segment.length - 1) / (count - 1);
     return Array.from(
       { length: count },
