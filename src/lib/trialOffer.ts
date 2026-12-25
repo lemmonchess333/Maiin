@@ -63,8 +63,10 @@ export const TRIAL_OFFER_COPY = {
   /** `PRO_JOB_LINES.ai_meals`, a word shorter: beside the photo it is two
    *  lines, as the other reasons are, and "a day" stood alone on a third. */
   meals: `Meals read from a photo, a label or your words, up to ${DAILY_AI_LIMITS.pro} a day`,
-  /** The target, by what moves it. */
-  target: "A calorie target that adapts to your meals and weigh-ins",
+  /** The target, by what moves it. The small print has the meals: with
+   *  them here it took three lines at 320 px, and the plans stood below
+   *  the first screen. */
+  target: "A calorie target that adapts to your weigh-ins",
   /** Free charts reach back 3 months (`FREE_CHART_DAYS`). */
   charts: "Charts that go back past your last 3 months",
   /** The macros line said of the plan above it, which has sessions in it

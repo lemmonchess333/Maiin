@@ -334,7 +334,9 @@ export default function NutritionSection({
 
         {/* Goal weight — owns the nutrition direction (target vs current → phase) */}
         <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
-          <div className="flex items-center gap-3">
+          {/* The words may use the card's own padding, so at larger text the
+              line stays one. */}
+          <div className="-mr-2 flex items-center gap-3">
             <Target className="size-5 text-primary" />
             <div>
               <p className="text-sm font-medium text-foreground">Goal weight</p>

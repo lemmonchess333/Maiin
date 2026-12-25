@@ -234,7 +234,7 @@ export default function TrialOffer() {
       className="min-w-0 flex-1 space-y-2 self-center"
     >
       {reasons.map((line) => (
-        <li key={line} className="flex items-start gap-2 text-sm">
+        <li key={line} className="flex items-start gap-[6px] text-sm">
           <Check
             className="size-4 text-primary mt-0.5 shrink-0"
             strokeWidth={3}
@@ -306,7 +306,7 @@ export default function TrialOffer() {
                 </div>
               ) : (
                 <div className="@container pt-1">
-                  <div className="flex items-stretch gap-3">
+                  <div className="flex items-stretch gap-[10px]">
                     <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
                     {benefits}
                   </div>

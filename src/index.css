@@ -346,7 +346,7 @@
   --text-hero--line-height: 1.05;
   --text-h1: calc(1rem + 15.25px);
   --text-h1--line-height: 1.25;
-  --text-h1--letter-spacing: -0.025em;
+  --text-h1--letter-spacing: -0.03em;
   --text-3xl: calc(1rem + 14px);
   --text-3xl--line-height: 1.15;
   --text-3xl--letter-spacing: 0em;
