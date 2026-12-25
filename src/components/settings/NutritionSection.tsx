@@ -359,14 +359,14 @@ export default function NutritionSection({
           {/* Target weight stepper: 0.5 kg or 1 lb per tap. */}
           <div className="flex items-center justify-between rounded-xl bg-muted/12 dark:bg-muted/30 p-2">
             <IconButton
-              variant="outline"
+              variant="ghost"
               aria-label="Lower goal weight"
               icon={<Minus className="size-4" />}
               onClick={() => {
                 haptic("light");
                 adjustGoalWeight(-1);
               }}
-              className="rounded-lg bg-card border-border/50 dark:bg-card dark:border-transparent dark:shadow-[var(--ds-shadow-chip)]"
+              className="rounded-lg border border-border/50 bg-card chip-edge dark:border-transparent"
             />
             <div className="text-center">
               <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
@@ -379,14 +379,14 @@ export default function NutritionSection({
               </p>
             </div>
             <IconButton
-              variant="outline"
+              variant="ghost"
               aria-label="Raise goal weight"
               icon={<Plus className="size-4" />}
               onClick={() => {
                 haptic("light");
                 adjustGoalWeight(1);
               }}
-              className="rounded-lg bg-card border-border/50 dark:bg-card dark:border-transparent dark:shadow-[var(--ds-shadow-chip)]"
+              className="rounded-lg border border-border/50 bg-card chip-edge dark:border-transparent"
             />
           </div>
 
@@ -464,17 +464,17 @@ export default function NutritionSection({
           {/* Calorie calculation chain. */}
           <div
             id="calorie-targets"
-            className="rounded-xl bg-muted/20 dark:bg-muted/50 px-[12px] py-3 space-y-2"
+            className="@container rounded-xl bg-muted/20 dark:bg-muted/50 px-[12px] py-3 space-y-2"
           >
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
                 <span>Base daily burn</span>
-                <span className="font-mono tabular-nums">
+                <span className="ml-auto whitespace-nowrap font-mono tabular-nums">
                   {formatCalories(tdee.tdee)} {CALORIE_UNIT}
                 </span>
               </div>
               {tdee.deficit !== 0 && (
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
                   <span>
                     {/* A manual override REPLACES the plan's offset. Naming
                       the gap after the goal ("Recomp offset −2400 cal")
@@ -489,7 +489,7 @@ export default function NutritionSection({
                               : "Recomp"
                         } offset`}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="ml-auto whitespace-nowrap font-mono tabular-nums">
                     {withSign(
                       tdee.deficit,
                       formatCalories(Math.abs(tdee.deficit))
@@ -498,7 +498,7 @@ export default function NutritionSection({
                   </span>
                 </div>
               )}
-              <div className="border-t border-border/50 pt-1 flex items-center justify-between">
+              <div className="border-t border-border/50 pt-1 flex flex-wrap items-center justify-between gap-x-2">
                 <span className="text-xs font-medium text-foreground">
                   Daily target
                 </span>
@@ -511,7 +511,7 @@ export default function NutritionSection({
                   transition={
                     prefersReducedMotion ? { duration: 0 } : SPRING_SNAP
                   }
-                  className="text-sm font-bold font-mono tabular-nums text-foreground"
+                  className="ml-auto whitespace-nowrap text-sm font-bold font-mono tabular-nums text-foreground"
                 >
                   {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}
                 </m.span>
@@ -541,14 +541,14 @@ export default function NutritionSection({
                   <p className="text-micro leading-snug text-warning-strong">
                     Your body has changed since this target was set, so it now
                     works out at{" "}
-                    <span className="font-mono tabular-nums">
+                    <span className="whitespace-nowrap font-mono tabular-nums">
                       {paceLabel(drift.effectiveRateKgPerWeek)}
                     </span>
                     , not the{" "}
                     {holdsWeight(drift.intendedRateKgPerWeek) ? (
                       "steady weight"
                     ) : (
-                      <span className="font-mono tabular-nums">
+                      <span className="whitespace-nowrap font-mono tabular-nums">
                         {paceLabel(drift.intendedRateKgPerWeek)}
                       </span>
                     )}{" "}
@@ -557,6 +557,7 @@ export default function NutritionSection({
                   <Button
                     variant="secondary"
                     fullWidth
+                    className="py-2"
                     onClick={() => {
                       haptic("medium");
                       onRecalculate?.();
@@ -566,14 +567,19 @@ export default function NutritionSection({
                       "Recalculate" hyphenates (or breaks) inside the
                       button rather than running past its edge. */}
                     <span className="min-w-0 break-words hyphens-auto text-center">
-                      Recalculate for {formatBodyWeight(currentKg, weightUnit)}
+                      Recalculate for{" "}
+                      <span className="whitespace-nowrap">
+                        {formatBodyWeight(currentKg, weightUnit)}
+                      </span>
                     </span>
                   </Button>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            {/* Under 10em (double text on the phone) the three stand in a
+                column: side by side, fat ran past the card's edge. */}
+            <div className="flex items-center justify-between pt-1 @max-[10em]:flex-col @max-[10em]:gap-3">
               <m.div
                 key={`protein-${split.protein}`}
                 initial={prefersReducedMotion ? false : { opacity: 0.5 }}
@@ -595,7 +601,7 @@ export default function NutritionSection({
                   protein
                 </p>
               </m.div>
-              <div className="w-px h-6 bg-border/50" />
+              <div className="w-px h-6 bg-border/50 @max-[10em]:hidden" />
               <m.div
                 key={`carbs-${split.carbs}`}
                 initial={prefersReducedMotion ? false : { opacity: 0.5 }}
@@ -617,7 +623,7 @@ export default function NutritionSection({
                   carbs
                 </p>
               </m.div>
-              <div className="w-px h-6 bg-border/50" />
+              <div className="w-px h-6 bg-border/50 @max-[10em]:hidden" />
               <m.div
                 key={`fat-${split.fat}`}
                 initial={prefersReducedMotion ? false : { opacity: 0.5 }}
