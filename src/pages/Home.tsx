@@ -1230,6 +1230,10 @@ export default function Home() {
     useRememberedHeight(user?.uid ? `home-week:${weekday}` : null, {
       keepFor: user?.uid,
     });
+  const { measure: measureWeekLine, height: weekLineHeight } =
+    useRememberedHeight(user?.uid ? `home-week-line:${weekday}` : null, {
+      keepFor: user?.uid,
+    });
   const peekW = useMemo(
     function () {
       return peekDate ? getWorkoutsForDate(peekDate) : [];
@@ -1645,6 +1649,8 @@ export default function Home() {
                     extra={weekSessionCount.extra}
                     counted={!workoutsLoading && !savedRunsLoading}
                     next={nextSession}
+                    measure={measureWeekLine}
+                    heldHeight={weekLineHeight}
                   />
                   <WeekStrip
                     todayKey={todayKey}
