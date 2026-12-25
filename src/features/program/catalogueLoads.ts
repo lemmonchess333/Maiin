@@ -94,6 +94,8 @@ export const CATALOGUE_LOADS: Readonly<Record<string, CatalogueLoad>> = {
   "smith-machine-squat": load("knee_dominant", 0.85),
   "zercher-squat": load("knee_dominant", 0.7),
   "landmine-squat": load("knee_dominant", 0.35),
+  // One dumbbell at the chest, as the goblet squat is in the bank.
+  "goblet-box-squat": load("knee_dominant", 0.3),
   "barbell-step-ups": load("knee_dominant", 0.35),
   lunges: load("knee_dominant", 0.2),
   "walking-dumbbell-lunges": load("knee_dominant", 0.2),

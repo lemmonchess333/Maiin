@@ -435,6 +435,7 @@ describe("planShape", () => {
     atNoon(plan.today);
     const runPlan = plan.state.runPlan!;
     const rebuilt = regenerateRacePlan({
+      record: null,
       profile,
       raceGoal: profile.raceGoal as never,
       recentLayoff: "none",

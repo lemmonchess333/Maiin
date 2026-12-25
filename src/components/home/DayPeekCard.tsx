@@ -1,4 +1,5 @@
 import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
+import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -51,7 +52,7 @@ import { workoutTitle } from "@/hooks/useWorkouts";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { runDoseLine, runMinutesLine } from "@/lib/runDose";
-import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Skeleton } from "@/components/LoadingSkeleton";
@@ -429,7 +430,10 @@ export default function DayPeekCard({
           runTemplate,
           plannedIntervalPaceSPerKm(profile?.runFitness)
         ),
-        { racePace: runRacePace }
+        {
+          racePace: runRacePace,
+          timedForNow: isTimedLongRun(resolved.run.runDay),
+        }
       )
     : null;
   // Read through the programme as well as the profile: a plan with no
@@ -457,6 +461,14 @@ export default function DayPeekCard({
           rolling: resolved.run.runDay?.weekKey
             ? rollingContexts?.get(resolved.run.runDay.weekKey)
             : null,
+          returning:
+            resolved.run.runDay &&
+            returnRunWhy(
+              resolved.run.runDay,
+              programState?.runDays,
+              programState?.runPlan?.comingBack,
+              unit
+            ),
         }).purpose
       : null;
   // Q5 P69: extras on the Home peek surface. Cap-at-2 (P71)
@@ -589,7 +601,7 @@ export default function DayPeekCard({
                   {runTemplate.config.targetDistanceKm
                     ? runDoseLine(
                         runTemplate,
-                        planningEasyPaceSPerKm(profile?.runFitness),
+                        longRunPaceSPerKm(profile, programState?.runPlan),
                         undefined,
                         unit
                       )

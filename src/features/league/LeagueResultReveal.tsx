@@ -2,7 +2,6 @@ import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useEffect, useId, useRef } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { Share } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import AwardShareCard from "@/components/share/AwardShareCard";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -46,7 +45,8 @@ function throwRiseConfetti(tierColour: string): () => void {
  * medal reveal uses: the loud register DESIGN_GUIDE §14l allows Social.
  * The new tier's badge on the flat stage (no light behind it, DESIGN_GUIDE
  * §14o), the result in a sentence ("You moved up to Silver"), the place
- * and points, and See your league, Share and Done.
+ * and points, then See your league, which closes it on the league page it
+ * is drawn over, and Share.
  *
  * A rise gets the tier's rays, the badge springing in and confetti; a
  * week held gets the badge; a fall gets the badge settling in, and the
@@ -56,7 +56,7 @@ function throwRiseConfetti(tierColour: string): () => void {
  *
  * Shown once per result per device, by LeagueResultGate through the
  * surface coordinator (ADR-0004), never over another sheet. Escape, back
- * and Done close it; focus is held inside and starts on the headline.
+ * and See your league close it; focus is held inside and starts on the headline.
  */
 export default function LeagueResultReveal({
   result,
@@ -68,7 +68,6 @@ export default function LeagueResultReveal({
   onShown?: () => void;
   onDone: () => void;
 }) {
-  const navigate = useNavigate();
   const reduce = useReducedMotion();
   const trapRef = useFocusTrap<HTMLDivElement>();
   const titleId = useId();
@@ -223,10 +222,7 @@ export default function LeagueResultReveal({
             variant="primary"
             fullWidth
             className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
-            onClick={() => {
-              onDone();
-              navigate("/league");
-            }}
+            onClick={onDone}
           >
             See your league
           </Button>
@@ -243,14 +239,6 @@ export default function LeagueResultReveal({
               Share
             </Button>
           )}
-          <Button
-            variant="ghost"
-            fullWidth
-            className="text-stage-foreground hover:bg-stage-raised hover:text-stage-foreground"
-            onClick={onDone}
-          >
-            Done
-          </Button>
         </m.div>
       </div>
       {sharing && (

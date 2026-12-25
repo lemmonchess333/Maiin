@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
-import { RETURN_RUN_TEMPLATE_ID } from "@/features/program/runReturn";
+import { returnRunTemplateId } from "@/features/program/runReturn";
 import {
   raceCheckDismissKey,
   raceLongRunCheck,
@@ -961,6 +961,7 @@ export default function Home() {
     eligible: runReturn.offer !== null && !runReturnDismissed,
     suppressedBy: ["fell-behind"],
   });
+  const returnRunId = returnRunTemplateId(programState?.runDays, todayKey);
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -1985,10 +1986,11 @@ export default function Home() {
               closeRunReturn();
               closePeek();
               navigate(
-                `/run?template=${RETURN_RUN_TEMPLATE_ID}&${START_ON_ARRIVAL_PARAM}=1`
+                `/run?template=${returnRunId}&${START_ON_ARRIVAL_PARAM}=1`
               );
             }}
             daysAway={runReturn.daysAway}
+            templateId={returnRunId}
           />
         )}
         {runReturn.offer === "rebuild" && (

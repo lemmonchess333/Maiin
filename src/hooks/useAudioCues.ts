@@ -369,8 +369,8 @@ export function useAudioCues(
 
   /**
    * Run24 (12) with live heart rate (deep dive D17): the same calm cue when
-   * heart rate stays over the top of Zone 2, by more than the margin, for a
-   * minute. A dip back under that does not hold for 15 seconds keeps the
+   * heart rate stays over the easy ceiling (`easyHeartRateCeiling`), by more
+   * than the margin, for a minute. A dip back under that does not hold for 15 seconds keeps the
    * minute running; one that holds ends the stretch quietly, as at easy
    * pace. It shares the pace cue's stretch, spacing and cap, so a run that
    * moves between heart rate and pace hears no more than either alone. A

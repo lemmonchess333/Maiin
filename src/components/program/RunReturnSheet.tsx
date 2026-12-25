@@ -1,6 +1,7 @@
 /**
  * The free runner's welcome back, offered from two weeks away
- * (`runReturnFrom`, the running half of the one return check). A race plan's welcome back is the fell-behind sheet
+ * (`runReturnFrom`, the running half of the one return check), and a plan
+ * with no race date's, whose own first run back it starts. A race plan's welcome back is the fell-behind sheet
  * in its welcome-back register, which can rebuild the plan; free running
  * has no plan to change, so this offers the one thing that helps, an easy
  * first run, and nothing else.
@@ -27,9 +28,8 @@ import {
 
 /** The easy run's length, read from the run the button starts, so the
  *  sheet cannot describe one run and start another. */
-const EASY_RUN_MINUTES =
-  RUN_TEMPLATES.find((t) => t.id === RETURN_RUN_TEMPLATE_ID)
-    ?.estimatedDuration ?? 20;
+const minutesOf = (templateId: string) =>
+  RUN_TEMPLATES.find((t) => t.id === templateId)?.estimatedDuration ?? 20;
 
 interface RunReturnSheetProps {
   open: boolean;
@@ -40,6 +40,9 @@ interface RunReturnSheetProps {
   onEasyRun: () => void;
   /** Whole days since the last run that counts. */
   daysAway: number;
+  /** The run the button starts: the plan's own first run back, where the
+   *  person has a plan with no race date, else the short easy run. */
+  templateId?: string;
 }
 
 export default function RunReturnSheet({
@@ -47,6 +50,7 @@ export default function RunReturnSheet({
   onClose,
   onEasyRun,
   daysAway,
+  templateId = RETURN_RUN_TEMPLATE_ID,
 }: RunReturnSheetProps) {
   // Reported at most once per opening, and re-armed per opening, as the
   // lift sheet does: the close that follows a choice would otherwise land a
@@ -118,7 +122,9 @@ export default function RunReturnSheet({
 
       <p className="text-sm text-muted-foreground text-pretty">
         <InlineNumerals>
-          {`A short, easy run is a good way back in: ${EASY_RUN_MINUTES} minutes at a pace you could talk at.`}
+          {templateId === RETURN_RUN_TEMPLATE_ID
+            ? `A short, easy run is a good way back in: ${minutesOf(templateId)} minutes at a pace you could talk at.`
+            : `Your plan starts you back easy: ${minutesOf(templateId)} minutes at a pace you could talk at.`}
         </InlineNumerals>
       </p>
     </ChoiceSheet>

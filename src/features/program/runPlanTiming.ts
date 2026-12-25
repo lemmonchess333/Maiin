@@ -556,6 +556,9 @@ export function isCurrentWeekInRaceWindDown(
 export interface RaceLongRunReach {
   /** The longest long run the plan builds before the race. */
   longestKm: number;
+  /** Its minutes, where the plan's long runs are by time (C1): what the
+   *  person is told, as their pace isn't known. */
+  longestMinutes?: number;
   /** The race's distance. */
   raceKm: number;
   /** The longest the same plan builds for this runner when it has the

@@ -357,3 +357,20 @@ describe("RaceCockpitCard", () => {
     expect(onRaceStrategy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the first week back from a break (A2)", () => {
+  it("says so in place of the taper's week", () => {
+    renderCard({ inTaper: true, returning: true, daysToRace: 12 });
+    expect(screen.getByText("First week back")).toBeInTheDocument();
+    // How long is left stands at the card's head, taper or not.
+    expect(screen.getByText("days to go").previousSibling).toHaveTextContent(
+      /^12$/
+    );
+    expect(screen.queryByText(/Taper week/)).not.toBeInTheDocument();
+  });
+
+  it("the taper's week keeps its own words", () => {
+    renderCard({ inTaper: true, daysToRace: 12 });
+    expect(screen.getByText(/Taper week/)).toBeInTheDocument();
+  });
+});

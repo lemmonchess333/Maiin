@@ -161,9 +161,9 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
     );
   });
 
-  it("runs an easy run in place of a trial in the first two weeks back from a break (Eng3 call 5)", () => {
-    // Ten days away: back this week. Week 2's 3 km trial is a 30-minute
-    // easy run; the 5 km trials after it stay on their beat.
+  it("keeps the plan's own session in place of a trial in the first weeks back from a break (Eng3 call 5)", () => {
+    // Ten days away: back this week. Week 2 holds no 3 km trial; the 5 km
+    // trials after it stay on their beat.
     const away = generateRollingPlan({
       goal: "faster_5k",
       weekSchedule: generateSchedule(0, 4),
@@ -189,10 +189,8 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
       );
     expect(trialsOf(away)).toEqual(trialsOf(steady).slice(1));
     const trialDay = steady[1].find(isTrial)!.dayIndex;
-    expect(away[1].find((run) => run.dayIndex === trialDay)).toMatchObject({
-      templateId: "easy_30",
-      type: "easy",
-    });
+    expect(away[1]).toHaveLength(steady[1].length);
+    expect(away[1].some((run) => run.dayIndex === trialDay)).toBe(true);
   });
 
   it("holds a detrained runner at the opening with no sessions", () => {
@@ -240,6 +238,7 @@ const runner = {
 describe("a plan's week from today (Run19, as a race plan's)", () => {
   it("plans no run before today, and starts next week when none of this week's is left", () => {
     const thursday = regenerateRollingPlan({
+      record: null,
       runner: { ...runner },
       goal: "keep_fit",
       planWeek: 0,
@@ -267,6 +266,7 @@ describe("a plan's week from today (Run19, as a race plan's)", () => {
       { day: 6, type: "run" },
     ] as const;
     const madeSunday = regenerateRollingPlan({
+      record: null,
       runner: { ...runner },
       goal: "keep_fit",
       planWeek: 0,
@@ -285,6 +285,7 @@ describe("a plan's week from today (Run19, as a race plan's)", () => {
     );
     // ...while a plan already running moves on a week with the calendar.
     const lateSunday = regenerateRollingPlan({
+      record: null,
       runner: { ...runner },
       goal: "keep_fit",
       planWeek: 0,
@@ -530,6 +531,46 @@ describe("another goal with no race date keeps the plan's level (Eng2 call 1)", 
     expect(out.runPlan?.currentWeek).toBe(firstWeekAt("faster_5k", 8));
     expect(out.runPlan?.currentWeek).toBeGreaterThan(0);
     expect(out.runPlan?.rollingGoal).toBe("faster_5k");
+  });
+
+  it("keeps the level of a runner with no confirmed pace (C1)", () => {
+    // Their longest run in minutes, no pace known: the weeks searched read
+    // as holding no long run, so a change of goal went back to the opening.
+    const runningBaseline = {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes: 90,
+      longestRunMinutes: 35,
+      confirmedAt: day(-56),
+      source: "self_reported",
+    } as const;
+    const week = plan("build_10k").findIndex((w) => longKm(w) === 8);
+    const held = heldAt("build_10k", week);
+    const switched = (state: ProgramState) =>
+      switchTo(state, "faster_5k", { runningBaseline, runFitness: null });
+    const fromKm = switched(held).runPlan?.currentWeek;
+    expect(fromKm).toBe(firstWeekAt("faster_5k", 8));
+    // The same long run by time is the same level.
+    const byTime = switched({
+      ...held,
+      runDays: held.runDays!.map((run) =>
+        run.type === "long"
+          ? {
+              ...run,
+              templateId: "long_time_45",
+              trainingBasis: {
+                originalTemplateId: run.templateId,
+                confirmedAt: day(-56),
+                reason: "timed" as const,
+              },
+            }
+          : run
+      ),
+    });
+    expect(byTime.runPlan?.currentWeek).toBe(fromKm);
+    expect(
+      byTime.runDays!.some((run) => run.trainingBasis?.reason === "timed")
+    ).toBe(true);
   });
 
   it("starts at the new goal's own peak when the long run held is past it", () => {

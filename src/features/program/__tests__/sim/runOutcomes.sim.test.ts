@@ -42,6 +42,8 @@ const RACE_M: Record<string, number> = {
 const EXPECTED: Record<string, string> = {
   "couch-to-5k": "first 5K in 30–40 min; 10–25% injured over 6–12 weeks",
   "half-3-days": "16 weeks recreational: +1.5–3 VDOT (§6.1)",
+  "older-half-runner":
+    "16 weeks recreational: +1.5–3 VDOT (§6.1), at the low end past 60",
   "sub-3-30":
     "+1.5–3 VDOT typical; sub-3:30 for 10–25% of runners whose 3:45 was their fitness",
   "sick-six-weeks":

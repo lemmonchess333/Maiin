@@ -57,6 +57,9 @@ export interface SessionExplainerInput {
    *  climb to a long run that then holds, lighter weeks and time trials,
    *  in place of a race plan's phases, which it has none of. */
   rolling?: RollingSessionContext | null;
+  /** What the run says of itself in a week eased after a break
+   *  (`returnRunWhy`), in place of its reason in the plan. */
+  returning?: string | null;
 }
 
 /**
@@ -115,7 +118,7 @@ export function runSessionPresentation(input: SessionExplainerInput): {
   purpose: string | null;
   weekLabel: string | null;
 } {
-  const purpose = runSessionExplainer(input);
+  const purpose = input.returning ?? runSessionExplainer(input);
   // The recovery has no week of the race plan to name, and a plan with no
   // race date has no phase.
   if (input.inRecovery || input.rolling) return { purpose, weekLabel: null };

@@ -99,7 +99,11 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
  *   30-minute tempo where it held a 20, 204 minutes against the step-back's
  *   158 (29%), and 0.5% over the last full week (Run24 (6) holds 15%). The
  *   week after a cutback rising back to the line it stepped back from is
- *   D2's known shape.
+ *   D2's known shape. Gone since A2: the week missed before it makes the
+ *   next two a week of easy running and a week with one hard session. Back
+ *   since the return is one ramp (`returnWeek.ts`): its steps are larger
+ *   than a build's, on the way up to weeks the person has run, and the
+ *   second week is over a quarter on the first.
  */
 const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "light-trainer-skips": [

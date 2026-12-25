@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   addedExerciseWeight,
+  ageFactor,
+  loadContextFrom,
   startingWeightForCategory,
   startingWeightForExercise,
   seedStartingLoads,
@@ -847,5 +849,157 @@ describe("addedExerciseWeight: a lift added by hand starts at a weight", () => {
   it("leaves a bodyweight lift and an unknown id at 0", () => {
     expect(addedExerciseWeight("pull-ups", ctx())).toBe(0);
     expect(addedExerciseWeight("not-a-lift", ctx())).toBe(0);
+  });
+});
+
+describe("first weights by movement, level and age (H2)", () => {
+  const woman = (over: Partial<StartingLoadContext> = {}) =>
+    ctx({
+      sex: "female",
+      bodyweightKg: 65,
+      experience: "intermediate",
+      ...over,
+    });
+  const start = (
+    id: string,
+    category: ProgramExercise["movementCategory"],
+    who: StartingLoadContext
+  ) => startingWeightForExercise(id, category, who);
+
+  it("starts a woman's presses at 0.60 past a beginner's level, and the rest at 0.75", () => {
+    // 65 × 0.7 × 0.6 = 27.3; 65 × 1.05 × 0.75 = 51.2
+    expect(startingWeightForCategory("horizontal_push", woman())).toBe(27.5);
+    expect(startingWeightForCategory("knee_dominant", woman())).toBe(50);
+    // 65 × 0.95 × 0.6 = 37
+    expect(
+      startingWeightForCategory(
+        "horizontal_push",
+        woman({ experience: "advanced" })
+      )
+    ).toBe(37.5);
+    // A beginner's press stays at 0.75: 65 × 0.45 × 0.75 = 21.9
+    expect(
+      startingWeightForCategory(
+        "horizontal_push",
+        woman({ experience: "beginner" })
+      )
+    ).toBe(22.5);
+  });
+
+  it("takes the mean of the press factors with no sex stored", () => {
+    // 80 × 0.7 × 0.8 = 44.8
+    expect(
+      startingWeightForCategory(
+        "horizontal_push",
+        ctx({ sex: undefined, experience: "intermediate" })
+      )
+    ).toBe(45);
+  });
+
+  it("steps down by the decade from 40, and not without an age", () => {
+    expect(
+      [undefined, 18, 39, 40, 49, 50, 60, 69, 70, 88].map(ageFactor)
+    ).toEqual([1, 1, 1, 0.95, 0.95, 0.85, 0.75, 0.75, 0.65, 0.65]);
+  });
+
+  it("starts a woman of 62 at 0.45 of the man's bench press", () => {
+    // 65 × 0.7 × 0.6 × 0.75 = 20.5
+    expect(start("bench-press", "horizontal_push", woman({ age: 62 }))).toBe(
+      20
+    );
+  });
+
+  it("costs no woman a barbell press: one the 0.75 kept on the bar starts there", () => {
+    // 62 × 0.45 × 0.6 = 16.7, and × 0.75 = 20.9.
+    const light = woman({ bodyweightKg: 62 });
+    expect(start("overhead-press", "vertical_push", light)).toBe(20);
+    // Age puts it under the bar, and a plan being built takes dumbbells.
+    expect(
+      start("overhead-press", "vertical_push", woman({ age: 62 }))
+    ).toBeLessThan(20);
+  });
+
+  it("leaves a dumbbell or a stack where the plan can still step it up", () => {
+    const older = ctx({ bodyweightKg: 65, sex: "female", age: 72 });
+    const younger = ctx({ bodyweightKg: 65, sex: "female" });
+    for (const id of ["db-bench", "goblet-squat", "db-shoulder-press"]) {
+      const category =
+        id === "goblet-squat" ? "knee_dominant" : "vertical_push";
+      const was = start(id, category, younger);
+      const now = start(id, category, older);
+      expect(now, id).toBeLessThanOrEqual(was);
+      expect(now, id).toBeGreaterThanOrEqual(Math.min(was, 7));
+    }
+  });
+
+  it("never starts anyone heavier for their age", () => {
+    for (const exercise of EXERCISES)
+      for (const sex of ["male", "female", undefined])
+        for (const experience of ["beginner", "advanced"] as const) {
+          const at = (age?: number) =>
+            start(
+              exercise.id,
+              inferMovementCategory(exercise.name, exercise.id),
+              ctx({ sex, experience, age })
+            );
+          expect(at(75), exercise.id).toBeLessThanOrEqual(at(55));
+          expect(at(55), exercise.id).toBeLessThanOrEqual(at());
+        }
+  });
+
+  it("reads the age from the profile's year of birth", () => {
+    const year = new Date().getFullYear();
+    const age = loadContextFrom({ weightKg: 70, birthYear: year - 60 })?.age;
+    expect([59, 60]).toContain(age);
+    expect(loadContextFrom({ weightKg: 70 })).not.toHaveProperty("age");
+  });
+
+  it("reaches setup's plan, and leaves its lifts and sets alone", () => {
+    const plan = (birthYearText: string) =>
+      buildOnboardingPlan(
+        {
+          primaryGoal: "general",
+          daysPerWeek: 3,
+          equipment: "full_gym",
+          runFrequency: "none",
+          runMode: "freeform",
+          weeklyRunDays: 0,
+          raceDistance: "10k",
+          raceTargetDate: "",
+          injuries: ["none"],
+          gender: "male",
+          weightKg: 80,
+          experience: "intermediate",
+          birthYearText,
+        },
+        "recomp",
+        "2026-12-28"
+      ).programState.workouts.flatMap((d) => d.exercises);
+    const young = plan("1996");
+    const older = plan("1964");
+    const shape = (list: typeof young) =>
+      list.map((e) => `${e.exerciseId} ${e.sets}x${e.reps}`);
+    expect(shape(older)).toEqual(shape(young));
+    const squat = (list: typeof young) =>
+      list.find((e) => e.exerciseId === "squat")?.weight;
+    expect(squat(young)).toBe(85);
+    expect(squat(older)).toBe(62.5);
+  });
+
+  it("starts a lift chosen for a sore area as light on its other days", () => {
+    const own = ex({
+      name: "Dumbbell Bench Press",
+      exerciseId: "db-bench",
+      movementCategory: "horizontal_push",
+      weight: 0,
+    });
+    const stand = {
+      ...own,
+      swappedFrom: { exerciseId: "overhead-press", name: "Overhead Press" },
+    } as ProgramExercise;
+    const [a, b] = seedStartingLoads([day([stand]), day([own])], ctx(), 8, {
+      injuries: ["shoulder"],
+    });
+    expect(a.exercises[0].weight).toBe(b.exercises[0].weight);
   });
 });

@@ -66,13 +66,17 @@ describe("confirmed running starting point", () => {
       plan.programState.runDays!.reduce((sum, row) => sum + duration(row), 0)
     ).toBe(preview.firstWeekMinutes);
     expect(preview.firstWeekMinutes).toBeLessThanOrEqual(90);
-    // The first week's long run is the rung at or under the longest run
-    // given, run as a long run; the rest are easy.
+    // With no pace known, the first week's long run is by time, at or under
+    // the longest run given: 40 minutes, where it was 6 km (C1). The rest
+    // are easy.
     const runs = plan.programState.runDays!;
-    expect(runs.find((row) => row.type === "long")?.templateId).toBe("long_6k");
     expect(
-      runs.every((row) => row.type === "easy" || row.type === "long")
-    ).toBe(true);
+      runs.find((row) => row.trainingBasis?.reason === "timed")
+    ).toMatchObject({
+      templateId: "easy_40",
+      trainingBasis: { originalTemplateId: "long_14k" },
+    });
+    expect(runs.every((row) => row.type === "easy")).toBe(true);
     expect(Math.max(...runs.map(duration))).toBeLessThanOrEqual(40);
     expect(plan.programState.runDays!.map((row) => row.date)).toEqual(
       original.programState.runDays!.map((row) => row.date)
@@ -161,6 +165,16 @@ describe("confirmed running starting point", () => {
     // Each rebuild carries the block and what it is sized from, as the
     // rollover does (Run24 (1), (2), (8)).
     let blockInputs = block.blockInputs;
+    const byDistance = (row: ScheduledRunDay) => {
+      if (row.trainingBasis?.reason !== "timed") return row;
+      const { trainingBasis, ...rest } = row;
+      const templateId = trainingBasis.originalTemplateId;
+      return {
+        ...rest,
+        templateId,
+        id: row.id?.replace(row.templateId, templateId),
+      };
+    };
     for (let i = 0; i < block.totalWeeks; i++) {
       const date = localDateString(
         addLocalDays(parseLocalDate(input.currentDate), 7 * i)
@@ -174,7 +188,10 @@ describe("confirmed running starting point", () => {
         // Run24 (2): the block's shorter base, carried as the record does.
         shortBase: block.shortBase,
       });
-      expect(regenerated.weeks[0]).toEqual(block.weeks[i]);
+      // C1: begun with no pace known, a week's long run is by time.
+      expect(regenerated.weeks[0].map(byDistance)).toEqual(
+        block.weeks[i].map(byDistance)
+      );
       blockInputs = regenerated.blockInputs;
     }
     // Run24 (2): 400 minutes a week and a 150-minute run are past where

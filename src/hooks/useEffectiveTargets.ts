@@ -320,7 +320,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // run is filled the day before; the classifier only reads the day's
     // own plan). Same Pro gate as every macro move, via macroIntensity.
     const eve = profile
-      ? eveOfLongRun(localDateString(targetDate), programForNutrition ?? null)
+      ? eveOfLongRun(
+          localDateString(targetDate),
+          programForNutrition ?? null,
+          profile
+        )
       : null;
     const fueledIntensity = applyEveFuelFloor(intensity, eve);
     // MACRO-MOVEMENT GATE: the fat↔carb shift applies only for Pro/trial. Free

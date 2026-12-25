@@ -78,7 +78,7 @@ describe("applyInjuryFiltersToWorkouts", () => {
     );
     expect(swapped.weight).toBeLessThan(140);
     expect(swapped.sets).toBe(5); // sets carried
-    expect(swapped.notes).toMatch(/Swapped from Barbell Squat/i);
+    expect(swapped.notes).toBe("In place of Barbell Squat, for your knee.");
     // The non-contraindicated exercise is untouched.
     expect(out[0].exercises[1].exerciseId).toBe("bench-press");
   });
@@ -153,7 +153,7 @@ describe("applyInjuryFiltersToWorkouts — no lift a third day in the week", () 
 
   it("two swaps don't land on a lift the week can take once more", () => {
     // A sore knee: both squats become Bulgarian split squats, so the leg
-    // press takes the next lift that spares the knee, the hip thrust.
+    // press takes the next on its list, the goblet squat to a bench.
     const out = applyInjuryFiltersToWorkouts(
       week(
         ex("squat", "Barbell Squat"),
@@ -165,7 +165,7 @@ describe("applyInjuryFiltersToWorkouts — no lift a third day in the week", () 
     expect(liftsOf(out)).toEqual([
       "bulgarian-split",
       "bulgarian-split",
-      "hip-thrust",
+      "goblet-box-squat",
     ]);
   });
 

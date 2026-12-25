@@ -434,6 +434,10 @@ export async function setUpPlan(
         )
           await trim.click();
       }
+    } else if ((answers.runner ?? "Regular runner") !== "New to running") {
+      // Someone who runs already starts on the ongoing plan, whose screen
+      // comes next and asks nothing it can't go on without.
+      await next(page);
     }
   }
   await next(page);

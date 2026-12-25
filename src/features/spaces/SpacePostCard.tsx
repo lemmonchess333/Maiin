@@ -10,14 +10,8 @@
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useEffect, useRef, useState } from "react";
 import { doc, type Timestamp } from "firebase/firestore";
-import {
-  Ban,
-  Flag,
-  Flame,
-  MessageCircle,
-  MoreHorizontal,
-  Trash2,
-} from "lucide-react";
+import { Ban, Flag, MessageCircle, MoreHorizontal, Trash2 } from "lucide-react";
+import { PropsIcon } from "@/components/icons/TroposIcons";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
@@ -427,7 +421,7 @@ export default function SpacePostCard({
           />
         )}
 
-        {/* Engagement row. SOC-P2c: the flame is a real toggle when the
+        {/* Engagement row. SOC-P2c: the hand is a real toggle when the
             page supplies onToggleLike (props for the post — the same
             grammar as the feed's ActivityCard); the count is the stored
             server-owned value plus this session's optimistic delta.
@@ -445,7 +439,7 @@ export default function SpacePostCard({
                 <button
                   type="button"
                   onClick={handlePropsToggle}
-                  /* With a count drawn beside the flame, the name starts
+                  /* With a count drawn beside the hand, the name starts
                      with it ("5 props, give props"), as Voice Control is
                      spoken to with the words on the screen (WCAG 2.5.3),
                      then what a tap does, as the feed card's count says. */
@@ -460,7 +454,7 @@ export default function SpacePostCard({
                   className={cn(
                     "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
                     PRESS_ROUND,
-                    liked && "text-achievement-strong"
+                    liked && "text-foreground"
                   )}
                 >
                   <span className="relative inline-flex items-center justify-center">
@@ -468,16 +462,15 @@ export default function SpacePostCard({
                       <span
                         aria-hidden="true"
                         data-props-halo=""
-                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
+                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-foreground ds-props-halo"
                       />
                     )}
-                    <Flame
+                    <PropsIcon
+                      filled={liked}
                       className={cn(
                         "size-4",
                         propsCelebrating && "ds-props-pop"
                       )}
-                      aria-hidden
-                      fill={liked ? "currentColor" : "none"}
                     />
                   </span>
                   {displayLikeCount > 0 ? (
@@ -492,7 +485,7 @@ export default function SpacePostCard({
               ) : (
                 displayLikeCount > 0 && (
                   <span className="flex items-center gap-1 text-xs font-medium">
-                    <Flame className="size-4" aria-hidden />
+                    <PropsIcon className="size-4" />
                     {displayLikeCount}
                   </span>
                 )

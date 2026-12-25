@@ -338,6 +338,9 @@ export const OVER_55: LiftPersona = {
     primaryGoal: "general",
     daysPerWeek: 3,
     gender: "female",
+    // 58 in the year the season runs: her first weights are a younger
+    // woman's at 0.85 (`ageFactor`, H2).
+    birthYearText: "1968",
     weightKg: 68,
     heightCm: 163,
   },

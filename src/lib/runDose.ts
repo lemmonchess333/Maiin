@@ -1,7 +1,7 @@
 import type { DistanceUnit } from "./distanceUnits";
 import { plannedIntervalPaceSPerKm } from "./intervalRest";
 import { distanceLabel } from "./runLabels";
-import { planningEasyPaceSPerKm, type RunFitnessInput } from "./runPaces";
+import type { RunFitnessInput } from "./runPaces";
 import {
   intervalMinutes,
   timeTrialMinutes,
@@ -9,6 +9,19 @@ import {
 } from "./sessionMinutes";
 
 export { plannedSessionMinutes } from "./sessionMinutes";
+
+/** A planned run's minutes for what depends on how long it takes, such as
+ *  its fuelling: a run with a distance at the pace its dose line times it
+ *  at, else the template's own. */
+export function plannedMinutesAt(
+  template: DoseTemplate,
+  easyPaceSPerKm: number | null | undefined
+): number {
+  const km = template.config.targetDistanceKm;
+  return template.type === "long" && km && easyPaceSPerKm && easyPaceSPerKm > 0
+    ? (km * easyPaceSPerKm) / 60
+    : template.estimatedDuration;
+}
 
 /**
  * A planned run's minutes, as the app states them (Run21 (5)), or null when
@@ -25,7 +38,10 @@ export { plannedSessionMinutes } from "./sessionMinutes";
  *
  * `easyPaceSPerKm` and `intervalPaceSPerKm` are the confirmed paces the
  * plan itself uses (`planningEasyPaceSPerKm`, `plannedIntervalPaceSPerKm`,
- * RUN-EV-08's gate): null without one.
+ * RUN-EV-08's gate): null without one. C1: a long run's own is the pace the
+ * plan sizes it at (`longRunPaceSPerKm`), which falls back to the recent
+ * runs' and to the longest run the person gave, so "14 km · about 120 min"
+ * is said wherever any pace of theirs is known.
  */
 export function runMinutesLine(
   template: DoseTemplate,
@@ -70,18 +86,22 @@ export function runDoseLine(
  * A planned run's dose in the reader's unit, from their own paces: its
  * distance in their unit and its minutes ("15 km · about 100 min"), or the
  * minutes of a run with no distance (`runDoseLine`). Train's week and the
- * weekly review's week ahead state a planned run this way.
+ * weekly review's week ahead state a planned run this way. `longRunPace` is
+ * the pace the plan sizes its long runs at (`longRunPaceSPerKm`).
  */
 export function plannedRunDose(
   template: DoseTemplate,
   fitness: RunFitnessInput | null | undefined,
-  unit: DistanceUnit
+  unit: DistanceUnit,
+  longRunPace: number | null
 ): string {
-  const easy = planningEasyPaceSPerKm(fitness);
   const km = template.config.targetDistanceKm;
   if (km)
-    return [distanceLabel(km * 1000, unit), runMinutesLine(template, easy)]
+    return [
+      distanceLabel(km * 1000, unit),
+      runMinutesLine(template, longRunPace),
+    ]
       .filter(Boolean)
       .join(" · ");
-  return runDoseLine(template, easy, plannedIntervalPaceSPerKm(fitness));
+  return runDoseLine(template, longRunPace, plannedIntervalPaceSPerKm(fitness));
 }

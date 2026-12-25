@@ -436,11 +436,15 @@
   /* A raised panel ON the stage (dialogs over the run HUD) — the dark card
      value, fixed in both themes because the surface beneath it is. */
   --stage-raised: 240 6% 11%; /* #1A1A1E */
-  /* The launch screen's ground — the cold-start colour, fixed in both
-     themes: the dark page, as the iPhone's launch image paints it for
-     everyone. The launch overlay stays on it while the app loads, so a
-     light-mode user sees the page turn light only as it is revealed. */
-  --launch: 240 10% 6%; /* #0E0E11 */
+  /* The launch screen's two grounds and the mark on each: the light and
+     the dark page, as the iPhone's light and dark launch images paint
+     them. Named apart, and the same in both blocks, because the overlay
+     keeps the theme it opened in (`data-launch`) while the page beneath
+     may turn. */
+  --launch-light: 240 12% 95.5%; /* #F2F2F5 */
+  --launch-light-mark: 246 82% 66%; /* #6F61EF */
+  --launch-dark: 240 10% 6%; /* #0E0E11 */
+  --launch-dark-mark: 245 73% 68%; /* #7B72E9 */
   /* The quiet grey, twice. `--fill` is what `bg-muted` paints: a grey you
      can see through (#EFEFF0 on a card, #E3E3E7 on the page), so one
      class reads in both places. `--muted` is the same grey opaque, for
@@ -560,8 +564,6 @@
   /* A raised panel ON the stage (dialogs over the run HUD) — the dark card
      value, fixed in both themes because the surface beneath it is. */
   --stage-raised: 240 6% 11%; /* #1A1A1E */
-  /* The launch screen's ground — IDENTICAL to :root (fixed). */
-  --launch: 240 10% 6%; /* #0E0E11 */
   /* Nutrition: on a dark surface the orange that clears AA as words is
      lighter than the identity, where light's is darker. */
   --nutrition: 25 65% 58%; /* #D9884E warm orange */

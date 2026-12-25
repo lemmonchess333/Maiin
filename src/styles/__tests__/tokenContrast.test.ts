@@ -13,7 +13,7 @@
  * (#52A3BD) and `THEME.success` (#4DB872) via inline styles. Static hexes
  * cannot respond to the theme, so on the light card they measured 2.86:1
  * and 2.50:1 — under even the 3:1 large-text floor — while looking fine
- * in the dark theme the app defaults to, which is why it went unseen.
+ * in the dark theme, the default then, which is why it went unseen.
  * `--success` had a correct theme-aware token all along; `--teal` had no
  * token at all, the same gap the `--nutrition` comment blames for orange
  * hexes leaking past the guardrail.
@@ -637,7 +637,7 @@ describe("muted secondary text — the consolidated contract", () => {
  * stage since it shipped, which measures 3.62:1 in the light theme —
  * under the 4.5:1 floor for a 12px line. It went unseen for the reason
  * the file header already names about `THEME.teal`: it looks correct in
- * the dark theme the app defaults to. The placard puts a great deal
+ * the dark theme, the default then. The placard puts a great deal
  * MORE reading on that surface, so the stage now has text tokens of its
  * own and this holds them to the bar.
  */

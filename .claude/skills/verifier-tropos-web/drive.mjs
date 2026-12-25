@@ -43,6 +43,7 @@ const browser = await chromium.launch({ executablePath: CHROMIUM_PATH });
 const ctx = await browser.newContext({
   viewport: { width: 393, height: 852 }, // iPhone 14
   bypassCSP: true, // CSP doesn't allowlist 127.0.0.1; emulator-only safe
+  colorScheme: "dark", // signed out, the app follows the phone
 });
 const page = await ctx.newPage();
 

@@ -9,8 +9,8 @@
 
 ## How this guide works
 
-Tropos is a warm, iOS-inspired fitness app: dark by default with a full light
-theme, neutral chrome, five domain colours that sit on the person's own data,
+Tropos is a warm, iOS-inspired fitness app: a light and a dark theme of equal
+standing, the phone's own until a person picks one, neutral chrome, five domain colours that sit on the person's own data,
 two font families, and one clear hero per screen.
 
 - **Fixed floors (never traded):** 44 px touch targets, WCAG AA contrast,
@@ -95,8 +95,8 @@ or coloured `rgba()` into components.
   it. A control on a run's map is `run/MapDisc.tsx`, a 44 px card disc,
   and a map a page opens on reaches the top edge. The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
-- **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
-  card, `#212127` raised, `#F4F4F6` text). Light is white cards on a cool
+- **Surfaces:** Dark is a `#0E0E11` page, `#17171B` card, `#212127` raised
+  and `#F4F4F6` text. Light is white cards on a cool
   near-white page, as iOS groups a list. A grey surface inside a card
   (`bg-muted`) is see-through grey in light, so it reads on a card, on the
   page and on a tint alike; where it must cover what is behind it, use
@@ -326,6 +326,7 @@ reference at `/dev/ui`):
   | A rest day                 | `RestIcon`                                                                                               |
   | Food; protein, carbs, fat  | `FoodIcon`; `ProteinIcon`, `CarbsIcon`, `FatIcon` (or `MACRO_ICON` in `macroIcons.ts`)                   |
   | Water, body weight, streak | `WaterIcon`, `BodyWeightIcon`, `StreakIcon` (`StreakFlame` for the number's flame)                       |
+  | Props (never a flame)      | `PropsIcon`, `filled` in the text colour once given                                                      |
   | AI only                    | lucide `Sparkles`                                                                                        |
   | Pro                        | lucide `Crown`                                                                                           |
   | A best; a favourite        | lucide `Trophy`; `Star`                                                                                  |

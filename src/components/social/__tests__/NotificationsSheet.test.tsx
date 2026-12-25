@@ -296,6 +296,20 @@ describe("NotificationsSheet — space-post engagement rows (SOC-P2g)", () => {
     });
   });
 
+  it("props wear the same hand on a session and on a Space post", () => {
+    renderSheet([
+      item({ id: "k1", type: "kudos", message: "Alex gave you props" }),
+      item({
+        id: "sl2",
+        type: "space_post_like",
+        message: "Alex gave your space post props",
+      }),
+    ]);
+    expect(document.querySelectorAll('[data-icon="PropsIcon"]')).toHaveLength(
+      2
+    );
+  });
+
   it("a comment on a space post opens the post with its comments open", () => {
     renderSheet([
       item({

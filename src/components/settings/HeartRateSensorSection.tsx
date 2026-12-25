@@ -38,7 +38,7 @@ const SEARCH_FOR_MS = 30_000;
 const READING_STALE_MS = 10_000;
 
 const WHAT_IT_GIVES =
-  "A Bluetooth chest strap or armband shows your heart rate on a run, gives a cue when your heart rate stays above Zone 2 on an easy run, and adds time in zones to the run’s summary.";
+  "A Bluetooth chest strap or armband shows your heart rate on a run and adds time in zones to the run’s summary. With a measured max, it also gives a cue when your heart rate stays too high on an easy run.";
 
 function blockedReason(
   status: HeartRateSensorStatus

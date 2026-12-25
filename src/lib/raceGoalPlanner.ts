@@ -1,13 +1,23 @@
-import type { RunningBaseline } from "@/features/program/runningBaseline";
+import {
+  longRunKmHeld,
+  type RunningBaseline,
+} from "@/features/program/runningBaseline";
 import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
-import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { statedPaceSPerKm } from "@/lib/sizingPace";
+import { isTimedLongRun } from "@/lib/returnRunWhy";
+import {
+  isRunWalkTemplateId,
+  RUN_TEMPLATES,
+  TIME_ON_FEET_LONG_MINUTES,
+} from "@/lib/workoutTemplates";
 import {
   newRunnerLongestRunMinutes,
   runWalkTemplateIdForWeek,
 } from "@/features/program/newRunner";
+import { readReturn } from "@/features/program/layoffDetection";
 import {
   continuingRacePlan,
   continuedBlockWeeks,
@@ -232,7 +242,10 @@ function runMinutesOf(run: ScheduledRunDay, easyPaceSPerKm?: number | null) {
 function longestBeforeRace(
   weeks: readonly ScheduledRunDay[][],
   easyPaceSPerKm: number | null | undefined,
-  unit: DistanceUnit
+  unit: DistanceUnit,
+  /** Said in minutes, at the rung of the time ladder its minutes hold: to
+   *  set it beside a plan whose long runs are by time (C1). */
+  byTime = false
 ): { minutes: number; inTime: boolean; reads: string } | null {
   let longest: ScheduledRunDay | null = null;
   for (const week of weeks.slice(0, -1))
@@ -247,17 +260,23 @@ function longestBeforeRace(
   if (!longest) return null;
   const template = RUN_TEMPLATES.find((t) => t.id === longest.templateId);
   const km = template?.type === "long" ? template.config?.targetDistanceKm : 0;
-  const minutes = runMinutesOf(longest, easyPaceSPerKm);
+  const asPlanned = runMinutesOf(longest, easyPaceSPerKm);
+  const minutes =
+    byTime && km
+      ? (TIME_ON_FEET_LONG_MINUTES.filter((m) => m <= asPlanned).at(-1) ??
+        asPlanned)
+      : asPlanned;
   // Run26 (2): a long run sized in time on feet reads as its time.
-  const inTime = template?.config?.timeOnFeet === true;
+  const inTime = byTime || template?.config?.timeOnFeet === true;
   return {
     minutes,
     inTime,
-    reads: km
-      ? `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`
-      : inTime
-        ? aboutTime(minutes)
-        : `${Math.round(minutes)} min`,
+    reads:
+      km && !byTime
+        ? `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`
+        : inTime
+          ? aboutTime(minutes)
+          : `${Math.round(minutes)} min`,
   };
 }
 
@@ -276,26 +295,30 @@ function distanceWords(km: number, unit: DistanceUnit): string {
  * first), and how many tempo and interval sessions.
  */
 function weeksHold(weeks: readonly ScheduledRunDay[][]): {
+  /** What it counts for against the race's distance: a long run by time
+   *  (C1) counts too (`longRunKmHeld`). */
   longestKm: number;
   /** Run26 (2): a plan sizing its long runs in time on feet has them in
-   *  minutes, and no kilometres. */
+   *  minutes, and no kilometres; and one by time while no pace is known
+   *  (C1) is told in minutes. 0 for a plan in kilometres. */
   longestMinutes: number;
   climbs: boolean;
   quality: number;
 } {
   const before = weeks.slice(0, -1).flat();
-  const longConfigs = before
-    .filter((run) => run.type === "long")
-    .map((run) => RUN_TEMPLATES.find((t) => t.id === run.templateId)?.config);
-  const longKm = longConfigs
-    .map((config) => config?.targetDistanceKm ?? 0)
-    .filter((km) => km > 0);
-  const longMinutes = longConfigs
-    .map((config) =>
-      config?.timeOnFeet ? (config.targetDurationMinutes ?? 0) : 0
-    )
+  const long = before.filter(
+    (run) => run.type === "long" || isTimedLongRun(run)
+  );
+  const longKm = long.map(longRunKmHeld).filter((km) => km > 0);
+  const longMinutes = long
+    .map((run) => {
+      const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+      return template?.config?.timeOnFeet || isTimedLongRun(run)
+        ? (template?.estimatedDuration ?? 0)
+        : 0;
+    })
     .filter((minutes) => minutes > 0);
-  const sizes = longKm.length > 0 ? longKm : longMinutes;
+  const sizes = longMinutes.length > 0 ? longMinutes : longKm;
   return {
     longestKm: longKm.length > 0 ? Math.max(...longKm) : 0,
     longestMinutes: longMinutes.length > 0 ? Math.max(...longMinutes) : 0,
@@ -323,7 +346,12 @@ export function runwayFromStart(
 ): { reaches: string; raceNeeds: string } | null {
   const reaches = longestBeforeRace(weeks, easyPaceSPerKm, unit);
   if (!reaches) return null;
-  const needs = longestBeforeRace(raceWeeks(), easyPaceSPerKm, unit);
+  const needs = longestBeforeRace(
+    raceWeeks(),
+    easyPaceSPerKm,
+    unit,
+    weeks.some((week) => week.some(isTimedLongRun))
+  );
   if (!needs || reaches.minutes >= needs.minutes) return null;
   return { reaches: reaches.reads, raceNeeds: needs.reads };
 }
@@ -494,14 +522,21 @@ export function getRaceGoalPlannerState(
     { distance, targetDate },
     input.currentDate
   );
+  // A2: a return's easier weeks, as the save builds them.
+  const coming = readReturn(
+    input.recentRuns ?? null,
+    // Settings preview the same returning-runner guard used by the save.
+    // Calendar-only callers deliberately retain the no-history fallback.
+    input.recentLayoff ?? "none",
+    input.currentDate,
+    input.existingState
+  );
   const generateFrom = (
     from: { currentDate: string; weekStart: string },
-    runningBaseline: RunningBaseline | null | undefined
+    runningBaseline: RunningBaseline | null | undefined,
+    easyPaceSPerKm = input.easyPaceSPerKm
   ) =>
     generateRacePlanV2({
-      // Settings preview the same returning-runner guard used by the save.
-      // Calendar-only callers deliberately retain the no-history fallback.
-      recentLayoff: input.recentLayoff ?? "none",
       weekSchedule,
       raceGoal: { distance, targetDate, ...climb },
       weeklyRunDays,
@@ -510,7 +545,7 @@ export function getRaceGoalPlannerState(
       tuning: input.tuning,
       runningBaseline,
       runTimeLimits: input.runTimeLimits,
-      easyPaceSPerKm: input.easyPaceSPerKm,
+      easyPaceSPerKm,
       newRunnerUntil: input.newRunnerUntil,
       cameThroughStarter: input.cameThroughStarter === true,
       planTotalWeeks: continued?.totalWeeks,
@@ -518,6 +553,7 @@ export function getRaceGoalPlannerState(
       blockInputs: continued?.blockInputs,
       shortBase: continued?.shortBase,
       recentRuns: input.recentRuns,
+      ...coming,
     });
   // The week the save plans (Run19): from today, over a continuing plan's
   // kept days, or next week's runs when none of this week's run days is
@@ -542,6 +578,12 @@ export function getRaceGoalPlannerState(
   const shapeWeek = plan.weeks[plan.leadInWeek ? 1 : 0] ?? [];
   // C: whether the long run can climb from the starting point to what the
   // race's own plan reaches in the weeks left.
+  /** The pace the plan's long runs are sized at: the confirmed one, else
+   *  the recent runs', else the longest run's they gave (C1). */
+  const sizedAt =
+    input.easyPaceSPerKm ??
+    plan.blockInputs?.runsPaceSPerKm ??
+    statedPaceSPerKm(input.runningBaseline);
   const shortOfRace = runwayFromStart(
     plan.weeks,
     () =>
@@ -553,9 +595,12 @@ export function getRaceGoalPlannerState(
             weekStart === localWeekKey(now) ? currentDate : weekStart,
           weekStart,
         },
-        null
+        null,
+        // The same runner's pace: a slower one's long run stops at the
+        // plan's hours in both, which no later race gives time for.
+        sizedAt
       ).weeks,
-    input.easyPaceSPerKm,
+    sizedAt,
     input.distanceUnit ?? "km"
   );
   if (plan.weeks[0]) plan.weeks[0] = firstWeek;
@@ -618,9 +663,10 @@ export function getRaceGoalPlannerState(
      pace give it. A race they already run as far as is in reach however
      close, as the welcome-back sheet holds (`raceOutOfReach`). */
   const ownLongestKm =
-    input.runningBaseline && input.easyPaceSPerKm && input.easyPaceSPerKm > 0
+    input.runningBaseline?.longestRunKm ??
+    (input.runningBaseline && input.easyPaceSPerKm && input.easyPaceSPerKm > 0
       ? (input.runningBaseline.longestRunMinutes * 60) / input.easyPaceSPerKm
-      : null;
+      : null);
   /* A long run sized in time is never weighed against the race's distance:
      no ultra plan's long run comes near it, by design (Run26 (2)). */
   const outOfReach =
@@ -666,14 +712,14 @@ export function getRaceGoalPlannerState(
     held.quality === 0
       ? "No tempo or intervals."
       : "Fewer quality sessions than a full plan.";
-  const far = outOfReach
-    ? `${ownLongestKm !== null ? `Your longest run now is about ${distanceWords(Math.round(ownLongestKm), unit)}. ` : ""}${held.longestKm > 0 ? `By race day the plan’s long run gets to ${distanceWords(held.longestKm, unit)}` : "There’s no time for a long run before race day"}, and a ${RACE_IN_A_SENTENCE[distance]} is ${distanceWords(raceKm, unit)}. ${givesItTime}`
-    : null;
   const longest =
-    held.longestKm > 0
-      ? distanceWords(held.longestKm, unit)
-      : aboutTime(held.longestMinutes);
+    held.longestMinutes > 0
+      ? aboutTime(held.longestMinutes)
+      : distanceWords(held.longestKm, unit);
   const hasLong = held.longestKm > 0 || held.longestMinutes > 0;
+  const far = outOfReach
+    ? `${ownLongestKm !== null ? `Your longest run now is about ${distanceWords(Math.round(ownLongestKm), unit)}. ` : ""}${hasLong ? `By race day the plan’s long run gets to ${longest}` : "There’s no time for a long run before race day"}, and a ${RACE_IN_A_SENTENCE[distance]} is ${distanceWords(raceKm, unit)}. ${givesItTime}`
+    : null;
   const holdLine = hasLong
     ? held.climbs
       ? `The long run builds to ${longest} before race week in fewer weeks than a full plan, with bigger jumps between them. ${qualityLine}`
@@ -686,12 +732,10 @@ export function getRaceGoalPlannerState(
     /* Run24 (1): setup states the peak, in time too where a pace gives it:
        the confirmed one, else the recent runs' the block is sized at
        (`RaceBlockInputs`). */
-    const peakPace =
-      input.easyPaceSPerKm ?? plan.blockInputs?.runsPaceSPerKm ?? null;
-    const peak = longestBeforeRace(plan.weeks, peakPace, unit);
+    const peak = longestBeforeRace(plan.weeks, sizedAt, unit);
     const peakLine =
       peak && hasLong
-        ? ` Your longest run will be ${peak.reads}${peakPace && !peak.inTime ? `, about ${aboutTime(peak.minutes)}` : ""}.`
+        ? ` Your longest run will be ${peak.reads}${sizedAt && !peak.inTime ? `, about ${aboutTime(peak.minutes)}` : ""}.`
         : "";
     /* Run24 (2): a regular runner above the plan's base gets a shorter
        base, and setup says where the build starts and why. */

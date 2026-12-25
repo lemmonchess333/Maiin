@@ -542,9 +542,11 @@ export default function ProfileInfoSection({
         )}
 
         <SettingsItem>
-          <span className={FIELD_NAME}>Sex (used for calorie estimates)</span>
+          <span className={FIELD_NAME}>
+            Sex (used for calories and first weights)
+          </span>
           <SegmentedControl
-            ariaLabel="Sex (used for calorie estimates)"
+            ariaLabel="Sex (used for calories and first weights)"
             layout="fill"
             className="mt-1.5"
             value={sexShown}
