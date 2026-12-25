@@ -130,10 +130,11 @@ export function useTodayReadiness(
     todayLoadsLegs ? (uid ?? undefined) : undefined,
     runWindow
   );
-  /* A run the phone already holds is said at once. Held for the server's
-     answer, the line came in about a second after Home was drawn and pushed
-     the session's name up. Only its absence waits for the server, and
-     nothing is said of that. */
+  /* A run the phone already holds is said as soon as that copy is read, which
+     can be a moment after the session is drawn, longer on a slow phone
+     (asking for the runs before the programme is known made it no sooner). Held for the server's answer, the line came in about a second
+     after Home was drawn and pushed the session's name up. Only its absence
+     waits for the server, and nothing is said of that. */
   const hardRunYesterday = useMemo(() => {
     if (!todayLoadsLegs) return false;
     return queriedRuns.items.some(
