@@ -70,6 +70,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { easyWeeksBanner } from "@/lib/easyWeeksAfterRace";
 import { isRecoveryRunDay } from "@/lib/runSessionExplainer";
 import { buildWeekPlanIcs, icsFile } from "@/lib/planCalendarIcs";
 import { shareFile } from "@/lib/shareFile";
@@ -1063,7 +1064,7 @@ function ProgramInner() {
   // lifter), on any day for a run-only user, on a Rest day when a structured
   // run plan (Race / Rolling / Starter) provides context below the rest card,
   // or while in post-race recovery so the recovery banner stays visible on
-  // lift days during a run-free recovery week.
+  // lift days during a run-free recovery week, the next race booked or not.
   const explicitRunDeepLink =
     urlTab === "run" && chosenDate === null && chosenOverflowLift === null;
   const shouldMountRunSection =
@@ -1073,7 +1074,8 @@ function ProgramInner() {
       explicitRunDeepLink ||
       liftDayCount === 0 ||
       (isRestDay && hasStructuredRuns) ||
-      resolvedRunPlan.inRecovery);
+      resolvedRunPlan.inRecovery ||
+      easyWeeksBanner(programState.runPlan, todayKey) !== null);
 
   return (
     <PageShell

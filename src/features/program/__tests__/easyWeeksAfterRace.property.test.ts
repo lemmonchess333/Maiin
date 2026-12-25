@@ -26,10 +26,7 @@ import {
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { layoutRunWeek } from "../layoutRunWeek";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
-import {
-  raceWeekNeedsBuilding,
-  runWeekKeyOf,
-} from "../programMaintenance";
+import { raceWeekNeedsBuilding, runWeekKeyOf } from "../programMaintenance";
 import type {
   ProgramState,
   RaceDistance,
@@ -285,6 +282,35 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
         expect(
           preview.statusDescription.includes("while your legs recover")
         ).toBe(easyWeeksBanner(plan, today) !== null);
+        // Opened again after the save, too.
+        const again = getRaceGoalPlannerState({
+          distance: p.next,
+          targetDate: next.targetDate,
+          currentDate: today,
+          liftDays: p.liftDays,
+          weeklyRunDays: p.runDays,
+          tuning: DEFAULT_RUN_TUNING,
+          existingState: booked.programState,
+          runningBaseline: input.runningBaseline,
+        } as Parameters<typeof getRaceGoalPlannerState>[0]);
+        expect(
+          again.statusDescription.includes("while your legs recover")
+        ).toBe(easyWeeksBanner(plan, today) !== null);
+        // The days a week it names are the plan's, not a recovery week's.
+        if (next.targetDate >= easyUntil(plan.recoveryRace ?? null)!)
+          expect(preview.recommendedRunDays).toBe(
+            getRaceGoalPlannerState({
+              distance: p.next,
+              targetDate: next.targetDate,
+              currentDate: today,
+              liftDays: p.liftDays,
+              weeklyRunDays: p.runDays,
+              tuning: DEFAULT_RUN_TUNING,
+              existingState: null,
+              runningBaseline: input.runningBaseline,
+            } as Parameters<typeof getRaceGoalPlannerState>[0])
+              .recommendedRunDays
+          );
         // "No weeks for a build" where the easy weeks took them all.
         const easy = easyWeeksIn(
           plan.recoveryRace,
