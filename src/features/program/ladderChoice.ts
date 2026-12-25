@@ -38,6 +38,7 @@ import { waitsOnRecovery } from "./rollingAfterRecovery";
 import { RETURN_RUN_TEMPLATE_ID } from "./runReturn";
 import {
   clampStarterStage,
+  LADDER_BACK_AGAIN_EMPTY_WEEKS,
   STARTER_STAGE_TEMPLATE_IDS,
   STARTER_STAGES,
   stageAfterBreak,
@@ -95,7 +96,9 @@ export function sessionBefore(place: LadderPlace | null): string | null {
 /* ─── Do this week again ────────────────────────────────────────── */
 
 /** The run-walk ladder a race plan or one with no date keeps. */
-const storedLadder = (plan: RunPlan | undefined): RunWalkProgress | null => {
+export const storedLadder = (
+  plan: RunPlan | undefined
+): RunWalkProgress | null => {
   const stored = plan?.blockInputs?.runWalk ?? plan?.runWalk;
   return isRunWalkProgress(stored) ? stored : null;
 };
@@ -199,7 +202,8 @@ export interface ReturnQuestion {
 
 /**
  * The question the welcome back asks someone on a ladder of stages, or null:
- * less than three weeks away, on the first stage, a race plan (its own sheet
+ * less than three weeks away, six weeks or more, after which the stage they
+ * left at is too far to go back to, on the first stage, a race plan (its own sheet
  * rebuilds it), something hurting (D2), or answered already, when the stage
  * began this week.
  */
@@ -216,6 +220,7 @@ export function returnQuestion(
     !profile ||
     plan.pause ||
     daysAway < LAYOFF_DETRAINED_DAYS ||
+    daysAway >= LADDER_BACK_AGAIN_EMPTY_WEEKS * 7 ||
     runWeekKeyOf(state) !== weekKey
   )
     return null;
@@ -232,8 +237,9 @@ export function returnQuestion(
     ladder.leftOff ?? place.stage,
     place.sessions.length
   );
-  const back = stageAfterBreak(leftOff);
-  if (back === leftOff) return null;
+  // Stepped back already, the plan stands at it.
+  const back = ladder.leftOff ? place.stage : stageAfterBreak(leftOff);
+  if (back >= leftOff) return null;
   const at = (stage: number) => ({
     stage,
     templateId: place.sessions[stage - 1],

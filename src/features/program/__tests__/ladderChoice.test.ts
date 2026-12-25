@@ -371,11 +371,12 @@ describe("coming back", () => {
   it("has stepped back by itself after the third empty week, and can go back up", () => {
     const today = day(week(4), 2);
     const plan = openedOn(today);
-    expect(plan.runPlan).toMatchObject({ stage: 3, leftOff: 5 });
+    expect(plan.runPlan).toMatchObject({ stage: 3, leftOff: 4 });
+    // The fifth stage began as the break did, and was never run.
     const question = returnQuestion(plan, starter, today, 34)!;
     expect(question).toMatchObject({
       back: { stage: 3 },
-      leftOff: { stage: 5 },
+      leftOff: { stage: 4 },
     });
     const kept = withReturnStage(
       plan,
@@ -384,7 +385,7 @@ describe("coming back", () => {
       34,
       reading(today, null)
     )!;
-    expect(kept.runPlan).toEqual(starterRunPlan(5, week(4)));
+    expect(kept.runPlan).toEqual(starterRunPlan(4, week(4)));
     const back = withReturnStage(
       plan,
       starter,
@@ -414,7 +415,7 @@ describe("coming back", () => {
     expect(stageOf(plan)).toBe(3);
     expect(returnQuestion(plan, rolling, today, 34)).toMatchObject({
       back: { stage: 3 },
-      leftOff: { stage: 5 },
+      leftOff: { stage: 4 },
     });
     const kept = withReturnStage(
       plan,
@@ -423,8 +424,8 @@ describe("coming back", () => {
       34,
       reading(today, runs)
     )!;
-    expect(stageOf(kept)).toBe(5);
-    expect(sessions(kept).every((id) => id === "run_walk_5")).toBe(true);
+    expect(stageOf(kept)).toBe(4);
+    expect(sessions(kept).every((id) => id === "run_walk_4")).toBe(true);
     expect(returnQuestion(kept, rolling, today, 34)).toBeNull();
     const back = withReturnStage(
       plan,

@@ -1310,6 +1310,16 @@ describe("RunPlanSettings", () => {
     unmount();
     renderPage(five, "/settings/run-plan?runDays=3");
     expect(days()).toBe("3");
+    // What the offer changed, said beside it, until it is changed again.
+    const note = () =>
+      screen.queryByText(
+        (_, node) =>
+          node?.tagName === "P" &&
+          node.textContent === "Changed from 5 to 3. Save to use it."
+      );
+    expect(note()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Increase run days" }));
+    expect(note()).toBeNull();
   });
 
   it("A2: a goal time rides the raceGoal and shows the feasibility register", async () => {

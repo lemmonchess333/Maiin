@@ -284,6 +284,23 @@ describe("resolveRunMoveOptions — warnings", () => {
     expect(opts[4]).toMatchObject({ available: true, warning: "clashes_lift" });
   });
 
+  it("warns beside_hard next to last Sunday's long run", () => {
+    const source = run({ id: "s", dayIndex: 4, type: "tempo" });
+    const onMonday = (over: Partial<ScheduledRunDay>) =>
+      resolveRunMoveOptions({
+        source,
+        runDays: [source],
+        lastWeeks: [
+          { runDays: [run({ type: "long", date: "2026-05-17", ...over })] },
+        ],
+        weekSchedule: ALL_REST,
+        todayKey: "2026-05-18",
+      })[1].warning;
+    expect(onMonday({})).toBe("beside_hard");
+    expect(onMonday({ status: "skipped" })).toBeUndefined();
+    expect(onMonday({ type: "easy" })).toBeUndefined();
+  });
+
   it("warns beside_hard when a HARD run lands next to another hard run", () => {
     const source = run({ id: "s", dayIndex: 1, type: "long" });
     const otherHard = run({ id: "o", dayIndex: 5, type: "tempo" });

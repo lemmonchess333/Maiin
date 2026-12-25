@@ -4,10 +4,13 @@ import { Button } from "@/components/ui/Button";
 import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { runCalled } from "@/lib/crowdedWeek";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { haptic } from "@/lib/haptic";
 import { runTemplateName } from "@/lib/runLabels";
+import { isLongScheduledRun } from "@/lib/runSpacing";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { formatWeekday } from "@/utils/formatters";
 
 function named(run: ScheduledRunDay, unit: DistanceUnit): string {
   const template = RUN_TEMPLATES.find(
@@ -50,7 +53,7 @@ export default function LongRunNotice({
       <Banner
         variant="info"
         title="Your long run is tomorrow"
-        description={`${named(moved, unit)} takes the place of anything planned for Monday.`}
+        description={`${named(moved, unit)} takes the place of anything planned for Monday, and the rest of next week is lighter for it.`}
         action={
           <Button
             variant="sport-tinted"
@@ -64,13 +67,17 @@ export default function LongRunNotice({
     );
   }
   if (offer?.when !== "today" || !offer.run.id) return null;
-  const { run, comesOut, hardNext, alreadyRun } = offer;
+  const { run, comesOut, lighter, alreadyRun } = offer;
+  const lighterWeek = lighter.map(({ run: was }) => {
+    const day = formatWeekday(parseLocalDate(was.date!));
+    return isLongScheduledRun(was)
+      ? `Next ${day}’s long run is shorter.`
+      : `${day}’s ${runCalled(was)} becomes an easy run.`;
+  });
   const description = [
     `${named(run, unit)} is still to do.`,
     comesOut ? `Monday’s ${runCalled(comesOut)} comes out.` : null,
-    hardNext && !alreadyRun
-      ? `Tomorrow’s ${runCalled(hardNext)} comes straight after it.`
-      : null,
+    ...lighterWeek,
   ]
     .filter(Boolean)
     .join(" ");
@@ -85,6 +92,7 @@ export default function LongRunNotice({
           ? [
               "It was long enough for Sunday’s.",
               comesOut ? `Monday’s ${runCalled(comesOut)} comes out.` : null,
+              ...lighterWeek,
             ]
               .filter(Boolean)
               .join(" ")

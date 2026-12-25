@@ -11,16 +11,23 @@
 import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { pausedFrom, runsOffFrom, type RunPause } from "@/lib/runPause";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
+import type { UserProfile } from "@/lib/auth";
+import { storedLadder, withLadder } from "./ladderChoice";
 import {
   comingBackFromPause,
   type ComingBack,
   type DatedRun,
   type PlannedRunsRecord,
 } from "./layoffDetection";
+import { planNewRunnerUntil, runWalkStage } from "./newRunner";
 import type { ProgramState, RunPlan, ScheduledRunDay } from "./programTypes";
 import { pausedWeek } from "./returnWeek";
 import { scheduleStarterWeek } from "./runScheduler";
-import { nextStarterStage } from "./starterPlan";
+import {
+  nextStarterStage,
+  stageAfterDaysOff,
+  weekKeyAfter,
+} from "./starterPlan";
 
 type RunWeek = Pick<ProgramState, "runDays" | "runPlan">;
 
@@ -76,6 +83,7 @@ export function keepPause<T extends RunWeek>(
       km: runPlan.blockInputs?.heldLongKm,
       minutes: runPlan.blockInputs?.heldLongMinutes,
     },
+    paceSPerKm: runPlan.blockInputs?.runsPaceSPerKm ?? runPlan.runsPaceSPerKm,
     ladder:
       pause.kind === "ladder"
         ? scheduleStarterWeek({
@@ -87,6 +95,8 @@ export function keepPause<T extends RunWeek>(
         : [],
   });
   const { emptyRunWeekKey: _stale, ...plan } = runPlan;
+  // The week as it stood is only good until the week is built again.
+  const { undo: _undo, ...held } = paused.pause;
   return {
     ...week,
     runDays: paused.runDays,
@@ -95,7 +105,7 @@ export function keepPause<T extends RunWeek>(
       // A race plan is moved on from its runs' week, so an empty one keeps
       // its key (`runWeekKeyOf`).
       ...(paused.runDays.length === 0 ? { emptyRunWeekKey: weekKey } : {}),
-      pause: paused.pause,
+      pause: held,
     },
   };
 }
@@ -107,13 +117,77 @@ export const backFromPause = (
   pause: RunPause,
   day: string,
   runs: readonly DatedRun[] | null,
-  state: PlannedRunsRecord
+  state: PlannedRunsRecord,
+  /** Whether the run and walk ladder was finished, not left. */
+  options: { ladderDone?: boolean } = {}
 ): ComingBack =>
   comingBackFromPause(runs, day, state, {
+    kind: pause.kind,
     from: pausedFrom(pause),
+    since: pause.since,
     offFrom: runsOffFrom(pause),
-    ...(pause.kind === "ladder" ? { ladder: { before: pause.before } } : {}),
+    ...(pause.kind === "ladder"
+      ? { ladder: { before: pause.before, early: !options.ladderDone } }
+      : {}),
   });
+
+/**
+ * A run-walk ladder a stage or two further back, for a new runner whose runs
+ * were off for a week or more: the starter goal's, or a race plan's. Two
+ * weeks ill gave back the same 25 minutes without a break under a line that
+ * said the runs start again easily. By the days off (`stageAfterDaysOff`),
+ * unless the rollover has stepped it back already (`leftOff`).
+ */
+export function ladderAfterOff(
+  runPlan: RunPlan,
+  profile: UserProfile,
+  { daysOff }: ComingBack,
+  today: string
+): RunPlan {
+  return ladderStepped(runPlan, profile, today, (stage) =>
+    stageAfterDaysOff(stage, daysOff)
+  );
+}
+
+/** A new runner's run-walk ladder at the stage `to` makes of its own, from
+ *  this week, unless the rollover has stepped it back already. */
+export function ladderStepped(
+  runPlan: RunPlan,
+  profile: UserProfile,
+  today: string,
+  to: (stage: number) => number
+): RunPlan {
+  const weekKey = localWeekKey(parseLocalDate(today));
+  if (runPlan.mode === "starter") {
+    const stage = runPlan.stage ?? 1;
+    const back = runPlan.leftOff ? stage : to(stage);
+    return back === stage
+      ? runPlan
+      : { ...runPlan, stage: back, stageStartedWeek: weekKey, leftOff: stage };
+  }
+  const ladder = storedLadder(runPlan);
+  const stage = runWalkStage(weekKey, planNewRunnerUntil(profile, runPlan));
+  if (!ladder || ladder.leftOff || stage === null) return runPlan;
+  const back = to(stage);
+  return back === stage
+    ? runPlan
+    : withLadder(runPlan, {
+        until: weekKeyAfter(ladder.until, stage - back),
+        stageStartedWeek: weekKey,
+        weighedTo: ladder.weighedTo,
+        leftOff: stage,
+      });
+}
+
+/** The plan with its run-walk ladder standing still over the week starting
+ *  `weekLeft`: the runs in it were eased, and are not the stage's own. The
+ *  week after holds its stage, or the build's minutes (`repeatWeek`). */
+export function ladderHeld(runPlan: RunPlan, weekLeft: string): RunPlan {
+  const ladder = storedLadder(runPlan);
+  return ladder
+    ? withLadder(runPlan, { ...ladder, repeatWeek: weekLeft })
+    : runPlan;
+}
 
 /** The pause as the week starting `weekLeft` is left: a ladder's stage
  *  moved by the runs done in it (`nextStarterStage`), and null once its

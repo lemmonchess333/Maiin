@@ -226,7 +226,8 @@ export function isRunWalkProgress(value: unknown): value is RunWalkProgress {
  * (`countsForLadder`) moves the ladder on, so the day the first weeks end
  * stays where it was; a week short of them repeats its stage, a week later;
  * the week that makes three in a row with no run steps it back
- * (`stageAfterBreak`), as many weeks later as the stages and one more. A week
+ * (`stageAfterBreak`), as many weeks later as the stages and one more, and a
+ * longer break again. A week
  * the runner asked to do again (`repeatWeek`, E2) is not weighed: the week
  * after it holds its stage, or its minutes once the build is on
  * (`weekRepeated`). Other weeks from the day the run-walk weeks end move
@@ -254,7 +255,14 @@ export function advanceRunWalk(
       continue;
     }
     const step = nextStarterStage(stage, week, runs, at.stageStartedWeek);
-    const leftOff = leftOffAfterWeek(stage, step.stage, at.leftOff, week, runs);
+    const leftOff = leftOffAfterWeek(
+      stage,
+      step.stage,
+      at.leftOff,
+      week,
+      runs,
+      at.stageStartedWeek
+    );
     at = {
       // A stage done leaves the day where it was; one held is a week later,
       // and each stage back a week more.

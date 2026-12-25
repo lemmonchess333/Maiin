@@ -12,8 +12,9 @@ import {
   continuedBlockWeeks,
   continuingRacePlan,
   rebuiltWeekFromToday,
+  keptInFirstWeek,
 } from "../racePlanContinuation";
-import type { RaceDistance, ScheduledRunDay } from "../programTypes";
+import type { RaceDistance, RunPlan, ScheduledRunDay } from "../programTypes";
 import { newBlockLine, newBlockStart } from "../runningStartDraft";
 import type { RunningBaseline } from "../runningBaseline";
 import { usualRunning } from "../usualRunning";
@@ -634,5 +635,23 @@ describe("a new plan starts from the running done", () => {
         given: { ...given(at), weeklyMinutes: 400, longestRunMinutes: 200 },
       })!.weeklyMinutes
     ).toBeLessThan(300);
+  });
+});
+
+describe("keptInFirstWeek", () => {
+  it("keeps a continuing plan's days, and of any other a crowded week's (D1)", () => {
+    const [planned, out, skipped] = [
+      { status: "planned" },
+      { status: "skipped", skipReason: "crowded" },
+      { status: "skipped" },
+    ] as unknown as ScheduledRunDay[];
+    const manualCompletions = {};
+    const existing = {
+      runDays: [planned, out, skipped],
+      manualCompletions,
+    };
+    expect(keptInFirstWeek(existing, {} as RunPlan)).toEqual(existing);
+    expect(keptInFirstWeek(existing, undefined)).toEqual({ runDays: [out] });
+    expect(keptInFirstWeek(null, undefined)).toEqual({ runDays: [] });
   });
 });

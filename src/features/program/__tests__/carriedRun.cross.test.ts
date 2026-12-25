@@ -44,6 +44,16 @@ const flag = (realRunCount: number, weeklyTarget: number) => ({
 
 const SUNDAYS: Record<string, CarryState> = {
   plain: { runDays: [row("tue", "2026-05-19"), long()] },
+  "after last Sunday's on this Monday": {
+    runDays: [
+      row("before", LAST, {
+        templateId: "long_10k",
+        type: "long",
+        carried: { from: "2026-05-17" },
+      }),
+      long(),
+    ],
+  },
   "moved to Sunday first": {
     runDays: [long({ movedFromDate: "2026-05-23", movedToDate: SUNDAY })],
   },
@@ -97,7 +107,44 @@ const MONDAYS: Record<string, CarryState> = {
     ],
   },
   "not rolled over": { runDays: last },
+  "over a hard week": {
+    runDays: [
+      row("mon", MONDAY),
+      row("wed", "2026-05-27", { templateId: "tempo_20", type: "tempo" }),
+      row("fri", "2026-05-29", { status: "skipped" }),
+      row("sun", "2026-05-31", {
+        templateId: "long_14k",
+        type: "long",
+        userOverride: "long_16k",
+      }),
+    ],
+    runWeekHistory: history,
+  },
+  "carried on last Monday": {
+    // Two Sundays running: last Sunday's is on that week's Monday.
+    runDays: next,
+    runWeekHistory: [
+      {
+        weekKey: LAST,
+        runDays: [
+          row("before", LAST, {
+            templateId: "long_10k",
+            type: "long",
+            carried: { from: "2026-05-17" },
+          }),
+          long(),
+        ],
+      },
+    ],
+  },
 };
+/** What the app sends with it (`lighterAfterCarry`), one of them a run the
+ *  week doesn't hold and one never a run's (`isSwappableRunTemplateId`). */
+const LIGHTER = [
+  { runDayId: "wed", templateId: "easy_30" },
+  { runDayId: "sun", templateId: "long_12k" },
+  { runDayId: "gone", templateId: "easy_30" },
+];
 const SCHEDULES = [
   [],
   [
@@ -112,14 +159,13 @@ describe("Sunday's long run on Monday: client vs functions mirror", () => {
     (_name, state) => {
       for (const schedule of SCHEDULES)
         for (const today of ["2026-05-23", SUNDAY, MONDAY, "2026-05-26"]) {
-          const app = carriedToMonday(state, "long", today, schedule);
-          expect(
-            server.carriedToMonday(state, "long", today, schedule)
-          ).toEqual(app);
+          const args = [state, "long", today, schedule, LIGHTER] as const;
+          const app = carriedToMonday(...args);
+          expect(server.carriedToMonday(...args)).toEqual(app);
           if (!app) continue;
           // Firestore refuses an undefined anywhere in what is stored.
           expect(JSON.parse(JSON.stringify(app))).toStrictEqual(
-            server.carriedToMonday(state, "long", today, schedule)
+            server.carriedToMonday(...args)
           );
           for (const later of [today, MONDAY, "2026-05-26"])
             expect(server.carryUndone(app, "long", later, schedule)).toEqual(
@@ -136,7 +182,11 @@ describe("Sunday's long run on Monday: client vs functions mirror", () => {
       Object.entries(SUNDAYS)
         .filter(([, s]) => takes(s, SUNDAY))
         .map(([n]) => n)
-    ).toEqual(["plain", "moved to Sunday first"]);
+    ).toEqual([
+      "plain",
+      "after last Sunday's on this Monday",
+      "moved to Sunday first",
+    ]);
     expect(
       Object.entries(MONDAYS)
         .filter(([, s]) => takes(s, MONDAY))
@@ -149,6 +199,8 @@ describe("Sunday's long run on Monday: client vs functions mirror", () => {
       "Monday skipped",
       // Sent on Sunday with no connection, and landing before the rollover.
       "not rolled over",
+      "over a hard week",
+      "carried on last Monday",
     ]);
   });
 });

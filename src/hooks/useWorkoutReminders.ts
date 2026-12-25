@@ -50,7 +50,8 @@ const WORKOUT_NOTIFICATION_IDS = WORKOUT_REMINDER_IDS;
 export function useWorkoutRemindersInternal(
   activity?: ReminderActivity,
   liftName?: string | null,
-  runsOff = false
+  runsOff = false,
+  liftsOff = false
 ) {
   const { user, profile } = useAuth();
   const uid = user?.uid ?? null;
@@ -109,7 +110,10 @@ export function useWorkoutRemindersInternal(
 
       const schedule =
         profile?.weekSchedule &&
-        layoutWithRunsOff(profile.weekSchedule, runsOff);
+        layoutWithRunsOff(profile.weekSchedule, {
+          runs: runsOff,
+          lifts: liftsOff,
+        });
 
       // Schedule one weekly-repeating notification per workout day.
       // Day index follows the existing `weekSchedule` convention
@@ -153,7 +157,17 @@ export function useWorkoutRemindersInternal(
     return () => {
       cancelled = true;
     };
-  }, [uid, reminders, profile, loading, failed, activity, liftName, runsOff]);
+  }, [
+    uid,
+    reminders,
+    profile,
+    loading,
+    failed,
+    activity,
+    liftName,
+    runsOff,
+    liftsOff,
+  ]);
 
   const resolvedLiftName = liftName ?? null;
   const doneDay = activity?.workout ? activity.dateKey : null;

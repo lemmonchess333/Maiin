@@ -52,7 +52,8 @@ import {
   startDayKey,
 } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";
-import { returnWeekNote } from "@/lib/returnRunWhy";
+import { returnSpokenOf, returnWeekNote } from "@/lib/returnRunWhy";
+import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import { estimateSessionMinutes } from "./expressSession";
@@ -244,7 +245,12 @@ function figuresOf(
 ): PlanShapeWeek {
   const lifts = state.workouts.filter((day) => day.skipped !== true);
   const runDays =
-    frame.kind === "cycle" ? [] : runDaysIn(state.runDays, slot.weekKey);
+    frame.kind === "cycle"
+      ? []
+      : // D1: a run a crowded week let go is no part of what the week holds.
+        runDaysIn(state.runDays, slot.weekKey).filter(
+          (day) => !isNotThisWeek(day)
+        );
   const ids = runDays.map((day) => day.userOverride || day.templateId);
   const longs = ids
     .map(templateOf)
@@ -254,7 +260,7 @@ function figuresOf(
   const returnNote =
     slot.when === "past"
       ? null
-      : returnWeekNote(state.runPlan?.comingBack, slot.weekKey, runDays);
+      : returnWeekNote(returnSpokenOf(state.runPlan), slot.weekKey, runDays);
   return {
     ...slot,
     ...(returnNote ? { returnNote } : {}),

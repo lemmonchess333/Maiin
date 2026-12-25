@@ -90,8 +90,9 @@ describe("plannedDaysOffer", () => {
       title: "You’ve been running two or three times a week",
       body: "Plan for three? Your plan has five runs a week.",
       accept: "Plan for three",
+      path: "/settings/run-plan?runDays=3",
     });
-    expect(runDaysPath(offer.offered)).toBe("/settings/run-plan?runDays=3");
+    expect(runDaysPath(3)).toBe("/settings/run-plan?runDays=3");
   });
 
   it("needs three short weeks: two are two weeks", () => {
@@ -99,6 +100,18 @@ describe("plannedDaysOffer", () => {
     // 60% is short, and one run more is not.
     expect(ask({ done: [3, 3, 3, 5] })).not.toBeNull();
     expect(ask({ done: [4, 4, 4, 4] })).toBeNull();
+  });
+
+  it("asks about the race where it can't be planned on fewer days", () => {
+    const offer = ask({ planned: 3, done: [2, 3, 2, 2] })!;
+    expect(offer).toMatchObject({ low: 2, high: 2, planned: 3, offered: null });
+    expect(plannedDaysCopy(offer)).toEqual({
+      title: "You’ve been running twice a week",
+      body: "Your race needs three runs a week to build up to. Moving it gives your running more time, or you can change it.",
+      accept: "Look at my race",
+      path: "/settings/run-plan",
+    });
+    expect(ask({ planned: 3, done: [2, 3, 3, 2] })).toBeNull();
   });
 
   it("is asked once a block: its key is the race's date", () => {
@@ -131,7 +144,6 @@ describe("plannedDaysOffer", () => {
               backToBack: false,
             },
             pausedFrom: day(-19),
-            offFrom: day(-19),
           },
         },
       })
@@ -151,7 +163,8 @@ describe("plannedDaysOffer", () => {
 
   it("never offers fewer than a plan needs, or what it already has", () => {
     expect(ask({ done: [1, 1, 1, 1], planned: 4 })).toMatchObject({
-      offered: 2,
+      // A half's plan is not offered as two runs a week.
+      offered: 3,
     });
     expect(ask({ done: [1, 1, 1, 1], planned: 2 })).toBeNull();
     // Already moved to three since.

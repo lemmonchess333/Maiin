@@ -49,6 +49,13 @@ const PROGRAM_STATE_KEYS = new Set([
   // D3: the race the person said they will run easy, by its date. The app
   // alone writes it, and no function reads it.
   "easyRaceOn",
+  // D2: the stretches the plan held no runs, for the streak's rest days, and
+  // the run weekdays of the weeks gone by it gave no run on. The app alone
+  // writes both. The league reads `runsOff`, and the pause itself, only to
+  // keep a week's planned sessions from falling (`weekLostRuns`,
+  // leagues.js); nothing it writes says why.
+  "runsOff",
+  "restedRunDays",
   "primaryGoal",
   // Lift4 (5): the session length the plan was fitted to. Listed before
   // the client writes it, for the reason trainingBlock's entry gives.

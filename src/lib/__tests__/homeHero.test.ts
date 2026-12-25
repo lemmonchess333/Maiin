@@ -492,6 +492,13 @@ describe("the run line: the run in its own numbers", () => {
     });
   });
 
+  it("the first hard session back goes by feel (F3)", () => {
+    expect(runHeroLine(template("tempo_20"), null, "km", true)).toMatchObject({
+      title: expect.stringMatching(/^\d+ min comfortably hard$/),
+      detail: "First harder run back. Go by feel.",
+    });
+  });
+
   it("an easy run's pace, only from a confirmed benchmark", () => {
     const easy = template("easy_30");
     expect(runHeroLine(easy, 370, "km")).toEqual({

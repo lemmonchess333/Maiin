@@ -22,6 +22,7 @@ import { readReturn } from "@/features/program/layoffDetection";
 import {
   continuingRacePlan,
   continuedBlockWeeks,
+  keptInFirstWeek,
   raceWeekFromToday,
 } from "@/features/program/racePlanContinuation";
 import type {
@@ -533,12 +534,7 @@ function racePlanOf(input: RaceGoalPlannerInput) {
     (from) => generateFrom(from, input.runningBaseline),
     { currentDate, weekStart: localWeekKey(now) },
     currentDate,
-    continued
-      ? {
-          runDays: input.existingState?.runDays ?? [],
-          manualCompletions: input.existingState?.manualCompletions,
-        }
-      : undefined
+    keptInFirstWeek(input.existingState, continued)
   );
   return { continued, coming, generateFrom, generated, weekSchedule };
 }

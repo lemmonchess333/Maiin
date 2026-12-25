@@ -264,7 +264,10 @@ function commonProps() {
     revertCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
     carryRunToMonday: vi.fn(async () => APPLIED),
     undoCarriedRun: vi.fn(async () => APPLIED),
-    changeRunPause: vi.fn(async () => ({ status: "applied" as const })),
+    changeRunPause: vi.fn(async () => ({
+      status: "applied" as const,
+      saved: "eased" as const,
+    })),
     repeatRunWeek: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),
@@ -864,7 +867,7 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       run: makeRunDay({ id: "long", templateId: "long_12k", type: "long" }),
       when: "today",
       comesOut: makeRunDay(),
-      hardNext: null,
+      lighter: [],
       alreadyRun: false,
     };
     const name = "Do Sunday’s long run today";
@@ -3281,7 +3284,12 @@ describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
         raceGoal: { distance: "10k", targetDate: "2099-04-18" },
         totalWeeks: 12,
         currentWeek: 0,
-        pause: { kind, since: "2026-05-10", askedWeek: "2026-05-10" },
+        // Said this week: three weeks in, the sheet asks more than how it is.
+        pause: {
+          kind,
+          since: localWeekKey(new Date()),
+          askedWeek: localWeekKey(new Date()),
+        },
       },
       pendingFellBehindPrompt: {
         weekKey: localWeekKey(addLocalDays(new Date(), -7)),
@@ -3301,6 +3309,34 @@ describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "How is it?" }));
     fireEvent.click(screen.getByRole("button", { name: "Better" }));
     expect(props.changeRunPause).toHaveBeenCalledWith({ kind: "better" });
+  });
+
+  it("shows no race-day plan and no taper while the runs are off", () => {
+    const near = (kind: "sore" | "stopped") => {
+      const state = paused(kind);
+      const raceGoal = {
+        distance: "10k" as const,
+        targetDate: localDateString(addLocalDays(new Date(), 4)),
+        targetTimeS: 3000,
+      };
+      state.runPlan!.raceGoal = raceGoal;
+      state.runPlan!.currentWeek = 11;
+      const props = commonProps();
+      const { container, unmount } = renderSection(
+        {
+          ...props,
+          profile: { ...props.profile, runMode: "race_prep", raceGoal },
+        },
+        state
+      );
+      const text = container.textContent ?? "";
+      unmount();
+      return text;
+    };
+    expect(near("sore")).toMatch(/Race-day plan.*Splits/);
+    const off = near("stopped");
+    expect(off).not.toMatch(/Taper week|First week back/);
+    expect(off).not.toMatch(/Race-day plan|Splits/);
   });
 
   it("opens the question from Home's link, and drops it from the address once closed", async () => {

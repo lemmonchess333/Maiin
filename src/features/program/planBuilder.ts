@@ -6,6 +6,7 @@ import {
   continuingRacePlan,
   continuedBlockWeeks,
   racePlanStartedOn,
+  keptInFirstWeek,
   raceWeekFromToday,
 } from "./racePlanContinuation";
 /**
@@ -1282,12 +1283,7 @@ function buildRunPlan(
         }),
       { currentDate: input.currentDate, weekStart },
       input.currentDate,
-      continued
-        ? {
-            runDays: input.existingState?.runDays ?? [],
-            manualCompletions: input.existingState?.manualCompletions,
-          }
-        : undefined
+      keptInFirstWeek(input.existingState, continued)
     );
     const totalWeeks = continuedBlockWeeks(racePlan.totalWeeks, continued);
     const startedOn = racePlanStartedOn(continued, input.currentDate);
@@ -1529,9 +1525,12 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   // in the plan's first full week (the runs never read the lifts).
   // D2: a plan saved while something hurts, or ill, keeps the pause: its
   // week is built as ever, then eased or emptied.
-  const pause = input.preserveHistory
-    ? input.existingState?.runPlan?.pause
-    : undefined;
+  // One from a plan that has ended goes with it: the server keeps a finished
+  // race's plan, with its race taken off, and someone ill before a race they
+  // missed was given no runs on the next plan they made, two months on.
+  const kept = input.preserveHistory ? input.existingState?.runPlan : undefined;
+  const pause =
+    kept?.mode === "race_prep" && !kept.raceGoal ? undefined : kept?.pause;
   const { runDays, runPlan, firstFullWeek } = keepPause(
     buildRunPlan(
       pause && input.existingState
@@ -1604,6 +1603,12 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
       ? input.existingState
       : undefined;
   const weekNumber = carried ? carried.weekNumber : 1;
+  // "Run it easy" stands while its race does (`easyRace.ts`), and says
+  // nothing of another.
+  const easyRaceOn =
+    carried?.easyRaceOn && carried.easyRaceOn === runPlan?.raceGoal?.targetDate
+      ? carried.easyRaceOn
+      : undefined;
   const manualCompletions = carried
     ? keptManualCompletions(carried, runDays)
     : undefined;
@@ -1673,6 +1678,14 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     ...(manualCompletions ? { manualCompletions } : {}),
     ...(deloadSnapshot ? { deloadSnapshot } : {}),
     ...(easeSnapshot ? { easeSnapshot } : {}),
+    ...(easyRaceOn ? { easyRaceOn } : {}),
+    // The weeks as they ended, which Sunday's long run is offered from on
+    // Monday, and the days the plan held no runs.
+    ...(carried?.runWeekHistory
+      ? { runWeekHistory: carried.runWeekHistory }
+      : {}),
+    ...(carried?.runsOff ? { runsOff: carried.runsOff } : {}),
+    ...(carried?.restedRunDays ? { restedRunDays: carried.restedRunDays } : {}),
   };
 
   const output: PlanBuilderOutput = {

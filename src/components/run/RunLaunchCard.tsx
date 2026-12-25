@@ -1,3 +1,4 @@
+import { FIRST_HARD_BACK_LINE } from "@/lib/returnRunWhy";
 import { useState, type ReactNode } from "react";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import type { RacePaceWork } from "@/lib/racePace";
@@ -239,6 +240,7 @@ export default function RunLaunchCard({
                 With no pace to prescribe (Run20 (1)) it is how a quality
                 session is held; a second effort line beside it said the same
                 thing twice. */}
+            {prefill.byFeel && `${FIRST_HARD_BACK_LINE} `}
             {about.feel}
             {workout.config.strides &&
               ` ${workout.estimatedDuration} min in all, strides included.`}

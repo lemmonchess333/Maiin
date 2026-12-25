@@ -14,9 +14,11 @@ import {
   PAUSE_CHECK,
   PAUSE_REASONS,
   PAUSE_SAFETY,
-  PAUSE_STATUS,
+  GET_HELP_NOW,
   boneQuestionDue,
   pauseQuestionDue,
+  pauseReasonOf,
+  pauseStatusOn,
   runsAreOff,
   type PauseReason,
   type RunPause,
@@ -24,15 +26,22 @@ import {
 } from "@/lib/runPause";
 import { cn } from "@/lib/utils";
 
-/** The two lines that stand wherever these are asked or answered. */
-function SafetyLines() {
+/** The line that says when to get help now, over the answers: under them it
+ *  sat behind the buttons on a small phone at large text. */
+const HelpNow = () => <p className="text-xs text-foreground">{GET_HELP_NOW}</p>;
+
+/** Who to see, and when: the rest of what stands wherever these are asked or
+ *  answered (`PAUSE_SAFETY`). */
+function SafetyLines({ reason }: { reason: PauseReason }) {
   return (
     <div className="space-y-2 border-t border-border/60 pt-3">
-      {PAUSE_SAFETY.map((line) => (
-        <p key={line} className="text-xs text-foreground">
-          {line}
-        </p>
-      ))}
+      {PAUSE_SAFETY[reason]
+        .filter((line) => line !== GET_HELP_NOW)
+        .map((line) => (
+          <p key={line} className="text-xs text-foreground">
+            {line}
+          </p>
+        ))}
     </div>
   );
 }
@@ -52,7 +61,7 @@ export function RunPauseAsk({
   onBack: () => void;
   onSave: (kind: RunPauseKind) => void;
 }) {
-  const { label, question, answers } = PAUSE_REASONS[reason];
+  const { label, note, question, answers } = PAUSE_REASONS[reason];
   const [picked, setPicked] = useState<RunPauseKind | null>(null);
   return (
     <>
@@ -60,6 +69,7 @@ export function RunPauseAsk({
         <HeartPulse className="size-4 text-running" aria-hidden="true" />
         {label}
       </div>
+      <HelpNow />
       <p className="text-sm text-muted-foreground">{question}</p>
       {answers
         .filter((answer) => answer.kind !== current)
@@ -86,8 +96,12 @@ export function RunPauseAsk({
             </button>
           );
         })}
-      <SafetyLines />
-      <div className="flex gap-2 pt-1">
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+      <SafetyLines reason={reason} />
+      {/* Stays in view: at large text on a small phone the answers and the
+          lines under them are taller than the sheet. It covers the sheet's
+          own bottom padding. */}
+      <div className="sticky -bottom-6 z-10 -mx-4 -mb-6 flex gap-2 border-t border-border/60 bg-background px-4 pb-6 pt-3">
         <Button variant="outline" fullWidth onClick={onBack} disabled={busy}>
           Back
         </Button>
@@ -113,6 +127,7 @@ export function RunPauseStatus({
   pause,
   todayKey,
   busy,
+  takesBack = false,
   onChange,
   onWorse,
 }: {
@@ -120,14 +135,21 @@ export function RunPauseStatus({
   /** Local "YYYY-MM-DD". */
   todayKey: string;
   busy: boolean;
+  /** "Better" puts the week back as it was. */
+  takesBack?: boolean;
   onChange: (change: RunPauseChange) => void;
   /** Ask the question again, with the answer that takes the runs off. */
   onWorse: () => void;
 }) {
-  const { title, body } = PAUSE_STATUS[pause.kind];
+  const { title, body } = pauseStatusOn(pause, todayKey);
   const off = runsAreOff(pause);
   const asking = pauseQuestionDue(pause, todayKey);
   const cleared = pause.kind === "stopped" && pause.bone === true;
+  // The question about a bone injury stands alone: "Better" beside it was a
+  // way past it.
+  const asksBone = boneQuestionDue(pause, todayKey);
+  // Leaving the run and walk is asked once more.
+  const [leaving, setLeaving] = useState(false);
   const row = (label: string, change: RunPauseChange, primary = false) => (
     <Button
       key={label}
@@ -154,40 +176,84 @@ export function RunPauseStatus({
         </p>
       </div>
 
-      {boneQuestionDue(pause, todayKey) && (
+      <HelpNow />
+
+      {asksBone && (
         <div className="space-y-2 pt-1">
           <p className="text-sm font-semibold text-foreground">
             {BONE_QUESTION.question}
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {row(BONE_QUESTION.yes, { kind: "same", bone: true })}
             {row(BONE_QUESTION.no, { kind: "same", bone: false })}
           </div>
         </div>
       )}
 
-      {pause.kind === "ladder" ? (
-        <div className="flex flex-wrap gap-2 pt-1">
-          {row(PAUSE_CHECK.ladderWorse, { kind: "pause", pause: "stopped" })}
-          {row(PAUSE_CHECK.ladderDone, { kind: "better" })}
-        </div>
+      {asksBone ? null : pause.kind === "ladder" ? (
+        leaving ? (
+          <div className="space-y-2 pt-1">
+            <p className="text-sm font-semibold text-foreground">
+              {PAUSE_CHECK.ladderAsk}
+            </p>
+            {row(PAUSE_CHECK.ladderYes, { kind: "better" }, true)}
+            <Button
+              variant="outline"
+              fullWidth
+              disabled={busy}
+              onClick={() => setLeaving(false)}
+            >
+              {PAUSE_CHECK.ladderNo}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2 pt-1">
+            {row(PAUSE_CHECK.ladderWorse, { kind: "pause", pause: "stopped" })}
+            <Button
+              variant="outline"
+              fullWidth
+              disabled={busy}
+              onClick={() => setLeaving(true)}
+            >
+              {PAUSE_CHECK.ladderDone}
+            </Button>
+          </div>
+        )
       ) : (
         <div className="space-y-2 pt-1">
           <p className="text-sm font-semibold text-foreground">
-            {PAUSE_CHECK.question}
+            {cleared ? BONE_QUESTION.cleared : PAUSE_CHECK.question}
           </p>
           {cleared ? (
-            row(BONE_QUESTION.start, { kind: "pause", pause: "ladder" }, true)
+            <>
+              {row(
+                BONE_QUESTION.start,
+                { kind: "pause", pause: "ladder" },
+                true
+              )}
+              {row(BONE_QUESTION.notYet, { kind: "same" })}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onChange({ kind: "same", bone: false })}
+                className="min-h-[44px] text-xs text-muted-foreground underline underline-offset-2 disabled:opacity-50"
+              >
+                {BONE_QUESTION.undo}
+              </button>
+            </>
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                {PAUSE_CHECK.betterResult}
+                {takesBack
+                  ? PAUSE_CHECK.takenBackResult
+                  : PAUSE_CHECK.betterResult}
               </p>
               {row(PAUSE_CHECK.better, { kind: "better" }, true)}
             </>
           )}
           <div className="flex gap-2">
             {asking &&
+              !cleared &&
               row(off ? PAUSE_CHECK.notYet : PAUSE_CHECK.same, {
                 kind: "same",
               })}
@@ -204,7 +270,7 @@ export function RunPauseStatus({
           </div>
         </div>
       )}
-      <SafetyLines />
+      <SafetyLines reason={pauseReasonOf(pause)} />
     </>
   );
 }

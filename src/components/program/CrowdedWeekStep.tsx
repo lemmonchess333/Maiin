@@ -100,6 +100,12 @@ export default function CrowdedWeekStep({
           <p aria-live="polite" className="pt-1 text-sm text-foreground">
             {crowdedWeekLine(week)}
           </p>
+          {week.easyInPlace && (
+            <p className="text-sm text-muted-foreground">
+              Your weeks have been crowded for a while, so this one keeps an
+              easy run in place of a faster one.
+            </p>
+          )}
           <ul aria-label="Your runs this week" className="space-y-2">
             {[...week.kept, ...week.out]
               .sort((a, b) => a.date.localeCompare(b.date))

@@ -823,6 +823,7 @@ describe("StackedCTACards — a session under way", function () {
           body: "Running comes back when you say so.",
           off: true,
           target: "/program?tab=run&adjust=1",
+          action: "How is it?",
         },
       },
       navigate
@@ -837,6 +838,38 @@ describe("StackedCTACards — a session under way", function () {
     expect(screen.queryByText(/A walk/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "How is it?" }));
     expect(navigate).toHaveBeenCalledWith("/program?tab=run&adjust=1");
+  });
+
+  it("says whether to race on a solid card over the hero's photograph", () => {
+    const race = {
+      title: "Your race is on Sunday",
+      body: "Your runs are off, so the plan has you skip it.",
+      off: true,
+      race: true as const,
+      target: "/program?tab=run",
+      action: "Your race",
+    };
+    const banner = (pause: TodaySession["pause"]) => {
+      const { container, unmount } = renderCards({ ...restDay(), pause });
+      const classes = [
+        ...(container.querySelector("[role=status]")?.classList ?? []),
+      ];
+      const isFirst = container.firstElementChild?.firstElementChild?.contains(
+        container.querySelector("[role=status]")
+      );
+      unmount();
+      return { classes, isFirst };
+    };
+    const over = banner(race);
+    expect(over.isFirst).toBe(true);
+    // The card's surface, whose contrast tokenContrast.test.ts holds: a wash
+    // let the photograph through under dark text.
+    expect(over.classes).toContain("bg-card");
+    expect(over.classes.filter((name) => /^bg-.*\/\d/.test(name))).toEqual([]);
+    // Under the hero it stands on the page, as every other banner does.
+    expect(banner({ ...race, race: undefined }).classes).not.toContain(
+      "bg-card"
+    );
   });
 
   it("leads the stack with a session that is not today's card", function () {

@@ -6,6 +6,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { offOn } from "@/lib/runPause";
 import { beforeStart } from "@/lib/startDay";
 import {
   dayTypeFor,
@@ -30,9 +31,11 @@ import {
  * the runs, pinned to their dates, so a run moved to another day, or a
  * taper week that drops one, leaves its old day at rest. The two days
  * before a race and race day hold no lifting (`isRaceRestDay`), so a lift
- * on one of them is the plan's rest too. A past week is read as the app
- * reads it everywhere (`trainingWeek.ts`): its runs from the pattern, since
- * the plan keeps only the current week's run days.
+ * on one of them is the plan's rest too. Nor is a day the plan held off
+ * because something hurt or the person was ill (`offOn`), the lifts of an
+ * illness included. A past week's runs are read from the pattern, but for
+ * the run weekdays the plan gave no run on, which the rollover keeps
+ * (`ProgramState.restedRunDays`).
  *
  * Not a rest day:
  * - a planned session not done, skipped or not: a day off the plan is
@@ -82,15 +85,15 @@ export function isPlannedRestDay(
     currentWeekKey,
     todayKey,
   });
-  const type = dayTypeFor(
-    resolved,
-    runsWrittenForWeek(
-      programState,
-      localWeekKey(parseLocalDate(dateKey)),
-      currentWeekKey
-    )
-  );
-  if (type === "rest") return true;
+  const weekKey = localWeekKey(parseLocalDate(dateKey));
+  const off = offOn(programState, dateKey);
+  const heldNoRun =
+    off.runs ||
+    (weekKey < currentWeekKey
+      ? programState?.restedRunDays?.includes(dateKey) === true
+      : runsWrittenForWeek(programState, weekKey, currentWeekKey));
+  const type = dayTypeFor(resolved, heldNoRun);
+  if (type === "rest" || (type === "lift" && off.lifts)) return true;
   // A race's rest days hold no lifting, so a lift there is the plan's rest.
   return type === "lift" && isRaceRestDay(programState?.runPlan, dateKey);
 }

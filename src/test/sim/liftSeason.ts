@@ -51,7 +51,7 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
 import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
-import { longRunOffer } from "@/features/program/carriedRun";
+import { lighterAfterCarry, longRunOffer } from "@/features/program/carriedRun";
 import type { SavedRun } from "@/lib/savedRuns";
 import {
   isRunDayComplete,
@@ -153,6 +153,7 @@ import {
   pausedPlan,
   stillPaused,
 } from "@/features/program/runPauseChange";
+import { keepsEasyFirst } from "@/features/program/crowdedRunWeeks";
 import { crowdedWeekLine, planCrowdedWeek } from "@/lib/crowdedWeek";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
@@ -1600,7 +1601,13 @@ export function simulateLiftSeason(
       if (offer?.run.id)
         send(
           date,
-          { kind: "carryRunToMonday", runDayId: offer.run.id },
+          {
+            kind: "carryRunToMonday",
+            runDayId: offer.run.id,
+            ...(today === 1
+              ? { runSwaps: lighterAfterCarry(state, date) }
+              : {}),
+          },
           today === 0
             ? "put the long run on tomorrow"
             : "did Sunday’s long run on Monday"
@@ -1616,6 +1623,7 @@ export function simulateLiftSeason(
       const cut = planCrowdedWeek(state.runDays ?? [], date, crowded.runs, {
         isDone: (id) => isRunDayComplete(id, claims),
         returning: false,
+        easyFirst: keepsEasyFirst(state.runWeekHistory, weekOf(date)),
       });
       if (!cut) return;
       if (!crowded.atRandom) {
@@ -1634,6 +1642,7 @@ export function simulateLiftSeason(
       // Its own draws, so the runner's days are the same either way.
       const draw = mulberry32(options.seed * 1009 + week);
       const runs = [...cut.kept, ...cut.out]
+        .sort((a, b) => a.id.localeCompare(b.id))
         .map((run) => ({ run, at: draw() }))
         .sort((a, b) => a.at - b.at);
       for (const { run } of runs.slice(crowded.runs))

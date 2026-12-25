@@ -3,12 +3,8 @@ import {
   useTrainingFuelData,
   useTrainingTimelineSessions,
 } from "./useTrainingFuelData";
-import {
-  localDateString,
-  localWeekKey,
-  parseLocalDate,
-} from "@/lib/dateHelpers";
-import { layoutWithRunsOff, runsOffInWeek } from "@/lib/runPause";
+import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { layoutWithRunsOff, offOn } from "@/lib/runPause";
 import { useAuth } from "@/lib/auth";
 import {
   getAdjustedTargets,
@@ -219,7 +215,7 @@ function computePlannedTargets(
           profile?.weeklyWorkoutsTarget || 3,
           getWeeklyRunTarget(profile) || 2
         ),
-    runsOffInWeek(program?.runPlan, localWeekKey(date))
+    offOn(program, localDateString(date))
   );
 
   const dayType = getDayTypeForDate(date, schedule);
@@ -317,10 +313,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       profile?.weekSchedule && profile.weekSchedule.length === 7
         ? layoutWithRunsOff(
             profile.weekSchedule,
-            runsOffInWeek(
-              programForNutrition?.runPlan,
-              localWeekKey(targetDate)
-            )
+            offOn(programForNutrition, localDateString(targetDate))
           )
         : undefined;
     const intensity = classifyDayIntensity({

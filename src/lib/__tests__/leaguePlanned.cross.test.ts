@@ -514,4 +514,26 @@ describe("the league's own rule on top", () => {
       }).runs.planned
     ).toBe(1);
   });
+
+  it("keeps the lifting days of an illness in the score", () => {
+    const profile = { weekSchedule: schedule({ 1: "lift", 3: "lift" }) };
+    const programState = {
+      runPlan: {
+        mode: "rolling" as const,
+        pause: { kind: "ill" as const, since: THIS_WEEK, askedWeek: THIS_WEEK },
+      },
+    };
+    expect(server.leaguePlanned(profile, programState, THIS_WEEK).lifts).toBe(
+      2
+    );
+    expect(
+      trainingWeek({
+        weekKey: THIS_WEEK,
+        profile: profile as never,
+        programState,
+        workouts: [],
+        runs: [],
+      }).lifts.planned
+    ).toBeNull();
+  });
 });

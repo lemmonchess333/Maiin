@@ -42,6 +42,9 @@ export interface CrowdedWeekContext {
   /** The runner is in the weeks back from time off, or a long break is
    *  still on, and the plan has already cut the week. */
   returning: boolean;
+  /** The weeks before were crowded too: an easy run is kept before a faster
+   *  one (`keepsEasyFirst`). */
+  easyFirst?: boolean;
 }
 
 export interface CrowdedWeek {
@@ -53,6 +56,8 @@ export interface CrowdedWeek {
    *  person has said what this week holds, and Monday's check must not
    *  count a run they missed before saying so. */
   missed: CrowdedRun[];
+  /** An easy run stays in place of a faster one (`easyFirst`). */
+  easyInPlace: boolean;
 }
 
 function crowdedRun(rd: ScheduledRunDay): CrowdedRun | null {
@@ -117,9 +122,12 @@ function daysClear(run: CrowdedRun, kept: readonly CrowdedRun[]): number {
  * The long run and one faster session first because fitness holds for
  * weeks on two sessions a week when the hard running stays (Spiering 2021,
  * doi 10.1519/jsc.0000000000003964, abstract). The order under them is a
- * Tropos heuristic.
+ * Tropos heuristic. `easyFirst` puts the easy run before the faster one.
  */
-function inOrderKept(left: readonly CrowdedRun[]): CrowdedRun[] {
+function inOrderKept(
+  left: readonly CrowdedRun[],
+  easyFirst = false
+): CrowdedRun[] {
   const order: CrowdedRun[] = [];
   const minutes = (run: CrowdedRun) => run.template.estimatedDuration;
   const scores: Record<RunPart, (run: CrowdedRun) => readonly number[]> = {
@@ -143,7 +151,10 @@ function inOrderKept(left: readonly CrowdedRun[]): CrowdedRun[] {
     if (best) order.push(best);
     return !!best;
   };
-  for (const part of ["long", "faster", "easy", "long"] as const) take(part);
+  const first = easyFirst
+    ? (["long", "easy", "faster", "long"] as const)
+    : (["long", "faster", "easy", "long"] as const);
+  for (const part of first) take(part);
   for (const part of ["easy", "long", "faster"] as const) while (take(part));
   return order;
 }
@@ -170,15 +181,17 @@ export function planCrowdedWeek(
   const week = crowdedWeekRuns(runDays, todayKey, context);
   if (!week || !Number.isInteger(keep) || keep < 1 || keep >= week.left.length)
     return null;
-  const stays = new Set(
-    inOrderKept(week.left)
-      .slice(0, keep)
-      .map((run) => run.id)
-  );
+  const staying = (easyFirst?: boolean) =>
+    inOrderKept(week.left, easyFirst).slice(0, keep);
+  const kept = staying(context.easyFirst);
+  const stays = new Set(kept.map((run) => run.id));
+  const fasterIn = (runs: readonly CrowdedRun[]) =>
+    runs.some((run) => run.part === "faster");
   return {
     kept: week.left.filter((run) => stays.has(run.id)),
     out: week.left.filter((run) => !stays.has(run.id)),
     missed: week.missed,
+    easyInPlace: !fasterIn(kept) && fasterIn(staying()),
   };
 }
 

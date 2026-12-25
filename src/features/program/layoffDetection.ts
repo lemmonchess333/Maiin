@@ -42,8 +42,9 @@
  * This module REPORTS. It does not prescribe — the policy lives in the
  * generator, which is the only place that knows what a week should contain.
  */
-import { isVolumeEligible, type RunRecord } from "@/lib/runStatsEligibility";
 import { isNotThisWeek } from "@/lib/scheduledRunStatus";
+import { isVolumeEligible, type RunRecord } from "@/lib/runStatsEligibility";
+import { runsAreOff, type RunPauseKind } from "@/lib/runPause";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import type { RanAll, RunningBefore } from "@/types/run";
 import {
@@ -360,13 +361,17 @@ export function soonAfterBreak(
 }
 
 /** Whether week `weekKey` waits for its time trial: too soon after the
- *  return the plan is built for, or after a break in the runs read that
- *  missed no planned run and so is no return. */
+ *  return the plan is built for (longer where that is from something that
+ *  hurt, `hillsFrom`), or after a break in the runs read that missed no
+ *  planned run and so is no return. */
 export const trialWaits = (
   comingBack: ComingBack | null | undefined,
   breaks: readonly BreakBetweenRuns[],
   weekKey: string
 ): boolean =>
+  (!!comingBack &&
+    weekKey >= localWeekKey(parseLocalDate(comingBack.back)) &&
+    weekKey < hillsFrom(comingBack)) ||
   [...(comingBack ? [comingBack] : []), ...breaks].some((one) =>
     soonAfterBreak(one, weekKey)
   );
@@ -384,7 +389,7 @@ export const breaksInRuns = (
 
 /** Days off, short of `LAYOFF_DETRAINED_DAYS`, from which one planned run
  *  missed makes a break. A Tropos heuristic. */
-const LONG_GAP_DAYS = 14;
+export const LONG_GAP_DAYS = 14;
 
 /** Planned runs missed that make a week or more off a break. One missed
  *  Wednesday is a seven-day gap for someone who runs twice a week, and is
@@ -455,8 +460,11 @@ const plannedRunsOf = (
 /**
  * The planned runs that went by between `lastRun` and `back`, neither day
  * counted: the days of the plan's own runs with none done. A run marked done
- * by hand was run. One skipped was not, whatever the reason: this weighs the
- * running missed, and says nothing about whose fault it was. A recovery or
+ * by hand was run. One skipped was not, whatever the reason, and one taken out
+ * of a crowded week (D1) wasn't either: this weighs the running missed, and
+ * says nothing about whose fault it was. Left out, a month of crowded weeks
+ * with the long run alone was followed by two hard sessions and three times
+ * the running; the same runs missed in silence gave one. A recovery or
  * another week that planned no run misses none. Null with no planned runs
  * at all: a first plan, or running new to one.
  */
@@ -467,18 +475,33 @@ export function missedPlannedRuns(
 ): number | null {
   const planned = record ? plannedRunsOf(record) : [];
   if (planned.length === 0) return null;
-  const days = new Set<string>();
-  for (const { run, done } of planned)
-    if (
-      run.date &&
-      run.date > lastRun &&
-      run.date < back &&
-      !done &&
-      // D1: taken out of a crowded week, which planned it no longer.
-      !isNotThisWeek(run)
+  return new Set(missedBetween(planned, lastRun, back).map((run) => run.date))
+    .size;
+}
+
+const missedBetween = (
+  planned: ReturnType<typeof plannedRunsOf>,
+  lastRun: string,
+  back: string
+) =>
+  planned
+    .filter(
+      ({ run, done }) =>
+        !!run.date && run.date > lastRun && run.date < back && !done
     )
-      days.add(run.date);
-  return days.size;
+    .map(({ run }) => run);
+
+/** Whether every run missed between two days was taken out of a crowded week
+ *  (D1). */
+function isCrowdedOut(
+  record: PlannedRunsRecord | null | undefined,
+  lastRun: string,
+  back: string
+): boolean {
+  const missed = record
+    ? missedBetween(plannedRunsOf(record), lastRun, back)
+    : [];
+  return missed.length > 0 && missed.every(isNotThisWeek);
 }
 
 /** How long the plan keeps the runs marked done by hand
@@ -613,6 +636,45 @@ function runningBefore(
   };
 }
 
+/**
+ * What someone was running when they said something hurts, in minutes: the
+ * week just gone, or a usual one of the last four where that held more, and
+ * the longest run of the month. Null with no run in it. The plan's own weeks
+ * while it hurts hold no more (`RunPause.most`).
+ */
+export function runningHeldAt(
+  runs: readonly DatedRun[],
+  asOfKey: string,
+  record: PlannedRunsRecord | null | undefined
+): { week: number; run: number } | null {
+  const read = eligibleRuns(runsForReturn(runs, asOfKey, record));
+  const minutesOf = (run: DatedRun) => (run.duration ?? 0) / 60;
+  const between = (from: string, to: string) =>
+    read.filter((run) => run.date! >= from && run.date! < to).map(minutesOf);
+  const monday = localWeekKey(parseLocalDate(asOfKey));
+  const first =
+    lastDayOf(read.map((run) => run.date!)) &&
+    read.map((run) => run.date!).reduce((a, b) => (a < b ? a : b));
+  const weeks = Array.from({ length: RECENT_RUN_DAYS / 7 }, (_, i) =>
+    shiftDays(monday, -7 * (i + 1))
+  )
+    // The runs read say nothing of the weeks before the first of them.
+    .filter((key, i) => i === 0 || (!!first && key >= first))
+    .map((key) =>
+      between(key, shiftDays(key, 7)).reduce((sum, m) => sum + m, 0)
+    );
+  const usual = weeks.reduce((sum, m) => sum + m, 0) / weeks.length;
+  const run = Math.max(
+    0,
+    ...between(
+      shiftDays(asOfKey, -LONGEST_RECENT_RUN_DAYS),
+      shiftDays(asOfKey, 1)
+    )
+  );
+  const week = Math.round(Math.max(weeks[0], usual));
+  return week > 0 && run > 0 ? { week, run: Math.round(run) } : null;
+}
+
 /** The most of what two reads of the same running show: the runs read are
  *  the latest 20, so a later one shows less of the weeks before a break. */
 const mostOf = (a: RunningBefore, b: RunningBefore): RunningBefore => ({
@@ -691,6 +753,11 @@ export function comingBackOn(
       daysOff: offAltogether(days, left),
       before: mostOf(before, earlier),
       ...(left > 0 && { left }),
+      ...((isKept
+        ? kept.crowdedOut
+        : left === 0 && isCrowdedOut(record, lastRun, back)) && {
+        crowdedOut: true as const,
+      }),
       ...(next === undefined && { isAway: true }),
     };
   });
@@ -714,35 +781,83 @@ const offAltogether = (days: number, left: number): number =>
   );
 
 /** What a return from a pause carries besides a break's (`ComingBack`). */
-const fromPause = ({ pausedFrom, offFrom, climbsFrom }: ComingBack) => ({
+const fromPause = ({
+  pausedFrom,
+  climbsFrom,
+  longestOn,
+  startsLow,
+  fromPain,
+  alternateWeeks,
+}: ComingBack) => ({
   ...(pausedFrom && { pausedFrom }),
-  ...(offFrom && { offFrom }),
   ...(climbsFrom && { climbsFrom }),
+  ...(longestOn && { longestOn }),
+  ...(startsLow && { startsLow }),
+  ...(fromPain && { fromPain }),
+  ...(alternateWeeks && { alternateWeeks }),
 });
+
+/** Easy running for this long is what the long run climbs from after it, and
+ *  a cold of this long is a return like one with the runs off. A Tropos
+ *  heuristic: a week holds one long run. */
+const PAUSE_HOLDS_DAYS = 7;
+
+/** The weeks after the run and walk ladder with a day between easy runs: two
+ *  once it is finished, four for one left before its end. Three days a week
+ *  became five, three of them in a row. Tropos heuristics. */
+const ALTERNATE_WEEKS = 2;
+const ALTERNATE_WEEKS_LEFT_EARLY = 4;
+
+/** Weeks back from something that hurt before a hill session, or a time
+ *  trial: four, and eight after the run and walk ladder. A second harder
+ *  session a week waits as long after the ladder. Tropos heuristics. */
+const HILLS_AFTER_PAIN_WEEKS = 4;
+const HILLS_AFTER_LADDER_WEEKS = 8;
+
+/** The Monday from which a return holds hills and a time trial again: its
+ *  first week's, unless it is from something that hurt. */
+export const hillsFrom = ({
+  back,
+  fromPain,
+  alternateWeeks,
+}: ComingBack): string =>
+  shiftDays(
+    returnStarts(back),
+    fromPain
+      ? 7 * (alternateWeeks ? HILLS_AFTER_LADDER_WEEKS : HILLS_AFTER_PAIN_WEEKS)
+      : 0
+  );
 
 /** The pause a return is from (`RunPause`, `runPause.ts`). */
 export interface EndedPause {
+  /** What it was when it ended. */
+  kind: RunPauseKind;
   /** The day the person first said so. */
   from: string;
+  /** The day it became what it was when it ended. */
+  since?: string;
   /** The day the runs came off, where they did. */
   offFrom: string | null;
   /** It ended on the run and walk ladder; what they ran before the runs
-   *  came off, where it was read. */
-  ladder?: { before?: RunningBefore };
+   *  came off, where it was read, and whether they left it early. */
+  ladder?: { before?: RunningBefore; early?: boolean };
 }
 
 /**
  * D2: the return a person is given on `asOfKey`, the day they say something
  * no longer hurts or they are well: the one the same days off give anyone
  * (`comingBackOn`), with nothing to miss, since the plan had taken the runs
- * off. Two things a break doesn't have:
+ * off. Three things a break doesn't have:
  *
  *   - they are always given one, the shortest where they were off for under
- *     a week, which is no break by itself: their first run is easy and a
- *     hard session waits two days;
+ *     a week, which is no break by itself;
+ *   - with the runs off until today, however briefly, or a cold of a week or
+ *     more, it starts low (`startsLow`): seven easy days, and a shorter long
+ *     run that is not the day after. Someone better after five days of fever
+ *     had 32 km that same day, and a tempo two days on;
  *   - easy running through it is no gap, and its days are read for the hard
- *     sessions alone (`easyDaysOf`). Said on the way back from an earlier
- *     break, the long run climbs from the longest it held.
+ *     sessions alone (`easyDaysOf`). After a week or more of it the long run
+ *     climbs from the longest it held.
  *
  * The run and walk ladder is no return to the plan's own running: the days
  * off are counted from when the runs came off, and the long run climbs from
@@ -752,14 +867,23 @@ export function comingBackFromPause(
   runs: readonly DatedRun[] | null,
   asOfKey: string,
   record: PlannedRunsRecord | null | undefined,
-  { from, offFrom, ladder }: EndedPause
+  { kind, from, since = from, offFrom, ladder }: EndedPause
 ): ComingBack {
   const read = runsThatCount(runsForReturn(runs, asOfKey, record));
   const lastRun =
     lastDayOf(read.map((run) => run.date!).filter((day) => day < asOfKey)) ??
     shiftDays(from, -1);
   const lately = runningBefore(read, lastRun);
-  const said = { pausedFrom: from, ...(offFrom ? { offFrom } : {}) };
+  const said = {
+    pausedFrom: from,
+    ...((runsAreOff({ kind }) ||
+      // Off, then eased for a few days: they were off a few days ago.
+      (offFrom && wholeDaysTo(since, asOfKey) < PAUSE_HOLDS_DAYS) ||
+      (kind === "cold" && wholeDaysTo(from, asOfKey) >= PAUSE_HOLDS_DAYS)) && {
+      startsLow: true as const,
+    }),
+    ...(kind !== "ill" && kind !== "cold" && { fromPain: true as const }),
+  };
   if (ladder) {
     const daysOff = wholeDaysTo(offFrom ?? from, asOfKey);
     return {
@@ -772,6 +896,9 @@ export function comingBackFromPause(
       before: mostOf(ladder.before ?? lately, lately),
       climbsFrom: { km: lately.longestKm, minutes: lately.longestMinutes },
       ...said,
+      alternateWeeks: ladder.early
+        ? ALTERNATE_WEEKS_LEFT_EARLY
+        : ALTERNATE_WEEKS,
     };
   }
   const earlier = comingBackOn(runs ?? [], lastRun, record);
@@ -784,6 +911,12 @@ export function comingBackFromPause(
     days < LAYOFF_GAP_DAYS &&
     (before.longestKm > lately.longestKm ||
       before.longestMinutes > lately.longestMinutes);
+  const held =
+    kind === "sore" &&
+    days < LAYOFF_GAP_DAYS &&
+    wholeDaysTo(from, asOfKey) >= PAUSE_HOLDS_DAYS
+      ? longestSince(read, from, asOfKey)
+      : null;
   return {
     lastRun,
     back: asOfKey,
@@ -791,10 +924,41 @@ export function comingBackFromPause(
     daysOff: offAltogether(days, left),
     ...(left > 0 && { left }),
     before,
-    ...(heldLonger && {
-      climbsFrom: { km: lately.longestKm, minutes: lately.longestMinutes },
+    ...((held || heldLonger) && {
+      climbsFrom: held?.size ?? {
+        km: lately.longestKm,
+        minutes: lately.longestMinutes,
+      },
     }),
+    ...(held?.before && { longestOn: held.before }),
     ...said,
+  };
+}
+
+/** The longest run from `from` to the day before `to`, and the day of the
+ *  longest in the month before it, where that was longer. Null with no run
+ *  since. */
+function longestSince(
+  runs: readonly DatedRun[],
+  from: string,
+  to: string
+): { size: { km: number; minutes: number }; before?: string } | null {
+  const minutesOf = (run: DatedRun) => (run.duration ?? 0) / 60;
+  const longestOf = (some: readonly DatedRun[]) =>
+    some.reduce<DatedRun | undefined>(
+      (most, run) => (most && minutesOf(most) >= minutesOf(run) ? most : run),
+      undefined
+    );
+  const since = longestOf(runs.filter((r) => r.date! >= from && r.date! < to));
+  if (!since) return null;
+  const month = shiftDays(from, -LONGEST_RECENT_RUN_DAYS);
+  const earlier = longestOf(
+    runs.filter((r) => r.date! >= month && r.date! < from)
+  );
+  return {
+    size: { km: (since.distance ?? 0) / 1000, minutes: minutesOf(since) },
+    ...(earlier &&
+      minutesOf(earlier) > minutesOf(since) && { before: earlier.date }),
   };
 }
 

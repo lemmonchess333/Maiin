@@ -539,7 +539,7 @@ describe("Home — Sunday's long run (D4)", () => {
       run: long,
       when: "today",
       comesOut: runDay(MONDAY),
-      hardNext: null,
+      lighter: [],
       alreadyRun: false,
     };
     const plan = (distance: string) =>

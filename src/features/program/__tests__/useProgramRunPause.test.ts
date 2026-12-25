@@ -120,14 +120,16 @@ describe("saying something hurts, and that it is better", () => {
     );
 
     await act(async () => {
-      await program.current.changeRunPause({ kind: "better" });
+      // Read from the plan saved, not the one on screen.
+      expect(await program.current.changeRunPause({ kind: "better" })).toEqual({
+        status: "applied",
+        saved: "takenBack",
+      });
     });
     expect(stored().runPlan?.pause).toBeUndefined();
-    expect(stored().runPlan?.comingBack).toMatchObject({
-      back: today,
-      pausedFrom: today,
-      offFrom: today,
-    });
+    // Taken back the same day, the week is as it stood.
+    expect(stored().runDays).toEqual(before.runDays);
+    expect(stored().runPlan?.comingBack).toBeUndefined();
     expect(toast.error).not.toHaveBeenCalled();
   });
 

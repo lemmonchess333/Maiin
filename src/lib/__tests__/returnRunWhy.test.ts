@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ComingBack } from "@/features/program/layoffDetection";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { RUN_WALK_TEMPLATE_IDS } from "../workoutTemplates";
-import { hardRunsIn, returnRunWhy, returnWeekNote } from "../returnRunWhy";
+import {
+  hardRunsIn,
+  returnRunWhy,
+  returnSpokenOf,
+  returnWeekNote,
+} from "../returnRunWhy";
 import { runSessionPresentation } from "../runSessionExplainer";
 
 /** The week of Monday 1 March 2027. */
@@ -34,6 +39,17 @@ const back = (daysOff: number): ComingBack => ({
 });
 const SECOND = "2027-03-08";
 const THIRD = "2027-03-15";
+
+describe("returnSpokenOf", () => {
+  const comingBack = { lastRun: "2026-09-06" } as ComingBack;
+  it("is none in a pause, or for a crowded week's gap (D1)", () => {
+    expect(returnSpokenOf({ comingBack })).toBe(comingBack);
+    expect(
+      returnSpokenOf({ comingBack: { ...comingBack, crowdedOut: true } })
+    ).toBeNull();
+    expect(returnSpokenOf(null)).toBeNull();
+  });
+});
 
 describe("the first hard session back (F3)", () => {
   it("says to go by feel, whatever week it falls in", () => {

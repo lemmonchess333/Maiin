@@ -1110,14 +1110,14 @@ describe("DayActionSheet — planned run", () => {
           run: long,
           when: "tomorrow",
           comesOut: null,
-          hardNext: null,
+          lighter: [],
           alreadyRun: false,
         },
       });
       await press("Move to another day");
       expect(screen.queryByRole("group", { name: /Move to/ })).toBeNull();
       expect(
-        screen.getByText("Monday’s own run comes out.")
+        screen.getByText(/^Monday’s own run comes out/)
       ).toBeInTheDocument();
       await press("Tomorrow");
       expect(callbacks.carryRunToMonday).toHaveBeenCalledWith("long");
@@ -1140,7 +1140,7 @@ describe("DayActionSheet — planned run", () => {
           run: long,
           when: "today",
           comesOut: mon,
-          hardNext: null,
+          lighter: [],
           alreadyRun: false,
         },
       });

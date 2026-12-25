@@ -401,7 +401,9 @@ describe("WeekAheadEnding — a race plan behind", () => {
     renderEnding();
     expect(
       await screen.findByRole("region", { name: "Last week didn’t go to plan" })
-    ).toHaveTextContent("Your plan already starts from where you are.");
+    ).toHaveTextContent(
+      "This week’s runs stay as planned. If that’s too much, you can make the week easier."
+    );
     expect(
       screen.queryByRole("button", { name: "Realign my plan" })
     ).toBeNull();

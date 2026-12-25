@@ -17,7 +17,7 @@ import type {
 } from "@/features/program/planShapeLayout";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
-import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
+import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type {
   WorkspaceActivity,
@@ -147,6 +147,10 @@ export function weekRoleNote(
   return "Progressive strength week inside your 4-week cycle.";
 }
 
+/** A run taken out of a crowded week is not on its day any more (D1). */
+const inTheWeek = (activity: WorkspaceActivity) =>
+  activity.completed || !activity.runDay || !isNotThisWeek(activity.runDay);
+
 /**
  * Builds the 7-day Mon–Sun hybrid choreography strip model and a calm 1-line
  * spacing insight directly from `buildTrainingPlanWorkspace`'s days.
@@ -157,7 +161,7 @@ export function buildWeekRhythm(
   const raw = days.map((day) => {
     const active = day.beforeStart
       ? []
-      : day.activities.filter((a) => !a.notDone);
+      : day.activities.filter((a) => !a.notDone && inTheWeek(a));
     const lifts = active.filter((a) => a.kind === "lift");
     const runs = active.filter((a) => a.kind === "run");
     const liftLoad = lifts.reduce((sum, a) => sum + activityWeight(a), 0);
@@ -219,7 +223,11 @@ export function buildWeekRhythm(
   // a lift and a run on one Tuesday read as "separate days", and its own
   // day as a recovery day.
   const kindsOn = (day: WorkspaceDay) =>
-    new Set(day.beforeStart ? [] : day.activities.map((a) => a.kind));
+    new Set(
+      day.beforeStart
+        ? []
+        : day.activities.filter(inTheWeek).map((activity) => activity.kind)
+    );
   const spacingInsight = computeSpacingInsight(
     rhythmDays,
     hasAnyLift,
@@ -257,7 +265,7 @@ function computeSpacingInsight(
     if (days[i].hasHardRun && days[i + 1].hasHardRun) {
       return {
         tone: "warn",
-        text: `Demanding runs sit back-to-back (${days[i].shortLabel} and ${days[i + 1].shortLabel}) — moving one leaves fresher legs.`,
+        text: `Demanding runs are on days in a row (${days[i].shortLabel} and ${days[i + 1].shortLabel}). Moving one leaves fresher legs.`,
       };
     }
   }
@@ -276,7 +284,7 @@ function computeSpacingInsight(
       }
       return {
         tone: "hybrid",
-        text: `${stackedHard.shortLabel} shares a demanding run and a lift — keep effort steady and refuel between sessions.`,
+        text: `${stackedHard.shortLabel} shares a demanding run and a lift. Keep effort steady and refuel between sessions.`,
       };
     }
 

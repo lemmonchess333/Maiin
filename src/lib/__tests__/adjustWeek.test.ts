@@ -240,6 +240,17 @@ describe("a crowded week", () => {
     expect(kept(FIVE, 4)).toEqual([MON, TUE, THU, SUN]);
   });
 
+  it("keeps an easy run in the faster one's place after weeks of it", () => {
+    const easyFirst = { ...open, easyFirst: true };
+    const week = (keep: number) => planCrowdedWeek(FIVE, MON, keep, easyFirst)!;
+    expect(week(2).kept.map((r) => r.date)).toEqual([THU, SUN]);
+    expect(week(2).easyInPlace).toBe(true);
+    // With room for both, both stay and there is nothing to say.
+    expect(week(3).kept.map((r) => r.date)).toEqual([TUE, THU, SUN]);
+    expect(week(3).easyInPlace).toBe(false);
+    expect(planCrowdedWeek(FIVE, MON, 2, open)!.easyInPlace).toBe(false);
+  });
+
   it("keeps the faster session with a day clear of the long run", () => {
     // Tuesday's tempo over Saturday's 400s, whichever comes first.
     expect(kept([FIVE[4], FIVE[3], FIVE[1]], 2)).toEqual([TUE, SUN]);

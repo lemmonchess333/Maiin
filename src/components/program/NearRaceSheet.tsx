@@ -7,11 +7,15 @@
  * It asks "Have you been ill?" first. A yes asks about a fever or chest
  * symptoms in the last seven days, and a yes to that says not to race and
  * offers only moving the race or skipping it. Someone whose runs are off
- * because they are ill (D2) has answered the first question, and someone
- * whose runs are off because it hurts to run is offered no easy race.
+ * because they are ill (D2) has answered both already, and someone
+ * whose runs are off because it hurts to run is offered no easy race. One
+ * running easily with something sore goes straight to the race, and one with
+ * a cold is asked about the fever first.
  *
  * The answers are a health detail: they choose what this sheet shows, and
- * are neither saved nor sent (docs/data-model.md).
+ * are neither saved nor sent (docs/data-model.md). A yes to the fever leaves
+ * the plan's runs as they were, so it offers to take them off, which is the
+ * Adjust sheet's to ask and to save ("I'm ill", D2).
  */
 import { useEffect, useRef, useState } from "react";
 import { Footprints } from "lucide-react";
@@ -27,7 +31,8 @@ import {
   type ReturnChoice,
   type ReturnSurface,
 } from "@/lib/lifecycleAnalytics";
-import { PAUSE_SAFETY } from "@/lib/runPause";
+import { WELCOME_BACK_DAYS } from "@/features/program/liftLayoff";
+import { ILL_WEEK_PATH, PAUSE_SAFETY } from "@/lib/runPause";
 
 /** Where moving the race and skipping it go: the run plan, on the race as
  *  it stands, or on a plan with no race date. */
@@ -37,7 +42,15 @@ export const SKIP_RACE_PATH = "/settings/run-plan?goal=keep_fit";
 type Step = "ill" | "symptoms" | "unwell" | "hurts" | "choices";
 
 const firstStep = (race: NearRace): Step =>
-  race.said === "ill" ? "symptoms" : race.said === "hurts" ? "hurts" : "ill";
+  race.said === "ill"
+    ? "unwell"
+    : race.said === "hurts"
+      ? "hurts"
+      : race.said === "sore"
+        ? "choices"
+        : race.said === "cold"
+          ? "symptoms"
+          : "ill";
 
 interface NearRaceSheetProps {
   open: boolean;
@@ -88,11 +101,13 @@ export default function NearRaceSheet({
     staysOpen: true,
     onSelect: async () => setStep(next),
   });
+  // Said to be sore or down with a cold, moving the race comes first.
+  const isHurting = race.said === "sore" || race.said === "cold";
   const runEasy: Choice = {
     id: "run-easy",
     label: "Run it easy",
     pendingLabel: "Saving…",
-    variant: "sport",
+    variant: isHurting ? "secondary" : "sport",
     onSelect: async () => {
       await onRunEasy();
       report("easy_race");
@@ -101,7 +116,7 @@ export default function NearRaceSheet({
   const move: Choice = {
     id: "move-race",
     label: "Move my race",
-    variant: step === "choices" ? "secondary" : "sport",
+    variant: step === "choices" && !isHurting ? "secondary" : "sport",
     onSelect: async () => {
       report("shift");
       onEditPlan(MOVE_RACE_PATH);
@@ -116,6 +131,15 @@ export default function NearRaceSheet({
       onEditPlan(SKIP_RACE_PATH);
     },
   };
+  const takeRunsOff: Choice = {
+    id: "runs-off",
+    label: "Take my runs off",
+    variant: "secondary",
+    onSelect: async () => {
+      report("skip");
+      onEditPlan(ILL_WEEK_PATH);
+    },
+  };
   const notNow: Choice = {
     id: "skip",
     label: "Not now",
@@ -128,9 +152,21 @@ export default function NearRaceSheet({
   };
 
   const line = raceIsInLine(race.daysToRace);
-  const off = race.stillAway
-    ? `It’s been ${race.daysOff} days since your last run`
-    : `You’ve just had ${race.daysOff} days without a run`;
+  // A few days are said by the person, in race week (`pausedNearRace`).
+  const off =
+    race.daysOff < WELCOME_BACK_DAYS
+      ? "You’ve just had time off your runs"
+      : race.stillAway
+        ? `It’s been ${race.daysOff} days since your last run`
+        : `You’ve just had ${race.daysOff} days without a run`;
+  const why =
+    race.said === "sore"
+      ? "It still hurts to run, and there’s no time left to build up before the race."
+      : race.said === "cold"
+        ? "You’ve said you have a cold."
+        : race.isShort
+          ? "Your longest run in the last month is well short of what you’d built, and there’s no time left to build up before the race."
+          : `${off}, and there’s no time left to build up before the race.`;
   const words: Record<Step, { heading: string; lines: string[] }> = {
     ill: { heading: "Have you been ill?", lines: [] },
     symptoms: {
@@ -139,20 +175,28 @@ export default function NearRaceSheet({
     },
     unwell: {
       heading: "Don’t race this one",
-      lines: ["Ask your doctor before you run hard again.", PAUSE_SAFETY[1]],
+      lines: [
+        "Ask your doctor before you run hard again.",
+        PAUSE_SAFETY.ill[1],
+      ],
     },
     hurts: {
       heading: "Your runs aren’t back yet",
       lines: [
         "Moving the race gives you time to come back to it.",
-        PAUSE_SAFETY[0],
+        PAUSE_SAFETY.hurts[0],
       ],
     },
     choices: {
       heading: line,
       lines: [
-        `${off}, and there’s no time left to build up before the race.`,
+        why,
         "Running it easy means no goal time, and walking is fine.",
+        ...(race.said === "sore"
+          ? [PAUSE_SAFETY.hurts[0]]
+          : race.said === "cold"
+            ? [PAUSE_SAFETY.ill[0]]
+            : []),
       ],
     },
   };
@@ -170,7 +214,12 @@ export default function NearRaceSheet({
       answer("symptoms-yes", "Yes", "unwell"),
       notNow,
     ];
-  else if (step === "choices") choices = [runEasy, move, skip, notNow];
+  else if (step === "choices")
+    choices = isHurting
+      ? [move, runEasy, skip, notNow]
+      : [runEasy, move, skip, notNow];
+  else if (step === "unwell" && race.said !== "ill")
+    choices = [move, skip, takeRunsOff, notNow];
   else choices = [move, skip, notNow];
   return (
     <ChoiceSheet

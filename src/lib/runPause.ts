@@ -19,9 +19,8 @@
  * alternate days once someone looking after a bone injury has agreed to it:
  * George 2024, doi 10.1007/s40279-024-02051-y (level IV evidence). The
  * half-length runs with a cold, the long run two rungs down with something
- * sore, the two-week line and the three-week question are Tropos
- * heuristics, and wait on a clinician's read before launch
- * (docs/qa/launch-list.md).
+ * sore, no more running than the week before it, the two-week line and the
+ * three-week question are Tropos heuristics.
  *
  * A HEALTH DETAIL. The answer is stored only for an account that has agreed
  * to health details being stored (`hasCurrentHealthConsent`), only on the
@@ -32,7 +31,7 @@
  * Pure: the week these make is `pausedWeek` (`returnWeek.ts`), and the
  * writes are `runPauseChange.ts`.
  */
-import type { RunningBefore } from "@/types/run";
+import type { RunPause, RunPauseKind } from "@/features/program/programTypes";
 import {
   addLocalDays,
   localDateString,
@@ -40,43 +39,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 
-/**
- *   - `sore`     something hurts and easy running is fine: easy runs only,
- *                and a shorter long run;
- *   - `stopped`  it hurts to run: the runs are off;
- *   - `ill`      an illness that reaches the whole body: the runs are off;
- *   - `cold`     a cold and nothing more: easy runs at half the length;
- *   - `ladder`   back after a bone injury someone is looking after: run and
- *                walk on alternate days, the starter goal's stages.
- */
-export type RunPauseKind = "sore" | "stopped" | "ill" | "cold" | "ladder";
-
-export interface RunPause {
-  kind: RunPauseKind;
-  /** The day it was said, "YYYY-MM-DD". */
-  since: string;
-  /** The day the first was said, where this one took another's place with no
-   *  "Better" between: no run since then was a hard one. */
-  from?: string;
-  /** The Monday of the week it was last asked about. */
-  askedWeek: string;
-  /** `sore`: the most the long run may be, two rungs under the highest when
-   *  it was said, held until it is better. */
-  long?: { km?: number; minutes?: number };
-  /** `stopped`: whether someone is looking after a bone injury, once
-   *  asked. */
-  bone?: boolean;
-  /** The day the runs came off, where they were off before what stands now:
-   *  the weeks from then planned none (`runsOffInWeek`). */
-  offFrom?: string;
-  /** `ladder`: the stage, and the week it began. */
-  stage?: number;
-  stageStartedWeek?: string;
-  /** `ladder`: what they were running before the runs came off, which the
-   *  plan climbs back to after the last stage. The runs read by then are the
-   *  ladder's own. */
-  before?: RunningBefore;
-}
+export type { RunPause, RunPauseKind };
 
 /** Whether a pause takes the runs off altogether. */
 export const runsAreOff = (
@@ -92,35 +55,101 @@ export const pausedFrom = (pause: RunPause): string =>
 export const runsOffFrom = (pause: RunPause): string | null =>
   pause.offFrom ?? (runsAreOff(pause) ? pause.since : null);
 
+/** What says when the plan held no runs: the pause, and the stretches it
+ *  has ended (`ProgramState.runsOff`). A programme is one. */
+export interface OffRecord {
+  runPlan?: { pause?: RunPause } | null;
+  runsOff?: readonly OffSpell[];
+}
+
+/** Days the plan held no runs, `until` the first after them, and whether
+ *  the lifts waited with them. */
+interface OffSpell {
+  from: string;
+  until: string;
+  lifts?: true;
+}
+
+/** The most stretches kept: a streak reads back no further than the ones
+ *  that matter to it. */
+const SPELLS_KEPT = 12;
+
+/**
+ * The programme with the runs off until `today` on its record, where its
+ * pause had them off (`ProgramState.runsOff`). Kept on the programme and not
+ * on the return: a starter goal's plan holds no return, and one who felt
+ * worse the day after "Better" lost the first two weeks of it, and their
+ * streak with them.
+ */
+export function withOffRecorded<T extends OffRecord>(
+  state: T,
+  today: string
+): T {
+  const pause = state.runPlan?.pause;
+  if (!pause || !runsAreOff(pause) || pause.since >= today) return state;
+  return {
+    ...state,
+    runsOff: [
+      ...(state.runsOff ?? []),
+      {
+        from: pause.since,
+        until: today,
+        ...(liftsWait(pause) ? { lifts: true as const } : {}),
+      },
+    ].slice(-SPELLS_KEPT),
+  };
+}
+
 /**
  * Whether the runs of the week starting `weekKey` are off, or were: a week
  * with no run days in it is one the plan emptied, not one not written yet.
- * Said of the weeks gone too, once the runs are back
- * (`ComingBack.offFrom`), so a streak is not broken for the runs the plan
- * itself took off.
+ * Said of the weeks gone too, so a streak is not broken for the runs the
+ * plan itself took off.
  */
 export function runsOffInWeek(
-  runPlan:
-    | { pause?: RunPause; comingBack?: { back: string; offFrom?: string } }
-    | null
-    | undefined,
+  state: OffRecord | null | undefined,
   weekKey: string
 ): boolean {
   const weekOf = (day: string) => localWeekKey(parseLocalDate(day));
-  const pause = runPlan?.pause;
-  const from = pause ? runsOffFrom(pause) : runPlan?.comingBack?.offFrom;
-  if (!from || weekKey < weekOf(from)) return false;
-  if (pause) return runsAreOff(pause) || weekKey < weekOf(pause.since);
-  return weekKey < weekOf(runPlan!.comingBack!.back);
+  const pause = state?.runPlan?.pause;
+  if (pause && runsAreOff(pause) && weekKey >= weekOf(pause.since)) return true;
+  return (state?.runsOff ?? []).some(
+    ({ from, until }) => weekKey >= weekOf(from) && weekKey < weekOf(until)
+  );
 }
 
-/** The usual layout with its run days taken out while the runs are off, for
- *  what reads the layout and not the plan's dates (a day's food, the
+/** What the plan held off on `day`, by what was said then: the runs, and
+ *  with an illness the lifts. A week turned well on the Thursday is off for
+ *  the days before it and no longer. */
+export function offOn(
+  state: OffRecord | null | undefined,
+  day: string
+): { runs: boolean; lifts: boolean } {
+  const pause = state?.runPlan?.pause;
+  if (pause && runsAreOff(pause) && day >= pause.since)
+    return { runs: true, lifts: liftsWait(pause) };
+  const spell = (state?.runsOff ?? []).find(
+    ({ from, until }) => day >= from && day < until
+  );
+  return { runs: !!spell, lifts: spell?.lifts === true };
+}
+
+/** Whether the lifts wait too: with an illness that reaches the whole body.
+ *  The consensus the module cites is about training while ill, not running
+ *  alone. They keep their order and are not offered until it is better. */
+export const liftsWait = (
+  pause: Pick<RunPause, "kind"> | null | undefined
+): boolean => pause?.kind === "ill";
+
+/** The usual layout with its run days taken out while the runs are off, and
+ *  its lifting days with them where those wait too (`offOn`), for what
+ *  reads the layout and not the plan's dates (a day's food, the
  *  training-day reminders). The same array otherwise. */
 export function layoutWithRunsOff<
   T extends { type: "lift" | "run" | "both" | "rest" },
->(schedule: T[], off: boolean): T[] {
-  if (!off) return schedule;
+>(schedule: T[], off: { runs: boolean; lifts: boolean }): T[] {
+  if (off.lifts) return schedule.map((day) => ({ ...day, type: "rest" }));
+  if (!off.runs) return schedule;
   return schedule.map((day) =>
     day.type === "run"
       ? { ...day, type: "rest" as const }
@@ -130,19 +159,30 @@ export function layoutWithRunsOff<
   );
 }
 
-/** Weeks off after which the bone question is asked, once. A Tropos
+/** Weeks of it after which the bone question is asked, once. A Tropos
  *  heuristic. */
 export const BONE_QUESTION_WEEKS = 3;
 
-/** Whether the bone question is due: three weeks into a stop, once. */
+/** Weeks of something hurting after which the plan says to see someone
+ *  first, and keeps a day between the runs. A Tropos heuristic. */
+export const SORE_LONG_WEEKS = 2;
+
+/** The day `weeks` weeks after the first thing said. */
+const weeksInto = (pause: RunPause, weeks: number) =>
+  localDateString(addLocalDays(parseLocalDate(pausedFrom(pause)), 7 * weeks));
+
+/** Whether something has hurt for `SORE_LONG_WEEKS` by `day`, the runs eased
+ *  and not off. */
+export const soreForLong = (pause: RunPause, day: string): boolean =>
+  pause.kind === "sore" && day >= weeksInto(pause, SORE_LONG_WEEKS);
+
+/** Whether the bone question is due: three weeks into something hurting,
+ *  the runs off or not, once. */
 export function boneQuestionDue(pause: RunPause, today: string): boolean {
   return (
-    pause.kind === "stopped" &&
+    (pause.kind === "stopped" || pause.kind === "sore") &&
     pause.bone === undefined &&
-    today >=
-      localDateString(
-        addLocalDays(parseLocalDate(pause.since), BONE_QUESTION_WEEKS * 7)
-      )
+    today >= weeksInto(pause, BONE_QUESTION_WEEKS)
   );
 }
 
@@ -155,21 +195,34 @@ export const pauseQuestionDue = (pause: RunPause, today: string): boolean =>
  *  question is answered. */
 export const ADJUST_WEEK_PARAM = "adjust";
 export const ADJUST_WEEK_PATH = `/program?tab=run&${ADJUST_WEEK_PARAM}=1`;
+/** The same, on "I'm ill". */
+export const ILL_WEEK_PATH = `/program?tab=run&${ADJUST_WEEK_PARAM}=ill`;
 
 /* ─── The words ─────────────────────────────────────────────────── */
 
-/** Shown wherever these are asked or answered. The two weeks are a Tropos
- *  heuristic. */
-export const PAUSE_SAFETY = [
-  "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
-  "Chest pain, fainting or trouble breathing: stop, and get medical help now.",
-] as const;
+/** Said with either reason. */
+export const GET_HELP_NOW =
+  "Chest pain, fainting or trouble breathing: stop, and get medical help now.";
+
+/** Shown wherever these are asked or answered, by what was said. The two
+ *  weeks are a Tropos heuristic. */
+export const PAUSE_SAFETY = {
+  hurts: [
+    "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
+    GET_HELP_NOW,
+  ],
+  ill: [
+    "See a doctor if you’re getting worse, or it lasts more than two weeks.",
+    GET_HELP_NOW,
+  ],
+} as const;
 
 /** The two things a person can say, and the answers each takes. */
 export const PAUSE_REASONS = {
   hurts: {
     label: "Something hurts",
     hint: "Easy runs only, or no runs for now",
+    note: "Your lifts don’t change. To plan them around what’s sore, use Injuries in your lift plan.",
     question: "Does it hurt to run?",
     answers: [
       {
@@ -181,25 +234,26 @@ export const PAUSE_REASONS = {
       {
         kind: "stopped",
         label: "It hurts to run",
-        result:
-          "Your runs come off from today. Running comes back when you say so.",
+        result: "Your runs come off from today, and come back when you say so.",
       },
     ],
   },
   ill: {
     label: "I’m ill",
-    hint: "Shorter runs, or no runs until you’re better",
+    hint: "Short, easy runs, or none until you’re better",
+    note: null,
     question: "How is it?",
     answers: [
       {
         kind: "cold",
         label: "A cold, nothing more",
-        result: "Easy runs at half the length, and no faster runs.",
+        result: "Short, easy runs, and no faster ones.",
       },
       {
         kind: "ill",
         label: "Fever, chest symptoms, aches or a stomach bug",
-        result: "Your runs come off until you say you’re better.",
+        result:
+          "Your runs come off and your lifts wait, until you say you’re better.",
       },
     ],
   },
@@ -208,6 +262,8 @@ export const PAUSE_REASONS = {
   {
     label: string;
     hint: string;
+    /** What it leaves alone, where that is not plain. */
+    note: string | null;
     question: string;
     answers: readonly { kind: RunPauseKind; label: string; result: string }[];
   }
@@ -217,6 +273,11 @@ export type PauseReason = keyof typeof PAUSE_REASONS;
 /** Which of the two a pause came from. */
 export const pauseReasonOf = (pause: RunPause): PauseReason =>
   pause.kind === "ill" || pause.kind === "cold" ? "ill" : "hurts";
+
+/** Over the weeks ahead while the runs are eased or off, which are worked out
+ *  as if it were over by Monday (`asIfBetter`). */
+export const AHEAD_WHILE_PAUSED =
+  "This is the plan if you’re better by Monday. It changes with how long it takes.";
 
 /** What the plan is doing about it, on Home and at the top of the sheet. */
 export const PAUSE_STATUS: Record<
@@ -232,12 +293,12 @@ export const PAUSE_STATUS: Record<
     body: "Running comes back when you say so.",
   },
   ill: {
-    title: "Your runs are off",
-    body: "They come back when you say you’re better.",
+    title: "Rest until you’re better",
+    body: "Your runs are off, and your lifts are kept for when you’re back.",
   },
   cold: {
     title: "Short, easy runs for now",
-    body: "Half the length, and no faster runs, until you say you’re better.",
+    body: "No faster runs until you say you’re better.",
   },
   ladder: {
     title: "Back to running, a step at a time",
@@ -245,14 +306,29 @@ export const PAUSE_STATUS: Record<
   },
 };
 
-/** Asked once, three weeks into a stop. */
+/** Where something has hurt for two weeks (`soreForLong`): who to see comes
+ *  first. */
+const SORE_FOR_LONG = {
+  title: "See a physio or a doctor",
+  body: "It’s hurt for two weeks or more. Your runs are easy, with a day between them, until you say it’s better.",
+};
+
+/** What the plan says of a pause on `day` ("YYYY-MM-DD"). */
+export const pauseStatusOn = (pause: RunPause, day: string) =>
+  soreForLong(pause, day) ? SORE_FOR_LONG : PAUSE_STATUS[pause.kind];
+
+/** Asked once, three weeks into something hurting. */
 export const BONE_QUESTION = {
   question: "Is a doctor or a physio looking after a bone injury?",
   yes: "Yes",
   no: "No",
   /** Shown after a yes, with the way on once they have agreed. */
   wait: "Start running again when they say so.",
-  start: "They say I can run",
+  cleared: "Has your doctor or physio said you can run?",
+  start: "Yes",
+  notYet: "Not yet",
+  /** Takes a yes back. */
+  undo: "I don’t have a bone injury",
 } as const;
 
 /** The weekly question, and what each answer does. */
@@ -266,17 +342,27 @@ export const PAUSE_CHECK = {
   /** What Better does, said before it is tapped. */
   betterResult:
     "Better starts with an easy run, then builds back to your plan. The longer your runs were off, the longer it takes.",
+  /** The same day it was said, with none of its runs done. */
+  takenBackResult: "Better puts this week back as it was.",
   /** The ladder ends by itself; this is the way off it. */
   ladderDone: "Back to my plan",
   ladderWorse: "It hurts to run",
+  /** Asked before it: the plan's own runs have no walk breaks. */
+  ladderAsk: "Have they said you can run without walk breaks?",
+  ladderYes: "Yes, back to my plan",
+  ladderNo: "Not yet",
 } as const;
 
 /** Said once a change has landed. */
 export const PAUSE_SAVED = {
   eased: "Your runs are easier until you say it’s better.",
+  /** Where the week was as easy as this already. */
+  unchanged: "Your runs were easy already. They stay that way.",
   off: "Your runs are off until you say they’re back.",
   ladder: "Your runs start again with running and walking.",
   better: "Your runs are back, starting with an easy one.",
+  /** Taken back the same day. */
+  takenBack: "This week is back as it was.",
   same: "Nothing changes. Tropos asks again on Monday.",
 } as const;
 

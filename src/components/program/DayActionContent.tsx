@@ -1,6 +1,10 @@
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { firstHardBack } from "@/features/program/returnWeek";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import {
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
@@ -307,6 +311,7 @@ export default function DayActionContent({
     ? resolveRunMoveOptions({
         source: run.runDay,
         runDays: programState?.runDays ?? [],
+        lastWeeks: programState?.runWeekHistory,
         weekSchedule: profile?.weekSchedule ?? [],
         todayKey,
         doneIds: new Set(
@@ -419,17 +424,21 @@ export default function DayActionContent({
       unit
     );
   })();
-  const selectedRunMeta = selectedRunTemplate
+  // Its distance, minutes and pace, each its own fact, so the line breaks
+  // between them.
+  const selectedRunMeta: string[] = selectedRunTemplate
     ? [
         // Run21 (5): a long run's minutes at the runner's own pace.
-        runDoseLine(
+        ...runDoseLine(
           selectedRunTemplate,
           longRunPaceSPerKm(profile, programState?.runPlan),
           plannedIntervalPaceSPerKm(profile?.runFitness)
-        ),
+        )
+          .split(" · ")
+          .filter(Boolean),
         ...(selectedRunPace ? [selectedRunPace] : []),
-      ].join(" · ")
-    : null;
+      ]
+    : [];
   // Its fuelling, from the minutes that line gives it.
   const selectedRunFueling = selectedRunTemplate
     ? sessionFuelingLine(
@@ -443,7 +452,8 @@ export default function DayActionContent({
   // Uses the measured max HR, else the age estimate; null when neither exists
   // (then we just don't show the pill — the pace pill still stands alone).
   const selectedRunHr: string[] = (() => {
-    if (!selectedRunTemplate) return [];
+    // The first hard run back is by feel: no pace, and no heart rate.
+    if (!selectedRunTemplate || byFeel) return [];
     const { maxHr } = profileMaxHr(profile);
     return targetHeartRateItems(selectedRunTemplate.type, maxHr, {
       raceDistanceKm: selectedRunTemplate.config.targetDistanceKm,
@@ -474,7 +484,7 @@ export default function DayActionContent({
       returning: returnRunWhy(
         run.runDay,
         programState?.runDays,
-        rp?.comingBack,
+        returnSpokenOf(rp),
         unit,
         byFeel
       ),
@@ -622,17 +632,14 @@ export default function DayActionContent({
                   {selectedRunFueling}
                 </p>
               )}
-              {(selectedRunMeta || selectedRunHr.length > 0) && (
+              {selectedRunMeta.length + selectedRunHr.length > 0 && (
                 /* Distance/duration and the HR zone are facts about the
                    session, so they read as one line — the same MetaLine
                    the command card uses — not as two pills. */
                 <MetaLine
                   size="xs"
                   className="mt-2"
-                  items={[
-                    ...(selectedRunMeta ? [selectedRunMeta] : []),
-                    ...selectedRunHr,
-                  ]}
+                  items={[...selectedRunMeta, ...selectedRunHr]}
                 />
               )}
             </div>
@@ -967,7 +974,8 @@ export default function DayActionContent({
                                   {(mondayType === "run" ||
                                     mondayType === "both") && (
                                     <p className="text-xs text-muted-foreground">
-                                      Monday’s own run comes out.
+                                      Monday’s own run comes out, and the rest
+                                      of next week is lighter.
                                     </p>
                                   )}
                                 </div>

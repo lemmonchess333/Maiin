@@ -121,6 +121,25 @@ describe("lifts", () => {
     expect(runner.lifts.planned).toBeNull();
   });
 
+  it("doesn't plan the lifting days an illness held off", () => {
+    const ill = (since: string) => ({
+      runPlan: {
+        mode: "rolling",
+        pause: { kind: "ill", since, askedWeek: MON },
+      },
+    });
+    const planned = (programState: object) =>
+      week({ programState: programState as never }).lifts.planned;
+    expect(planned(ill(MON))).toBeNull();
+    // Said on Wednesday: Monday's stands.
+    expect(planned(ill(WED))).toBe(1);
+    // Well again on Thursday, Friday's stands, whichever week it is read in.
+    const runsOff = [{ from: MON, until: THU, lifts: true }];
+    expect(planned({ runsOff })).toBe(1);
+    // Off for something that hurts, the lifts are asked for.
+    expect(planned({ runsOff: [{ from: MON, until: THU }] })).toBe(3);
+  });
+
   it("plans from the day the account began", () => {
     // Joined on the Thursday: Monday's and Wednesday's lifts were never planned.
     const counts = week({

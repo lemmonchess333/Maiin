@@ -462,6 +462,11 @@ function parseGoalDeepLink(
     : null;
 }
 
+/** One function for the life of the module, so it runs as the row mounts and
+ *  not on every draw. */
+const bringIntoView = (row: HTMLElement | null) =>
+  row?.scrollIntoView?.({ block: "center" });
+
 /** `?runDays=3` (`runDaysPath`): the number of run days to open on, or null. */
 function parseRunDaysLink(params: URLSearchParams): number | null {
   const days = Number(params.get(RUN_DAYS_PARAM));
@@ -1787,12 +1792,31 @@ export default function RunPlanSettings({
           {/* ── Run days / week (race prep and a plan with no race date;
           freeform has no schedule) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
-            <div className="space-y-2">
+            <div
+              // The offer that opened this is about this row.
+              ref={daysLink === null ? undefined : bringIntoView}
+              className="space-y-2"
+            >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <SectionHeading size="compact">
                     Run days / week
                   </SectionHeading>
+                  {daysLink !== null &&
+                    weeklyRunDays === daysLink &&
+                    weeklyRunDays !== saved.weeklyRunDays && (
+                      <p className="mt-1 text-xs font-medium text-foreground">
+                        Changed from{" "}
+                        <span className="font-mono tabular-nums">
+                          {saved.weeklyRunDays}
+                        </span>{" "}
+                        to{" "}
+                        <span className="font-mono tabular-nums">
+                          {weeklyRunDays}
+                        </span>
+                        . Save to use it.
+                      </p>
+                    )}
                   {liftDays + weeklyRunDays > 7 && (
                     <p className="mt-1 text-xs text-muted-foreground">
                       <span className="font-mono tabular-nums">{liftDays}</span>{" "}

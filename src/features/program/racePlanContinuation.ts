@@ -3,7 +3,7 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
-import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
+import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
 import {
   addLocalDays,
   localDateString,
@@ -131,6 +131,26 @@ function planWeekFromToday(
         today
       )
     : fromToday;
+}
+
+/** What the first week of a race plan keeps of the plan before it: a
+ *  continuing plan's days, and of any other only the runs taken out of a
+ *  crowded week (D1). What someone said of this week holds whichever race it
+ *  is for: moving it by more than a month put the runs back. */
+export function keptInFirstWeek(
+  existing:
+    | {
+        runDays?: readonly ScheduledRunDay[];
+        manualCompletions?: Record<string, ManualCompletion>;
+      }
+    | null
+    | undefined,
+  continued: RunPlan | undefined
+) {
+  const runDays = existing?.runDays ?? [];
+  return continued
+    ? { runDays, manualCompletions: existing?.manualCompletions }
+    : { runDays: runDays.filter(isNotThisWeek) };
 }
 
 /** Where a race plan's week is built from: the day its runs are planned

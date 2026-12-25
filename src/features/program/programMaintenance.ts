@@ -46,6 +46,29 @@ export function raceAwaitsItsEnding(
   );
 }
 
+/**
+ * Whether a race plan goes on without its race: the race has been and gone
+ * with the person on the run and walk ladder, or off their runs with a bone
+ * injury someone is looking after. The race's own ending left them two weeks
+ * with no run planned, then free running, and the ladder they were told to
+ * follow gone half way through. The rollover makes it a plan with no race
+ * date instead (`withoutItsRace`), and the server's sweep leaves it to that
+ * (`outlivesTheRace`, `functions/lib/raceReconciliation.js`).
+ */
+export function goesOnWithoutRace(
+  runPlan: ProgramState["runPlan"],
+  profile: Pick<UserProfile, "runMode" | "raceGoal">,
+  dateKey: string
+): boolean {
+  const pause = runPlan?.pause;
+  return (
+    !!pause &&
+    (pause.kind === "ladder" ||
+      (pause.kind === "stopped" && pause.bone === true)) &&
+    raceAwaitsItsEnding(runPlan, profile, dateKey)
+  );
+}
+
 /** The run plans this build makes (`race_prep`, `starter`, `rolling`). It
  *  also knows the retired `structured` one (`isRetiredRunMode`, App1 Q25),
  *  which it reads as free running. A plan of any other kind was written by a
@@ -128,6 +151,8 @@ export function weekRolloverAnchor(
   profile: Pick<UserProfile, "runMode" | "raceGoal">
 ): { side: "run" | "lift"; weekKey: string } | null {
   const runWeek = runWeekKeyOf(state);
+  const weekAfter =
+    runWeek && localDateString(addLocalDays(parseLocalDate(runWeek), 7));
   if (isStarterPlanRunning(state, profile) && runWeek)
     return { side: "run", weekKey: runWeek };
   // Run24 (3): a plan with no race date follows its runs, as a race's does.
@@ -136,11 +161,9 @@ export function weekRolloverAnchor(
   if (
     profile.runMode === "race_prep" &&
     runWeek &&
-    !raceAwaitsItsEnding(
-      state.runPlan,
-      profile,
-      localDateString(addLocalDays(parseLocalDate(runWeek), 7))
-    )
+    weekAfter &&
+    (!raceAwaitsItsEnding(state.runPlan, profile, weekAfter) ||
+      goesOnWithoutRace(state.runPlan, profile, weekAfter))
   )
     return { side: "run", weekKey: runWeek };
   return state.liftWeekKey

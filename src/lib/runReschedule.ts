@@ -221,8 +221,12 @@ export function resolveRunMoveOptions(args: {
   /** The planned runs already done, by a saved run or by hand (the claim
    *  map): a run done is not swapped away. The plan's own rows don't say. */
   doneIds?: ReadonlySet<string>;
+  /** The weeks just ended (`runWeekHistory`): Sunday's long run is beside
+   *  this Monday, and nothing said so when a hard run went there. */
+  lastWeeks?: readonly { runDays: readonly ScheduledRunDay[] }[];
 }): RunMoveOption[] {
   const { source, runDays, weekSchedule, todayKey, doneIds } = args;
+  const before = (args.lastWeeks ?? []).flatMap((week) => week.runDays);
   const weekKey = source.weekKey;
 
   // Earliest race date in this week, if any — you can't schedule past it.
@@ -287,9 +291,14 @@ export function resolveRunMoveOptions(args: {
 
     // Available — but a hard run may carry a coaching trade-off, and in a
     // swap either of the two can be it.
-    const after = other
-      ? runDays.map((rd) => (rd === other ? { ...rd, date: source.date } : rd))
-      : runDays;
+    const after = [
+      ...before,
+      ...(other
+        ? runDays.map((rd) =>
+            rd === other ? { ...rd, date: source.date } : rd
+          )
+        : runDays),
+    ];
     const warning =
       moveWarning(source, date, dayIndex, after, typeForDay) ??
       (other

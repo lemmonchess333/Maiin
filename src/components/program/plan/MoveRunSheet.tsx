@@ -53,6 +53,8 @@ interface Props {
   doneIds: ReadonlySet<string>;
   /** D4: Sunday's long run, which can also go to tomorrow. */
   longRunOffer: LongRunOffer | null;
+  /** The weeks just ended, for a move beside last Sunday's long run. */
+  lastWeeks?: Parameters<typeof resolveRunMoveOptions>[0]["lastWeeks"];
   onCarry: (id: string) => Promise<ProgramOutcome>;
   onClose: () => void;
   onMove: (
@@ -132,6 +134,7 @@ export default function MoveRunSheet({
   goalDay = "Race day",
   doneIds,
   longRunOffer,
+  lastWeeks,
   onCarry,
   onClose,
   onMove,
@@ -181,6 +184,7 @@ export default function MoveRunSheet({
     const inWeek = resolveRunMoveOptions({
       source,
       runDays: allRuns,
+      lastWeeks,
       weekSchedule,
       todayKey,
       doneIds,
@@ -195,7 +199,7 @@ export default function MoveRunSheet({
           } satisfies RunMoveOption,
         ]
       : inWeek;
-  }, [source, allRuns, weekSchedule, todayKey, doneIds, toTomorrow]);
+  }, [source, allRuns, lastWeeks, weekSchedule, todayKey, doneIds, toTomorrow]);
   const option = options.find((o) => o.dayIndex === target);
   const warning = option?.warning;
   const rhythmPreview = useMemo(
@@ -322,7 +326,7 @@ export default function MoveRunSheet({
               )}
               {option?.dayIndex === TOMORROW && mondayRuns && (
                 <p className="text-sm font-semibold">
-                  Monday’s own run comes out.
+                  Monday’s own run comes out, and next week is lighter.
                 </p>
               )}
               {option && warning && (
@@ -491,7 +495,7 @@ export default function MoveRunSheet({
                       )}
                       {candidate.dayIndex === TOMORROW && mondayRuns && (
                         <span className="block text-xs text-muted-foreground">
-                          Monday’s own run comes out.
+                          Monday’s own run comes out, and next week is lighter.
                         </span>
                       )}
                       {candidate.blockReason && (

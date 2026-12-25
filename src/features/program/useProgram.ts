@@ -127,6 +127,7 @@ import {
   rollLiftWeeks,
   rebuiltFromToday,
   rebuiltOnReturn,
+  RACE_LET_GO,
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
@@ -136,7 +137,11 @@ import { logger } from "@/lib/logger";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { PAUSE_REFUSED } from "@/lib/runPause";
-import { changedPause, type RunPauseChange } from "./runPauseChange";
+import {
+  changedPause,
+  pauseSavedAs,
+  type RunPauseChange,
+} from "./runPauseChange";
 import { withWeekRepeated, type ReturnStage } from "./ladderChoice";
 import { withReturnStage } from "./ladderReturn";
 
@@ -226,7 +231,7 @@ import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
-import { carriedToMonday, carryUndone } from "./carriedRun";
+import { carriedToMonday, carryUndone, lighterAfterCarry } from "./carriedRun";
 import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/crowdedWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "./programTypes";
@@ -258,6 +263,7 @@ import {
   QUEUED,
   changeStands,
   declined,
+  type PauseOutcome,
   type ProgramOutcome,
   type RealignOutcome,
 } from "./programOutcome";
@@ -1290,6 +1296,7 @@ export function useProgram() {
       state: rolling,
       weeks,
       starterFinishedOn,
+      isRaceLetGo,
     } = rollRunWeeks(programState, profile, today, recentLayoff, recentRuns);
     if (weeks === 0) return;
 
@@ -1329,14 +1336,21 @@ export function useProgram() {
             profile.starterGoal ?? { startedOn: starterFinishedOn },
             starterFinishedOn
           )
-        : undefined,
+        : // On the run and walk ladder as their race went by: the plan goes
+          // on without it.
+          isRaceLetGo
+          ? RACE_LET_GO
+          : undefined,
       { quiet: true }
     ).catch((err) => {
       logger.warn("[auto-rollover] save failed", err);
       // A finish refused over the profile: the profile held here is behind
       // the stored one, and the next pass would be refused the same way.
       // Read it again, so the next pass plans from what is stored.
-      if (starterFinishedOn && err instanceof ProgrammeConflictError)
+      if (
+        (starterFinishedOn || isRaceLetGo) &&
+        err instanceof ProgrammeConflictError
+      )
         void refreshProfile?.();
     });
   }, [
@@ -2317,15 +2331,18 @@ export function useProgram() {
           "Finish or discard the active run before moving it."
         );
       }
-      const change =
-        kind === "carryRunToMonday" ? carriedToMonday : carryUndone;
+      const today = localDateString(new Date());
+      const weekSchedule = profile?.weekSchedule ?? [];
+      // On the Monday, what the week gives up for it. On the Sunday the week
+      // isn't built, and the rollover works it out.
+      const runSwaps =
+        kind === "carryRunToMonday" && localWeekKey() === today
+          ? lighterAfterCarry(programState, today)
+          : [];
       const apply = (state: ProgramState) =>
-        change(
-          state,
-          runDayId,
-          localDateString(new Date()),
-          profile?.weekSchedule ?? []
-        );
+        kind === "carryRunToMonday"
+          ? carriedToMonday(state, runDayId, today, weekSchedule, runSwaps)
+          : carryUndone(state, runDayId, today, weekSchedule);
       if (!apply(programState)) return declineStale("Couldn’t move that run.");
       const timeZone = getDeviceTimezone();
       return runProgramCommand(
@@ -2333,6 +2350,7 @@ export function useProgram() {
           kind,
           commandId: generateInstanceId(),
           runDayId,
+          ...(runSwaps.length > 0 ? { runSwaps } : {}),
           ...(timeZone ? { timeZone } : {}),
         },
         (state) => apply(state) ?? state,
@@ -3886,29 +3904,37 @@ export function useProgram() {
    * (docs/data-model.md). Never queued: offline, the save fails and says so.
    */
   const changeRunPause = useCallback(
-    async (change: RunPauseChange): Promise<ProgramOutcome> => {
+    async (change: RunPauseChange): Promise<PauseOutcome> => {
       const refuse = (reason: string) =>
-        declineWithReason("Couldn’t change your runs.", reason);
-      if (!programState || !profile) return FAILED;
+        declineWithReason("Couldn’t change your runs.", reason) as PauseOutcome;
+      if (!programState || !profile) return { status: "failed" };
       if (!hasCurrentHealthConsent(profile.healthDataConsent))
         return refuse(PAUSE_REFUSED.consent);
       const read = await resolveLayoff();
       if (change.kind === "better" && !read.runs)
         return refuse(PAUSE_REFUSED.noRuns);
+      const today = localDateString();
+      let before = programState;
       let saved: ProgramState | null;
       try {
-        saved = await saveProgram((base) =>
-          changedPause(base, profile, change, {
-            today: localDateString(),
+        saved = await saveProgram((base) => {
+          before = base;
+          return changedPause(base, profile, change, {
+            today,
             recentLayoff: read.layoff,
             recentRuns: read.runs,
-          })
-        );
+          });
+        });
       } catch {
         // saveProgram has already said what went wrong.
-        return FAILED;
+        return { status: "failed" };
       }
-      return saved ? APPLIED : refuse(PAUSE_REFUSED.notNow);
+      return saved
+        ? {
+            status: "applied",
+            saved: pauseSavedAs(change, before, saved, today),
+          }
+        : refuse(PAUSE_REFUSED.notNow);
     },
     [programState, profile, saveProgram, resolveLayoff]
   );

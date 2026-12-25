@@ -33,6 +33,16 @@ describe("StarterGoalCard", () => {
     expect(onAdjustWeek).toHaveBeenCalledTimes(1);
   });
 
+  it("says the stage is kept while the runs are eased or off (D2)", () => {
+    render(
+      <StarterGoalCard onAdjustWeek={vi.fn()} progress={progress()} paused />
+    );
+    expect(
+      screen.getByText("Stage 3 is kept for when you’re better.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/full run/i)).toBeNull();
+  });
+
   it("names the goal and the week, in weeks to go", () => {
     render(<StarterGoalCard onAdjustWeek={vi.fn()} progress={progress()} />);
     expect(screen.getByText("30 minutes without stopping")).toBeInTheDocument();

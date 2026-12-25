@@ -10,7 +10,6 @@ import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
-import { PAUSE_CHECK } from "@/lib/runPause";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { heroLead, type HeroLine, type LastSetsOf } from "@/lib/homeHero";
@@ -103,6 +102,7 @@ export default function StackedCTACards({
         startTarget={run.startTarget}
         easyPaceSPerKm={run.easyPaceSPerKm}
         intervalPaceSPerKm={run.intervalPaceSPerKm}
+        firstHard={run.firstHard}
         freeLine={freeRunLine}
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
@@ -156,6 +156,30 @@ export default function StackedCTACards({
     </m.div>
   ) : null;
 
+  const pauseCard = pause && (
+    <m.div key="pause" variants={fadeUp}>
+      <Banner
+        variant="info"
+        // Over the hero, whose photograph runs up behind the header: a wash
+        // there was dark text on a dark picture in the light theme.
+        className={pause.race ? "bg-card" : undefined}
+        title={pause.title}
+        description={pause.body}
+        action={
+          <Button
+            variant="sport-tinted"
+            onClick={() => {
+              haptic();
+              navigate(pause.target);
+            }}
+          >
+            {pause.action}
+          </Button>
+        }
+      />
+    </m.div>
+  );
+
   return (
     <m.div
       className="space-y-3"
@@ -163,6 +187,8 @@ export default function StackedCTACards({
       animate="visible"
       variants={stagger}
     >
+      {/* D3: whether to race is said over the race's own Start. */}
+      {pause?.race && pauseCard}
       {session.inProgressElsewhere?.map((strip) => (
         <m.div key={`in-progress-${strip.sport}`} variants={fadeUp}>
           <InProgressStrip
@@ -234,26 +260,7 @@ export default function StackedCTACards({
           )}
         </m.div>
       )}
-      {pause && (
-        <m.div key="pause" variants={fadeUp}>
-          <Banner
-            variant="info"
-            title={pause.title}
-            description={pause.body}
-            action={
-              <Button
-                variant="sport-tinted"
-                onClick={() => {
-                  haptic();
-                  navigate(pause.target);
-                }}
-              >
-                {PAUSE_CHECK.question}
-              </Button>
-            }
-          />
-        </m.div>
-      )}
+      {!pause?.race && pauseCard}
       {longRunNotice && (
         <m.div key="long-run" variants={fadeUp}>
           {longRunNotice}
