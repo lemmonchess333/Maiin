@@ -106,6 +106,11 @@ export function HeroLineRow({
   );
 }
 
+/** A fact with a figure stays whole ("about 45 min"); one as long as a heart
+ *  rate zone ("Z5 166–184 bpm") may break where it is wider than its line, at
+ *  the largest text on a small phone. It takes a line of its own first. */
+const staysWhole = (fact: string) => /\d/.test(fact) && fact.length < 14;
+
 /**
  * Hero metadata facts ("Back, biceps and more · about 45 min") where text
  * facts may wrap naturally while numeric facts stay whole, and a wrapped
@@ -141,7 +146,7 @@ export function HeroMeta({
             i === 0 ? (
               <span key={item} className="max-w-full pl-[0.72em]">
                 <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
+                  className={staysWhole(item) ? "whitespace-nowrap" : undefined}
                 >
                   <InlineNumerals>{item}</InlineNumerals>
                 </span>
@@ -159,7 +164,7 @@ export function HeroMeta({
                   {" · "}
                 </span>
                 <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : "min-w-0"}
+                  className={staysWhole(item) ? "whitespace-nowrap" : "min-w-0"}
                 >
                   <InlineNumerals>{item}</InlineNumerals>
                 </span>

@@ -1303,6 +1303,12 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       },
     } as Partial<UserProfile>);
     expect(metaLine()).toMatch(/^15 km · about 100 min\b/);
+    // Two facts, so the line breaks between them: as one unbreaking fact the
+    // minutes ran out of the card at twice the text size on a small phone.
+    const whole = Array.from(document.querySelectorAll(".whitespace-nowrap"));
+    const facts = whole.map((el) => el.textContent);
+    expect(facts).toContain("15 km");
+    expect(facts).toContain("about 100 min");
     confirmed.unmount();
     renderToday({});
     expect(metaLine()).toMatch(/^15 km\b/);
