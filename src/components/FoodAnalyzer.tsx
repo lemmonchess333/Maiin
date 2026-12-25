@@ -295,7 +295,7 @@ function CountedCalories({ value }: { value: number }) {
   const counted = useCountUp(value);
   const shown = useTransform(counted, (text) => formatCalories(Number(text)));
   // It counts, so its digits keep one width and the unit stands still.
-  return <m.span className="tabular-nums">{shown}</m.span>;
+  return <m.span className="font-figure tabular-nums">{shown}</m.span>;
 }
 
 export default function FoodAnalyzer({
