@@ -38,18 +38,26 @@ const shift = (key: string, days: number) =>
 
 /** A race, with the days of its taper, race week and recovery, first to
  *  last. */
-interface RaceSpan {
+interface Race {
   distance: RaceDistance;
   date: string;
+  /** No run stands for it: they tapered, and there was no race to recover
+   *  from. */
+  missed?: boolean;
+}
+interface RaceSpan extends Race {
   from: string;
   to: string;
 }
-function raceSpan(race: { distance: RaceDistance; date: string }): RaceSpan {
+function raceSpan(race: Race): RaceSpan {
   const raceWeek = localWeekKey(parseLocalDate(race.date));
   return {
     ...race,
     from: shift(raceWeek, -7 * TAPER_WEEKS_BY_DISTANCE[race.distance]),
-    to: shift(raceWeek, 7 * (1 + recoveryWeeksForDistance(race.distance)) - 1),
+    to: shift(
+      raceWeek,
+      7 * (1 + (race.missed ? 0 : recoveryWeeksForDistance(race.distance))) - 1
+    ),
   };
 }
 
@@ -60,24 +68,37 @@ const RACE_TEMPLATES = new Map<string, RaceDistance>(
   ])
 );
 
+/** How much of a race's distance a run on its day covers to be that race, as
+ *  a phone measures it. A Tropos heuristic. */
+const RACED_SHARE = 0.9;
+
 /** The races the plan built to: the one it holds, and the ones run as a
  *  plan's race. A parkrun or a race outside a plan had no taper of ours, so
- *  its week is a week like any other. */
+ *  its week is a week like any other. The plan's own race is one they ran
+ *  where a run saved that day is about its distance: someone who pulled out
+ *  and went on training was started at half their week, as if they had raced
+ *  it. */
 function planRaces(
   runs: readonly DatedRun[],
   plan: RunPlan | null | undefined
-): { distance: RaceDistance; date: string }[] {
-  const run = runs.flatMap((r) => {
+): Race[] {
+  const run: Race[] = runs.flatMap((r) => {
     const distance = r.templateId && RACE_TEMPLATES.get(r.templateId);
     return distance && r.date ? [{ distance, date: r.date }] : [];
   });
   const goal = plan?.raceGoal;
-  return goal && goal.distance in TAPER_WEEKS_BY_DISTANCE
-    ? [
-        ...run,
-        { distance: goal.distance as RaceDistance, date: goal.targetDate },
-      ]
-    : run;
+  if (!goal || !(goal.distance in TAPER_WEEKS_BY_DISTANCE)) return run;
+  const distance = goal.distance as RaceDistance;
+  const raceKm =
+    RUN_TEMPLATES.find((t) => t.id === `${distance}_race`)?.config
+      .targetDistanceKm ?? 0;
+  const ranIt = runs.some(
+    (r) =>
+      r.date === goal.targetDate &&
+      (RACE_TEMPLATES.get(r.templateId ?? "") === distance ||
+        (r.distance ?? 0) / 1000 >= raceKm * RACED_SHARE)
+  );
+  return [...run, { distance, date: goal.targetDate, missed: !ranIt }];
 }
 
 /** The shortest race a person tags themselves that counts as a half or
@@ -159,6 +180,7 @@ const ALL: StartShare = { long: 1, other: 1 };
 function startShareOf(spans: readonly RaceSpan[], asOfKey: string): StartShare {
   const raced = spans.filter(
     (span) =>
+      !span.missed &&
       span.date <= asOfKey &&
       span.distance !== "5k" &&
       span.distance !== "10k" &&

@@ -183,8 +183,39 @@ describe("recorded running context", () => {
       // The race's own saved run says when it was, with no plan to read.
       expect(recentRunningContext(runs, now).averageWeeklyMinutes).toBe(220);
       expect(usualRunningSource(result)).toBe(
-        "From four weeks of training, leaving out your race’s taper and recovery. Set lower for the weeks after a race."
+        "From four weeks of training, leaving out the weeks around your race. Set lower for the weeks after a race."
       );
+    });
+
+    /* Someone who pulled out of the race and went on training was offered
+       half their week, as if they had raced it. */
+    it("is all of it after a race they missed, and a share after one they ran", () => {
+      const marathon = {
+        mode: "race_prep",
+        currentWeek: 16,
+        raceGoal: { distance: "marathon", targetDate: "2026-08-30" },
+      } as RunPlan;
+      const trained = [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((back) =>
+        trainingWeek(back, long)
+      );
+      for (const plan of [half, marathon])
+        for (const at of [
+          now,
+          new Date(2026, 8, 7, 12),
+          new Date(2026, 8, 21, 12),
+        ]) {
+          const missed = recentRunningContext(trained, at, plan);
+          expect(missed.startShare).toEqual({ long: 1, other: 1 });
+          // The last date has a week with nothing recorded in it.
+          expect(missed.averageWeeklyMinutes).toBeGreaterThan(150);
+        }
+      // A run of the race's distance that day stands for it, tagged or not.
+      const ran = [
+        ...trained,
+        run("raced", -1, { duration: 6600, distance: 20800 }),
+      ];
+      expect(recentRunningContext(ran, now, half).startShare.long).toBe(0.5);
+      expect(recentRunningContext(ran, now, marathon).startShare.long).toBe(1);
     });
 
     it("is two weeks for someone with two weeks recorded", () => {
