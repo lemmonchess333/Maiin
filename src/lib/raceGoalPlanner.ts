@@ -1,3 +1,9 @@
+import { easyWeeksPreviewLine, notLoggedLine } from "@/lib/easyWeeksAfterRace";
+import {
+  isEasingWeek,
+  raceBehindPlan,
+  raceNotLogged,
+} from "@/features/program/recoveryRace";
 import {
   longRunKmHeld,
   type RunningBaseline,
@@ -501,6 +507,14 @@ function racePlanOf(input: RaceGoalPlannerInput) {
     { distance, targetDate },
     input.currentDate
   );
+  // The easy weeks after a marathon or longer, as the save builds them.
+  const race = { distance, targetDate };
+  const raceBehind = raceBehindPlan(
+    input.existingState,
+    race,
+    input.currentDate,
+    input.recentRuns
+  );
   // A2: a return's easier weeks, as the save builds them.
   const coming = readReturn(
     input.recentRuns ?? null,
@@ -532,6 +546,7 @@ function racePlanOf(input: RaceGoalPlannerInput) {
       blockInputs: continued?.blockInputs,
       shortBase: continued?.shortBase,
       recentRuns: input.recentRuns,
+      raceBehind,
       ...coming,
     });
   // The week the save plans (Run19): from today, over a continuing plan's
@@ -543,7 +558,15 @@ function racePlanOf(input: RaceGoalPlannerInput) {
     currentDate,
     keptInFirstWeek(input.existingState, continued)
   );
-  return { continued, coming, generateFrom, generated, weekSchedule };
+  return {
+    continued,
+    coming,
+    generateFrom,
+    generated,
+    weekSchedule,
+    race,
+    raceBehind,
+  };
 }
 
 /**
@@ -645,12 +668,31 @@ export function getRaceGoalPlannerState(
   );
   const weeksOut = Math.ceil(daysOut / 7);
 
-  const { continued, coming, generateFrom, generated, weekSchedule } =
-    racePlanOf(input);
+  const {
+    continued,
+    coming,
+    generateFrom,
+    generated,
+    weekSchedule,
+    race,
+    raceBehind,
+  } = racePlanOf(input);
   const { plan, runDays: firstWeek, weekStart } = generated;
   // The plan's weekly shape, before today's cut: what a week of it holds.
-  // A lead-in holds the days left only, so the shape is the first week's.
-  const shapeWeek = plan.weeks[plan.leadInWeek ? 1 : 0] ?? [];
+  // A lead-in holds the days left only, and the weeks after a marathon the
+  // recovery's runs and the step back up from them, so the shape is the
+  // first week's past them.
+  const firstShape = plan.leadInWeek ? 1 : 0;
+  const pastEasy = plan.weeks.findIndex(
+    (_, i) =>
+      i >= firstShape &&
+      !isEasingWeek(
+        raceBehind,
+        race,
+        localDateString(addLocalDays(parseLocalDate(weekStart), i * 7))
+      )
+  );
+  const shapeWeek = plan.weeks[pastEasy < 0 ? firstShape : pastEasy] ?? [];
   // C: whether the long run can climb from the starting point to what the
   // race's own plan reaches in the weeks left.
   /** The pace the plan's long runs are sized at: the confirmed one, else
@@ -858,6 +900,18 @@ export function getRaceGoalPlannerState(
   const timeLimitedRuns = plan.weeks
     .flat()
     .filter((run) => run.timeLimit).length;
+  const easyLine =
+    easyWeeksPreviewLine(raceBehind, race, input.currentDate) ??
+    notLoggedLine(
+      raceNotLogged(
+        input.existingState,
+        race,
+        input.currentDate,
+        input.recentRuns
+      )
+    );
+  if (easyLine) statusDescription = `${easyLine} ${statusDescription}`;
+
   return {
     status,
     weeksOut,
@@ -919,7 +973,7 @@ export function getRaceGoalPlannerState(
     belowFloor: plan.belowFloor,
     statusTitle: continued ? "Continue your plan" : statusTitle,
     statusDescription: continued
-      ? `Your current ${firstWeekPhase.toLowerCase()} phase continues. Completed runs and one-off changes are kept.`
+      ? `${easyLine ?? `Your current ${firstWeekPhase.toLowerCase()} phase continues.`} Completed runs and one-off changes are kept.`
       : statusDescription,
     ctaLabel,
   };

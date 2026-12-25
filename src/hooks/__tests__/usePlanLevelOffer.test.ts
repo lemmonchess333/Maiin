@@ -115,6 +115,61 @@ describe("usePlanLevelOffer", () => {
     );
   });
 
+  it("asks the six-day lifter to come down a step, and Keep is remembered", async () => {
+    h.profile = {
+      ...RUNNER,
+      weightKg: 80,
+      goalWeightKg: 80,
+      activityLevel: "very_active",
+    };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    const { result } = renderHook(() => usePlanLevelOffer(2860));
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "active" })
+    );
+    await act(async () => void (await result.current.keep()));
+    expect(result.current.offer).toBeNull();
+    expect(setDocGuarded).toHaveBeenCalledWith(
+      expect.anything(),
+      { declined: "very_active>active@none" },
+      { merge: true }
+    );
+    expect(h.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("never asks someone losing weight down", async () => {
+    // Losing 0.5 kg a week, and the new plan holds less running.
+    h.profile = {
+      ...RUNNER,
+      goalWeightKg: 55,
+      weeklyRateKg: -0.5,
+      program: { goal: "cut", currentPhase: "base" },
+    };
+    h.planned = week(20);
+    const { result, rerender } = renderHook(
+      (target: number) => usePlanLevelOffer(target),
+      { initialProps: 1504 }
+    );
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // A six-day lifter who is cutting, whose level came down a step.
+    h.profile = { ...h.profile, activityLevel: "very_active" };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    rerender(1968);
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // Up is still asked, and down once the weight is where they want it.
+    h.profile = { ...h.profile, activityLevel: "light" };
+    rerender(1272);
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    h.profile = { ...RUNNER };
+    h.planned = week(20);
+    rerender(2054);
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "light" })
+    );
+  });
+
   it("asks nothing of a level the person picked, or one that fits", async () => {
     h.profile = { ...RUNNER, activityLevelSource: "chosen" };
     const { result, rerender } = renderHook(() => usePlanLevelOffer(2054));

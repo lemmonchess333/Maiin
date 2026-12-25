@@ -87,6 +87,7 @@ export function weekRoleNote(
     | "lighter"
     | "runStepBack"
     | "returnNote"
+    | "easing"
     | "liftSessions"
     | "runs"
     | "longKm"
@@ -94,6 +95,8 @@ export function weekRoleNote(
 ): string | null {
   const hasLift = week.liftSessions > 0;
   const hasRun = week.runs > 0;
+  // The week off after a marathon has no run, and says why.
+  if (week.returnNote && week.easing) return week.returnNote;
   if (!hasLift && !hasRun) return null;
 
   if (week.raceWeek || week.phase === "race") {

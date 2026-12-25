@@ -201,9 +201,39 @@ function _racePlanFirstWeek(runPlan, raceDate) {
   return utcDateString(monday);
 }
 
+/** The races whose next two whole weeks a race plan keeps easy, whatever is
+ *  booked after them. */
+const LONG_RACES = new Set(["marathon", "50k", "50mi", "100k"]);
+const EASY_WEEKS_AFTER = 2;
+
+/** Pure: whether the week `weekKey` starts is one a race plan keeps easy
+ *  after the marathon or ultra behind it (`runPlan.recoveryRace`), the
+ *  race's own week included. Client copy: `easingBackFrom` in
+ *  `src/features/program/recoveryRace.ts`, pinned by
+ *  `easyWeeksAfterRace.cross.test.ts`. */
+function _easyWeekAfterRace(runPlan, weekKey) {
+  const race =
+    runPlan && runPlan.mode === "race_prep" ? runPlan.recoveryRace : null;
+  if (
+    !race ||
+    !LONG_RACES.has(race.distance) ||
+    typeof race.targetDate !== "string" ||
+    typeof weekKey !== "string"
+  ) {
+    return false;
+  }
+  const day = parseUtcDate(race.targetDate);
+  if (!day || !Number.isFinite(day.getTime())) return false;
+  const monday = new Date(day.getTime());
+  monday.setUTCDate(monday.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  const until = new Date(monday.getTime());
+  until.setUTCDate(until.getUTCDate() + 7 * (EASY_WEEKS_AFTER + 1));
+  return weekKey >= utcDateString(monday) && weekKey < utcDateString(until);
+}
+
 /** Pure: the prior-week run-completion status against the user's
  *  weekly target, or `null` when the user has no prescriptive target
- *  (freeform / active recovery / a race plan graded on a week after its
+ *  (freeform / active recovery / a week kept easy after a marathon / a race plan graded on a week after its
  *  race / target < 1). Single source of truth
  *  for "who's behind", shared by both `_decideFellBehindFlag` (the
  *  weekly check, at 05:00 on the person's Monday) and `maybeSendWeeklyRecap`
@@ -245,6 +275,13 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
     typeof priorWeekKey === "string" &&
     back.back >= priorWeekKey
   ) {
+    return null;
+  }
+
+  // Gate 2a — nor in the weeks a race plan keeps easy after a marathon or
+  // longer. The first of them has no runs at all, and without its run days
+  // it was graded against the weekly target: 0 of 5, fell behind.
+  if (_easyWeekAfterRace(runPlan, priorWeekKey)) {
     return null;
   }
 
@@ -389,6 +426,7 @@ module.exports = {
   priorLocalWeekRange: _priorLocalWeekRange,
   weekDueForGrading: _weekDueForGrading,
   plannedRunsInWeek: _plannedRunsInWeek,
+  easyWeekAfterRace: _easyWeekAfterRace,
   fellBehindRatio: _fellBehindRatio,
   decideFellBehindFlag: _decideFellBehindFlag,
 };

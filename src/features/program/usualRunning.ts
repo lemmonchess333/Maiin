@@ -22,8 +22,8 @@ import {
   RECENT_RUN_DAYS,
   type DatedRun,
 } from "./layoffDetection";
-import { raceStands, type RacedPlan } from "./afterRace";
 import type { RaceDistance, RunPlan } from "./programTypes";
+import { raceVerdict, type RacedPlan } from "./raceVerdict";
 import {
   recoveryWeeksForDistance,
   TAPER_WEEKS_BY_DISTANCE,
@@ -71,12 +71,10 @@ const RACE_TEMPLATES = new Map<string, RaceDistance>(
 
 /** The races the plan built to: the one it holds, and the ones run as a
  *  plan's race. A parkrun or a race outside a plan had no taper of ours, so
- *  its week is a week like any other. The plan's own race is one they ran
- *  where any run is saved that day, however short, as it is for the lifts: a
- *  watch that dies at 36 km left the next plan opening on a 20 km long run a
- *  week after the marathon. With none saved, `programme` says what the lifts
- *  go by (`raceStands`): a marathon run without the app, or marked done by
- *  hand, opened the next plan on 20 km too. */
+ *  its week is a week like any other. Whether the plan's own race was run is
+ *  `raceVerdict`'s to say, and one nobody has said anything of counts: a
+ *  marathon run without the app opened the next plan on a 20 km long run a
+ *  week later. */
 function planRaces(
   runs: readonly DatedRun[],
   plan: RunPlan | null | undefined,
@@ -87,8 +85,13 @@ function planRaces(
     return distance && r.date ? [{ distance, date: r.date }] : [];
   });
   // The race the plan holds, and the one just run where a save has put the
-  // next on it since.
-  const held = [plan?.raceGoal, programme?.raceRun].flatMap((race) =>
+  // next on it since, or taken the plan away.
+  const held = [
+    plan?.raceGoal,
+    programme?.raceRun,
+    plan?.recoveryRace,
+    programme?.recoveringFrom,
+  ].flatMap((race) =>
     race && race.distance in TAPER_WEEKS_BY_DISTANCE
       ? [
           {
@@ -101,11 +104,16 @@ function planRaces(
   return [
     ...run,
     ...held.map(({ distance, targetDate }) => {
-      const ranIt =
-        runs.some((r) => r.date === targetDate) ||
-        (!!programme &&
-          raceStands(programme, { distance, targetDate }, runs) !== null);
-      return { distance, date: targetDate, missed: !ranIt };
+      const said = programme
+        ? raceVerdict(programme, targetDate, runs)
+        : runs.some((r) => r.date === targetDate)
+          ? "run"
+          : "no-show";
+      return {
+        distance,
+        date: targetDate,
+        missed: said === "not-run" || said === "no-show",
+      };
     }),
   ];
 }
@@ -128,14 +136,32 @@ function racedAt(run: DatedRun): { distance: RaceDistance; date: string }[] {
 
 /** B4, C2: the last day of the recovery from the races run by `onKey`, or
  *  null with none still going: the weeks after a race that the plan's own
- *  recovery takes (`recoveryWeeksForDistance`), which a new plan holds easy. */
+ *  recovery takes (`recoveryWeeksForDistance`), which a new plan holds easy.
+ *  `raceBehind` is the race the plan itself eases back from: one saved as an
+ *  ordinary run, or ticked by hand, had the next plan's first week open on a
+ *  fartlek, and one older than the runs read held nothing. */
 export function racedUntil(
   runs: readonly DatedRun[] | null | undefined,
-  onKey: string
+  onKey: string,
+  raceBehind?: { distance: string; targetDate: string } | null
 ): string | null {
-  const ends = (runs ?? [])
-    .filter((run) => run.date && run.date <= onKey)
-    .flatMap(racedAt)
+  const behind =
+    raceBehind &&
+    raceBehind.targetDate <= onKey &&
+    raceBehind.distance in TAPER_WEEKS_BY_DISTANCE
+      ? [
+          {
+            distance: raceBehind.distance as RaceDistance,
+            date: raceBehind.targetDate,
+          },
+        ]
+      : [];
+  const ends = [
+    ...(runs ?? [])
+      .filter((run) => run.date && run.date <= onKey)
+      .flatMap(racedAt),
+    ...behind,
+  ]
     .map((race) => raceSpan(race).to)
     .sort();
   return ends.at(-1) ?? null;

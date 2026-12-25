@@ -23,6 +23,7 @@ import type { EffectiveTargets } from "./useEffectiveTargets";
 import { goalFieldsBefore } from "./activityLevelSave";
 import { useLocalDateKey } from "./useLocalDateKey";
 import { useNextRunWeek } from "./useNextRunWeek";
+import { usePlannedTraining } from "./usePlannedTraining";
 import { useTrainingFuelData } from "./useTrainingFuelData";
 
 /** `users/{uid}/settings/{this}` (`RaceCutAnswers`). */
@@ -30,6 +31,9 @@ export const RACE_CUT_SETTINGS_DOC = "raceCut";
 
 export interface UseRaceCutOffer {
   offer: RaceCutOffer | null;
+  /** The question is this race's, whether it is being worked out, asked or
+   *  answered, so nothing else asks about the same pace beside it. */
+  owns: boolean;
   accept: () => Promise<void>;
   keep: () => Promise<void>;
 }
@@ -62,7 +66,13 @@ export function useRaceCutOffer(
   const slowedUntil = rate === SLOWED_RATE_KG ? race : null;
 
   const { program, runs, runsLoaded } = useTrainingFuelData(
-    building ? uid : null,
+    building || slowed ? uid : null,
+    today
+  );
+  // Going back is weighed against the plan the person has after the race.
+  const { planned, pending } = usePlannedTraining(
+    slowed ? profile : null,
+    program,
     today
   );
   const next = useNextRunWeek(
@@ -132,10 +142,29 @@ export function useRaceCutOffer(
     if (!answers || !profile) return null;
     if (slow)
       return answers.kept === keptKey(slow.race, slow.from) ? null : slow;
-    return slowed && paused !== null
-      ? resumeCutOffer({ profile, target, learned, today, answers, paused })
+    return slowed && !pending && paused !== null
+      ? resumeCutOffer({
+          profile,
+          target,
+          learned,
+          today,
+          answers,
+          planned,
+          paused,
+        })
       : null;
-  }, [answers, profile, slow, slowed, paused, target, learned, today]);
+  }, [
+    answers,
+    profile,
+    slow,
+    slowed,
+    pending,
+    paused,
+    target,
+    learned,
+    today,
+    planned,
+  ]);
 
   /** Answered on this screen, so the card goes at once. */
   const [answered, setAnswered] = useState<string | null>(null);
@@ -234,6 +263,8 @@ export function useRaceCutOffer(
 
   return {
     offer: offer && key !== answered ? offer : null,
+    // `next` is null until next week is worked out.
+    owns: building && (next === null || slow !== null),
     accept,
     keep,
   };

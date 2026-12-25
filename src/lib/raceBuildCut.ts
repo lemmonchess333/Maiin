@@ -4,15 +4,13 @@
  * cut until the race, and offers the old pace back afterwards.
  *
  * WHAT IS COMPARED. The everyday target, less a seventh of next week's
- * planned running, against resting burn (Mifflin-St Jeor). Resting burn
- * stands in for the energy a body needs beside its training: sport science
- * counts it per kg of lean mass, which the app does not know (IOC consensus
- * on low energy availability, 2023, doi 10.1136/bjsports-2023-106994;
- * abstract read by search only). A comparison, never a finding about a
- * person: the words name the running and the food and nothing about health.
+ * planned running, against resting burn (Mifflin-St Jeor):
+ * `foodAfterTraining.ts`, which says what the comparison stands on. A
+ * comparison, never a finding about a person: the words name the running and
+ * the food and nothing about health.
  *
  * WHO IS ASKED. Someone losing faster than `SLOWED_RATE_KG` whose race build
- * is a real part of their day (`MIN_RUNNING_SHARE`). That last part is
+ * is a real part of their day (`MIN_TRAINING_SHARE`). That last part is
  * ours: a cut of 0.5 kg a week takes 550 kcal a day, which is more than the
  * day's moving about for nearly everybody, so the sum alone also came out
  * short for someone running 12 km a week for a 5K, where the running is
@@ -30,8 +28,9 @@ import {
 import { getNutritionPhase } from "./nutritionPhase";
 import type { ActivityOfferWords } from "./stepActivity";
 import { POST_RACE_EXCLUDE_DAYS } from "./taperNutrition";
-import { ACTIVITY_MULTIPLIERS, restingBurn } from "./tdee";
-import { bodyOf } from "./trainingActivityLevel";
+import { targetLeavesLittle, trainingLeavesLittle } from "./foodAfterTraining";
+import { restingBurn } from "./tdee";
+import { bodyOf, type PlannedTraining } from "./trainingActivityLevel";
 import { bodyWeightRateUnit, kgToLb, type BodyWeightUnit } from "./weightUnits";
 import { estimateRunBurn } from "./workoutBurn";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
@@ -40,11 +39,8 @@ import type { PlanPhase } from "@/features/program/planShapeLayout";
 /** The pace a slowed cut loses at: the slowest Settings, Nutrition has. */
 export const SLOWED_RATE_KG = 0.25;
 
-/** The least the running takes, as a share of resting burn, before it is
- *  what leaves the day short: as much as a desk day's moving about (the
- *  sedentary multiplier's 0.2). About 29 km a week at 62 kg and 30 km at
- *  80 kg. A Tropos heuristic. */
-const MIN_RUNNING_SHARE = ACTIVITY_MULTIPLIERS.sedentary - 1;
+/** The paces Settings, Nutrition has, fastest first. */
+export const CUT_PACES_KG = [0.75, 0.5, SLOWED_RATE_KG] as const;
 
 /** Next week as the plan holds it (`nextRunWeek`). */
 export interface NextRunWeek {
@@ -69,6 +65,8 @@ export interface RaceCutOffer {
   from: number;
   to: number;
   race: string;
+  /** Going back, the pace the cut had, where the one offered is slower. */
+  was?: number;
   nextTarget: number;
   payload: GoalWeightPersistPayload;
 }
@@ -92,7 +90,7 @@ export function cutRateKg(profile: UserProfile): number | null {
 }
 
 /** Whether `runKm` in a week leaves the day's food under resting burn, and
- *  is itself a real part of the day (`MIN_RUNNING_SHARE`). */
+ *  is itself a real part of the day (`trainingLeavesLittle`). */
 export function runningLeavesLittle(
   profile: UserProfile,
   target: number,
@@ -102,12 +100,12 @@ export function runningLeavesLittle(
   const rest = restingBurn(weightKg, heightCm, age, sex);
   const running =
     estimateRunBurn({ distanceKm: runKm, bodyweightKg: weightKg }) / 7;
-  return running >= rest * MIN_RUNNING_SHARE && target - running < rest;
+  return trainingLeavesLittle(rest, target, running);
 }
 
 /** The save that loses `rateKg` a week, or null where it would also end
  *  the cut (the goal-reached prompt's question, not this one's). */
-function atRate(
+export function cutAtRate(
   profile: UserProfile,
   rateKg: number,
   learned: boolean
@@ -153,7 +151,7 @@ export function slowCutOffer(
   if (next.phase === null || next.phase === "race") return null;
   if (next.phase === "taper") return null;
   if (!runningLeavesLittle(profile, target, next.runKm)) return null;
-  const change = atRate(profile, SLOWED_RATE_KG, learned);
+  const change = cutAtRate(profile, SLOWED_RATE_KG, learned);
   // One the calorie floor swallows is no help.
   if (!change || change.nextTarget <= target) return null;
   return { kind: "slow", from, to: SLOWED_RATE_KG, race, ...change };
@@ -168,6 +166,11 @@ export function slowCutOffer(
  * the plan's own once it has been run: one moved or added since the cut was
  * slowed was asked about the morning after it.
  *
+ * It is the old pace or, where that would leave less than the body uses at
+ * rest beside the plan the person has now, the fastest one that does not.
+ * With none, nothing is offered: the quiet line (`lowTarget.ts`) would call
+ * it too low the moment it was taken.
+ *
  * Never while something hurts or they are ill (D2, `RunPlan.pause`): Tropos
  * does not ask someone to eat less then. It asks once they say they are
  * better.
@@ -175,26 +178,39 @@ export function slowCutOffer(
 export function resumeCutOffer(
   input: RaceCutInput & {
     answers: RaceCutAnswers;
+    planned: PlannedTraining | null;
     /** A pause is on the run plan, whatever became of the race. */
     paused: boolean;
   }
 ): RaceCutOffer | null {
-  const { profile, target, learned, today, answers } = input;
+  const { profile, target, learned, today, answers, planned } = input;
   if (input.paused) return null;
-  const { slowedFrom: to } = answers;
+  const { slowedFrom: was } = answers;
   const run = profile.raceGoal?.targetDate;
   const race = run && run < today ? run : answers.race;
-  if (typeof to !== "number" || typeof race !== "string") return null;
-  if (to <= SLOWED_RATE_KG || cutRateKg(profile) !== SLOWED_RATE_KG)
+  if (typeof was !== "number" || typeof race !== "string") return null;
+  if (was <= SLOWED_RATE_KG || cutRateKg(profile) !== SLOWED_RATE_KG)
     return null;
   if (raceAhead(profile, today)) return null;
   const weekAfter = localDateString(
     addLocalDays(parseLocalDate(race), POST_RACE_EXCLUDE_DAYS)
   );
   if (today >= race && today <= weekAfter) return null;
-  const change = atRate(profile, to, learned);
-  if (!change || change.nextTarget >= target) return null;
-  return { kind: "resume", from: SLOWED_RATE_KG, to, race, ...change };
+  for (const to of [was, ...CUT_PACES_KG.filter((pace) => pace < was)]) {
+    if (to <= SLOWED_RATE_KG) break;
+    const change = cutAtRate(profile, to, learned);
+    if (!change || change.nextTarget >= target) continue;
+    if (targetLeavesLittle(profile, change.nextTarget, planned)) continue;
+    return {
+      kind: "resume",
+      from: SLOWED_RATE_KG,
+      to,
+      race,
+      ...(to < was ? { was } : {}),
+      ...change,
+    };
+  }
+  return null;
 }
 
 /** "0.25 kg", "0.55 lb": a week's loss in the reader's unit. */
@@ -223,10 +239,12 @@ export function raceCutWords(
       }
     : {
         heading: "You slowed your weight loss for the race.",
-        line: `Go back to losing ${next} a week?`,
+        line: offer.was
+          ? `You were losing ${lossPerWeek(offer.was, unit)} a week. Lose ${next} a week now?`
+          : `Go back to losing ${next} a week?`,
         target: `You would eat ${kcal}.`,
         caveat: null,
-        accept: "Go back",
+        accept: offer.was ? `Lose ${next} a week` : "Go back",
         keep: `Stay at ${now}`,
       };
 }

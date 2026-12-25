@@ -49,6 +49,7 @@ import {
 } from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { firstHardBack } from "@/features/program/returnWeek";
+import { easyWeekRestLine } from "@/lib/easyWeeksAfterRace";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { runSessionName } from "@/lib/runSessionAbout";
@@ -318,7 +319,13 @@ export type RestDayOffer =
     }
   /** A new person with no meal logged yet. */
   | { kind: "first-meal" }
-  | { kind: "rest"; tomorrow: TomorrowSession | null };
+  | {
+      kind: "rest";
+      tomorrow: TomorrowSession | null;
+      /** What the rest is for, in the weeks a race plan keeps easy after a
+       *  marathon (`easyWeekRestLine`). */
+      reason?: string;
+    };
 
 export interface TodaySession {
   type: DayType;
@@ -683,9 +690,14 @@ function restDayOffer(
   const raceRest =
     runMode === "race_prep" || runMode === "starter" || runMode === "rolling";
   if (day.firstMeal && !raceRest) return { kind: "first-meal" };
+  const reason =
+    runMode === "race_prep"
+      ? easyWeekRestLine(programState?.runPlan, input.today)
+      : null;
   return {
     kind: "rest",
     tomorrow: nextRestSession(input, raceRest ? 7 : 1),
+    ...(reason ? { reason } : {}),
   };
 }
 

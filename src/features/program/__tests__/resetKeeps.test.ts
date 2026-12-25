@@ -49,6 +49,7 @@ import {
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
+import { tookOutCalfRaise } from "../calfRaise";
 import { carriedToMonday } from "../carriedRun";
 import { isLowerBodyDay } from "../easierToday";
 import type { ProgramState } from "../programTypes";
@@ -159,6 +160,8 @@ const FIELDS: Record<keyof ProgramState, "built again" | "kept" | string> = {
   easeSnapshot: "kept",
   pendingFellBehindPrompt: "kept",
   raceUnrun: "kept",
+  recoveringFrom: "kept",
+  calfRaiseOut: "kept",
   // The light legs of race week and the weeks after a long race; any other
   // week's are cleared with the lifts, below.
   raceWeek: "kept",
@@ -180,6 +183,16 @@ describe("what a reset makes of the plan", () => {
     weekNumber: 6,
     currentPhase: "deload",
     settings: { autoProgression: false, smallPlates: true, loadUnit: "kg" },
+    // The calf raise taken out for good (`calfRaiseOut`).
+    workouts: week.workouts.map((day) => ({
+      ...day,
+      exercises: day.exercises.filter((ex) =>
+        tookOutCalfRaise({
+          calfRaiseOut: true,
+          workouts: [{ ...day, exercises: [ex] }],
+        })
+      ),
+    })),
     weekHistory: [{ weekNumber: 5, workouts: week.workouts }],
     trainingBlock: {
       id: `${START}-1`,
@@ -208,6 +221,8 @@ describe("what a reset makes of the plan", () => {
       weeklyTarget: 4,
     },
     raceUnrun: { distance: "10k", targetDate: plus(START, 6) },
+    recoveringFrom: { distance: "marathon", targetDate: plus(START, 6) },
+    calfRaiseOut: true,
     nextWorkoutOverride: 1,
     lastRemovedExercise: {
       dayIndex: 0,
@@ -283,6 +298,41 @@ describe("what a reset makes of the plan", () => {
       resetFirestore();
     }
   });
+});
+
+it("keeps the light legs of the days before an early-week race", async () => {
+  // A Tuesday race: Thursday to Sunday are inside its five light days. Started
+  // over that Thursday, the plan had full squats three days before it.
+  const { state, profile } = setUp(4, 2);
+  const race = plus(MONDAY, 8);
+  const goal = { ...profile.raceGoal!, targetDate: race };
+  const at = (raceDay: string) => ({
+    profile: { ...profile, raceGoal: { ...goal, targetDate: raceDay } },
+    state: {
+      ...state,
+      liftWeekKey: MONDAY,
+      raceWeek: "taper" as const,
+      currentPhase: "deload" as const,
+      runPlan: {
+        ...state.runPlan!,
+        raceGoal: { ...state.runPlan!.raceGoal!, targetDate: raceDay },
+      },
+    },
+  });
+  const legsLight = (saved: ProgramState) =>
+    saved.workouts.flatMap((day) =>
+      day.exercises.filter((ex) => ex.preDeloadWeight !== undefined)
+    ).length;
+  const saved = await reset(at(race), plus(MONDAY, 3));
+  expect(saved.raceWeek).toBe("taper");
+  expect(saved.currentPhase).toBe("deload");
+  expect(legsLight(saved)).toBeGreaterThan(0);
+  cleanup();
+  resetFirestore();
+  // A Sunday race's light days are its own week's: this one starts over.
+  const sunday = await reset(at(plus(MONDAY, 13)), plus(MONDAY, 3));
+  expect(sunday.raceWeek).toBeUndefined();
+  expect(legsLight(sunday)).toBe(0);
 });
 
 it("lays the new lifts around Sunday's long run on its Monday", async () => {

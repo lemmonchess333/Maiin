@@ -18,6 +18,7 @@ import {
   DEFAULT_START,
   type LiftPersona,
 } from "@/test/sim/liftSeason";
+import { isEasingWeek } from "../../recoveryRace";
 import { HALF_AFTER_MARATHON } from "@/test/sim/runPersonas";
 import type { LifterSetup } from "@/test/sim/lifter";
 
@@ -91,6 +92,10 @@ describe("the weeks after a return from a break", () => {
 describe("a marathon, weeks off, then a half", () => {
   const RACE_WEEK = 18;
   const running = HALF_AFTER_MARATHON.running!;
+  const HALF_AFTER_MARATHON_RACE = {
+    distance: "marathon",
+    targetDate: HALF_AFTER_MARATHON.answers.raceTargetDate as string,
+  };
   /** The first six weeks of the half's plan, saved the week they are back. */
   const weeksAfter = (off: number) => {
     const week = RACE_WEEK + off + 1;
@@ -110,12 +115,26 @@ describe("a marathon, weeks off, then a half", () => {
   };
   const [one, two, three] = [1, 2, 3].map(weeksAfter);
 
+  /** Whether the race's two easy weeks, or the one that steps back up, are
+   *  still on in `week`: they go by the days since the race, not by how many
+   *  weeks were taken off. */
+  const isEasing = (week: { weekStart: string }) =>
+    isEasingWeek(
+      HALF_AFTER_MARATHON_RACE,
+      { distance: "half" },
+      week.weekStart
+    );
+
   it("three weeks off never opens on more than two, nor two on more than one", () => {
+    expect([one, two, three].map((w) => w.filter(isEasing).length)).toEqual([
+      2, 1, 0,
+    ]);
     for (const [fewer, more] of [
       [one, two],
       [two, three],
     ])
       more.forEach((w, i) => {
+        if (isEasing(fewer[i])) return expect(fewer[i].quality).toBe(0);
         // An easy run comes in tens of minutes.
         expect(w.planMinutes, `week ${String(i + 1)}`).toBeLessThanOrEqual(
           fewer[i].planMinutes + 10
@@ -127,7 +146,16 @@ describe("a marathon, weeks off, then a half", () => {
   });
 
   it("takes no share of a share: two weeks off opens on most of one week's plan", () => {
-    expect(two[0].planMinutes).toBeGreaterThan(0.8 * one[0].planMinutes);
+    // The same week after the race: two weeks off come back to the one that
+    // steps back up, and three to the plan's own first week.
+    for (const [first, same] of [
+      [two[0], one[1]],
+      [three[0], two[1]],
+    ]) {
+      expect(first.weekStart).toBe(same.weekStart);
+      expect(first.planMinutes).toBeGreaterThan(0.8 * same.planMinutes);
+      expect(first.longKm).toBe(same.longKm);
+    }
     // And on no hard session, which one week off, the race's own rest, keeps.
     expect(two[0].quality).toBe(0);
     expect(three[0].quality).toBe(0);

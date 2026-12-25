@@ -14,6 +14,8 @@ import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { keepingOffRecord } from "@/lib/runPause";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import { legsStillBack } from "./afterRace";
+import { lightLegsReach } from "./beforeRace";
+import { tookOutCalfRaise } from "./calfRaise";
 import { keepWeekLighter, raceRunKept, withClimbsKept } from "./planBuilder";
 import type { ProgramState } from "./programTypes";
 import { easeIsThisWeeks } from "./reductionWeek";
@@ -45,7 +47,9 @@ function firstWeekOn(
     (base.liftWeekKey ?? thisWeek) === thisWeek &&
     (base.raceWeek === "race" ||
       base.raceWeek === "after" ||
-      legsStillBack(base));
+      legsStillBack(base) ||
+      // The week before an early-week race: its last days are race week's.
+      (base.raceWeek === "taper" && lightLegsReach(base.runPlan, thisWeek)));
   if (!isLight) return { workouts: withClimbsKept(base, rebuilt.workouts) };
   const input = {
     existingState: base,
@@ -103,6 +107,11 @@ export function withKeptOnReset(
     pendingFellBehindPrompt: base.pendingFellBehindPrompt,
     // A race left as not run, whose run can still come in.
     raceUnrun: base.raceUnrun,
+    // The marathon just run, where no plan is left to hold it: the next race
+    // booked keeps its easy weeks.
+    recoveringFrom: base.recoveringFrom,
+    // The calf raise the person took out for good.
+    calfRaiseOut: tookOutCalfRaise(base) ? true : undefined,
   };
   const next: ProgramState = { ...rebuilt };
   for (const [key, value] of Object.entries(kept))

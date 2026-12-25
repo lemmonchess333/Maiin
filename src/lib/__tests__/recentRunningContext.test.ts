@@ -253,8 +253,12 @@ describe("recorded running context", () => {
         ...[3, 4, 5, 6, 7, 8].flatMap((back) => trainingWeek(back, long)),
       ];
       const share = (programme: RacedPlan) =>
-        recentRunningContext(trained, now, programme.runPlan, programme)
-          .startShare.long;
+        recentRunningContext(
+          trained,
+          now,
+          programme.runPlan as RunPlan,
+          programme
+        ).startShare.long;
       const row = (over: object) =>
         ({
           runPlan: plan,

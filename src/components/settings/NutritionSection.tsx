@@ -48,6 +48,15 @@ import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import { LOW_CARB_G, restDaySplit } from "@/lib/phaseNutrition";
 import MacroSwatch from "@/components/food/MacroSwatch";
+import {
+  LOW_TARGET_FACTS,
+  lowTargetOffer,
+  lowTargetWords,
+} from "@/lib/lowTarget";
+import { targetLeavesLittle } from "@/lib/foodAfterTraining";
+import { cutRateKg } from "@/lib/raceBuildCut";
+import { useLowTargetKept } from "@/hooks/useLowTargetOffer";
+import { MIN_TARGET_CALORIES } from "@/lib/macroConstants";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
 interface NutritionSectionProps {
@@ -145,7 +154,11 @@ export default function NutritionSection({
   };
 
   const today = useLocalDateKey();
-  const { planned } = usePlannedTraining(profile, program, today);
+  const { planned, pending: planPending } = usePlannedTraining(
+    profile,
+    program,
+    today
+  );
   const planWeek =
     planned &&
     plannedTrainingPhrase(
@@ -219,6 +232,49 @@ export default function NutritionSection({
     });
   const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const rateUnit = bodyWeightRateUnit(weightUnit);
+  /* The target in force against what the body uses at rest, for the goal as
+     it is being set: a learned target as it was last applied, else the one
+     on this screen. */
+  const learnedTarget =
+    adaptiveStatus.kind === "adapting"
+      ? profile.adaptiveCapState?.lastApplied
+      : undefined;
+  const settingGoal: UserProfile = {
+    ...profile,
+    age,
+    activityLevel,
+    weightKg: currentKg,
+    goalWeightKg,
+    weeklyRateKg: goalPlan.effectiveRateKgPerWeek,
+    program: {
+      goal: goalPlan.fitnessGoal,
+      currentPhase: profile.program?.currentPhase ?? "base",
+    },
+  };
+  const targetInForce = learnedTarget ?? tdee.targetCalories;
+  const leavesLittle =
+    tdee.deficit < 0 && !planPending
+      ? targetLeavesLittle(settingGoal, targetInForce, planned)
+      : null;
+  const settingPace = cutRateKg(settingGoal);
+  const { kept: keptPace } = useLowTargetKept(
+    profile.uid,
+    leavesLittle !== null && settingPace !== null
+  );
+  // "Keep this pace" on Food is the answer here too, for that pace and any
+  // slower one. A target the person typed has no pace to have kept.
+  const underRest =
+    settingPace === null || (keptPace !== null && settingPace > keptPace)
+      ? leavesLittle
+      : null;
+  const slower = underRest
+    ? lowTargetOffer({
+        profile: settingGoal,
+        target: targetInForce,
+        learned: learnedTarget !== undefined,
+        planned,
+      })
+    : null;
   const displayRate = (kgPerWeek: number) =>
     (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
   const paceLabel = (kgPerWeek: number) =>
@@ -575,6 +631,35 @@ export default function NutritionSection({
                 isPro
               )}
             </p>
+            {/* A target that leaves less than resting burn, said as a fact
+                with the slower pace one tap away (`lowTarget.ts`), until
+                "Keep this pace" on Food has answered it. A typed one under the
+                1,200 floor has its own words under the field below. */}
+            {underRest &&
+              !(
+                adaptiveStatus.kind === "manual" &&
+                targetInForce < MIN_TARGET_CALORIES
+              ) && (
+                <div className="pt-1 space-y-2">
+                  <p className="text-micro text-muted-foreground leading-snug text-pretty">
+                    {slower
+                      ? lowTargetWords(slower, weightUnit).line
+                      : LOW_TARGET_FACTS[underRest]}
+                  </p>
+                  {slower && (
+                    <Button
+                      variant="secondary"
+                      fullWidth
+                      onClick={() => {
+                        haptic("medium");
+                        setWeeklyRateKg(slower.to);
+                      }}
+                    >
+                      {lowTargetWords(slower, weightUnit).accept}
+                    </Button>
+                  )}
+                </div>
+              )}
             {showDrift && drift && (
               <div className="pt-2 space-y-2">
                 <p className="text-micro leading-snug text-warning-strong">

@@ -5,6 +5,7 @@ import {
   readyForOneFaster,
   isRunningBaseline,
   runningClimb,
+  easyRunWithin,
   timedLongRun,
   withinLongestRun,
   type RunningBaseline,
@@ -71,6 +72,12 @@ import {
   keepFitTopMinutes,
 } from "./keepFitHold";
 import { onReturn, returnWeekOf, type RunSizing } from "./returnWeek";
+import {
+  easyWeeksIn,
+  isEasyWeekAfter,
+  isStepUpWeek,
+  type RaceBehind,
+} from "./recoveryRace";
 import {
   keptBeginnerQualityWeek,
   newRunnerHoldsLongRun,
@@ -1736,6 +1743,10 @@ export function scheduleStarterWeek(input: {
 }
 
 export interface RacePlanV2Input {
+  /** The marathon or ultra run before this race (`raceBehindPlan`), whose
+   *  next two weeks stay the recovery's own easy runs, and are not weeks to
+   *  build in, and whose week after them steps back up (`recoveryRace.ts`). */
+  raceBehind?: RaceBehind | null;
   runningBaseline?: RunningBaseline | null;
   runTimeLimits?: RunTimeLimits | null;
   weekSchedule: ScheduleDay[];
@@ -2048,7 +2059,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   // the calendar block: for a fresh plan that is `raceTrainingWeeks`, and
   // because the race's weekday is fixed it is the same number on every
   // carried regen.
-  const trainingWeeks = trainingWeeksOf(planWeeks, target);
+  const raceBehind = input.raceBehind ?? null;
+  const trainingWeeks = Math.max(
+    1,
+    trainingWeeksOf(planWeeks, target) -
+      // The weeks kept easy after a marathon build nothing.
+      easyWeeksIn(raceBehind, input.raceGoal.targetDate, planWeeks)
+  );
   const compressed = trainingWeeks < config.minWeeks;
   // Run9 phase-3 (Slice B): below the taper-safe floor (= taperWeeks + 1),
   // compressing is no longer safe — the week content flips to "finish-safely"
@@ -2071,7 +2088,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /* B4, C2: the weeks of a new block that begin inside the recovery from the
      race before it are easy, without so much as strides: a half set eight
      days after a marathon had 1 km repeats at day 17 and race pace at 21. */
-  const recoveringUntil = racedUntil(returnRuns, runsReadOn);
+  const recoveringUntil = racedUntil(returnRuns, runsReadOn, raceBehind);
   const recoversIn = (blockWeek: number) =>
     recoveringUntil !== null &&
     localDateString(
@@ -3506,6 +3523,83 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   };
   const weekKeyOf = (w: number) =>
     localWeekKey(addLocalDays(weekStartDate, (w - startIndex) * 7));
+  /** Week `w` with the recovery's own runs in it, where it is one of the
+   *  weeks kept easy after a marathon or longer: none before its first run,
+   *  then short easy ones. A race that soon keeps its day, with none on the
+   *  day before it. */
+  const withEasyAfterRace = (
+    week: ScheduledRunDay[],
+    w: number
+  ): ScheduledRunDay[] => {
+    if (!raceBehind || !isEasyWeekAfter(raceBehind, weekKeyOf(w))) return week;
+    const race = week.filter((run) => run.type === "race");
+    const before = localDateString(addLocalDays(target, -1));
+    return [
+      ...scheduleRecoveryWeekV2({
+        weekSchedule: input.weekSchedule,
+        weekStart: weekKeyOf(w),
+        newRunnerUntil,
+        race: raceBehind,
+      }).filter(
+        (run) => run.date! > raceBehind.targetDate && run.date! < before
+      ),
+      ...race,
+    ];
+  };
+  /** Week `w` stepping back up, where it is the one after those easy weeks
+   *  (two after 50 miles or 100K): the plan's own run days, every run easy
+   *  (a time trial and a long run with race pace in it too) and about
+   *  halfway between the recovery's 30 minutes and the plan's own. Straight
+   *  from three 20-minute runs the plan's week came back whole: 56 km, two
+   *  hard sessions and a long run of 139 minutes, three weeks after 100K. A
+   *  Tropos heuristic. */
+  const withStepUp = (
+    week: ScheduledRunDay[],
+    w: number
+  ): ScheduledRunDay[] => {
+    const weekKey = weekKeyOf(w);
+    if (!isStepUpWeek(raceBehind, input.raceGoal, weekKey)) return week;
+    const sizing = runSizing(ladder, minutesPace, longCeiling);
+    return week.map((run) => {
+      const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+      if (!template || template.type === "race") return run;
+      const own = plannedRunMinutes(template, minutesPace);
+      const half = (Math.max(EASY_BASE_MINUTES, own) + EASY_BASE_MINUTES) / 2;
+      const onLadder = ladder.tiers.some((tier) => tier.id === template.id);
+      const shorter =
+        template.type !== "long"
+          ? null
+          : onLadder
+            ? sizing.longWithin({ km: 0, minutes: half })
+            : (TIME_ON_FEET_LONG_MINUTES.filter((m) => m <= half)
+                .map(timeOnFeetLongId)
+                .at(-1) ?? null);
+      // A run already easy and no longer than 30 minutes, a run-walk among
+      // them, stays as it is.
+      const asItIs =
+        template.type === "easy" &&
+        own <= EASY_BASE_MINUTES &&
+        !template.config?.strides &&
+        !template.config?.pickUps;
+      const templateId = asItIs
+        ? template.id
+        : (shorter ?? easyRunWithin(Math.min(own, half)) ?? "easy_20");
+      if (templateId === run.templateId) return run;
+      const { trainingBasis, clashesWithLift, ...kept } = run;
+      const type = shorter ? run.type : ("easy" as const);
+      return {
+        ...kept,
+        templateId,
+        type,
+        id: generateScheduledRunId(
+          { dayIndex: run.dayIndex, templateId },
+          weekKey
+        ),
+        ...(trainingBasis?.reason === "timed" ? { trainingBasis } : {}),
+        ...(clashesWithLift && type === "long" ? { clashesWithLift } : {}),
+      };
+    });
+  };
   /** A week as the plan holds it before its fits: the ramp, the floor,
    *  the weekly hold, then its time trial, which the hold does not see. */
   const blockWeekRunsWithTrial = (w: number): ScheduledRunDay[] => {
@@ -3984,8 +4078,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             heldQuality: false,
           };
     for (let k = 0; k < firstTaperWeek; k++) {
+      // A week kept easy after a marathon built nothing to take a share of.
+      if (isEasyWeekAfter(raceBehind, weekKeyOf(k))) {
+        held.easyMinutes = Math.min(held.easyMinutes, EASY_BASE_MINUTES);
+        held.mediumLongMinutes = held.easyMinutes;
+        continue;
+      }
       const planned = blockWeekRunsWithTrial(k);
-      const week = fittedWeek(planned, "build");
+      const week = withStepUp(fittedWeek(planned, "build"), k);
       held.heldQuality ||= week.some(
         (run) => run.type === "tempo" || run.type === "intervals"
       );
@@ -4039,8 +4139,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   // One week per calendar week from this one: the lead-in first, when this
   // week is one, then the plan's.
   const weeks = Array.from({ length: calendarWeeks }, (_, offset) =>
-    withRacePaceLong(
-      fittedWeek(blockWeekRunsWithTrial(startIndex + offset), "given"),
+    withEasyAfterRace(
+      withRacePaceLong(
+        withStepUp(
+          fittedWeek(blockWeekRunsWithTrial(startIndex + offset), "given"),
+          startIndex + offset
+        ),
+        startIndex + offset
+      ),
       startIndex + offset
     )
   );

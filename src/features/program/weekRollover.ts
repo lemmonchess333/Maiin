@@ -32,7 +32,7 @@ import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { withLiftsAroundCarried } from "./carriedLifts";
 import { carriedWeek, notCarried, splitCarried } from "./carriedRun";
-import { recoveryRaceOf } from "./recoveryRace";
+import { raceBehindPlan, recoveryRaceOf } from "./recoveryRace";
 import { recoveryHoldsWeek, waitsOnRecovery } from "./rollingAfterRecovery";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
@@ -312,8 +312,11 @@ export function regenerateRacePlan({
   const runsReadOn = recentRunsAsOf ?? currentDate;
   const coming = readReturn(recentRuns, recentLayoff, runsReadOn, record);
   const { comingBack } = coming;
+  /** The marathon or ultra just run, whose first weeks after stay easy. */
+  const raceBehind = raceBehindPlan(record, raceGoal, currentDate, recentRuns);
   const generate = (from: RaceWeekStart) =>
     generateRacePlanV2({
+      raceBehind,
       raceGoal,
       weekSchedule,
       weeklyRunDays,
@@ -407,6 +410,7 @@ export function regenerateRacePlan({
   );
   if (runDays.length === 0) runPlan.emptyRunWeekKey = runWeekStart;
   if (comingBack) runPlan.comingBack = comingBack;
+  if (raceBehind) runPlan.recoveryRace = raceBehind;
   const marked = doneByHand(recentRuns, runsReadOn, record);
   if (marked.length > 0) runPlan.doneByHand = marked;
   if (carry?.completedRaces) {

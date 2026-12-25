@@ -40,6 +40,7 @@
  * block, measured warm in Node, and `MAX_SHAPE_WEEKS` bounds it. A screen
  * runs it after its first paint, from its own chunk.
  */
+import { easyWeekNote } from "@/lib/easyWeeksAfterRace";
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
@@ -286,7 +287,8 @@ function figuresOf(
   const returnNote =
     slot.when === "past"
       ? null
-      : returnWeekNote(returnSpokenOf(state.runPlan), slot.weekKey, runDays);
+      : (easyWeekNote(state.runPlan, slot.weekKey, runDays.length > 0) ??
+        returnWeekNote(returnSpokenOf(state.runPlan), slot.weekKey, runDays));
   return {
     ...slot,
     ...(returnNote ? { returnNote } : {}),

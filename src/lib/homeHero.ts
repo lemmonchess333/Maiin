@@ -22,6 +22,7 @@ import { weekDone, type WeekRun } from "@/lib/trainingWeek";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { blockWeekOf } from "@/features/program/trainingBlock";
+import { easingWeekPosition } from "@/lib/easyWeeksAfterRace";
 import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
 import { sessionLeadIndex } from "@/lib/formArtCutouts";
 import type { LighterThan } from "@/features/program/fullLoad";
@@ -84,9 +85,10 @@ export function heroLead(session: TodaySession): HeroLead {
 /**
  * Where the plan stands today, for the kicker beside the date: a training
  * block's week ("Week 9 of 12"), else a race plan's or its recovery's
- * (`racePlanWeek`), the count Train's lifting week takes during a race
- * plan too (`liftPlanWeek`, read here from its two sources so Home does
- * not carry Train's week labels). Null for a plan with no length to count
+ * (`racePlanWeek`; the next race's plan counts the weeks it keeps easy
+ * after a marathon as the recovery they are), the count Train's lifting
+ * week takes during a race plan too (`liftPlanWeek`, read here from its two
+ * sources so Home does not carry Train's week labels). Null for a plan with no length to count
  * against: "Week 7" on its own says nothing about where the plan ends.
  */
 export function planPosition(
@@ -104,6 +106,10 @@ export function planPosition(
     todayKey,
   });
   if (!race || race.week == null || race.of == null) return null;
+  if (race.kind === "plan") {
+    const easing = easingWeekPosition(runPlan, todayKey);
+    if (easing) return easing;
+  }
   return racePlanWeekLabel(race, "long");
 }
 
