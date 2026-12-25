@@ -29,8 +29,9 @@ import { useLiftSession } from "@/features/program/useLiftSession";
 import { lightLegsBeforeLine } from "@/features/program/beforeRace";
 import { isRaceRestDay } from "@/features/program/raceRest";
 import {
+  lastRaceWas,
   legFreeLine,
-  legsStillBack,
+  legsComingBack,
   weekAfterNextLine,
   weeksToNextRace,
 } from "@/features/program/afterRace";
@@ -914,7 +915,8 @@ function ProgramInner() {
             ? "Taper"
             : programState.raceWeek === "race"
               ? "Race"
-              : programState.raceWeek === "after"
+              : programState.raceWeek === "after" &&
+                  lastRaceWas(programState) !== "not-run"
                 ? "Recovery"
                 : programState.currentPhase === "deload"
                   ? "Lighter week"
@@ -1056,11 +1058,12 @@ function ProgramInner() {
           deloadActive={programState.currentPhase === "deload"}
           runsEased={deloadRunSwapCount(programState)}
           raceWeek={programState.raceWeek}
+          lastRace={lastRaceWas(programState)}
           legFree={
             lightLegsBeforeLine(programState) ?? legFreeLine(programState)
           }
           nextWeek={weekAfterNextLine(programState)}
-          legsBack={legsStillBack(programState)}
+          legsBack={programState.workouts.some(legsComingBack)}
           nextRaceIn={weeksToNextRace(programState)}
           raceRest={isRaceRestDay(programState.runPlan, todayKey)}
           runsStayEasy={isRecoveryRunDay(programState.runPlan, nextMonday)}

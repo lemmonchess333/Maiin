@@ -828,7 +828,9 @@ function outcomeOf(
  * - the weight goes up only when every set hit its target (a step: the next
  *   weight, or the reps stretched when the step is too big), when the
  *   person lifted more (the plan follows, and can step from there), or on
- *   a lowered lift's way back, a step a session that is not a miss;
+ *   a lowered lift's way back after a session that is not a miss: a step, or
+ *   where a race brought it down no more than half of what is left to the
+ *   weight the race found it at, to the nearest weight;
  * - it comes down only when the person lifted less, or on the second miss
  *   in a row at the plan's weight, to 10% lighter by at least one step,
  *   and never under the empty bar or to nothing (`lowerWithinKit`);
@@ -866,15 +868,30 @@ export function unexplainedChange(
       return `rose in ${lighter} past the weight lifted: ${what}`;
     return null;
   }
+  /** The most a lowered lift takes on its way back from this weight. */
+  const raced =
+    before.lowered?.rested === "race" ? (before.lowered.atRace ?? from) : null;
+  const wayBack = (at: number) =>
+    from === null || at >= from
+      ? null
+      : raced !== null && at < raced
+        ? Math.max(
+            Math.min(from, grid.above(at)),
+            Math.min(raced, grid.above(grid.nearest((at + raced) / 2)))
+          )
+        : Math.min(from, grid.above(at));
   if (!atPlan) {
-    if (w1 < lifted - e || w1 > grid.above(lifted) + e)
+    const up =
+      lifted > w0
+        ? Math.max(grid.above(lifted), wayBack(lifted) ?? 0)
+        : grid.above(lifted);
+    if (w1 < lifted - e || w1 > up + e)
       return `didn't follow the weight lifted: ${what}`;
     return null;
   }
   if (w1 > w0 + e) {
     const step = everySet && w1 <= grid.above(w0) + e;
-    const back =
-      from !== null && !missed && w1 <= Math.min(from, grid.above(w0)) + e;
+    const back = !missed && w1 <= (wayBack(w0) ?? -Infinity) + e;
     if (!step && !back) return `rose without every set at its target: ${what}`;
     return null;
   }

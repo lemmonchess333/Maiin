@@ -7,13 +7,22 @@
 import { loweringOf, type ProgramExercise } from "./programTypes";
 import { followedWeight, sameWeight } from "./sessionSets";
 
+/** A lift down for a rest that no session has lifted since. */
+export const restingSince = (
+  ex: Pick<ProgramExercise, "exerciseId" | "lowered">
+) => {
+  const lowering = restingFrom(ex);
+  return lowering?.lifted ? undefined : lowering;
+};
+
 export type Loads = Pick<
   ProgramExercise,
   "weight" | "preDeloadWeight" | "lowered"
 >;
 
-/** A lift's lowering while a rest keeps it down, not one for misses: that
- *  one says what the person can lift. */
+/** What a lift came down from for a rest, a race's or a break's, until it has
+ *  climbed all the way back; not one down for misses: that one says what the
+ *  person can lift. */
 export const restingFrom = (
   ex: Pick<ProgramExercise, "exerciseId" | "lowered">
 ) => {
@@ -44,9 +53,12 @@ export interface LighterThan {
   /** The lift's own weight, and the reps it was for. */
   weightKg: number;
   reps: number;
-  /** The lift was climbing back to it a step a session, not down for the
+  /** The lift was climbing back to it, not down for the
    *  week or the day: a miss then says what the person can lift. */
   climbing?: true;
+  /** The person took the session easier; the plan had the lift at its own
+   *  weight. */
+  easier?: true;
 }
 
 /** The full weight behind a lift as a session asked for it, or undefined
@@ -65,7 +77,25 @@ export function lighterThan(
     };
   const full =
     planned?.exerciseId === ex.exerciseId ? planWeightOf(planned) : 0;
-  return full > ex.weight ? { weightKg: full, reps: ex.reps } : undefined;
+  return full > ex.weight
+    ? { weightKg: full, reps: ex.reps, easier: true }
+    : undefined;
+}
+
+/** Whether the plan held a lift under its own weight that session, so what
+ *  was lifted says nothing of the person's strength: a race's weeks, a
+ *  break's way back, a lighter week. Not a session they took easier, nor one
+ *  they lifted at that weight or more anyway. */
+export function heldLighter(
+  weightKg: number,
+  own: LighterThan | undefined
+): boolean {
+  return (
+    !!own &&
+    !own.easier &&
+    weightKg < own.weightKg &&
+    !sameWeight(weightKg, own.weightKg)
+  );
 }
 
 /** What a last session says a person lifts at the plan's own weight. */

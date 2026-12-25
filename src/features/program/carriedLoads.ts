@@ -27,9 +27,10 @@
  */
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { fullLoadOf } from "./fullLoad";
+import { fullLoadOf, restingFrom } from "./fullLoad";
 import type { LastSet } from "./lastSets";
 import {
+  loweredTo,
   loweringOf,
   type ProgramExercise,
   type WorkoutDay,
@@ -103,6 +104,22 @@ export function planLoadFor(
   return planSlotFor(exercise, reps, workouts, unit)?.weight ?? null;
 }
 
+/** The same for a lift still climbing back from a race or a break in the plan
+ *  it replaces, null for any other: a plan started over reads the rest from
+ *  the person's last sessions, which name the weight a climb ends at. */
+export function climbingLoadFor(
+  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
+  reps: number,
+  workouts: readonly WorkoutDay[] | undefined,
+  unit: LiftUnit = "kg"
+): number | null {
+  const climbing = workouts?.map((day) => ({
+    ...day,
+    exercises: day.exercises.filter((ex) => !!restingFrom(ex)),
+  }));
+  return planLoadFor(exercise, reps, climbing, unit);
+}
+
 /** The old plan's slot a lift built again reads its weight from, and that
  *  weight at the new reps (`planLoadFor`). */
 function planSlotFor(
@@ -154,11 +171,13 @@ export function withPlanClimb(
   exercise: ProgramExercise,
   workouts: readonly WorkoutDay[],
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  /** Only the way back from a rest (`restingFrom`), not one from misses. */
+  fromRest = false
 ): ProgramExercise {
   const reps = exercise.baseReps ?? exercise.reps;
   const held = planSlotFor(exercise, reps, workouts, unit)?.held;
-  if (!held) return exercise;
+  if (!held || (fromRest && !restingFrom(held))) return exercise;
   const known = exercise.performanceHistory?.length
     ? exercise
     : { ...exercise, performanceHistory: held.performanceHistory ?? [] };
@@ -176,7 +195,11 @@ export function withPlanClimb(
   return from > exercise.weight
     ? {
         ...known,
-        lowered: { ...climb, from, target: exercise.reps, shown: true },
+        lowered: {
+          ...loweredTo(climb, from),
+          target: exercise.reps,
+          shown: true,
+        },
       }
     : known;
 }

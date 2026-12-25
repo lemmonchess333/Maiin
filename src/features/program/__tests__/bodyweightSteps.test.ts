@@ -19,7 +19,12 @@ import { isCalfRaise } from "../calfRaise";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { applySessionSets } from "../programEngine";
 import { asksPullUps, type PullUps } from "../programLabels";
-import type { ProgramExercise, WorkoutDay } from "../programTypes";
+import type {
+  ProgramExercise,
+  ProgramState,
+  WorkoutDay,
+} from "../programTypes";
+import { applySessionProgression } from "../sessionCompletion";
 import {
   adaptWorkoutDayForGymProfile,
   type GymProfile,
@@ -132,6 +137,110 @@ describe("when a session leaves an offer", () => {
   it("goes once the next session is done", () => {
     const offered = done(lift({}), [2, 2, 2]);
     expect(afterStepOffer(offered).stepOffer).toBeUndefined();
+  });
+});
+
+describe("an offer of the next step that isn't taken", () => {
+  /** A plan of one day, through `sessions` sessions of every rep asked. */
+  const season = (
+    day: ProgramExercise[],
+    sessions: number,
+    did = (reps: number, _session: number) => reps
+  ) => {
+    let state = {
+      goal: "recomp",
+      currentPhase: "progression",
+      weekNumber: 1,
+      splitType: "full_body",
+      updatedAt: 0,
+      workouts: [
+        {
+          dayName: "A",
+          dayType: "full_body",
+          completed: false,
+          exercises: day,
+        },
+      ],
+    } as unknown as ProgramState;
+    for (let i = 0; i < sessions; i++) {
+      const { exercises } = state.workouts[0];
+      state = applySessionProgression(state, 0, {
+        completionId: `c-${String(i)}`,
+        date: `2027-01-${String(4 + i).padStart(2, "0")}`,
+        prescription: {
+          exercises,
+          progressionBaseline: exercises,
+          bodyweightOnly: true,
+        },
+        setLogs: exercises.map((ex) =>
+          Array.from({ length: ex.sets }, () => ({
+            completed: true,
+            type: "working" as const,
+            weight: 0,
+            reps: did(ex.reps, i),
+          }))
+        ),
+      });
+    }
+    return state.workouts[0].exercises;
+  };
+  const every = [
+    ...PUSH_UP_STEPS.slice(0, 3),
+    "band-assisted-pull-up",
+    "pull-up-negative",
+  ];
+
+  it("shows it once at the top of the range, then climbs a rep a session", () => {
+    const knees = lift({ exerciseId: "knee-push-up", reps: 12 });
+    expect(season([knees], 1)[0]).toMatchObject({ reps: 12 });
+    expect(season([knees], 1)[0].stepOffer?.way).toBe("harder");
+    expect(season([knees], 2)[0].reps).toBe(13);
+    expect(season([knees], 6)[0].reps).toBe(17);
+    expect(season([knees], 25)[0].reps).toBe(30);
+  });
+
+  it("goes on from where it was after a session short of a rep", () => {
+    const knees = lift({ exerciseId: "knee-push-up", reps: 12 });
+    // 12, 13, 14, then 14 of 15 and all 15.
+    const short = (reps: number, session: number) =>
+      session === 4 ? reps - 1 : reps;
+    expect(season([knees], 5, short)[0].reps).toBe(15);
+    expect(season([knees], 6, short)[0].reps).toBe(16);
+  });
+
+  it("never leaves a floor beginner stuck with no line to say why", () => {
+    // Her day holds the full push-up already, and a diamond one isn't a
+    // beginner's, so there is no step to offer.
+    const limits = { equipment: "no_equipment", experience: "beginner" };
+    const day = [
+      lift({ exerciseId: "knee-push-up", reps: 12 }),
+      lift({ instanceId: "slot-2", reps: 6 }),
+    ];
+    const [knees] = season(day, 1);
+    expect(
+      offeredStep(knees, limits, [], ["knee-push-up", "push-ups"])
+    ).toBeNull();
+    expect(season(day, 5)[0].reps).toBe(16);
+  });
+
+  it.each(every)("offers a step from %s, or keeps climbing", (exerciseId) => {
+    for (const equipment of ["no_equipment", "minimal", "home_gym", "full_gym"])
+      for (const experience of ["beginner", "intermediate"])
+        for (const pullUpBar of [true, false])
+          for (const onDay of [[exerciseId], [exerciseId, "push-ups"]]) {
+            const at = lift({ exerciseId, reps: 12 });
+            const [first] = season([at], 1);
+            const [later] = season([at], 3);
+            expect(first.stepOffer?.way).toBe("harder");
+            const shown = offeredStep(
+              first,
+              { equipment, experience, pullUpBar },
+              [],
+              onDay
+            );
+            expect(shown !== null || later.reps > first.reps).toBe(true);
+            expect(later.reps).toBe(14);
+          }
   });
 });
 

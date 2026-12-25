@@ -519,6 +519,31 @@ describe("DeloadBanner — the race's final weeks", () => {
     ).toBeInTheDocument();
   });
 
+  it("claims no more of the race than the plan knows", () => {
+    const week = (lastRace: "past" | "not-run") => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        lastRace={lastRace}
+      />
+    );
+    const { rerender } = render(week("past"));
+    expect(
+      screen.getByText(
+        "Fewer sets this week, after your race day. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
+    rerender(week("not-run"));
+    expect(
+      screen.getByRole("region", { name: "Lighter week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Fewer sets this week. The full plan is back next week.")
+    ).toBeInTheDocument();
+  });
+
   it("leaves the suggestion as it is", () => {
     render(<DeloadBanner visible weekKey="w43" raceWeek="taper" />);
     expect(screen.getByText(/Consider a lighter week/i)).toBeInTheDocument();

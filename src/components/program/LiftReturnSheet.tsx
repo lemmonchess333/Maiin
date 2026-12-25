@@ -142,7 +142,7 @@ export default function LiftReturnSheet({
             : "Your plan is where you left it. "}
         {legsLighter && !legsStay
           ? `Easing back puts each lift ${percent}% under its old weight and takes a set off this week’s sessions, then each lift climbs back a step a session to where it was.`
-          : `Easing back takes ${percent}% off ${legsStay ? "your other lifts" : "each lift"} and a set off this week’s sessions, then each lift climbs back a step a session to where it was.`}
+          : `Easing back takes ${percent}% off ${legsStay ? "your other lifts" : "each lift"} and a set off this week’s sessions, then ${legsStay ? "those lifts climb back a step a session to where they were" : "each lift climbs back a step a session to where it was"}.`}
       </p>
     </ChoiceSheet>
   );

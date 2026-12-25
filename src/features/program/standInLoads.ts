@@ -12,11 +12,7 @@ import { loadsTheLegs } from "./easierToday";
 import { EASE_BACK_SHARE } from "./liftLayoff";
 import { planWeightOf, restingFrom, type Loads } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
-import {
-  loweringOf,
-  type LoweredBy,
-  type ProgramExercise,
-} from "./programTypes";
+import { loweredTo, type ProgramExercise } from "./programTypes";
 
 /** How a stand-in's own climb back stands after its last session: where the
  *  next one starts, and whether the last one missed its reps. */
@@ -25,31 +21,18 @@ export interface StandInClimb {
   missed: boolean;
 }
 
-/** What a slot is climbing back to for a lift standing in: since a rest, or
- *  while the stand-in is on its way back itself. A slot down for misses
- *  says nothing of another lift. */
-const climbOf = (
-  ex: Pick<ProgramExercise, "exerciseId" | "weight" | "lowered">,
-  climb: StandInClimb | undefined
-): LoweredBy | undefined => {
-  const lowering = loweringOf(ex);
-  return (
-    restingFrom(ex) ??
-    (climb && lowering?.unit === "kg" && lowering.from > ex.weight
-      ? { ...lowering, rested: "race" }
-      : undefined)
-  );
-};
-
 /**
  * The stand-in's weights: `full` is its own for the plan's (`planWeightOf`),
- * and it is as much lighter now as the lift it takes the place of was. A leg
- * lift is never heavier than the weeks after a marathon start it
- * (`legBackIn`), or the two rounded apart and the next week's came down.
+ * and it is as much lighter now as the lift it takes the place of was. In
+ * place of a leg lift as light as the weeks after a marathon start it
+ * (`legBackIn`), or lighter, it is no heavier than they start it, or the two
+ * rounded apart and the next week's came down.
  *
- * In a slot climbing back, a stand-in that has started its own climb goes on
- * with it (`climb`): the slot's lift only moves when it is lifted itself, so
- * one swapped every session held the stand-in where it began.
+ * In a slot climbing back from a rest, a stand-in that has started its own
+ * climb goes on with it, or has finished it (`climb`): the slot's lift only
+ * moves when it is lifted itself, so one swapped every session held the
+ * stand-in where it began. A slot down for misses says nothing of another
+ * lift.
  */
 export function standInLoads(
   ex: Pick<ProgramExercise, "exerciseId"> & Loads,
@@ -59,11 +42,20 @@ export function standInLoads(
   unit: LiftUnit,
   climb?: StandInClimb
 ): Loads {
-  const resting = climbOf(ex, climb);
-  const own = Math.max(planWeightOf(ex), resting?.from ?? 0);
+  const resting = restingFrom(ex);
+  const own = planWeightOf(ex);
   if (!(full > 0) || !(own > ex.weight))
     return { weight: climb?.missed ? Math.min(full, climb.weight) : full };
   const grid = loadGridFor(to.exerciseId, smallPlates, unit);
+  // Not for a slot a plate lighter in a taper, or further up its climb.
+  const steppedBack =
+    loadsTheLegs(to) &&
+    ex.weight <=
+      lighterBy(
+        loadGridFor(ex.exerciseId, smallPlates, unit),
+        own,
+        EASE_BACK_SHARE
+      );
   const lighter = (from: number) => {
     if (from >= own) return full;
     const share = grid.nearest((full * from) / own);
@@ -71,7 +63,7 @@ export function standInLoads(
       lowerWithinKit(
         to.exerciseId,
         full,
-        loadsTheLegs(to)
+        steppedBack
           ? Math.min(share, lighterBy(grid, full, EASE_BACK_SHARE))
           : share,
         unit
@@ -94,9 +86,8 @@ export function standInLoads(
     ...(resting && full > stash
       ? {
           lowered: {
-            ...resting,
+            ...loweredTo(resting, full),
             exerciseId: to.exerciseId,
-            from: full,
             target: to.reps,
           },
         }

@@ -89,7 +89,7 @@ const {
 } = require("./roleTable");
 // The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
 // move the plan's weights onto the plates left (setProgramSettings).
-const { smallPlatesPutAway } = require("./loadKit");
+const { loweredTo, smallPlatesPutAway } = require("./loadKit");
 // Deload-transform mirror (pinned by a parity cross-test). Used by the
 // applyDeloadWeek reducer (PROGRAM-DELOAD-01).
 const {
@@ -1484,10 +1484,18 @@ function updateExercise(state, command) {
     failedPrecondition("That exercise is no longer in this workout.");
   }
   // patch is already bounded to { sets?, reps?, weight? } by the validator.
+  // A weight the person sets is the lift's own: the one it would have gone
+  // back to after a lighter week, or climbed back to after a race or a break,
+  // goes, or the next week put it over theirs.
+  const own = (ex) => {
+    if (command.patch.weight === undefined) return ex;
+    const { preDeloadWeight: _stash, lowered: _climb, ...rest } = ex;
+    return rest;
+  };
   return mapWorkoutDay(state, command.dayIndex, (d) => ({
     ...d,
     exercises: d.exercises.map((ex, i) =>
-      i === idx ? { ...ex, ...command.patch } : ex
+      i === idx ? { ...own(ex), ...command.patch } : ex
     ),
   }));
 }
@@ -2218,9 +2226,8 @@ function planWeightBehind(old, command, reps) {
   return resting
     ? {
         lowered: {
-          ...lowering,
+          ...loweredTo(lowering, plan),
           exerciseId: command.replacementExerciseId,
-          from: plan,
           target: reps,
         },
       }

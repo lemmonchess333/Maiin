@@ -198,7 +198,7 @@ const cases: {
     edit: allDone,
     weeksBehind: 2,
     expected: [
-      // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
+      // From Wednesday: Thursday's light session and Sunday's long run are left; Tuesday's easy run has gone.
       "run  moved 2 | week 2 progression | lifts 2026-09-21 | history 1 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
@@ -257,7 +257,7 @@ const cases: {
     }),
     weeksBehind: 2,
     expected: [
-      // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
+      // From Wednesday: Thursday's light session and Sunday's long run are left; Tuesday's easy run has gone.
       "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 1/13",
     ],
   },
@@ -267,7 +267,7 @@ const cases: {
     edit: (s) => ({ ...s, liftWeekKey: shift(s.liftWeekKey ?? START, 7) }),
     weeksBehind: 2,
     expected: [
-      // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
+      // From Wednesday: Thursday's light session and Sunday's long run are left; Tuesday's easy run has gone.
       "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
@@ -504,8 +504,11 @@ describe("a race week built mid-week (Run19, R21)", () => {
    plan made mid-week does (Run19). */
 describe("a plan caught up partway through the week", () => {
   const thursday = shift(START, 2 * 7 + 3);
-  const caughtUp = (today: string, trainingDays?: number[]) => {
-    const { state, profile } = build({ ...race10k, trainingDays });
+  const caughtUp = (
+    today: string,
+    answers: Partial<OnboardingDraft> = race10k
+  ) => {
+    const { state, profile } = build(answers);
     return onDay(today, () => rollRunWeeks(state, profile, today, "none", null))
       .state.runDays;
   };
@@ -525,14 +528,14 @@ describe("a plan caught up partway through the week", () => {
 
   it("starts on next week's runs when none of this week's run days is left", () => {
     const sunday = shift(thursday, 3);
-    // Three lifts and three runs rest on Saturday since H3, so this person
-    // keeps Sunday free.
-    const days = [1, 2, 3, 4, 5, 6];
-    const fromMonday = caughtUp(weekOf(sunday), days) ?? [];
+    // Someone who trains Monday to Saturday: the default week's long run is
+    // Sunday's.
+    const answers = { ...race10k, trainingDays: [1, 2, 3, 4, 5, 6] };
+    const fromMonday = caughtUp(weekOf(sunday), answers) ?? [];
     // The week's runs all fall before Sunday here; if one is on Sunday this
     // case says nothing, so it is checked first.
     expect(fromMonday.every((d) => (d.date ?? "") < sunday)).toBe(true);
-    const fromSunday = caughtUp(sunday, days) ?? [];
+    const fromSunday = caughtUp(sunday, answers) ?? [];
     expect(fromSunday.length).toBeGreaterThan(0);
     expect(fromSunday.every((d) => (d.date ?? "") > sunday)).toBe(true);
   });

@@ -9,7 +9,9 @@ import {
   afterLoweredLine,
   afterStretchedLine,
   applySessionSets,
+  backUpTheWay,
   liftedLoad,
+  pastOfferedStep,
   withoutAddLoadPrompt,
 } from "./programEngine";
 import { readSessionSets, recordedReps } from "./sessionSets";
@@ -235,12 +237,12 @@ function afterItsLine(ex: ProgramExercise): ProgramExercise {
   return afterStepOffer(afterStretchedLine(afterLoweredLine(ex)));
 }
 
-/** A lift down for a rest once a session has lifted it: its weight is the
- *  person's again, and another rest starts from it (`easedBack`). */
+/** A lift down for a rest once a session has lifted its slot: it is on its
+ *  way back, and another rest takes it down again (`easedBack`). */
 function liftedSinceRest(ex: ProgramExercise): ProgramExercise {
-  if (!ex.lowered?.rested) return ex;
-  const { rested: _rested, ...lowered } = ex.lowered;
-  return { ...ex, lowered };
+  return ex.lowered?.rested && !ex.lowered.lifted
+    ? { ...ex, lowered: { ...ex.lowered, lifted: true } }
+    : ex;
 }
 
 /** Called only within the transaction that creates this session's workout. */
@@ -348,7 +350,19 @@ export function applySessionProgression(
                     weight: lifted,
                     lastAttemptedWeight: lifted,
                   });
-                return legacy || swap ? start : afterItsLine(stored);
+                if (legacy || swap) return start;
+                // The one thing an easier session still moves up is a lift on
+                // its way back from a rest: that weight is not a new one.
+                // Without it, someone who takes every session easier stayed
+                // 10% down after a marathon.
+                return state.currentPhase === "deload"
+                  ? afterItsLine(stored)
+                  : backUpTheWay(
+                      liftedSinceRest(afterItsLine(stored)),
+                      read,
+                      settings.smallPlates,
+                      settings.loadUnit ?? "kg"
+                    );
               }
               const reps = recordedReps(read);
 
@@ -367,6 +381,7 @@ export function applySessionProgression(
                   settings.loadUnit ?? "kg",
                   session.prescription.bodyweightOnly === true
                 );
+                if (!swap) next = pastOfferedStep(next, baseline, read);
               } else {
                 // With auto-progression off there is no step and no success
                 // or failure accounting, but the plan still carries the load
@@ -376,9 +391,20 @@ export function applySessionProgression(
                 // block's first two weeks held the prescription here too,
                 // until Eng1 call 8 made Welcome back the one way back.)
                 const lifted = liftedLoad(start.exerciseId, read.weight);
+                // The way back from a rest is no such step: it ends at the
+                // weight the lift had, which a plan that never adds load
+                // would otherwise leave 10% down for good.
                 next = {
-                  ...liftedSinceRest(start),
-                  ...(lifted === null ? {} : { weight: lifted }),
+                  ...backUpTheWay(
+                    {
+                      ...liftedSinceRest(start),
+                      ...(lifted === null ? {} : { weight: lifted }),
+                    },
+                    read,
+                    settings.smallPlates,
+                    settings.loadUnit ?? "kg",
+                    lifted === null || lifted > start.weight - 0.01
+                  ),
                   lastAttemptedWeight: read.weight,
                   lastPerformance: {
                     sets: start.sets,

@@ -151,6 +151,7 @@ describe("liftWorkoutExercises", () => {
     expect(own(exercise({ weight: 50 }), BENCH)).toEqual({
       weightKg: 60,
       reps: 8,
+      easier: true,
     });
     // Two misses say what the person can lift, and so does the plan.
     expect(own(exercise({ weight: 55, lowered }))).toBeUndefined();

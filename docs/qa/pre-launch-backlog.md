@@ -6573,6 +6573,10 @@ journey run them on the web; a phone has not drawn them.
       choose New to running. Passing: "30 minutes without stopping" is
       chosen, Add running saves, and Train's Run tab shows the goal's
       first runs.
+- [ ] **Add running as someone who runs.** On a plan of three lifts, open
+      Settings → Run plan and choose Regular runner. Passing: "Ongoing
+      plan" is chosen, Add running saves, and Home's week reads lift, run,
+      lift, run, lift, rest, run from Monday.
 - [ ] **Stop running, then Stop lifting.** On a hybrid with no race, tap
       Stop running. Passing: the confirmation opens over the tab bar,
       Cancel changes nothing, Stop running takes the run days off Home's
@@ -9166,32 +9170,78 @@ has yet to show:
 ## A finished run opens on its flight (2026-12-23)
 
 Affects: the run's finish (`RunSummary`, `FinishFlight`, `useFinishFlight`)
-and the 3D flyover (`RunFlyoverModal`, `flyoverStyle.ts`,
-`flyoverVideoExport.ts`). An outdoor GPS run of 1 km or more, finished with
-the app on screen, a signal and Reduce Motion off, opens on the camera
-flying its route. Unit-tested and driven in Chromium at 320, 393 and 932 px
-in both themes, on a software renderer, which says nothing about how
+and the 3D flyover (`RunFlyoverModal`, `src/lib/flyover/`). An outdoor GPS
+run of 1 km or more, finished with the app on screen, a signal and Reduce
+Motion off, opens on the camera flying its route. Rebuilt on 25 December
+2026 (DESIGN_DECISIONS 14as): the light of the run's own hour, a planned
+camera, the fastest kilometre in gold and a video of its own. Unit-tested
+and filmed in Chromium on a software renderer, which says nothing about how
 smoothly a phone draws it; no phone has shown it.
 
-- [ ] **Smooth on an iPhone.** Finish an outdoor run of 3 km or more with a
-      signal. Passing: within 4 seconds the map fades in and the camera
-      follows the route without a stutter, the distance counting up with
-      the line; it then pulls back over the whole route, on the run's own
-      distance, with Share video and Save run. Try it on the oldest iPhone
-      to hand too, and note how warm the phone gets.
+- [ ] **The opening.** Open the player on a run through a city, along a coast
+      and over a hill. Passing: the whole route can be followed with the eye
+      before the camera comes down, and it comes down without a lurch.
+- [ ] **VoiceOver on Share video.** Start a video with VoiceOver on, then
+      cancel it. Passing: the voice is on Cancel, and then on Share video
+      again.
+- [ ] **Smooth, oldest iPhone.** Finish an outdoor run of 3 km or more.
+      Passing: the map is up within 4 seconds, moves without a stutter to the
+      landing, and the phone is no more than warm after three replays from the
+      run's page.
+- [ ] **Low Power Mode.** The same with it on. Passing: the same film at a
+      steady lower rate, no jumps.
+- [ ] **The light.** Open runs from a morning, midday, a sunset and after dark.
+      Passing: each has its own light, and the line is the first thing seen in
+      all four. Look at the midday one outdoors, in the sun.
+- [ ] **The light is really on (iPhone).** With the phone on a cable and
+      Safari's inspector open, fly an evening run through a city. Passing: lit
+      windows, a far city that fades into the sky with no line, and no
+      "[RunFlyover] ... not lit" in the console. Edges are smoothed (4x), which
+      is the thing to drop first if the phone gets hot.
+- [ ] **Hills and city.** A run with 60 m or more of relief through a town.
+      Passing: hills and buildings, the line whole over both.
+- [ ] **The fastest kilometre.** Passing: the film slows and names it, with the
+      time in the splits table.
+- [ ] **Posts.** Look at the landing of a run of 10 km at arm's length, one by
+      day and one after dark. Passing: every number on the line can be read,
+      none is under the title or the figures, and none blinks as the map sways.
+- [ ] **The timeline.** In the player, drag along the shape. Passing: the
+      runner keeps under the finger with no lag, and the line over the distance
+      names the kilometre there and its time. With VoiceOver on, a swipe up on
+      it says the distance, time and climb.
+- [ ] **Largest text.** Settings, text size at its largest, open both flights.
+      Passing: nothing cut or on top of anything else, and Save run on the
+      screen.
+- [ ] **The sway.** Leave the landing alone for a minute. Passing: it moves
+      slowly, never uncomfortably, and is still by the end; a touch stops it.
+- [ ] **Hands.** In the player drag the map, then tap Follow; the same on a run
+      over hills. Passing: the camera goes from under the finger without a
+      drop, and returns in one smooth move.
+- [ ] **Over hills.** A run with 100 m or more of climb. Passing: the camera
+      rises and falls with the land in long moves, with no heave at each ridge.
+- [ ] **Share video.** From a finish, and from a saved run's flyover. Passing:
+      1080 x 1920 (Photos, swipe up on it), the colours of the screen, no
+      dropped frames; plays in Photos, Messages and an Instagram story; the
+      count, credit and name are clear of Instagram's own buttons. Note how
+      long it took: 720 x 1280 means this phone would have been longer than 45
+      seconds.
+- [ ] **Share video with Reduce Motion on.** Passing: the camera does not move
+      in it, and its first picture is the same size and light as the second.
+- [ ] **Two videos running.** Make one, tap Replay, make another. Passing: the
+      flight plays as before in between, and both are whole.
+- [ ] **The start.** Open the flyover of a run in a town not opened before, on
+      mobile data. Passing: the whole route and its city are there from the
+      first picture, and no block of buildings appears late in its first four
+      seconds. Open it again at once. Passing: it sets off in about a second.
+- [ ] **Leave while it is made.** Go to the Home Screen during "Making your
+      video". Passing: it says it stopped, and Share video makes it again.
+- [ ] **Back after a while.** Leave the player open, use another app for five
+      minutes, return. Passing: the line, posts and sky are still there.
 - [ ] **Skip, and no signal.** Tap Skip mid-flight: the finish screen shows
       at once with nothing left over it. Finish another run in Airplane
       Mode, and one with Reduce Motion on: both open on the finish screen.
-- [ ] **Save run and Share video.** On the last frame tap Share video:
-      iOS's share sheet opens with a video of 12 seconds or so that plays
-      in Photos and Messages. Then Save run: the run saves, and the back
-      swipe does not bring the flight back.
 - [ ] **The status bar.** In the light theme the clock is white over the
       flight and dark again on the finish screen.
-- [ ] **A hilly run.** On a route with 120 m or more between its lowest and
-      highest points the flight shows the hills and no buildings, and the
-      runner stays in view throughout. On any other, 3D Flyover opens over
-      the buildings, and its hills button swaps the two.
 - [ ] **From the Watch.** End a run on the Watch with the phone locked in a
       pocket, then open the phone: the finish screen, not the flight.
 

@@ -31,9 +31,11 @@ import {
 } from "@/lib/dateHelpers";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { legBackIn } from "./easedBack";
+import { restingFrom, restingSince } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
 import {
   loweringOf,
+  weightAtRace,
   type ProgramExercise,
   type ProgramState,
   type RaceDistance,
@@ -63,19 +65,64 @@ export interface LegFreeWindow {
   to: string;
 }
 
-/** What says which race a plan's week follows. */
-type RacedPlan = Partial<Pick<ProgramState, "raceRun" | "runPlan">>;
+/** What says which race a plan's week follows, and whether it was run. */
+type RacedPlan = Partial<Pick<ProgramState, "raceRun" | "runPlan" | "runDays">>;
+
+/**
+ * Whether the plan says a race was not run: its day was skipped, or no run
+ * was found for it three days on (`race_no_show`, which the server marks, and
+ * `raceRun.noShow` where the plan was built again since). One logged after
+ * that puts the run plan in its recovery, which says it was.
+ */
+function markedNotRun(
+  state: RacedPlan | null | undefined,
+  race: { targetDate: string }
+): boolean {
+  if (raceLogged(state, race)) return false;
+  const status = raceDayStatus(state, race);
+  return (
+    status === "skipped" ||
+    status === "race_no_show" ||
+    (state?.raceRun?.noShow === true &&
+      state.raceRun.targetDate === race.targetDate)
+  );
+}
+
+const raceDayStatus = (
+  state: RacedPlan | null | undefined,
+  race: { targetDate: string }
+) =>
+  state?.runDays?.find(
+    (day) => day.type === "race" && day.date === race.targetDate
+  )?.status;
+
+/** Whether the run plan is in the recovery that logging this race starts. */
+function raceLogged(
+  state: RacedPlan | null | undefined,
+  race: { targetDate: string }
+): boolean {
+  const plan = state?.runPlan;
+  return (
+    plan?.recoveryRace?.targetDate === race.targetDate ||
+    (plan?.phase === "recovery" &&
+      plan.raceGoal?.targetDate === race.targetDate)
+  );
+}
 
 /** The race just run, as the plan keeps it (`raceRun`), or the run plan's
- *  own until then: the race of its last week, or of its recovery. */
+ *  own until then: the race of its last week, or of its recovery. Null where
+ *  the plan says it wasn't run. */
 function raceBehind(state: RacedPlan | null | undefined) {
-  return state?.raceRun ?? recoveryRaceOf(state?.runPlan);
+  const race = state?.raceRun ?? recoveryRaceOf(state?.runPlan);
+  return race && !markedNotRun(state, race) ? race : null;
 }
 
 /**
- * The race the leg-free days count from, once it has been run: what the week
- * after a race and a plan saved on race day keep on the plan. Null while the
- * race is still ahead of `before`.
+ * The race the leg-free days count from, once its day has passed: what the
+ * week after a race and a plan saved on race day keep on the plan. Null while
+ * the race is still ahead of `before`, and for one the plan says wasn't run:
+ * someone who skipped a marathon had two weeks of lighter legs for it, and
+ * was told they were recovering (25 December 2026).
  */
 export function raceRunBefore(
   state: RacedPlan,
@@ -83,9 +130,62 @@ export function raceRunBefore(
 ): NonNullable<ProgramState["raceRun"]> | null {
   // The later one, where a race was run in the weeks after another.
   const [race] = [state.raceRun, recoveryRaceOf(state.runPlan)]
-    .filter((run) => !!run && run.targetDate < before)
+    .filter(
+      (run) => !!run && run.targetDate < before && !markedNotRun(state, run)
+    )
     .sort((a, b) => (a!.targetDate < b!.targetDate ? 1 : -1));
   return race ? { distance: race.distance, targetDate: race.targetDate } : null;
+}
+
+/** The race just run that the plan keeps, unless it says since that it
+ *  wasn't. */
+export function raceRunStands(
+  state: RacedPlan
+): NonNullable<ProgramState["raceRun"]> | null {
+  const { raceRun } = state;
+  return raceRun && !markedNotRun(state, raceRun) ? raceRun : null;
+}
+
+/** The race just run with what a plan built again would forget of it: that
+ *  the server found no run, which its row on the week said. Null for one whose
+ *  day the person skipped. */
+export function raceRunKnown(
+  state: RacedPlan,
+  race: NonNullable<ProgramState["raceRun"]>
+): NonNullable<ProgramState["raceRun"]> | null {
+  const { distance, targetDate } = race;
+  if (!markedNotRun(state, race)) return { distance, targetDate };
+  return raceDayStatus(state, race) === "skipped"
+    ? null
+    : { distance, targetDate, noShow: true };
+}
+
+/**
+ * Whether the race a plan's race week was for was not run in it: skipped, or
+ * moved to a later date. There is nothing to recover from, so the week after
+ * is not the one after a race. False where the plan no longer says.
+ */
+export function raceWeekWithoutRace(state: RacedPlan, before: string): boolean {
+  const race = recoveryRaceOf(state.runPlan);
+  return (
+    !!race &&
+    raceRunBefore(state, before) === null &&
+    (race.targetDate >= before || markedNotRun(state, race))
+  );
+}
+
+/**
+ * What the plan can say of the race the week after a race follows: that it
+ * was run, once it is logged; that it wasn't, once it is marked so; and until
+ * then only that its day has passed.
+ */
+export function lastRaceWas(
+  state: RacedPlan | null | undefined
+): "run" | "past" | "not-run" {
+  const race = state?.raceRun ?? recoveryRaceOf(state?.runPlan);
+  if (!race) return "past";
+  if (markedNotRun(state, race)) return "not-run";
+  return raceLogged(state, race) ? "run" : "past";
 }
 
 /**
@@ -120,12 +220,18 @@ export function weeksToNextRace(
   return weeks > 0 ? weeks : null;
 }
 
-/** The days after the plan's race with nothing heavy for the legs. Null with
- *  no race, or a race too short to have any. */
-export function legFreeWindow(
+/** The days after the plan's race with nothing heavy for the legs, as its
+ *  words name them. Null with no race that stands (`raceBehind`), or one too
+ *  short to have any. */
+export const legFreeWindow = (
   state: RacedPlan | null | undefined
+): LegFreeWindow | null => legFreeAfter(raceBehind(state));
+
+/** The days a week after `race` is laid around, whether or not a run of it
+ *  was found (`markedNotRun`). */
+export function legFreeAfter(
+  race: { distance: string; targetDate: string } | null | undefined
 ): LegFreeWindow | null {
-  const race = raceBehind(state);
   const days = legFreeDays(race?.distance);
   if (!race?.targetDate || days === 0) return null;
   const raceDay = parseLocalDate(race.targetDate);
@@ -199,15 +305,64 @@ export function legFreeSessionLine(
   day: Partial<Pick<WorkoutDay, "exercises">>,
   date: string
 ): string | null {
+  const legs = (day.exercises ?? []).filter(loadsTheLegs);
+  // Marked not run partway through the week: its lifts stay as they are, and
+  // the next week gives them their weights back.
+  if (lastRaceWas(state) === "not-run")
+    return legs.some(isUnderPlan)
+      ? "This session’s leg lifts are lighter than your plan’s, whose weights are back next week."
+      : null;
   const line = legFreeLine(state);
   const window = legFreeWindow(state);
   if (!line || !window) return null;
-  const legs = (day.exercises ?? []).filter(loadsTheLegs);
+  const heavy = usualWeightLine(state ?? {}, day);
+  if (heavy && inWindow(window, date))
+    return `Your plan keeps your legs light in ${LEG_FREE_WORDS[window.distance]}. ${heavy}`;
+  if (heavy && stepsBackIn(window.distance))
+    return `Your plan has your leg lifts a little lighter while your legs recover. ${heavy}`;
   if (legsAtHalf(state ?? {}, day))
     return `${line} This session’s leg lifts are at about half weight.`;
   if (stepsBackIn(window.distance) && legs.some(isUnderPlan))
     return "This session’s leg lifts are a little lighter than your plan’s while your legs recover.";
   return inWindow(window, date) ? line : null;
+}
+
+/**
+ * The leg lifts of a session the race's weeks would have made lighter and
+ * haven't, by name: one added to the day since, at the weight an added lift
+ * starts at. The lines on that session said all its leg lifts were at half
+ * weight. Null with none, and for a lift with nothing lighter to go to.
+ */
+export function usualWeightLine(
+  state: Partial<Pick<ProgramState, "settings">>,
+  day: Partial<Pick<WorkoutDay, "exercises">>
+): string | null {
+  const smallPlates = state.settings?.smallPlates === true;
+  const unit = state.settings?.loadUnit ?? "kg";
+  const names = (day.exercises ?? []).flatMap((ex) =>
+    loadsTheLegs(ex) &&
+    ex.weight > 0 &&
+    !isUnderPlan(ex) &&
+    stepBackWeight(ex, ex.weight, smallPlates, unit) < ex.weight
+      ? [ex.name]
+      : []
+  );
+  if (names.length === 0) return null;
+  const last = names[names.length - 1];
+  return names.length === 1
+    ? `${last} is at its usual weight.`
+    : `${names.slice(0, -1).join(", ")} and ${last} are at their usual weights.`;
+}
+
+/** A session's leg lifts still on the way back from a race: in the taper of
+ *  the next one, and in the weeks after the plan's own words for it stop. */
+export function legsComingBack(
+  day: Partial<Pick<WorkoutDay, "exercises">>
+): boolean {
+  return (day.exercises ?? []).some((ex) => {
+    const climb = loadsTheLegs(ex) ? restingFrom(ex) : undefined;
+    return climb?.rested === "race" && ex.weight < climb.from;
+  });
 }
 
 /** Under the weight the plan goes back to, or climbs back to. A lift with no
@@ -266,7 +421,7 @@ export function raceHasLegsLighter(
   if (state.raceWeek === "after" && stepsBackIn(raceBehind(state)?.distance))
     return true;
   return state.workouts.some((day) =>
-    day.exercises.some((ex) => loweringOf(ex)?.rested === "race")
+    day.exercises.some((ex) => restingSince(ex)?.rested === "race")
   );
 }
 
@@ -330,7 +485,14 @@ export function withLightLegs(
 ): WorkoutDay {
   return withLegsAt(
     day,
-    (ex, full) => halfWeight(ex.exerciseId, full, smallPlates, unit),
+    (ex, full) => {
+      // Half its own weight, where the last race still has it on the way up
+      // to what that race found it at.
+      const race = restingFrom(ex);
+      const own =
+        race?.rested === "race" ? Math.max(full, weightAtRace(race)) : full;
+      return halfWeight(ex.exerciseId, own, smallPlates, unit);
+    },
     toNone
   );
 }

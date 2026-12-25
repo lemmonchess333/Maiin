@@ -60,6 +60,7 @@ import {
 import { heldForInjury } from "./injurySubstitutions";
 import { lighterOnTheKit } from "./loadSteps";
 import {
+  loweredTo,
   loweringOf,
   type ActiveTrainingBlock,
   type BlockPace,
@@ -144,7 +145,7 @@ function weightsAtReps(
       ? { preDeloadWeight: at(ex.preDeloadWeight) }
       : {}),
     ...(lowering?.unit === "kg" && lowering.rested
-      ? { lowered: { ...lowering, from: at(lowering.from), target: reps } }
+      ? { lowered: { ...loweredTo(lowering, at(lowering.from)), target: reps } }
       : {}),
   };
 }

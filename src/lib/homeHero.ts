@@ -24,6 +24,7 @@ import { blockWeekOf } from "@/features/program/trainingBlock";
 import { easingWeekPosition } from "@/lib/easyWeeksAfterRace";
 import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
 import { sessionLeadIndex } from "@/lib/formArtCutouts";
+import type { LighterThan } from "@/features/program/fullLoad";
 import { lastTimeOf, type LastSet } from "@/features/program/lastSets";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import { distanceValue, paceLabel } from "@/lib/runLabels";
@@ -299,6 +300,13 @@ export function liftHeroLine(
     finite(last.weightKg) && last.weightKg > 0 ? last.weightKg : 0;
   const diff = Math.round((weight - lastWeight) * 100) / 100;
   if (weight > 0 && lastWeight > 0 && diff !== 0) {
+    // After a session the plan had lighter, a race's half weight say, the
+    // difference is the plan's doing and no gain: "42.5 kg more than last
+    // time" led eight days after a marathon. On the way back up each step
+    // is the person's own, and says so as any other does.
+    const own = last.lighterThan;
+    if (own && !own.climbing && diff > 0)
+      return { title, ...backTowards(weight, reps, own, unit) };
     return {
       title,
       detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
@@ -306,6 +314,25 @@ export function liftHeroLine(
     };
   }
   return { title, ...repsAgainst(reps, last.reps, timed) };
+}
+
+/** Today's heavier weight after a session the plan had lighter, against the
+ *  lift's own. At other reps the two weights say nothing of each other, so
+ *  it says only what last time was. */
+function backTowards(
+  weight: number,
+  reps: number,
+  own: LighterThan,
+  unit: LiftUnit
+): Pick<HeroLine, "detail" | "mark"> {
+  if (weight >= own.weightKg)
+    return { detail: "Back at your usual weight", mark: "same" };
+  return reps === own.reps
+    ? {
+        detail: `Climbing back to ${formatLoad(own.weightKg, unit)}`,
+        mark: "up",
+      }
+    : { detail: "Last time was a lighter session", mark: "same" };
 }
 
 /** A span of seconds as the run line says it: "90 s", "2 min", "2½ min". */

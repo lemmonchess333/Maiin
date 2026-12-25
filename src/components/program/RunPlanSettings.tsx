@@ -1084,6 +1084,7 @@ export default function RunPlanSettings({
         newRunnerUntil,
         cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
+        previousWeekSchedule: profile.weekSchedule,
         // Run17: the long-run ceiling is measured at the confirmed easy pace.
         runFitness: profile.runFitness ?? null,
         runTimeLimits,
@@ -1435,9 +1436,21 @@ export default function RunPlanSettings({
               haptic();
               setRunLevel(level);
               const start = runLevelStart(level);
-              // New to running starts on the 30-minute goal, as at setup,
-              // and the other cards stay a tap away.
-              if (start.runMode === "starter") setRunMode("starter");
+              // The level opens on its own plan, as at setup, and the other
+              // cards stay a tap away. New to running always opens on the
+              // 30-minute goal. The ongoing plan follows it when the level
+              // moves up, or stands in for the free running nobody chose:
+              // a card, a link or a draft the person brought stays.
+              if (
+                start.runMode === "starter" ||
+                (runLevel === "new"
+                  ? runMode === "starter"
+                  : runLevel === null &&
+                    runMode === "freeform" &&
+                    goalLink !== "weekly" &&
+                    !storedDraft?.runMode)
+              )
+                setRunMode(start.runMode);
               setWeeklyRunDays(start.weeklyRunDays);
             }}
           />

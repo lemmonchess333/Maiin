@@ -240,7 +240,12 @@ export function lastTimeOf(
   if (weightKg === null) return null;
   const at = sets.filter((set) => sameWeight(set.weightKg, weightKg));
   const total = at.reduce((sum, set) => sum + set.reps, 0);
-  return { weightKg, reps: Math.floor(total / at.length) };
+  const own = sets[0].lighterThan;
+  return {
+    weightKg,
+    reps: Math.floor(total / at.length),
+    ...(own ? { lighterThan: own } : {}),
+  };
 }
 
 /** Consecutive sets at one weight, grouped, so a top set and its back-offs

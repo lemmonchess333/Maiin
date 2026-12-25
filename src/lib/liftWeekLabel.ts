@@ -1,3 +1,4 @@
+import { lastRaceWas } from "@/features/program/afterRace";
 import type { Experience, ProgramState } from "@/features/program/programTypes";
 import { getRacePhaseLabel } from "@/features/program/runPlanTiming";
 import { blockWeekOf, focusLabel } from "@/features/program/trainingBlock";
@@ -21,6 +22,8 @@ type ProgrammeContext = Partial<
     | "workouts"
     | "runPlan"
     | "raceWeek"
+    | "raceRun"
+    | "runDays"
   >
 > & {
   /** A week from the history, named by its own number: where it sat in a
@@ -172,7 +175,9 @@ export function liftWeekLabel(
       ? null
       : easingWeekName(state.runPlan, localWeekKey(parseLocalDate(today)));
   const what =
-    !state.archived && state.raceWeek === "after"
+    !state.archived &&
+    state.raceWeek === "after" &&
+    lastRaceWas(state) !== "not-run"
       ? "Recovery"
       : easing
         ? easing

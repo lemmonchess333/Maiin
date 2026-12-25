@@ -33,7 +33,7 @@
  * `layoutWithSport`), with the counts the builder will match.
  */
 import type { UserProfile } from "./auth";
-import { SLOT_ORDER, type ScheduleDay } from "./scheduleUtils";
+import { choose, SLOT_ORDER, type ScheduleDay } from "./scheduleUtils";
 import { weekScheduleFor } from "./trainingResolver";
 import { trainingKind } from "./trainingKind";
 import { MIN_RACE_RUN_DAYS } from "./raceGoalPlanner";
@@ -235,27 +235,17 @@ function ranksAbove(
   return i >= 0 && score[i] > than[i];
 }
 
-/** Every way to choose `n` of `items`, in order. */
-function choose<T>(items: readonly T[], n: number): T[][] {
-  if (n === 0) return [[]];
-  if (items.length < n) return [];
-  const [head, ...tail] = items;
-  return [
-    ...choose(tail, n - 1).map((rest) => [head, ...rest]),
-    ...choose(tail, n),
-  ];
-}
-
 /**
  * The layout with `count` days of a sport added around the days it has,
  * which don't move. Tropos heuristic, in order: rest days before days that
  * would then hold both; for running, a weekend day when one is free (a
  * week's long run is a weekend's, as `defaultWeekSchedule` puts it); the
  * widest spacing between the sport's days, round the week; the fewest of
- * them back to back; then the days setup fills first (`SLOT_ORDER`: Monday,
- * Wednesday, Friday, then Tuesday, Thursday, Saturday, Sunday), so three
- * lift days into an empty week are setup's Monday, Wednesday and Friday. A
- * layout already holding the sport is returned as it is.
+ * them back to back; for running, no lift the day before that weekend run, as
+ * setup's own week has it (Lift13); then the days setup fills first
+ * (`SLOT_ORDER`: Monday, Wednesday, Friday, then Tuesday, Thursday, Saturday,
+ * Sunday), so three lift days into an empty week are setup's Monday, Wednesday
+ * and Friday. A layout already holding the sport is returned as it is.
  */
 export function layoutWithSport(
   layout: readonly ScheduleDay[],
@@ -273,16 +263,21 @@ export function layoutWithSport(
   )) {
     const doubles = days.filter((d) => week[d].type !== "rest").length;
     const weekendFree = [0, 6].some((d) => week[d].type === "rest");
-    const onWeekend = days.some((d) => d === 0 || d === 6);
+    const longDay = [0, 6].find((d) => days.includes(d));
     const gaps = gapsRoundTheWeek(days);
     const fillOrder = days
       .map((d) => SLOT_ORDER.indexOf(d))
       .sort((a, b) => a - b);
     const score = [
       -doubles,
-      sport === "running" && weekendFree && onWeekend ? 1 : 0,
+      sport === "running" && weekendFree && longDay !== undefined ? 1 : 0,
       n > 1 ? Math.min(...gaps) : 0,
       -gaps.filter((gap) => gap === 1).length,
+      sport === "running" &&
+      longDay !== undefined &&
+      holds(week[(longDay + 6) % 7], "lifting")
+        ? 0
+        : 1,
       // Setup's order last: the earlier a day is filled there, the better.
       ...fillOrder.map((rank) => -rank),
     ];
@@ -316,18 +311,17 @@ export function starterOfferedTo(
 }
 
 /**
- * The plan a running level starts on when running is added after setup. New
- * to running begins the starter goal, as at setup, on two runs a week;
- * anyone else runs freely, with two or three run days kept ready for a goal
- * they choose. Setup starts those runners on the ongoing plan
- * (`Onboarding.tsx`'s running question).
+ * The plan a running level starts on when running is added after setup, as
+ * setup starts it (`Onboarding.tsx`'s running question): New to running on
+ * the starter goal, on two runs a week; anyone else on the ongoing plan, on
+ * two or three. Just log runs and a race stay a tap away.
  */
 export function runLevelStart(level: RunLevel): {
-  runMode: "starter" | "freeform";
+  runMode: "starter" | "rolling";
   weeklyRunDays: number;
 } {
   return {
-    runMode: level === "new" ? "starter" : "freeform",
+    runMode: level === "new" ? "starter" : "rolling",
     weeklyRunDays: level === "regular" ? 3 : MIN_RACE_RUN_DAYS,
   };
 }

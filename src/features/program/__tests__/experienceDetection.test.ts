@@ -378,6 +378,22 @@ describe("beginner → intermediate (linear progress exhausted)", () => {
 });
 
 describe("intermediate → beginner (novice window still open)", () => {
+  it("the way back to a weight already lifted is not a first climb", () => {
+    /* Two months after a marathon an intermediate back at their old weights
+       was told to train as a beginner (25 December 2026). */
+    const back = weekly([
+      { weight: 72.5, reps: 8 },
+      ...CLIMB.map(({ weight }) => ({ weight, reps: 8 })),
+    ]);
+    const suggested = (history: PerformanceRecord[]) =>
+      detectExperienceSuggestion(
+        week(main("bench-press", history), main("squat", history)),
+        "intermediate"
+      );
+    expect(suggested(back)).toBeNull();
+    expect(suggested(back.slice(1))?.to).toBe("beginner");
+  });
+
   it("two mains climbing every session suggest the simpler scheme", () => {
     const out = detectExperienceSuggestion(
       week(main("bench-press", CLIMB), main("squat", CLIMB)),

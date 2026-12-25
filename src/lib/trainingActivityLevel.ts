@@ -77,6 +77,9 @@ export interface PlannedTraining {
   liftDays: number;
   /** The length the lifts are fitted to; null takes an hour. */
   sessionMinutes: number | null;
+  /** The plan holds a race's last weeks alone, so there was no ordinary week
+   *  to read: enough for setup's first target, not to ask for a new one. */
+  lastWeeksOnly?: true;
 }
 
 export interface TrainingBody {

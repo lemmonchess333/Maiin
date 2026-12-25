@@ -265,8 +265,8 @@ export interface LoweredBy {
   /** The exercise it lowered. A swap to another leaves this behind, and
    *  nothing reads it there (`loweringOf`). */
   exerciseId: string;
-  /** The weight it came down from, which the lift climbs back to a step a
-   *  session; or a bodyweight lift's reps or hold, which climb back by the
+  /** The weight it came down from, which the lift climbs back to
+   *  (`nextOnTheWayBack`); or a bodyweight lift's reps or hold, which climb back by the
    *  usual rules. */
   from: number;
   unit: "kg" | "reps" | "s";
@@ -277,9 +277,20 @@ export interface LoweredBy {
    *  when the person eased back in (`easeBackIn`), with no line to show. */
   shown?: true;
   /** Set while the lift is down for a rest, a marathon's or a break's, and
-   *  not lifted since: a rest that follows doesn't take it down again
-   *  (`easedBack`). A session with the lift clears it (`applySessionSets`). */
+   *  for all of its climb back: `from` is the person's own weight for it the
+   *  whole way (`restingFrom`), so days built again, a new focus or another
+   *  lift in its place climb back to it too. Dropped with the first session
+   *  after the rest, it left all of those at the lighter weight for good. */
   rested?: "race" | "break";
+  /** Set once a session has lifted the slot since that rest: another rest
+   *  then takes it down again (`easedBack`), where one not lifted since
+   *  stays as it is. */
+  lifted?: true;
+  /** The weight it was at when a race brought it down, where it was already
+   *  under `from` then, on its way back from two misses or a break. The way
+   *  back closes by halves only this far, and the rest goes on a step a
+   *  session as it was before the race (`nextOnTheWayBack`). */
+  atRace?: number;
 }
 
 /** The plan's own lowering of this lift, if it was this lift's. */
@@ -290,6 +301,26 @@ export function loweringOf(
     ? exercise.lowered
     : undefined;
 }
+
+/** A way back moved to another weight at its top, a new lift's or the same
+ *  one's at new reps or on other plates, with the race's own part of it moved
+ *  as far. The server's copy is in `functions/lib/loadKit.js`. */
+export function loweredTo(lowering: LoweredBy, from: number): LoweredBy {
+  const { atRace, ...rest } = lowering;
+  return atRace === undefined || !(lowering.from > 0)
+    ? { ...rest, from }
+    : {
+        ...rest,
+        from,
+        atRace:
+          from === lowering.from ? atRace : (atRace * from) / lowering.from,
+      };
+}
+
+/** The weight the race found a lift at that it has on its way back: where it
+ *  was then, or the top of the way back where it was at that. */
+export const weightAtRace = (lowering: Pick<LoweredBy, "from" | "atRace">) =>
+  Math.min(lowering.from, lowering.atRace ?? lowering.from);
 
 /** How far the plan stretched a lift's target, and why: the weight it
  *  climbs at, and the next one, too big a step to take on its own. The
@@ -1249,9 +1280,11 @@ export interface ProgramState {
    * counted from (`legFreeWindow`), and which week still has its legs a step
    * back (`legsStillBack`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
-   * saved, or the recovery is skipped.
+   * saved, or the recovery is skipped. `noShow` is one nobody said anything
+   * of and the server found no run for, kept when the plan is built again
+   * without its day.
    */
-  raceRun?: { distance: string; targetDate: string };
+  raceRun?: { distance: string; targetDate: string; noShow?: true };
 
   /**
    * The race the person is recovering from, where no run plan is left to

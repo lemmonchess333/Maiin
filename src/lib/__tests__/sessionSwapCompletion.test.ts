@@ -191,7 +191,8 @@ describe("a swap at Finish", () => {
     const done = session(state, swaps);
     expect(bench(applySessionProgression(state, 0, done))).toEqual({
       ...bench(state),
-      lowered,
+      // Lifted since, and still climbing back to where it was.
+      lowered: { ...lowered, rested: "race", lifted: true },
     });
     // Not with nothing lifted, nor in a lighter week, as the lift's own
     // session wouldn't there.
