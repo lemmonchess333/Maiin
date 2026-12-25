@@ -155,16 +155,10 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      third sore week has a day between its runs, so three of them, and all
      five are back, easy, in less than the first sore week held. */
   "sore-knee-half": ["spike", "volume-jump"],
-  /* The 50K plan's own three (`trail-50k`), and the taper's two: with a
-     mending foot its weeks are the run and walk, which is under half the
-     plan's and has no long run. */
-  "ladder-50k": [
-    "long-share",
-    "spike",
-    "taper-cut",
-    "taper-long",
-    "volume-jump",
-  ],
+  /* The 50K plan's own two (`trail-50k`; its `long-share` is gone since B5's
+     longer easy runs), and the taper's two: with a mending foot its weeks are
+     the run and walk, which is under half the plan's and has no long run. */
+  "ladder-50k": ["spike", "taper-cut", "taper-long", "volume-jump"],
 };
 
 const seasons = new Map<string, Season>();
