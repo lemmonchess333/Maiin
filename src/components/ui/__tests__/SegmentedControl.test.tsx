@@ -481,14 +481,14 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     const { group, lift } = renderSlim();
     expect(lift.className).toMatch(/min-h-\[44px\]/);
     // The track is the group's backdrop, 4pt in from the 44pt row.
-    expect(group.className).toMatch(/before:inset-y-1\b/);
+    expect(group.className).toContain("before:inset-y-[4px]");
     expect(group.className).not.toMatch(/(^|\s)bg-muted(\s|$)/);
   });
 
   it("puts the selected fill on a 32pt pill inside the option, in the neutral fill", () => {
     const { lift, run } = renderSlim();
     const pill = lift.firstElementChild as HTMLElement;
-    expect(pill.className).toMatch(/\bh-8\b/);
+    expect(pill.className.split(" ")).toContain("min-h-[32px]");
     expect(
       pill.className.includes("bg-segment-thumb") ||
         pill.querySelector(".bg-segment-thumb") !== null
@@ -497,6 +497,17 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     expect((run.firstElementChild as HTMLElement).className).not.toMatch(
       /bg-(lifting|running)-fill/
     );
+  });
+
+  /* At 1.35 times text the pill stood out above and below its track: the
+     pill and the track's inset grew with the text and the row did not. */
+  it("draws the pill and the track in one unit, and the row grows with the pill", () => {
+    const { group, lift } = renderSlim();
+    const pill = lift.firstElementChild as HTMLElement;
+    expect(group.className).not.toMatch(/before:inset-y-\d/);
+    expect(pill.className).not.toMatch(/(^|\s)(min-)?h-\d/);
+    // 32 + 2 × 6 is the 44pt row; the track is 4 in from it, the pill 6.
+    expect(lift.className.split(" ")).toContain("py-[6px]");
   });
 
   /* An exercise's page read "Leaderbo…" at 320px, and at 393px with larger
