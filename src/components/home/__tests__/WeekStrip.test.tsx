@@ -1251,7 +1251,18 @@ describe("WeekStrip — the day it is given", () => {
       ?.querySelector("[data-state]");
     expect(tuesdaySeg?.getAttribute("data-state")).toBe("planned");
     expect(tuesdaySeg?.getAttribute("data-sport")).toBe("both");
-    expect(tuesdaySeg?.querySelector(".border-lifting\\/45")).not.toBeNull();
-    expect(tuesdaySeg?.querySelector(".border-running\\/45")).not.toBeNull();
+    // A day still to come is drawn at full strength, so the week reads
+    // ahead, with nothing inside the ring; only today's holds a tint.
+    const halves = [".border-lifting", ".border-running"].map((edge) =>
+      tuesdaySeg?.querySelector(edge)
+    );
+    for (const half of halves) {
+      expect(half).not.toBeNull();
+      expect(half?.className).not.toMatch(/\bbg-/);
+    }
+    expect(tuesdaySeg?.className).not.toMatch(/\bbg-|track-cut/);
+    expect(mondaySeg?.querySelector(".border-running")?.className).toMatch(
+      /\bbg-running\/12\b/
+    );
   });
 });

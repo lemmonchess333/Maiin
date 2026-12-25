@@ -161,11 +161,10 @@ describe("RunLaunchCard", () => {
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
     expect(screen.getByText("5 km")).toBeInTheDocument();
     expect(screen.getByText("Today · Run day")).toBeInTheDocument();
-    const card = screen
-      .getByRole("heading", { name: "Easy 30" })
-      .closest("div.rounded-2xl")!;
-    expect(card).toHaveClass("bg-card", "surface-flat");
-    expect(card.parentElement).not.toHaveClass("justify-center");
+    // On the launch sheet itself, not in a card inside it (run-6).
+    expect(
+      screen.getByRole("heading", { name: "Easy 30" }).closest(".bg-card")
+    ).toBeNull();
   });
 
   it("Start fires onStart once", () => {
@@ -224,6 +223,19 @@ describe("RunLaunchCard", () => {
         screen.getAllByText(/^Comfortably hard/, { selector: "p" })
       ).toHaveLength(1);
       expect(screen.queryByText(/\/km/)).not.toBeInTheDocument();
+    });
+
+    it("the first hard session back says to go by feel first (F3)", () => {
+      setup({
+        workout: tempo,
+        prefill: { activityType: "tempo", byFeel: true },
+      });
+      expect(
+        screen.getByText(
+          /^First harder run back\. Go by feel\. Comfortably hard/,
+          { selector: "p" }
+        )
+      ).toBeInTheDocument();
     });
 
     it("an interval session says hard, and even", () => {

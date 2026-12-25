@@ -39,6 +39,7 @@
  * Absent storage (SSR / Node tests) simply reads as "nothing stored".
  */
 
+import type { RunHills } from "./workHills";
 import type { GPSPoint, Split } from "./gps";
 import type { RouteQuality } from "./routeQuality";
 import {
@@ -114,6 +115,8 @@ export interface StoredRunFinish {
   intervalData?: RunConfig["intervals"];
   routeQuality: RouteQuality | null;
   workPortion: { seconds: number; meters: number } | null;
+  /** F3: the hills in the session's work (`hillsOver`). */
+  workHills?: RunHills | null;
   lapSplits?: RunLapSplit[];
 }
 

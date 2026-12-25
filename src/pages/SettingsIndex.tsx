@@ -10,39 +10,67 @@
  * drift, and it read as a list to search rather than a place to look. Lift
  * plan and Run plan are not rows here: Programme opens on where each part
  * is set, and Train opens each editor directly.
+ * A row is one line: its name, and what is set at the right. Each had a line
+ * of 12px under it listing what the page holds, eleven of them, and the
+ * list read as a wall of small print.
  * Recently deleted meals and the exports moved into one "Your data" page,
  * the Data & Storage section Set1 and Home2/Food6 put them in.
  */
-import type { ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type SVGProps,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { m } from "framer-motion";
 import {
   ChevronRight,
-  Apple,
   AudioLines,
-  Dumbbell,
   Palette,
   Lock,
-  Footprints,
   Bell,
+  CircleUserRound,
   HeartPulse,
+  LayoutGrid,
   HelpCircle,
-  Settings as Cog,
-  Route,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import {
+  FoodIcon,
+  LiftIcon,
+  RunIcon,
+  ShoeIcon,
+} from "@/components/icons/TroposIcons";
 import { useAuth } from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
-import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
+import {
+  useMealReminders,
+  useReviewReminder,
+  useStreakReminder,
+  useWorkoutReminders,
+} from "@/hooks/RemindersProvider";
+import { usePushSettings } from "@/hooks/usePushSettings";
+import { useShoes } from "@/hooks/useShoes";
+import { useSteps } from "@/hooks/useSteps";
+import {
+  getNotificationPermissionState,
+  type NotificationPermissionState,
+} from "@/lib/notifications";
 import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
 import SettingsAvatar from "@/components/settings/SettingsAvatar";
 import SettingsOfflineBanner from "@/components/settings/SettingsOfflineBanner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import {
+  NOTIFICATION_CATEGORIES,
+  notificationEnabled,
+} from "@/lib/notificationPreferences";
 import { COACHES, coachVoiceOf } from "@/lib/coachVoice";
 import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, resolveLiftUnit } from "@/lib/liftLoad";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
+import { joinFacts } from "@/utils/formatters";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 
 declare const __APP_VERSION__: string;
@@ -51,8 +79,7 @@ interface SectionRow {
   /** Slug-route segment under /settings. */
   slug: string;
   label: string;
-  description: string;
-  icon: LucideIcon;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   /** Icon colour for a row that belongs to a sport or to food. */
   tint?: string;
   /** Historical migration flag — every section is now migrated
@@ -75,32 +102,28 @@ const GROUPS: SectionGroup[] = [
       {
         slug: "lift-plan",
         label: "Lift plan",
-        description: "Focus, lift days, rest timer",
-        icon: Dumbbell,
+        icon: LiftIcon,
         tint: "text-lifting",
         migrated: true,
       },
       {
         slug: "run-plan",
         label: "Run plan",
-        description: "Goal, run days, zones",
-        icon: Route,
+        icon: RunIcon,
         tint: "text-running",
         migrated: true,
       },
       {
         slug: "nutrition",
         label: "Nutrition",
-        description: "Calorie target, goal weight",
-        icon: Apple,
-        tint: "text-nutrition-strong",
+        icon: FoodIcon,
+        tint: "text-nutrition",
         migrated: true,
       },
       {
         slug: "shoes",
         label: "Shoes",
-        description: "Mileage per pair",
-        icon: Footprints,
+        icon: ShoeIcon,
         migrated: true,
       },
     ],
@@ -111,40 +134,37 @@ const GROUPS: SectionGroup[] = [
       {
         slug: "notifications",
         label: "Notifications",
-        // No push switch to name: the app picks how each reminder goes
-        // (App1 Q26).
-        description: "Reminders, activity",
         icon: Bell,
         migrated: true,
       },
       {
         slug: "coach-voice",
         label: "Coach voice",
-        description: "Runs, workouts, circuits",
         icon: AudioLines,
         migrated: true,
       },
       {
         slug: "units-appearance",
         label: "Units & appearance",
-        description: "kg or lb, km or mi, theme",
         icon: Palette,
         migrated: true,
       },
       {
         slug: "privacy",
         label: "Social & privacy",
-        description: "Sharing, route privacy, blocks",
         icon: Lock,
         migrated: true,
       },
       {
         slug: "health",
         label: "Apple Health",
-        description: CONNECTED_TRAINING_RELEASED
-          ? "Steps, runs, Apple Watch, workouts"
-          : "Steps, and runs from Apple Health",
         icon: HeartPulse,
+        migrated: true,
+      },
+      {
+        slug: "widgets",
+        label: "Widgets",
+        icon: LayoutGrid,
         migrated: true,
       },
     ],
@@ -155,20 +175,76 @@ const GROUPS: SectionGroup[] = [
       {
         slug: "account",
         label: "Account",
-        description: "Plan, sign-in, your data",
-        icon: Cog,
+        icon: CircleUserRound,
         migrated: true,
       },
       {
         slug: "support-legal",
         label: "Support & legal",
-        description: "Support, privacy, terms",
         icon: HelpCircle,
         migrated: true,
       },
     ],
   },
 ];
+
+/** Whether any notification can arrive: a reminder is on, or push is and one
+ *  of the kinds it carries is, and the phone lets it through. Someone with
+ *  only the monthly challenges on read "Off" while props, comments and
+ *  results still reached them. Nothing until the phone and the push settings
+ *  have answered. */
+function NotificationsValue() {
+  const meal = useMealReminders();
+  const workout = useWorkoutReminders();
+  const streak = useStreakReminder();
+  const review = useReviewReminder();
+  const push = usePushSettings();
+  const { profile } = useAuth();
+  const [permission, setPermission] =
+    useState<NotificationPermissionState | null>(null);
+  useEffect(() => {
+    let live = true;
+    void getNotificationPermissionState().then((state) => {
+      if (live) setPermission(state);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (permission === null) return null;
+  const reminderOn =
+    meal.reminders.enabled ||
+    workout.reminders.enabled ||
+    streak.prefs.enabled ||
+    review.prefs.enabled;
+  if (!reminderOn && (push.loading || push.failed)) return null;
+  const pushOn =
+    push.consent.enabled &&
+    (push.consent.badge ||
+      push.consent.challenges ||
+      push.consent.challengeReminders ||
+      NOTIFICATION_CATEGORIES.some((kind) =>
+        notificationEnabled(profile?.notificationPreferences, kind)
+      ));
+  return (reminderOn || pushOn) && permission === "granted" ? "On" : "Off";
+}
+
+function ShoesValue() {
+  const { shoes, loading, error } = useShoes();
+  if (loading || error) return null;
+  const inUse = shoes.filter((shoe) => !shoe.retired).length;
+  if (inUse === 0) return "None";
+  return `${inUse} ${inUse === 1 ? "pair" : "pairs"}`;
+}
+
+/** Steps are the first thing the page connects. The web has no Apple Health
+ *  to read, and its row says where it does. */
+function HealthValue() {
+  const { status, pending } = useSteps();
+  if (pending) return null;
+  if (status === "unavailable") return "On iPhone";
+  return status === "unprompted" ? "Not set up" : "Connected";
+}
 
 export default function SettingsIndex() {
   const navigate = useNavigate();
@@ -180,8 +256,7 @@ export default function SettingsIndex() {
       "Pro"
     ) : isInTrial ? (
       <>
-        Trial · <span className="font-mono tabular-nums">{trialDaysLeft}</span>{" "}
-        {trialDaysLeft === 1 ? "day" : "days"} left
+        Trial, {trialDaysLeft} {trialDaysLeft === 1 ? "day" : "days"} left
       </>
     ) : (
       "Free"
@@ -189,6 +264,9 @@ export default function SettingsIndex() {
 
   const rowValues: Record<string, ReactNode> = {
     account: plan,
+    shoes: <ShoesValue />,
+    notifications: <NotificationsValue />,
+    health: <HealthValue />,
   };
   if (profile) {
     const voice = coachVoiceOf(profile.coachVoice);
@@ -199,11 +277,10 @@ export default function SettingsIndex() {
           (d) => d.type === "lift" || d.type === "both"
         ).length
       : (profile.daysPerWeek ?? 0);
-    if (liftDays > 0) {
-      rowValues["lift-plan"] = (
-        <span className="font-mono tabular-nums">{liftDays}×/wk</span>
-      );
-    }
+    rowValues["lift-plan"] =
+      liftDays > 0
+        ? `${liftDays} ${liftDays === 1 ? "day" : "days"} a week`
+        : "Not set up";
     const runDays = profile.weekSchedule
       ? profile.weekSchedule.filter(
           (d) => d.type === "run" || d.type === "both"
@@ -220,11 +297,12 @@ export default function SettingsIndex() {
               ? "50 mi"
               : dist.toUpperCase();
     } else if (runDays > 0) {
-      rowValues["run-plan"] = (
-        <span className="font-mono tabular-nums">{runDays}×/wk</span>
-      );
+      rowValues["run-plan"] =
+        `${runDays} ${runDays === 1 ? "day" : "days"} a week`;
     } else if (profile.runMode === "freeform") {
       rowValues["run-plan"] = "Just log runs";
+    } else {
+      rowValues["run-plan"] = "Not set up";
     }
     const customKcal =
       typeof profile.customCalorieTarget === "number" &&
@@ -243,25 +321,21 @@ export default function SettingsIndex() {
       (typeof profile.targetCalories === "number" && profile.targetCalories > 0
         ? profile.targetCalories
         : null);
-    if (displayKcal !== null) {
-      rowValues["nutrition"] = (
-        <span className="font-mono tabular-nums">
-          {formatCalories(displayKcal)} {CALORIE_UNIT}
-          {customKcal !== null
-            ? " · Custom"
-            : adaptedKcal !== null
-              ? " · Adapting"
-              : ""}
-        </span>
-      );
-    }
+    rowValues["nutrition"] =
+      displayKcal !== null
+        ? `${formatCalories(displayKcal)} ${CALORIE_UNIT}`
+        : "Not set up";
     const weightU = resolveLiftUnit(profile.liftingWeightUnit);
     const distU = resolveDistanceUnit(profile.preferredDistanceUnit);
-    rowValues["units-appearance"] = `${liftUnitLabel(weightU)} · ${distU}`;
+    rowValues["units-appearance"] = joinFacts([liftUnitLabel(weightU), distU]);
   }
 
   return (
-    <PageShell title="Settings" banner={<SettingsOfflineBanner />}>
+    <PageShell
+      title="Settings"
+      banner={<SettingsOfflineBanner />}
+      className="space-y-6"
+    >
       {/* You. The photo is its own button (it opens the photo sheet);
           the rest of the card is a sibling button that opens Profile —
           a button cannot sit inside a button. */}
@@ -282,7 +356,7 @@ export default function SettingsIndex() {
               9em will not fit beside it: at larger text one line beside
               the photo read "E2…" and "e2e-…". */}
           <span className="flex-1 min-w-0">
-            <span className="block text-body font-bold text-foreground line-clamp-2 break-words">
+            <span className="block text-base font-semibold text-foreground line-clamp-2 break-words">
               {profile?.displayName || "Your profile"}
             </span>
             <span className="block text-xs text-muted-foreground line-clamp-2 [overflow-wrap:anywhere]">
@@ -290,7 +364,7 @@ export default function SettingsIndex() {
             </span>
           </span>
           <ChevronRight
-            className="size-4 text-muted-foreground shrink-0"
+            className="size-[16px] text-muted-foreground shrink-0"
             aria-hidden="true"
           />
         </button>
@@ -303,7 +377,6 @@ export default function SettingsIndex() {
               <SettingsRow
                 key={row.slug}
                 label={row.label}
-                description={row.description}
                 icon={row.icon}
                 iconClassName={row.tint}
                 value={rowValues[row.slug]}

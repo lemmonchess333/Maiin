@@ -1,3 +1,5 @@
+import { optionTile, PRESS_CARD } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import { formatLoad } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -137,13 +139,12 @@ interface Props {
    * The running row's title was `liftWeekLabel` — the same string, from
    * the same function, that the week row renders 400 px above it — and
    * its subtitle repeated the number a third time for a legacy block.
-   * Managing a running block moves to the page's ⋯, which opens the
-   * detail sheet through the two props below.
+   * Managing a running block is on Your plan, in the plan's settings.
    */
   hideRunningRow?: boolean;
   /** Suppress the inline "Start a training block" card on Train so the
-   *  entry lives calmly inside Plan options (⋯) and Your plan. Controlled
-   *  through `createOpen` / `onCreateOpenChange`. */
+   *  entry lives calmly on Your plan. Controlled through `createOpen` /
+   *  `onCreateOpenChange` there. */
   hideCreateRow?: boolean;
   /** Controlled create sheet. Uncontrolled when omitted. */
   createOpen?: boolean;
@@ -212,8 +213,8 @@ export default function TrainingBlockCard({
   const showCreate = createOpen ?? ownCreate;
   const setShowCreate = onCreateOpenChange ?? setOwnCreate;
   const [ownDetail, setOwnDetail] = useState(false);
-  /* Controlled when the page passes both, uncontrolled otherwise —
-     Program drives it from ⋯ now that the running row is gone. */
+  /* Controlled when the page passes both, uncontrolled otherwise: Your
+     plan opens it from its settings. */
   const showDetail = detailOpen ?? ownDetail;
   const setShowDetail = onDetailOpenChange ?? setOwnDetail;
   const [confirmEnd, setConfirmEnd] = useState<"switch" | "end" | null>(null);
@@ -374,7 +375,10 @@ export default function TrainingBlockCard({
     <button
       type="button"
       onClick={onClick}
-      className="w-full min-h-[44px] overflow-hidden rounded-2xl session-bleed-card session-bleed-card--lift text-left active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={cn(
+        "w-full min-h-[44px] overflow-hidden rounded-2xl session-bleed-card session-bleed-card--lift text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        PRESS_CARD
+      )}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0 flex-1">
@@ -461,7 +465,7 @@ export default function TrainingBlockCard({
             the scroll area so both are visible at every scroll position;
             the focus rows are single-line so the common path (no Pace
             disclosure) fits without scrolling at all. */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-3 space-y-4">
           <div className="space-y-2">
             <SectionLabel>Focus</SectionLabel>
             <div className="space-y-2">
@@ -475,10 +479,9 @@ export default function TrainingBlockCard({
                     setFocus(g);
                   }}
                   className={cn(
-                    "w-full min-h-[44px] px-3 rounded-xl flex items-center justify-between gap-3 transition active:scale-[0.97]",
-                    focus === g
-                      ? "bg-card border border-primary ring-1 ring-primary"
-                      : "bg-muted chip-edge border border-transparent"
+                    "w-full min-h-[44px] px-3 rounded-xl flex items-center justify-between gap-3",
+                    PRESS_CARD,
+                    optionTile(focus === g, "sheet")
                   )}
                 >
                   <span className="text-sm font-semibold text-foreground text-left">
@@ -496,12 +499,13 @@ export default function TrainingBlockCard({
                       </span>
                     )}
                   </span>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">
-                    <span className="font-mono tabular-nums">
+                  <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">
+                    <span className="font-mono">
                       {focusRepSummary(g, experience)}
                     </span>{" "}
                     reps
                   </span>
+                  <OptionMark picked={focus === g} />
                 </button>
               ))}
             </div>
@@ -557,18 +561,20 @@ export default function TrainingBlockCard({
                       setPace(p.value);
                     }}
                     className={cn(
-                      "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
-                      pace === p.value
-                        ? "bg-card border border-primary ring-1 ring-primary"
-                        : "bg-muted chip-edge border border-transparent"
+                      "flex w-full min-h-[44px] items-center gap-3 p-3 rounded-xl text-left",
+                      PRESS_CARD,
+                      optionTile(pace === p.value, "sheet")
                     )}
                   >
-                    <p className="text-sm font-semibold text-foreground">
-                      {p.label}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.description}
-                    </p>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-foreground">
+                        {p.label}
+                      </span>{" "}
+                      <span className="block text-xs text-muted-foreground">
+                        {p.description}
+                      </span>
+                    </span>
+                    <OptionMark picked={pace === p.value} />
                   </button>
                 ))}
               </div>
@@ -580,7 +586,7 @@ export default function TrainingBlockCard({
             modal: every block is reversible, and a second tap to confirm
             what the sentence already said is friction, not safety), which
             is exactly why it must never scroll out of view. */}
-        <div className="px-4 pt-3 pb-2 border-t border-border/30 space-y-3">
+        <div className="px-[16px] pt-3 pb-2 border-t border-border/30 space-y-3">
           <p className="text-xs text-muted-foreground">{consequence}</p>
           <Button
             className="w-full"
@@ -600,10 +606,10 @@ export default function TrainingBlockCard({
         description="Your current training block"
       >
         {block && (
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 space-y-4 pb-2">
+          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-3 space-y-4 pb-2">
             <div>
               <p className="text-sm text-foreground">
-                <span className="font-mono tabular-nums">
+                <span className="font-mono">
                   Block week {week ?? 1} of {block.durationWeeks}
                 </span>
                 {endsOn && (
@@ -615,16 +621,14 @@ export default function TrainingBlockCard({
               </p>
               <p className="text-xs text-muted-foreground">
                 Target{" "}
-                <span className="font-mono tabular-nums">
-                  {block.weeklyLiftTarget}
-                </span>{" "}
+                <span className="font-mono">{block.weeklyLiftTarget}</span>{" "}
                 {block.weeklyLiftTarget === 1 ? "lift" : "lifts"} a week
                 {block.why ? ` · ${block.why}` : ""}
               </p>
               {block.owned && (
                 <p className="mt-2 text-xs text-muted-foreground">
                   While this block runs, your main lifts are prescribed at{" "}
-                  <span className="font-mono tabular-nums">
+                  <span className="font-mono">
                     {focusRepSummary(block.focus, experience)}
                   </span>{" "}
                   reps.
@@ -692,17 +696,12 @@ export default function TrainingBlockCard({
             <Spinner />
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 space-y-4 pb-2">
+          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-3 space-y-4 pb-2">
             <p className="text-sm text-foreground">{review.verdict}</p>
             <p className="text-xs text-muted-foreground">
-              <span className="font-mono tabular-nums">
-                {review.completedLifts}
-              </span>{" "}
-              of{" "}
-              <span className="font-mono tabular-nums">
-                {review.plannedLifts}
-              </span>{" "}
-              planned lifts.
+              <span className="font-mono">{review.completedLifts}</span> of{" "}
+              <span className="font-mono">{review.plannedLifts}</span> planned
+              lifts.
             </p>
             {/* Main-lift strength readout (handoff 12). `review.anchors` has
                 been computed since the review shipped and rendered NOWHERE —
@@ -734,15 +733,15 @@ export default function TrainingBlockCard({
                         key={a.exerciseId}
                         className="flex items-baseline justify-between gap-3"
                       >
-                        <p className="text-xs text-foreground truncate">
+                        <p className="min-w-0 text-xs text-foreground text-balance">
                           {a.exerciseName}
                         </p>
                         <p className="text-xs text-muted-foreground shrink-0">
-                          <span className="font-mono tabular-nums">
+                          <span className="font-mono">
                             ~{formatOneRepMaxRange(a.endE1rm!, liftUnit)}
                           </span>
                           {gain > 0 && (
-                            <span className="ml-1.5 font-mono tabular-nums text-foreground">
+                            <span className="ml-1.5 font-mono text-foreground">
                               +{formatLoad(gain, liftUnit)}
                             </span>
                           )}
@@ -756,14 +755,11 @@ export default function TrainingBlockCard({
             {block?.owned && (
               <p className="text-xs text-muted-foreground">
                 You trained at{" "}
-                <span className="font-mono tabular-nums">
+                <span className="font-mono">
                   {focusRepSummary(block.focus, experience)}
                 </span>{" "}
                 reps on your main lifts for{" "}
-                <span className="font-mono tabular-nums">
-                  {block.durationWeeks}
-                </span>{" "}
-                weeks.
+                <span className="font-mono">{block.durationWeeks}</span> weeks.
               </p>
             )}
 

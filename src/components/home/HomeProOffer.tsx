@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Sparkles, X } from "lucide-react";
+import { Crown, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 
 /**
@@ -65,7 +65,7 @@ export default function HomeProOffer({
         }}
         className={`${WRAP} px-3 py-2 min-h-[44px] rounded-xl w-full text-left bg-primary/8 hover:bg-primary/12 transition-colors`}
       >
-        <Sparkles aria-hidden="true" className={ICON} />
+        <Crown aria-hidden="true" className={ICON} />
         <span className={WORDS}>
           {trialDaysLeft <= 0 ? (
             "Trial ends today"
@@ -100,7 +100,7 @@ export default function HomeProOffer({
         }}
         className={`${WRAP} pl-3 py-2 flex-1 min-w-0 min-h-[44px] text-left`}
       >
-        <Sparkles aria-hidden="true" className={ICON} />
+        <Crown aria-hidden="true" className={ICON} />
         <span className={WORDS}>
           {stripOffersTrial
             ? "Your personal target is ready: try Pro free for 7 days"

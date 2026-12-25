@@ -835,7 +835,7 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       avgWeeklyKm: 22,
     });
     expect(lowVolume?.line).toMatch(
-      /At 22 km\/wk of recent volume, marathon durability typically points closer to /
+      /At 22 km a week lately, marathon durability typically points closer to /
     );
 
     const highVolume = raceTargetVerdict({
@@ -846,5 +846,22 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       avgWeeklyKm: 95,
     });
     expect(highVolume?.line).not.toMatch(/marathon durability/);
+  });
+});
+
+describe("raceTargetVerdict after a break (F3)", () => {
+  it("does not call fitness from before a break recent running", () => {
+    const input = {
+      distance: "half" as const,
+      targetTimeS: 6330,
+      runFitness: { benchmark: { distanceM: 5000, timeS: 1500 }, vdot: null },
+      unit: "km" as const,
+    };
+    const steady = raceTargetVerdict(input)!;
+    const back = raceTargetVerdict({ ...input, afterBreak: true })!;
+    expect(steady.line).toContain("your recent running");
+    expect(back.line).not.toContain("recent running");
+    expect(back.line).toContain("your running before your break");
+    expect(back.band).toBe(steady.band);
   });
 });

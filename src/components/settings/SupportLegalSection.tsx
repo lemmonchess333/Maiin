@@ -1,7 +1,6 @@
-import { Link } from "react-router-dom";
-import { Scale, Mail, Shield, ChevronRight, Flag } from "lucide-react";
+import { FileText, Flag, HelpCircle, Mail, Scale, Shield } from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
-import { haptic } from "@/lib/haptic";
+import { SettingsGroup, SettingsRow } from "./SettingsList";
 
 declare const __APP_VERSION__: string;
 
@@ -56,15 +55,6 @@ function buildModerationMailto(): string {
   return `mailto:support@troposfit.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-/* At larger text the address wraps inside its column rather than pushing
-   the row past the screen (it has no break of its own), and under 11em
-   of row (double text, where a row is 8em to 10.3em) the icon gives its
-   room to the words, as SettingsRow's does: beside it "objectionable"
-   no longer fit. At 1.35x a row is 12.8em or more and keeps it. */
-const ROW =
-  "@container flex items-center justify-between gap-3 px-[16px] py-4 rounded-lg bg-muted chip-edge hover:bg-muted/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
-const ICON = "size-5 shrink-0 @max-[11em]:hidden";
-
 interface SupportLegalSectionProps {
   inline?: boolean;
 }
@@ -79,55 +69,29 @@ export default function SupportLegalSection({
       title="Support & legal"
       subtitle="Help, privacy policy, terms"
     >
-      <a href={buildSupportMailto()} onClick={() => haptic()} className={ROW}>
-        <div className="flex min-w-0 items-center gap-3">
-          <Mail className={ICON} />
-          <div className="min-w-0">
-            <p className="text-sm text-foreground break-words hyphens-auto">
-              Help & support
-            </p>
-            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <SettingsGroup title="Support">
+        <SettingsRow icon={HelpCircle} label="Help" to="/support" />
+        <SettingsRow
+          icon={Mail}
+          label="Email support"
+          description={
+            <span className="[overflow-wrap:anywhere]">
               support@troposfit.com
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-      </a>
-
-      <a
-        href={buildModerationMailto()}
-        onClick={() => haptic()}
-        className={ROW}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <Flag className={ICON} />
-          <div className="min-w-0">
-            <p className="text-sm text-foreground break-words hyphens-auto">
-              Report objectionable content
-            </p>
-            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              support@troposfit.com
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-      </a>
-
-      <Link to="/privacy" onClick={() => haptic()} className={ROW}>
-        <div className="flex min-w-0 items-center gap-3">
-          <Shield className={ICON} />
-          <span className="text-sm text-foreground">Privacy Policy</span>
-        </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-      </Link>
-
-      <Link to="/terms" onClick={() => haptic()} className={ROW}>
-        <div className="flex min-w-0 items-center gap-3">
-          <Shield className={ICON} />
-          <span className="text-sm text-foreground">Terms of Service</span>
-        </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-      </Link>
+            </span>
+          }
+          href={buildSupportMailto()}
+        />
+        <SettingsRow
+          icon={Flag}
+          label="Report objectionable content"
+          description="Opens an email to the same address"
+          href={buildModerationMailto()}
+        />
+      </SettingsGroup>
+      <SettingsGroup title="Legal">
+        <SettingsRow icon={Shield} label="Privacy Policy" to="/privacy" />
+        <SettingsRow icon={FileText} label="Terms of Service" to="/terms" />
+      </SettingsGroup>
     </AccordionSection>
   );
 }

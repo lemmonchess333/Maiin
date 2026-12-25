@@ -1,9 +1,9 @@
 import { useNavigate } from "react-router-dom";
-import { Crown, ChevronRight } from "lucide-react";
+import { Crown } from "lucide-react";
 import { useSubscription } from "@/lib/subscription";
 import { useAuth } from "@/lib/auth";
 import { runningTrial, trialEndDayText } from "@/lib/subscriptionTrial";
-import { haptic } from "@/lib/haptic";
+import { SettingsGroup, SettingsRow } from "./SettingsList";
 
 /**
  * The plan and its status, on Account, opening the Pro page.
@@ -32,34 +32,26 @@ export default function SubscriptionCard() {
           : `Pro until ${trialEnds}`
         : "All Pro features"
       : isInTrial
-        ? `Pro trial · ${trialDaysLeft} day${trialDaysLeft !== 1 ? "s" : ""} left`
+        ? `${trialDaysLeft} day${trialDaysLeft !== 1 ? "s" : ""} left`
         : "See what Pro adds";
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        haptic();
-        navigate("/upgrade?from=settings");
-      }}
-      className="w-full flex items-center justify-between p-4 rounded-2xl bg-card transition-transform motion-safe:active:scale-[0.99] surface-flat"
-    >
-      <div className="flex items-center gap-3">
-        <Crown className="size-5 text-primary" />
-        <div className="text-left">
-          <p className="text-sm font-medium text-foreground">
-            {tier === "pro"
-              ? trialEnds
-                ? "Pro trial"
-                : "Pro"
-              : isInTrial
-                ? "Pro trial"
-                : "Upgrade to Pro"}
-          </p>
-          <p className="text-xs text-muted-foreground">{statusLabel}</p>
-        </div>
-      </div>
-      <ChevronRight className="size-4 text-muted-foreground" />
-    </button>
+    <SettingsGroup>
+      <SettingsRow
+        icon={Crown}
+        iconClassName="text-foreground"
+        label={
+          tier === "pro"
+            ? trialEnds
+              ? "Pro trial"
+              : "Pro"
+            : isInTrial
+              ? "Pro trial"
+              : "Upgrade to Pro"
+        }
+        description={statusLabel}
+        onClick={() => navigate("/upgrade?from=settings")}
+      />
+    </SettingsGroup>
   );
 }

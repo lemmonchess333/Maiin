@@ -250,6 +250,12 @@ describe("supported running-only plans", () => {
     expect(onboardingFlow("running")).toEqual([9, 3, 8, 5, 7]);
     expect(onboardingFlow("lifting")).toEqual([9, 0, 1, 2, 8, 4, 5, 7]);
     expect(onboardingFlow("both")).toEqual([9, 0, 1, 3, 2, 8, 4, 5, 7]);
+    // A race or an ongoing plan has a screen of its own after the runs.
+    expect(onboardingFlow("running", true)).toEqual([9, 3, 10, 8, 5, 7]);
+    expect(onboardingFlow("both", true)).toEqual([
+      9, 0, 1, 3, 10, 2, 8, 4, 5, 7,
+    ]);
+    expect(onboardingFlow("lifting", true)).toEqual(onboardingFlow("lifting"));
   });
 
   it("opens a draft on its step, or the last of this flow before it", () => {
@@ -258,6 +264,8 @@ describe("supported running-only plans", () => {
     expect(resumeStepIn(onboardingFlow("running"), 2)).toBe(3);
     expect(resumeStepIn(onboardingFlow("lifting"), 3)).toBe(1);
     expect(resumeStepIn(onboardingFlow("both"), 4)).toBe(4);
+    // Saved on the race's screen, opened with no race chosen any more.
+    expect(resumeStepIn(onboardingFlow("both"), 10)).toBe(3);
   });
 
   it("places a saved step by where setup reaches it, not by its number", () => {

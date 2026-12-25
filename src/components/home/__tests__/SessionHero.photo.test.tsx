@@ -61,7 +61,7 @@ describe("the words", () => {
       />
     );
     expect(read(container)).toBe(
-      "Run · 16 km · about 100 minLong 16KAbout 6:11 /kmYour confirmed easy paceStart run"
+      "Run · 16 km · about 100 minLong 16KAbout 6:11 /km · Your confirmed easy paceStart run"
     );
     expect(screen.getByRole("heading", { name: "Long 16K" })).toHaveClass(
       "photo-hero__title"

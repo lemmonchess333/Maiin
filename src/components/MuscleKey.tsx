@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { titleCaseMuscle } from "@/lib/muscleNames";
 import { THEME } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 /**
  * The muscles a demo works, as a KEY rather than a list.
@@ -39,10 +40,12 @@ function Row({
   label,
   names,
   swatch,
+  rim,
 }: {
   label: string;
   names: string[];
   swatch: React.CSSProperties;
+  rim: boolean;
 }) {
   if (names.length === 0) return null;
   return (
@@ -50,7 +53,12 @@ function Row({
       <span className="flex shrink-0 items-center gap-1.5">
         <span
           aria-hidden="true"
-          className="size-2.5 shrink-0 rounded-full"
+          /* The deeper purple is 2.8:1 on a dark card, so there a light rim
+             carries the mark; the colour stays the drawing's own. */
+          className={cn(
+            "size-2.5 shrink-0 rounded-full",
+            rim && "dark:ring-1 dark:ring-white/45"
+          )}
           style={swatch}
         />
         <span className="text-micro text-muted-foreground">{label}</span>
@@ -74,11 +82,13 @@ function MuscleKey({
     <div className="mt-4 flex flex-col gap-1.5">
       <Row
         label="Primary"
+        rim={drawing}
         names={primary}
         swatch={{ background: drawing ? THEME.drawingMain : THEME.lifting }}
       />
       <Row
         label="Secondary"
+        rim={drawing}
         names={secondary}
         swatch={
           secondaryFill === "hatch"

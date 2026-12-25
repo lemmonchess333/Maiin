@@ -1,3 +1,5 @@
+import { cn } from "@/lib/utils";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
 import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
@@ -26,11 +28,12 @@ import {
 import { changeStands } from "@/features/program/programOutcome";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 
-const GymProfileSheet = lazyRetry(
-  () => import("@/components/program/GymProfileSheet")
-);
+const loadGymSheet = () => import("@/components/program/GymProfileSheet");
+const GymProfileSheet = lazyRetry(loadGymSheet);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
+import RunPauseBanner from "@/components/program/RunPauseBanner";
+import { ADJUST_WEEK_PATH, liftsWait } from "@/lib/runPause";
 import {
   generatedDayType,
   liftDayNameIn,
@@ -39,6 +42,7 @@ import {
 } from "@/lib/liftDayLabel";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import SectionHeading from "@/components/ui/SectionHeading";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
 import {
   hasOutgrown,
@@ -80,11 +84,11 @@ import {
   ArrowDown,
   ArrowUpDown,
   Clock,
-  Dumbbell,
   Repeat,
   RotateCcw,
   SkipForward,
   Trash2,
+  Building2,
 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { m, AnimatePresence } from "framer-motion";
@@ -220,6 +224,8 @@ export default function LiftSessionView({
     restoreRemovedExercise,
   } = program;
   const { user, profile, refreshProfile } = useAuth();
+  const pause = programState.runPlan?.pause;
+  const waits = liftsWait(pause);
   useCustomExercises(user?.uid);
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
@@ -506,6 +512,13 @@ export default function LiftSessionView({
     cursor: isSelectedToday,
   });
   const missed = status === "missed";
+  /** The day can be started here: it is the one up next, still to do, and no
+   *  illness has the lifts waiting (D2). Every way in asks this. */
+  const startable =
+    status === "today" &&
+    !!selectedWorkout &&
+    !selectedWorkout.completed &&
+    !waits;
 
   // Session metadata. Every estimate here prices the rests the session's
   // timer will run (`restSecondsFor`): the person's fixed rest, or the
@@ -632,11 +645,7 @@ export default function LiftSessionView({
      session. */
   const liftAdvice = pickLiftAdvice({
     deload: weekAdvice,
-    easier:
-      status === "today" &&
-      !!selectedWorkout &&
-      !selectedWorkout.completed &&
-      !!easierRecommendation?.recommended,
+    easier: startable && !!easierRecommendation?.recommended,
   });
 
   // The session card's line, Home's (`liftHeroLine`), for a day still to
@@ -665,12 +674,26 @@ export default function LiftSessionView({
   return (
     <>
       <div className="space-y-3" {...pagerProps}>
+        {/* D2: the lifts wait for someone ill, as the runs do. */}
+        {pause && waits && !isViewingHistory && !secondarySession && (
+          <RunPauseBanner
+            pause={pause}
+            today={todayKey}
+            onAsk={() => navigate(ADJUST_WEEK_PATH)}
+          />
+        )}
         {/* Each block's key is its own: two siblings keyed `idx` both, and
             React never took the first one away, so every day tapped left
             the last day's card above the new one (the owner's recording,
             1 December 2026: Pull A's card stayed on top while Push A, Pull
             B and Legs B were picked). */}
-        <m.div key={`card-${idx}`} {...dayEntrance}>
+        <m.div
+          /* On its photograph the card itself stays up from day to day:
+             the picture fades to the next one and only the words come in
+             (`SessionPhotoCard`). */
+          key={secondarySession ? `card-${idx}` : "card"}
+          {...(secondarySession ? dayEntrance : { initial: false })}
+        >
           {selectedWorkout && (
             <div className="space-y-3">
               {/* ── Session hero — shared command-card chrome
@@ -683,6 +706,7 @@ export default function LiftSessionView({
               <SessionCommandCard
                 sport="lift"
                 photo={secondarySession ? null : sessionPhoto}
+                turn={{ day: `lift-${idx}`, direction }}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -732,7 +756,7 @@ export default function LiftSessionView({
                    History weeks are records, not prescriptions — the same
                    gate the row used. */
                 primaryActionLabel={
-                  status === "today" && !selectedWorkout.completed
+                  startable
                     ? "Start workout"
                     : status === "upcoming" && !isViewingHistory
                       ? "Make this next"
@@ -764,6 +788,10 @@ export default function LiftSessionView({
                     ? () => {
                         haptic("light");
                         setShowSessionOptions(true);
+                        // Switch gym is one of the menu's rows: its sheet is
+                        // fetched while the menu is read, so it opens on the
+                        // tap. A failed fetch is asked again by the sheet.
+                        loadGymSheet().catch(() => {});
                       }
                     : undefined
                 }
@@ -773,7 +801,7 @@ export default function LiftSessionView({
                         haptic("light");
                         void setNextWorkout(idx);
                       }
-                    : status === "today" && !selectedWorkout.completed
+                    : startable
                       ? () => {
                           haptic("light");
                           // Begin means begin (operator call: the every-tap
@@ -792,7 +820,7 @@ export default function LiftSessionView({
                 }
               />
 
-              {usualPlan && !selectedWorkout.completed && !missed && (
+              {usualPlan && !waits && !selectedWorkout.completed && !missed && (
                 <p className="px-3 text-xs text-muted-foreground leading-relaxed">
                   Start uses your usual session time.{" "}
                   {usualPlan.trim.droppedExercises.length > 0 ||
@@ -807,16 +835,13 @@ export default function LiftSessionView({
                 </p>
               )}
 
-              {/* The reason sits behind a tap, as "Why this run" does on
-                  the Run tab, and on the same days: one still to train
-                  this week. */}
               {/* Gives way to the week-level notice, as the level
                   suggestion does (`programNotices`): one notice under the
                   day at a time. */}
               {/* As wide as the card above it: a notice is a card, not a
                   line of the card's text, which the rows below indent. */}
               {showOutgrown && liftAdvice !== "deload" && (
-                <div>
+                <div key={`long-${idx}`}>
                   <OutgrownDayNotice
                     dayName={weekDayNames[idx] ?? selectedWorkout.dayName}
                     minutes={estimatedMinutes}
@@ -831,15 +856,6 @@ export default function LiftSessionView({
                     }}
                   />
                 </div>
-              )}
-              {(status === "today" || status === "upcoming") && (
-                <LiftPurpose
-                  programme={programState}
-                  day={selectedWorkout}
-                  date={todayKey}
-                  experience={profile?.experience}
-                  className="px-3"
-                />
               )}
             </div>
           )}
@@ -868,7 +884,10 @@ export default function LiftSessionView({
                     haptic("light");
                     session.startEasier(idx);
                   }}
-                  className="w-full min-h-[44px] p-3 rounded-xl bg-muted text-left active:scale-[0.97] transition-transform chip-edge"
+                  className={cn(
+                    "w-full min-h-[44px] p-4 rounded-2xl bg-card surface-flat dark:bg-muted dark:chip-edge text-left",
+                    PRESS_CARD
+                  )}
                 >
                   <p className="text-sm font-semibold text-foreground">
                     Go easier today ·{" "}
@@ -894,6 +913,33 @@ export default function LiftSessionView({
                   the three. "Reorder exercises" is a header action, so it
                   needs rows on screen the moment it is tapped. */}
               <div className="space-y-2">
+                {/* What the rows are, and why they are there: the reason
+                    was a line of its own between the photograph and the
+                    week's notices. It sits behind a tap, as "Why this
+                    run" does, on the same days: one still to train this
+                    week. */}
+                {selectedWorkout.exercises.length > 0 && (
+                  <SectionHeading
+                    as="h3"
+                    size="compact"
+                    className="items-center"
+                    action={
+                      status === "today" || status === "upcoming" ? (
+                        <LiftPurpose
+                          programme={programState}
+                          day={selectedWorkout}
+                          date={todayKey}
+                          experience={profile?.experience}
+                          label="Why these"
+                        />
+                      ) : undefined
+                    }
+                  >
+                    {selectedWorkout.exercises.length === 1
+                      ? "1 exercise"
+                      : `${selectedWorkout.exercises.length} exercises`}
+                  </SectionHeading>
+                )}
                 {/* ── Exercise Cards ── */}
                 {reorderMode && !isViewingHistory ? (
                   <DndContext
@@ -916,10 +962,7 @@ export default function LiftSessionView({
                             justDropped={justDroppedId === rowId(ex, idx, i)}
                             showHandle={true}
                           >
-                            <div
-                              data-swipe-card="true"
-                              className="p-3 rounded-xl bg-card surface-flat"
-                            >
+                            <div data-swipe-card="true" className="py-3 pr-3">
                               <ExerciseRowSummary
                                 exercise={ex}
                                 lastSets={lastSetsOf(ex)}
@@ -942,10 +985,14 @@ export default function LiftSessionView({
                      row still opens the exercise's page on its Form tab,
                      still swipes and long-presses to its manage menu, and
                      still has the "…" that opens that menu visibly. */
-                  <div className="rounded-xl bg-card surface-flat overflow-hidden divide-y divide-border/60">
+                  <div className="@container/exlist rounded-xl bg-card surface-flat overflow-hidden">
                     {pairRuns(selectedWorkout.exercises).map((run) => {
                       const row = (ex: ProgramExercise, i: number) => (
-                        <div key={rowId(ex, idx, i)} data-swipe-card="true">
+                        <div
+                          key={rowId(ex, idx, i)}
+                          data-swipe-card="true"
+                          className="row-divider [--row-start:4.5rem] @max-[14.5em]/exlist:[--row-start:0.75rem]"
+                        >
                           <SortableExerciseRow
                             id={rowId(ex, idx, i)}
                             label={ex.name}
@@ -1092,7 +1139,7 @@ export default function LiftSessionView({
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
-                <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
+                <div className="rounded-2xl bg-card p-4 space-y-2 surface-flat">
                   {/* Said as a person would: it is done and kept. */}
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
@@ -1324,61 +1371,56 @@ export default function LiftSessionView({
         maxHeight="max-h-[82dvh]"
       >
         <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
-          {status === "today" &&
-            selectedWorkout &&
-            !selectedWorkout.completed && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  haptic("light");
-                  setShowSessionOptions(false);
-                  session.openChooser(idx);
-                }}
-                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <Clock
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-foreground">
-                    Short on time?
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Run a 30 or 45 min version, or go easier today
-                  </span>
+          {startable && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                setShowSessionOptions(false);
+                session.openChooser(idx);
+              }}
+              className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+            >
+              <Clock
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Short on time?
                 </span>
-              </Button>
-            )}
-          {status === "today" &&
-            selectedWorkout &&
-            !selectedWorkout.completed &&
-            session.startWithGymProfile && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  haptic("light");
-                  setShowSessionOptions(false);
-                  setShowGymProfileSheet(true);
-                }}
-                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <Dumbbell
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-foreground">
-                    Switch gym
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Adapt exercises to different equipment today
-                  </span>
+                <span className="block text-xs text-muted-foreground">
+                  Run a 30 or 45 min version, or go easier today
                 </span>
-              </Button>
-            )}
+              </span>
+            </Button>
+          )}
+          {startable && session.startWithGymProfile && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                setShowSessionOptions(false);
+                setShowGymProfileSheet(true);
+              }}
+              className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+            >
+              <Building2
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Switch gym
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Adapt exercises to different equipment today
+                </span>
+              </span>
+            </Button>
+          )}
           {onStartReorder && !isViewingHistory && (
             <Button
               variant="ghost"
@@ -1440,7 +1482,7 @@ export default function LiftSessionView({
                   setSkipTargetDay(idx);
                   setShowSkipConfirm(true);
                 }}
-                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal text-destructive hover:bg-destructive/10"
+                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal text-foreground"
               >
                 <SkipForward className="size-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">

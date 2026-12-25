@@ -159,7 +159,8 @@ describe("the offer to go back", () => {
   const back = (
     today: string,
     profile = slowed,
-    said: Parameters<typeof resumeCutOffer>[0]["answers"] = answers
+    said: Parameters<typeof resumeCutOffer>[0]["answers"] = answers,
+    paused = false
   ) =>
     resumeCutOffer({
       profile,
@@ -167,6 +168,7 @@ describe("the offer to go back", () => {
       learned: false,
       today,
       answers: said,
+      paused,
     });
 
   it("waits for the race and the week after it", () => {
@@ -201,6 +203,13 @@ describe("the offer to go back", () => {
     // Moved a month earlier.
     expect(back("2027-01-25", ran("2027-01-24"))).toBeNull();
     expect(back("2027-02-01", ran("2027-01-24"))).not.toBeNull();
+  });
+
+  it("is never made while something hurts or they are ill", () => {
+    const off = { ...slowed, runMode: "freeform" } as UserProfile;
+    expect(back(TODAY, off, answers, true)).toBeNull();
+    expect(back("2027-03-05", slowed, answers, true)).toBeNull();
+    expect(back("2027-03-05", slowed, answers, false)).not.toBeNull();
   });
 
   it("asks nothing of a pace changed since, or one answered", () => {

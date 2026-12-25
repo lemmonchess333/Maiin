@@ -20,9 +20,11 @@ import { qualityRungsFor } from "@/lib/planDeloadWeek";
 import { plannedRunMinutes } from "./runTimeLimits";
 import type { DatedRun } from "./layoffDetection";
 import {
+  leftOffAfterWeek,
   nextStarterStage,
   STARTER_STAGES,
   starterNewRunnerUntil,
+  weekKeyAfter,
 } from "./starterPlan";
 import type { RunPlan, RunWalkProgress } from "./programTypes";
 
@@ -201,7 +203,9 @@ export function isRunWalkProgress(value: unknown): value is RunWalkProgress {
   return (
     isDateKey(v.until) &&
     isDateKey(v.stageStartedWeek) &&
-    isDateKey(v.weighedTo)
+    isDateKey(v.weighedTo) &&
+    (v.repeatWeek === undefined || isDateKey(v.repeatWeek)) &&
+    (v.leftOff === undefined || Number.isInteger(v.leftOff))
   );
 }
 
@@ -209,47 +213,71 @@ export function isRunWalkProgress(value: unknown): value is RunWalkProgress {
  * Eng1 call 14 (owner, 28 November 2026; Run20 (5) changed): the run-walk
  * ladder moved on by the weeks done, from `progress` to the week starting
  * `weekKey`, as the starter goal's does (`nextStarterStage`): each week
- * before it not yet weighed is weighed by the days of `runDays` (the saved
- * runs' Lift3 days). A week at a stage with two running days moves the
- * ladder on, so the day the first weeks end stays where it was; a week
- * short of them repeats its stage, a week later; the week that makes three
- * in a row with no run steps it back one, two weeks later. Weeks from the
+ * before it not yet weighed is weighed by `runs` (the saved runs, and the
+ * runs marked done by hand). A week at a stage with two days run in full
+ * (`countsForLadder`) moves the ladder on, so the day the first weeks end
+ * stays where it was; a week short of them repeats its stage, a week later; the week that makes three
+ * in a row with no run steps it back (`stageAfterBreak`), as many weeks later
+ * as the stages and one more, and a longer break again. A week the runner asked to do again
+ * (`repeatWeek`, E2) is not weighed: the week after it holds its stage, or
+ * its minutes once the build is on (`weekRepeated`). Other weeks from the
  * day the run-walk weeks end move nothing: the build after them counts from
- * that day (`newRunnerBuildMinutes`). `runDays` null: the runs couldn't be
+ * that day (`newRunnerBuildMinutes`). `runs` null: the runs couldn't be
  * read, and nothing is weighed, so a later read weighs those weeks.
  */
 export function advanceRunWalk(
   progress: RunWalkProgress,
   weekKey: string,
-  runDays: readonly string[] | null
+  runs: readonly DatedRun[] | null
 ): RunWalkProgress {
-  if (!runDays) return progress;
   let at = progress;
   while (at.weighedTo < weekKey) {
     const week = at.weighedTo;
+    if (at.repeatWeek === week) {
+      at = weekRepeated(at);
+      continue;
+    }
+    if (!runs) break;
     const next = localWeekKey(addLocalDays(parseLocalDate(week), 7));
     const stage = runWalkStage(week, at.until);
     if (stage === null) {
       at = { ...at, weighedTo: next };
       continue;
     }
-    const step = nextStarterStage(stage, week, runDays, at.stageStartedWeek);
-    at =
-      step.stage > stage
-        ? { until: at.until, stageStartedWeek: next, weighedTo: next }
-        : step.stage === stage
-          ? {
-              until: weeksLater(at.until, 1),
-              stageStartedWeek: at.stageStartedWeek,
-              weighedTo: next,
-            }
-          : {
-              until: weeksLater(at.until, 2),
-              stageStartedWeek: next,
-              weighedTo: next,
-            };
+    const step = nextStarterStage(stage, week, runs, at.stageStartedWeek);
+    const leftOff = leftOffAfterWeek(
+      stage,
+      step.stage,
+      at.leftOff,
+      week,
+      runs,
+      at.stageStartedWeek
+    );
+    at = {
+      // A stage done leaves the day where it was; one held is a week later,
+      // and each stage back a week more.
+      until:
+        step.stage > stage
+          ? at.until
+          : weeksLater(at.until, 1 + stage - step.stage),
+      stageStartedWeek: step.stage === stage ? at.stageStartedWeek : next,
+      weighedTo: next,
+      ...(leftOff === undefined ? {} : { leftOff }),
+    };
   }
   return at;
+}
+
+/** A run-walk ladder past the week asked for again (`repeatWeek`), which it
+ *  stands at: that week's stage once more, counted afresh, or its minutes
+ *  once the build is on. Both count from `until`, so both move with it. */
+function weekRepeated(progress: RunWalkProgress): RunWalkProgress {
+  const next = weekKeyAfter(progress.weighedTo, 1);
+  return {
+    until: weeksLater(progress.until, 1),
+    stageStartedWeek: next,
+    weighedTo: next,
+  };
 }
 
 /**
@@ -276,15 +304,16 @@ export function runWalkProgressFor(input: {
     : { until: calendarUntil, stageStartedWeek: weekKey, weighedTo: weekKey };
   // The weeks wholly behind the day the runs were read.
   const readWeek = localWeekKey(parseLocalDate(input.runsReadOn));
-  const moved = advanceRunWalk(
+  const weighed = advanceRunWalk(
     start,
     readWeek < weekKey ? readWeek : weekKey,
     input.runs
-      ? input.runs
-          .filter((run) => !!run?.date && isVolumeEligible(run))
-          .map((run) => run.date!)
-      : null
   );
+  // The weeks ahead of the day the runs were read know this one repeats.
+  const moved =
+    weighed.repeatWeek === weighed.weighedTo && weighed.weighedTo < weekKey
+      ? weekRepeated(weighed)
+      : weighed;
   return moved.until < calendarUntil
     ? { ...moved, until: calendarUntil }
     : moved;

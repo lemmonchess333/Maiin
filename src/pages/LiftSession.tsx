@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import PageShell from "@/components/ui/PageShell";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import LiftSessionView from "@/components/program/LiftSessionView";
@@ -97,17 +97,15 @@ function LiftSessionPage({ dayIndex }: { dayIndex: number | null }) {
       titleHidden
       banner={<ProgramOfflineBanner />}
       eyebrow={
-        <Link
+        <BackButton
+          label="Train"
+          quiet
           to={trainFor(dayIndex)}
           onClick={(e) => {
             e.preventDefault();
             back();
           }}
-          className="inline-flex min-h-[44px] items-center gap-1 -ml-2 px-2"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Train
-        </Link>
+        />
       }
       actions={
         /* Train's ⋯ holds "Reorder exercises" for its tab; here it is the

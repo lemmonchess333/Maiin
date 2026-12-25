@@ -45,7 +45,7 @@ describe("FastestKilometresCard", () => {
     expect(within(row).getByText("24:00")).toBeInTheDocument();
     // 24:00 over 5 km is 4:48 a kilometre.
     expect(within(row).getByText("4:48")).toBeInTheDocument();
-    expect(within(row).getByText("Fastest ever · 29 Aug")).toBeInTheDocument();
+    expect(within(row).getByText("Best · 29 Aug")).toBeInTheDocument();
     expect(within(row).getByText("22:31")).toBeInTheDocument();
     expect(row).toHaveAttribute("href", "/run/r-recent");
     expect(screen.queryByText("New best")).toBeNull();
@@ -72,7 +72,7 @@ describe("FastestKilometresCard", () => {
         allTime: effort(2928, "r-race", "2026-08-29"),
       },
     ]);
-    expect(screen.getByText("Your fastest ever")).toBeInTheDocument();
+    expect(screen.getByText("Your best")).toBeInTheDocument();
     expect(screen.queryByText("New best")).toBeNull();
   });
 
@@ -173,7 +173,7 @@ describe("FastestKilometresCard while every run is being read", () => {
     // read it may still be slower than an older one.
     pending(RANGE_ONLY);
     expect(screen.queryByText("New best")).toBeNull();
-    expect(screen.queryByText("Your fastest ever")).toBeNull();
+    expect(screen.queryByText("Your best")).toBeNull();
     const held = screen.getByTestId("fastest-ever-pending");
     for (const line of [held, held.nextElementSibling!]) {
       expect(line.firstElementChild).toHaveAttribute("aria-hidden", "true");
@@ -198,7 +198,7 @@ describe("FastestKilometresCard while every run is being read", () => {
         allTime: effort(1351, "r-race", "2026-08-29"),
       },
     ]);
-    const real = screen.getByText("Fastest ever · 29 Aug");
+    const real = screen.getByText("Best · 29 Aug");
     expect(heldLines).toEqual([type(real), type(real.nextElementSibling!)]);
   });
 });

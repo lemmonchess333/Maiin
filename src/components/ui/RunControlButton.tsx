@@ -26,6 +26,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { PRESS_BUTTON } from "./buttonClasses";
 
 export type RunControlVariant = "neutral" | "filled" | "primary";
 export type RunControlSize = "sm" | "lg";
@@ -50,7 +51,7 @@ const BASE_BUTTON = [
   "relative flex w-full items-center justify-center gap-[6px] overflow-hidden",
   "rounded-xl border px-[8px] font-bold leading-none",
   "select-none",
-  "active:scale-[0.97] transition-transform duration-150",
+  PRESS_BUTTON,
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-stage",
   "disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
 ].join(" ");

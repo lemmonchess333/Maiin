@@ -22,6 +22,8 @@ import {
   raceCheckDismissKey,
   raceLongRunCheck,
 } from "@/features/program/raceLongRunCheck";
+import { nearRaceAfterBreak } from "@/features/program/nearRace";
+import { useRebuildChanges } from "@/features/program/useRebuildChanges";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -35,6 +37,7 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { currentFellBehindPrompt } from "@/lib/fellBehindPrompt";
 import { haptic } from "@/lib/haptic";
 import { lighterWeekOffer } from "@/lib/lighterWeekOffer";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
@@ -46,6 +49,7 @@ import {
   type WeekOfferKind,
 } from "@/lib/reviewWeekOffers";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { NOT_THIS_WEEK } from "@/lib/scheduledRunStatus";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -53,8 +57,14 @@ import {
   type WeekAheadDay,
   type WeekAheadView,
 } from "@/lib/weekAhead";
-import { formatShortWeekday, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatWeekdayDayMonth,
+  joinFacts,
+} from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
+import RecapHero from "@/components/review/RecapHero";
+import SlideFoot from "@/components/review/SlideFoot";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { RaceDistance } from "@/features/program/programTypes";
 import MomentumCheckinCard from "./MomentumCheckinCard";
@@ -89,20 +99,34 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
-/** "5 sessions planned, 3 lifts and 2 runs": the recap's first-card form. */
-function plannedCaption(lifts: number | null, runs: number | null): string {
+/** What the week holds: "6 sessions" over "3 lifts and 3 runs", or one
+ *  sport's count alone. */
+function weekCount(
+  lifts: number | null,
+  runs: number | null
+): { value: number; noun: string; parts: string | null } {
+  const lift = plural(lifts ?? 0, "lift", "lifts");
+  const run = plural(runs ?? 0, "run", "runs");
   if (lifts !== null && runs !== null) {
-    return `${plural(lifts + runs, "session", "sessions")} planned, ${lifts} ${plural(lifts, "lift", "lifts")} and ${runs} ${plural(runs, "run", "runs")}`;
+    const value = lifts + runs;
+    return {
+      value,
+      noun: plural(value, "session", "sessions"),
+      parts: `${lifts} ${lift} and ${runs} ${run}`,
+    };
   }
-  if (lifts !== null) return `${plural(lifts, "lift", "lifts")} planned`;
-  return `${plural(runs ?? 0, "run", "runs")} planned`;
+  return lifts !== null
+    ? { value: lifts, noun: lift, parts: null }
+    : { value: runs ?? 0, noun: run, parts: null };
 }
 
 function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
+  // A run taken out of a crowded week says so in its dose's place.
+  const runNote = day.run?.notThisWeek ? NOT_THIS_WEEK : day.run?.dose;
   return (
-    <li className="flex min-h-11 items-start gap-3 py-2">
+    <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
           inside it. */}
       <p className="w-[3.5em] shrink-0 text-sm leading-snug">
@@ -151,14 +175,22 @@ function DayRow({ day }: { day: WeekAheadDay }) {
               <p className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-2 shrink-0 rounded-full bg-running"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    day.run.notThisWeek ? "bg-muted-foreground" : "bg-running"
+                  )}
                 />
-                <span className="min-w-0">
+                <span
+                  className={cn(
+                    "min-w-0",
+                    day.run.notThisWeek && "text-muted-foreground"
+                  )}
+                >
                   {day.run.name}
-                  {day.run.dose && (
+                  {runNote && (
                     <span className="text-muted-foreground">
-                      {" "}
-                      · {day.run.dose}
+                      {"\u00A0· "}
+                      {runNote}
                     </span>
                   )}
                 </span>
@@ -183,7 +215,15 @@ function WeekPlan({
   loading: boolean;
   className?: string;
 }) {
-  const { days, lifts, runs, liftOrder, planLine } = view;
+  const { days, lifts, liftOrder, planLine, runsOff } = view;
+  /* A runner with no run plan has no count of runs, but the rows below
+     still draw the days they run: the figure counted the lifts alone over
+     a list that held both. */
+  const drawnRuns = days.filter(
+    (d) => d.run && !d.run.notThisWeek && !d.beforeStart
+  ).length;
+  const runs = view.runs ?? (drawnRuns > 0 ? drawnRuns : null);
+  const count = weekCount(lifts, runs);
   if (loading) {
     return (
       <div
@@ -201,30 +241,39 @@ function WeekPlan({
       {planLine && <p className="text-sm text-muted-foreground">{planLine}</p>}
       {lifts !== null || runs !== null ? (
         <div>
-          <p className="text-display font-extrabold leading-none font-figure tabular-nums text-foreground">
-            {(lifts ?? 0) + (runs ?? 0)}
-          </p>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {plannedCaption(lifts, runs)}
-          </p>
+          <RecapHero value={count.value} noun={count.noun}>
+            {count.parts}
+          </RecapHero>
+          {/* Lifts follow their order, not a weekday (ADR-0002): the order
+              is said once, as Train's plan says it. */}
+          {liftOrder.length > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Lifts in order: {joinFacts(liftOrder)}
+            </p>
+          )}
         </div>
       ) : (
-        <p className="text-base text-muted-foreground">
-          Train when it suits you. Log it and it counts.
-        </p>
+        !runsOff && (
+          <p className="text-base text-muted-foreground">
+            Train when it suits you. Log it and it counts.
+          </p>
+        )
       )}
-      <ul aria-label="Your week" className="divide-y divide-border/60">
+      {/* D2: why the week holds no runs, or nothing at all, in the plan's
+          own words for it. */}
+      {runsOff && (
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-foreground">
+            {runsOff.title}
+          </p>
+          <p className="text-sm text-muted-foreground">{runsOff.body}</p>
+        </div>
+      )}
+      <ul aria-label="Your week">
         {days.map((day) => (
           <DayRow key={day.dateKey} day={day} />
         ))}
       </ul>
-      {/* Lifts follow their order, not a weekday (ADR-0002): the order is
-          said once, as Train's plan says it. */}
-      {liftOrder.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Lifts in order: {liftOrder.join(" · ")}
-        </p>
-      )}
     </div>
   );
 }
@@ -256,7 +305,7 @@ function OfferCard({
      both sports. */
   const lead = offer.sport === "run" ? "sport-tinted" : "secondary";
   const taken = status === "done" || status === "undoing";
-  const accept = (
+  const accept = offer.acceptLabel && (
     <Button
       key="accept"
       variant={offer.routeFirst ? "ghost" : lead}
@@ -270,7 +319,7 @@ function OfferCard({
   const route = offer.route && (
     <Button
       key="route"
-      variant={offer.routeFirst ? lead : "ghost"}
+      variant={offer.routeFirst || !offer.acceptLabel ? lead : "ghost"}
       loading={status === "busy" && busyAction === "route"}
       disabled={locked || status === "busy"}
       onClick={onRoute}
@@ -403,7 +452,35 @@ function WeekAgreement({
     raceCheckDismissKey(raceCheck?.weekKey ?? null)
   );
   const raceModeActive = profile?.runMode === "race_prep" && !!profile.raceGoal;
-  const prompt = programState?.pendingFellBehindPrompt;
+  const prompt = currentFellBehindPrompt(programState, todayKey);
+  /* D3: a race with no week left to build in is asked about on Home and
+     Train, where the person is first asked whether they have been ill. A
+     realign changes nothing there, so the review offers none. */
+  const raceIsNext = useMemo(
+    () =>
+      nearRaceAfterBreak({
+        profile,
+        programState,
+        recentRuns: program.recentRuns,
+        today: todayKey,
+      }) !== null,
+    [profile, programState, program.recentRuns, todayKey]
+  );
+  const realignAsked =
+    raceModeActive &&
+    !raceIsNext &&
+    (prompt !== null || (raceCheck !== null && !raceCheckNotice.dismissed));
+  const realignChanges = useRebuildChanges(
+    realignAsked
+      ? {
+          profile,
+          programState,
+          recentLayoff: program.recentLayoff,
+          recentRuns: program.recentRuns,
+          today: todayKey,
+        }
+      : null
+  );
 
   /* New paces, as the run summary offers them (Run24 (4)). Read only for
      someone with paces to change. */
@@ -428,15 +505,19 @@ function WeekAgreement({
 
   const offers = reviewWeekOffers({
     fellBehind:
-      raceModeActive && prompt
+      raceModeActive && prompt && !raceIsNext && realignChanges !== null
         ? {
             realRunCount: prompt.realRunCount,
             weeklyTarget: prompt.weeklyTarget,
           }
         : null,
+    realignChanges: realignChanges !== false,
     recentLayoff: program.recentLayoff,
     raceCheck:
-      raceCheck && !raceCheckNotice.dismissed && profile?.raceGoal
+      raceCheck &&
+      !raceCheckNotice.dismissed &&
+      profile?.raceGoal &&
+      realignChanges !== null
         ? { ...raceCheck, distance: profile.raceGoal.distance }
         : null,
     lighterWeek:
@@ -503,7 +584,7 @@ function WeekAgreement({
             ? realignResultMessage({
                 timing: result.timing,
                 distance: profile.raceGoal.distance,
-                totalWeeks: result.totalWeeks,
+                weeksLeft: result.weeksLeft,
               })
             : "Plan realigned.";
           if (offer.kind === "race-check") raceCheckNotice.dismiss();
@@ -623,8 +704,8 @@ function WeekAgreement({
           ))}
         </div>
       )}
-      <div className="mt-6 space-y-6">{children}</div>
-      <div className="mt-auto pt-8">
+      <div className="mt-6 mb-6 space-y-6">{children}</div>
+      <SlideFoot>
         <Button
           variant="neutral"
           fullWidth
@@ -634,7 +715,7 @@ function WeekAgreement({
         >
           {open.length > 0 ? "Keep my plan" : "Looks good"}
         </Button>
-      </div>
+      </SlideFoot>
     </>
   );
 }
@@ -680,7 +761,7 @@ export default function WeekAheadEnding({
       {trainingWhy && !preview && (
         <div className="space-y-2">
           <SectionHeading size="compact">Why you train</SectionHeading>
-          <p className="text-lg font-semibold leading-snug text-foreground">
+          <p className="text-xl font-semibold text-foreground">
             &ldquo;{trainingWhy}&rdquo;
           </p>
           <p className="text-sm text-muted-foreground">
@@ -709,9 +790,7 @@ export default function WeekAheadEnding({
   return (
     <div className="flex flex-1 flex-col">
       {program.controller}
-      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-        The week ahead
-      </h2>
+      <h2 className="text-h1 font-extrabold text-foreground">The week ahead</h2>
       <WeekPlan view={view} loading={program.loading} className="mt-6" />
       <WeekAgreement
         program={program}

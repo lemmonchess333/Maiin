@@ -9,10 +9,14 @@
  *   - Reps 0                  → "{sets} sets" (logged but no rep
  *                                target — rare but possible on
  *                                pre-PR-4 activities).
- *   - Weight 0 + BW exercise  → "{sets}×{reps} BW".
- *   - Weight 0 + weighted ex. → "{sets}×{reps}" (uncalibrated — don't
+ *   - Weight 0 + BW exercise  → "{sets} × {reps} BW".
+ *   - Weight 0 + weighted ex. → "{sets} × {reps}" (uncalibrated — don't
  *                                fabricate "BW" for a barbell lift).
- *   - Otherwise               → "{sets}×{reps}×{weight} kg", or lb.
+ *   - Otherwise               → "{sets} × {weight} kg × {reps}", or lb:
+ *                                the order a saved workout and an
+ *                                exercise's history write a set in
+ *                                (`setResult.ts`). "4×8×65 kg" read as
+ *                                three figures of one kind.
  *
  * `BW` is the universal lifter shorthand and reads cleanly in feed
  * cards; "Bodyweight" is too long for the right-aligned slot.
@@ -54,20 +58,20 @@ export function formatExerciseSummary(
   if (sets === 0 && reps === 0) return NO_SETS_SUMMARY;
   if (reps === 0) return `${sets} set${sets === 1 ? "" : "s"}`;
   const timed = isTimedExerciseId(input.exerciseId);
-  const count = `${sets}×${reps}${timed ? " s" : ""}`;
+  const done = `${reps}${timed ? " s" : ""}`;
   if (weight === 0) {
-    if (timed) return count;
+    if (timed) return `${sets} × ${done}`;
     // Only label as BW when the exercise is intrinsically bodyweight.
     // Otherwise weight === 0 means "no calibrated starting weight"
     // — a Leg Press at 0kg is uncalibrated, not bodyweight.
     return isBodyweightExerciseId(input.exerciseId)
-      ? `${sets}×${reps} BW`
-      : `${sets}×${reps}`;
+      ? `${sets} × ${done} BW`
+      : `${sets} × ${done}`;
   }
   const shown =
     unit === "lbs" ? kitLoadIn(weight, unit, input.exerciseId) : weight;
   // Drop trailing .0 on round weights so "100 kg" doesn't become "100.0 kg".
   const weightStr = Number.isInteger(shown) ? String(shown) : shown.toFixed(1);
   // Spaced unit — the app's one unit treatment ("60 kg", never "60kg").
-  return `${count}${timed ? " × " : "×"}${weightStr} ${liftUnitLabel(unit)}`;
+  return `${sets} × ${weightStr} ${liftUnitLabel(unit)} × ${done}`;
 }

@@ -124,3 +124,12 @@ trained weeks, and nothing else about the order moves; without a race plan,
 and in the recovery after one, the lighter week comes every 4th trained week
 again. Train counts a race plan's weeks in the race block and names them by
 its phases (Base, Build, Taper, Race).
+
+## Update 2026-12-25 — a long run done on Monday moves the order (D4)
+
+The dual ontology is unchanged: no lift is pinned to a weekday. Sunday's long
+run, done on the Monday after, now reads the lift order as the eve of a long
+run does. The week it is done in opens with a session that has no leg lifts,
+where the split has one (`withLiftsAroundCarried`). Only a week with nothing
+done, skipped or chosen to be next moves, and its order comes back at the next
+rollover.

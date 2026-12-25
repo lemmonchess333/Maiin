@@ -12,7 +12,9 @@ import {
   readDoc,
   resetFirestore,
   seedFirestore,
+  setSnapshotMetadata,
 } from "@/test/firestoreHarness";
+import { restoreRealTimers } from "@/test/fakeTimers";
 import { savedWorkoutDoc } from "@/test/sessionFixtures";
 
 const h = vi.hoisted(() => ({
@@ -136,6 +138,245 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     await settle();
     await waitFor(() => expect(readDoc(STREAKS)?.currentStreak).toBe(11));
     expect(readDoc("users/lifter/public/profile")).toBeUndefined();
+  });
+
+  it("ill, it stands still: nothing is added, stored or asked for", async () => {
+    h.profile = lifterOn(0, 4);
+    h.workouts = workouts([4, 7, 11, 14]);
+    seedFirestore({
+      "users/lifter/programState/current": {
+        runDays: [],
+        runPlan: { pause: { kind: "ill", since: day(3), askedWeek: day(3) } },
+      },
+    });
+    const view = await settle();
+    // Eleven days to the last lift, then three ill days and today.
+    expect(view.result.current.currentStreak).toBe(11);
+    expect(view.result.current.heldDates).toEqual([0, 1, 2, 3].map(day));
+    // No evening reminder, today or tomorrow.
+    expect(view.result.current.restToday).toBe(true);
+    expect(view.result.current.restTomorrow).toBe(true);
+    // What the server's badges and its evening nudge read.
+    await waitFor(() =>
+      expect(readDoc(STREAKS)).toMatchObject({
+        currentStreak: 11,
+        longestStreak: 11,
+        anchorStreak: 11,
+        anchorDate: day(4),
+      })
+    );
+    expect(String(readDoc(STREAKS)?.keptThrough) >= day(-60)).toBe(true);
+  });
+
+  it("other people read the same streak, whether or not the person said they were ill or hurt", async () => {
+    const PUBLIC = "users/lifter/public/profile";
+    const readBy = async (kind: "ill" | "stopped" | null, profile: object) => {
+      cleanup();
+      resetFirestore();
+      h.profile = { ...profile, showStreakOnProfile: true };
+      h.workouts = workouts([4, 7, 11, 14]);
+      seedFirestore({
+        [STREAKS]: { badges: [] },
+        ...(kind && {
+          "users/lifter/programState/current": {
+            runDays: [],
+            runPlan: { pause: { kind, since: day(3), askedWeek: day(3) } },
+          },
+        }),
+      });
+      await settle();
+      await waitFor(() => expect(readDoc(PUBLIC)).toBeDefined());
+      return readDoc(PUBLIC);
+    };
+    const lifter = lifterOn(0, 4);
+    const runner = {
+      ...lifter,
+      weekSchedule: lifter.weekSchedule.map((d) => ({
+        ...d,
+        type: d.type === "lift" ? "run" : "rest",
+      })),
+    };
+    const said = await readBy(null, lifter);
+    // Lifts today and four days ago: kept through yesterday, not next week.
+    expect(said).toMatchObject({ lastActiveDate: day(1) });
+    expect(await readBy("ill", lifter)).toEqual(said);
+    expect(await readBy("stopped", runner)).toEqual(await readBy(null, runner));
+  });
+
+  it("the first session back posts the streak other people read, not the one the days off held", async () => {
+    // Logged every day for 29 days, off for ten, and back today.
+    const across = async (kind: "ill" | null) => {
+      cleanup();
+      resetFirestore();
+      h.profile = lifterOn(0, 3);
+      h.workouts = workouts(Array.from({ length: 29 }, (_, n) => 11 + n));
+      seedFirestore({
+        [STREAKS]: { badges: [] },
+        ...(kind && {
+          "users/lifter/programState/current": {
+            runDays: [],
+            runsOff: [{ from: day(10), until: day(0), lifts: true }],
+          },
+        }),
+      });
+      const view = await settle();
+      return {
+        own: view.result.current.savableStreak,
+        post: view.result.current.streakWithDay(day(0)),
+      };
+    };
+    const said = await across("ill");
+    const unsaid = await across(null);
+    // The streak is the person's to see, and stands at 29.
+    expect(said.own).toBe(29);
+    expect(unsaid.own).toBe(0);
+    expect(unsaid.post).toEqual({ before: 0, after: 1 });
+    expect(said.post).toEqual(unsaid.post);
+  });
+
+  it("goes on reading the same to other people on the visits after, from the certificate it saved", async () => {
+    const PUBLIC = "users/lifter/public/profile";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    try {
+      /** Logged for 21 days, off for ten, back today and tomorrow: what is
+       *  stored after each of the two visits. */
+      const twoVisits = async (isIll: boolean) => {
+        cleanup();
+        resetFirestore();
+        vi.setSystemTime(noon);
+        const today = day(0);
+        const logged = Array.from({ length: 21 }, (_, n) => day(11 + n));
+        h.profile = {
+          ...lifterOn(0, 1, 2, 3, 4, 5, 6),
+          showStreakOnProfile: true,
+        };
+        seedFirestore({
+          // As the last visit before the days off left it.
+          [STREAKS]: {
+            badges: [],
+            currentStreak: 21,
+            longestStreak: 21,
+            anchorStreak: 21,
+            anchorDate: day(11),
+            lastActiveDate: day(11),
+          },
+          ...(isIll && {
+            "users/lifter/programState/current": {
+              runDays: [],
+              runsOff: [{ from: day(10), until: today, lifts: true }],
+            },
+          }),
+        });
+        const visit = async () => {
+          cleanup();
+          logged.push(day(0));
+          const ago = (key: string) =>
+            Math.round(
+              (parseLocalDate(day(0)).getTime() -
+                parseLocalDate(key).getTime()) /
+                86_400_000
+            );
+          h.workouts = workouts(logged.map(ago));
+          await settle();
+          await waitFor(() =>
+            expect(readDoc(PUBLIC)?.lastActiveDate).toBe(day(0))
+          );
+          return {
+            own: readDoc(STREAKS)?.currentStreak,
+            saved: readDoc(STREAKS)?.publicStreak,
+            shown: readDoc(PUBLIC),
+          };
+        };
+        const first = await visit();
+        vi.setSystemTime(addLocalDays(noon, 1));
+        return { today, first, second: await visit() };
+      };
+      const said = await twoVisits(true);
+      const unsaid = await twoVisits(false);
+      expect([said.first.own, said.second.own]).toEqual([22, 23]);
+      expect(said.first.saved).toEqual({
+        streak: 1,
+        date: said.today,
+        longest: 21,
+      });
+      expect(unsaid.first.shown).toMatchObject({ currentStreak: 1 });
+      expect(unsaid.second.shown).toMatchObject({ currentStreak: 2 });
+      expect(said.first.shown).toEqual(unsaid.first.shown);
+      expect(said.second.shown).toEqual(unsaid.second.shown);
+    } finally {
+      await restoreRealTimers();
+    }
+  });
+
+  it("saves no shorter streak from the phone's old copy of the plan", async () => {
+    // Ill for ten days, said on another device, and logged again today. This
+    // phone's copy of the plan doesn't hold the days off yet.
+    const PLAN = "users/lifter/programState/current";
+    h.profile = lifterOn(0, 1, 2, 3, 4, 5, 6);
+    h.workouts = workouts([0, ...Array.from({ length: 79 }, (_, n) => 11 + n)]);
+    const saved = {
+      badges: [],
+      currentStreak: 200,
+      longestStreak: 200,
+      anchorStreak: 200,
+      anchorDate: day(11),
+      lastActiveDate: day(11),
+    };
+    seedFirestore({ [STREAKS]: saved, [PLAN]: { runDays: [] } });
+    setSnapshotMetadata(PLAN, { fromCache: true });
+    const view = await settle();
+    expect(view.result.current.currentStreak).toBe(1);
+    expect(readDoc(STREAKS)).toEqual(saved);
+
+    await act(async () => {
+      setSnapshotMetadata(PLAN, { fromCache: false });
+      seedFirestore({
+        [PLAN]: {
+          runDays: [],
+          runsOff: [{ from: day(10), until: day(0), lifts: true }],
+        },
+      });
+    });
+    await waitFor(() =>
+      expect(readDoc(STREAKS)).toMatchObject({
+        currentStreak: 201,
+        anchorStreak: 201,
+        anchorDate: day(0),
+      })
+    );
+    expect(view.result.current.currentStreak).toBe(201);
+  });
+
+  it("saves a streak that did end once the server has answered with the same plan", async () => {
+    const PLAN = "users/lifter/programState/current";
+    h.profile = lifterOn(0, 1, 2, 3, 4, 5, 6);
+    h.workouts = workouts([0, 11, 12]);
+    seedFirestore({
+      [STREAKS]: {
+        badges: [],
+        currentStreak: 200,
+        longestStreak: 200,
+        anchorStreak: 200,
+        anchorDate: day(11),
+        lastActiveDate: day(11),
+      },
+      [PLAN]: { runDays: [] },
+    });
+    setSnapshotMetadata(PLAN, { fromCache: true });
+    await settle();
+    expect(readDoc(STREAKS)?.anchorStreak).toBe(200);
+    await act(async () => {
+      setSnapshotMetadata(PLAN, { fromCache: false });
+    });
+    await waitFor(() =>
+      expect(readDoc(STREAKS)).toMatchObject({
+        currentStreak: 1,
+        anchorStreak: 1,
+        longestStreak: 200,
+      })
+    );
   });
 
   it("on a rest day, the day counts and nothing is asked of it", async () => {

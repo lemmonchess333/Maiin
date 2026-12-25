@@ -2,7 +2,8 @@ import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useId, useState } from "react";
 import { m } from "framer-motion";
 import { ChevronDown, Minus } from "lucide-react";
-import { Dialog } from "@/components/ui/Dialog";
+import { BottomSheet } from "@/components/ui/BottomSheet";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
 import { Collapse } from "@/components/ui/Collapse";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -118,7 +119,7 @@ function BarbellSleeveDiagram({
   return (
     <div
       data-testid="barbell-sleeve-diagram"
-      className="flex items-center justify-center rounded-xl bg-muted/50 px-3 py-2"
+      className="flex items-center justify-center rounded-xl bg-card surface-flat px-3 py-2"
       aria-hidden="true"
     >
       <svg
@@ -213,7 +214,6 @@ export default function PlateCalculatorSheet({
   warmups = [],
   onApplyWeight,
 }: PlateCalculatorSheetProps) {
-  const titleId = useId();
   const warmupListId = useId();
   const unit = useLiftUnit();
   const label = liftUnitLabel(unit);
@@ -296,64 +296,24 @@ export default function PlateCalculatorSheet({
   }));
 
   return (
-    <Dialog open={open} onClose={onClose} labelledBy={titleId} size="sm">
-      <div className="p-5 space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 id={titleId} className="text-base font-bold text-foreground">
-              Plate up{" "}
-              <span className="font-mono tabular-nums">
-                {formatLoad(activeWeightKg, unit)}
-              </span>
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {bar} {label} bar · per side{smallPlates ? " · small plates" : ""}
-            </p>
-          </div>
-          {isCustom && (
-            <Button
-              variant="ghost"
-              size="md"
-              onClick={handleReset}
-              className="-mr-2 -mt-1 min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              Reset
-            </Button>
-          )}
-        </div>
-
-        <div
-          role="group"
-          aria-label="Bar weight"
-          className="grid grid-cols-2 gap-2"
-        >
-          <Button
-            variant={!useLightBar ? "lifting-tinted" : "secondary"}
-            aria-pressed={!useLightBar}
-            onClick={() => {
-              haptic("light");
-              setUseLightBar(false);
-            }}
-          >
-            <span className="whitespace-nowrap">
-              <span className="font-mono tabular-nums">{standardBar}</span>{" "}
-              {label} bar
-            </span>
-          </Button>
-          <Button
-            variant={useLightBar ? "lifting-tinted" : "secondary"}
-            aria-pressed={useLightBar}
-            onClick={() => {
-              haptic("light");
-              setUseLightBar(true);
-            }}
-          >
-            <span className="whitespace-nowrap">
-              <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
-              bar
-            </span>
-          </Button>
-        </div>
+    <BottomSheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title={`Plate up ${formatLoad(activeWeightKg, unit)}`}
+      description={`${bar} ${label} bar · per side${smallPlates ? " · small plates" : ""}`}
+    >
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-4">
+        <SegmentedControl
+          ariaLabel="Bar weight"
+          value={useLightBar ? "light" : "standard"}
+          options={[
+            { value: "standard", label: `${standardBar} ${label} bar` },
+            { value: "light", label: `${lightBar} ${label} bar` },
+          ]}
+          onChange={(value) => setUseLightBar(value === "light")}
+        />
 
         {activePerSide !== null && (
           <BarbellSleeveDiagram
@@ -389,12 +349,12 @@ export default function PlateCalculatorSheet({
                 size="md"
                 aria-label={`Remove one ${plate} ${label} plate per side`}
                 onClick={() => handleRemovePlate(plate)}
-                className="min-h-11 gap-1.5 whitespace-nowrap px-3 text-xs"
+                className="min-h-11 gap-1.5 whitespace-nowrap px-3 text-sm"
               >
                 {/* One run of text, so a space and not a flex gap sits
                     between the plate and its unit. */}
                 <span>
-                  <span className="font-mono tabular-nums">
+                  <span>
                     {count} × {plate}
                   </span>{" "}
                   {label}
@@ -410,12 +370,9 @@ export default function PlateCalculatorSheet({
 
         {!isCustom && baseBreakdown && baseBreakdown.remainder > 0 && (
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <span className="font-mono tabular-nums">
-              {formatLoad(weightKg, unit)}
-            </span>{" "}
-            can’t be loaded with{" "}
+            <span>{formatLoad(weightKg, unit)}</span> can’t be loaded with{" "}
             {smallPlates ? "this plate set" : "standard plates"}. Nearest:{" "}
-            <span className="font-mono tabular-nums text-foreground">
+            <span className="text-foreground">
               {baseBreakdown.loadable} {label}
             </span>
             .
@@ -425,19 +382,27 @@ export default function PlateCalculatorSheet({
         {/* Interactive reverse plate rack: tap any plate to slide it onto each side. */}
         <div className="space-y-2 border-t border-border/50 pt-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Add per side
-            </span>
-            {activePerSide !== null && activePerSide.length > 0 && (
-              <Button
-                variant="ghost"
-                size="md"
-                onClick={handleClear}
-                className="-mr-2 -my-2 min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                Clear bar
-              </Button>
-            )}
+            <span className="text-sm text-muted-foreground">Add per side</span>
+            <div className="-mr-2 -my-2 flex">
+              {isCustom && (
+                <Button
+                  variant="ghost"
+                  onClick={handleReset}
+                  className="px-2 text-muted-foreground hover:text-foreground"
+                >
+                  Reset
+                </Button>
+              )}
+              {activePerSide !== null && activePerSide.length > 0 && (
+                <Button
+                  variant="ghost"
+                  onClick={handleClear}
+                  className="px-2 text-muted-foreground hover:text-foreground"
+                >
+                  Clear bar
+                </Button>
+              )}
+            </div>
           </div>
           <div
             role="group"
@@ -451,7 +416,7 @@ export default function PlateCalculatorSheet({
                 size="md"
                 aria-label={`Add ${plate} ${label} plate per side`}
                 onClick={() => handleAddPlate(plate)}
-                className="min-h-11 px-2 font-mono text-xs tabular-nums"
+                className="min-h-11 px-2 text-sm"
               >
                 +{plate}
               </Button>
@@ -475,7 +440,7 @@ export default function PlateCalculatorSheet({
             >
               <span>Warm-up ramp</span>
               <span className="inline-flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
-                <span className="font-mono tabular-nums">
+                <span>
                   {warmupSteps.length}{" "}
                   {warmupSteps.length === 1 ? "set" : "sets"}
                 </span>
@@ -494,17 +459,17 @@ export default function PlateCalculatorSheet({
                 {warmupSteps.map((step, index) => (
                   <li
                     key={index}
-                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl bg-muted/50 px-3 py-2 text-xs"
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl bg-card surface-flat px-3 py-2 text-xs"
                   >
-                    <span className="font-mono font-semibold tabular-nums text-foreground">
+                    <span className="font-semibold text-foreground">
                       {formatLoad(step.weight, unit)} × {step.reps}
                     </span>
                     {step.breakdown && (
-                      <span className="font-mono tabular-nums text-lifting-strong">
+                      <span className="text-lifting-strong">
                         {step.breakdown.perSide.length === 0
                           ? "Bar only"
                           : step.breakdown.perSide
-                              .map(({ plate, count }) => `${count}×${plate}`)
+                              .map(({ plate, count }) => `${count} × ${plate}`)
                               .join(" + ")}
                       </span>
                     )}
@@ -525,10 +490,7 @@ export default function PlateCalculatorSheet({
               onClick={() => handleApply(activeWeightKg)}
             >
               <span>
-                Use{" "}
-                <span className="font-mono tabular-nums">
-                  {formatLoad(activeWeightKg, unit)}
-                </span>
+                Use <span>{formatLoad(activeWeightKg, unit)}</span>
               </span>
             </Button>
           </div>
@@ -545,7 +507,7 @@ export default function PlateCalculatorSheet({
             >
               <span>
                 Use{" "}
-                <span className="font-mono tabular-nums">
+                <span>
                   {baseBreakdown.loadable} {label}
                 </span>
               </span>
@@ -557,6 +519,6 @@ export default function PlateCalculatorSheet({
           </Button>
         )}
       </div>
-    </Dialog>
+    </BottomSheet>
   );
 }

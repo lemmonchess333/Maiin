@@ -14,19 +14,21 @@ const EMITTED = [
   "assets/barlow-latin-600-normal-Cq1mT9zR.woff2",
   "assets/barlow-latin-700-normal-D7wE3nYu.woff2",
   "assets/barlow-vietnamese-700-normal-qRpaaN48.woff2",
+  "assets/archivo-cover-latin-900-italic-Kf3nT8wB.woff2",
   "assets/archivo-latin-ext-wght-normal-C4zznr8T.woff2",
   "assets/archivo-latin-wght-normal-E0tuGl4L.woff2",
   "assets/archivo-vietnamese-wght-normal-XAtsl5Q_.woff2",
 ];
 
 describe("first-paint font preloads", () => {
-  it("preloads the four Latin Barlow UI weights, and nothing else (Archivo loads lazily)", () => {
+  it("preloads the four Latin Barlow UI weights and Home's title face, and nothing else (Archivo Variable loads lazily)", () => {
     const tags = firstPaintFontPreloads(EMITTED, "/Maiin/");
     expect(tags.map((t) => t.attrs?.href)).toEqual([
       "/Maiin/assets/barlow-latin-400-normal-eXO_dkmS.woff2",
       "/Maiin/assets/barlow-latin-500-normal-B4kP2xQa.woff2",
       "/Maiin/assets/barlow-latin-600-normal-Cq1mT9zR.woff2",
       "/Maiin/assets/barlow-latin-700-normal-D7wE3nYu.woff2",
+      "/Maiin/assets/archivo-cover-latin-900-italic-Kf3nT8wB.woff2",
     ]);
   });
 
@@ -52,31 +54,51 @@ describe("first-paint font preloads", () => {
     ).toThrow(/barlow-latin-700-normal/);
   });
 
-  it("matches the files fontsource ships, and the faces main.tsx loads", () => {
-    /* The patterns are fontsource's file names. Hold them to the
-       packages, so an upgrade that renames a file fails here first. */
-    const files = readdirSync(
-      resolve(root, "node_modules/@fontsource/barlow/files")
-    ).map((name) => `assets/${name.replace(/\.woff2$/, "-HASHHASH.woff2")}`);
-    expect(firstPaintFontPreloads(files, "/")).toHaveLength(4);
+  it("matches the files the app ships, and the faces main.tsx loads", () => {
+    /* Hold the patterns to the files, so a rename in
+       scripts/fonts/build-barlow.py fails here first. */
+    const files = readdirSync(resolve(root, "src/assets/fonts")).map(
+      (name) => `assets/${name.replace(/\.woff2$/, "-HASHHASH.woff2")}`
+    );
+    expect(firstPaintFontPreloads(files, "/")).toHaveLength(5);
 
     const main = readFileSync(resolve(root, "src/main.tsx"), "utf8");
     expect(main).toContain('import "./styles/barlow.css";');
-    expect(main).not.toContain('import "@fontsource-variable/archivo/wght.css";');
+    expect(main).not.toContain(
+      'import "@fontsource-variable/archivo/wght.css";'
+    );
   });
 
-  it("preloads the files styles/barlow.css declares, at the weights it declares", () => {
-    const css = readFileSync(resolve(root, "src/styles/barlow.css"), "utf8");
+  it("preloads the files the two stylesheets declare, at the weights they declare", () => {
+    const css = ["barlow.css", "archivo-cover.css"]
+      .map((file) => readFileSync(resolve(root, "src/styles", file), "utf8"))
+      .join("\n");
     const latin = [
       ...css.matchAll(
-        /@fontsource\/barlow\/files\/(barlow-latin-\d+-normal)\.woff2/g
+        /assets\/fonts\/((?:barlow|archivo-cover)-latin-\d+-(?:normal|italic))\.woff2/g
       ),
     ].map(([, name]) => `assets/${name}-HASHHASH.woff2`);
-    expect(latin).toHaveLength(4);
+    expect(latin).toHaveLength(5);
     const preloaded = firstPaintFontPreloads(latin, "/").map((t) =>
       String(t.attrs?.href).replace(/^\//, "")
     );
     expect(preloaded).toEqual(latin);
+  });
+
+  it("ships our own build in every face, and asks for no size adjustment", () => {
+    /* The 106% is in the files' units per em. Asked for here as well, it
+       would be applied twice; a face still on the published file beside
+       ours would set an accented name in two weights. */
+    const css = readFileSync(resolve(root, "src/styles/barlow.css"), "utf8");
+    const declarations = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(declarations).not.toContain("size-adjust");
+    expect(declarations).not.toContain("@fontsource");
+    const files = [
+      ...declarations.matchAll(/url\("\.\.\/assets\/fonts\/([^"]+)"\)/g),
+    ].map(([, name]) => name);
+    expect(files).toHaveLength(12);
+    const shipped = readdirSync(resolve(root, "src/assets/fonts"));
+    expect(shipped).toEqual(expect.arrayContaining(files));
   });
 
   it("ships Barlow's licence with the files, as the OFL asks", () => {

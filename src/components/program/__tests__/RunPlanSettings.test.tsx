@@ -518,7 +518,7 @@ describe("RunPlanSettings", () => {
      is a race, on the same coral segmented control as Distance, where two
      cards named the stored modes ("Freeform", "Race prep") and the chosen
      one wore a hand-mixed coral wash. */
-  /* Calm 2-deep Settings rows for Running goal: keeps coral active edge
+  /* Calm 2-deep Settings rows for Running goal: keeps the app's one picked edge
      and accessible description without generic stock-photo clutter, while
      preserving the real bound race's editorial place thumbnail. */
   it("asks whether there is a race in a calm grouped radio list", () => {
@@ -527,9 +527,13 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "Just log runs" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    // A ring: the outline it had was taken off a tapped card by the
-    // global :focus rule, so the chosen row draws a coral inset ring.
-    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
+    // Picked looks as every picked option does (`optionTile`): the ink ring
+    // and tick, never a coral one: coral says running, and each row here is
+    // about it. A ring, since the global :focus rule takes an outline off a
+    // tapped card.
+    expect(noRace.className).toMatch(/(^| )ring-primary( |$)/);
+    expect(noRace.className).not.toMatch(/running/);
+    expect(noRace.querySelector(".bg-primary svg")).not.toBeNull();
     // The fact is the row's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     // No generic stock photos inside 2-deep Settings when unbound.
@@ -572,15 +576,15 @@ describe("RunPlanSettings", () => {
       );
       expect(selected).toHaveLength(1);
       expect(
-        selected[0].className.includes("bg-segment-selected") ||
-          selected[0].querySelector(".bg-segment-selected") !== null,
+        selected[0].className.includes("bg-segment-thumb") ||
+          selected[0].querySelector(".bg-segment-thumb") !== null,
         name
       ).toBe(true);
     }
   });
 
   /* One heading tier for the page. Its groups opened three ways: a 16px
-     bold heading, a 14px medium label ("Goal time", "Run days / week",
+     bold heading, a 14px medium label ("Goal time", "Run days per week",
      "Long-run volume") and a 12px caption ("Distance"), and two of them
      sat in cards of their own while the rest sat bare. Every group now
      opens with the compact SectionHeading and none is boxed. */
@@ -651,17 +655,28 @@ describe("RunPlanSettings", () => {
     expect("climbM" in sentPayload().profileUpdates.raceGoal!).toBe(false);
   });
 
-  it("opens every race-prep group with the compact section heading", () => {
+  it("asks the goal, the race, the week and how hard it is, each over its own fields", () => {
     renderPage({ ...baseProfile, weeklyWorkoutsTarget: 3 } as UserProfile);
     pickRacePrep();
+    const groups = ["Running goal", "Your race", "Your week", "How hard it is"];
+    for (const name of groups) {
+      const heading = screen.getByRole("heading", { name });
+      expect(heading.className, name).toContain("text-h3 font-semibold");
+    }
+    const order = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(order.filter((name) => groups.includes(name ?? ""))).toEqual(groups);
+    expect(order.indexOf("Goal time (optional)")).toBeLessThan(
+      order.indexOf("Your week")
+    );
     for (const name of [
-      "Running goal",
       "Distance",
       "Race name (optional)",
       "Target date",
       "Total climb (optional)",
       "Goal time (optional)",
-      "Run days / week",
+      "Run days per week",
       "Time for running",
       "Your running starting point",
       "Long-run volume",
@@ -771,7 +786,7 @@ describe("RunPlanSettings", () => {
     expect(screen.queryByText(/Target date/i)).not.toBeInTheDocument();
     pickRacePrep();
     expect(screen.getByText(/Target date/i)).toBeInTheDocument();
-    expect(screen.getByText(/Run days \/ week/i)).toBeInTheDocument();
+    expect(screen.getByText(/Run days per week/i)).toBeInTheDocument();
   });
 
   it("saving a race goal commits ONE atomic payload with mode, goal and plan together", async () => {
@@ -1126,6 +1141,37 @@ describe("RunPlanSettings", () => {
       "aria-pressed",
       "true"
     );
+  });
+
+  it("D3: ?runDays=3 opens on three run days, and saves nothing by itself", () => {
+    const five = {
+      ...baseProfile,
+      runMode: "race_prep",
+      raceGoal: {
+        distance: "half",
+        targetDate: localDateString(addLocalDays(new Date(), 90)),
+      },
+      weeklyRunDaysTarget: 5,
+      weeklyRunsTarget: 5,
+    } as typeof baseProfile;
+    const { unmount } = renderPage(five, "/settings/run-plan");
+    const days = () =>
+      screen.getByRole("button", { name: "Decrease run days" })
+        .nextElementSibling?.textContent;
+    expect(days()).toBe("5");
+    unmount();
+    renderPage(five, "/settings/run-plan?runDays=3");
+    expect(days()).toBe("3");
+    // What the offer changed, said beside it, until it is changed again.
+    const note = () =>
+      screen.queryByText(
+        (_, node) =>
+          node?.tagName === "P" &&
+          node.textContent === "Changed from 5 to 3. Save to use it."
+      );
+    expect(note()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Increase run days" }));
+    expect(note()).toBeNull();
   });
 
   it("A2: a goal time rides the raceGoal and shows the feasibility register", async () => {

@@ -139,10 +139,7 @@ export default function InviteFriendCard({
     <Card size="compact" tone="flat" className="space-y-3">
       <div className="flex items-start gap-3">
         <div className="size-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
-          <Share
-            className="size-4 text-foreground"
-            aria-hidden="true"
-          />
+          <Share className="size-4 text-foreground" aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-foreground">
@@ -167,7 +164,7 @@ export default function InviteFriendCard({
             <p className="text-xs font-semibold text-muted-foreground">
               Your code
             </p>
-            <p className="text-lg font-semibold font-mono tabular-nums text-foreground select-all">
+            <p className="text-xl font-semibold text-foreground select-all">
               {formatInviteCode(code)}
             </p>
           </div>

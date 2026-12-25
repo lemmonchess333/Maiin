@@ -9,10 +9,9 @@
  * `.dark`. Before Sprint 0, 28 usages of `*-destructive` classes
  * silently fell through because neither half existed.
  *
- * Plus: legacy `--ds-success` / `--ds-warning` / `--ds-error` in
- * `src/styles/tokens.css` MUST bridge to the new semantic variables
- * rather than ship a separate hardcoded red. Otherwise the
- * ToastProvider and `bg-destructive` consumers will drift.
+ * Plus: `src/styles/tokens.css` ships no `--ds-success` / `--ds-warning` /
+ * `--ds-error` beside them, so a toast and a `bg-destructive` button cannot
+ * drift to two reds.
  *
  * Plus: no source file may reference the undefined variable
  * `var(--text-muted)`. The correct token is `--muted-foreground`
@@ -182,18 +181,18 @@ describe("DS1 sport-colour token contract — --running / --lifting bridge + fix
     });
   }
 
-  // Load-bearing invariant: sport colours are a FIXED identity — the
-  // SAME in light + dark. A future agent must NOT silently theme-split
-  // them; that would make coral/purple drift between modes and diverge
-  // from the chart/gradient sites that still consume the single THEME
-  // hex. Pin the identity so the decision can't be quietly reversed.
+  /* A sport's colour is one hue, at the value each theme needs (owner's
+     light mode, 23 December 2026). It was one value for both until then,
+     which on white read as a grey pink and a grey purple. What must hold
+     is that it is still the same colour: a light coral that drifted
+     towards orange or red would mean something else. */
   for (const name of ["--running", "--lifting"]) {
-    it(`${name} is identical in :root and .dark (fixed sport colour)`, () => {
+    it(`${name} has a value for each theme, within 5 degrees of one hue`, () => {
       const re = new RegExp(`${name.replace(/-/g, "\\-")}\\s*:\\s*([^;]+);`);
-      const r = re.exec(rootBlock)?.[1].trim();
-      const d = re.exec(darkBlock)?.[1].trim();
-      expect(r).toBeTruthy();
-      expect(d).toBe(r);
+      const r = re.exec(rootBlock)?.[1].trim() ?? "";
+      const d = re.exec(darkBlock)?.[1].trim() ?? "";
+      expect(r).not.toBe(d);
+      expect(Math.abs(parseFloat(r) - parseFloat(d))).toBeLessThanOrEqual(5);
     });
   }
 });
@@ -247,27 +246,34 @@ describe("Nutrition domain-colour token contract — --nutrition / --nutrition-s
       .exec(block)?.[1]
       .trim();
 
-  // Fixed domain identity — orange is the SAME in light + dark, like the
-  // sport colours. A future agent must not silently theme-split it.
-  //
-  // `--nutrition-fill` joins it: it sits UNDER white text, so it has to
-  // stay dark on both themes; there is no theme in which a light fill is
-  // correct for white type.
+  // One hue at each theme's own value, as the sport colours are. The fill
+  // sits UNDER white text, so in both themes it is darker than the
+  // identity; there is no theme in which a light fill is right for white
+  // type.
   for (const name of ["--nutrition", "--nutrition-fill"]) {
-    it(`${name} is identical in :root and .dark (fixed domain colour)`, () => {
-      const r = valueOf(rootBlock, name);
-      expect(r).toBeTruthy();
-      expect(valueOf(darkBlock, name)).toBe(r);
+    it(`${name} has a value for each theme, within 5 degrees of one hue`, () => {
+      const r = valueOf(rootBlock, name) ?? "";
+      const d = valueOf(darkBlock, name) ?? "";
+      expect(r).not.toBe(d);
+      expect(Math.abs(parseFloat(r) - parseFloat(d))).toBeLessThanOrEqual(5);
     });
   }
 
+  const lightness = (block: string, name: string) =>
+    Number(/([\d.]+)%$/.exec(valueOf(block, name) ?? "")?.[1]);
+  it("the fill is darker than the identity in both themes", () => {
+    for (const b of [rootBlock, darkBlock])
+      expect(lightness(b, "--nutrition-fill")).toBeLessThan(
+        lightness(b, "--nutrition")
+      );
+  });
+
   /**
-   * `--nutrition-strong` is the OPPOSITE contract, and it used to be in
-   * the fixed list above by mistake.
+   * `--nutrition-strong` turns the other way with the theme.
    *
    * It is the AA step for orange TEXT ON a light tint, so its requirement
    * inverts with the surface: dark orange on a white card, light orange on
-   * a near-black one. Holding it fixed pinned the light-mode value into
+   * a near-black one. Holding it fixed, as it once was, pinned the light-mode value into
    * dark mode, where `bg-nutrition/10 text-nutrition-strong` measured
    * 2.44:1 — below even the 3:1 non-text floor. The app's own
    * `useMacroPalette` already switched orange text back to the identity in
@@ -284,48 +290,12 @@ describe("Nutrition domain-colour token contract — --nutrition / --nutrition-s
   });
 });
 
-describe("Sprint 0 theme contract — tokens.css bridges legacy --ds-* to semantic variables", () => {
-  it("--ds-error bridges to hsl(var(--destructive))", () => {
-    expect(tokensCss).toMatch(/--ds-error\s*:\s*hsl\(var\(--destructive\)\)/);
-  });
-  it("--ds-error-bg bridges to hsl(var(--destructive-bg))", () => {
-    expect(tokensCss).toMatch(
-      /--ds-error-bg\s*:\s*hsl\(var\(--destructive-bg\)\)/
-    );
-  });
-  it("--ds-success bridges to hsl(var(--success))", () => {
-    expect(tokensCss).toMatch(/--ds-success\s*:\s*hsl\(var\(--success\)\)/);
-  });
-  it("--ds-success-bg bridges to hsl(var(--success-bg))", () => {
-    expect(tokensCss).toMatch(
-      /--ds-success-bg\s*:\s*hsl\(var\(--success-bg\)\)/
-    );
-  });
-  it("--ds-warning bridges to hsl(var(--warning))", () => {
-    expect(tokensCss).toMatch(/--ds-warning\s*:\s*hsl\(var\(--warning\)\)/);
-  });
-  it("--ds-warning-bg bridges to hsl(var(--warning-bg))", () => {
-    expect(tokensCss).toMatch(
-      /--ds-warning-bg\s*:\s*hsl\(var\(--warning-bg\)\)/
-    );
-  });
-
-  it("tokens.css no longer ships hardcoded hex values for the four status colours", () => {
-    // Defence-in-depth — bridge replaced the hex values, not added
-    // alongside them. If a future commit accidentally restored the
-    // hex it would silently override the hsl() bridge (last
-    // declaration wins).
-    // Be specific so we don't false-positive on other --ds-* colour
-    // hex values (the brand palette is hex, intentionally).
-    const lines = tokensCss.split("\n");
-    const offenders: string[] = [];
-    for (const line of lines) {
-      const m = line.match(
-        /--ds-(success|warning|error)(?:-bg)?\s*:\s*#[0-9a-fA-F]/
-      );
-      if (m) offenders.push(line.trim());
-    }
-    expect(offenders).toEqual([]);
+describe("Sprint 0 theme contract — one name for each status colour", () => {
+  it("tokens.css ships no second copy of success, warning or error", () => {
+    // They were bridges to the semantic variables, kept for ToastProvider.
+    // It reads those directly now, so a `--ds-` copy is one more red to
+    // drift.
+    expect(tokensCss).not.toMatch(/--ds-(success|warning|error)/);
   });
 });
 

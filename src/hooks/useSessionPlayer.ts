@@ -75,6 +75,9 @@ export interface SessionPlayer {
     totalElapsed: number,
     totalDistance: number
   ) => WorkPortion | null;
+  /** Where the work segments run so far are in the run, by its distance in
+   *  metres, given the run's total now: the ground `workPortion` covers. */
+  workRanges: (totalDistance: number) => [number, number][];
   /** Per-segment splits derived from the recorded segment start anchors. */
   lapSplits: (totalElapsed: number, totalDistance: number) => RunLapSplit[];
 }
@@ -278,6 +281,17 @@ export function useSessionPlayer(
     [segs, segmentStarts]
   );
 
+  const workRanges = useCallback(
+    (totalDistance: number) =>
+      segs.flatMap((seg, i): [number, number][] => {
+        const from = segmentStarts[i];
+        return from && isWorkSegment(seg)
+          ? [[from.distance, segmentStarts[i + 1]?.distance ?? totalDistance]]
+          : [];
+      }),
+    [segs, segmentStarts]
+  );
+
   const lapSplits = useCallback(
     (totalElapsed: number, totalDistance: number): RunLapSplit[] =>
       buildSegmentLapSplits(segs, segmentStarts, totalElapsed, totalDistance),
@@ -303,6 +317,7 @@ export function useSessionPlayer(
     tick,
     skip,
     workPortion,
+    workRanges,
     lapSplits,
   };
 }

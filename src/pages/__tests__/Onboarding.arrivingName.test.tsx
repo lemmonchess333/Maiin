@@ -41,10 +41,11 @@ import {
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "@/lib/onboardingDraft";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 
-/** Every answer given, at the review, with no name chosen yet. */
+/** Every answer given, on the numbers step, with no name chosen yet. */
 const draft: OnboardingDraft = {
-  step: 7,
+  step: 5,
   primaryGoal: "strength",
   daysPerWeek: 3,
   equipment: "full_gym",
@@ -65,7 +66,7 @@ const draft: OnboardingDraft = {
   goalConfirmed: true,
   runConfirmed: true,
   // Agreed on its step (Priv1 call 1).
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 const show = () => (
@@ -74,7 +75,7 @@ const show = () => (
   </MemoryRouter>
 );
 const nameField = () =>
-  screen.getByLabelText("Your public display name") as HTMLInputElement;
+  screen.getByLabelText("What should we call you?") as HTMLInputElement;
 
 beforeEach(() => {
   localStorage.clear();

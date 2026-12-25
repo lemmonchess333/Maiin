@@ -1,6 +1,6 @@
+import { BackButton } from "@/components/ui/BackButton";
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { Navigate, useParams } from "react-router-dom";
 import PageShell from "@/components/ui/PageShell";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import DayActionContent from "@/components/program/DayActionContent";
@@ -68,10 +68,13 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
     restoreRunDay,
     restoreWorkoutDay,
     moveRunDay,
+    carryRunToMonday,
+    undoCarriedRun,
   } = useProgramEngine();
   const { profile } = useAuth();
   const todayKey = useLocalDateKey();
-  const { claimMap, unclaimedByDate } = useClaimMapForProgram(programState);
+  const { claimMap, unclaimedByDate, longRunOffer } =
+    useClaimMapForProgram(programState);
   // A plan with no race date's weeks: the run's reason in the plan's terms
   // (Run24 (3)), as Train's card gives it.
   const rollingContexts = useRollingSessionContexts({
@@ -127,17 +130,15 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
       titleHidden
       banner={<ProgramOfflineBanner />}
       eyebrow={
-        <Link
+        <BackButton
           to={trainFor(dateKey)}
           onClick={(e) => {
             e.preventDefault();
             back();
           }}
-          className="inline-flex min-h-[44px] items-center gap-1 -ml-2 px-2"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Train
-        </Link>
+          label="Train"
+          quiet
+        />
       }
     >
       <div className="space-y-4">
@@ -157,6 +158,9 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
           restoreRunDay={restoreRunDay}
           restoreWorkoutDay={restoreWorkoutDay}
           moveRunDay={moveRunDay}
+          longRunOffer={longRunOffer}
+          carryRunToMonday={carryRunToMonday}
+          undoCarriedRun={undoCarriedRun}
           rollingContexts={rollingContexts}
           onClose={back}
         />

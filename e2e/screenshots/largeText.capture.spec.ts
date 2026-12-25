@@ -18,7 +18,7 @@
  * (with the health-details agreement, and its Not now) and the Pro page, and the same agreement as
  * an account set up before it meets it, before the app. The
  * sheets: the weight log,
- * the streak's days, Social's notifications and a run's share and
+ * the streak's days, Social's notifications and a run's share, options and
  * rename sheets,
  * with Food's two above.
  *
@@ -62,7 +62,7 @@ import { setTestUserTier } from "../helpers/testUserTier";
 import { emulatorActive } from "../helpers/emulator";
 import { SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleCommunity } from "../helpers/settleCommunity";
-import { brokenWords, layoutBreaks } from "../helpers/layoutBreaks";
+import { brokenWords, cutChoices, layoutBreaks } from "../helpers/layoutBreaks";
 import {
   openCircuit,
   runCircuitClock,
@@ -123,6 +123,7 @@ const SETTINGS_PAGES = [
   "run-plan",
   "nutrition",
   "pantry",
+  "widgets",
   "hidden-posts",
   "recently-deleted-meals",
   "health",
@@ -210,6 +211,20 @@ test.describe("large text", () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "";
     });
+  }
+
+  /** `measure`, and the words of the screen's switch at those sizes and at
+   *  the normal one, where a 320px phone cut "Leaderboard". */
+  async function measureWithSwitch(
+    page: Page,
+    screen: string,
+    width: number,
+    found: string[],
+    name: string
+  ) {
+    for (const cut of await cutChoices(page, name))
+      found.push(`${screen} ${width}px 100%: ${cut}`);
+    await measure(page, screen, width, found, (p) => cutChoices(p, name));
   }
 
   /** Waits for a screen's marker, then closes anything that opened over it. */
@@ -480,7 +495,7 @@ test.describe("large text", () => {
 
       await page.goto("run");
       await page.waitForTimeout(2500);
-      await measure(page, "run-start", width, found);
+      await measureWithSwitch(page, "run-start", width, found, "Run location");
       const freeRun = page.getByRole("button", { name: /free run/i }).first();
       const launch = page
         .getByRole("button", { name: /^start( run)?$/i })
@@ -545,9 +560,13 @@ test.describe("large text", () => {
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
-      // Where someone who runs already starts: the ongoing plan's card.
+      await measure(page, "setup-running-level", width, found);
+      // Where someone who runs already starts: the ongoing plan's screen.
+      await next();
       await measure(page, "setup-running-ongoing", width, found);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByRole("radio", { name: /race plan/i }).click();
+      await next();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
       // until it is.
@@ -560,6 +579,8 @@ test.describe("large text", () => {
         .fill(
           new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
         );
+      // Everything the step can hold, its closed row open.
+      await page.locator("summary", { hasText: SETUP.fineTune }).click();
       // The widest a recent race's time gets: a marathon in 4:45:59.
       const recentRace = page.getByRole("region", { name: "Recent race" });
       await recentRace.getByRole("radio", { name: "Marathon" }).click();
@@ -594,6 +615,9 @@ test.describe("large text", () => {
       await page.getByRole("button", { name: "None", exact: true }).click();
       await next();
       await measure(page, "setup-about-you", width, found);
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Large text");
       await page.getByLabel("Weight (kg)", { exact: true }).fill("81.5");
       await page.getByLabel("Height (cm)", { exact: true }).fill("175");
       await page
@@ -605,9 +629,6 @@ test.describe("large text", () => {
       // Save your plan, where the account is made; the capture rig runs no
       // Functions, so the plan it then builds is refused, and the review
       // says so with Try again.
-      await page
-        .getByRole("textbox", { name: SETUP.name, exact: true })
-        .fill("Large text");
       await page
         .getByRole("button", { name: SETUP.saveNext, exact: true })
         .click();
@@ -710,7 +731,7 @@ test.describe("large text", () => {
       await ready(
         page,
         page
-          .getByText("Nothing from people you follow yet")
+          .getByText("Nobody you follow has posted yet")
           .or(page.getByText("You don’t follow anyone yet"))
           .or(
             page
@@ -797,9 +818,15 @@ test.describe("large text", () => {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
 
-      // The same run's rename sheet.
-      await page.getByRole("button", { name: "Rename run" }).click();
+      // The same run's options, and the rename sheet they open.
+      await page.getByRole("button", { name: "More", exact: true }).click();
       await dialog.waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(800);
+      await measure(page, "run-options-sheet", width, found);
+      await dialog.getByRole("button", { name: "Rename run" }).click();
+      await page
+        .getByRole("dialog", { name: "Rename run" })
+        .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "rename-run-sheet", width, found);
 
@@ -819,7 +846,7 @@ test.describe("large text", () => {
         await link.click();
         await page.waitForURL((url) => url.pathname.includes(href));
         await page.waitForTimeout(2000);
-        await measure(page, screen, width, found);
+        await measureWithSwitch(page, screen, width, found, "Exercise view");
       };
 
       await follow("history?view=lifting", "/history/exercise/", "exercise");

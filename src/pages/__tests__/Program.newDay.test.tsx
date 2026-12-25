@@ -142,8 +142,10 @@ vi.mock("@/features/program/useProgram", async () => {
   };
 });
 
-// The workout screen is not under test here: Start only has to be there.
-vi.mock("@/components/WorkoutSession", () => ({ default: () => null }));
+// The workout screen is not under test here: only whether it opened.
+vi.mock("@/components/WorkoutSession", () => ({
+  default: () => <p>Workout under way</p>,
+}));
 
 /** The week's performance read, which a test holds unanswered or answers. */
 type PerfRead = { loading: boolean; failed: boolean; weeks: unknown[] };
@@ -425,7 +427,7 @@ describe("Train's lighter-week offer on a later visit", () => {
       : (JSON.parse(record) as { week: string; reason: string });
   };
   const offer = () =>
-    screen.queryByRole("region", { name: "Lighter week suggested" });
+    screen.queryByRole("button", { name: "Consider a lighter week" });
 
   /** Train open on the plan's first week, the read as the test left it. */
   async function openTrain(at = "/program?day=0") {
@@ -442,7 +444,8 @@ describe("Train's lighter-week offer on a later visit", () => {
     perf.set(UNREAD);
     await openTrain();
     expect(offer()).not.toBeNull();
-    expect(screen.getByText(REMEMBERED)).toBeInTheDocument();
+    fireEvent.click(offer()!);
+    expect(await screen.findByText(REMEMBERED)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Take a lighter week" })
     ).toBeInTheDocument();
@@ -453,9 +456,10 @@ describe("Train's lighter-week offer on a later visit", () => {
     perf.set(UNREAD);
     await openTrain("/program?tab=run");
     expect(
-      await screen.findByRole("region", { name: "Lighter week suggested" })
+      await screen.findByRole("button", { name: "Consider a lighter week" })
     ).toBeInTheDocument();
-    expect(screen.getByText(REMEMBERED)).toBeInTheDocument();
+    fireEvent.click(offer()!);
+    expect(await screen.findByText(REMEMBERED)).toBeInTheDocument();
   });
 
   it("keeps it in place when the read agrees, with the sentence the read gives", async () => {
@@ -466,11 +470,12 @@ describe("Train's lighter-week offer on a later visit", () => {
     act(() => perf.set(answered([FLAGGED])));
     // The same banner, not one taken away and put back.
     expect(offer()).toBe(drawn);
-    expect(screen.queryByText(REMEMBERED)).toBeNull();
+    fireEvent.click(drawn!);
     const now = kept();
     expect(now?.week).toBe("w1");
     expect(now?.reason).not.toBe(REMEMBERED);
-    expect(within(drawn!).getByText(now!.reason)).toBeInTheDocument();
+    expect(await screen.findByText(now!.reason)).toBeInTheDocument();
+    expect(screen.queryByText(REMEMBERED)).toBeNull();
   });
 
   it("closes it and forgets it when the read withdraws it", async () => {
@@ -505,10 +510,9 @@ describe("Train's lighter-week offer on a later visit", () => {
     remember();
     perf.set(UNREAD);
     await openTrain();
+    fireEvent.click(offer()!);
     fireEvent.click(
-      screen.getByRole("button", {
-        name: "Dismiss the lighter week suggestion",
-      })
+      await screen.findByRole("button", { name: "Not this week" })
     );
     await waitFor(() => expect(offer()).toBeNull());
     expect(kept()).toBeNull();
@@ -593,10 +597,9 @@ describe("Train — pull to refresh", () => {
     const { container } = renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
 
-    fireEvent.click(screen.getByRole("button", { name: "More options" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Reorder exercises/i })
-    );
+    // The session's own menu is the one place its order is changed.
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Reorder/i }));
     await screen.findByRole("button", { name: "Done", hidden: true });
 
     const shell = container.querySelector(
@@ -637,8 +640,8 @@ describe("Train — historical week read-only guard", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /Add exercise/i })).toBeNull();
 
-    // Header overflow menu must not offer Reorder exercises on past weeks
-    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    // Nor the session's own menu, which holds Reorder
+    expect(screen.queryByRole("button", { name: "Manage session" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /Reorder exercises/i })
     ).toBeNull();
@@ -750,6 +753,71 @@ describe("Train — race-prep phase subtitle and post-race recovery banner", () 
   });
 });
 
+/* D2: with an illness that reaches the whole body the lifts wait with the
+   runs. Train says it once, over the lift it keeps, and nothing on the page
+   or in a link starts that lift. */
+describe("Train — ill on a lifting day", () => {
+  /** A runner's plan with lifts, `kind` said today, and the runs off. */
+  async function openIll(at: string, kind: "ill" | null = "ill") {
+    const { profile, plan } = runnerWithLifting();
+    // Today, the Wednesday, is a lifting day of the usual week.
+    h.profile = {
+      ...profile,
+      weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+        day,
+        type: [1, 3, 5].includes(day) ? "lift" : day ? "run" : "rest",
+      })),
+    };
+    h.set({
+      ...plan,
+      runDays: kind ? [] : plan.runDays,
+      runPlan: {
+        ...plan.runPlan,
+        ...(kind && {
+          pause: { kind, since: WEDNESDAY, askedWeek: "2026-11-23" },
+        }),
+      },
+    });
+    renderTrain(at);
+    await screen.findAllByRole("heading", { level: 1 });
+    await act(() => flushSnapshots());
+  }
+
+  it("says it once and calls the day no lift day, on the Run link too", async () => {
+    for (const at of ["/program?day=0", "/program?tab=run"]) {
+      await openIll(at);
+      expect(screen.getAllByText("Rest until you’re better")).toHaveLength(1);
+      expect(
+        screen.getAllByRole("button", { name: "How is it?" })
+      ).toHaveLength(1);
+      expect(screen.queryByText("Lift day")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("offers no way to start the lift: not the card, not its options", async () => {
+    await openIll("/program?day=0");
+    expect(start()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    await screen.findByText("Skip session");
+    expect(screen.queryByText("Short on time?")).toBeNull();
+    expect(screen.queryByText("Switch gym")).toBeNull();
+  });
+
+  it("a link that starts the lift only opens its day", async () => {
+    await openIll("/program?day=0&start=1");
+    expect(screen.queryByText("Workout under way")).toBeNull();
+    expect(screen.getByText("Rest until you’re better")).toBeInTheDocument();
+    cleanup();
+    await openIll("/program?day=0&express=1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    // The same link with nothing said starts it.
+    await openIll("/program?day=0&start=1", null);
+    expect(await screen.findByText("Workout under way")).toBeInTheDocument();
+  });
+});
+
 /* The ease-week nudge waits only while the lighter-week offer is on the
    page. Train hands the run section the banner on every day without a lift,
    drawn or not, and the section read the banner's being there as an offer:
@@ -816,7 +884,7 @@ describe("Train — an easier week offered to a runner", () => {
     await openRunDay();
     await waitFor(() => expect(nudge()).not.toBeNull());
     expect(
-      screen.queryByRole("region", { name: "Lighter week suggested" })
+      screen.queryByRole("button", { name: "Consider a lighter week" })
     ).toBeNull();
   });
 
@@ -827,7 +895,7 @@ describe("Train — an easier week offered to a runner", () => {
     );
     perf.set({ loading: true, failed: false, weeks: [] });
     await openRunDay();
-    await screen.findByRole("region", { name: "Lighter week suggested" });
+    await screen.findByRole("button", { name: "Consider a lighter week" });
     await act(() => flushSnapshots());
     expect(nudge()).toBeNull();
     // The read takes the offer back, and the nudge has its turn.

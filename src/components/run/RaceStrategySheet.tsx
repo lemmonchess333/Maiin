@@ -1,9 +1,11 @@
+import { WaterIcon } from "@/components/icons/TroposIcons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Droplets, Minus, Plus, Timer } from "lucide-react";
+import { Minus, Plus, Timer } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { Button } from "@/components/ui/Button";
+import { FilterChip } from "@/components/ui/FilterChip";
 import IconButton from "@/components/ui/IconButton";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { SHEET_TILE } from "@/components/ui/buttonClasses";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -190,7 +192,7 @@ export default function RaceStrategySheet({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title="Race pacing & fueling"
+      title="Race pacing & fuelling"
       description={
         race
           ? race.name?.trim() || `Your ${DISTANCE_IN_SENTENCE[race.distance]}`
@@ -198,32 +200,25 @@ export default function RaceStrategySheet({
       }
       maxHeight="max-h-[90dvh]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
         {/* Distance selector: only when no race is set. Opened from a race
             plan, the race is the distance, and a 5K beside a half
             marathon's plan only asked "which of these is mine?" */}
         {!race && (
           <section aria-label="Race distance" className="space-y-2">
             <SectionLabel>Distance</SectionLabel>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="flex flex-wrap gap-2">
               {RACE_DISTANCE_PRESETS.map((preset) => {
                 const active = distance === preset.id;
                 return (
-                  <Button
+                  <FilterChip
                     key={preset.id}
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={active}
+                    picked={active}
                     onClick={() => handleSelectDistance(preset.id)}
-                    className={cn(
-                      "min-h-11 rounded-xl text-xs",
-                      active
-                        ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
-                        : "text-muted-foreground"
-                    )}
+                    className="grow"
                   >
                     {preset.label}
-                  </Button>
+                  </FilterChip>
                 );
               })}
             </div>
@@ -233,7 +228,12 @@ export default function RaceStrategySheet({
         {/* Target finish time stepper */}
         <section aria-label="Target finish time" className="space-y-2">
           <SectionLabel>Target finish time</SectionLabel>
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 px-3 py-3">
+          <div
+            className={cn(
+              "flex items-center justify-between gap-3 rounded-2xl px-3 py-3",
+              SHEET_TILE
+            )}
+          >
             <IconButton
               variant="secondary"
               aria-label="Decrease target finish time"
@@ -275,15 +275,15 @@ export default function RaceStrategySheet({
 
         {/* Halfway split summary */}
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-muted/50 p-3 space-y-1">
+          <div className={cn("rounded-xl p-3 space-y-1", SHEET_TILE)}>
             <SectionLabel>First half</SectionLabel>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {raceTimeLabel(plan.firstHalfS)}
             </p>
           </div>
-          <div className="rounded-xl bg-muted/50 p-3 space-y-1">
+          <div className={cn("rounded-xl p-3 space-y-1", SHEET_TILE)}>
             <SectionLabel>Second half</SectionLabel>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {raceTimeLabel(plan.secondHalfS)}
             </p>
           </div>
@@ -292,7 +292,7 @@ export default function RaceStrategySheet({
         {/* Checkpoint splits table */}
         <section
           aria-label="Checkpoint splits"
-          className="rounded-xl bg-muted/50 p-3 space-y-2"
+          className={cn("rounded-xl p-3 space-y-2", SHEET_TILE)}
         >
           <div className="flex items-center gap-1.5">
             <Timer className="size-3.5 text-running" aria-hidden="true" />
@@ -328,13 +328,13 @@ export default function RaceStrategySheet({
         {/* Fueling & hydration plan (for races clearing the fueling threshold) */}
         {plan.fueling ? (
           <section
-            aria-label="In-race fueling schedule"
+            aria-label="In-race fuelling schedule"
             className="rounded-xl bg-running/10 p-3 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <SectionLabel className="inline-flex items-center gap-1.5 text-running-strong">
-                <Droplets className="size-3.5" aria-hidden="true" />
-                Fueling checklist
+                <WaterIcon className="size-3.5" aria-hidden="true" />
+                Fuelling checklist
               </SectionLabel>
               <span className="text-xs font-mono tabular-nums font-semibold text-foreground">
                 Pack {plan.fueling.gelsToPack}{" "}

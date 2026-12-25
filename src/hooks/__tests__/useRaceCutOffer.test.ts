@@ -50,7 +50,14 @@ vi.mock("@/lib/toast", () => ({
   },
 }));
 
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  deferReads,
+  flushSnapshots,
+  rejectRead,
+  releaseRead,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 import { useRaceCutOffer } from "../useRaceCutOffer";
 
 const DOC = "users/u1/settings/raceCut";
@@ -104,6 +111,24 @@ describe("useRaceCutOffer", () => {
     expect(result.current.offer).toMatchObject({ kind: "slow", to: 0.25 });
     expect(h.updateProfile).not.toHaveBeenCalled();
     expect(setDocGuarded).not.toHaveBeenCalled();
+  });
+
+  it("says it is reading until its last answer is in, or could not be", async () => {
+    deferReads();
+    const first = renderHook(() => useRaceCutOffer(TARGETS));
+    await settle();
+    expect(first.result.current).toMatchObject({ offer: null, reading: true });
+    act(() => void releaseRead());
+    await waitFor(() => expect(first.result.current.offer).not.toBeNull());
+    expect(first.result.current.reading).toBe(false);
+    first.unmount();
+
+    const second = renderHook(() => useRaceCutOffer(TARGETS));
+    await settle();
+    expect(second.result.current.reading).toBe(true);
+    act(() => void rejectRead());
+    await waitFor(() => expect(second.result.current.reading).toBe(false));
+    expect(second.result.current.offer).toBeNull();
   });
 
   it("Slow it down stores the way back, then the pace; Undo puts it back and stays quiet", async () => {
@@ -200,4 +225,41 @@ describe("useRaceCutOffer", () => {
     expect(setDocGuarded.mock.lastCall![1]).toEqual({ slowedFrom: null });
     expect(result.current.offer).toBeNull();
   });
+
+  it.each([
+    // Ill, and the race taken off the plan the same day.
+    { today: "2026-11-16", over: { runMode: "freeform", raceGoal: undefined } },
+    // Ill more than a week after it.
+    { today: "2027-03-02", over: {} },
+  ])(
+    "asks nobody who is ill or hurt to eat less, until they are better ($today)",
+    async ({ today, over }) => {
+      const plan = (pause?: object) => ({
+        "users/u1/programState/current": { runPlan: { pause } },
+      });
+      seedFirestore({
+        [DOC]: { slowedFrom: 0.5, race: RACE },
+        ...plan({ kind: "ill", since: today }),
+      });
+      h.profile = {
+        ...RUNNER,
+        weeklyRateKg: -0.25,
+        targetCalories: 2004,
+        ...over,
+      };
+      h.today = today;
+      const targets = { ...TARGETS, everydayTarget: 2004 };
+      const { result } = renderHook(() => useRaceCutOffer(targets));
+      await settle();
+      await settle();
+      expect(result.current.offer).toBeNull();
+      await act(async () => {
+        seedFirestore(plan());
+        await flushSnapshots();
+      });
+      await waitFor(() =>
+        expect(result.current.offer).toMatchObject({ kind: "resume" })
+      );
+    }
+  );
 });

@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   active: new Set<string>(),
   bridged: [] as string[],
   rested: [] as string[],
+  held: [] as string[],
   plan: false,
   today: "2026-10-27",
 }));
@@ -37,6 +38,7 @@ vi.mock("../useStreaks", async (importOriginal) => ({
     activeDates: h.active,
     bridgedDates: h.bridged,
     restDates: h.rested,
+    heldDates: h.held,
     coversRestDays: h.plan,
   }),
 }));
@@ -68,6 +70,7 @@ beforeEach(() => {
   );
   h.bridged = ["2026-10-26"];
   h.rested = [];
+  h.held = [];
   h.plan = false;
   h.today = "2026-10-27";
 });
@@ -81,6 +84,27 @@ describe("StreakSheet", () => {
       within(sheet).getByText(
         "Yesterday’s rest day is covered. Still on a 12-day streak."
       )
+    ).toBeInTheDocument();
+  });
+
+  it("with no streak, is the way to start one, once the record says so", () => {
+    h.streak = 0;
+    h.longest = 0;
+    h.earned = [];
+    h.active = new Set();
+    h.bridged = [];
+    const { unmount } = open();
+    const sheet = screen.getByRole("dialog", { name: "Start a streak" });
+    expect(
+      within(sheet).getByText("First streak badge at 3 days")
+    ).toBeInTheDocument();
+    expect(sheet.textContent).not.toMatch(/0-day/);
+    unmount();
+    // Still reading: 0 is not this person's streak.
+    h.loading = true;
+    open();
+    expect(
+      screen.getByRole("dialog", { name: "Your streak" })
     ).toBeInTheDocument();
   });
 
@@ -128,6 +152,32 @@ describe("StreakSheet", () => {
     expect(
       screen.getByRole("link", { name: "See your badges" })
     ).toHaveAttribute("href", "/user/me?badges=all");
+  });
+
+  it("marks a day off for being ill or hurt as held, and says it doesn't count", () => {
+    const line =
+      "A day off because you’re ill or hurt doesn’t break the streak, and doesn’t count towards it.";
+    open();
+    expect(screen.queryByText("Held")).toBeNull();
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    h.plan = true;
+    h.streak = 9;
+    h.active = new Set(
+      Array.from({ length: 9 }, (_, i) => `2026-10-${16 + i}`)
+    );
+    h.bridged = [];
+    h.held = ["2026-10-27", "2026-10-26", "2026-10-25"];
+    open();
+    const month = screen.getByRole("list", { name: "October 2026" });
+    expect(
+      within(month).getByText("Sunday 25 October, held")
+    ).toBeInTheDocument();
+    expect(
+      within(month).getByText("Tuesday 27 October, today, held")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Held")).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it("rings the plan's rest days as covered, with no line of reassurance (App1 Q32)", () => {
@@ -280,13 +330,9 @@ describe("StreakSheet", () => {
       const arc = sheet.querySelectorAll("[data-next-tier] svg circle");
       expect(arc.length).toBeGreaterThan(0);
       for (const circle of arc)
-        expect(circle.getAttribute("stroke")?.toUpperCase()).toMatch(
-          /^#7B72E9/
-        );
+        expect(circle.getAttribute("stroke")).toContain("var(--lifting)");
       const fill = sheet.querySelector<HTMLElement>("[data-streak-bar] > div");
-      expect(fill?.style.background.toUpperCase().replace(/\s/g, "")).toMatch(
-        /^(#7B72E9|RGB\(123,114,233\))/
-      );
+      expect(fill?.style.background).toContain("var(--lifting)");
       expect(fill?.style.width).toBe(`${(20 / 30) * 100}%`);
       expect(sheet.innerHTML.toUpperCase()).not.toContain("#FFD700");
       expect(sheet.innerHTML).not.toMatch(/achievement/);

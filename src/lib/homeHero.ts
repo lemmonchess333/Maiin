@@ -11,6 +11,7 @@
  * picture gives one figure and its comparison ("2.5 kg more than last
  * time"), and the reasons stay behind "Why this session" on Train.
  */
+import { FIRST_HARD_BACK_LINE } from "@/lib/returnRunWhy";
 import type {
   ProgramExercise,
   ProgramState,
@@ -27,6 +28,7 @@ import type { LighterThan } from "@/features/program/fullLoad";
 import { lastTimeOf, type LastSet } from "@/features/program/lastSets";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import { distanceValue, paceLabel } from "@/lib/runLabels";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import {
   addLocalDays,
@@ -348,11 +350,21 @@ export type HeroRunTemplate = Pick<RunTemplate, "type" | "config">;
  */
 export function runHeroLine(
   template: HeroRunTemplate | null | undefined,
-  /** The confirmed easy pace (`planningEasyPaceSPerKm`), s/km. */
-  easyPaceSPerKm: number | null | undefined,
-  unit: DistanceUnit
+  easyPaceSPerKm: HeroEasyPace | undefined,
+  unit: DistanceUnit,
+  /** F3: the first hard session back from three weeks off, run by feel. */
+  firstHard = false
 ): HeroLine | null {
   if (!template) return null;
+  const line = ownNumbers(template, easyPaceSPerKm, unit);
+  return firstHard && line ? { ...line, detail: FIRST_HARD_BACK_LINE } : line;
+}
+
+function ownNumbers(
+  template: HeroRunTemplate,
+  easyPaceSPerKm: HeroEasyPace | undefined,
+  unit: DistanceUnit
+): HeroLine | null {
   const { intervals, tempo, runWalk } = template.config;
   if (intervals && intervals.reps > 0) {
     const rep = intervals.workDistance
@@ -391,11 +403,14 @@ export function runHeroLine(
       mark: "run",
     };
   }
-  if (
-    (template.type === "easy" || template.type === "long") &&
-    finite(easyPaceSPerKm) &&
-    easyPaceSPerKm > 0
-  ) {
+  const isEasy = template.type === "easy" || template.type === "long";
+  if (isEasy && easyPaceSPerKm === "by_feel")
+    return {
+      title: "By feel",
+      detail: "You should be able to talk the whole way",
+      mark: "run",
+    };
+  if (isEasy && finite(easyPaceSPerKm) && easyPaceSPerKm > 0) {
     return {
       title: `About ${paceLabel(easyPaceSPerKm, unit)}`,
       detail: "Your confirmed easy pace",
@@ -403,6 +418,33 @@ export function runHeroLine(
     };
   }
   return null;
+}
+
+/** A dose inside a run's name: "6×1K", "4×4 min", "8×200m", "10×60s". */
+const DOSE_IN_NAME = /\s*\b\d+×[\d.]+\s?(?:K|km|min|mi|m|s)?\b\s*/;
+
+/**
+ * An interval run's name on the hero, less the repeats its line states:
+ * "6×1K Intervals" over "6 × 1K" said it twice and took two lines, so it is
+ * "Intervals", and "4×1K at 10K pace" is "10K pace". Any other run keeps
+ * its name: its line does not count the repeats.
+ */
+export function runHeroTitle(
+  template: HeroRunTemplate | null | undefined,
+  name: string
+): string {
+  if (!runHeroRepeats(template)) return name;
+  const rest = name.replace(DOSE_IN_NAME, " ").trim().replace(/^at /, "");
+  return rest ? rest[0].toUpperCase() + rest.slice(1) : name;
+}
+
+/** An interval run's repeats, for the bars beside its name
+ *  (`RunShapeBars`); null for a run that is one effort. */
+export function runHeroRepeats(
+  template: HeroRunTemplate | null | undefined
+): number | null {
+  const reps = template?.config.intervals?.reps ?? 0;
+  return reps > 0 ? reps : null;
 }
 
 /**

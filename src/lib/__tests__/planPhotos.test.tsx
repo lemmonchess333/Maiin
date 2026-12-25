@@ -168,7 +168,6 @@ describe("PhotoChoiceCards button-group mode", () => {
       <PhotoChoiceCards
         ariaLabel="Run plan type"
         selectionRole="button"
-        tone="running"
         value={null}
         onChange={onChange}
         options={[

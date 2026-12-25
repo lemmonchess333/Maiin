@@ -399,6 +399,8 @@ describe("Start next week moves the lifts on and leaves this week's runs (H21)",
       "none",
       [MONDAY, shift(MONDAY, 1)].map((date) => ({
         date,
+        templateId: "run_nonstop_30",
+        ranAll: "all" as const,
         distance: 4000,
         duration: 1800,
         isInvalid: false,

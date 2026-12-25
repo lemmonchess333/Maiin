@@ -21,6 +21,7 @@ import { readReturn } from "@/features/program/layoffDetection";
 import {
   continuingRacePlan,
   continuedBlockWeeks,
+  keptInFirstWeek,
   raceWeekFromToday,
 } from "@/features/program/racePlanContinuation";
 import type {
@@ -570,12 +571,7 @@ export function getRaceGoalPlannerState(
     (from) => generateFrom(from, input.runningBaseline),
     { currentDate, weekStart: localWeekKey(now) },
     currentDate,
-    continued
-      ? {
-          runDays: input.existingState?.runDays ?? [],
-          manualCompletions: input.existingState?.manualCompletions,
-        }
-      : undefined
+    keptInFirstWeek(input.existingState, continued)
   );
   // The plan's weekly shape, before today's cut: what a week of it holds.
   // A lead-in holds the days left only, so the shape is the first week's.
@@ -857,8 +853,14 @@ export function raceTargetVerdict(input: {
   /** Optional 4-week rolling weekly km from recorded running; surfaces a
    *  marathon durability note when short-distance VDOT outpaces aerobic base. */
   avgWeeklyKm?: number | null;
+  /** F3: the fitness is from before a break (`pacedFromBeforeBreak`), so it
+   *  is not called recent. */
+  afterBreak?: boolean;
 }): RaceTargetVerdict | null {
   const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
+  const running = input.afterBreak
+    ? "your running before your break"
+    : "your recent running";
   if (!targetTimeS || targetTimeS <= 0) return null;
   const meters = DISTANCE_METERS[distance];
   const targetVdot = vdotFromRace(meters, targetTimeS);
@@ -870,10 +872,10 @@ export function raceTargetVerdict(input: {
   const gap = targetVdot - currentVdot;
   const band = raceTargetBand(gap);
   const phrase: Record<RaceTargetBand, string> = {
-    on_track: "your recent running already implies this shape",
-    within_reach: "within reach of your recent running",
-    stretch: "a stretch beyond your recent running",
-    long_shot: "well beyond what your recent running implies",
+    on_track: `${running} already implies this shape`,
+    within_reach: `within reach of ${running}`,
+    stretch: `a stretch beyond ${running}`,
+    long_shot: `well beyond what ${running} implies`,
   };
   // A2 feasibility gate: on long_shot the prefill declines to prescribe
   // the goal pace (resolveRaceEnrichment gates on the SAME band scale), and
@@ -894,7 +896,7 @@ export function raceTargetVerdict(input: {
       : null;
   const durabilityNote =
     durability && durability.slowS > targetTimeS + 600 && avgWeeklyKm != null
-      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
+      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)} a week lately, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
       : "";
   const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
   return {

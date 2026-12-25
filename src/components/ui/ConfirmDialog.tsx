@@ -1,5 +1,4 @@
 import { Button } from "./Button";
-import { SECONDARY_ON_CARD_EDGE } from "./buttonClasses";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
 import type { Ref } from "react";
@@ -95,7 +94,7 @@ export function ConfirmDialogActions({
   const cancelClass =
     tone === "dark"
       ? "min-w-fit flex-1 bg-white/10 text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
-      : `min-w-fit flex-1 ${SECONDARY_ON_CARD_EDGE}`;
+      : "min-w-fit flex-1";
   const confirmClass =
     tone === "dark" && !destructive
       ? "min-w-fit flex-1 bg-stage-foreground text-stage hover:bg-stage-foreground/90"

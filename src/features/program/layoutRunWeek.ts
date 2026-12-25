@@ -3,6 +3,7 @@ import { wholeWeeksBetween } from "@/lib/dateHelpers";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
+import { layAroundCarried } from "./carriedRun";
 import { planNewRunnerUntil } from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
@@ -15,6 +16,7 @@ import type {
   RunPlan,
   ScheduledRunDay,
 } from "./programTypes";
+import { keepPause, unpaused } from "./pausedRunWeek";
 import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { regenerateRollingPlan, rollingRunnerOf } from "./rollingWeek";
 import { recoveryRaceOf } from "./recoveryRace";
@@ -53,7 +55,28 @@ import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
  * and the run plan stays where it is, as a starter goal and a plan with no
  * race date always have (Run24 (3); owner, 1 December 2026).
  */
-export function layoutRunWeek(input: {
+export function layoutRunWeek(
+  input: LayoutRunWeekInput
+): Pick<ProgramState, "runPlan"> & { runDays: ScheduledRunDay[] } {
+  // D2: a layout changed while something hurts, or ill, keeps the pause.
+  const pause = input.base?.runPlan?.pause;
+  // D4: Sunday's long run waits for no layout.
+  if (!pause)
+    return layAroundCarried(input.base?.runDays ?? [], input.today, (runDays) =>
+      laidRunWeek({ ...input, base: input.base && { ...input.base, runDays } })
+    );
+  return keepPause(
+    laidRunWeek({ ...input, base: input.base && unpaused(input.base) }),
+    pause,
+    {
+      from: input.today,
+      weekSchedule: input.weekSchedule,
+      previous: input.base?.runDays,
+    }
+  );
+}
+
+interface LayoutRunWeekInput {
   base: Pick<ProgramState, "runDays" | "runPlan"> | null | undefined;
   profile: UserProfile;
   weekSchedule: ScheduleDay[];
@@ -66,7 +89,13 @@ export function layoutRunWeek(input: {
   recentRuns: readonly DatedRun[] | null;
   /** Pgm6 knobs newer than `profile` (`RefreshRunScheduleOverrides`). */
   tuning?: RunTuning;
-}): { runDays: ScheduledRunDay[]; runPlan: RunPlan | undefined } {
+}
+
+/** The week laid again as the plan alone has it. */
+function laidRunWeek(input: LayoutRunWeekInput): {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan | undefined;
+} {
   const { base, profile, weekSchedule, today, weekStart } = input;
   const plan = base?.runPlan;
 
@@ -132,6 +161,7 @@ export function layoutRunWeek(input: {
       stageStartedWeek: starter?.stageStartedWeek ?? starter?.stageWeekKey,
       today,
       prior: starter ? base?.runDays : undefined,
+      carry: starter,
     }));
   } else if (rollingGoal) {
     const from = plan?.rollingWeekKey ?? weekStart;

@@ -13,6 +13,8 @@ import {
   nextSessionLine,
   planPosition,
   runHeroLine,
+  runHeroRepeats,
+  runHeroTitle,
   weekSessions,
   type HeroExercise,
 } from "../homeHero";
@@ -535,6 +537,13 @@ describe("the run line: the run in its own numbers", () => {
     });
   });
 
+  it("the first hard session back goes by feel (F3)", () => {
+    expect(runHeroLine(template("tempo_20"), null, "km", true)).toMatchObject({
+      title: expect.stringMatching(/^\d+ min comfortably hard$/),
+      detail: "First harder run back. Go by feel.",
+    });
+  });
+
   it("an easy run's pace, only from a confirmed benchmark", () => {
     const easy = template("easy_30");
     expect(runHeroLine(easy, 370, "km")).toEqual({
@@ -840,5 +849,41 @@ describe("the next session beside the week", () => {
         firstWorkout
       )
     ).toBe("Easy 5K tomorrow");
+  });
+});
+
+describe("an interval run's name on the hero", () => {
+  const withRepeats = RUN_TEMPLATES.filter((t) => runHeroRepeats(t));
+
+  it("drops the repeats its line states, and never its kind", () => {
+    const title = (name: string) => {
+      const t = RUN_TEMPLATES.find((r) => r.name === name)!;
+      return runHeroTitle(t, name);
+    };
+    expect(title("6×1K Intervals")).toBe("Intervals");
+    expect(title("4×4 min Intervals")).toBe("Intervals");
+    expect(title("8×200m Speed")).toBe("Speed");
+    expect(title("Hills 6×60s")).toBe("Hills");
+    expect(title("4×1K at 10K pace")).toBe("10K pace");
+  });
+
+  it.each(withRepeats.map((t) => [t.name, t] as const))(
+    "%s says its repeats once, in the line",
+    (name, t) => {
+      const title = runHeroTitle(t, name);
+      expect(title).toMatch(/^[A-Z0-9]/);
+      expect(title).not.toContain("×");
+      expect(runHeroLine(t, null, "km")!.title).toMatch(
+        new RegExp(`^${runHeroRepeats(t)} × `)
+      );
+    }
+  );
+
+  it("leaves every other run its own name and no shape", () => {
+    for (const t of RUN_TEMPLATES.filter((r) => !r.config.intervals)) {
+      expect(runHeroRepeats(t)).toBeNull();
+      expect(runHeroTitle(t, t.name)).toBe(t.name);
+    }
+    expect(runHeroTitle(null, "Free run")).toBe("Free run");
   });
 });

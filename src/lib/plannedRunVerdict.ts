@@ -41,6 +41,10 @@
  * feed the "Take this week easier?" nudge (A6). A typed distance sets no
  * pace record either (`isPaceEligible`).
  *
+ * Nor is an easy or a long run judged by pace for a runner whose easy band
+ * could only be walked (`easyRunAdvice`, F2): `resolveSessionPaces` gives
+ * them none, and the run went by feel.
+ *
  * A run started on a hot day (`RunConfig.hotDay`) is never judged slow:
  * heat slows running at the same effort (Ely 2007; El Helou 2012;
  * running-evidence.md §4.12), which says not to mark a hot day's run a
@@ -48,7 +52,19 @@
  * neither way, and its line says slower is expected, where the cooler
  * day's "slow" would have spoken (Run21 (6) keeps an easy run quiet). On
  * target and quicker are judged as on any day: running hard in heat is
- * the mistake to name. A run adjusted for heat (`RunConfig.heatAdjustment`)
+ * the mistake to name.
+ *
+ * Nor is a tempo over hills judged slow (F3): work that climbs 30 m a km or
+ * more (`hillyClimbPerKm`) and reads slow has the tone "hills", counted
+ * neither way as "heat" is. Hills only ever take a "slow" away: the pace is
+ * never put on the flat and judged quicker for it, and a run that came down
+ * much more than it climbed is not told it was too fast. A flat run is judged
+ * as it was. A hot day's comes first, where both are true.
+ *
+ * And the first hard session after three weeks off has no pace to hit
+ * (`firstHardBack`), so it is judged by none.
+ *
+ * A run adjusted for heat (`RunConfig.heatAdjustment`)
  * is judged against the paces it was set, the eased table
  * (`heatEasedPaceTable`); one adjusted to effort only, on an extreme day,
  * had no pace targets, so its pace is not judged at all.
@@ -66,6 +82,7 @@ import {
   isRunWalkTemplateId,
   runsByEffort,
 } from "./workoutTemplates";
+import { DOWNHILL_DROP_PER_KM, hillyClimbPerKm } from "./gradeAdjustedPace";
 import { isTreadmillRun } from "./runGuards";
 import {
   HEAT_FEEL_VERDICT_LINE,
@@ -74,6 +91,13 @@ import {
   type HeatAdjustment,
 } from "./heatAdjustment";
 import { paceLabel } from "./runLabels";
+
+/** A tempo over hills that ran slower than its pace. */
+export const HILLS_VERDICT_LINE =
+  "Hilly route. Slower is expected at the same effort.";
+/** A run that came down more than it climbed, and ran quicker. Not shown. */
+const DOWNHILL_VERDICT_LINE =
+  "Downhill route. Quicker is expected at the same effort.";
 
 /** The least a run's work segments must cover to be judged on: a few
  *  hundred metres and a minute, so a block cut short isn't read as one. */
@@ -114,10 +138,17 @@ export function plannedRunVerdict(args: {
   /** The run's heat adjustment (`RunConfig.heatAdjustment`): judged
    *  against the eased paces it was set. */
   heatAdjustment?: HeatAdjustment | null;
+  /** F3: the climb a km of the part that is judged, a tempo's work or the
+   *  whole run (`hillsOver`), and how much more it came down than it
+   *  climbed. */
+  workClimbPerKm?: number | null;
+  workDropPerKm?: number | null;
+  /** F3: the run was set with no pace (`RunConfig.byFeel`). */
+  byFeel?: boolean;
 }): PaceVerdict | null {
   const { planMetadata: pm, avgPaceSeconds, distance } = args;
   if (getAdherenceLabel(pm) !== "Planned") return null;
-  if (isTreadmillRun({ place: args.place })) return null;
+  if (isTreadmillRun({ place: args.place }) || args.byFeel) return null;
   const tmplId = pm?.plannedTemplateId || pm?.actualTemplateId;
   const tmpl = tmplId ? RUN_TEMPLATES.find((t) => t.id === tmplId) : null;
   // Run24 (5): a long run with race-pace blocks averages its easy running
@@ -169,7 +200,17 @@ export function plannedRunVerdict(args: {
     unit: args.unit,
   });
   const hot = args.hotDay === true || heat !== null;
-  if (!verdict || !hot || verdict.tone !== "slow") return verdict;
+  if (!verdict) return null;
+  if (
+    (verdict.tone === "fast" || verdict.tone === "easy-too-fast") &&
+    (args.workDropPerKm ?? 0) >= DOWNHILL_DROP_PER_KM
+  )
+    return { tone: "hills", line: DOWNHILL_VERDICT_LINE, speaks: false };
+  if (verdict.tone !== "slow") return verdict;
+  if (!hot)
+    return tempo && (args.workClimbPerKm ?? 0) >= hillyClimbPerKm(table.vdot)
+      ? { tone: "hills", line: HILLS_VERDICT_LINE, speaks: verdict.speaks }
+      : verdict;
   return {
     tone: "heat",
     line: heatSlowVerdictLine(paceLabel(judged, args.unit)),

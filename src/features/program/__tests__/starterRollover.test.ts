@@ -15,6 +15,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { ranAllOn } from "@/test/ladderRuns";
 import type { UserProfile } from "@/lib/auth";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import {
@@ -31,7 +32,11 @@ import {
 import { starterRunPlan, starterWeekFrom } from "../starterWeek";
 import { scheduleStarterWeek } from "../runScheduler";
 import { starterNewRunnerUntil, weekKeyAfter } from "../starterPlan";
-import { profileNewRunnerUntil } from "../newRunner";
+import { advanceRunWalk, profileNewRunnerUntil } from "../newRunner";
+import type { DatedRun } from "../layoffDetection";
+import { withMarkedRuns } from "../ranAllOfIt";
+import { starterProgress } from "../starterProgress";
+import type { RanAll } from "@/types/run";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 
 /** A Monday. The weeks after it cross Auckland's change to summer time. */
@@ -96,17 +101,10 @@ function starterState(stage: number, weekKey: string): ProgramState {
   } as unknown as ProgramState;
 }
 
-/** Tuesday and Thursday of the week starting `weekKey`. */
 /** Saved runs on these days, as the recent-runs read dates them
- *  (`datedRuns`): 2 km in 15 minutes each. */
-const ranOn = (...days: string[]) =>
-  days.map((date) => ({
-    date,
-    distance: 2000,
-    duration: 900,
-    isInvalid: false,
-    savedAnyway: false,
-  }));
+ *  (`datedRuns`), each answered "Yes". */
+const ranOn = ranAllOn;
+/** Tuesday and Thursday of the week starting `weekKey`. */
 const twoRuns = (weekKey: string) =>
   ranOn(shift(weekKey, 1), shift(weekKey, 3));
 
@@ -214,6 +212,156 @@ describe("a starter week moving on", () => {
   });
 });
 
+/* E1 (24 December 2026): only a run in full moves a stage on. Any saved run
+   did, so nine weeks of walking finished 30 minutes without stopping, and a
+   run marked done by hand did nothing. */
+describe("only a run in full moves a stage on", () => {
+  const answered = (ranAll: RanAll, ...days: string[]) =>
+    ranAllOn(...days).map((run) => ({ ...run, ranAll }));
+  /** Every planned run of a week marked done by hand. */
+  const marked = (state: ProgramState, ranAll?: RanAll): ProgramState => ({
+    ...state,
+    manualCompletions: Object.fromEntries(
+      (state.runDays ?? []).map((run) => [
+        run.id!,
+        { completedAt: 0, ...(ranAll ? { ranAll } : {}) },
+      ])
+    ),
+  });
+  /** The plan after `weeks` weeks, each marked and with no saved run. */
+  const afterMarkedWeeks = (weeks: number, ranAll?: RanAll) => {
+    let state = starterState(1, W0);
+    let finishedOn: string | undefined;
+    for (let n = 1; n <= weeks && !finishedOn; n++) {
+      const rolled = onDay(week(n), () =>
+        rollRunWeeks(marked(state, ranAll), profile, week(n), "none", [])
+      );
+      state = rolled.state;
+      finishedOn = rolled.starterFinishedOn;
+    }
+    return { state, finishedOn };
+  };
+
+  it("holds the stage with one run in full and one with walking", () => {
+    const next = nextRunWeek(
+      starterState(5, W0),
+      { weekStart: week(1), date: week(1) },
+      profile,
+      "none",
+      [...answered("all", shift(W0, 1)), ...answered("some", shift(W0, 5))]
+    );
+    // Tuesday's Yes still counts next week: one more is asked for.
+    expect(next.runPlan).toEqual(starterRunPlan(5, week(1), W0));
+    const credit = starterProgress(
+      { runPlan: next.runPlan, runDays: next.runDays },
+      profile.starterGoal,
+      answered("all", shift(W0, 1))
+    );
+    expect(credit?.runsThisStage).toBe(1);
+    expect(credit?.repeated).toBe(true);
+  });
+
+  it("never finishes someone who walks throughout, nor steps them back", () => {
+    for (const ranAll of ["some", "short"] as const) {
+      let state = starterState(9, W0);
+      const walked: DatedRun[] = [];
+      for (let n = 1; n <= 12; n++) {
+        walked.push(
+          ...answered(ranAll, shift(week(n - 1), 1), shift(week(n - 1), 3))
+        );
+        const rolled = onDay(week(n), () =>
+          rollRunWeeks(state, profile, week(n), "none", walked)
+        );
+        expect(rolled.starterFinishedOn).toBeUndefined();
+        state = rolled.state;
+      }
+      expect(state.runPlan?.stage).toBe(9);
+    }
+  });
+
+  it("waits for one Yes on the last stage", () => {
+    const [tue, thu] = [shift(W0, 1), shift(W0, 3)];
+    const unanswered = ranAllOn(tue, thu).map(({ ranAll: _, ...run }) => ({
+      ...run,
+      duration: 40 * 60,
+    }));
+    const step = (runs: DatedRun[]) =>
+      nextRunWeek(
+        starterState(9, W0),
+        { weekStart: week(1), date: week(1) },
+        profile,
+        "none",
+        runs
+      );
+    expect(step(unanswered).starterFinishedOn).toBeUndefined();
+    expect(step(unanswered).runPlan?.stage).toBe(9);
+    // One Yes is enough, on either; the other counts by its length.
+    expect(
+      step([unanswered[0], ...answered("all", thu)]).starterFinishedOn
+    ).toBe(thu);
+    expect(
+      step([...answered("all", tue), unanswered[1]]).starterFinishedOn
+    ).toBe(thu);
+  });
+
+  it("finishes on marks alone, each answered Yes, in nine weeks", () => {
+    const { finishedOn } = afterMarkedWeeks(9, "all");
+    // The second planned run of the ninth week.
+    expect(finishedOn).toBe(shift(week(8), 3));
+    expect(afterMarkedWeeks(8, "all").state.runPlan?.stage).toBe(9);
+  });
+
+  it("holds on marks with walking, and never reads the weeks as empty", () => {
+    expect(afterMarkedWeeks(8, "some").state.runPlan?.stage).toBe(1);
+    expect(afterMarkedWeeks(8).state.runPlan?.stage).toBe(1);
+    const held = onDay(week(4), () =>
+      [1, 2, 3, 4].reduce(
+        (state, n) =>
+          rollRunWeeks(marked(state, "some"), profile, week(n), "none", [])
+            .state,
+        starterState(5, W0)
+      )
+    );
+    expect(held.runPlan?.stage).toBe(5);
+  });
+
+  it("adds a mark from the week before to this week's run", () => {
+    // Week one: Tuesday marked Yes. Week two: Thursday saved.
+    const first = starterState(4, W0);
+    const tuesday = first.runDays![0].id!;
+    const second = onDay(week(1), () =>
+      rollRunWeeks(
+        {
+          ...first,
+          manualCompletions: { [tuesday]: { completedAt: 0, ranAll: "all" } },
+        },
+        profile,
+        week(1),
+        "none",
+        []
+      )
+    ).state;
+    expect(second.runPlan?.stage).toBe(4);
+    const third = onDay(week(2), () =>
+      rollRunWeeks(second, profile, week(2), "none", ranOn(shift(week(1), 3)))
+    ).state;
+    expect(third.runPlan?.stage).toBe(5);
+  });
+
+  it("weighs a new runner's run-walk weeks in a race plan the same way", () => {
+    // The ladder in another plan (`advanceRunWalk`), marks beside the runs.
+    const until = week(6);
+    const begun = { until, stageStartedWeek: W0, weighedTo: W0 };
+    const state = starterState(1, W0);
+    const weighed = (ranAll?: RanAll) =>
+      advanceRunWalk(begun, week(1), withMarkedRuns([], marked(state, ranAll)))
+        .until;
+    expect(weighed("all")).toBe(until);
+    expect(weighed("some")).toBe(week(7));
+    expect(weighed()).toBe(week(7));
+  });
+});
+
 describe("rolling a starter plan over", () => {
   it("rolls one week on the Monday after", () => {
     const today = week(1);
@@ -226,7 +374,7 @@ describe("rolling a starter plan over", () => {
     expect(rolled.starterFinishedOn).toBeUndefined();
   });
 
-  it("weighs each week of a gap, stepping back one as it reaches three weeks", () => {
+  it("weighs each week of a gap, stepping back two as it reaches three weeks", () => {
     // Runs in the week before W0, then none for four weeks.
     const before = ranOn(shift(W0, -6), shift(W0, -4));
     const today = week(4);
@@ -234,8 +382,11 @@ describe("rolling a starter plan over", () => {
       rollRunWeeks(starterState(5, W0), profile, today, "none", before)
     );
     expect(rolled.weeks).toBe(4);
-    expect(rolled.state.runPlan).toEqual(starterRunPlan(4, week(4), week(3)));
-    expect(rolled.state.runDays?.[0]?.templateId).toBe("run_walk_4");
+    expect(rolled.state.runPlan).toEqual(
+      // Stage 5 began as the gap did, so 4 is the last one they ran.
+      starterRunPlan(3, week(4), week(3), { leftOff: 4 })
+    );
+    expect(rolled.state.runDays?.[0]?.templateId).toBe("run_walk_3");
   });
 
   it("starts on next week's runs when none of this week's are left", () => {

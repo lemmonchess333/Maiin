@@ -33,6 +33,7 @@ import {
   addLocalDays,
   parseLocalDate,
   weekPosition,
+  dateForDayOfWeek,
 } from "@/lib/dateHelpers";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
 import { regenerateRacePlan } from "../weekRollover";
@@ -836,6 +837,41 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     const lastWrite = setDocCalls()[setDocCalls().length - 1]
       .data as ProgramState;
     expect(lastWrite.trainingBlock).toEqual(block);
+  });
+
+  it("regenerateProgram keeps the days the plan held off, which the streak reads (D2)", async () => {
+    mockProfile = raceProfile(raceHalfAYearOut());
+    const record = {
+      runsOff: [{ from: "2026-05-01", until: "2026-05-08", lifts: true }],
+      restedRunDays: ["2026-04-28"],
+    };
+    seedProgram({
+      goal: "recomp",
+      currentPhase: "base",
+      weekNumber: 5,
+      splitType: "ppl",
+      workouts: [],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      runDays: [],
+      runPlan: { mode: "race_prep" },
+      ...record,
+    } as ProgramState);
+
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false), {
+      timeout: 2000,
+    });
+    markWrites();
+
+    await act(async () => {
+      await result.current.regenerateProgram();
+    });
+
+    const lastWrite = setDocCalls()[setDocCalls().length - 1]
+      .data as ProgramState;
+    expect(lastWrite).toMatchObject(record);
   });
 
   // The other direction, so the carry can't be "always write something".
@@ -3821,13 +3857,44 @@ describe("RUN-RESCHEDULE-01 — moveRunDay", () => {
     expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
   });
 
-  it("refuses to double-book an occupied day", async () => {
-    await run(
-      [plannedToday(), plannedToday({ id: "other", dayIndex: target })],
-      (api) => api.moveRunDay("runday_move_1", target)
-    );
-    expect(setDocCalls().length).toBe(0);
-    expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+  describe("onto a day with a run on it (D4)", () => {
+    const week = localWeekKey();
+    // The week's Monday, so its Wednesday and Friday are both to come.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${week}T12:00:00`));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const on = (day: number, over: Partial<ScheduledRunDay> = {}) =>
+      plannedToday({
+        dayIndex: day,
+        date: dateForDayOfWeek(week, day),
+        ...over,
+      });
+
+    it("names the run it swaps with, never doubling a day", async () => {
+      await run([on(3), on(5, { id: "other" })], (api) =>
+        api.moveRunDay("runday_move_1", 5)
+      );
+      expect(sentCommands.find((c) => c.kind === "moveRunDay")).toMatchObject({
+        runDayId: "runday_move_1",
+        targetDayIndex: 5,
+        swapWithId: "other",
+      });
+    });
+
+    it("refuses a run already done there", async () => {
+      await run(
+        [
+          on(3),
+          on(5, { id: "other", completed: true, status: "completed_exact" }),
+        ],
+        (api) => api.moveRunDay("runday_move_1", 5)
+      );
+      expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+    });
   });
 
   it("sends the reviewed precondition without a client-authored run patch", async () => {
@@ -4874,7 +4941,7 @@ describe("#2422 — an action computed before another write landed still commits
     expect(caught).toBeUndefined();
     expect(outcome?.status).toBe("applied");
     expect(
-      outcome?.status === "applied" ? outcome.totalWeeks : 0
+      outcome?.status === "applied" ? outcome.weeksLeft : 0
     ).toBeGreaterThan(0);
 
     const stored = readDoc(PROGRAM) as unknown as ProgramState;

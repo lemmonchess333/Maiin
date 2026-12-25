@@ -526,17 +526,20 @@ or an `undefined`, which the Admin SDK's `tx.set` rejects. The client's own
 writes strip them and the server's don't, so the state sent is stripped
 first, as the client's last write stored it.
 
-| Action                   | What the app does                                                                                        | Persona                                                                   |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Skip a lift              | `skipWorkoutDay`, from Home's day sheet                                                                  | light-trainer-skips, on each lift day they don't train                    |
-| Swap for today, kept     | the session's swap (`swappedForToday`), then Finish's question; kept, the new lift takes the slot        | swaps-bench-keeps: dumbbells for the barbell bench from week 3            |
-| Swap for today, not kept | the same; not kept, the planned lift stays as it was                                                     | swaps-squat-today: the leg press for the squat, every session from week 5 |
-| Replace Exercise         | `replaceExercise`, at `weightAfterExerciseSwap`'s start                                                  | replaces-row: a seated row for the barbell row in week 2                  |
-| Easier today             | `buildEasierSession`'s copy of the day; the plan moves at Finish, up only                                | dumbbell-easier-days, barbell-easier-days: a third of sessions            |
-| Take a lighter week      | Train's menu, where `lighterWeekAllowed` offers it: `applyDeloadWeek`, with `planDeloadWeek`'s run swaps | lighter-after-misses (3 misses the week before), hybrid-lighter-week (2)  |
-| Move the long run        | `moveRunDay`, to a day `resolveRunMoveOptions` allows                                                    | half-moves-long-run: to Sunday each week                                  |
-| Skip a run               | `transitionRunDay` to skipped                                                                            | half-moves-long-run: each run they miss                                   |
-| Not now                  | the fell-behind sheet's `dismissFellBehindPrompt`                                                        | half-moves-long-run, the Monday after the week it misses                  |
+| Action                       | What the app does                                                                                        | Persona                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Skip a lift                  | `skipWorkoutDay`, from Home's day sheet                                                                  | light-trainer-skips, on each lift day they don't train                                                             |
+| Swap for today, kept         | the session's swap (`swappedForToday`), then Finish's question; kept, the new lift takes the slot        | swaps-bench-keeps: dumbbells for the barbell bench from week 3                                                     |
+| Swap for today, not kept     | the same; not kept, the planned lift stays as it was                                                     | swaps-squat-today: the leg press for the squat, every session from week 5                                          |
+| Replace Exercise             | `replaceExercise`, at `weightAfterExerciseSwap`'s start                                                  | replaces-row: a seated row for the barbell row in week 2                                                           |
+| Easier today                 | `buildEasierSession`'s copy of the day; the plan moves at Finish, up only                                | dumbbell-easier-days, barbell-easier-days: a third of sessions                                                     |
+| Take a lighter week          | Train's menu, where `lighterWeekAllowed` offers it: `applyDeloadWeek`, with `planDeloadWeek`'s run swaps | lighter-after-misses (3 misses the week before), hybrid-lighter-week (2)                                           |
+| Move the long run            | `moveRunDay`, to a day `resolveRunMoveOptions` allows                                                    | half-moves-long-run: to Sunday each week                                                                           |
+| Skip a run                   | `transitionRunDay` to skipped                                                                            | half-moves-long-run: each run they miss                                                                            |
+| Sunday's long run, on Monday | `carryRunToMonday`, after the rollover (D4)                                                              | half-long-run-on-monday: weeks 3, 5, 10 and 12                                                                     |
+| My week is crowded           | `planCrowdedWeek`, then `applyCrowdedWeek`                                                               | half-crowded-weeks: two runs in weeks 3, 6, 9 and 12                                                               |
+| Something hurts, or I'm ill  | `pausedPlan`, `stillPaused` each Monday, then `betterPlan` (D2)                                          | sore-knee-half from week 7; ladder-50k: on the run and walk as race week goes by, so the rollover lets the race go |
+| Not now                      | the fell-behind sheet's `dismissFellBehindPrompt`                                                        | half-moves-long-run, the Monday after the week it misses                                                           |
 
 The app's own race-rest skips (`raceRestSkips`, Lift4 (10)) run for
 everyone with a race: from two days out, each session not done is skipped

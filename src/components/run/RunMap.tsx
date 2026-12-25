@@ -1259,14 +1259,15 @@ export default function RunMap({
         // pill can never sit under a corner button in any consumer; in the
         // active-run map it lines up with the existing centred GPS pills.
         // `--map-overlay-top` is set by a map that runs under the status bar
-        // (the live run's); anywhere else the pill sits 0.5rem down.
+        // (the live run's) or under a row of buttons; anywhere else the pill sits 0.5rem down.
         // Under 20rem of map (larger text on the phone) the reserve leaves
         // a word no room, and lower down the live run's sheet covers the
         // map. So the pill says only "Map unavailable", on one line, at the
         // map's own size (1em: MapLibre sets this element to 12px, and its
         // credit uses the same) with px padding, at the top right: clear of
-        // the top-left back button and GPS chip at any text size, and no
-        // consumer puts a control top right. The long copy names the map
+        // the top-left back button and GPS chip at any text size. A saved
+        // run's page has controls top right too, and sets the variable to
+        // start under them. The long copy names the map
         // alone: a live run has its own GPS chip, and a finished run opened
         // from history has no GPS to report. Wide-first. The query is in rem,
         // not em: a container query's em is the container's own 12px, so

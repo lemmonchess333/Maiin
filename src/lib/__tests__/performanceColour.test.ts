@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { getCardColour } from "../performanceColour";
-import { THEME } from "../theme";
+import { dataColour, THEME } from "../theme";
 
 describe("getCardColour", () => {
   describe("amber branch (Backing off verb)", () => {
@@ -54,19 +54,19 @@ describe("getCardColour", () => {
   describe("brand purple branch + continuous glow", () => {
     it("PI=45 (Cruising entry): brand + glow 0", () => {
       const result = getCardColour(45, "moderate", false);
-      expect(result.hue).toBe(THEME.brand);
+      expect(result.hue).toBe(dataColour("lifting"));
       expect(result.glowIntensity).toBe(0);
     });
 
     it("PI=100 (peak before overreach): brand + glow 1", () => {
       const result = getCardColour(100, "high", false);
-      expect(result.hue).toBe(THEME.brand);
+      expect(result.hue).toBe(dataColour("lifting"));
       expect(result.glowIntensity).toBe(1);
     });
 
     it("PI=72.5 (midpoint 45..100): brand + glow ~0.5", () => {
       const result = getCardColour(72.5, "high", false);
-      expect(result.hue).toBe(THEME.brand);
+      expect(result.hue).toBe(dataColour("lifting"));
       expect(result.glowIntensity).toBeCloseTo(0.5);
     });
 
@@ -78,27 +78,29 @@ describe("getCardColour", () => {
     });
 
     it("stroke stays brand purple for Recovering and Building bands (no amber for low scores)", () => {
-      expect(getCardColour(15, "deload", false).hue).toBe(THEME.brand);
-      expect(getCardColour(35, "low", false).hue).toBe(THEME.brand);
+      expect(getCardColour(15, "deload", false).hue).toBe(
+        dataColour("lifting")
+      );
+      expect(getCardColour(35, "low", false).hue).toBe(dataColour("lifting"));
     });
   });
 
   describe("verb-band glow mapping per PI1 spec", () => {
     it("Cruising upper bound (PI 69): glow ~0.436", () => {
       const result = getCardColour(69, "moderate", false);
-      expect(result.hue).toBe(THEME.brand);
+      expect(result.hue).toBe(dataColour("lifting"));
       expect(result.glowIntensity).toBeCloseTo((69 - 45) / 55);
     });
 
     it("Sharpening lower bound (PI 70): glow ~0.454", () => {
       const result = getCardColour(70, "high", false);
-      expect(result.hue).toBe(THEME.brand);
+      expect(result.hue).toBe(dataColour("lifting"));
       expect(result.glowIntensity).toBeCloseTo((70 - 45) / 55);
     });
 
     it("Sharpening upper bound (PI 84): glow ~0.709", () => {
       const result = getCardColour(84, "high", false);
-      expect(result.hue).toBe(THEME.brand);
+      expect(result.hue).toBe(dataColour("lifting"));
       expect(result.glowIntensity).toBeCloseTo((84 - 45) / 55);
     });
   });

@@ -14,7 +14,11 @@ import {
   STEADY_RATE_KG,
   weeklyWeightAverages,
 } from "@/utils/weightTrend";
-import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatDayMonthYear,
+  keepTogether,
+} from "@/utils/formatters";
 
 /** A signed figure in the reader's rate unit: "−0.33", "+0.20", "0.00". The
  *  minus is the typographic one, which a screen reader says as "minus". */
@@ -125,16 +129,16 @@ export default function WeightRateCard({
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
-              <span className="block whitespace-nowrap text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">
+              <span className="block whitespace-nowrap text-h2 font-extrabold font-figure text-foreground">
                 {signed(rate.kgPerWeek, unit, 2)}
               </span>
               <span className="block text-sm text-muted-foreground">
-                {rateUnit} a week, {rateSpan}
+                {rateUnit} a week, {keepTogether(rateSpan)}
               </span>
             </div>
             {targetKgPerWeek !== null && (
               <div className="min-w-0">
-                <span className="block whitespace-nowrap text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">
+                <span className="block whitespace-nowrap text-h2 font-extrabold font-figure text-foreground">
                   {signed(targetKgPerWeek, unit, 2)}
                 </span>
                 <span className="block text-sm text-muted-foreground">
@@ -152,13 +156,16 @@ export default function WeightRateCard({
       {weeks.length > 0 && (
         <div className="space-y-1">
           <SectionHeading size="compact">Weekly averages</SectionHeading>
-          <ul className="divide-y divide-border">
+          <ul>
             {weeks.map((w) => {
               const label = w.current
                 ? "This week so far"
                 : `Week of ${formatDayMonth(parseLocalDate(w.weekKey))}`;
               return (
-                <li key={w.weekKey} className="flex items-center gap-3 py-2">
+                <li
+                  key={w.weekKey}
+                  className="row-divider [--row-end:0px] flex items-center gap-3 py-2"
+                >
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-foreground">
                       {label}
