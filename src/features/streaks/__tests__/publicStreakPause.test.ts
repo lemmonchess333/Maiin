@@ -17,10 +17,12 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { streakMoment } from "@/lib/postMoments";
 import { quietDays, type StreakPlan } from "../restDays";
 import {
   computePublicStreak,
   computeStreakState,
+  publicStreakAcross,
   type PublicStreak,
   type StreakAnchor,
 } from "../useStreaks";
@@ -39,7 +41,8 @@ const SCHEDULES: Record<string, Day[]> = {
   "lifts and runs": ["run", "lift", "run", "lift", "run", "rest", "rest"],
 };
 
-/** What strangers read, day by day, over `days` days. */
+/** What strangers read, day by day, over `days` days: the profile, and what
+ *  the post of a session done that day says of the streak. */
 function publicDays(
   schedule: Day[],
   logs: (n: number) => boolean,
@@ -51,7 +54,6 @@ function publicDays(
   let stored: PublicStreak | null = null;
   const logged = new Set<string>();
   return Array.from({ length: days }, (_, n) => {
-    if (logs(n)) logged.add(key(n));
     const today = key(n);
     const plan: StreakPlan = {
       profile: { weekSchedule: week(...schedule) },
@@ -60,6 +62,18 @@ function publicDays(
     };
     const now = parseLocalDate(today);
     const { rest, held } = quietDays(plan, START, today, today);
+    // The post is built as the session is saved, before its day counts.
+    const across = logs(n)
+      ? publicStreakAcross(
+          logged,
+          { anchor, shown: stored },
+          today,
+          today,
+          plan,
+          rest
+        )
+      : null;
+    if (logs(n)) logged.add(today);
     const shown = computePublicStreak(
       logged,
       { anchor, longest, shown: stored },
@@ -72,7 +86,7 @@ function publicDays(
     anchor = own.anchor ?? anchor;
     longest = Math.max(longest, own.live.streak, anchor?.streak ?? 0);
     const { current, longest: best, through } = shown;
-    return { today, current, best, through };
+    return { today, current, best, through, post: streakMoment(across) };
   });
 }
 
@@ -112,6 +126,41 @@ describe("the public streak of someone ill or hurt", () => {
           expect(said).toEqual(publicDays(schedule, logs, () => null));
         }
       });
+
+  it("names no milestone on a post that the days off were kept for", () => {
+    // Every day logged up to day 29, ill for ten, then back: the person's own
+    // streak goes from 29 to 30, and a post that said "30-day streak" beside
+    // a public streak of 1 said how long they had been ill.
+    const from = 29;
+    const back = 39;
+    const ill = (n: number): ProgramState | null =>
+      n < from
+        ? null
+        : ({
+            runDays: [],
+            ...(n < back
+              ? {
+                  runPlan: {
+                    pause: {
+                      kind: "ill",
+                      since: key(from),
+                      askedWeek: key(28),
+                    },
+                  },
+                }
+              : {
+                  runsOff: [{ from: key(from), until: key(back), lifts: true }],
+                }),
+          } as unknown as ProgramState);
+    const days = publicDays(
+      Array.from({ length: 7 }, () => "lift"),
+      (n) => n < from || n >= back,
+      ill
+    );
+    expect(days[back]).toMatchObject({ current: 1, best: 29, post: null });
+    expect(days[13].post).toEqual({ kind: "streak", days: 14 });
+    expect(days[back + 6].post).toEqual({ kind: "streak", days: 7 });
+  });
 
   it("keeps the longest it had before, and counts on from the return", () => {
     const schedule = SCHEDULES["three lifts"];

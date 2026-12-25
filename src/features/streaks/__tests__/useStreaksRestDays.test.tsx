@@ -201,6 +201,37 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     expect(await readBy("stopped", runner)).toEqual(await readBy(null, runner));
   });
 
+  it("the first session back posts the streak other people read, not the one the days off held", async () => {
+    // Logged every day for 29 days, off for ten, and back today.
+    const across = async (kind: "ill" | null) => {
+      cleanup();
+      resetFirestore();
+      h.profile = lifterOn(0, 3);
+      h.workouts = workouts(Array.from({ length: 29 }, (_, n) => 11 + n));
+      seedFirestore({
+        [STREAKS]: { badges: [] },
+        ...(kind && {
+          "users/lifter/programState/current": {
+            runDays: [],
+            runsOff: [{ from: day(10), until: day(0), lifts: true }],
+          },
+        }),
+      });
+      const view = await settle();
+      return {
+        own: view.result.current.savableStreak,
+        post: view.result.current.streakWithDay(day(0)),
+      };
+    };
+    const said = await across("ill");
+    const unsaid = await across(null);
+    // The streak is the person's to see, and stands at 29.
+    expect(said.own).toBe(29);
+    expect(unsaid.own).toBe(0);
+    expect(unsaid.post).toEqual({ before: 0, after: 1 });
+    expect(said.post).toEqual(unsaid.post);
+  });
+
   it("on a rest day, the day counts and nothing is asked of it", async () => {
     h.profile = lifterOn(1, 4);
     h.workouts = workouts([1, 4, 8, 11]);

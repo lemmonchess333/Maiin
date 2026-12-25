@@ -746,6 +746,38 @@ function storedPublicStreak(value: unknown): PublicStreak | undefined {
     : undefined;
 }
 
+/** What the public streak is worked out from: the person's own certificate and
+ *  longest, and the public one once the two have parted. */
+interface StoredForPublic {
+  anchor: StreakAnchor | null;
+  longest: number;
+  shown: PublicStreak | null | undefined;
+}
+
+/** Where a walk of the public streak starts (`from`), and the plan and rest
+ *  days it reads: `rest` is the person's own, the same where nothing was said. */
+function readAsPublic(
+  { anchor, shown }: Pick<StoredForPublic, "anchor" | "shown">,
+  todayKey: string,
+  plan: StreakPlan,
+  rest: ReadonlySet<string>
+): {
+  unsaid: StreakPlan;
+  from: StreakAnchor | null;
+  rest: ReadonlySet<string>;
+} {
+  const unsaid = withoutPause(plan);
+  return {
+    unsaid,
+    from: shown ? { streak: shown.streak, lastActiveDate: shown.date } : anchor,
+    rest:
+      unsaid === plan
+        ? rest
+        : quietDays(unsaid, streakWindowStart(todayKey), todayKey, todayKey)
+            .rest,
+  };
+}
+
 /**
  * The streak the public profile shows: the person's own, worked out as if
  * they had never said that something hurt or that they were ill
@@ -764,11 +796,7 @@ function storedPublicStreak(value: unknown): PublicStreak | undefined {
 // eslint-disable-next-line react-refresh/only-export-components
 export function computePublicStreak(
   activeDates: Set<string>,
-  stored: {
-    anchor: StreakAnchor | null;
-    longest: number;
-    shown: PublicStreak | null | undefined;
-  },
+  stored: StoredForPublic,
   todayKey: string,
   plan: StreakPlan,
   rest: ReadonlySet<string>
@@ -780,17 +808,16 @@ export function computePublicStreak(
   store: PublicStreak;
 } {
   const { shown } = stored;
-  const unsaid = withoutPause(plan);
-  const from = shown
-    ? { streak: shown.streak, lastActiveDate: shown.date }
-    : stored.anchor;
+  const {
+    unsaid,
+    from,
+    rest: publicRest,
+  } = readAsPublic(stored, todayKey, plan, rest);
   const state = computeStreakState(
     activeDates,
     from,
     parseLocalDate(todayKey),
-    unsaid === plan
-      ? rest
-      : quietDays(unsaid, streakWindowStart(todayKey), todayKey, todayKey).rest
+    publicRest
   );
   const anchor = state.anchor ?? from;
   const current = state.live.streak;
@@ -818,8 +845,8 @@ export function computePublicStreak(
  * logging today keeps, not 0) and as it stands with `day` active. Equal
  * when the day is already active, or too far back to reach the streak.
  * A post names the milestone the session reached from it (Soc15,
- * `streakMoment`), through the same walk, grace, rest days and anchor as
- * the streak shown everywhere else.
+ * `streakMoment`), through the same walk and grace as the streak shown
+ * everywhere else, read as other people read it (`publicStreakAcross`).
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function streakAcross(
@@ -827,23 +854,47 @@ export function streakAcross(
   stored: StreakAnchor | null | undefined,
   day: string,
   now: Date = new Date(),
-  restDays: ReadonlySet<string> = NO_REST_DAYS,
-  heldDays: ReadonlySet<string> = NO_REST_DAYS
+  restDays: ReadonlySet<string> = NO_REST_DAYS
 ): { before: number; after: number } {
   const before = computeStreakState(
     new Set(activeDates),
     stored,
     now,
-    restDays,
-    heldDays
+    restDays
   ).savable;
   if (activeDates.has(day)) return { before, after: before };
   const withDay = new Set(activeDates);
   withDay.add(day);
   return {
     before,
-    after: computeStreakState(withDay, stored, now, restDays, heldDays).savable,
+    after: computeStreakState(withDay, stored, now, restDays).savable,
   };
+}
+
+/**
+ * What a session saved on `day` does to the streak other people read
+ * (`computePublicStreak`), for its post's moments. A post goes to other
+ * people, whatever "Show streak on public profile" says: "30-day streak" from
+ * someone whose public streak is a day old says the days between were held,
+ * and how many of them there were.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function publicStreakAcross(
+  activeDates: ReadonlySet<string>,
+  stored: Pick<StoredForPublic, "anchor" | "shown">,
+  day: string,
+  todayKey: string,
+  plan: StreakPlan,
+  rest: ReadonlySet<string>
+): { before: number; after: number } {
+  const read = readAsPublic(stored, todayKey, plan, rest);
+  return streakAcross(
+    activeDates,
+    read.from,
+    day,
+    parseLocalDate(todayKey),
+    read.rest
+  );
 }
 
 /** The certificate a stored document carries: its anchor fields, or the
@@ -1307,19 +1358,20 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
 
   const longestStreak = Math.max(currentStreak, streakData.longestStreak);
 
-  /* What a session saved on `day` would do to the streak (`streakAcross`),
-     for its post's moments. Null until every stream has loaded, and when
-     one failed: the streak counted then is not the person's. */
+  /* What a session saved on `day` would do to the streak other people read
+     (`publicStreakAcross`), for its post's moments. Null until every stream
+     has loaded, and when one failed: the streak counted then is not the
+     person's. */
   const streakWithDay = useCallback(
     (day: string) =>
       allLoaded && !readFailed
-        ? streakAcross(
+        ? publicStreakAcross(
             activeDateSet,
-            storedAnchor,
+            { anchor: storedAnchor, shown: storedPublic },
             day,
-            parseLocalDate(todayKey),
-            restDays,
-            heldDays
+            todayKey,
+            plan,
+            restDays
           )
         : null,
     [
@@ -1327,9 +1379,10 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       readFailed,
       activeDateSet,
       storedAnchor,
+      storedPublic,
       todayKey,
+      plan,
       restDays,
-      heldDays,
     ]
   );
 
