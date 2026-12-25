@@ -294,7 +294,10 @@ const STEP_META = [
   ],
   ["Find your starting rhythm", "Choose how often you lift, and for how long."],
   [LIFT_KIT_QUESTION.title, LIFT_KIT_QUESTION.hint],
-  ["How does running fit in?", "Keep runs flexible, or work towards a race."],
+  [
+    "How does running fit in?",
+    "Follow a plan, train for a race, or just log runs.",
+  ],
   [LIFT_LIMITS_QUESTION.title, LIFT_LIMITS_QUESTION.hint],
   [
     "Start with your numbers",
@@ -1074,8 +1077,19 @@ export default function Onboarding() {
       currentDate,
     ]
   );
+  /* A race plan holds for both numbers. The ongoing plan is where a runner
+     starts, so it goes on with neither, on its own first weeks, as Run plan
+     in Settings starts it. A distance typed alone is half an answer: the
+     plan can't use it without the minutes, so it holds and says so. */
+  const runningNowSkipped =
+    runMode === "rolling" &&
+    runningWeekMinutes === "" &&
+    runningLongestMinutes === "" &&
+    runningLongestDistance === "";
   const runningStartValid =
-    runningStart === null || isRunningBaseline(runningStart);
+    runningStart === null ||
+    runningNowSkipped ||
+    isRunningBaseline(runningStart);
   const runningLongestKmOff = longestRunKmIsOff(runningStart);
   /* What the save builds the run plan from, which the race preview reads
      too, so the longest run setup states is the plan's: the typed race over
@@ -1088,10 +1102,9 @@ export default function Onboarding() {
         : profile?.runFitness,
     [recentRaceBenchmark, recentRaceIsOld, profile?.runFitness]
   );
-  const planRunningBaseline =
-    runningStart && runningStartValid
-      ? runningStart
-      : (profile?.runningBaseline ?? null);
+  const planRunningBaseline = isRunningBaseline(runningStart)
+    ? runningStart
+    : (profile?.runningBaseline ?? null);
   const plan = useMemo(
     () =>
       buildOnboardingPlan(
@@ -2009,7 +2022,9 @@ export default function Onboarding() {
               ? LONGEST_RUN_KM_OFF
               : "The longest run is part of the week, so it can’t be more, and each is at least 10 min."
             : runMode === "rolling"
-              ? "The plan starts from here and builds a step at a time."
+              ? runningStartValid
+                ? "Optional. The plan starts from here and builds a step at a time."
+                : "Fill in both minutes boxes, or leave all three empty."
               : "The plan starts from here and builds a step a week towards the race."}
         </p>
         {runningLongestDistance === "" && (
@@ -2324,20 +2339,23 @@ export default function Onboarding() {
                   onChange={(level) => {
                     setRunConfirmed(true);
                     setRunFrequency(level);
-                    // Run9: New to running starts on the 30-minute goal;
-                    // the other plans stay a tap away.
+                    /* The plan each level starts on, the others a tap
+                       away: New to running the 30-minute goal (Run9), and
+                       someone who runs already the ongoing plan, Keep fit
+                       (Run24 (3)). It was free running, so Run + strength
+                       tapped through gave a week with no runs in it. A
+                       plan they chose stays when they change the level. */
                     if (level === "new") setRunMode("starter");
-                    /* This lands on the RACE-PREP plan only. Freeform is a
-                       substrate with no scheduled runs (Run9a), so its
-                       weekly target is 0 whichever tier is picked — pinned
-                       in Onboarding.test.tsx. The beginner tier earns its
-                       place on the default path by letting someone
-                       starting out say so, instead of filing themselves
-                       under "occasional runner"; it does not change a
-                       freeform plan, and reading it as a freeform
-                       scheduling lever is reading it wrong. Two a week
-                       when a race IS set: a race plan needs at least two
-                       run days (Pgm7 A7). */
+                    else if (
+                      runFrequency === "new"
+                        ? chosenRunMode === "starter"
+                        : !runConfirmed && chosenRunMode === "freeform"
+                    )
+                      setRunMode("rolling");
+                    /* The runs a week of the race plan and the ongoing
+                       plan: two at least (Pgm7 A7). Free running plans
+                       none (Run9a), so its weekly target is 0 whichever
+                       level is picked, pinned in Onboarding.test.tsx. */
                     setWeeklyRunDays(
                       level === "regular" ? 3 : MIN_RACE_RUN_DAYS
                     );
