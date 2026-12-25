@@ -18,13 +18,7 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { Activity } from "react";
-import {
-  render,
-  screen,
-  cleanup,
-  act,
-  waitFor,
-} from "@testing-library/react";
+import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
 import { BottomSheet } from "../BottomSheet";
 import { BackDismissContext } from "@/lib/backDismiss";
 
@@ -40,14 +34,26 @@ describe("BottomSheet — editor Back handling", () => {
     const onBack = vi.fn();
     const onOpenChange = vi.fn();
     render(
-      <BackDismissContext.Provider value={{ register, dispatchBack: () => false }}>
-        <BottomSheet open onOpenChange={onOpenChange} onBack={onBack} title="Move a run">
+      <BackDismissContext.Provider
+        value={{ register, dispatchBack: () => false }}
+      >
+        <BottomSheet
+          open
+          onOpenChange={onOpenChange}
+          onBack={onBack}
+          title="Move a run"
+        >
           <p>Editor</p>
         </BottomSheet>
       </BackDismissContext.Provider>
     );
-    expect(register).toHaveBeenCalledWith(expect.any(Function), { sticky: true });
-    act(() => { back(); back(); });
+    expect(register).toHaveBeenCalledWith(expect.any(Function), {
+      sticky: true,
+    });
+    act(() => {
+      back();
+      back();
+    });
     expect(onBack).toHaveBeenCalledTimes(2);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
@@ -60,11 +66,17 @@ describe("BottomSheet — editor Back handling", () => {
     });
     const onOpenChange = vi.fn();
     render(
-      <BackDismissContext.Provider value={{ register, dispatchBack: () => false }}>
-        <BottomSheet open onOpenChange={onOpenChange} title="Comments"><p>Body</p></BottomSheet>
+      <BackDismissContext.Provider
+        value={{ register, dispatchBack: () => false }}
+      >
+        <BottomSheet open onOpenChange={onOpenChange} title="Comments">
+          <p>Body</p>
+        </BottomSheet>
       </BackDismissContext.Provider>
     );
-    expect(register).toHaveBeenCalledWith(expect.any(Function), { sticky: false });
+    expect(register).toHaveBeenCalledWith(expect.any(Function), {
+      sticky: false,
+    });
     act(() => back());
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

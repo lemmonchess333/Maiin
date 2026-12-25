@@ -150,7 +150,10 @@ describe("where it reads steps at all", () => {
 
   /* Under the day's card on Food, and only today's: it speaks of now. */
   it("is drawn by Food today alone", () => {
-    const page = readFileSync(join(process.cwd(), "src/pages/Food.tsx"), "utf8");
+    const page = readFileSync(
+      join(process.cwd(), "src/pages/Food.tsx"),
+      "utf8"
+    );
     expect(page).toContain(
       "{isToday && <StepActivityOffer targets={dailyTargets} />}"
     );

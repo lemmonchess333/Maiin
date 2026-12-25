@@ -215,10 +215,11 @@ describe("a lift's own page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
     fireEvent.click(screen.getByRole("button", { name: /Skip session/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
-    await waitFor(() =>
-      expect(screen.getByTestId("address")).toHaveTextContent(
-        /^\/program\/lift\/1$/
-      ),
+    await waitFor(
+      () =>
+        expect(screen.getByTestId("address")).toHaveTextContent(
+          /^\/program\/lift\/1$/
+        ),
       { timeout: 20_000 }
     );
     expect(h.engine?.skipWorkoutDay).toHaveBeenCalledWith(0);

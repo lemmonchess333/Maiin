@@ -221,7 +221,9 @@ describe("syncSharedRunFigures — cropped route privacy", () => {
   });
 
   it("refreshSharedRunRoutesForPrivacy trims existing shared posts when a new privacy zone is drawn and leaves withheld posts untouched", async () => {
-    const { refreshSharedRunRoutesForPrivacy } = require("../lib/runCorrections");
+    const {
+      refreshSharedRunRoutesForPrivacy,
+    } = require("../lib/runCorrections");
     const {
       memoryFirestore,
       fieldDelete,

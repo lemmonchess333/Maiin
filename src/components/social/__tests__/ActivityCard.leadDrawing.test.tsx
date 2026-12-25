@@ -70,7 +70,11 @@ describe("a lift post's hero", () => {
           exerciseId: "bench-press",
           summary: "3 × 60 kg × 8",
         },
-        { name: "Barbell Squat", exerciseId: "squat", summary: "3 × 80 kg × 5" },
+        {
+          name: "Barbell Squat",
+          exerciseId: "squat",
+          summary: "3 × 80 kg × 5",
+        },
       ])
     );
     const drawing = card.querySelector("img[data-lead-drawing]");
