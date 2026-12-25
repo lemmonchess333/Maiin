@@ -28,7 +28,12 @@
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
 import type { LastSet } from "./lastSets";
-import type { ProgramExercise, WorkoutDay } from "./programTypes";
+import {
+  loweringOf,
+  type ProgramExercise,
+  type WorkoutDay,
+} from "./programTypes";
+import { loadGridFor } from "./loadSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
 import { followedWeight, sameWeight } from "./sessionSets";
@@ -91,9 +96,20 @@ export function planLoadFor(
   /** The plan's kit (`settings.loadUnit`), for the step a weight rounds to. */
   unit: LiftUnit = "kg"
 ): number | null {
+  return planSlotFor(exercise, reps, workouts, unit)?.weight ?? null;
+}
+
+/** The old plan's slot a lift built again reads its weight from, and that
+ *  weight at the new reps (`planLoadFor`). */
+function planSlotFor(
+  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
+  reps: number,
+  workouts: readonly WorkoutDay[] | undefined,
+  unit: LiftUnit
+): { held: ProgramExercise; weight: number } | null {
   if (!workouts?.length || exercise.repUnit === "seconds") return null;
   if (isBodyweightExerciseId(exercise.exerciseId)) return null;
-  let lightest: number | null = null;
+  let lightest: { held: ProgramExercise; weight: number } | null = null;
   for (const day of workouts)
     for (const held of day.exercises) {
       if (held.exerciseId !== exercise.exerciseId) continue;
@@ -110,10 +126,40 @@ export function planLoadFor(
         unit,
         { exerciseId: exercise.exerciseId }
       );
-      if (atReps > 0 && (lightest === null || atReps < lightest))
-        lightest = atReps;
+      if (atReps > 0 && (lightest === null || atReps < lightest.weight))
+        lightest = { held, weight: atReps };
     }
   return lightest;
+}
+
+/**
+ * A lift built again (`planLoadFor`) with the weight the old plan had it
+ * climbing back to, moved as far as its own weight was for its new reps.
+ * Without it a change of lift days in the weeks after a marathon took the
+ * lighter weight for the plan's, and brought the leg lifts down again from
+ * there.
+ */
+export function withPlanClimb(
+  exercise: ProgramExercise,
+  workouts: readonly WorkoutDay[],
+  smallPlates: boolean,
+  unit: LiftUnit
+): ProgramExercise {
+  if (loweringOf(exercise)) return exercise;
+  const reps = exercise.baseReps ?? exercise.reps;
+  const held = planSlotFor(exercise, reps, workouts, unit)?.held;
+  const climb = held && loweringOf(held);
+  if (!held || climb?.unit !== "kg") return exercise;
+  const was = Math.max(held.weight, held.preDeloadWeight ?? 0);
+  const from = loadGridFor(exercise.exerciseId, smallPlates, unit).nearest(
+    (climb.from * exercise.weight) / was
+  );
+  return from > exercise.weight
+    ? {
+        ...exercise,
+        lowered: { ...climb, from, target: exercise.reps, shown: true },
+      }
+    : exercise;
 }
 
 export function withLastLoads(

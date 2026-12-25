@@ -8,7 +8,10 @@
  * the race away. Here the week keeps its sessions. Those with no leg lifts
  * go on the days nearest the race, and where a leg lift still falls on one
  * of them (a plan of full-body sessions) it is at half its weight, as race
- * week's are.
+ * week's are. After a marathon or longer, one on a later day of that week
+ * starts a step back, where the week after starts it too, so the weight only
+ * climbs: at the plan's weight on day 6 the heaviest squats came before the
+ * lighter ones on day 9.
  *
  * The number of days is a Tropos heuristic. After a half marathon runners
  * were back to normal within about two days, and the authors advise against
@@ -25,8 +28,15 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
+import { legBackIn } from "./easedBack";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
-import type { ProgramState, RaceDistance, WorkoutDay } from "./programTypes";
+import {
+  loweringOf,
+  type ProgramExercise,
+  type ProgramState,
+  type RaceDistance,
+  type WorkoutDay,
+} from "./programTypes";
 import { recoveryRaceOf } from "./recoveryRace";
 
 const LEG_FREE_DAYS: Record<RaceDistance, number> = {
@@ -97,12 +107,13 @@ function inWindow(window: LegFreeWindow, date: string): boolean {
 }
 
 /**
- * Whether the second week after a race of this distance starts the leg lifts
- * a step behind (`legsBackIn`): a marathon and longer. From half weights the
- * plan went to its heaviest squats yet on day 8, and in the lifting model 14
- * of a marathon runner's 22 leg lifts that week missed. The week, and what
- * it takes off, are Tropos heuristics: no trial of lifting after a marathon
- * was found.
+ * Whether the leg lifts come back a step behind after a race of this
+ * distance: a marathon and longer. They start there on the first week's days
+ * past the race's own (`withLegsAStepBack`) and again in the second week
+ * (`legsBackIn`). From half weights the plan went to its heaviest squats yet
+ * on day 8, and in the lifting model 14 of a marathon runner's 22 leg lifts
+ * that week missed. The weeks, and what they take off, are Tropos
+ * heuristics: no trial of lifting after a marathon was found.
  */
 export function stepsBackIn(distance: string | null | undefined): boolean {
   return legFreeDays(distance) >= LEG_FREE_DAYS.marathon;
@@ -137,66 +148,131 @@ export function weekAfterNextLine(
   state: RacedPlan | null | undefined
 ): string | null {
   return stepsBackIn(raceBehind(state)?.distance)
-    ? "The plan is back next week, with your leg lifts a little lighter to start."
+    ? "The plan is back next week, with your leg lifts still a little lighter to start."
     : null;
 }
 
-/** What a session in the week after a race says of the legs: why its leg
- *  lifts are light, or why it has none on one of the days. Null on a later
- *  day at the plan's weights. */
+/** What a session in the week after a race says of the legs: that its leg
+ *  lifts are at half weight or a step back, or why it has none on one of the
+ *  days. Null on a later day at the plan's weights. */
 export function legFreeSessionLine(
-  state: RacedPlan | null | undefined,
+  state:
+    (RacedPlan & Partial<Pick<ProgramState, "settings">>) | null | undefined,
   day: Partial<Pick<WorkoutDay, "exercises">>,
   date: string
 ): string | null {
   const line = legFreeLine(state);
   const window = legFreeWindow(state);
   if (!line || !window) return null;
-  if ((day.exercises ?? []).some((ex) => loadsTheLegs(ex) && isLightLeg(ex)))
+  const smallPlates = state?.settings?.smallPlates === true;
+  const unit = state?.settings?.loadUnit ?? "kg";
+  const legs = (day.exercises ?? []).filter(loadsTheLegs);
+  if (legs.some((ex) => isAtHalf(ex, smallPlates, unit)))
     return `${line} This session’s leg lifts are at about half weight.`;
+  if (stepsBackIn(window.distance) && legs.some(isUnderPlan))
+    return "This session’s leg lifts are a little lighter than your plan’s while your legs recover.";
   return inWindow(window, date) ? line : null;
 }
 
-/** Well under the weight the plan goes back to, as half of it is. A lighter
- *  week can hold a lift a step under its plan's weight (`applyDeload`),
- *  which is not this; the share tells the two apart. A lift with no load is
- *  never one: half of nothing says nothing. */
-function isLightLeg(ex: WorkoutDay["exercises"][number]): boolean {
-  return (
-    ex.weight > 0 &&
-    ex.preDeloadWeight !== undefined &&
-    ex.weight <= ex.preDeloadWeight * 0.8
+/** Under the weight the plan goes back to, or climbs back to. A lift with no
+ *  load to go back to never is. */
+function isUnderPlan(ex: ProgramExercise): boolean {
+  const lowering = loweringOf(ex);
+  const plan = Math.max(
+    ex.preDeloadWeight ?? 0,
+    lowering?.unit === "kg" ? lowering.from : 0
   );
+  return ex.weight < plan;
 }
 
-/**
- * A session with each leg lift at half the weight the plan goes back to, on
- * its own steps, and that weight stashed so the next week gives it back
- * (`resetToBaseSets`). A lift already that light stays as it is, so a
- * rebuild can apply it again. Race week's one session and the days after a
- * race both use it.
- */
-export function withLightLegs(
-  day: WorkoutDay,
+/** Well under the weight the plan goes back to, and nearer half of it than
+ *  a step back. A lighter week can also hold a lift a step under its plan's
+ *  weight (`applyDeload`); and where the steps are wide a step back is a
+ *  fifth off or more, so the share alone does not tell the two apart. A lift
+ *  with no load is never one: half of nothing says nothing. */
+function isAtHalf(
+  ex: ProgramExercise,
   smallPlates: boolean,
   unit: LiftUnit
+): boolean {
+  const full = ex.preDeloadWeight ?? 0;
+  if (!(ex.weight > 0) || ex.weight > full * 0.8) return false;
+  const half = halfWeight(ex.exerciseId, full, smallPlates, unit) ?? 0;
+  const back = stepBackWeight(ex, full, smallPlates, unit);
+  return ex.weight - half <= back - ex.weight;
+}
+
+/** Half a leg lift's weight on its own steps, or null with nothing lighter
+ *  to go to. */
+function halfWeight(
+  exerciseId: string,
+  full: number,
+  smallPlates: boolean,
+  unit: LiftUnit
+): number | null {
+  const half = lighterBy(loadGridFor(exerciseId, smallPlates, unit), full, 0.5);
+  return lowerWithinKit(exerciseId, full, half, unit);
+}
+
+/** Where the second week after the race starts a leg lift whose plan's
+ *  weight is `full` (`legBackIn`, the one rule for both weeks). */
+function stepBackWeight(
+  ex: ProgramExercise,
+  full: number,
+  smallPlates: boolean,
+  unit: LiftUnit
+): number {
+  const { preDeloadWeight: _stash, ...own } = ex;
+  return legBackIn({ ...own, weight: full }, smallPlates, unit).weight;
+}
+
+/** A session with each leg lift at the weight `at` gives for its plan's own,
+ *  and that weight stashed so the next week gives it back
+ *  (`resetToBaseSets`). A lift already that light stays as it is, so a
+ *  rebuild can apply it again. */
+function withLegsAt(
+  day: WorkoutDay,
+  at: (ex: ProgramExercise, full: number) => number | null
 ): WorkoutDay {
   return {
     ...day,
     exercises: day.exercises.map((ex) => {
       if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
       const full = Math.max(ex.weight, ex.preDeloadWeight ?? 0);
-      const light = lowerWithinKit(
-        ex.exerciseId,
-        full,
-        lighterBy(loadGridFor(ex.exerciseId, smallPlates, unit), full, 0.5),
-        unit
-      );
-      return light !== null && light > 0 && light < ex.weight
+      const light = at(ex, full);
+      // Never to nothing but on a belt, whose plates can all come off
+      // (`lowerWithinKit`).
+      return light !== null && light < ex.weight
         ? { ...ex, preDeloadWeight: full, weight: light }
         : ex;
     }),
   };
+}
+
+/** A session with each leg lift at half the weight the plan goes back to.
+ *  Race week's one session and the days after a race both use it. */
+export function withLightLegs(
+  day: WorkoutDay,
+  smallPlates: boolean,
+  unit: LiftUnit
+): WorkoutDay {
+  return withLegsAt(day, (ex, full) =>
+    halfWeight(ex.exerciseId, full, smallPlates, unit)
+  );
+}
+
+/** A session past the race's days in the first week after a marathon or
+ *  longer: each leg lift where the next week starts it. The sets are the
+ *  lighter week's already. The next week takes its own step from the
+ *  stashed weight, never a step off this one. */
+function withLegsAStepBack(
+  day: WorkoutDay,
+  smallPlates: boolean,
+  unit: LiftUnit
+): WorkoutDay {
+  return withLegsAt(day, (ex, full) =>
+    stepBackWeight(ex, full, smallPlates, unit)
+  );
 }
 
 const toDo = (day: Pick<WorkoutDay, "completed" | "skipped">) =>
@@ -283,7 +359,8 @@ export function liftDatesOf(
 
 /**
  * The week after a race: `afterRaceOrder`'s order, with the leg lifts that
- * still fall on the race's days at half their weight. A day that moved
+ * still fall on the race's days at half their weight, and after a marathon or
+ * longer those on the week's other days a step back. A day that moved
  * remembers where it was (`placeBeforeRace`), so the week after this one has
  * the plan's own order back (`withPlacesBack`). Days done keep their places.
  */
@@ -295,12 +372,14 @@ export function layAfterRace(
   unit: LiftUnit
 ): WorkoutDay[] {
   const { order, inside } = afterRaceOrder(workouts, liftDates, window);
-  if (inside === 0) return workouts;
+  const stepBack = stepsBackIn(window?.distance);
+  if (inside === 0 && !stepBack) return workouts;
   let slot = 0;
   const laid = workouts.map((day) => {
     if (!toDo(day)) return day;
     const next = workouts[order[slot++]];
-    return slot <= inside ? withLightLegs(next, smallPlates, unit) : next;
+    if (slot <= inside) return withLightLegs(next, smallPlates, unit);
+    return stepBack ? withLegsAStepBack(next, smallPlates, unit) : next;
   });
   const slots = workouts.flatMap((day, i) => (toDo(day) ? [i] : []));
   if (slots.every((at, k) => order[k] === at)) return laid;

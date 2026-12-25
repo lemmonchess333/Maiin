@@ -295,6 +295,80 @@ describe("the week after a race", () => {
       expect(ex.sets, ex.exerciseId).toBe(own.get(id)?.sets);
   });
 
+  it("starts the legs there on day 6 already, after a race on Saturday", () => {
+    // Six lifts a week: the leg days are Friday and Saturday, day 6 and 7,
+    // and they were the heaviest of the fortnight, at the plan's weight.
+    const built = plan({ liftDays: 6, weeklyRunDays: 3 });
+    const own = slots(built.programState);
+    const saturday = { targetDate: "2027-04-17" };
+    const after = weekAfter(built, "marathon", saturday);
+    const legDays = after.workouts.filter(isLowerBodyDay);
+    expect(after.workouts.slice(4).every(isLowerBodyDay)).toBe(true);
+    const second = slots(
+      advanceWeek(finished(after), "intermediate", "2027-04-26")
+    );
+    const lighter = legDays
+      .flatMap((day) => day.exercises)
+      .filter((ex) => loadsTheLegs(ex) && ex.weight > 0);
+    expect(lighter.length).toBeGreaterThan(0);
+    for (const ex of lighter) {
+      const was = own.get(ex.instanceId)!;
+      expect(ex.weight, ex.exerciseId).toBeLessThan(was.weight);
+      expect(ex.weight, ex.exerciseId).toBe(second.get(ex.instanceId)?.weight);
+      expect(ex.preDeloadWeight, ex.exerciseId).toBe(was.weight);
+      // The lighter week's sets, and no more taken off.
+      expect(ex.sets, ex.exerciseId).toBe(Math.ceil(was.sets / 2));
+    }
+    const says = (state: ProgramState, day: (typeof legDays)[number]) =>
+      legFreeSessionLine(state, day, "2027-04-23");
+    for (const day of legDays)
+      expect(says(after, day)).toBe(
+        "This session’s leg lifts are a little lighter than your plan’s while your legs recover."
+      );
+    // After a half the plan's own weights are back once its days are over.
+    const half = weekAfter(built, "half", saturday);
+    for (const day of half.workouts.filter(isLowerBodyDay)) {
+      expect(says(half, day)).toBeNull();
+      for (const ex of day.exercises)
+        expect(ex.weight, ex.exerciseId).toBe(own.get(ex.instanceId)?.weight);
+    }
+  });
+
+  it("starts the legs there on every day when the race was on a Monday", () => {
+    // Its five days are over before the week begins.
+    const built = plan({ liftDays: 4 });
+    const own = slots(built.programState);
+    const after = weekAfter(built, "marathon", { targetDate: "2027-04-12" });
+    expect(names(after)).toEqual(names(built.programState));
+    for (const [id, ex] of slots(after)) {
+      const was = own.get(id)!.weight;
+      if (loadsTheLegs(ex) && was > 0) {
+        expect(ex.weight, ex.exerciseId).toBeLessThan(was);
+        expect(ex.weight, ex.exerciseId).toBeGreaterThanOrEqual(was * 0.8);
+      } else expect(ex.weight, ex.exerciseId).toBe(was);
+    }
+  });
+
+  it("calls a wide step back a little lighter, not half", () => {
+    // Dumbbells go 12.5, 10: a fifth off in one step, and half is 6.
+    const goblet = (weight: number) => ({
+      exercises: [
+        {
+          exerciseId: "goblet-squat",
+          movementCategory: "knee_dominant",
+          reps: 10,
+          sets: 2,
+          weight,
+          preDeloadWeight: 12.5,
+        } as never,
+      ],
+    });
+    const says = (weight: number) =>
+      legFreeSessionLine(past("marathon"), goblet(weight), "2027-04-24");
+    expect(says(10)).toContain("a little lighter than your plan’s");
+    expect(says(6)).toContain("about half weight");
+  });
+
   it("brings a lift near the top of a climb down as far as the rest", () => {
     const squat = {
       exerciseId: "squat",
@@ -447,7 +521,7 @@ describe("the week after a race", () => {
       "Nothing heavy for your legs in the five days after a marathon."
     );
     expect(weekAfterNextLine(skipped)).toBe(
-      "The plan is back next week, with your leg lifts a little lighter to start."
+      "The plan is back next week, with your leg lifts still a little lighter to start."
     );
     expect(weekAfterNextLine(weekAfter(built, "half"))).toBeNull();
   });

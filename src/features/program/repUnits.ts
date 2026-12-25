@@ -38,6 +38,13 @@ export const HOLD_START_SECONDS = 30;
 /** Ceiling for a hold with no authored range — past this, add load instead. */
 export const MAX_HOLD_SECONDS = 60;
 
+/** Timed holds climb in 5-second steps (N2's time axis). */
+export const HOLD_STEP_SECONDS = 5;
+/** Floor for any hold reduction (failure deload or mesocycle deload) — below
+ *  ~10s the movement stops being a hold. LIFT-EV-01 named what was a magic
+ *  literal in the deload path. */
+export const MIN_HOLD_SECONDS = 10;
+
 export function repUnitForExerciseId(
   exerciseId: string | undefined
 ): RepUnit | undefined {

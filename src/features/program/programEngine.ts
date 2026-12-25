@@ -25,7 +25,7 @@ import {
   type RaceBlockWeek,
 } from "./weekPrescription";
 import { loadsTheLegs } from "./easierToday";
-import { EASE_BACK_SHARE } from "./liftLayoff";
+import { easedBack, legBackIn } from "./easedBack";
 import { effortCueFor } from "./effortCue";
 import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
 import {
@@ -60,7 +60,7 @@ import {
 } from "./startingLoads";
 import {
   automaticStepUp,
-  lighterBy,
+  climbsInReps,
   loadGridFor,
   loweredLoad,
   lowerWithinKit,
@@ -102,7 +102,11 @@ import {
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
-import { MAX_HOLD_SECONDS } from "./repUnits";
+import {
+  HOLD_STEP_SECONDS,
+  MAX_HOLD_SECONDS,
+  MIN_HOLD_SECONDS,
+} from "./repUnits";
 import {
   hardestEffort,
   recordedReps,
@@ -350,15 +354,6 @@ function impliedDoubleRangeMax(
 }
 
 /**
- * Whether a lift at this load climbs in reps alone: a bodyweight lift with
- * no load added (D-LIFT-11, Lift4 (6)). With load added it
- * climbs and steps as any loaded lift does (Pgm8 L6).
- */
-function climbsInReps(exerciseId: string | undefined, load: number): boolean {
-  return isBodyweightExerciseId(exerciseId) && !(load > 0);
-}
-
-/**
  * The reps a lift is set, as the person reads them (Lift4 (3)): a range for
  * a lift that climbs reps before it adds weight ("8–12"), the target alone
  * for a fixed one ("5"). The range runs from the bottom the reps return to
@@ -392,13 +387,6 @@ export function prescribedRepRange(
     top: Math.max(ex.reps, top ?? ex.reps),
   };
 }
-
-/** Timed holds climb in 5-second steps (N2's time axis). */
-const HOLD_STEP_SECONDS = 5;
-/** Floor for any hold reduction (failure deload or mesocycle deload) — below
- *  ~10s the movement stops being a hold. LIFT-EV-01 named what was a magic
- *  literal in the deload path. */
-const MIN_HOLD_SECONDS = 10;
 
 /**
  * Per-exercise `performanceHistory` ceiling.
@@ -3650,8 +3638,8 @@ export function advanceWeek(
     isRaceBuildWeek(nextRaceWeek);
   if (legTrim) workouts = withRaceLegTrim(workouts, true);
   /* The second week after a marathon or longer. The week before had the legs
-     at half weight, so the plan's own is a jump: they start back as a break's
-     return does, and climb a step a session. */
+     at half weight, then a step back, so the plan's own is a jump: they start
+     at that step back again, and climb a step a session. */
   const legsBack =
     state.raceWeek === "after" &&
     raceWeek === null &&
@@ -3741,7 +3729,8 @@ export function advanceWeek(
     );
   }
   // The week after a half marathon or longer: upper-body sessions on the
-  // days nearest the race, and light legs where a full-body one falls there.
+  // days nearest the race, light legs where a full-body one falls there, and
+  // after a marathon or longer the legs a step back on the days past them.
   const raceRun =
     raceWeek === "after" && nextWeekKey
       ? raceRunBefore(state, nextWeekKey)
@@ -3820,10 +3809,9 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
 
 /**
  * The second week after a marathon or longer (`stepsBackIn`): each loaded
- * leg lift comes down as much as "Ease back in" lowers one after a break
- * (`EASE_BACK_SHARE`), climbs back a step a session, and has one set fewer
- * this week. A lift already climbing back comes down only as far as that
- * leaves it under where it is climbing to. Sessions done keep what they were.
+ * leg lift starts a step back (`legBackIn`), climbs from there a step a
+ * session, and has one set fewer this week. Sessions done keep what they
+ * were.
  */
 export function legsBackIn(
   workouts: WorkoutDay[],
@@ -3838,16 +3826,8 @@ export function legsBackIn(
           exercises: day.exercises.map((ex) => {
             if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
             const base = ex.baseSets ?? ex.sets;
-            const climbing = loweringOf(ex);
-            const { lowered: _climb, ...full } = ex;
-            const eased = easedBack(
-              climbing?.unit === "kg" ? { ...full, weight: climbing.from } : ex,
-              EASE_BACK_SHARE,
-              smallPlates,
-              unit
-            );
             return {
-              ...(climbing && eased.weight >= ex.weight ? ex : eased),
+              ...legBackIn(ex, smallPlates, unit),
               baseSets: base,
               sets: Math.max(1, base - 1),
             };
@@ -3965,63 +3945,5 @@ export function easeBackIn(state: ProgramState, share: number): ProgramState {
     })),
     easingBack: { weeksLeft: EASING_BACK_WEEKS },
     updatedAt: Date.now(),
-  };
-}
-
-function easedBack(
-  ex: ProgramExercise,
-  share: number,
-  smallPlates: boolean,
-  unit: LiftUnit
-): ProgramExercise {
-  if (climbsInReps(ex.exerciseId, ex.weight)) {
-    const timed = ex.repUnit === "seconds";
-    const step = timed ? HOLD_STEP_SECONDS : 1;
-    const floor = Math.min(timed ? MIN_HOLD_SECONDS : 4, ex.reps);
-    const cut = Math.max(step, Math.round((ex.reps * share) / step) * step);
-    return { ...ex, reps: Math.max(floor, ex.reps - cut) };
-  }
-  if (!(ex.weight > 0)) return ex;
-  // A loaded lift with nothing lighter to go to keeps its weight, and a
-  // barbell lift goes no lower than the bar; a bodyweight lift's load comes
-  // down to none, the body alone (Pgm8 L6). All three are `lowerWithinKit`.
-  const grid = loadGridFor(ex.exerciseId, smallPlates, unit);
-  const lower = (from: number) =>
-    lowerWithinKit(ex.exerciseId, from, lighterBy(grid, from, share), unit);
-  const climbing = loweringOf(ex);
-  const { stretched: _line, ...lift } = ex;
-  // Race week's legs are lighter for the week already, with the weight
-  // they go back to stashed: that weight comes down instead.
-  const stash = ex.preDeloadWeight;
-  if (typeof stash === "number" && stash > ex.weight) {
-    const back = lower(stash);
-    if (back === null) return ex;
-    return {
-      ...lift,
-      preDeloadWeight: Math.max(back, ex.weight),
-      lowered: {
-        exerciseId: ex.exerciseId,
-        from: Math.max(stash, climbing?.unit === "kg" ? climbing.from : stash),
-        unit: "kg",
-        target: ex.reps,
-        shown: true,
-      },
-    };
-  }
-  const weight = lower(ex.weight);
-  if (weight === null) return ex;
-  return {
-    ...lift,
-    weight,
-    lowered: {
-      exerciseId: ex.exerciseId,
-      from: Math.max(
-        ex.weight,
-        climbing?.unit === "kg" ? climbing.from : ex.weight
-      ),
-      unit: "kg",
-      target: ex.reps,
-      shown: true,
-    },
   };
 }

@@ -69,7 +69,13 @@ import {
   DEFAULT_PROGRAM_SETTINGS,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
-import { lastLoadFor, planLoadFor, type LastSetsMap } from "./carriedLoads";
+import { loadsTheLegs } from "./easierToday";
+import {
+  lastLoadFor,
+  planLoadFor,
+  withPlanClimb,
+  type LastSetsMap,
+} from "./carriedLoads";
 import {
   addLocalDays,
   localDateString,
@@ -115,6 +121,7 @@ import {
 import {
   layAfterRace,
   legFreeWindow,
+  stepsBackIn,
   liftDatesOf,
   raceRunBefore,
 } from "./afterRace";
@@ -1115,20 +1122,41 @@ function backFromRaceWeek(workouts: WorkoutDay[]): WorkoutDay[] {
 /**
  * A rebuild inside a lighter week keeps the week lighter (the precedence
  * table in the lifting handoff): half the sets in a lighter week, with race
- * week's one short session and light legs in the days after a long race;
- * one set fewer in the first week back. Without it, new lift days or a new
- * session length gave the week its full sets while it still read as lighter.
+ * week's one short session, light legs in the days after a long race, and the
+ * legs a step back past a marathon's; one set fewer in the first week back.
+ * Without it, new lift days or a new session length gave the week its full
+ * sets while it still read as lighter.
  */
 function keepWeekLighter(
   input: Pick<
     LiftProgramInput,
     "existingState" | "preserveHistory" | "currentDate"
   >,
-  workouts: WorkoutDay[],
+  built: WorkoutDay[],
   schedule: readonly ScheduleDay[]
 ): WorkoutDay[] {
   const kept = input.preserveHistory ? input.existingState : undefined;
-  if (!kept) return workouts;
+  if (!kept) return built;
+  // In the two weeks after a marathon or longer the legs step back from
+  // where a lift is climbing to, which days built again would have lost.
+  const legsStepBack =
+    kept.raceWeek === "back" ||
+    (kept.raceWeek === "after" && stepsBackIn(raceRunKept(input)?.distance));
+  const workouts = legsStepBack
+    ? built.map((day) => ({
+        ...day,
+        exercises: day.exercises.map((ex) =>
+          loadsTheLegs(ex)
+            ? withPlanClimb(
+                ex,
+                kept.workouts,
+                kept.settings?.smallPlates === true,
+                kept.settings?.loadUnit ?? "kg"
+              )
+            : ex
+        ),
+      }))
+    : built;
   if (kept.currentPhase === "deload") {
     const lighter = applyDeload(workouts);
     const smallPlates = kept.settings?.smallPlates === true;

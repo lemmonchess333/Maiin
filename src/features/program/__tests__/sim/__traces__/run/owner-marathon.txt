@@ -416,16 +416,16 @@ w26 2026-08-31  plan week 25 deload (race: race)  1/1 sessions  40–40 min
   · 2026-09-06: the app derived a benchmark from a race, 42.2 km in 318:36 (VDOT 26.6, true 33.0)
 
 w27 2026-09-07  plan week 28 deload (race: after)  5/6 sessions  38–41 min
-  squat           plan 87.5 × 10 × 2  1RM 109.7 logged 116.7  87.5×[10,10] hold
+  squat           plan 77.5 × 10 × 2  1RM 109.7 logged 103.3  77.5×[10,10] hold
   bench-press     plan 65 × 11 × 2  1RM 86.9 logged 88.8  65×[11,11] hold
-  deadlift        plan 120 × 7 × 2  1RM 142.5 logged -
+  deadlift        plan 107.5 × 7 × 2  1RM 142.4 logged -
   overhead-press  plan 42.5 × 9 × 2  1RM 54.3 logged 55.3  42.5×[9,9] hold | 40×[11,11] hold
   sets/days: Chest 12/2 · FrontDelts 12/2 · SideDelts 4/2 · RearDelts 16/2 · Triceps 16/2 · Lats 12/2 · UpperBack 16/5 · LowerBack 2/1 · Biceps 16/2 · Quads 4/1 · Hamstrings 6/1 · Glutes 6/1 · Calves 4/1
 
 w28 2026-09-14  plan week 29 progression (race: back)  6/6 sessions  45–62 min
-  squat           plan 80 × 12 × 2  1RM 109.9 logged 108.5  77.5×[12,12] step | 77.5×[10,10,10] step
+  squat           plan 80 × 12 × 2  1RM 109.8 logged 108.5  77.5×[12,12] step | 77.5×[10,10,10] step
   bench-press     plan 65 × 11 × 4  1RM 87.0 logged 88.8  65×[11,9,7,6] hold
-  deadlift        plan 110 × 7 × 2  1RM 142.7 logged 132.6  107.5×[7] 100×[5] step
+  deadlift        plan 110 × 7 × 2  1RM 142.6 logged 132.6  107.5×[7] 100×[5] step
   overhead-press  plan 42.5 × 9 × 4  1RM 54.4 logged 56.7  42.5×[9,9,7,6] miss | 42.5×[10,9,7,5] miss
   sets/days: Chest 23/2 · FrontDelts 23/2 · SideDelts 6/2 · RearDelts 29/2 · Triceps 30/2 · Lats 23/2 · UpperBack 29/6 · LowerBack 5/2 · Biceps 30/2 · Quads 9/2 · Hamstrings 14/2 · Glutes 14/2 · Calves 6/2 · Abs 3/1
 
@@ -453,7 +453,7 @@ w31 2026-10-05  plan week 32 deload  6/6 sessions  38–43 min
   · 2026-10-10: server ended recovery
 
 w32 2026-10-12  plan week 33 progression  5/6 sessions  56–61 min
-  squat           plan 87.5 × 10 × 4  1RM 110.5 logged 119.0  85×[10,10,10,10] step | 85×[12,12,12] step
+  squat           plan 87.5 × 10 × 4  1RM 110.4 logged 119.0  85×[10,10,10,10] step | 85×[12,12,12] step
   bench-press     plan 65 × 11 × 4  1RM 87.4 logged 88.8  65×[11,11,11,9] hold
   deadlift        plan 117.5 × 7 × 3  1RM 143.5 logged 141.8  115×[7] 100×[5] 115×[7] step
   overhead-press  plan 42.5 × 10 × 4  1RM 54.6 logged 56.7  37.5×[11,11,11,11] step | 42.5×[10,10,10,8] hold
@@ -467,7 +467,7 @@ w33 2026-10-19  plan week 34 progression  6/6 sessions  56–62 min
   sets/days: Chest 23/2 · FrontDelts 23/2 · SideDelts 6/2 · RearDelts 29/2 · Triceps 30/2 · Lats 23/2 · UpperBack 31/6 · LowerBack 7/2 · Biceps 30/2 · Quads 13/2 · Hamstrings 20/2 · Glutes 20/2 · Calves 9/2 · Abs 3/1
 
 w34 2026-10-26  plan week 35 progression  5/6 sessions  56–61 min
-  squat           plan 87.5 × 11 × 4  1RM 110.8 logged 116.7  87.5×[10,10,10,10] reps | 87.5×[9,9,9] reps
+  squat           plan 87.5 × 11 × 4  1RM 110.7 logged 116.7  87.5×[10,10,10,10] reps | 87.5×[9,9,9] reps
   bench-press     plan 65 × 11 × 4  1RM 87.5 logged 88.8  65×[11,11,9,7] hold
   deadlift        plan 120 × 8 × 3  1RM 143.9 logged 148.0  120×[7] 100×[5] 120×[7] reps
   overhead-press  plan 42.5 × 12 × 4  1RM 54.7 logged 58.1  42.5×[11,11,11,11] reps | 42.5×[10,10,8,6] hold
@@ -475,7 +475,7 @@ w34 2026-10-26  plan week 35 progression  5/6 sessions  56–61 min
 
 summary
   sessions 170/193 · lighter weeks 9 · rule failures none
-  squat           1RM 100.0 → 110.8 (10.8%) · plan 85 → 87.5 kg · 57 sessions: 15 steps, 13 rep climbs, 25 holds, 2 misses, 2 lowered, 0 own weight
+  squat           1RM 100.0 → 110.7 (10.7%) · plan 85 → 87.5 kg · 57 sessions: 15 steps, 13 rep climbs, 25 holds, 2 misses, 2 lowered, 0 own weight
   bench-press     1RM 80.0 → 87.5 (9.4%) · plan 55 → 65 kg · 29 sessions: 3 steps, 3 rep climbs, 17 holds, 4 misses, 1 lowered, 1 own weight
   deadlift        1RM 130.0 → 143.9 (10.7%) · plan 100 → 120 kg · 28 sessions: 6 steps, 6 rep climbs, 15 holds, 0 misses, 0 lowered, 1 own weight
   overhead-press  1RM 50.0 → 54.7 (9.4%) · plan 35 → 42.5 kg · 60 sessions: 12 steps, 6 rep climbs, 23 holds, 11 misses, 6 lowered, 2 own weight

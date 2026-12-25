@@ -612,7 +612,12 @@ last two of the week's five. No session is dropped, and the plan's own order
 (`placeBeforeRace`) is back the week after. After a half marathon its weights
 are too. After a marathon or longer that second week is marked `back`: each
 loaded leg lift starts 10% down, as after a break (`legsBackIn`), climbs a
-step a session, and has one set fewer that week. The race the days count from
+step a session, and has one set fewer that week. A leg lift in the first week
+past the five days starts at that same weight (`legBackIn`, one rule for
+both), with the lighter week's sets and the plan's weight stashed, so the
+weight only climbs from the race on: at the plan's weight, day 6 was heavier
+than day 9. Lift days changed in either week keep the weight each leg lift
+climbs back to (`withPlanClimb`). The race the days count from
 is kept on the plan (`raceRun`) until the week after it ends, so booking the
 next race on race day changes none of this. The lighter week's words say
 "fewer sets", because `applyDeload` rounds up: three become two. In the taper,

@@ -284,9 +284,9 @@ w20 2026-07-20  plan week 20 deload (race: race)  1/1 sessions  36–36 min
   · 2026-07-25: server entered recovery until 2026-08-22
 
 w21 2026-07-27  plan week 24 deload (race: after)  1/2 sessions  36–36 min
-  squat           plan 85 × 12 × 2  1RM 107.8 logged 59.5  42.5×[12,12] hold
+  squat           plan 77.5 × 12 × 2  1RM 107.8 logged 59.5  42.5×[12,12] hold
   bench-press     plan 57.5 × 11 × 2  1RM 84.1 logged 78.6  57.5×[11,11] hold
-  deadlift        plan 120 × 8 × 2  1RM 140.1 logged -
+  deadlift        plan 107.5 × 8 × 2  1RM 140.1 logged -
   overhead-press  plan 42.5 × 10 × 2  1RM 52.4 logged -
   sets/days: Chest 2/1 · FrontDelts 2/1 · RearDelts 2/1 · Triceps 2/1 · Lats 2/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 2/1 · Quads 2/1 · Hamstrings 4/1 · Glutes 4/1
 

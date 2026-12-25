@@ -317,6 +317,18 @@ export function loadGridFor(
   return kit.stack;
 }
 
+/**
+ * Whether a lift at this load climbs in reps alone: a bodyweight lift with
+ * no load added (D-LIFT-11, Lift4 (6)). With load added it
+ * climbs and steps as any loaded lift does (Pgm8 L6).
+ */
+export function climbsInReps(
+  exerciseId: string | undefined,
+  load: number
+): boolean {
+  return isBodyweightExerciseId(exerciseId) && !(load > 0);
+}
+
 /** The next weight up, when it is no more than about 15% heavier. */
 export function automaticStepUp(grid: LoadGrid, weight: number): number | null {
   const next = grid.above(weight);
