@@ -484,8 +484,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/decline-db-press/1.webp",
     sourceSha256:
-      "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0",
-    sha256: "38a2850f3203b41ae0e4153e4f83ea15ddf203734ff447c7fca42ae3e4c28baf",
+      "b53d47e7f43ae5cb3c2c26a2bfd3568e436d0e5f984ac64256c86bead6b1dd3f",
+    sha256: "d1f66152007cfc4cf8e094b60e32c32d6805377986e8e9e10376a4d5bd24efc5",
   },
   "decline-sit-up": {
     src: "form-art/decline-sit-up.webp",

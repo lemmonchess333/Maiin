@@ -117,11 +117,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.2383, top: 0.0247, width: 0.5119, height: 0.8651 },
     beats: [0, 5, 9, 17, 24, 26],
   },
-  "decline-db-press": {
-    box: { left: 0.0252, top: 0.1836, width: 0.9523, height: 0.6274 },
-    beats: [1, 9, 24, 36, 62, 70],
-    video: { src: "form-art/clips/decline-db-press.mp4", frames: 71, fps: 20 },
-  },
   "ez-bar-curl": {
     box: { left: 0.189, top: 0.0086, width: 0.5748, height: 0.9227 },
     beats: [38, 52, 65, 70, 12, 27],

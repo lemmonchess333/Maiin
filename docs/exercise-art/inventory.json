@@ -4,7 +4,7 @@
   "existingSets": 0,
   "newlyApproved": 0,
   "ownerReleasedWithFindings": 152,
-  "releasedBytes": 338636046,
+  "releasedBytes": 338653718,
   "errors": [],
   "inventory": [
     {
@@ -59,7 +59,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1879972
+      "bytes": 1897644
     },
     {
       "id": "db-flyes",
