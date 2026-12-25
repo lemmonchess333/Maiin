@@ -56,6 +56,9 @@ export interface LighterThan {
   /** The lift was climbing back to it a step a session, not down for the
    *  week or the day: a miss then says what the person can lift. */
   climbing?: true;
+  /** The person took the session easier; the plan had the lift at its own
+   *  weight. */
+  easier?: true;
 }
 
 /** The full weight behind a lift as a session asked for it, or undefined
@@ -74,7 +77,25 @@ export function lighterThan(
     };
   const full =
     planned?.exerciseId === ex.exerciseId ? planWeightOf(planned) : 0;
-  return full > ex.weight ? { weightKg: full, reps: ex.reps } : undefined;
+  return full > ex.weight
+    ? { weightKg: full, reps: ex.reps, easier: true }
+    : undefined;
+}
+
+/** Whether the plan held a lift under its own weight that session, so what
+ *  was lifted says nothing of the person's strength: a race's weeks, a
+ *  break's way back, a lighter week. Not a session they took easier, nor one
+ *  they lifted at that weight or more anyway. */
+export function heldLighter(
+  weightKg: number,
+  own: LighterThan | undefined
+): boolean {
+  return (
+    !!own &&
+    !own.easier &&
+    weightKg < own.weightKg &&
+    !sameWeight(weightKg, own.weightKg)
+  );
 }
 
 /** What a last session says a person lifts at the plan's own weight. */

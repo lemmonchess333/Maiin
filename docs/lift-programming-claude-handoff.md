@@ -620,8 +620,9 @@ one rule for both), with the lighter week's sets and the plan's weight
 stashed, so each session's leg lifts only climb from the race on: at the
 plan's weight, day 6 was heavier than day 9. The same lift at other reps in
 another session has its own weight. A lift brought down for a race or a break
-carries `rested` on its `lowered` record until it is lifted, so easing back
-after the race, or saving the plan, never takes the step twice. Lift days
+carries `rested` on its `lowered` record for the whole climb back, and
+`lifted` once a session has lifted it, so easing back after the race, or
+saving the plan, never takes the step twice. Lift days
 changed in either week keep the weight each leg lift climbs back to
 (`withPlanClimb`); a lift put in another's place starts from the plan's own
 weight and is as light as the week (`standInLoads` for Replace and Swap,
@@ -651,6 +652,17 @@ lighter (a lighter week, a race's weeks, the way back up, an easier session).
 The saved exercise carries it (`lighterThan`, read by `fullLoadOf`), so a
 stand-in used every session is as light as its slot, once, and climbs back a
 step a session.
+
+STATUS 2026-12-25: the way back from a race or a break ends at the weight the
+lift came down from, whatever changes on the way (`restingFrom`): lift days
+built again, a new focus, a block, Replace, Reset programme, and another race,
+whose cuts are taken from that weight too. An easier session that gets every
+rep, or any session with automatic progression off, still climbs a step
+(`backUpAStep`); neither adds load past it. Reset programme, or a new number
+of lift days, in race week or the weeks after keeps the week as it was
+(`weekStartedOver`). A lift swapped in is no heavier than the weeks after a
+marathon start it only where its slot is that light; in a taper it is as much
+lighter as the slot.
 
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
