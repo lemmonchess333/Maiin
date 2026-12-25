@@ -3196,7 +3196,10 @@ export default function WorkoutSession({
                   "min-w-0 truncate text-base font-bold text-foreground",
                   // Beside Finish at the largest text on a small phone one
                   // letter of it was left; it is still read out.
-                  finishEarlyOffered && "@max-[10em]:sr-only"
+                  // Just above that it takes two lines: cut to "Full …",
+                  // sessions A, B and C looked the same.
+                  finishEarlyOffered &&
+                    "@max-[10em]:sr-only @min-[11em]:@max-[15em]:line-clamp-2 @min-[11em]:@max-[15em]:whitespace-normal @min-[11em]:@max-[15em]:leading-tight"
                 )}
               >
                 {dayLabel ?? liftDayLine(sessionName)}
