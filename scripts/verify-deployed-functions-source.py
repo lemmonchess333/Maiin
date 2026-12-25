@@ -69,6 +69,8 @@ def source_targets():
     training_paths = ["index.js", "package-lock.json", "lib/stateTransition.js", "lib/workoutCorrections.js", "lib/programCommands.js"]
     deletion_paths = ["index.js", "package-lock.json", "accountDeletion.js", "lib/spaceIds.js",
                       "lib/accountDeletionSocial.js", "lib/accountDeletionRetry.js",
+                      "lib/orphanSubscriptionAlert.js", "lib/webSubscription.js",
+                      "lib/webSubscriptionEmail.js",
                       "lib/accountDeletionLocks.js", "lib/accountDeletionAuth.js",
                       "lib/accountDeletionLedger.js", "lib/accountDeletionMinimisation.js",
                       "lib/accountDeletionStatus.js", "lib/commentReactions.js",
@@ -94,7 +96,8 @@ def source_targets():
     revenuecat_paths = ["revenueCat.js", "lib/revenueCatEntitlement.js", "lib/trialReminder.js",
                         "lib/webSubscription.js", "lib/webSubscriptionNotice.js",
                         "lib/webSubscriptionEmail.js", "lib/webPlanInformation.js",
-                        "lib/authEmail.js", "email/accountEmails.js"]
+                        "lib/authEmail.js", "email/accountEmails.js",
+                        "lib/orphanSubscriptionAlert.js"]
     # Soc15 call 3: the leagues' one writer, its rules and its planned count.
     league_lib = ["lib/leagues.js", "lib/leagueRules.js", "lib/leaguePlanned.js"]
     # Soc15: the live pulse's one writer, and the deletion guard it reads.

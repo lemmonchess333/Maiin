@@ -25,6 +25,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
 import { isAppleRelayEmail } from "@/lib/appleRelay";
+import { websiteCanCharge } from "@/lib/websiteSubscription";
 import { DELETE_ACCOUNT_ANCHOR } from "@/lib/healthConsent";
 
 /** Apple manage-subscriptions deep-link. Works on iOS (opens
@@ -33,25 +34,6 @@ import { DELETE_ACCOUNT_ANCHOR } from "@/lib/healthConsent";
  *  deletion guidance. */
 const APPLE_MANAGE_SUBSCRIPTIONS_URL =
   "https://apps.apple.com/account/subscriptions";
-
-/** RevenueCat's stores for a purchase made on the website (RevenueCat
- *  Billing, Paddle, a Stripe purchase sent to RevenueCat), as
- *  functions/lib/revenueCatEntitlement.js maps them to "stripe". */
-const WEB_STORES = ["rc_billing", "paddle", "stripe"];
-/** How long after a refused renewal the card is still tried (30 days, and
- *  one for the clock: functions/lib/webSubscription.js). */
-const WEB_RETRY_MS = 31 * 86_400_000;
-
-/** Whether the server's record of a year bought on the website can still
- *  take a payment: it renews, or its renewal is being tried again. */
-function webSubscriptionCharges(
-  record: Record<string, unknown> | null | undefined
-): boolean {
-  if (!record) return false;
-  if (record.status === "renewing") return true;
-  const due = Date.parse(String(record.endsAt));
-  return record.status === "billing" && Date.now() - due < WEB_RETRY_MS;
-}
 
 interface AccountSectionProps {
   user: User | null;
@@ -124,29 +106,9 @@ function AccountSectionContent({
     !!profile?.appleOriginalTransactionId ||
     profile?.subscriptionSource === "ios_iap";
   const [showAppleWarning, setShowAppleWarning] = useState(false);
-  // A subscription bought on the website (RevenueCat Billing): deleting the
-  // account does not cancel it, and Tropos has no way to from here, so it
-  // kept renewing on a card for an account that no longer existed
-  // (November 2026 security audit, item O3, in PR #3411). A legacy
-  // Stripe Checkout subscription carries its own id and is cancelled by
-  // the deletion itself (functions/lib/accountDeletionRetry.js).
-  // Read from the RevenueCat record the server keeps: a website store, the
-  // entitlement active and renewal on. A subscription already cancelled
-  // (renewal off) renews no more, and a lifetime purchase never did, so
-  // neither is warned about. The server's own record of the website's
-  // contract comes first: it is there beside an App Store subscription,
-  // and while a refused renewal is still being tried with Pro off, two
-  // cases the entitlement says nothing about.
-  const revenueCat = profile?.revenueCat;
-  const hasWebSubscription =
-    webSubscriptionCharges(profile?.webSubscription) ||
-    (profile?.subscriptionTier === "pro" &&
-      !profile?.stripeSubscriptionId &&
-      revenueCat?.entitlementActive === true &&
-      typeof revenueCat.store === "string" &&
-      WEB_STORES.includes(revenueCat.store) &&
-      revenueCat.willRenew !== false &&
-      revenueCat.period !== null);
+  // A subscription bought on the website: deleting the account does not
+  // cancel it (November 2026 security audit, item O3, in PR #3411), so
+  // the person is told first.
   const [showWebWarning, setShowWebWarning] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [password, setPassword] = useState("");
@@ -476,7 +438,7 @@ function AccountSectionContent({
                 // user has an IAP-originated subscription. Apple's API
                 // doesn't expose admin cancellation; we must hand them
                 // off to the App Store before purge.
-                if (hasWebSubscription) {
+                if (websiteCanCharge(profile, Date.now())) {
                   setShowWebWarning(true);
                 } else if (hasAppleSubscription) {
                   setShowAppleWarning(true);

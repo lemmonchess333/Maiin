@@ -555,7 +555,8 @@ exports.deleteMyAccount = functions
 exports.resumeAccountDeletions = functions
   .runWith({
     ...SCHEDULED_CAP,
-    // RESEND_API_KEY: the email that tells the owner a deletion is stuck.
+    // RESEND_API_KEY: the emails that tell the owner a deletion is stuck, or
+    // that a deleted account's website subscription can still charge.
     secrets: [STRIPE_SECRET_KEY, BILLING_HMAC_SECRET, RESEND_API_KEY],
   })
   .pubsub.schedule("every 5 minutes")
@@ -566,7 +567,11 @@ exports.resumeAccountDeletions = functions
       const firestore = admin.firestore();
       const deadline = Date.now() + 450000;
       try {
-        await retry.retryBilling({ firestore, logger: functions.logger });
+        await retry.retryBilling({
+          firestore,
+          logger: functions.logger,
+          sendEmail: sendViaResend,
+        });
       } catch (error) {
         functions.logger.error("deleteAccount.billing_retry_failed", {
           code: error.code || "unavailable",

@@ -22,6 +22,7 @@ const { readReportedPrice } = require("./lib/trialReminder");
 const activationBilling = require("./lib/activationBilling");
 const webSubscription = require("./lib/webSubscription");
 const { sendWebSubscriptionNotice } = require("./lib/webSubscriptionNotice");
+const orphanSubscriptionAlert = require("./lib/orphanSubscriptionAlert");
 const { authEmail, redact } = require("./lib/authEmail");
 const { sendViaResend } = require("./email/accountEmails");
 
@@ -379,6 +380,13 @@ async function handleWebhook(req, res, deps) {
           eventType: event.type,
           uid,
         });
+        // The owner is told about a website payment, and cancels it.
+        await orphanSubscriptionAlert.queueOrphanCharge({
+          firestore: db,
+          uid,
+          event,
+          eventId,
+        });
         results.push("skipped-account-deleted");
         continue;
       }
@@ -390,6 +398,14 @@ async function handleWebhook(req, res, deps) {
         logger,
         confirm,
       });
+      if (synced.result === "no-user") {
+        await orphanSubscriptionAlert.queueOrphanCharge({
+          firestore: db,
+          uid,
+          event,
+          eventId,
+        });
+      }
       logger.log(
         `revenueCatWebhook: ${event.type} for uid=${uid}: ${synced.result}`
       );

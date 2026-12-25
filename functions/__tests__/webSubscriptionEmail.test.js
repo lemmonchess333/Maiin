@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const {
   buildWebSubscriptionEmail,
   buildDoublePaymentAlert,
+  buildOrphanSubscriptionAlert,
 } = require("../lib/webSubscriptionEmail");
 const { NOTICES } = require("../lib/webSubscription");
 const { webPlanInformation } = require("../lib/webPlanInformation");
@@ -171,7 +172,10 @@ describe("every one of them", () => {
       buildDoublePaymentAlert({
         uid: "uid-1",
         conflict: { stores: ["ios_iap", "rc_billing"] },
-      })
+      }),
+      ...["deleted", "charged"].map((alert) =>
+        buildOrphanSubscriptionAlert({ alert, uid: "uid-1", sandbox: true })
+      )
     );
     for (const { subject, text, html } of all) {
       expect(`${subject}\n${text}`).not.toMatch(

@@ -140,7 +140,13 @@ submitting".
       GitHub, Settings, Secrets and variables, Actions, Variables. Passing:
       `REVENUECAT_WEB_PURCHASE_TOKEN` is not set, and
       `https://troposfit.com/pro/buy` answers 404. It stays that way until
-      every row under "Pro by card on the website" passes.
+      every row under "Pro by card on the website" passes. Four of them
+      are the payment review's (25 December 2026): the link that cancels
+      opens, a refused renewal can be cancelled, a deleted account's
+      subscription reaches the alert inbox, and an address nobody verified
+      is not put on the payment page. Two more need RevenueCat's v2 key
+      and the pull request that uses it: the signed link to the
+      subscription itself, and cancelling it as its account is deleted.
       From: "Pro by card on the website".
 - [ ] **15. The website points at the App Store.** Added 25 December 2026.
       On release day only: open `https://apps.apple.com/app/id6762416918`

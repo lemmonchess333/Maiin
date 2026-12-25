@@ -260,6 +260,35 @@ function planWebSubscription({ stored, subscriptions, nowMs, timeZone }) {
   return { ...record, nextNoticeAt: nextNoticeAt(record, { nowMs, timeZone }) };
 }
 
+/**
+ * Whether an account's stored record says that a website subscription can
+ * still charge its card: the contract renews, or its last renewal was
+ * refused or has not arrived and is still inside the days RevenueCat tries
+ * for. Without a contract of ours (Paddle's sales, a trial) it is read from
+ * the entitlement. The app's copy, which warns before a deletion, is
+ * src/lib/websiteSubscription.ts, held to this one by its cross-test.
+ */
+function storedCanCharge(user, nowMs) {
+  if (!user) return false;
+  const record = user.webSubscription;
+  if (record && record.status === "renewing") return true;
+  if (record && (record.status === "billing" || record.status === "ended")) {
+    const due = dateMs(record.endsAt);
+    if (due !== null && nowMs - due <= BILLING_RECOVERY_MS) return true;
+  }
+  const revenueCat = user.revenueCat;
+  return (
+    user.subscriptionTier === "pro" &&
+    // A legacy Stripe Checkout one, which the deletion cancels itself.
+    !user.stripeSubscriptionId &&
+    !!revenueCat &&
+    revenueCat.entitlementActive === true &&
+    WEB_STORES.has(revenueCat.store) &&
+    revenueCat.willRenew !== false &&
+    revenueCat.period !== null
+  );
+}
+
 /* ------------------------------ The emails ----------------------------- */
 
 /** 10:00 in the person's zone, `days` before the day the year ends. */
@@ -446,6 +475,7 @@ module.exports = {
   canCharge,
   readSubscriptions,
   planWebSubscription,
+  storedCanCharge,
   owedNotices,
   dueNotice,
   nextNoticeAt,

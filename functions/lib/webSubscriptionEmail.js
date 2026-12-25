@@ -348,4 +348,39 @@ function buildDoublePaymentAlert({ uid, conflict }) {
   };
 }
 
-module.exports = { buildWebSubscriptionEmail, buildDoublePaymentAlert };
+/**
+ * To the owner, when a website subscription goes on charging for an account
+ * that has gone (lib/orphanSubscriptionAlert.js). The account's id is how
+ * RevenueCat finds the customer; nothing else about them is in it.
+ */
+function buildOrphanSubscriptionAlert({ alert, uid, sandbox }) {
+  const charged = alert === "charged";
+  const subject = charged
+    ? "Someone was charged for Pro with no Tropos account"
+    : "Cancel a subscription: its Tropos account was deleted";
+  const lines = charged
+    ? [
+        "A payment was taken for a subscription bought on troposfit.com, and there is no Tropos account to use it. The account was deleted, or was never set up.",
+        "Find the customer in RevenueCat. Refund the payment and cancel the subscription, so it doesn’t renew.",
+      ]
+    : [
+        "Someone deleted their Tropos account, and the subscription they bought on troposfit.com can still charge their card.",
+        "Find the customer in RevenueCat and cancel the subscription, unless they have done it already. If its last renewal was refused, check afterwards that the payment isn’t tried again.",
+        "Tropos’s reminders before a renewal stop with the account, so nothing else tells them.",
+      ];
+  if (sandbox)
+    lines.push("This is a sandbox purchase, so no real card is charged.");
+  const rows = [["RevenueCat customer", uid]];
+  const footer = `Sent once for each ${charged ? "payment" : "deleted account"}.`;
+  return {
+    subject,
+    text: plainText({ rows, paragraphs: lines, footer }),
+    html: html({ heading: subject, rows, paragraphs: lines, footer }),
+  };
+}
+
+module.exports = {
+  buildWebSubscriptionEmail,
+  buildDoublePaymentAlert,
+  buildOrphanSubscriptionAlert,
+};
