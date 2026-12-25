@@ -596,14 +596,20 @@ describe("getRaceGoalPlannerState — the runway from the running starting point
     const plain = at("marathon", weeksOut(12), null);
     expect(plain.status).toBe("healthy");
     expect(plain.statusTitle).toBe("Good runway");
-    // ...but from a 25-minute longest run the long run reaches 14 km.
+    // ...but from a 25-minute longest run the long run reaches 1 h 15 min.
+    // Both are said by time, as the plan's long runs are: no pace of theirs
+    // is known (C1).
     const s = at("marathon", weeksOut(12), start);
     expect(s.status).toBe("healthy");
-    // Run24 (6): a marathon plan with these weeks climbs 2 km a week to 26.
-    expect(s.shortOfRace).toEqual({ reaches: "14 km", raceNeeds: "26 km" });
+    // Run24 (6): a marathon plan with these weeks climbs 2 km a week to 26,
+    // 2 h 15 min on the time ladder.
+    expect(s.shortOfRace).toEqual({
+      reaches: "1 h 15 min",
+      raceNeeds: "2 h 15 min",
+    });
     expect(s.statusTitle).toBe("Short runway for your running");
     expect(s.statusDescription).toBe(
-      "Starting from your running now, the long run builds to about 14 km before race week, where a marathon plan with these weeks builds to 26 km. A later race or a shorter one gives it time."
+      "Starting from your running now, the long run builds to about 1 h 15 min before race week, where a marathon plan with these weeks builds to 2 h 15 min. A later race or a shorter one gives it time."
     );
   });
 
@@ -616,9 +622,24 @@ describe("getRaceGoalPlannerState — the runway from the running starting point
     const half = at("half", weeksOut(14), start);
     expect(half.shortOfRace).toBeNull();
     expect(at("half", weeksOut(12), start).shortOfRace).toEqual({
-      reaches: "16 km",
-      raceNeeds: "20 km",
+      reaches: "1 h 15 min",
+      raceNeeds: "1 h 45 min",
     });
+  });
+
+  it("says kilometres once a pace is known, and never mixes the two", () => {
+    const s = getRaceGoalPlannerState({
+      ...base,
+      distance: "marathon",
+      targetDate: weeksOut(12),
+      currentDate: monday,
+      liftDays: 4,
+      weeklyRunDays: 6,
+      runningBaseline: start,
+      easyPaceSPerKm: 360,
+    });
+    expect(s.shortOfRace?.reaches).toMatch(/ km$/);
+    expect(s.shortOfRace?.raceNeeds).toMatch(/ km$/);
   });
 
   it("adds the line to a compressed plan's", () => {
@@ -668,6 +689,13 @@ describe("getRaceGoalPlannerState — the words for a race too close", () => {
     expect(s.status).toBe("compressed");
     expect(s.statusDescription).toBe(
       "There’s no time for a long run before race day, and a marathon is 42.2 km. A later race or a shorter one gives it time. No tempo or intervals."
+    );
+  });
+
+  it("with no pace known, the long run by time is weighed too and said in time (C1)", () => {
+    const s = at("marathon", 5, { runningBaseline: starting(200, 90) });
+    expect(s.statusDescription).toMatch(
+      /^By race day the plan’s long run gets to 1 h( \d+ min)?, and a marathon is 42\.2 km\./
     );
   });
 

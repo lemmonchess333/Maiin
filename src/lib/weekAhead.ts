@@ -20,6 +20,7 @@ import type { DistanceUnit } from "./distanceUnits";
 import { runHeaderLine } from "./runHeaderLine";
 import { runTemplateName, runTypeTitle } from "./runLabels";
 import { plannedRunDose } from "./runDose";
+import { longRunPaceSPerKm } from "./sizingPace";
 import { resolveRunPlan } from "./runPlanResolver";
 import { beforeStart, startDayKey } from "./startDay";
 import {
@@ -165,7 +166,12 @@ export function weekAheadView({
                 ? runTemplateName(template.name, unit)
                 : runTypeTitle(runDay.type),
               dose: template
-                ? plannedRunDose(template, profile?.runFitness, unit)
+                ? plannedRunDose(
+                    template,
+                    profile?.runFitness,
+                    unit,
+                    longRunPaceSPerKm(profile, programState?.runPlan)
+                  )
                 : null,
             },
     };

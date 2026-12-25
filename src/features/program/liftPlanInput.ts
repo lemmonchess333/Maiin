@@ -9,6 +9,7 @@
 import type { LastSetsMap } from "./carriedLoads";
 import { rollingGoalOf } from "./programMaintenance";
 import type { UserProfile } from "@/lib/auth";
+import { profileAge } from "@/lib/age";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { localDateString } from "@/lib/dateHelpers";
@@ -178,11 +179,18 @@ export function liftPlanInput({
     // D-LIFT-5: bodyweight-relative first loads on a rebuild.
     bodyweightKg: profile.weightKg,
     sex: profile.sex,
+    age: profileAge(profile),
     liftDays: draft.liftDays,
     // Lift4 (5): a new plan is fitted to the session length; a changed one
     // re-fits the plan the person has, sets only.
     sessionMinutes: draft.sessionMinutes,
     previousSessionMinutes: saved.sessionMinutes,
+    previousLimits: {
+      injuries: saved.injuries,
+      equipment: saved.equipment,
+      barbellAtHome: saved.barbellAtHome,
+      pullUpBar: saved.pullUpBar,
+    },
     // Pgm5 (Q1): the split is not chosen here; the stored value is threaded
     // inertly so the profile updates stay consistent.
     preferredSplit:

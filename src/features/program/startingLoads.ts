@@ -6,7 +6,8 @@
  * start identically — unrealistic for the most-seen state (every new user).
  * This derives a bodyweight-relative starting WORKING weight per movement
  * pattern from data onboarding already captures: bodyweight, experience, sex.
- * No new persisted field — the bodyweight-relative option from the audit.
+ * Age counts too, from the year of birth (`ageFactor`, H2). No new persisted
+ * field: the bodyweight-relative option from the audit.
  *
  * The multiples are deliberately CONSERVATIVE working weights for the goal rep
  * range (~8 reps), not 1RMs — a slightly-light start is self-correcting (the
@@ -19,6 +20,7 @@ import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { BAR_KG, barWeight } from "./warmupRamp";
 import type { LiftUnit } from "@/lib/liftLoad";
 import {
+  automaticStepUp,
   equipmentGridFor,
   loadGridFor,
   noLighterThanTheBar,
@@ -30,6 +32,7 @@ import {
 } from "./injurySubstitutions";
 import { MAX_WEEKLY_LIFT_EXPOSURES } from "./overlapModel";
 import { figureForSex, type Sex } from "@/lib/sex";
+import { profileAge } from "@/lib/age";
 
 import type {
   Experience,
@@ -54,10 +57,13 @@ export type { Experience };
 export interface StartingLoadContext {
   bodyweightKg: number;
   experience: Experience;
-  /** Scales the estimate by the same factor for every movement
-   *  (`SEX_FACTOR`). None stored, or any other value, takes the midpoint
-   *  of the male and female figures (`figureForSex`), never male. */
+  /** Scales the estimate by the movement's factor (`sexFactor`). None
+   *  stored, or any other value, takes the midpoint of the male and female
+   *  figures (`figureForSex`), never male. */
   sex?: string;
+  /** In years. Lightens a first weight from 40 up (`ageFactor`); absent,
+   *  nothing is taken off. */
+  age?: number;
   /** The lifter's unit (Lift18): an lb lifter's starts are weights their lb
    *  kit makes. Kg when absent. */
   unit?: LiftUnit;
@@ -93,11 +99,61 @@ const BW_MULTIPLE: Record<MovementCategory, Record<Experience, number>> = {
 };
 
 /** The share of a man's first weight each sex starts on. Someone who did
- *  not say starts on the mean, 0.875 (owner, 22 November 2026). */
+ *  not say starts on the mean (owner, 22 November 2026): 0.875, or 0.8 for
+ *  a press past the beginner's level. */
 export const SEX_FACTOR: Readonly<Record<Sex, number>> = {
   male: 1,
   female: 0.75,
 };
+
+/**
+ * The same share for a press, bench or overhead, once past a beginner's
+ * level (H2, December 2026). At their first meets, women of 18 to 39 lift
+ * 0.59 to 0.60 of what men do per kg of bodyweight on the bench, 0.73 on
+ * the squat and 0.76 on the deadlift (OpenPowerlifting's public file of 19
+ * December 2026), so one factor opened a woman's presses too heavy. Those
+ * are competitors, and the bench is the only press there, so the size is a
+ * Tropos heuristic. Beginners keep 0.75: under it most women's first bench
+ * press would be lighter than the empty 20 kg bar. And it never costs anyone
+ * a barbell press (`eased`): one the 0.75 kept on the bar starts there.
+ */
+export const PRESS_SEX_FACTOR: Readonly<Record<Sex, number>> = {
+  male: 1,
+  female: 0.6,
+};
+
+function sexFactor(
+  category: MovementCategory,
+  { sex, experience }: StartingLoadContext
+): number {
+  const press = category === "horizontal_push" || category === "vertical_push";
+  return figureForSex(
+    press && experience !== "beginner" ? PRESS_SEX_FACTOR : SEX_FACTOR,
+    sex
+  );
+}
+
+/**
+ * The share of a younger lifter's first weight each age starts on, by the
+ * age it begins at (H2, December 2026). In a simulated first week at the
+ * full weight, a man of 62 failed 45 of 70 first sets and a woman of 62
+ * failed 35 of 94. Strength falls with age; how much to take off a first
+ * weight is a Tropos heuristic, light on purpose, as a light start climbs
+ * from the first session and a heavy one starts with a failed set. It sets
+ * a first weight only, and stops where a lighter one would slow the climb
+ * (`eased`), and no screen shows it.
+ */
+const AGE_FACTORS: readonly (readonly [from: number, factor: number])[] = [
+  [70, 0.65],
+  [60, 0.75],
+  [50, 0.85],
+  [40, 0.95],
+];
+
+export function ageFactor(age: number | undefined): number {
+  if (age === undefined) return 1;
+  return AGE_FACTORS.find(([from]) => age >= from)?.[1] ?? 1;
+}
 
 /**
  * The most bodyweight a first weight is scaled from (training deep dive,
@@ -129,6 +185,8 @@ export function loadContextFrom(
         weightKg?: number;
         experience?: string;
         sex?: string;
+        birthYear?: number | null;
+        age?: number | null;
         liftingWeightUnit?: string;
       }
     | null
@@ -139,17 +197,19 @@ export function loadContextFrom(
     p.experience === "intermediate" || p.experience === "advanced"
       ? p.experience
       : "beginner";
+  const age = profileAge(p);
   return {
     bodyweightKg: p.weightKg,
     experience,
     sex: p.sex,
+    ...(age !== undefined ? { age } : {}),
     ...(p.liftingWeightUnit === "lbs" ? { unit: "lbs" as const } : {}),
   };
 }
 
 /**
  * Conservative starting WORKING weight (kg, rounded to 2.5) for a movement
- * pattern given the user's bodyweight / experience / sex. This is the
+ * pattern given the user's bodyweight / experience / sex / age. This is the
  * category's notional LOADED figure — bodyweight lifts are excluded by
  * identity in `startingWeightForExercise`, not by zeroing a whole pattern.
  */
@@ -157,12 +217,62 @@ export function startingWeightForCategory(
   category: MovementCategory,
   ctx: StartingLoadContext
 ): number {
+  return categorySeed(
+    category,
+    ctx,
+    sexFactor(category, ctx) * ageFactor(ctx.age)
+  );
+}
+
+function categorySeed(
+  category: MovementCategory,
+  ctx: StartingLoadContext,
+  share: number
+): number {
   if (!Number.isFinite(ctx.bodyweightKg) || ctx.bodyweightKg <= 0) return 0;
   const bw = seedBodyweight(ctx.bodyweightKg, ctx.sex);
   const mult = BW_MULTIPLE[category]?.[ctx.experience] ?? 0;
   if (mult <= 0) return 0;
-  const raw = bw * mult * figureForSex(SEX_FACTOR, ctx.sex);
-  return Math.max(0, Math.round(raw / 2.5) * 2.5);
+  return Math.max(0, Math.round((bw * mult * share) / 2.5) * 2.5);
+}
+
+/** The lightest weight a lift's kit steps up from on its own
+ *  (`automaticStepUp`): a 7 kg dumbbell, 17.5 kg on a stack. Read on the kg
+ *  kit for everyone; the start then goes to the lifter's own. */
+function lightestThatClimbs(exerciseId: string): number {
+  const grid = loadGridFor(exerciseId, false);
+  let weight = grid.above(0);
+  while (automaticStepUp(grid, weight) === null) weight = grid.above(weight);
+  return weight;
+}
+
+/**
+ * How light age and the press factor take a first weight (H2). `plain` is
+ * the weight without them, `light` with them.
+ *
+ * A dumbbell, a bell or a stack stops at the lightest weight the plan steps
+ * up from on its own, and one already under that stays as it was: in the
+ * simulator a woman of 62 with a sore wrist sent to 3 kg dumbbells was
+ * still on them 26 weeks later. A barbell press the press factor alone puts
+ * under the bar starts at the bar, so no woman loses a barbell press to it;
+ * one that age puts there takes the dumbbell version (`noneUnderTheBar`).
+ */
+function eased(
+  exerciseId: string | undefined,
+  plain: number,
+  light: number,
+  ctx: StartingLoadContext
+): number {
+  if (light >= plain || !exerciseId) return light;
+  if (getExerciseById(exerciseId)?.equipment === "Barbell") {
+    const unit = ctx.unit ?? "kg";
+    const bar = barWeight(unit);
+    const byAge = plain * ageFactor(ctx.age);
+    return loadGridFor(exerciseId, false, unit).nearest(byAge) >= bar
+      ? Math.max(light, bar)
+      : light;
+  }
+  return Math.max(light, Math.min(plain, lightestThatClimbs(exerciseId)));
 }
 
 const BODYWEIGHT_IDS: ReadonlySet<string> = new Set(
@@ -307,7 +417,17 @@ export function startingWeightForExercise(
       ? UNKNOWN_ACCESSORY_FACTOR
       : loadFactorFor(exerciseId, seedCategory);
 
-  const raw = repScaledSeed(base * factor, targetReps, repUnit);
+  const plain = categorySeed(
+    seedCategory,
+    ctx,
+    figureForSex(SEX_FACTOR, ctx.sex)
+  );
+  const raw = eased(
+    exerciseId,
+    repScaledSeed(plain * factor, targetReps, repUnit),
+    repScaledSeed(base * factor, targetReps, repUnit),
+    ctx
+  );
   if (raw <= 0) return 0;
   if (ctx.unit === "lbs") {
     // A start an lb lifter's kit makes (Lift18): the lift's own lb grid,
@@ -521,6 +641,16 @@ export function seedStartingLoads(
         if (Number.isFinite(reps) && reps > (topReps.get(ex.exerciseId) ?? 0))
           topReps.set(ex.exerciseId, reps);
       }
+  // A lift chosen for a sore area on one day starts as light on its others:
+  // a sore shoulder's dumbbell bench press opened at 9 kg on Monday and
+  // 12.5 kg on Wednesday (H1).
+  const held = new Set(
+    workouts.flatMap((day) =>
+      day.exercises
+        .filter((ex) => heldForInjury(ex, injuries))
+        .map((ex) => ex.exerciseId)
+    )
+  );
   const seeded = workouts.map((day) => ({
     ...day,
     exercises: day.exercises.map((ex: ProgramExercise) => {
@@ -594,7 +724,7 @@ export function seedStartingLoads(
           );
       if (seed <= 0) return ex; // bodyweight pattern — leave as-is
       const first =
-        !fromTheBar && heldForInjury(ex, injuries)
+        !fromTheBar && held.has(ex.exerciseId)
           ? loadGridFor(ex.exerciseId, false, ctx?.unit ?? "kg").nearest(
               seed * INJURY_SWAP_LOAD_SHARE
             )

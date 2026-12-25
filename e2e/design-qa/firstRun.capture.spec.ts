@@ -149,6 +149,10 @@ test.describe("the first run, as a new person meets it", () => {
       await button(page, /^Regular runner/).click();
       await shoot("setup-running-chosen", true);
       await next();
+      // The ongoing plan, where someone who runs already starts.
+      await page.waitForTimeout(500);
+      await shoot("setup-running-plan", true);
+      await next();
       await page.waitForTimeout(500);
       await shoot("setup-kit", true);
       await button(page, /^Full gym/).click();

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import Collapse from "@/components/ui/Collapse";
 import { haptic } from "@/lib/haptic";
 import { useHeartRate } from "@/hooks/useHeartRate";
-import { ZONE_NAMES, type ZoneNumber } from "@/lib/hrZones";
+import { easyHeartRateRange, ZONE_NAMES, type ZoneNumber } from "@/lib/hrZones";
 import { THEME } from "@/lib/theme";
 import type { UserProfile } from "@/lib/auth";
 
@@ -135,7 +135,14 @@ export default function HeartRateZonesSection({
   );
 
   return (
-    <SettingsGroup title="Heart-rate zones">
+    <SettingsGroup
+      title="Heart-rate zones"
+      footer={
+        maxHr > 0
+          ? "Some medicines, such as beta blockers, lower your heart rate. Go by how the run feels, and ask your doctor or pharmacist."
+          : undefined
+      }
+    >
       {maxHr > 0 ? (
         <>
           <SettingsRow
@@ -143,7 +150,7 @@ export default function HeartRateZonesSection({
             description={
               maxHrSource === "measured"
                 ? "Your measured max"
-                : "Estimated from your age. Set your max for closer zones."
+                : "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."
             }
             trailing={
               <span className="flex flex-wrap items-center justify-end gap-3">
@@ -215,6 +222,12 @@ export default function HeartRateZonesSection({
                 </li>
               ))}
             </ul>
+            <p className="text-xs text-muted-foreground">
+              Easy runs reach into Zone 3:{" "}
+              <span className="whitespace-nowrap font-mono">
+                {easyHeartRateRange(maxHr)}
+              </span>
+            </p>
           </SettingsItem>
         </>
       ) : (

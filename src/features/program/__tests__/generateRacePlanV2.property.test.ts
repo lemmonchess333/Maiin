@@ -27,11 +27,16 @@ import {
 } from "../runScheduler";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import {
+  addLocalDays,
   localDateString,
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { mulberry32 } from "@/test/prng";
+import fc from "fast-check";
+import { assertProperty } from "@/test/property";
+import { RACE_CONFIGS } from "../runPlanTiming";
 
 const DISTANCES = ["5k", "10k", "half", "marathon"] as const;
 const CURRENT = "2026-06-01";
@@ -97,4 +102,62 @@ describe("generateRacePlanV2 timing-flag consistency (property-based)", () => {
       for (const wk of plan.weeks) expect(Array.isArray(wk)).toBe(true);
     }
   });
+});
+
+describe("coming back from three weeks or more away (A1)", () => {
+  const longKmOf = (week: readonly { type: string; templateId: string }[]) =>
+    Math.max(
+      0,
+      ...week
+        .filter((run) => run.type === "long")
+        .map(
+          (run) =>
+            RUN_TEMPLATES.find((t) => t.id === run.templateId)?.config
+              .targetDistanceKm ?? 0
+        )
+    );
+
+  it("the long run starts under six tenths of the last and climbs a rung a week, in any phase, taper included", () =>
+    assertProperty(
+      fc.property(
+        fc.constantFrom(...DISTANCES),
+        fc.integer({ min: 3, max: 6 }),
+        fc.integer({ min: 21, max: 120 }),
+        fc.integer({ min: 1, max: 14 }),
+        fc.integer({ min: 0, max: 10 }),
+        fc.integer({ min: 5, max: 34 }),
+        (distance, runDays, daysOff, weeksLeft, weeksGone, lastLongKm) => {
+          const day = (n: number) =>
+            localDateString(addLocalDays(parseLocalDate(CURRENT), n));
+          const plan = generateRacePlanV2({
+            recentLayoff: "detrained",
+            weekSchedule: generateSchedule(0, runDays),
+            raceGoal: { distance, targetDate: targetDate(weeksLeft * 7 + 6) },
+            weeklyRunDays: runDays,
+            currentDate: CURRENT,
+            weekStart: localWeekKey(parseLocalDate(CURRENT)),
+            planTotalWeeks: weeksLeft + 1 + weeksGone,
+            // A month of training, its long run the last before the break.
+            recentRuns: [0, 2, 4, 7, 9, 11, 14, 16, 18].map((n) => ({
+              date: day(-daysOff - n),
+              distance: n % 7 === 0 ? lastLongKm * 1000 : 6000,
+              duration: (n % 7 === 0 ? lastLongKm : 6) * 360,
+            })),
+          });
+          plan.weeks.forEach((week, weeksBack) => {
+            const km = longKmOf(week);
+            // The nearest rung to its share of the longest run before the
+            // break, then 2 km a week: that run is over a month old by the
+            // second Sunday. Six weeks off or more also start under the
+            // plan's own opening long run.
+            const from = Math.max(6, lastLongKm * 0.55 + 1);
+            const opening = RACE_CONFIGS[distance].baseLongKm - 2;
+            expect(km, `week ${String(weeksBack)}`).toBeLessThanOrEqual(
+              (daysOff < 42 ? from : Math.min(from, Math.max(6, opening))) +
+                2 * weeksBack
+            );
+          });
+        }
+      )
+    ));
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { plannedSessionMinutes, runDoseLine, runMinutesLine } from "../runDose";
+import {
+  plannedRunDose,
+  plannedSessionMinutes,
+  runDoseLine,
+  runMinutesLine,
+} from "../runDose";
+import { longRunPaceSPerKm } from "../sizingPace";
 import { RUN_TEMPLATES } from "../workoutTemplates";
 
 const template = (id: string) => RUN_TEMPLATES.find((t) => t.id === id)!;
@@ -30,6 +36,22 @@ describe("a run's dose", () => {
       "15 km · about 115 min"
     );
     expect(runMinutesLine(template("long_6k"), 450)).toBe("about 45 min");
+  });
+
+  /* C1: 14 km in 120 minutes typed at setup, with no race: the card says
+     the minutes the plan sized the run by, and a quality session's stay the
+     template's, because the pace is never one to train at. */
+  it("gives a long run its minutes at the pace of the longest run they gave", () => {
+    const pace = longRunPaceSPerKm(
+      {
+        runningBaseline: { longestRunMinutes: 120, longestRunKm: 14 },
+      },
+      null
+    );
+    expect(runDoseLine(template("long_14k"), pace)).toBe(
+      "14 km · about 120 min"
+    );
+    expect(plannedRunDose(template("4x1k"), null, "km", pace)).toBe("34 min");
   });
 
   /* Deep dive D15: the template's minutes assume repeats of about

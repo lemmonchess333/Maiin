@@ -66,7 +66,7 @@
 import type { PaceBand, PaceTable } from "./runPaces";
 import type { RaceTarget } from "./racePace";
 import type { WeatherHour } from "./weather";
-import { targetZoneForRun } from "./hrZones";
+import { easyHeartRateCeiling, targetZoneForRun } from "./hrZones";
 import { localDateString } from "./dateHelpers";
 import { temperatureLabel, type TemperatureUnit } from "./temperature";
 import { formatTimeOfDay } from "@/utils/formatters";
@@ -300,8 +300,9 @@ export interface HeatAdjustment extends HeatSlowdown {
 }
 
 /**
- * The heart-rate ceiling for a hot day's run: the top of the session's own
- * zone (`targetZoneForRun`, hrZones.ts), so the run is held at its usual
+ * The heart-rate ceiling for a hot day's run: the top of easy running for an
+ * easy or a long run (`easyHeartRateCeiling`, as on any other day) and of a
+ * tempo's own zone (`targetZoneForRun`), so the run is held at its usual
  * effort while heat raises the heart rate at a pace. Only for an easy, long
  * or tempo run, only from a measured max heart rate (an age estimate is out
  * by about 10 bpm, running-evidence.md §4.13), and only where a heart-rate
@@ -323,6 +324,8 @@ export function heatHeartRateCeiling(args: {
     sessionType !== "tempo"
   )
     return null;
+  if (sessionType !== "tempo")
+    return easyHeartRateCeiling(measuredMaxHr, true) || null;
   return targetZoneForRun(sessionType, measuredMaxHr)?.maxBpm ?? null;
 }
 

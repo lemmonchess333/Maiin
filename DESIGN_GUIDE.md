@@ -95,8 +95,8 @@ or coloured `rgba()` into components.
   it. A control on a run's map is `run/MapDisc.tsx`, a 44 px card disc,
   and a map a page opens on reaches the top edge. The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
-- **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
-  card, `#212127` raised, `#F4F4F6` text). Light is white cards on a cool
+- **Surfaces:** Dark is a `#0E0E11` page, `#17171B` card, `#212127` raised
+  and `#F4F4F6` text. Light is white cards on a cool
   near-white page, as iOS groups a list. A grey surface inside a card
   (`bg-muted`) is see-through grey in light, so it reads on a card, on the
   page and on a tint alike; where it must cover what is behind it, use

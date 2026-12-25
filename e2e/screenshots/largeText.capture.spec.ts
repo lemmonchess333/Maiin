@@ -527,10 +527,12 @@ test.describe("large text", () => {
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
-      // Where someone who runs already starts: the ongoing plan's card.
-      await measure(page, "setup-running-ongoing", width, found);
-      await page.getByRole("radio", { name: /race plan/i }).click();
       await measure(page, "setup-running-level", width, found);
+      // Where someone who runs already starts: the ongoing plan's screen.
+      await next();
+      await measure(page, "setup-running-ongoing", width, found);
+      await page.getByRole("button", { name: "Back", exact: true }).click();
+      await page.getByRole("radio", { name: /race plan/i }).click();
       await next();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
@@ -546,10 +548,11 @@ test.describe("large text", () => {
         );
       // Everything the step can hold, its closed row open.
       await page.locator("summary", { hasText: SETUP.fineTune }).click();
-      // The widest a recent race's time gets: a 10K in 1:45:59.
+      // The widest a recent race's time gets: a marathon in 4:45:59.
       const recentRace = page.getByRole("region", { name: "Recent race" });
-      await recentRace.getByRole("radio", { name: "10K" }).click();
-      await recentRace.getByRole("textbox", { name: "Minutes" }).fill("105");
+      await recentRace.getByRole("radio", { name: "Marathon" }).click();
+      await recentRace.getByRole("textbox", { name: "Hours" }).fill("4");
+      await recentRace.getByRole("textbox", { name: "Minutes" }).fill("45");
       await recentRace.getByRole("textbox", { name: "Seconds" }).fill("59");
       // R5: the running the plan starts from, which setup holds for.
       await page.getByRole("textbox", { name: SETUP.weekMinutes }).fill("180");

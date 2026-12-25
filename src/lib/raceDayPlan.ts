@@ -149,8 +149,13 @@ export function buildRaceDayPlan(input: {
   targetTimeS?: number | null;
   runFitness?: RunFitnessInput | null;
   recentWeeklyKm?: number | null;
+  /** The runner is just back from a break: the times are from before it. */
+  beforeBreak?: boolean;
 }): RaceDayPlanVM | null {
   const { distance } = input;
+  const fromRunning = input.beforeBreak
+    ? "What your running before the break implied"
+    : "What your recent running implies";
   const km = DISTANCE_KM[distance];
   const target =
     input.targetTimeS && input.targetTimeS > 0 ? input.targetTimeS : null;
@@ -201,8 +206,9 @@ export function buildRaceDayPlan(input: {
   } else if (target && targetIsLongShot && fitnessPaceTimeS) {
     paceSource = "fitness";
     planTimeS = fitnessPaceTimeS;
-    note =
-      "Your goal is well beyond your recent running, so the splits pace what that running suggests.";
+    note = input.beforeBreak
+      ? "Your goal is well beyond your running before the break, so the splits pace what that running suggested."
+      : "Your goal is well beyond your recent running, so the splits pace what that running suggests.";
   } else if (target) {
     // Long-shot flag without a prediction can't happen (the flag needs a
     // benchmark), so this branch is target-with-no-benchmark.
@@ -213,9 +219,11 @@ export function buildRaceDayPlan(input: {
   } else {
     paceSource = "fitness";
     planTimeS = fitnessPaceTimeS!;
-    note = durability
-      ? "Paced from your recent running and weekly volume. Set a goal time in the race plan to pace a target."
-      : "Paced from your recent running. Set a goal time in the race plan to pace a target.";
+    note = input.beforeBreak
+      ? "Paced from your running before the break. Start slower if it feels hard."
+      : durability
+        ? "Paced from your recent running and weekly volume. Set a goal time in the race plan to pace a target."
+        : "Paced from your recent running. Set a goal time in the race plan to pace a target.";
   }
 
   // A/B tiers: the distinct candidate times, fastest first, each labelled
@@ -235,7 +243,7 @@ export function buildRaceDayPlan(input: {
   ) {
     candidates.push({
       timeS: predicted,
-      detail: "What your recent running implies",
+      detail: fromRunning,
     });
     candidates.push({
       timeS: durability.slowS,
@@ -247,7 +255,7 @@ export function buildRaceDayPlan(input: {
   ) {
     candidates.push({
       timeS: predicted,
-      detail: "What your recent running implies",
+      detail: fromRunning,
     });
   }
   candidates.sort((a, b) => a.timeS - b.timeS);

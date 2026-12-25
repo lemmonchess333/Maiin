@@ -33,6 +33,7 @@ export default function RaceDayPlanCard({
   recentWeeklyKm,
   currentWeek,
   totalWeeks,
+  beforeBreak = false,
 }: {
   distance: RaceDistance;
   targetTimeS?: number | null;
@@ -40,6 +41,9 @@ export default function RaceDayPlanCard({
   recentWeeklyKm?: number | null;
   currentWeek: number | null;
   totalWeeks: number | null;
+  /** The runner is just back from a break, so the running the times are read
+   *  from is from before it. */
+  beforeBreak?: boolean;
 }) {
   const unit = useDistanceUnit();
   if (!raceDayPlanVisible(currentWeek, totalWeeks, distance)) return null;
@@ -48,6 +52,7 @@ export default function RaceDayPlanCard({
     targetTimeS,
     runFitness,
     recentWeeklyKm,
+    beforeBreak,
   });
   if (!vm) return null;
 

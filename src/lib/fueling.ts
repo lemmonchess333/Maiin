@@ -28,6 +28,8 @@
  *
  * Pure: no React, no Firestore, no clock reads.
  */
+import { plannedMinutesAt } from "@/lib/runDose";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { isLongRunTemplate, RUN_TEMPLATES } from "./workoutTemplates";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import { getScheduledRunStatus } from "./scheduledRunStatus";
@@ -81,7 +83,9 @@ export interface LongRunCutRefuel {
  */
 export function eveOfLongRun(
   todayKey: string,
-  program: ProgramState | null | undefined
+  program: ProgramState | null | undefined,
+  /** For the pace the plan times a long run at (`longRunPaceSPerKm`). */
+  profile?: Parameters<typeof longRunPaceSPerKm>[0]
 ): EveOfLongRun | null {
   if (!program?.runDays?.length) return null;
   const today = parseLocalDate(todayKey);
@@ -94,12 +98,9 @@ export function eveOfLongRun(
   const resolvedId = runDay.userOverride ?? runDay.templateId;
   const tmpl = RUN_TEMPLATES.find((t) => t.id === resolvedId);
   if (!tmpl || tmpl.type !== "long") return null;
-  const pace = program.runPlan?.blockInputs?.runsPaceSPerKm;
-  const km = tmpl.config?.targetDistanceKm;
-  const durationMinutes =
-    km && pace && pace > 0
-      ? Math.round((km * pace) / 60)
-      : tmpl.estimatedDuration;
+  const durationMinutes = Math.round(
+    plannedMinutesAt(tmpl, longRunPaceSPerKm(profile, program.runPlan))
+  );
   if (durationMinutes < FUELING_MIN_MINUTES) return null;
   return {
     templateName: tmpl.name,
@@ -158,12 +159,10 @@ export function resolveLongRunCutRefuel(
   );
   if (!tmpl || !isLongRunTemplate(tmpl)) return null;
 
-  const pace = program.runPlan?.blockInputs?.runsPaceSPerKm;
-  const km = tmpl.config?.targetDistanceKm;
-  const durationMinutes =
-    tmpl.type === "long" && km && pace && pace > 0
-      ? (km * pace) / 60
-      : tmpl.estimatedDuration;
+  const durationMinutes = plannedMinutesAt(
+    tmpl,
+    longRunPaceSPerKm(profile, program.runPlan)
+  );
   if (durationMinutes < LONG_RUN_CUT_REFUEL_MIN_MINUTES) return null;
 
   const weightKg = profile.weightKg || 70;

@@ -1,4 +1,5 @@
 import type { UserProfile } from "@/lib/auth";
+import { profileAge } from "@/lib/age";
 import { toExperience } from "./experienceModel";
 import { freshLiftWeek, type FreshLiftAnswers } from "./planBuilder";
 import { sessionMinutesFor } from "./sessionFit";
@@ -40,6 +41,7 @@ export function weeklyVolumeTargets(input: {
   pullUpBar?: boolean;
   bodyweightKg?: number;
   sex?: string;
+  age?: number;
   /** The person's active plan days when available, so History calibrates
    *  against the plan they are actually following rather than a hypothetical
    *  fresh week that may differ in days, budget, or swapped exercises. */
@@ -57,6 +59,7 @@ export function weeklyVolumeTargets(input: {
     pullUpBar: input.pullUpBar,
     bodyweightKg: input.bodyweightKg,
     sex: input.sex,
+    age: input.age,
   });
   const fits = new Map(
     weeklyVolumeByJudgementMuscle(reference).map((v) => [v.muscle, v.sets])
@@ -101,7 +104,14 @@ export function weeklyVolumeTargets(input: {
  *  built on. */
 export type TargetKit = Pick<
   UserProfile,
-  "equipment" | "injuries" | "barbellAtHome" | "pullUpBar" | "weightKg" | "sex"
+  | "equipment"
+  | "injuries"
+  | "barbellAtHome"
+  | "pullUpBar"
+  | "weightKg"
+  | "sex"
+  | "birthYear"
+  | "age"
 >;
 
 /** A profile's kit as `weeklyVolumeTargets` takes it. */
@@ -113,6 +123,7 @@ export function targetKit(profile: Partial<TargetKit> | null | undefined) {
     pullUpBar: profile?.pullUpBar,
     bodyweightKg: profile?.weightKg,
     sex: profile?.sex,
+    age: profileAge(profile),
   };
 }
 

@@ -377,6 +377,15 @@ export function runnerStartingPoint(
   };
 }
 
+/** The recent race a persona types at setup, which sizes their plan from its
+ *  first week as Onboarding's does: a 5K to a marathon since C1. */
+export function setupRecentRace(habits: RunHabits | undefined) {
+  const benchmark = habits?.benchmark;
+  if (!benchmark) return null;
+  const vdot = vdotFromRace(benchmark.distanceM, benchmark.timeS);
+  return { benchmark, vdot: Math.round(vdot * 10) / 10 };
+}
+
 /** A session's type, from the catalogue. */
 export const runTypeOf = (templateId: string) =>
   templateOf(templateId)?.type ?? "free";
@@ -466,23 +475,22 @@ export class RunSide {
     this.runner = new VirtualRunner(habits.runner, seed, variant);
   }
 
-  /** What they enter in Settings before the first run, as Settings saves
-   *  it: a race result (`runFitness`, manual) and a goal time for their
-   *  race (`raceGoal.targetTimeS`). */
+  /** What is on their profile before the first run: the race result setup
+   *  took (`runFitness`, manual) and the goal time for their race they enter
+   *  in Settings (`raceGoal.targetTimeS`). */
   settings(profile: UserProfile, date: string): UserProfile {
-    const { benchmark, goalTimeS } = this.habits;
+    const { goalTimeS } = this.habits;
+    const recentRace = setupRecentRace(this.habits);
     if (goalTimeS && profile.raceGoal)
       profile = {
         ...profile,
         raceGoal: { ...profile.raceGoal, targetTimeS: goalTimeS },
       };
-    if (!benchmark) return profile;
-    const vdot = vdotFromRace(benchmark.distanceM, benchmark.timeS);
+    if (!recentRace) return profile;
     return {
       ...profile,
       runFitness: {
-        benchmark,
-        vdot: Math.round(vdot * 10) / 10,
+        ...recentRace,
         source: "manual",
         updatedAt: `${date}T12:00:00.000Z`,
         pendingConfirmation: false,

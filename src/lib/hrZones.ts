@@ -26,7 +26,8 @@ export interface HrZone {
 
 export const ZONE_NAMES: Record<ZoneNumber, string> = {
   1: "Recovery",
-  2: "Easy",
+  // Not "Easy": an easy run reaches past it (`EASY_HR_TOP_SHARE`).
+  2: "Comfortable",
   3: "Steady",
   4: "Comfortably hard",
   5: "Hard",
@@ -149,22 +150,54 @@ export function targetZoneForRun(
 }
 
 /**
- * A run's target zone as a meta line's items, "Z2 · Easy · 111–129 bpm"
- * (Run21 (1)): the zone, its name and its range, each its own item so a
- * narrow line can wrap between them.
+ * The top of easy running, as a share of max heart rate. Easy running is
+ * about 65–79% of max (Daniels, running-evidence.md §5.1), where Zone 2
+ * stops at 70%: the five zones are even tenths, not where easy ends. An
+ * easy run at 75–78% was told to back off (F1). Percent of max reads as a
+ * share of oxygen use well enough for this (Swain et al. 1994,
+ * doi 10.1249/00005768-199401000-00019, abstract).
  */
-export function zoneMetaItems(band: HrZone): string[] {
-  return [`Z${band.zone}`, band.name, `${band.minBpm}–${band.maxBpm} bpm`];
+export const EASY_HR_TOP_SHARE = 0.79;
+
+/** The top of easy running in bpm, from any max; 0 when it is unknown. */
+function easyTopBpm(maxHr: number): number {
+  return Number.isFinite(maxHr) && maxHr > 0
+    ? Math.round(maxHr * EASY_HR_TOP_SHARE)
+    : 0;
+}
+
+/** An easy run's range, "107–141 bpm", as the runs show it: from the bottom
+ *  of Zone 2 into Zone 3. Null when the max is unknown. */
+export function easyHeartRateRange(maxHr: number): string | null {
+  const band = targetZoneForRun("easy", maxHr);
+  return band ? `${band.minBpm}–${easyTopBpm(maxHr)} bpm` : null;
 }
 
 /**
- * A run's target zone as one short item, "Z2 112–130 bpm", for Train's
- * run card. The card's feel line already gives the effort in words
- * ("Easy: you can talk in full sentences"), so the zone's name would say
- * it twice; the day's sheet keeps all three (`zoneMetaItems`).
+ * A run's target heart rate as a meta line's items, each its own so a
+ * narrow line can wrap between them: "Z4", "Comfortably hard",
+ * "149–168 bpm" (Run21 (1)). An easy or a long run reaches from Zone 2 into
+ * Zone 3 (`EASY_HR_TOP_SHARE`), so it says "Easy" and its range with no
+ * zone number. Empty when the max is unknown.
+ *
+ * `short` is the range alone, with the zone where there is one ("Z4 149–168
+ * bpm"), for Train's run card: its feel line already gives the effort in
+ * words ("Easy: you can talk in full sentences").
  */
-export function zoneShortLabel(band: HrZone): string {
-  return `Z${band.zone} ${band.minBpm}–${band.maxBpm} bpm`;
+export function targetHeartRateItems(
+  type: RunIntensity,
+  maxHr: number,
+  opts: { raceDistanceKm?: number; short?: boolean } = {}
+): string[] {
+  const band = targetZoneForRun(type, maxHr, opts.raceDistanceKm);
+  if (!band) return [];
+  const easy = type === "easy" || type === "long";
+  const top = easy ? easyTopBpm(maxHr) : band.maxBpm;
+  const range = `${band.minBpm}–${top} bpm`;
+  const zone = easy ? [] : [`Z${band.zone}`];
+  return opts.short
+    ? [[...zone, range].join(" ")]
+    : [...zone, easy ? "Easy" : band.name, range];
 }
 
 /**
@@ -287,17 +320,20 @@ export function preferSensorReadings<
 }
 
 /**
- * Run24 (12) with live heart rate: an easy or a long run is held to the
- * top of Zone 2 (Easy), the band Train's run card and the day's sheet
- * already show for it ("Z2 112–130 bpm"), from the same max heart rate
- * (measured, else the age estimate). 0 when the max is unknown, so the
- * caller keeps to the pace cue.
+ * Run24 (12) with live heart rate: an easy or a long run is held to the top
+ * of easy running (`EASY_HR_TOP_SHARE`), the top of the range Train's run
+ * card and the day's sheet show for it (`targetHeartRateItems`).
+ *
+ * Only from a max the runner measured. The age formulas miss by about 9 to
+ * 10.5 bpm (doi 10.3390/jcm12082884, abstract), most of a zone, so a guess
+ * judges nobody. 0 then, and when the max is unknown, so the caller keeps to
+ * the pace cue.
  */
-export function easyHeartRateCeiling(maxHr: number): number {
-  return hrZones(maxHr).find((band) => band.zone === 2)?.maxBpm ?? 0;
+export function easyHeartRateCeiling(maxHr: number, measured: boolean): number {
+  return measured ? easyTopBpm(maxHr) : 0;
 }
 
-/** How far over the top of Zone 2 a reading goes before it counts as over:
+/** How far over the easy ceiling a reading goes before it counts as over:
  *  3 bpm, about what the pace cue's 10 s /km margin is at an easy pace
  *  (ACSM's running equation, with heart rate reserve following oxygen
  *  uptake reserve: 2.2 to 3.3 bpm for runners from 5:30 to 7:30 /km).

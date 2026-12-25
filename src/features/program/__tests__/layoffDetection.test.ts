@@ -24,9 +24,9 @@ import {
   LAYOFF_REENTRY_DAYS,
   LONGEST_RECENT_RUN_DAYS,
   absenceFromDays,
-  breakReturnWeekKeys,
+  breaksBetween,
   classifyLayoff,
-  inFirstWeeksBack,
+  soonAfterBreak,
   layoffFromRuns,
   runSessionDays,
   runsAtOwnPace,
@@ -236,42 +236,36 @@ describe("the longest recent run is the last 30 days' (Eng1 call 15)", () => {
   });
 });
 
-/* Eng3 call 5 (running 13): the weeks a runner came back in after a break
-   of 7 to 20 days. Wednesday 11 March 2026 is in the week of Monday 9. */
-describe("a break's return week", () => {
-  it("is the week of the first run after 7 or more days, up to 20", () => {
-    expect(
-      breakReturnWeekKeys(["2026-03-01", "2026-03-11"], "2026-03-12")
-    ).toEqual(["2026-03-09"]);
+/* Eng3 call 5 (running 13): how soon after a break a runner is judged.
+   Wednesday 11 March 2026 is in the week of Monday 9. */
+describe("a break between runs", () => {
+  it("is 7 days or more, whatever its length", () => {
     expect(LAYOFF_GAP_DAYS).toBe(7);
-    expect(
-      breakReturnWeekKeys(["2026-03-04", "2026-03-11"], "2026-03-12")
-    ).toEqual(["2026-03-09"]);
-    // Six days between runs is no break.
-    expect(
-      breakReturnWeekKeys(["2026-03-05", "2026-03-11"], "2026-03-12")
-    ).toEqual([]);
+    const off = (last: string) =>
+      breaksBetween([last, "2026-03-11"], "2026-03-12").map((b) => b.daysOff);
+    expect(off("2026-03-05")).toEqual([]);
+    expect(off("2026-03-04")).toEqual([7]);
+    expect(off("2026-02-04")).toEqual([35]);
   });
 
-  it("is today's week while the runner is still away", () => {
-    expect(breakReturnWeekKeys(["2026-03-01"], "2026-03-11")).toEqual([
-      "2026-03-09",
+  it("runs to today while the runner is still away", () => {
+    expect(breaksBetween(["2026-03-01"], "2026-03-11")).toEqual([
+      { back: "2026-03-11", daysOff: 10 },
     ]);
   });
 
-  it("leaves a break of 21 days or more to the return week", () => {
-    expect(LAYOFF_DETRAINED_DAYS).toBe(21);
-    expect(
-      breakReturnWeekKeys(["2026-02-18", "2026-03-11"], "2026-03-12")
-    ).toEqual([]);
-    expect(breakReturnWeekKeys(["2026-02-18"], "2026-03-11")).toEqual([]);
-  });
-
-  it("holds that week and the next as the first two weeks back", () => {
-    const back = ["2026-03-09"];
-    expect(inFirstWeeksBack(back, "2026-03-02")).toBe(false);
-    expect(inFirstWeeksBack(back, "2026-03-09")).toBe(true);
-    expect(inFirstWeeksBack(back, "2026-03-16")).toBe(true);
-    expect(inFirstWeeksBack(back, "2026-03-23")).toBe(false);
+  it("holds the first three full weeks back, and all of a longer return", () => {
+    const soon = (back: string, daysOff: number) =>
+      Array.from({ length: 10 }, (_, i) => addDays("2026-03-02", 7 * i)).filter(
+        (week) => soonAfterBreak({ back, daysOff }, week)
+      );
+    // Back on a Monday, then on a Wednesday, whose week isn't a full one.
+    expect(soon("2026-03-09", 8)).toEqual([
+      "2026-03-09",
+      "2026-03-16",
+      "2026-03-23",
+    ]);
+    expect(soon("2026-03-11", 8)).toHaveLength(4);
+    expect(soon("2026-03-09", 35)).toHaveLength(6);
   });
 });

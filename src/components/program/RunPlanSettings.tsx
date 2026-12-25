@@ -1,4 +1,5 @@
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { profileAge } from "@/lib/age";
 import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
 import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";
 import {
@@ -688,6 +689,7 @@ export default function RunPlanSettings({
                 ),
                 bodyweightKg: profile.weightKg,
                 sex: profile.sex,
+                age: profileAge(profile),
                 liftDays: profile.weeklyWorkoutsTarget ?? 0,
                 equipment: profile.equipment ?? "full_gym",
                 barbellAtHome: profile.barbellAtHome === true,
@@ -1050,6 +1052,7 @@ export default function RunPlanSettings({
         previousExperience: profile.experience ?? "beginner",
         bodyweightKg: profile.weightKg,
         sex: profile.sex,
+        age: profileAge(profile),
         liftDays: profile.weeklyWorkoutsTarget ?? 0,
         preferredSplit:
           !profile.preferredSplit || profile.preferredSplit === "auto"
