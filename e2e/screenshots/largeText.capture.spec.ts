@@ -1349,6 +1349,22 @@ test.describe("large text", () => {
         exact: true,
       });
       await ready(page, add);
+      await measure(page, "empty-workout", width, found, () =>
+        // Its suggestions' names keep room for their longest word.
+        page
+          .getByRole("button", { name: /^Add (?!exercise$)/ })
+          .evaluateAll((rows) =>
+            rows.flatMap((row) => {
+              const name = row.querySelector<HTMLElement>(".break-words")!;
+              name.style.overflowWrap = "normal";
+              const cut = name.scrollWidth - name.clientWidth;
+              name.style.overflowWrap = "";
+              return cut > 1
+                ? [`"${name.textContent}" breaks a word, ${cut}px short`]
+                : [];
+            })
+          )
+      );
       await add.click();
 
       // The exercise picker with a kit, a muscle and an exercise picked.

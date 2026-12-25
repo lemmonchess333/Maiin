@@ -96,7 +96,7 @@ export default function EmptySessionScreen({
             <SectionLabel className="pb-2 pt-6">
               {recent.length > 0 ? "Recent" : "Places to start"}
             </SectionLabel>
-            <ul className="overflow-hidden rounded-2xl bg-card surface-flat">
+            <ul className="@container overflow-hidden rounded-2xl bg-card surface-flat">
               {offered.map((exercise) => (
                 <li
                   key={exercise.id}
@@ -106,9 +106,13 @@ export default function EmptySessionScreen({
                     type="button"
                     aria-label={`Add ${exercise.name}`}
                     onClick={() => onPick(exercise)}
-                    className="flex min-h-[64px] w-full items-center gap-3 px-4 py-2 text-left active:bg-foreground/5"
+                    className="flex min-h-[64px] w-full items-center gap-3 px-[16px] py-2 text-left active:bg-foreground/5"
                   >
-                    <ExerciseThumb exerciseId={exercise.id} />
+                    {/* At the largest text sizes the name needs the picture's
+                        room, as in the picker: a word was broken in two. */}
+                    <span className="shrink-0 @max-[12rem]:hidden">
+                      <ExerciseThumb exerciseId={exercise.id} />
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-base font-semibold text-foreground">
                         {exercise.name}
@@ -117,12 +121,13 @@ export default function EmptySessionScreen({
                         {joinFacts([exercise.muscleGroup, exercise.equipment])}
                       </span>
                     </span>
-                    {/* The disc the exercise picker's own rows add with. */}
+                    {/* The disc the exercise picker's own rows add with, in px
+                        as there, so larger text is the name's. */}
                     <span
                       aria-hidden="true"
-                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted dark:bg-transparent"
+                      className="flex size-[32px] shrink-0 items-center justify-center rounded-full bg-muted dark:bg-transparent"
                     >
-                      <Plus className="size-4 text-foreground dark:size-5 dark:text-muted-foreground" />
+                      <Plus className="size-[16px] text-foreground dark:size-[20px] dark:text-muted-foreground" />
                     </span>
                   </button>
                 </li>
