@@ -652,6 +652,8 @@ export default function LiftSessionView({
           lastSetsOf
         )
       : null;
+  const cardLine =
+    secondarySession || sessionLine?.mark === "lift" ? sessionLine : null;
 
   /* A new day comes in 16 px from the side it was reached from, over
      180 ms; the old day goes at once, as a setup step does, so a tap never
@@ -713,14 +715,13 @@ export default function LiftSessionView({
                     />
                   ) : undefined
                 }
-                /* Home's numbers line for the same session: the main
-                   lift's weight and reps against last time, or a first
-                   session's step (DS4). The first lift is the list's first
-                   row, and the line is the reading Home gives. A day
-                   without the line (no exercises) still names its first
-                   lift. */
-                line={sessionLine}
+                /* On the photograph, a first session's step alone: the
+                   main lift's weight and last time are the first row of
+                   the list, which starts right under the card (§14ay). The
+                   small card of a double day keeps Home's numbers line. */
+                line={cardLine}
                 description={
+                  secondarySession &&
                   !sessionLine &&
                   sessionFirstLift &&
                   status !== "completed" &&

@@ -124,6 +124,16 @@ describe("the Settings list's values", () => {
     expect(await row(/^Apple HealthOn iPhone$/)).toBeInTheDocument();
   });
 
+  /* Absent is on, as the rules read it: a new account approves its followers. */
+  it("says who can follow", async () => {
+    renderList();
+    expect(await row(/^Social & privacyApproved only$/)).toBeInTheDocument();
+    cleanup();
+    state.profile = { approveFollowers: false };
+    renderList();
+    expect(await row(/^Social & privacyOpen to all$/)).toBeInTheDocument();
+  });
+
   it("counts the pairs in use, not the retired ones", async () => {
     state.shoes = [{ retired: false }, { retired: true }];
     renderList();

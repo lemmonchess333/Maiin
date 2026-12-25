@@ -14,7 +14,11 @@ const session = (pathname: string) =>
 describe("Train's placeholder", () => {
   it("holds the session card's own box", () => {
     for (const path of ["/program", "/program/"])
-      expect(session(path)).toHaveClass("photo-hero", "photo-hero--card");
+      expect(session(path)).toHaveClass(
+        "photo-hero",
+        "photo-hero--card",
+        "photo-hero--brief"
+      );
   });
 
   it("is Train's alone: the plan page opens on no photograph", () => {

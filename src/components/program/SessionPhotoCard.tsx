@@ -35,6 +35,7 @@ export default function SessionPhotoCard({
   action,
   onManage,
   turn,
+  brief = false,
 }: {
   /** The card's name to a screen reader ("Up next: Pull A"). */
   label: string;
@@ -51,11 +52,19 @@ export default function SessionPhotoCard({
    *  The card stays up; its photograph changes under the words, which come
    *  in 16 px from that side (DESIGN_GUIDE §14h). */
   turn?: { day: string; direction: number };
+  /** A lift with its exercises listed under it: a shorter card, so they
+   *  start on the first screen. */
+  brief?: boolean;
 }) {
   const motionSafe = useMotionSafe();
   return (
     <section aria-label={label} className="relative">
-      <PhotoHeroFrame card photo={photo} data-session-photo={sport}>
+      <PhotoHeroFrame
+        card
+        brief={brief}
+        photo={photo}
+        data-session-photo={sport}
+      >
         <m.div
           key={turn?.day}
           initial={

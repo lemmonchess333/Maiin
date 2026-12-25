@@ -50,6 +50,24 @@ export const HOME_PHOTOS = {
   rest: [restCoffee, restBench, restLaugh],
 } as const satisfies Record<string, readonly string[]>;
 
+/**
+ * How far down each lift's photograph Train's card is cut from, per cent of
+ * what is left over (`object-position`). That card is a third of a phone's
+ * height (`photo-hero--brief`) and its words start two fifths of the way
+ * down, so each picture is cut to leave the face above them. Everywhere
+ * else has one cut for all, 30% (`.photo-hero__photo img`).
+ */
+export const CARD_CUT: Readonly<Record<string, number>> = {
+  [fullKettlebell]: 36,
+  [legsBack]: 15,
+  [legsDeadlift]: 20,
+  [legsFront]: 18,
+  [pullRow]: 22,
+  [pullUp]: 34,
+  [pushDumbbell]: 62,
+  [pushIncline]: 48,
+};
+
 type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";
 
 const DAY_TYPE_SET: Record<string, LiftSet> = {

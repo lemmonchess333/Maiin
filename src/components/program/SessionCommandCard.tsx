@@ -112,6 +112,7 @@ export default function SessionCommandCard({
   if (photo)
     return (
       <SessionPhotoCard
+        brief={sport === "lift"}
         label={`${eyebrow}: ${title}`}
         sport={sport}
         photo={photo}
