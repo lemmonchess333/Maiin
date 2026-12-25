@@ -383,7 +383,8 @@ describe("rolling a starter plan over", () => {
     );
     expect(rolled.weeks).toBe(4);
     expect(rolled.state.runPlan).toEqual(
-      starterRunPlan(3, week(4), week(3), { leftOff: 5 })
+      // Stage 5 began as the gap did, so 4 is the last one they ran.
+      starterRunPlan(3, week(4), week(3), { leftOff: 4 })
     );
     expect(rolled.state.runDays?.[0]?.templateId).toBe("run_walk_3");
   });

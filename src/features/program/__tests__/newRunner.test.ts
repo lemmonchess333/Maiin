@@ -803,10 +803,11 @@ describe("the run-walk ladder moves on the weeks done (Eng1 call 14)", () => {
       ranAllOn("2026-09-08", "2026-09-10", "2026-09-15", "2026-09-17")
     );
     // Two weeks held at 3, then the third empty week steps it back to 1,
-    // and keeps the stage it left off at for the welcome back (E2).
+    // and keeps the last stage they ran for the welcome back (E2): they had
+    // moved on to 3 as the break began, and never ran it.
     expect(runWalkStage(next(start, 5), away.until)).toBe(1);
     expect(away.until).toBe(next(until, 5));
-    expect(away.leftOff).toBe(3);
+    expect(away.leftOff).toBe(2);
     // Gone with the first run back.
     const back = advanceRunWalk(away, next(start, 6), ranAllOn("2026-10-13"));
     expect(runWalkStage(next(start, 6), back.until)).toBe(1);

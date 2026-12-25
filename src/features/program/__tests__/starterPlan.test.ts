@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   clampStarterStage,
   emptyWeeksEndingWith,
+  LADDER_RESTART_EMPTY_WEEKS,
   nextStarterStage,
   runsInWeek,
   STARTER_STAGE_TEMPLATE_IDS,
@@ -133,9 +134,9 @@ describe("a starter week", () => {
     expect(emptyWeeksEndingWith(days, W1)).toBe(0);
     expect(emptyWeeksEndingWith(days, W2)).toBe(1);
     expect(emptyWeeksEndingWith(days, W4)).toBe(3);
-    // Counted no further than a week past the step-back gap.
-    expect(emptyWeeksEndingWith(days, W6)).toBe(4);
-    expect(emptyWeeksEndingWith([], W6)).toBe(4);
+    expect(emptyWeeksEndingWith(days, W6)).toBe(5);
+    // Counted no further than a week past the gap that starts it again.
+    expect(emptyWeeksEndingWith([], W6)).toBe(LADDER_RESTART_EMPTY_WEEKS + 1);
   });
 });
 
