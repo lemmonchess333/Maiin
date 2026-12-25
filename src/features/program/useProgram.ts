@@ -23,6 +23,7 @@ import {
 } from "./programMaintenance";
 import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
+import { withKeptOnReset } from "./resetKeeps";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
   completionLandsOn,
@@ -91,7 +92,7 @@ import {
   resolveRecoveryExit,
 } from "./runModeResolution";
 import { starterWeekFrom } from "./starterWeek";
-import { keptManualCompletions, layoutRunWeek } from "./layoutRunWeek";
+import { layoutRunWeek } from "./layoutRunWeek";
 import { fetchRecentRuns, type RecentRuns } from "./fetchRecentLayoff";
 import type { LayoffClass } from "./layoffDetection";
 import { workoutDayPrecondition } from "./programCommandPrecondition";
@@ -2682,10 +2683,6 @@ export function useProgram() {
         // the document, so neither field is written.
         if (runs.runPlan || runs.runDays.length > 0)
           ({ runDays, runPlan } = runs);
-        const manualCompletions = keptManualCompletions(
-          base?.manualCompletions,
-          runDays ?? []
-        );
 
         const { splitType, workouts } = generateProgram(
           weeklyTarget,
@@ -2741,19 +2738,6 @@ export function useProgram() {
           updatedAt: Date.now(),
           settings: base?.settings ?? DEFAULT_PROGRAM_SETTINGS,
           weekHistory: [],
-          // Blk2 / H1. `saveProgram` is a no-merge full replace and this
-          // literal spreads nothing from `programState`, so an unnamed field
-          // is DELETED. Without this line a lift-day change from the weekly
-          // layout sheet — an ordinary two-tap edit, not a reset — destroys
-          // the active block while leaving its rep prescription and focus in
-          // force, with no `goalBefore` left to release to.
-          //
-          // `planBuilder.ts` carries the block through the SAME hazard and
-          // says so in a comment; the fix was never carried to this sibling
-          // path. Regenerating under a block is coherent because the engine
-          // re-authors from `primaryGoal`, which during a block IS the
-          // block's focus — so the rebuild is already in the block's terms.
-          ...(base?.trainingBlock ? { trainingBlock: base.trainingBlock } : {}),
           // PR-0b-ii: explicit schema version on regenerate so the
           // freshly-rebuilt state matches the current contract. Pre-
           // PR-0b-ii this was inherited from the prior doc (or
@@ -2768,22 +2752,16 @@ export function useProgram() {
           liftWeekKey: localWeekKey(),
           ...(runDays !== undefined && { runDays }),
           ...(runPlan !== undefined && { runPlan }),
-          // The week's days before today keep their ids, and a run marked
-          // done by hand on one stays done.
-          ...(manualCompletions && { manualCompletions }),
-          // The run days gone by that the plan gave no run on, for the streak.
-          ...(base?.restedRunDays && { restedRunDays: base.restedRunDays }),
         };
+        // Blk2 / H1: `saveProgram` replaces the document, so what the reset
+        // keeps of the plan is named there, a training block with it.
+        const kept = withKeptOnReset(base, rebuilt, localDateString());
         // D4: a long run still to do on this Monday keeps its lift.
-        const newState = withLiftsAroundTodaysCarried(
-          rebuilt,
+        return withLiftsAroundTodaysCarried(
+          kept,
           localDateString(),
           overrides?.weekSchedule ?? profile.weekSchedule ?? []
         );
-        // And the days it held off for being ill or hurt.
-        return base
-          ? keepingOffRecord(base, newState, localDateString())
-          : newState;
       };
 
       const profilePatch = {

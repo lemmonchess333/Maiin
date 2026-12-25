@@ -185,11 +185,12 @@ describe("programme document writers outside the command boundary", () => {
   });
 
   it("matches ADR-0011's reasoning for all but one, which is marked", () => {
-    /* Ten are covered by the ADR's reasoning: the six it enumerates,
+    /* Eleven are covered by the ADR's reasoning: the six it enumerates,
        a return's own rebuild (A1), a pause (D2) and the stage
-       picked up at (E2), which are realignRacePlan's, and easing
+       picked up at (E2), which are realignRacePlan's, easing
        back after a break, which its 2026-10-06 update adds for
-       the same reason. Four deliberate ones: two compatibility writers
+       the same reason, and a race's run saved late, whose week is
+       advanceWeek's own. Four deliberate ones: two compatibility writers
        (legacy reorder and beginner prescription repair), the race to be run
        easy (D3) and the week to repeat (E2), whose rows say why they need
        no command. One genuinely outside the
@@ -201,7 +202,7 @@ describe("programme document writers outside the command boundary", () => {
        to work out for themselves. */
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
-    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(10);
+    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(11);
     expect(byCategory("deliberate")).toBe(4);
     expect(byCategory("unaccounted")).toBe(1);
   });
