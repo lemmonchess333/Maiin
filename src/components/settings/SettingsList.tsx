@@ -27,6 +27,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 export function SettingsGroup({
   title,
   footer,
+  compact = false,
   children,
   className,
 }: {
@@ -34,13 +35,22 @@ export function SettingsGroup({
   title?: string;
   /** A short note under the card. */
   footer?: ReactNode;
+  /** The smaller, inset heading of a `compact` SettingsSection. */
+  compact?: boolean;
   /** `SettingsRow`s (each renders an `<li>`). */
   children: ReactNode;
   className?: string;
 }) {
   return (
     <section className={cn("space-y-2", className)}>
-      {title && <SectionHeading>{title}</SectionHeading>}
+      {title && (
+        <SectionHeading
+          size={compact ? "compact" : "section"}
+          className={compact ? "px-1" : undefined}
+        >
+          {title}
+        </SectionHeading>
+      )}
       <ul className="@container rounded-xl bg-card overflow-hidden surface-flat">
         {children}
       </ul>
@@ -99,6 +109,8 @@ interface SettingsRowProps {
   /** Set on a row that opens something under itself rather than a page:
    *  whether it is open. Its chevron points down, and up once open. */
   expanded?: boolean;
+  /** The smaller row of a `compact` SettingsSection. */
+  compact?: boolean;
   tone?: "default" | "destructive";
   disabled?: boolean;
 }
@@ -118,6 +130,7 @@ export function SettingsRow({
   divider = true,
   chevron,
   expanded,
+  compact = false,
   tone = "default",
   disabled,
 }: SettingsRowProps) {
@@ -133,7 +146,8 @@ export function SettingsRow({
       {Icon && !destructive && (
         <Icon
           className={cn(
-            "size-[20px] shrink-0 text-muted-foreground @max-[14em]:hidden",
+            compact ? "size-[18px]" : "size-[20px]",
+            "shrink-0 text-muted-foreground @max-[14em]:hidden",
             iconClassName
           )}
           aria-hidden="true"
@@ -163,7 +177,8 @@ export function SettingsRow({
             whole: "Rest be-tween sets" had the room for it. */}
         <span
           className={cn(
-            "block text-base font-medium break-words hyphens-auto [-webkit-hyphenate-limit-before:5] [hyphenate-limit-chars:12]",
+            compact ? "text-sm" : "text-base",
+            "block font-medium break-words hyphens-auto [-webkit-hyphenate-limit-before:5] [hyphenate-limit-chars:12]",
             destructive ? "text-destructive-strong" : "text-foreground"
           )}
         >

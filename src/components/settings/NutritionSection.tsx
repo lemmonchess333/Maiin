@@ -1,5 +1,5 @@
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
 import { m } from "framer-motion";
@@ -14,7 +14,7 @@ import {
 import { AGE_YEARS, parseAgeYears } from "@/lib/bodyMetrics";
 import { profileAge } from "@/lib/age";
 import { haptic } from "@/lib/haptic";
-import { Calculator, Minus, Plus } from "lucide-react";
+import { Calculator, Minus, Plus, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ACTIVITY_LABELS } from "@/lib/tdee";
 import type { ActivityLevel, TDEEResult } from "@/lib/tdee";
@@ -25,11 +25,9 @@ import {
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import OptionMark from "@/components/ui/OptionMark";
-import { optionTile } from "@/components/ui/buttonClasses";
-import { SettingsGroup, SettingsItem, SettingsRow } from "./SettingsList";
 import { resolveTargetDrift, shouldShowTargetDrift } from "@/lib/targetDrift";
 import AccordionSection from "@/components/AccordionSection";
+import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import CalorieTargetOverride from "./CalorieTargetOverride";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
@@ -40,7 +38,6 @@ import {
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import { LOW_CARB_G, restDaySplit } from "@/lib/phaseNutrition";
-import MacroSwatch from "@/components/food/MacroSwatch";
 import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
 interface NutritionSectionProps {
@@ -100,7 +97,11 @@ export default function NutritionSection({
 }: NutritionSectionProps) {
   /** The age as typed, while the field is being edited. */
   const [ageDraft, setAgeDraft] = useState<string | null>(null);
-  const [workingOpen, setWorkingOpen] = useState(false);
+  // The macros' colours from the shared palette, as everywhere else in the
+  // app: each figure in the text colour, its macro's swatch beside its
+  // name (DS10 call 3).
+  const { accent: macroAccent, text: macroText } = useMacroPalette();
+
   const prefersReducedMotion = useReducedMotion();
   const latestActivityRef = useRef(0);
 
@@ -121,19 +122,8 @@ export default function NutritionSection({
      user's tap. */
   const adaptiveStatus = adaptiveCalorieStatus(profile, isPro);
 
-  /* What Food and Home count down from: the person's own number, else the
-     one Pro adapted, else the one stored when the goal was last set. The
-     Settings row reads the same three in the same order. */
-  const targetInUse =
-    profile.customCalorieTarget ||
-    (adaptiveStatus.kind === "adapting"
-      ? profile.adaptiveCapState?.lastApplied
-      : undefined) ||
-    profile.targetCalories ||
-    tdee.targetCalories;
-
   /* The grams shown are the ones Home shows (Nutr5): the display split at
-     the target in use, on a rest day. The stored baseline
+     this plan's calories, on a rest day. The stored baseline
      (`profile.targetProtein`) is the goal's alone, and Settings showing it
      put two protein figures in front of the same person. */
   const split = useMemo(
@@ -141,13 +131,13 @@ export default function NutritionSection({
       restDaySplit(
         profile,
         {
-          targetCalories: targetInUse,
+          targetCalories: tdee.targetCalories,
           weightKg: currentKg,
           goal: goalPlan.fitnessGoal,
         },
         program
       ),
-    [profile, targetInUse, currentKg, goalPlan.fitnessGoal, program]
+    [profile, tdee.targetCalories, currentKg, goalPlan.fitnessGoal, program]
   );
   const lowCarb =
     !split.aggressive && !split.infeasible && split.carbs < LOW_CARB_G;
@@ -163,29 +153,25 @@ export default function NutritionSection({
       isManualOverride: adaptiveStatus.kind === "manual",
       isAdaptiveEngaged: adaptiveStatus.kind === "adapting",
     });
-  /* The plan worked out afresh for today's body, when it is not the target
-     in use. Offered, never applied: a manual target is the person's own, and
-     an adapting one has its own source. */
-  const offersRecalculation =
-    showDrift ||
-    (!!onRecalculate &&
-      adaptiveStatus.kind === "formula" &&
-      Math.abs(tdee.targetCalories - targetInUse) >= 10);
-  const phaseName =
-    goalPlan.fitnessGoal === "lean bulk"
-      ? "Lean bulk"
-      : goalPlan.fitnessGoal === "cut"
-        ? "Cut"
-        : "Recomp";
+  /* The plan worked out for today's body is not always the target Food and
+     Home count down from: that one was stored when the goal was last set.
+     Said at the end of the status line, which has the room. A manual target
+     is the sum's own last line, and an adapting one names itself. */
+  const storedInUse =
+    adaptiveStatus.kind === "formula" &&
+    profile.targetCalories &&
+    Math.abs(tdee.targetCalories - profile.targetCalories) >= 10
+      ? profile.targetCalories
+      : null;
   const weightUnit = resolveBodyWeightUnit(profile.preferredWeightUnit);
   const rateUnit = bodyWeightRateUnit(weightUnit);
   const displayRate = (kgPerWeek: number) =>
     (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
-  /* Under 0.005 the pace prints as 0.00: "the 0.00 kg a week you picked" is
+  /* Under 0.005 the pace prints as 0.00: "the 0.00 kg/wk you picked" is
      nobody's choice of words for holding a weight. */
   const holdsWeight = (kgPerWeek: number) => Math.abs(kgPerWeek) < 0.005;
   const paceLabel = (kgPerWeek: number) =>
-    `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit} a week`;
+    `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit}/wk`;
   const adjustGoalWeight = (direction: -1 | 1) => {
     // Edit in the displayed unit; keep the engine and persistence in kg.
     // Round the displayed pounds only, never the converted stored kilograms.
@@ -203,178 +189,187 @@ export default function NutritionSection({
       title="Nutrition"
       subtitle="Daily calories, goal and macros"
     >
-      <SettingsGroup title="Daily target" className="scroll-mt-20">
-        <SettingsItem className="space-y-3">
-          {/* The target the rest of the app is using, first and largest.
-              The page used to lead with what the plan works out at today,
-              so Settings said 2,500 while Food counted down from 2,200. */}
-          <div id="calorie-targets">
-            <m.p
-              key={targetInUse}
-              initial={
-                prefersReducedMotion ? false : { opacity: 0.5, scale: 0.95 }
-              }
-              animate={{ opacity: 1, scale: 1 }}
-              transition={prefersReducedMotion ? { duration: 0 } : SPRING_SNAP}
-              className="origin-left"
-            >
-              <span className="text-display font-figure font-extrabold text-foreground">
-                {formatCalories(targetInUse)}
-              </span>{" "}
-              <span className="text-base text-muted-foreground">
-                {CALORIE_UNIT} a day
-              </span>
-            </m.p>
-            {/* D6 — is this target engine-adapted, manual, or formula? So the
-                user can tell what's learning vs what they own. */}
-            <p className="mt-1 text-xs text-muted-foreground">
-              {adaptiveCalorieStatusLabel(
-                adaptiveStatus,
-                // The figure above is the adapted one, so it is not said twice.
-                null,
-                isPro
-              )}
-            </p>
-          </div>
-          {offersRecalculation && (
-            <div className="space-y-2">
-              {showDrift && drift && (
-                <p className="text-xs text-warning-strong">
-                  Your body has changed since this target was set, so it now
-                  works out at {paceLabel(drift.effectiveRateKgPerWeek)}, not
-                  the{" "}
-                  {holdsWeight(drift.intendedRateKgPerWeek)
-                    ? "steady weight"
-                    : paceLabel(drift.intendedRateKgPerWeek)}{" "}
-                  you picked.
-                </p>
-              )}
-              <p className="text-sm text-foreground">
-                For {formatBodyWeight(currentKg, weightUnit)} today it works out
-                at {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}.
+      {/* This page keeps the layout it had before the redesign of December
+          2026 (owner, 25 December 2026): the calculator, then one card with
+          the goal weight and the sum it sets, 16px apart. */}
+      <div className="space-y-4">
+        {/* The TDEE sub-collapsible, on the primitive rather than a
+            hand-rolled copy of it. The old markup reproduced
+            `AccordionSection`'s non-inline branch class-for-class —
+            same shell, same header row, same chevron pair, same body
+            padding — in a file that already imports the primitive, so
+            it looked identical and silently shipped none of the
+            wiring: no `aria-expanded`, no `aria-controls`, no
+            `role="region"` on the panel, and no haptic on toggle.
+
+            Deliberately NOT `inline`: the collapse is correct here.
+            `inline` exists for a nested Settings page whose own chrome
+            already names the section — this is a sub-section INSIDE
+            such a page, and folding a calculator away by default is
+            the point. */}
+        <AccordionSection
+          icon={<Calculator className="size-5 text-primary" />}
+          title="Daily burn calculator"
+          subtitle={`${formatCalories(tdee.targetCalories)} ${CALORIE_UNIT}/day target`}
+        >
+          {/* An account with a year of birth has its age worked out from
+            it (App1, Q57), so the age is shown here and changed in
+            Profile: two places to set one fact would disagree (Q21). An
+            account set up before the year was asked keeps this field. */}
+          {profile.birthYear != null ? (
+            <div>
+              <p className="text-xs text-muted-foreground">Age</p>
+              <p className="mt-1 text-sm font-mono tabular-nums text-foreground">
+                {age}
               </p>
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => {
-                  haptic("medium");
-                  onRecalculate?.();
-                }}
+              <p className="text-xs text-muted-foreground mt-1">
+                From your year of birth. Change it in Profile.
+              </p>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="tdee-age"
+                className="text-xs text-muted-foreground"
               >
-                Use {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}
-              </Button>
+                Age
+              </label>
+              {/* The field holds what is typed while it is being edited, so a
+                cleared field stays empty instead of becoming a default the
+                next digit is typed after. Only an age the profile keeps
+                (bodyMetrics' AGE_YEARS, the server's range) reaches the
+                calculation or the save; any other is put back on blur. */}
+              <input
+                id="tdee-age"
+                type="number"
+                inputMode="numeric"
+                min={AGE_YEARS.min}
+                max={AGE_YEARS.max}
+                value={ageDraft ?? String(age)}
+                onChange={(e) => {
+                  setAgeDraft(e.target.value);
+                  const years = parseAgeYears(e.target.value);
+                  if (years !== null) setAge(years);
+                }}
+                onBlur={async () => {
+                  const prev = profileAge(profile) ?? 25;
+                  const years = parseAgeYears(ageDraft ?? String(age));
+                  setAgeDraft(null);
+                  if (years === null) {
+                    setAge(prev);
+                    return;
+                  }
+                  if (years === prev) return;
+                  const result = await updateProfile({ age: years });
+                  if (!result.ok) setAge(prev);
+                }}
+                className="ds-input mt-1 text-sm font-mono tabular-nums"
+              />
             </div>
           )}
-        </SettingsItem>
-        <SettingsItem className="space-y-3">
-          <div className="grid grid-cols-3 @max-[14em]:grid-cols-1 gap-3">
-            <MacroGrams
-              swatch={<MacroSwatch macro="protein" />}
-              name="protein"
-              grams={split.protein}
-              still={prefersReducedMotion}
-            />
-            <MacroGrams
-              swatch={<MacroSwatch macro="carbs" />}
-              name="carbs"
-              grams={split.carbs}
-              still={prefersReducedMotion}
-            />
-            <MacroGrams
-              swatch={<MacroSwatch macro="fat" />}
-              name="fat"
-              grams={split.fat}
-              still={prefersReducedMotion}
-            />
+
+          <div>
+            <span
+              id="activity-level-label"
+              className="text-sm text-muted-foreground"
+            >
+              Activity level
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="activity-level-label"
+              className="mt-1 space-y-2"
+            >
+              {(
+                Object.entries(ACTIVITY_LABELS) as [ActivityLevel, string][]
+              ).map(([key, label]) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={activityLevel === key}
+                  key={key}
+                  onClick={async () => {
+                    haptic("light");
+                    const mine = ++latestActivityRef.current;
+                    const prev = activityLevel;
+                    setActivityLevel(key);
+                    const result = await updateProfile({
+                      activityLevel: key,
+                    });
+                    if (!result.ok && latestActivityRef.current === mine) {
+                      setActivityLevel(prev);
+                    }
+                  }}
+                  className={cn(
+                    "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    activityLevel === key
+                      ? "bg-primary/10 text-foreground font-medium"
+                      : "bg-muted chip-edge text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Protein follows your training block.
-          </p>
-          {/* The pace picker can produce a target too small to hold bodyweight
-              protein alongside the essential fat floor, in which case protein
-              is set to what fits. That happens silently on heavy bodies at the
-              "Fast" pace, and the grams above are the only place it shows, so
-              a 168 g figure where the plan intends 242 g read as a plan
-              choice rather than a shortfall. */}
-          {split.aggressive && !split.infeasible && (
-            <p className="text-xs text-warning-strong">
-              This pace leaves room for <span>{split.protein} g</span> protein,
-              not the <span>{split.proteinUncapped} g</span> your plan aims for.
-              A slower pace holds protein.
-            </p>
-          )}
 
-          {/* Below the essential-fat floor's own cost nothing reconciles —
-              the grams above show 0 g protein and carbs. Same sentence Home
-              and Food render (macroInfeasibility.ts). */}
-          {split.infeasible && (
-            <p role="status" className="text-xs text-warning-strong">
-              {macroInfeasibilityMessage(split.minFeasibleKcal)}
-            </p>
-          )}
+          {/* TDEE Results */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-muted rounded-lg p-3 text-center chip-edge">
+              <p className="text-lg font-bold text-foreground font-figure tabular-nums">
+                {formatCalories(tdee.bmr)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Resting burn (BMR)
+              </p>
+            </div>
+            <div className="bg-muted rounded-lg p-3 text-center chip-edge">
+              <p className="text-lg font-bold text-foreground font-figure tabular-nums">
+                {formatCalories(tdee.tdee)}
+              </p>
+              <p className="text-xs text-muted-foreground">Daily burn (TDEE)</p>
+            </div>
+          </div>
+        </AccordionSection>
 
-          {/* Carbs balance the split, so a heavy body on a cut pace can be
-              left almost none. Said, not changed (Nutr5): the pace and the
-              number stay the person's, as for a target under 1,200. */}
-          {lowCarb && (
-            <p className="text-xs text-warning-strong">
-              {adaptiveStatus.kind === "manual" ? "Your target" : "This pace"}{" "}
-              leaves <span>{split.carbs} g</span> of carbs a day, which is
-              little to train on.{" "}
-              {adaptiveStatus.kind === "manual"
-                ? "A higher target leaves more."
-                : "A gentler pace leaves more."}
-            </p>
-          )}
-        </SettingsItem>
-        <SettingsItem>
-          <CalorieTargetOverride
-            key={profile.uid}
-            value={profile.customCalorieTarget || undefined}
-            calculatedTarget={overrideRecipe().formulaTdee.targetCalories}
-            onSave={(customCalorieTarget) => {
-              const { payload } = overrideRecipe(customCalorieTarget);
-              // Undefined is stripped by the guarded merge and cannot clear
-              // a stored override. Zero is the existing no-override value
-              // understood by both the client and server target resolvers.
-              // Persist the stored targets together, including on reset.
-              return updateProfile({
-                customCalorieTarget: customCalorieTarget ?? 0,
-                targetCalories: payload.targetCalories,
-                targetProtein: payload.targetProtein,
-              });
-            }}
-          />
-        </SettingsItem>
-      </SettingsGroup>
+        {/* Goal weight — owns the nutrition direction (target vs current → phase) */}
+        <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
+          <div className="flex items-center gap-3">
+            <Target className="size-5 text-primary" />
+            <div>
+              <p className="text-sm font-medium text-foreground">Goal weight</p>
+              <p className="text-xs text-muted-foreground">
+                Sets your calorie target. Now{" "}
+                {weightUnit === "st" ? (
+                  <span className="font-mono tabular-nums">
+                    {formatBodyWeight(currentKg, "st")}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-mono tabular-nums">
+                      {formatWeightInUnit(currentKg, weightUnit)}
+                    </span>{" "}
+                    {rateUnit}
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
 
-      {/* Goal weight owns the nutrition direction: target against current. */}
-      <SettingsGroup title="Goal weight">
-        <SettingsItem className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Now{" "}
-            {weightUnit === "st" ? (
-              <span>{formatBodyWeight(currentKg, "st")}</span>
-            ) : (
-              <>
-                <span>{formatWeightInUnit(currentKg, weightUnit)}</span>{" "}
-                {rateUnit}
-              </>
-            )}
-          </p>
           {/* Target weight stepper: 0.5 kg or 1 lb per tap. */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between rounded-xl bg-muted/30 p-2">
             <IconButton
-              variant="secondary"
+              variant="outline"
               aria-label="Lower goal weight"
               icon={<Minus className="size-4" />}
               onClick={() => {
                 haptic("light");
                 adjustGoalWeight(-1);
               }}
+              className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
             />
             <div className="text-center">
-              <p className="text-hero font-figure tabular-nums font-bold text-foreground">
+              <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
                 {weightUnit === "st"
                   ? formatBodyWeight(goalWeightKg, "st")
                   : formatWeightInUnit(goalWeightKg, weightUnit)}
@@ -384,13 +379,14 @@ export default function NutritionSection({
               </p>
             </div>
             <IconButton
-              variant="secondary"
+              variant="outline"
               aria-label="Raise goal weight"
               icon={<Plus className="size-4" />}
               onClick={() => {
                 haptic("light");
                 adjustGoalWeight(1);
               }}
+              className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
             />
           </div>
 
@@ -413,14 +409,14 @@ export default function NutritionSection({
                 ].map((r) => ({
                   value: r.value,
                   label: (
-                    <span className="flex flex-col items-center ">
+                    <span className="flex flex-col items-center leading-tight">
                       <span>{r.label}</span>{" "}
                       {/* The rate takes the option's own colour, so it is
                         white on the selected fill; its size and weight
                         make it the second line. */}
-                      <span className="text-xs font-normal mt-0.5">
+                      <span className="text-caption font-normal font-mono tabular-nums mt-0.5">
                         {rateUnit === "lb" ? displayRate(r.value) : r.value}{" "}
-                        {rateUnit} a week
+                        {rateUnit}/wk
                       </span>
                     </span>
                   ),
@@ -428,232 +424,313 @@ export default function NutritionSection({
               />
             </div>
           )}
-        </SettingsItem>
-        {/* Derived: the phase, and the daily offset it produces. */}
-        <SettingsRow
-          label={phaseName}
-          description={
-            goalPlan.direction === "lose"
-              ? "Losing weight"
-              : goalPlan.direction === "gain"
-                ? "Gaining weight"
-                : "Holding your weight"
-          }
-          value={
-            profile.customCalorieTarget
-              ? "Paused by manual target"
-              : goalPlan.dailyOffset === 0
-                ? undefined
-                : `${withSign(
-                    goalPlan.dailyOffset,
-                    formatCalories(Math.abs(goalPlan.dailyOffset))
-                  )} ${CALORIE_UNIT} a day`
-          }
-        />
-        {goalPlan.deficitBlockedByBmi && (
-          <SettingsItem>
-            <DeficitBmiNotice />
-          </SettingsItem>
-        )}
-      </SettingsGroup>
 
-      <SettingsGroup title="How it’s worked out">
-        <SettingsRow
-          label="Daily burn calculator"
-          description="Your age, activity level and daily burn"
-          expanded={workingOpen}
-          onClick={() => setWorkingOpen((open) => !open)}
-        />
-        {workingOpen && (
-          <>
-            <SettingsItem>
-              {/* An account with a year of birth has its age worked out from
-            it (App1, Q57), so the age is shown here and changed in
-            Profile: two places to set one fact would disagree (Q21). An
-            account set up before the year was asked keeps this field. */}
-              {profile.birthYear != null ? (
-                <div>
-                  <p className="text-xs text-muted-foreground">Age</p>
-                  <p className="mt-1 text-base text-foreground">{age}</p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    From your year of birth. Change it in Profile.
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  <label
-                    htmlFor="tdee-age"
-                    className="text-xs text-muted-foreground"
-                  >
-                    Age
-                  </label>
-                  {/* The field holds what is typed while it is being edited, so a
-                cleared field stays empty instead of becoming a default the
-                next digit is typed after. Only an age the profile keeps
-                (bodyMetrics' AGE_YEARS, the server's range) reaches the
-                calculation or the save; any other is put back on blur. */}
-                  <input
-                    id="tdee-age"
-                    type="number"
-                    inputMode="numeric"
-                    min={AGE_YEARS.min}
-                    max={AGE_YEARS.max}
-                    value={ageDraft ?? String(age)}
-                    onChange={(e) => {
-                      setAgeDraft(e.target.value);
-                      const years = parseAgeYears(e.target.value);
-                      if (years !== null) setAge(years);
-                    }}
-                    onBlur={async () => {
-                      const prev = profileAge(profile) ?? 25;
-                      const years = parseAgeYears(ageDraft ?? String(age));
-                      setAgeDraft(null);
-                      if (years === null) {
-                        setAge(prev);
-                        return;
-                      }
-                      if (years === prev) return;
-                      const result = await updateProfile({ age: years });
-                      if (!result.ok) setAge(prev);
-                    }}
-                    className="ds-input mt-1"
-                  />
-                </div>
-              )}
-            </SettingsItem>
-            <SettingsItem>
-              <p
-                id="activity-level-label"
-                className="text-sm text-muted-foreground"
-              >
-                Activity level
-              </p>
-              <div
-                role="radiogroup"
-                aria-labelledby="activity-level-label"
-                className="mt-2 space-y-2"
-              >
-                {(
-                  Object.entries(ACTIVITY_LABELS) as [ActivityLevel, string][]
-                ).map(([key, label]) => (
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={activityLevel === key}
-                    key={key}
-                    onClick={async () => {
-                      haptic("light");
-                      const mine = ++latestActivityRef.current;
-                      const prev = activityLevel;
-                      setActivityLevel(key);
-                      const result = await updateProfile({
-                        activityLevel: key,
-                      });
-                      if (!result.ok && latestActivityRef.current === mine) {
-                        setActivityLevel(prev);
-                      }
-                    }}
-                    className={cn(
-                      "flex w-full min-h-11 items-center gap-3 rounded-xl px-[12px] py-2.5 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                      optionTile(activityLevel === key, "card")
-                    )}
-                  >
-                    <span className="min-w-0 flex-1">{label}</span>
-                    <OptionMark picked={activityLevel === key} />
-                  </button>
-                ))}
+          {/* Derived: direction → phase + the daily offset it produces */}
+          {/* The figure goes under the phase, at the right, when the two no
+            longer fit on one line (double text on a 320px phone). */}
+          <div className="rounded-xl bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="text-xs text-muted-foreground">
+              {goalPlan.direction === "lose"
+                ? "Losing"
+                : goalPlan.direction === "gain"
+                  ? "Gaining"
+                  : "Maintaining"}
+              {" → "}
+              <span className="text-foreground font-medium">
+                {goalPlan.fitnessGoal === "lean bulk"
+                  ? "Lean bulk"
+                  : goalPlan.fitnessGoal === "cut"
+                    ? "Cut"
+                    : "Recomp"}
+              </span>
+            </span>
+            {profile.customCalorieTarget ? (
+              <span className="ml-auto text-xs text-muted-foreground">
+                Paused by manual target
+              </span>
+            ) : (
+              <span className="ml-auto text-xs font-mono tabular-nums font-medium text-foreground">
+                {withSign(
+                  goalPlan.dailyOffset,
+                  formatCalories(Math.abs(goalPlan.dailyOffset))
+                )}{" "}
+                {CALORIE_UNIT}/day
+              </span>
+            )}
+          </div>
+
+          {goalPlan.deficitBlockedByBmi && <DeficitBmiNotice />}
+
+          {/* Calorie calculation chain. */}
+          <div
+            id="calorie-targets"
+            className="rounded-xl bg-muted/50 px-[12px] py-3 space-y-2"
+          >
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>Base daily burn</span>
+                <span className="font-mono tabular-nums">
+                  {formatCalories(tdee.tdee)} {CALORIE_UNIT}
+                </span>
               </div>
-            </SettingsItem>
-            <SettingsItem>
-              <dl className="space-y-2 text-sm">
-                <Working
-                  name="Resting burn (BMR)"
-                  amount={formatCalories(tdee.bmr)}
-                />
-                <Working
-                  name="Daily burn (TDEE)"
-                  amount={formatCalories(tdee.tdee)}
-                />
-                {tdee.deficit !== 0 && (
-                  <Working
-                    /* A manual override REPLACES the plan's offset. Naming the
-                     gap after the goal ("Recomp offset −2400 cal") described
-                     a plan choice the user never made. */
-                    name={
-                      profile.customCalorieTarget
-                        ? "Manual target"
-                        : `${phaseName} offset`
-                    }
-                    amount={withSign(
+              {tdee.deficit !== 0 && (
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    {/* A manual override REPLACES the plan's offset. Naming
+                      the gap after the goal ("Recomp offset −2400 cal")
+                      described a plan choice the user never made. */}
+                    {profile.customCalorieTarget
+                      ? "Manual target"
+                      : `${
+                          goalPlan.fitnessGoal === "lean bulk"
+                            ? "Lean bulk"
+                            : goalPlan.fitnessGoal === "cut"
+                              ? "Cut"
+                              : "Recomp"
+                        } offset`}
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {withSign(
                       tdee.deficit,
                       formatCalories(Math.abs(tdee.deficit))
-                    )}
-                  />
+                    )}{" "}
+                    {CALORIE_UNIT}
+                  </span>
+                </div>
+              )}
+              <div className="border-t border-border/50 pt-1 flex items-center justify-between">
+                <span className="text-xs font-medium text-foreground">
+                  Daily target
+                </span>
+                <m.span
+                  key={tdee.targetCalories}
+                  initial={
+                    prefersReducedMotion ? false : { opacity: 0.5, scale: 0.95 }
+                  }
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={
+                    prefersReducedMotion ? { duration: 0 } : SPRING_SNAP
+                  }
+                  className="text-sm font-bold font-mono tabular-nums text-foreground"
+                >
+                  {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}
+                </m.span>
+              </div>
+              {/* D6 — is this target engine-adapted, manual, or formula? So the
+                user can tell what's learning vs what they own. */}
+              <p className="text-micro text-muted-foreground leading-snug pt-1">
+                {adaptiveCalorieStatusLabel(
+                  adaptiveStatus,
+                  // The learned value, so the line can't claim the formula
+                  // figure above it is the adapted one.
+                  profile?.adaptiveCapState?.lastApplied,
+                  isPro
                 )}
-                <Working
-                  name="Works out at"
-                  amount={formatCalories(tdee.targetCalories)}
-                  strong
-                />
-              </dl>
-            </SettingsItem>
-          </>
-        )}
-      </SettingsGroup>
+                {storedInUse !== null && (
+                  <>
+                    {" In use now: "}
+                    <span className="whitespace-nowrap font-mono tabular-nums">
+                      {formatCalories(storedInUse)} {CALORIE_UNIT}
+                    </span>
+                    .
+                  </>
+                )}
+              </p>
+              {showDrift && drift && (
+                <div className="pt-2 space-y-2">
+                  <p className="text-micro leading-snug text-warning-strong">
+                    Your body has changed since this target was set, so it now
+                    works out at{" "}
+                    <span className="font-mono tabular-nums">
+                      {paceLabel(drift.effectiveRateKgPerWeek)}
+                    </span>
+                    , not the{" "}
+                    {holdsWeight(drift.intendedRateKgPerWeek) ? (
+                      "steady weight"
+                    ) : (
+                      <span className="font-mono tabular-nums">
+                        {paceLabel(drift.intendedRateKgPerWeek)}
+                      </span>
+                    )}{" "}
+                    you picked.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    onClick={() => {
+                      haptic("medium");
+                      onRecalculate?.();
+                    }}
+                  >
+                    {/* Its own box, so at double text on a 320px phone
+                      "Recalculate" hyphenates (or breaks) inside the
+                      button rather than running past its edge. */}
+                    <span className="min-w-0 break-words hyphens-auto text-center">
+                      Recalculate for {formatBodyWeight(currentKg, weightUnit)}
+                    </span>
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <m.div
+                key={`protein-${split.protein}`}
+                initial={prefersReducedMotion ? false : { opacity: 0.5 }}
+                animate={{ opacity: 1 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : DURATION_FAST,
+                  ease: EASE_OUT,
+                }}
+                className="text-center flex-1"
+              >
+                <p
+                  className="text-sm font-bold font-mono tabular-nums"
+                  style={{ color: macroText.protein }}
+                >
+                  {split.protein} g
+                </p>
+                <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <MacroDot color={macroAccent.protein} />
+                  protein
+                </p>
+              </m.div>
+              <div className="w-px h-6 bg-border/50" />
+              <m.div
+                key={`carbs-${split.carbs}`}
+                initial={prefersReducedMotion ? false : { opacity: 0.5 }}
+                animate={{ opacity: 1 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : DURATION_FAST,
+                  ease: EASE_OUT,
+                }}
+                className="text-center flex-1"
+              >
+                <p
+                  className="text-sm font-bold font-mono tabular-nums"
+                  style={{ color: macroText.carbs }}
+                >
+                  {split.carbs} g
+                </p>
+                <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <MacroDot color={macroAccent.carbs} />
+                  carbs
+                </p>
+              </m.div>
+              <div className="w-px h-6 bg-border/50" />
+              <m.div
+                key={`fat-${split.fat}`}
+                initial={prefersReducedMotion ? false : { opacity: 0.5 }}
+                animate={{ opacity: 1 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : DURATION_FAST,
+                  ease: EASE_OUT,
+                }}
+                className="text-center flex-1"
+              >
+                <p
+                  className="text-sm font-bold font-mono tabular-nums"
+                  style={{ color: macroText.fat }}
+                >
+                  {split.fat} g
+                </p>
+                <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <MacroDot color={macroAccent.fat} />
+                  fat
+                </p>
+              </m.div>
+            </div>
+
+            {/* The pace picker can produce a target too small to hold bodyweight
+              protein alongside the essential fat floor, in which case protein
+              is set to what fits. That happens silently on heavy bodies at the
+              "Fast" pace, and the grams above are the only place it shows —
+              a 168 g figure where the plan intends 242 g reads as a plan
+              choice rather than a shortfall. Say it, at the point the pace is
+              chosen. */}
+            <p className="text-micro text-muted-foreground leading-snug pt-2">
+              Protein follows your training block.
+            </p>
+
+            {split.aggressive && !split.infeasible && (
+              <p
+                className="text-micro leading-snug pt-2"
+                style={{ color: "hsl(var(--warning-strong))" }}
+              >
+                This pace leaves room for{" "}
+                <span className="font-mono tabular-nums">
+                  {split.protein} g
+                </span>{" "}
+                protein, not the{" "}
+                <span className="font-mono tabular-nums">
+                  {split.proteinUncapped} g
+                </span>{" "}
+                your plan aims for. A slower pace holds protein.
+              </p>
+            )}
+
+            {/* Below the essential-fat floor's own cost nothing reconciles —
+              the grams above show 0 g protein and carbs. Same sentence Home
+              and Food render (macroInfeasibility.ts). */}
+            {split.infeasible && (
+              <p
+                role="status"
+                className="text-micro leading-snug pt-2"
+                style={{ color: "hsl(var(--warning-strong))" }}
+              >
+                {macroInfeasibilityMessage(split.minFeasibleKcal)}
+              </p>
+            )}
+
+            {/* Carbs balance the split, so a heavy body on a cut pace can be
+              left almost none. Said, not changed (Nutr5): the pace and the
+              number stay the person's, as for a target under 1,200. */}
+            {lowCarb && (
+              <p
+                className="text-micro leading-snug pt-2"
+                style={{ color: "hsl(var(--warning-strong))" }}
+              >
+                {adaptiveStatus.kind === "manual" ? "Your target" : "This pace"}{" "}
+                leaves{" "}
+                <span className="font-mono tabular-nums">{split.carbs} g</span>{" "}
+                of carbs a day, which is little to train on.{" "}
+                {adaptiveStatus.kind === "manual"
+                  ? "A higher target leaves more."
+                  : "A gentler pace leaves more."}
+              </p>
+            )}
+
+            <CalorieTargetOverride
+              key={profile.uid}
+              value={profile.customCalorieTarget || undefined}
+              calculatedTarget={overrideRecipe().formulaTdee.targetCalories}
+              onSave={(customCalorieTarget) => {
+                const { payload } = overrideRecipe(customCalorieTarget);
+                // Undefined is stripped by the guarded merge and cannot clear
+                // a stored override. Zero is the existing no-override value
+                // understood by both the client and server target resolvers.
+                // Persist the stored targets together, including on reset.
+                return updateProfile({
+                  customCalorieTarget: customCalorieTarget ?? 0,
+                  targetCalories: payload.targetCalories,
+                  targetProtein: payload.targetProtein,
+                });
+              }}
+            />
+          </div>
+        </div>
+      </div>
     </AccordionSection>
   );
 }
 
-/** One macro's daily grams, its swatch beside its name. */
-function MacroGrams({
-  swatch,
-  name,
-  grams,
-  still,
-}: {
-  swatch: ReactNode;
-  name: string;
-  grams: number;
-  /** Reduce Motion: the figure changes without a fade. */
-  still: boolean;
-}) {
+/** A macro's colour beside its name. */
+function MacroDot({ color }: { color: string }) {
   return (
-    <m.div
-      key={grams}
-      initial={still ? false : { opacity: 0.5 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: still ? 0 : DURATION_FAST, ease: EASE_OUT }}
-    >
-      <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-        {swatch}
-        {name}
-      </p>
-      <p className="text-base font-semibold text-foreground">{grams} g</p>
-    </m.div>
-  );
-}
-
-/** One step of the sum, its figure in the column at the right. */
-function Working({
-  name,
-  amount,
-  strong = false,
-}: {
-  name: string;
-  amount: string;
-  strong?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-wrap items-baseline justify-between gap-x-3",
-        strong ? "font-semibold text-foreground" : "text-muted-foreground"
-      )}
-    >
-      <dt>{name}</dt>
-      <dd className="ml-auto font-figure tabular-nums">
-        {amount} {CALORIE_UNIT}
-      </dd>
-    </div>
+    <span
+      aria-hidden="true"
+      className="inline-block size-2 shrink-0 rounded-full"
+      style={{ background: color }}
+    />
   );
 }

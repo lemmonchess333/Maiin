@@ -291,6 +291,28 @@
   }
 }
 
+@utility compact-type {
+  /* The text steps from before 24 December 2026: 12, 14 and 16 where the
+     app's are 13, 15 and 17. For a screen the owner kept as it was, whose
+     first screen the larger steps push down (Settings, Nutrition; 25
+     December 2026). Still in rem, so it grows with the phone's text. */
+  --text-h1: calc(1rem + 15.25px);
+  --text-h1--line-height: 1.25;
+  --text-h1--letter-spacing: -0.025em;
+  --text-2xl: calc(1rem + 8px);
+  --text-2xl--letter-spacing: 0em;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.4286;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.3333;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
 @utility fixed-type {
   /* A drawing of the phone's own screen (the Pro page's scan demo): a
      picture laid out in px and scaled as one, so what is inside keeps the
