@@ -797,11 +797,19 @@ describe("what else the answer moves in a gym's week", () => {
               // with the week, and stays.
               if (raises(before).some(([, sets]) => sets > 2))
                 expect(raises(after), where).not.toEqual([]);
-              if (raises(after).join() !== raises(before).join()) continue;
-              for (const [id, sets] of after)
-                expect(sets, `${where} ${id}`).toBeLessThanOrEqual(
-                  before.get(id)!
-                );
+              // Where those sets moved, the one lift that gave a set up for
+              // them has it back. No other lift gains any.
+              const moved = raises(after).join() !== raises(before).join();
+              const gained = [...after].filter(
+                ([exerciseId, sets]) =>
+                  !(moved && isCalfRaise({ exerciseId })) &&
+                  sets > before.get(exerciseId)!
+              );
+              expect(gained.length, `${where} ${gained}`).toBeLessThanOrEqual(
+                moved ? 1 : 0
+              );
+              for (const [id, sets] of gained)
+                expect(sets, `${where} ${id}`).toBe(before.get(id)! + 1);
             }
   }, 60_000);
 });
