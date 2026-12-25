@@ -652,10 +652,13 @@ The saved exercise carries it (`lighterThan`, read by `fullLoadOf`), so a
 stand-in used every session is as light as its slot, once, and climbs back a
 step a session.
 
-STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
-four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
-sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls
-before Monday's lift.
+STATUS 2026-12-25 (H3): a new plan of three lifts and three runs, or two and
+four, rests on Saturday and runs long on Sunday. Three and three is lift, run,
+lift, run, lift, rest, run (`withLiftsSpaced`), and two and four lift, run,
+run, run, lift, rest, run (`longRunMovesTo`). With a sore knee or lower back
+the long run is Saturday's, so Sunday's rest falls before Monday's lift; the
+lifts stay on the same days. Days a person picked, and running added in
+Settings, don't ask about a sore area.
 
 STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
 (`src/features/program/bodyweightSteps.ts`): wall, hands raised, knees, full,

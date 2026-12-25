@@ -6573,6 +6573,10 @@ journey run them on the web; a phone has not drawn them.
       choose New to running. Passing: "30 minutes without stopping" is
       chosen, Add running saves, and Train's Run tab shows the goal's
       first runs.
+- [ ] **Add running as someone who runs.** On a plan of three lifts, open
+      Settings → Run plan and choose Regular runner. Passing: "Ongoing
+      plan" is chosen, Add running saves, and Home's week reads lift, run,
+      lift, run, lift, rest, run from Monday.
 - [ ] **Stop running, then Stop lifting.** On a hybrid with no race, tap
       Stop running. Passing: the confirmation opens over the tab bar,
       Cancel changes nothing, Stop running takes the run days off Home's

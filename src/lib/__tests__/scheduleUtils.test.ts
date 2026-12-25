@@ -468,7 +468,13 @@ describe("defaultWeekSchedule — the week a new plan is offered", () => {
       .filter((d) => d.type === "lift" || d.type === "both")
       .map((d) => d.day);
 
-  it("puts a run on the weekend, Sunday when it is free, keeping the counts and the lift days", () => {
+  /** Monday first, as the app draws the week. */
+  const drawn = (week: ScheduleDay[]) =>
+    [1, 2, 3, 4, 5, 6, 0]
+      .map((d) => ({ lift: "L", run: "R", both: "B", rest: "-" })[week[d].type])
+      .join(" ");
+
+  it("puts a run on the weekend, Sunday when it is free, keeping the counts", () => {
     for (let lifts = 0; lifts <= 6; lifts++) {
       for (let runs = 1; lifts + runs <= 7; runs++) {
         const generated = generateSchedule(lifts, runs);
@@ -476,13 +482,14 @@ describe("defaultWeekSchedule — the week a new plan is offered", () => {
         const label = `${lifts} lifts, ${runs} runs`;
         expect(isValidWeekSchedule(week), label).toBe(true);
         expect(runDaysOf(week), label).toHaveLength(runs);
-        expect(liftDaysOf(week), label).toEqual(liftDaysOf(generated));
+        expect(liftDaysOf(week), label).toHaveLength(lifts);
         const weekendRun = runDaysOf(week).some((d) => d === 0 || d === 6);
         const weekendFree = [0, 6].some(
           (d) =>
             generated[d].type === "rest" || runDaysOf(generated).includes(d)
         );
-        expect(weekendRun, label).toBe(weekendFree);
+        // Six lifts and a run is the one week whose lifts fill the weekend.
+        expect(weekendRun, label).toBe(lifts < 6);
         if (
           !runDaysOf(generated).some((d) => d === 0 || d === 6) &&
           weekendFree
@@ -504,55 +511,131 @@ describe("defaultWeekSchedule — the week a new plan is offered", () => {
     expect(runDaysOf(defaultWeekSchedule(2, 3))).toEqual([0, 2, 4]);
   });
 
+  /* H3 (batch 4) and the owner's spaced week (24 December 2026), which meet
+     in these two counts: a rest day before the long run for everyone, and
+     after it for someone whose knee or lower back a leg day would load. */
   it("rests on Saturday and runs long on Sunday with three lifts and three runs, or two and four", () => {
-    // Before, the Saturday run followed a Friday lift every week.
-    expect(runDaysOf(defaultWeekSchedule(3, 3))).toEqual([0, 2, 3]);
-    expect(runDaysOf(defaultWeekSchedule(2, 4))).toEqual([0, 2, 3, 4]);
+    //                                       M T W T F S S
+    expect(drawn(defaultWeekSchedule(3, 3))).toBe("L R L R L - R");
+    expect(drawn(defaultWeekSchedule(2, 4))).toBe("L R R R L - R");
     for (const [lifts, runs] of [
       [3, 3],
       [2, 4],
     ]) {
-      const week = defaultWeekSchedule(lifts, runs);
-      expect(week[6].type).toBe("rest");
-      expect(liftDaysOf(week)).toEqual(
-        liftDaysOf(generateSchedule(lifts, runs))
-      );
       // Days already chosen stay, and so does the week worked out for a
       // profile with none stored, which the server copy counts too.
       const stored = generateSchedule(lifts, runs);
       expect(stored[0].type).toBe("rest");
       expect(planWeekSchedule(lifts, runs, stored)).toBe(stored);
+      expect(planWeekSchedule(lifts, runs, stored, false, ["knee"])).toBe(
+        stored
+      );
     }
   });
 
   it("keeps a day between the long run and Monday's lift for a sore knee or lower back", () => {
+    for (const injuries of [["knee"], ["lower_back"], ["shoulder", "knee"]]) {
+      //                                                       M T W T F S S
+      expect(drawn(defaultWeekSchedule(3, 3, false, injuries))).toBe(
+        "L R L R L R -"
+      );
+      expect(drawn(defaultWeekSchedule(2, 4, false, injuries))).toBe(
+        "L R R R L R -"
+      );
+      for (const [lifts, runs] of [
+        [3, 3],
+        [2, 4],
+      ])
+        expect(
+          planWeekSchedule(lifts, runs, undefined, false, injuries)
+        ).toEqual(defaultWeekSchedule(lifts, runs, false, injuries));
+    }
+  });
+
+  it("gives a sore area the same week as anyone else at every other count, and any other sore area at all of them", () => {
+    for (let lifts = 0; lifts <= 6; lifts++)
+      for (let runs = 0; lifts + runs <= 7; runs++) {
+        const label = `${lifts} lifts, ${runs} runs`;
+        const week = defaultWeekSchedule(lifts, runs);
+        for (const area of ["shoulder", "elbow", "hip", "ankle"])
+          expect(
+            defaultWeekSchedule(lifts, runs, false, [area]),
+            `${label}, ${area}`
+          ).toEqual(week);
+        if ((lifts === 3 && runs === 3) || (lifts === 2 && runs === 4))
+          continue;
+        for (const area of ["knee", "lower_back"])
+          expect(
+            defaultWeekSchedule(lifts, runs, false, [area]),
+            `${label}, ${area}`
+          ).toEqual(week);
+      }
+  });
+
+  it("gives an ultra's week both weekend days, sore or not", () => {
     for (const [lifts, runs] of [
       [3, 3],
       [2, 4],
-    ]) {
-      for (const area of ["knee", "lower_back"]) {
-        const week = defaultWeekSchedule(lifts, runs, false, [area]);
-        expect(week[6].type).toBe("run");
-        expect(week[0].type).toBe("rest");
-        expect(liftDaysOf(week)).toContain(1);
-        expect(planWeekSchedule(lifts, runs, undefined, false, [area])).toEqual(
-          week
-        );
-      }
-      expect(defaultWeekSchedule(lifts, runs, false, ["shoulder"])).toEqual(
-        defaultWeekSchedule(lifts, runs)
+    ])
+      expect(defaultWeekSchedule(lifts, runs, true, ["knee"])).toEqual(
+        defaultWeekSchedule(lifts, runs, true)
       );
-    }
-    // Weeks this never moved are the same with one.
-    expect(defaultWeekSchedule(2, 3, false, ["knee"])).toEqual(
-      defaultWeekSchedule(2, 3)
-    );
   });
 
   it("leaves a week that already runs on the weekend, or has no free weekend day", () => {
-    expect(defaultWeekSchedule(5, 2)).toEqual(generateSchedule(5, 2));
+    expect(defaultWeekSchedule(2, 5)).toEqual(generateSchedule(2, 5));
+    expect(defaultWeekSchedule(6, 1)).toEqual(generateSchedule(6, 1));
     expect(defaultWeekSchedule(4, 0)).toEqual(generateSchedule(4, 0));
     expect(defaultWeekSchedule(4, 4)).toEqual(generateSchedule(4, 4));
+  });
+
+  /* Owner, 24 December 2026: three lifts and three runs lifted Monday,
+     Thursday and Friday, two full-body days side by side. */
+  it("spaces the lifts where they sat side by side", () => {
+    //                                       M T W T F S S
+    expect(drawn(defaultWeekSchedule(3, 1))).toBe("L - L - L - R");
+    expect(drawn(defaultWeekSchedule(3, 2))).toBe("L - L R L - R");
+    expect(drawn(defaultWeekSchedule(3, 3))).toBe("L R L R L - R");
+    expect(drawn(defaultWeekSchedule(3, 4))).toBe("L R L R L R R");
+    // Three lifting days in a row.
+    expect(drawn(defaultWeekSchedule(4, 2))).toBe("L L R L L - R");
+    // Five in a row, Thursday to Monday, and the long run on a Tuesday.
+    expect(drawn(defaultWeekSchedule(5, 2))).toBe("L L R L L L R");
+  });
+
+  it("leaves a week whose lifts are as far apart as they can be", () => {
+    //                                       M T W T F S S
+    expect(drawn(defaultWeekSchedule(2, 2))).toBe("L - R - L - R");
+    expect(drawn(defaultWeekSchedule(2, 3))).toBe("L R - R L - R");
+    expect(drawn(defaultWeekSchedule(2, 5))).toBe("L R R R L R R");
+    expect(drawn(defaultWeekSchedule(4, 1))).toBe("L L - L L - R");
+    expect(drawn(defaultWeekSchedule(4, 3))).toBe("L R R L L R L");
+  });
+
+  it("never lifts more days in a row than the week needs, for any counts, sore or not", () => {
+    for (const injuries of [[], ["knee"], ["lower_back"]])
+      for (let lifts = 1; lifts <= 6; lifts++)
+        for (let runs = 1; lifts + runs <= 7; runs++) {
+          // The days without a lift split the lifts into that many stretches,
+          // so the longest is at least the lifts shared out between them.
+          const week = defaultWeekSchedule(lifts, runs, false, injuries);
+          const twice = [...week, ...week].map((d) => d.type === "lift");
+          const longest = Math.max(
+            ...twice
+              .map((on) => (on ? "x" : " "))
+              .join("")
+              .split(" ")
+              .map((stretch) => stretch.length)
+          );
+          expect(longest, `${lifts} lifts, ${runs} runs, ${injuries}`).toBe(
+            Math.ceil(lifts / (7 - lifts))
+          );
+        }
+  });
+
+  it("gives an ultra both weekend days once its lifts are spaced", () => {
+    expect(drawn(defaultWeekSchedule(3, 3, true))).toBe("L R L - L R R");
+    expect(drawn(defaultWeekSchedule(4, 2, true))).toBe("L L - L L R R");
   });
 });
 
@@ -599,6 +682,24 @@ describe("weekScheduleOnDays — the week on the days they pick", () => {
       "lift",
       "rest",
       "run",
+    ]);
+  });
+
+  it("spaces the lifts on their days, as the default week does", () => {
+    // Monday to Saturday: Monday, Wednesday and Friday lift, and the long
+    // run has Saturday, since Sunday is not theirs.
+    expect(
+      types(weekScheduleOnDays(3, 3, [MON, TUE, WED, THU, FRI, SAT]))
+    ).toEqual(["rest", "lift", "run", "lift", "run", "lift", "run"]);
+    // Four lifts on the five weekdays, a run between the pairs.
+    expect(types(weekScheduleOnDays(4, 1, [MON, TUE, WED, THU, FRI]))).toEqual([
+      "rest",
+      "lift",
+      "lift",
+      "run",
+      "lift",
+      "lift",
+      "rest",
     ]);
   });
 
