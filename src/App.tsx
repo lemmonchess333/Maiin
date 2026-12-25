@@ -50,7 +50,7 @@ import { pageCode, preloadPressedLinks } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
-import { lazyRetry, loadAhead } from "@/lib/lazyRetry";
+import { lazyRetry } from "@/lib/lazyRetry";
 import MinVersionGate from "@/components/MinVersionGate";
 import {
   KEPT_PLAN_NOTICE,
@@ -86,9 +86,9 @@ const OneTimeMaintenance = lazyRetry(
    only when it renders, so left to that, each would wait for the one above
    it to load: six round trips in series before Home paints.
    `prefetchSignedInShell` starts all six once the session is known, and
-   what has come by the time it is drawn is drawn at once (`loadAhead`): no
-   placeholder, and none of the 300 ms React holds a page back for after
-   one. */
+   the module map hands each lazy() below the same promise. Not `loadAhead`,
+   as the tabs use: all six drawn in one render is a block of work two and a
+   half times as long, for a launch measured no faster. */
 const loadMotionRoot = () => import("@/components/MotionRoot");
 const loadStreaks = () =>
   import("@/features/streaks/useStreaks").then((m) => ({
@@ -114,7 +114,7 @@ function prefetchSignedInShell(): void {
     loadLayout,
     pageCode.Home,
   ])
-    void loadAhead(load).catch(() => {});
+    void load().catch(() => {});
 }
 
 /* A device that has had an account almost always restores it, so the shell
