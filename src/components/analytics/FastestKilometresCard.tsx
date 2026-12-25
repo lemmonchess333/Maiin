@@ -19,7 +19,7 @@ const sameEffort = (a: Effort, b: Effort) =>
  *  shown; it only sets the placeholder's width, and the width decides
  *  whether the column fits beside the row or drops under it. So it is as
  *  wide as that line most often is: two digits and a three-letter month. */
-const FASTEST_EVER_STAND_IN = "Fastest ever · 00 Aug";
+const FASTEST_EVER_STAND_IN = "Best · 00 Aug";
 
 /**
  * Fastest kilometres on the Running page (DS3): the quickest 1, 5 and
@@ -35,7 +35,10 @@ const FASTEST_EVER_STAND_IN = "Fastest ever · 00 Aug";
  * few seconds slower than the one Bests and the finish screen named.
  *
  * Gold only on a best set this week, as everywhere else. A range best that
- * is also the fastest ever, set earlier, says so in words.
+ * is also the fastest ever, set earlier, says so in words. The fastest ever
+ * is headed "Best", the word Bests has for it: "Fastest ever · 21 Nov" was a
+ * few pixels too wide for the room beside the time, so at the normal text
+ * size it hung on a line of its own.
  *
  * The fastest ever needs every run, read after the range's own. While
  * that read is out (`allTimePending`) the card is drawn from the range's
@@ -82,7 +85,7 @@ export default function FastestKilometresCard({
           const isNew = isBestEver && allTime.date >= newSinceKey;
           const shown = inRange ?? allTime;
           return (
-            <li key={km}>
+            <li key={km} className="@container">
               <Link
                 to={`/run/${shown.runId}`}
                 onClick={() => haptic("light")}
@@ -92,12 +95,12 @@ export default function FastestKilometresCard({
                     stays outside it, at the row's end: as the group's last
                     item it dropped onto a line of its own under "5 km". */}
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="w-12 shrink-0 text-sm font-bold text-running-strong">
+                  <span className="min-w-[48px] shrink-0 text-sm font-bold text-running-strong">
                     {km} km
                   </span>
-                  {/* The fastest-ever column drops under the row when the
-                    two no longer fit (larger text), rather than squeezing
-                    this one. */}
+                  {/* The fastest-ever column drops under the time when the
+                    two no longer fit (larger text), on the time's own left
+                    edge, rather than squeezing this one. */}
                   <div className="min-w-[min(100%,7em)] flex-1">
                     {inRange ? (
                       <>
@@ -121,7 +124,7 @@ export default function FastestKilometresCard({
                       </p>
                     )}
                   </div>
-                  <div className="ml-auto shrink-0 text-right">
+                  <div className="ml-auto shrink-0 text-right @max-[17em]:ml-0 @max-[17em]:w-full @max-[17em]:pl-[60px] @max-[17em]:text-left">
                     {allTimePending ? (
                       /* The two lines an older fastest ever takes, the
                          taller of what can stand here, in their own
@@ -140,13 +143,11 @@ export default function FastestKilometresCard({
                         </p>
                       </>
                     ) : isBestEver && !isNew ? (
-                      <p className="text-xs text-muted-foreground">
-                        Your fastest ever
-                      </p>
+                      <p className="text-xs text-muted-foreground">Your best</p>
                     ) : isNew ? null : (
                       <>
                         <p className="text-xs text-muted-foreground">
-                          Fastest ever · {day(allTime.date)}
+                          Best · {day(allTime.date)}
                         </p>
                         <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
                           {finishTimeLabel(allTime.seconds)}

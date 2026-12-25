@@ -1487,7 +1487,7 @@ export default function CirclesSection({
                 setShowCreate(true);
               }}
               className={cn(
-                "w-full min-h-[44px] p-3 rounded-xl text-left bg-muted chip-edge",
+                "w-full min-h-[44px] p-3 rounded-xl text-left bg-card surface-flat dark:bg-muted dark:chip-edge",
                 PRESS_BUTTON
               )}
             >
@@ -1503,7 +1503,7 @@ export default function CirclesSection({
               navigate("/review");
             }}
             className={cn(
-              "w-full min-h-[44px] p-3 rounded-xl text-left bg-muted chip-edge",
+              "w-full min-h-[44px] p-3 rounded-xl text-left bg-card surface-flat dark:bg-muted dark:chip-edge",
               PRESS_BUTTON
             )}
           >
@@ -1593,7 +1593,7 @@ export default function CirclesSection({
                     className={cn(
                       "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
                       PRESS_BUTTON,
-                      optionTile(selected)
+                      optionTile(selected, "sheet")
                     )}
                   >
                     <div className="min-w-0">

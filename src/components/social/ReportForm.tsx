@@ -188,7 +188,7 @@ export default function ReportForm({
                   setSubReason(null);
                 }}
                 className={cn(
-                  optionTile(isSelected),
+                  optionTile(isSelected, "card"),
                   "flex w-full min-h-[48px] items-center justify-between gap-3 text-left px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   "motion-safe:transition-colors"
                 )}
@@ -340,7 +340,7 @@ function ActionCheckbox({
       className={cn(
         "w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         PRESS_CARD,
-        optionTile(checked)
+        optionTile(checked, "card")
       )}
     >
       <span className="flex-1 min-w-0">

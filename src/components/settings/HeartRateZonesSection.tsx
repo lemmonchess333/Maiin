@@ -19,7 +19,7 @@ const ZONE_SHADE: Record<ZoneNumber, string> = {
   1: "hsl(var(--teal))",
   2: "hsl(var(--success))",
   3: THEME.amberLight,
-  4: "hsl(var(--warning))",
+  4: THEME.hrZoneHard,
   5: THEME.hrZoneMax,
 };
 

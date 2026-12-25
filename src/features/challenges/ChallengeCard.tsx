@@ -447,7 +447,7 @@ export function ChallengeCard({
             return (
               <div className="space-y-2">
                 <div className="relative pt-1 pb-1">
-                  <div className="h-2 rounded-full track-cut overflow-hidden">
+                  <div className="h-2 rounded-full track-cut dark:bg-muted dark:shadow-none overflow-hidden">
                     {/* A full-width fill slid into place: a transform,
                         so the browser moves it without laying the card
                         out each frame. It stands at its value when the
@@ -531,7 +531,7 @@ export function ChallengeCard({
                 the "You're at …" line beneath while a gap opened above the
                 bar. */}
             <div className="relative pt-1 pb-7">
-              <div className="h-2 rounded-full track-cut overflow-hidden">
+              <div className="h-2 rounded-full track-cut dark:bg-muted dark:shadow-none overflow-hidden">
                 {/* Slid, not widened, as the group goal's bar is. */}
                 <m.div
                   initial={false}

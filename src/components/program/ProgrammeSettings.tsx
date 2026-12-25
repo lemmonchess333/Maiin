@@ -224,7 +224,7 @@ function PickerOptionRow({
         aria-pressed={selected}
         className={cn(
           "h-auto min-h-[60px] justify-start gap-3 rounded-xl px-3.5 py-3 text-left text-foreground whitespace-normal font-normal",
-          optionTile(selected)
+          optionTile(selected, "sheet")
         )}
       >
         {icon && (

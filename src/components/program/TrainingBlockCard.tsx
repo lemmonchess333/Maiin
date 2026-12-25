@@ -481,7 +481,7 @@ export default function TrainingBlockCard({
                   className={cn(
                     "w-full min-h-[44px] px-3 rounded-xl flex items-center justify-between gap-3",
                     PRESS_CARD,
-                    optionTile(focus === g)
+                    optionTile(focus === g, "sheet")
                   )}
                 >
                   <span className="text-sm font-semibold text-foreground text-left">
@@ -563,7 +563,7 @@ export default function TrainingBlockCard({
                     className={cn(
                       "flex w-full min-h-[44px] items-center gap-3 p-3 rounded-xl text-left",
                       PRESS_CARD,
-                      optionTile(pace === p.value)
+                      optionTile(pace === p.value, "sheet")
                     )}
                   >
                     <span className="min-w-0 flex-1">

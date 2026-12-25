@@ -156,7 +156,7 @@ function FigureRow({
           {figure}
         </span>
       </div>
-      <div className="h-1.5 rounded-full overflow-hidden bg-track">
+      <div className="h-1.5 rounded-full overflow-hidden bg-track dark:bg-muted-foreground/20">
         <div
           className="h-full rounded-full transition-[width]"
           style={{ width: `${fill}%`, background: color }}
@@ -412,7 +412,7 @@ export default function HeroDrillDownSheet({
                   : `${CALORIE_UNIT} logged`}
               </span>
             </p>
-            <div className="h-2 rounded-full overflow-hidden bg-track">
+            <div className="h-2 rounded-full overflow-hidden bg-track dark:bg-muted-foreground/20">
               <div
                 className="h-full rounded-full transition-[width]"
                 style={{
@@ -478,7 +478,7 @@ export default function HeroDrillDownSheet({
                   </span>
                 )}
               </div>
-              <div className="h-1.5 rounded-full overflow-hidden bg-track">
+              <div className="h-1.5 rounded-full overflow-hidden bg-track dark:bg-muted-foreground/20">
                 <div
                   className="h-full rounded-full transition-[width]"
                   style={{

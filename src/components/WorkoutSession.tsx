@@ -4097,7 +4097,7 @@ export default function WorkoutSession({
                       className={cn(
                         "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                         selected
-                          ? optionTile(true)
+                          ? optionTile(true, "card")
                           : "border border-transparent"
                       )}
                     >

@@ -56,7 +56,7 @@ export default function ExerciseRestSheet({
           aria-pressed={overrideSeconds === null}
           className={cn(
             "justify-between rounded-xl px-4 text-left text-sm",
-            optionTile(overrideSeconds === null),
+            optionTile(overrideSeconds === null, "sheet"),
             overrideSeconds === null ? "font-semibold" : "font-normal"
           )}
         >
@@ -77,7 +77,7 @@ export default function ExerciseRestSheet({
                 aria-pressed={active}
                 className={cn(
                   "rounded-xl px-2 text-sm",
-                  optionTile(active),
+                  optionTile(active, "sheet"),
                   active ? "font-semibold" : "font-normal"
                 )}
               >

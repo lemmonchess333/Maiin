@@ -47,13 +47,24 @@ export const PRESS_PHOTO =
 /** One option in a list of choices. Not picked, it is a quiet grey tile;
  *  picked, a white one with a solid line round it, whatever the choice is
  *  about: a sport's tint here said "running" where it meant "chosen". Put
- *  an `OptionMark` inside it. An option that stands on the page (setup) is
- *  a card there, so it is white before it is picked too. */
-export function optionTile(picked: boolean, on: ButtonGround = "card"): string {
+ *  an `OptionMark` inside it.
+ *
+ *  What it stands on is asked for, with no default: the default was the
+ *  white card, so a list on a sheet was grey slabs on the sheet's own grey,
+ *  a shade off a switched-off button, while the same list in setup was
+ *  white cards. On the page (setup) and on a sheet an option is a white
+ *  card before it is picked too; dark keeps its quiet tile on a sheet. */
+export function optionTile(
+  picked: boolean,
+  on: ButtonGround | "sheet"
+): string {
   if (picked) return "border border-primary bg-card ring-1 ring-primary";
-  return on === "page"
-    ? "border border-transparent bg-card surface-flat"
-    : "border border-transparent bg-muted";
+  return {
+    page: "border border-transparent bg-card surface-flat",
+    sheet:
+      "border border-transparent bg-card surface-flat dark:bg-muted dark:shadow-none",
+    card: "border border-transparent bg-muted",
+  }[on];
 }
 
 /** A group on a sheet: a sheet stands on the page's own grey, so in light a

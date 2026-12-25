@@ -572,7 +572,7 @@ export default function DesignSystemLab() {
                     aria-checked={option === goal}
                     onClick={() => setOption(goal)}
                     className={cn(
-                      optionTile(option === goal),
+                      optionTile(option === goal, "card"),
                       "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-[14px] text-left text-base font-semibold"
                     )}
                   >

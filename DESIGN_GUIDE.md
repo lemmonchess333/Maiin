@@ -108,11 +108,13 @@ or coloured `rgba()` into components.
   (`bg-muted`), or a white one standing on the page (`on="page"`), with no
   outline: its word is what identifies it.
 - **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
-  light, under the one bold label. In a list of options, `optionTile(picked)`
-  with an `OptionMark`: a grey tile, or a white one with a solid line and a
-  filled mark. Options that stand on the page itself (setup, the two Pro
-  plans) take `optionTile(picked, "page")`, white before they are picked too.
-  A loose chip is a filled pill (`FilterChip`), and the day you are on in a
+  light, under the one bold label. In a list of options, `optionTile(picked, on)`
+  with an `OptionMark`: a white tile with a solid line and a filled mark.
+  Not picked, it follows what it stands on, which every call names: white on
+  the page (`"page"`: setup, the two Pro plans) and on a sheet (`"sheet"`),
+  which is the page's own grey, and grey only inside a white card or dialog
+  (`"card"`). A loose chip is a filled pill (`FilterChip`), white before it is
+  picked on the page or a sheet and grey on a card, and the day you are on in a
   week is a disc of ink. Never a sport's tint: it
   says "running" where it means "chosen".
 

@@ -555,7 +555,7 @@ export default function NutritionSection({
                     }}
                     className={cn(
                       "flex w-full min-h-11 items-center gap-3 rounded-xl px-[12px] py-2.5 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                      optionTile(activityLevel === key)
+                      optionTile(activityLevel === key, "card")
                     )}
                   >
                     <span className="min-w-0 flex-1">{label}</span>

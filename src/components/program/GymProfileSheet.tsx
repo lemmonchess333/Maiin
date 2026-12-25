@@ -337,7 +337,7 @@ export default function GymProfileSheet({
                     }}
                     className={cn(
                       "h-auto justify-between gap-3 whitespace-normal rounded-xl px-3 py-3 text-left font-normal",
-                      optionTile(active),
+                      optionTile(active, "sheet"),
                       "text-foreground"
                     )}
                   >

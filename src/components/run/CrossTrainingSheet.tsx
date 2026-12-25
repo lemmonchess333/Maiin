@@ -167,7 +167,7 @@ export default function CrossTrainingSheet({
                   }}
                   className={cn(
                     "h-auto justify-start gap-2.5 whitespace-normal rounded-xl px-3 py-2.5 text-left font-normal text-foreground",
-                    optionTile(active)
+                    optionTile(active, "sheet")
                   )}
                 >
                   <Icon className="size-5 shrink-0" filled={active} />

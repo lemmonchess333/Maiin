@@ -317,7 +317,7 @@ export default function MoveRunSheet({
                     aria-label={`${plannedRunName(run, unit)} on ${run.date ? dateLabel(run.date) : "unknown date"}`}
                     className={cn(
                       OPTION_ROW,
-                      optionTile(selectedId === run.id)
+                      optionTile(selectedId === run.id, "sheet")
                     )}
                   >
                     <input
@@ -423,7 +423,7 @@ export default function MoveRunSheet({
                       // tile: on Thursday three grey tiles that did nothing
                       // stood above the one that could be picked.
                       candidate.available
-                        ? optionTile(target === candidate.dayIndex)
+                        ? optionTile(target === candidate.dayIndex, "sheet")
                         : "min-h-0 border border-transparent py-1.5 text-muted-foreground"
                     )}
                   >

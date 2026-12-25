@@ -187,7 +187,7 @@ export default function CircleShareSheet({
                   className={cn(
                     "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
                     PRESS_BUTTON,
-                    optionTile(selectedId === c.space.id)
+                    optionTile(selectedId === c.space.id, "sheet")
                   )}
                 >
                   <span className="min-w-0">

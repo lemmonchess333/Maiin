@@ -2288,7 +2288,7 @@ export default function Onboarding() {
             aria-label={`${name}${index < chapter ? ", completed" : ""}${
               index === chapter && chapterPosition ? `, ${chapterPosition}` : ""
             }`}
-            className="h-1 flex-1 overflow-hidden rounded-full bg-track"
+            className="h-1 flex-1 overflow-hidden rounded-full bg-track dark:bg-muted"
           >
             {/* A chapter reached fills from the left, the way setup
                 reads, a step at a time; going back empties it the same
@@ -2630,11 +2630,15 @@ export default function Onboarding() {
               </div>
               {runConfirmed && runFrequency !== "none" && (
                 <div className="space-y-4">
+                  {/* One of these is always on, so they are one control
+                      under a label. As loose grey chips under the white
+                      cards above they read as controls left over. */}
+                  <p className="text-sm">Running plan</p>
                   <SegmentedControl<
                     "freeform" | "race_prep" | "starter" | "rolling"
                   >
                     ariaLabel="Running plan"
-                    layout="wrap"
+                    layout="fill-wrap"
                     value={runMode}
                     onChange={setRunMode}
                     options={[
