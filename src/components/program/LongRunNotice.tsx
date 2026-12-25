@@ -27,6 +27,7 @@ function named(run: ScheduledRunDay, unit: DistanceUnit): string {
 export default function LongRunNotice({
   offer,
   moved,
+  liftLine,
   unit,
   onCarry,
   onUndo,
@@ -36,6 +37,9 @@ export default function LongRunNotice({
   offer: LongRunOffer | null;
   /** Sunday's run already on tomorrow (`movedToTomorrow`). */
   moved: ScheduledRunDay | null;
+  /** What Monday's lift does (`liftBesideCarriedLine`), when it is one that
+   *  works the legs. */
+  liftLine: string | null;
   unit: DistanceUnit;
   onCarry: (runDayId: string) => Promise<unknown>;
   onUndo: (runDayId: string) => Promise<unknown>;
@@ -53,7 +57,12 @@ export default function LongRunNotice({
       <Banner
         variant="info"
         title="Your long run is tomorrow"
-        description={`${named(moved, unit)} takes the place of anything planned for Monday, and the rest of next week is lighter for it.`}
+        description={[
+          `${named(moved, unit)} takes the place of any run planned for Monday, and next week’s other runs are lighter for it.`,
+          liftLine,
+        ]
+          .filter(Boolean)
+          .join(" ")}
         action={
           <Button
             variant="sport-tinted"
@@ -75,9 +84,12 @@ export default function LongRunNotice({
       : `${day}’s ${runCalled(was)} becomes an easy run.`;
   });
   const description = [
-    `${named(run, unit)} is still to do.`,
+    alreadyRun
+      ? "It was long enough for Sunday’s."
+      : `${named(run, unit)} is still to do.`,
     comesOut ? `Monday’s ${runCalled(comesOut)} comes out.` : null,
     ...lighterWeek,
+    liftLine,
   ]
     .filter(Boolean)
     .join(" ");
@@ -87,17 +99,7 @@ export default function LongRunNotice({
       title={
         alreadyRun ? "Was today’s run your long run?" : "Sunday’s long run"
       }
-      description={
-        alreadyRun
-          ? [
-              "It was long enough for Sunday’s.",
-              comesOut ? `Monday’s ${runCalled(comesOut)} comes out.` : null,
-              ...lighterWeek,
-            ]
-              .filter(Boolean)
-              .join(" ")
-          : description
-      }
+      description={description}
       action={
         <Button
           variant="sport-tinted"

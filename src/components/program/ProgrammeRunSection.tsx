@@ -168,10 +168,7 @@ import {
   takenBack,
   type RunPauseChange,
 } from "@/features/program/runPauseChange";
-import {
-  ADJUST_WEEK_PARAM,
-  runsAreOff,
-} from "@/lib/runPause";
+import { ADJUST_WEEK_PARAM, runsAreOff } from "@/lib/runPause";
 import AdjustWeekSheet from "./AdjustWeekSheet";
 import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
 import {
@@ -271,6 +268,10 @@ import {
   SYMPTOM_FREE_DAYS,
 } from "@/features/program/nearRace";
 import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import {
+  liftBesideCarried,
+  liftBesideCarriedLine,
+} from "@/features/program/carriedLifts";
 import { movedToTomorrow } from "@/features/program/carriedRun";
 import EasyRaceCard from "./EasyRaceCard";
 import LongRunNotice from "./LongRunNotice";
@@ -1605,6 +1606,13 @@ export default function ProgrammeRunSection({
         <LongRunNotice
           offer={planLocked ? null : longRunOffer}
           moved={movedToTomorrow(programState, todayKeyDerivation)}
+          liftLine={liftBesideCarriedLine(
+            liftBesideCarried(
+              programState,
+              todayKeyDerivation,
+              profile.weekSchedule
+            )
+          )}
           unit={unit}
           onCarry={carryRunToMonday}
           onUndo={undoCarriedRun}

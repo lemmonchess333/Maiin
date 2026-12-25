@@ -1446,6 +1446,48 @@ describe("carryRunToMonday and undoCarriedRun (D4)", () => {
     expect(raced.runDays[1]).toEqual(hard);
   });
 
+  it("moves a leg session off the Monday when the phone lets the lifts move", () => {
+    const lift = (dayName, movementCategory) => ({
+      dayName,
+      completed: false,
+      exercises: [{ exerciseId: dayName, movementCategory }],
+    });
+    const workouts = [
+      lift("Lower", "knee_dominant"),
+      lift("Upper", "horizontal_push"),
+    ];
+    const state = { ...rolled(), workouts };
+    const profile = {
+      weekSchedule: [
+        { day: 1, type: "lift" },
+        { day: 4, type: "lift" },
+        { day: 0, type: "run" },
+      ],
+    };
+    const carry = (over) =>
+      apply(
+        {
+          kind: "carryRunToMonday",
+          commandId: CMD,
+          runDayId: "long",
+          timeZone: "Europe/London",
+          ...over,
+        },
+        state,
+        profile,
+        Date.parse("2026-03-09T08:00:00Z")
+      ).state;
+    const names = (next) => next.workouts.map((day) => day.dayName);
+    expect(names(carry({}))).toEqual(["Lower", "Upper"]);
+    expect(names(carry({ movesLifts: false }))).toEqual(["Lower", "Upper"]);
+    const today = carry({ movesLifts: true });
+    expect(names(today)).toEqual(["Upper", "Lower"]);
+    const back = send("undoCarriedRun", today, "2026-03-09T09:00:00Z");
+    expect(back.workouts).toMatchObject(workouts);
+    expect("placeBeforeRace" in back.workouts[0]).toBe(false);
+    expectHttps(() => carry({ movesLifts: "yes" }), "invalid-argument");
+  });
+
   it("is Monday only: refused from Tuesday, and the run can't move on", () => {
     expectHttps(
       () => send("carryRunToMonday", rolled(), "2026-03-10T08:00:00Z"),

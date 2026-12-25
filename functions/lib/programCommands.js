@@ -927,9 +927,16 @@ const KIND_VALIDATORS = {
       command,
       "carryRunToMonday",
       ["kind", "commandId", "runDayId"],
-      ["timeZone", "runSwaps"]
+      ["timeZone", "runSwaps", "movesLifts"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    // Whether the lifts may move for it: only the phone knows of a session
+    // open on it. Which move is the server's (`carriedRun.js`).
+    if (command.movesLifts !== undefined) {
+      if (typeof command.movesLifts !== "boolean")
+        invalidCommand("carryRunToMonday.movesLifts must be a boolean.");
+      out.movesLifts = command.movesLifts;
+    }
     if (command.runSwaps !== undefined)
       out.runSwaps = assertRunSwaps(command.runSwaps, "carryRunToMonday");
     validateTimeZone(command, out);
@@ -1899,7 +1906,8 @@ function changeCarriedRun(state, profile, command, now) {
           command.runDayId,
           today,
           weekSchedule,
-          command.runSwaps
+          command.runSwaps,
+          command.movesLifts
         )
       : carryUndone(state, command.runDayId, today, weekSchedule);
   if (!next) {

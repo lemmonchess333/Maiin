@@ -651,6 +651,18 @@ keeps its final weeks, and one that leaves race week for the week before it has
 that week's sessions back at the taper's sets (`buildPlan`,
 `raceFinalWeekOf`).
 
+STATUS 2026-12-25 (H3's Sunday long run with D4): Sunday's long run done on
+the Monday no longer lands on a leg session where the split has another. That
+week's lifts open with the first session that has no leg lifts, and the rest
+keep the plan's pattern as near as they can, by what `orderForAdjacency` orders
+a week for: leg sessions off a long run's eve and off two days running
+(`withLiftsAroundCarried`, `src/features/program/carriedLifts.ts`; a Tropos
+heuristic). Undo and the next rollover give the plan's order back. A week with
+a session done, skipped or chosen to be next stays as it is, and so does one
+where every session has leg lifts, as the default two and three lift weeks do:
+the offer and the notice then name the lift that stays, before the person
+agrees. The lifts keep their weights and sets either way.
+
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
 sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls

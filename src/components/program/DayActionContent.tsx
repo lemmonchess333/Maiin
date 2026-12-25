@@ -93,6 +93,10 @@ import {
   movedToTomorrow,
   type LongRunOffer,
 } from "@/features/program/carriedRun";
+import {
+  liftBesideCarried,
+  liftBesideCarriedLine,
+} from "@/features/program/carriedLifts";
 import LongRunNotice from "@/components/program/LongRunNotice";
 import {
   resolveTrainingDayForDate,
@@ -332,6 +336,9 @@ export default function DayActionContent({
       ? longRunOffer
       : null;
   const mondayType = profile?.weekSchedule?.find((d) => d.day === 1)?.type;
+  const mondayLift = liftBesideCarriedLine(
+    liftBesideCarried(programState, todayKey, profile?.weekSchedule)
+  );
   const carried = run.runDay?.carried;
   // A mark that counts a saved run asks nothing: that run has its answer.
   const markAsksRanAll =
@@ -570,6 +577,7 @@ export default function DayActionContent({
         <LongRunNotice
           offer={longRunOffer}
           moved={moved}
+          liftLine={mondayLift}
           unit={unit}
           onCarry={(id) => act(() => carryRunToMonday(id))}
           onUndo={(id) => act(() => undoCarriedRun(id))}
@@ -974,8 +982,13 @@ export default function DayActionContent({
                                   {(mondayType === "run" ||
                                     mondayType === "both") && (
                                     <p className="text-xs text-muted-foreground">
-                                      Monday’s own run comes out, and the rest
-                                      of next week is lighter.
+                                      Monday’s own run comes out, and next
+                                      week’s other runs are lighter.
+                                    </p>
+                                  )}
+                                  {mondayLift && (
+                                    <p className="text-xs text-muted-foreground">
+                                      {mondayLift}
                                     </p>
                                   )}
                                 </div>

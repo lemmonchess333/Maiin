@@ -570,7 +570,16 @@ describe("Home — Sunday's long run (D4)", () => {
 
   it("says on Sunday that it is tomorrow, with the way back", async () => {
     pinClock(SUNDAY);
+    h.profile = profileWith({ 1: "lift", 4: "lift" });
+    const legs = (dayName: string) => ({
+      ...workoutDay(dayName),
+      exercises: [{ exerciseId: "squat", movementCategory: "knee_dominant" }],
+    });
     h.programState = programStateWith({
+      workouts: [
+        legs("Full Body — Squat Focus"),
+        legs("Full Body — Deadlift Focus"),
+      ],
       runDays: [
         {
           ...long,
@@ -582,6 +591,11 @@ describe("Home — Sunday's long run (D4)", () => {
     });
     renderHome();
     expect(screen.getByText("Your long run is tomorrow")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Monday’s lift stays: Full Body A, which works your legs\.$/
+      )
+    ).toBeInTheDocument();
     await press("Move it back to today");
     expect(h.undoCarriedRun).toHaveBeenCalledWith("long");
   });

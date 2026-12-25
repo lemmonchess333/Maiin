@@ -70,6 +70,10 @@ import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
 import { weekDays } from "@/lib/trainingWeek";
 import LongRunNotice from "@/components/program/LongRunNotice";
+import {
+  liftBesideCarried,
+  liftBesideCarriedLine,
+} from "@/features/program/carriedLifts";
 import { movedToTomorrow } from "@/features/program/carriedRun";
 import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
@@ -1559,6 +1563,13 @@ export default function Home() {
                           <LongRunNotice
                             offer={mondayOffer}
                             moved={longRunMoved}
+                            liftLine={liftBesideCarriedLine(
+                              liftBesideCarried(
+                                programState,
+                                todayKey,
+                                profile?.weekSchedule
+                              )
+                            )}
                             unit={resolveDistanceUnit(
                               profile?.preferredDistanceUnit
                             )}

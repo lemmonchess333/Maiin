@@ -130,6 +130,8 @@ import {
   legFreeWindow,
   raceNotRun,
 } from "@/features/program/afterRace";
+import { opensAroundCarried } from "@/features/program/carriedLifts";
+import { awaitsRollover } from "@/features/program/carriedRun";
 import { legSets } from "@/features/program/legSets";
 import { isLongScheduledRun } from "./runSpacing";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
@@ -930,6 +932,17 @@ export function liftsOpeningNextWeek(
           legFreeWindow(programState)
         ).order.map((k) => rotated[k])
       : rotated;
+  // D4: Sunday's long run put on tomorrow has a lift with no leg work first,
+  // where there is one (`withLiftsAroundCarried`). The rollover settles the
+  // days after it.
+  if (
+    programState?.runDays?.some(
+      (run) => awaitsRollover(run) && run.date === nextWeek[0]
+    )
+  )
+    order.unshift(
+      ...order.splice(opensAroundCarried(order.map((i) => plan[i])), 1)
+    );
   return nextWeek.slice(0, plan.length).map((date, k) => {
     const index = order[k];
     return {

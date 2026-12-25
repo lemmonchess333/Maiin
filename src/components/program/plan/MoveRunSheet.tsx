@@ -53,6 +53,9 @@ interface Props {
   doneIds: ReadonlySet<string>;
   /** D4: Sunday's long run, which can also go to tomorrow. */
   longRunOffer: LongRunOffer | null;
+  /** What Monday's lift does then (`liftBesideCarriedLine`), when it is one
+   *  that works the legs. */
+  mondayLift?: string | null;
   /** The weeks just ended, for a move beside last Sunday's long run. */
   lastWeeks?: Parameters<typeof resolveRunMoveOptions>[0]["lastWeeks"];
   onCarry: (id: string) => Promise<ProgramOutcome>;
@@ -87,6 +90,8 @@ function blockCopy(reason: MoveBlockReason, goalDay: string): string {
 }
 /** A day past the week: Monday, for Sunday's long run (D4). */
 const TOMORROW = 7;
+const MONDAYS_RUN_OUT =
+  "Monday’s own run comes out, and next week’s other runs are lighter.";
 
 /** A day a run can go to by changing places with the one on it (D4). */
 function swapCopy(option: RunMoveOption): string | null {
@@ -134,6 +139,7 @@ export default function MoveRunSheet({
   goalDay = "Race day",
   doneIds,
   longRunOffer,
+  mondayLift,
   lastWeeks,
   onCarry,
   onClose,
@@ -325,9 +331,10 @@ export default function MoveRunSheet({
                 </p>
               )}
               {option?.dayIndex === TOMORROW && mondayRuns && (
-                <p className="text-sm font-semibold">
-                  Monday’s own run comes out, and next week is lighter.
-                </p>
+                <p className="text-sm font-semibold">{MONDAYS_RUN_OUT}</p>
+              )}
+              {option?.dayIndex === TOMORROW && mondayLift && (
+                <p className="text-sm font-semibold">{mondayLift}</p>
               )}
               {option && warning && (
                 <div className="space-y-2">
@@ -348,7 +355,9 @@ export default function MoveRunSheet({
                 </div>
               )}
               <p className="text-sm text-muted-foreground">
-                {nextLiftName ? `Your next lift stays ${nextLiftName}. ` : ""}
+                {nextLiftName && !(option?.dayIndex === TOMORROW && mondayLift)
+                  ? `Your next lift stays ${nextLiftName}. `
+                  : ""}
                 Completed sessions stay as logged.
               </p>
             </>
@@ -495,7 +504,12 @@ export default function MoveRunSheet({
                       )}
                       {candidate.dayIndex === TOMORROW && mondayRuns && (
                         <span className="block text-xs text-muted-foreground">
-                          Monday’s own run comes out, and next week is lighter.
+                          {MONDAYS_RUN_OUT}
+                        </span>
+                      )}
+                      {candidate.dayIndex === TOMORROW && mondayLift && (
+                        <span className="block text-xs text-muted-foreground">
+                          {mondayLift}
                         </span>
                       )}
                       {candidate.blockReason && (

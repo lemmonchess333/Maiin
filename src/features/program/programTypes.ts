@@ -353,8 +353,10 @@ export interface WorkoutDay {
    */
   dayRole?: DayRole;
   /** Where the day was in the plan's order before the week after a race
-   *  moved it (`layAfterRace`). The next rollover puts it back and drops
-   *  this, so one race never leaves two leg days side by side for good. */
+   *  moved it (`layAfterRace`), or Sunday's long run done on that week's
+   *  Monday (`withLiftsAroundCarried`). The next rollover puts it back and
+   *  drops this, so one race never leaves two leg days side by side for
+   *  good. */
   placeBeforeRace?: number;
 }
 

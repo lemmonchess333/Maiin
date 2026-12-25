@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { carriedToMonday, carryUndone, type CarryState } from "../carriedRun";
-import type { ScheduledRunDay } from "../programTypes";
+import type { ScheduledRunDay, WorkoutDay } from "../programTypes";
 
 /**
  * D4's two copies: the phone draws Sunday's long run on Monday by
@@ -202,5 +202,78 @@ describe("Sunday's long run on Monday: client vs functions mirror", () => {
       "over a hard week",
       "carried on last Monday",
     ]);
+  });
+
+  it("moves the same lifts off Monday, and back, on every week of up to six", () => {
+    const TYPES = ["lift", "run", "both", "rest"] as const;
+    const session = (i: number, legs: boolean, over: Partial<WorkoutDay>) =>
+      ({
+        dayName: `Session ${i}`,
+        dayType: "x",
+        completed: false,
+        exercises: [
+          { movementCategory: "horizontal_push" },
+          ...(legs
+            ? [{ movementCategory: i % 2 ? "knee_dominant" : "hip_dominant" }]
+            : []),
+        ],
+        ...over,
+      }) as unknown as WorkoutDay;
+    let moved = 0;
+    for (let seed = 0; seed < 600; seed++) {
+      const n = 1 + (seed % 6);
+      const mask = (seed * 7919) % (1 << n);
+      const schedule = Array.from({ length: 7 }, (_, day) => ({
+        day,
+        type: TYPES[Math.floor(seed / (day * 3 + 1)) % 4],
+      }));
+      const marked = seed % 11 === 0 ? seed % n : -1;
+      const state: CarryState = {
+        ...MONDAYS[seed % 3 ? "over a hard week" : "over an easy run"],
+        workouts: Array.from({ length: n }, (_, i) =>
+          session(i, (mask & (1 << i)) !== 0, {
+            ...(i === marked
+              ? seed % 2
+                ? { completed: true }
+                : { skipped: true }
+              : {}),
+          })
+        ),
+        liftWeekKey: seed % 13 === 0 ? "2026-06-01" : MONDAY,
+        ...(seed % 17 === 0 ? { nextWorkoutOverride: 0 } : {}),
+        ...(seed % 19 === 0 ? { raceWeek: "after" as const } : {}),
+      };
+      const args = [state, "long", MONDAY, schedule, LIGHTER, true] as const;
+      const app = carriedToMonday(...args)!;
+      expect(server.carriedToMonday(...args)).toEqual(app);
+      if (app.workouts !== state.workouts) moved += 1;
+      const back = carryUndone(app, "long", MONDAY, schedule)!;
+      expect(server.carryUndone(app, "long", MONDAY, schedule)).toEqual(back);
+      expect(back.workouts).toEqual(state.workouts);
+    }
+    expect(moved).toBeGreaterThan(50);
+  });
+
+  it("leaves the lifts where the phone has one open", () => {
+    const legs = (dayName: string, movementCategory: string) =>
+      ({
+        dayName,
+        completed: false,
+        exercises: [{ movementCategory }],
+      }) as never;
+    const state: CarryState = {
+      ...MONDAYS["over an easy run"],
+      workouts: [
+        legs("Lower", "knee_dominant"),
+        legs("Upper", "vertical_pull"),
+      ],
+    };
+    const [, onMonday] = SCHEDULES;
+    const names = (movesLifts: boolean) =>
+      server
+        .carriedToMonday(state, "long", MONDAY, onMonday, [], movesLifts)
+        ?.workouts?.map((day) => day.dayName);
+    expect(names(false)).toEqual(["Lower", "Upper"]);
+    expect(names(true)).toEqual(["Upper", "Lower"]);
   });
 });

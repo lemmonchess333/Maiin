@@ -231,6 +231,7 @@ import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { withLiftsAroundCarried } from "./carriedLifts";
 import { carriedToMonday, carryUndone, lighterAfterCarry } from "./carriedRun";
 import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/crowdedWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
@@ -329,10 +330,20 @@ function finishOutstanding(
   programState: ProgramState
 ): boolean {
   return (
+    liftOutstanding(uid, programState) ||
+    (!!uid && earlierWeeksRunOnPhone(uid, todayKey))
+  );
+}
+
+/** Its lifts alone: one the plan's order must not move under. */
+function liftOutstanding(
+  uid: string | undefined,
+  programState: ProgramState
+): boolean {
+  return (
     isLiftSessionOpen() ||
     (!!uid &&
       (hasPendingProgrammeCompletion(uid) ||
-        earlierWeeksRunOnPhone(uid, todayKey) ||
         planWeeksLiftOnPhone(uid, programState)))
   );
 }
@@ -2358,9 +2369,22 @@ export function useProgram() {
         kind === "carryRunToMonday" && localWeekKey() === today
           ? lighterAfterCarry(programState, today)
           : [];
+      // And its lifts open with one that leaves the legs alone, but not
+      // under a session open on this phone or one not saved yet.
+      const movesLifts =
+        kind === "carryRunToMonday" &&
+        localWeekKey() === today &&
+        !liftOutstanding(user.uid, programState);
       const apply = (state: ProgramState) =>
         kind === "carryRunToMonday"
-          ? carriedToMonday(state, runDayId, today, weekSchedule, runSwaps)
+          ? carriedToMonday(
+              state,
+              runDayId,
+              today,
+              weekSchedule,
+              runSwaps,
+              movesLifts
+            )
           : carryUndone(state, runDayId, today, weekSchedule);
       if (!apply(programState)) return declineStale("Couldn’t move that run.");
       const timeZone = getDeviceTimezone();
@@ -2370,6 +2394,7 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId,
           ...(runSwaps.length > 0 ? { runSwaps } : {}),
+          ...(movesLifts ? { movesLifts } : {}),
           ...(timeZone ? { timeZone } : {}),
         },
         (state) => apply(state) ?? state,
@@ -2673,7 +2698,7 @@ export function useProgram() {
             : undefined
         );
 
-        const newState: ProgramState = {
+        const rebuilt: ProgramState = {
           goal,
           // Persist primaryGoal across regenerate. Without this, the
           // engine USED primaryGoal to pick rep ranges when generating
@@ -2724,6 +2749,16 @@ export function useProgram() {
           // The run days gone by that the plan gave no run on, for the streak.
           ...(base?.restedRunDays && { restedRunDays: base.restedRunDays }),
         };
+        // D4: a long run still to do on this Monday keeps its lift.
+        const newState = (runDays ?? []).some(
+          (run) => run.carried && run.date === localWeekKey()
+        )
+          ? withLiftsAroundCarried(
+              rebuilt,
+              localWeekKey(),
+              overrides?.weekSchedule ?? profile.weekSchedule ?? []
+            )
+          : rebuilt;
         // And the days it held off for being ill or hurt.
         return base
           ? keepingOffRecord(base, newState, localDateString())

@@ -376,7 +376,7 @@ describe("a marathon that went by with the runs off", () => {
 });
 
 describe("Sunday's long run on Monday, on a plan that lifts that day", () => {
-  it("leaves the week's lifts as they were (H3's Sunday, D4's Monday)", () => {
+  it("leaves the lifts as they were where every session works the legs (H3's Sunday, D4's Monday)", () => {
     const sunday = plus(START, 9 * 7 - 1);
     const { state, profile } = week10;
     const long = state.runDays!.find(

@@ -1615,7 +1615,10 @@ export function simulateLiftSeason(
             kind: "carryRunToMonday",
             runDayId: offer.run.id,
             ...(today === 1
-              ? { runSwaps: lighterAfterCarry(state, date) }
+              ? {
+                  runSwaps: lighterAfterCarry(state, date),
+                  movesLifts: true,
+                }
               : {}),
           },
           today === 0

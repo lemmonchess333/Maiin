@@ -9,7 +9,9 @@
  * On Sunday the row waits in its own week's run days, dated Monday, for the
  * app's rollover. On Monday it comes out of the week the rollover kept
  * (`runWeekHistory`) and takes the place of Monday's own run, which waits on
- * it (`carried.inPlaceOf`) for Undo.
+ * it (`carried.inPlaceOf`) for Undo. The week's lifts then open with a
+ * session that has no leg lifts, where there is one (the app's
+ * `carriedLifts.ts`).
  *
  * Pinned to the app's copy by
  * `src/features/program/__tests__/carriedRun.cross.test.ts`.
@@ -188,9 +190,126 @@ function flagWithRun(now, carried) {
   return isAsLeft ? flag : now;
 }
 
+// ── The week's lifts (`src/features/program/carriedLifts.ts`) ─────────
+
+const LEG_LIFTS = ["knee_dominant", "hip_dominant"];
+const hasLegLifts = (day) =>
+  rows(day.exercises).some(
+    (ex) => isPlainObject(ex) && LEG_LIFTS.includes(ex.movementCategory)
+  );
+const isToDo = (day) =>
+  isPlainObject(day) && !day.completed && day.skipped !== true;
+
+/** The days, in the week of `monday`, before a long run of its own. */
+function longRunEves(runDays, monday) {
+  return rows(runDays)
+    .filter(
+      (run) =>
+        isPlainObject(run) &&
+        run.type === "long" &&
+        !run.carried &&
+        isDay(run.date)
+    )
+    .map((run) => dayAfter(run.date, -1))
+    .filter((eve) => eve > monday);
+}
+
+/** The app's `orderAroundCarried`: no leg session on the Monday where another
+ *  can go there, the fewest on a long run's eve or on two days running, then
+ *  as few places changed as can be. */
+function orderAroundCarried(workouts, monday, weekSchedule, runDays) {
+  const n = workouts.length;
+  const dates = Array.from({ length: 7 }, (_, i) => dayAfter(monday, i))
+    .filter((date) => {
+      const slot = rows(weekSchedule).find((d) => d.day === dayOfWeek(date));
+      return !!slot && (slot.type === "lift" || slot.type === "both");
+    })
+    .slice(0, n);
+  if (dates[0] !== monday) return null;
+  const eves = longRunEves(runDays, monday);
+  const isEve = dates.map((date) => eves.includes(date));
+  const isNextDay = dates.map(
+    (date, k) => k > 0 && dayAfter(dates[k - 1]) === date
+  );
+  const wasLegs = workouts.map(hasLegLifts);
+  const legs = workouts.flatMap((_, i) => (wasLegs[i] ? [i] : []));
+  const others = workouts.flatMap((_, i) => (wasLegs[i] ? [] : [i]));
+  let best = null;
+  for (let mask = 0; mask < 1 << n; mask++) {
+    const slots = workouts.map((_, k) => (mask & (1 << k)) !== 0);
+    if (slots.filter(Boolean).length !== legs.length) continue;
+    const count = (test) => slots.filter((leg, k) => leg && test(k)).length;
+    const cost = [
+      slots[0] ? 1 : 0,
+      count((k) => isEve[k]) + count((k) => isNextDay[k] && slots[k - 1]),
+      slots.filter((leg, k) => leg !== wasLegs[k]).length,
+    ];
+    const at = best ? cost.findIndex((c, k) => c !== best.cost[k]) : 0;
+    if (!best || (at >= 0 && cost[at] < best.cost[at])) best = { slots, cost };
+  }
+  let leg = 0;
+  let other = 0;
+  const order = best.slots.map((takesLegs) =>
+    takesLegs ? legs[leg++] : others[other++]
+  );
+  return order.some((from, at) => from !== at) ? order : null;
+}
+
+/** The plan with a session without leg lifts on the long run's Monday, each
+ *  session remembering its place. A week with one done, skipped or chosen
+ *  to be next stays in its order. */
+function withLiftsAroundCarried(state, monday, weekSchedule) {
+  const workouts = rows(state.workouts);
+  const isWhole =
+    workouts.length > 0 &&
+    workouts.length <= 7 &&
+    workouts.every((day) => isToDo(day) && day.placeBeforeRace === undefined) &&
+    typeof state.nextWorkoutOverride !== "number" &&
+    state.raceWeek !== "race" &&
+    state.raceWeek !== "after" &&
+    !(state.liftWeekKey && state.liftWeekKey > monday);
+  const order = isWhole
+    ? orderAroundCarried(workouts, monday, weekSchedule, state.runDays)
+    : null;
+  if (!order) return state;
+  return {
+    ...state,
+    workouts: order.map((from) => ({
+      ...workouts[from],
+      placeBeforeRace: from,
+    })),
+  };
+}
+
+/** The plan's own order again; as it is where a session has been done,
+ *  skipped or chosen since. */
+function withLiftsBack(state) {
+  const workouts = rows(state.workouts);
+  if (
+    workouts.length === 0 ||
+    state.raceWeek === "after" ||
+    typeof state.nextWorkoutOverride === "number" ||
+    !workouts.every((day) => isToDo(day) && day.placeBeforeRace !== undefined)
+  )
+    return state;
+  return {
+    ...state,
+    workouts: [...workouts]
+      .sort((a, b) => a.placeBeforeRace - b.placeBeforeRace)
+      .map(({ placeBeforeRace: _place, ...day }) => day),
+  };
+}
+
 /** The plan with a run of Sunday's on the Monday after, or null when it
  *  can't be. */
-function carriedToMonday(state, runDayId, today, weekSchedule, lighter) {
+function carriedToMonday(
+  state,
+  runDayId,
+  today,
+  weekSchedule,
+  lighter,
+  movesLifts
+) {
   // D2: no long run onto a Monday while something hurts, or ill.
   if (state.runPlan && state.runPlan.pause) return null;
   const marks = isPlainObject(state.manualCompletions)
@@ -250,7 +369,9 @@ function carriedToMonday(state, runDayId, today, weekSchedule, lighter) {
   const flag = state.pendingFellBehindPrompt;
   return withFlag(
     {
-      ...state,
+      ...(movesLifts
+        ? withLiftsAroundCarried(state, today, weekSchedule)
+        : state),
       runDays: madeLighter(
         [
           ...live.filter((rd) => rd !== monday),
@@ -301,7 +422,7 @@ function carryUndone(state, runDayId, today, weekSchedule) {
   const weeks = rows(state.runWeekHistory);
   return withFlag(
     {
-      ...state,
+      ...withLiftsBack(state),
       runDays: [
         ...notLighter(
           live.filter((rd) => rd !== run),

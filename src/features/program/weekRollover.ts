@@ -30,6 +30,7 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { withLiftsAroundCarried } from "./carriedLifts";
 import { carriedWeek, notCarried, splitCarried } from "./carriedRun";
 import { recoveryRaceOf } from "./recoveryRace";
 import { recoveryHoldsWeek, waitsOnRecovery } from "./rollingAfterRecovery";
@@ -963,6 +964,14 @@ export function rollRunWeek(
         ? [...weekLeft, notCarried(carried, profile?.weekSchedule ?? [])]
         : weekLeft,
   });
+  // Its lifts open with a session that leaves the legs alone that day, while
+  // that day is still ahead.
+  if (withCarried && (next.plannedFrom ?? next.weekStart) <= next.weekStart)
+    advanced.workouts = withLiftsAroundCarried(
+      { ...advanced, runDays: withCarried },
+      next.weekStart,
+      profile?.weekSchedule ?? []
+    ).workouts;
   if (kept) advanced.runWeekHistory = kept;
   const rested = restedRunDaysAfter(rolling, profile);
   if (rested.length > 0) advanced.restedRunDays = rested;
