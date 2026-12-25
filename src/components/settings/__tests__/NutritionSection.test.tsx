@@ -268,7 +268,7 @@ describe("NutritionSection — calories read as the rest of the app writes them"
     // "Target 2,200 kcal" — the same number, two registers, one tap apart.
     renderSection(0.5, { ...DEFAULT_TDEE, deficit: 550 });
     // The target itself is the page's largest figure.
-    expect(screen.getByText(group(2950))).toHaveClass("text-display");
+    expect(screen.getByText(groupText(2950))).toHaveClass("text-display");
     openWorking();
     expect(screen.getByText(`${groupText(2400)} kcal`)).toBeInTheDocument();
     expect(screen.getByText("+550 kcal")).toBeInTheDocument();
@@ -596,9 +596,9 @@ describe("NutritionSection — target drift notice", () => {
     /* The page led with today's figure while Food counted down from the
        stored one, so the two screens disagreed about one number. */
     renderDrift({});
-    expect(screen.getByText(group(HELD))).toHaveClass("text-display");
+    expect(screen.getByText(groupText(HELD))).toHaveClass("text-display");
     expect(screen.getByText(/today it works out at/).textContent).toContain(
-      groupText(driftedTdee.targetCalories)
+      group(driftedTdee.targetCalories)
     );
   });
 
