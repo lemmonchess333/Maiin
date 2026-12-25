@@ -21,6 +21,8 @@ import {
   hasRaceWeeksAhead,
   raceWeeksAhead,
 } from "@/features/program/raceWeeksAhead";
+import { ladderAhead } from "@/features/program/ladderAhead";
+import LadderWeeksAhead from "./LadderWeeksAhead";
 import WeekAheadRows from "./WeekAheadRows";
 
 interface RaceWeeksAheadProps {
@@ -58,6 +60,12 @@ function WeeksAheadList({
 
 export default function RaceWeeksAhead(props: RaceWeeksAheadProps) {
   const [open, setOpen] = useState(false);
+  const ladder = ladderAhead(
+    props.programState?.runPlan?.pause,
+    props.profile.raceGoal?.targetDate,
+    props.today
+  );
+  if (ladder) return <LadderWeeksAhead ahead={ladder} />;
   if (!hasRaceWeeksAhead(props.profile, props.programState, props.today))
     return null;
   return (

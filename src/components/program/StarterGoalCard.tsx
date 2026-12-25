@@ -76,7 +76,11 @@ export default function StarterGoalCard({
           {progress.weekLabel} · {progress.toGoLabel}
         </p>
       </div>
-      {!paused && (
+      {paused ? (
+        <p className="text-sm text-muted-foreground">
+          {`Stage ${progress.stage} is kept for when you’re better.`}
+        </p>
+      ) : (
         <>
           <p className="text-sm text-muted-foreground">
             {starterStageLine(progress)}

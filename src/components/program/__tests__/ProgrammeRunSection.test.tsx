@@ -3311,6 +3311,34 @@ describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
     expect(props.changeRunPause).toHaveBeenCalledWith({ kind: "better" });
   });
 
+  it("shows no race-day plan and no taper while the runs are off", () => {
+    const near = (kind: "sore" | "stopped") => {
+      const state = paused(kind);
+      const raceGoal = {
+        distance: "10k" as const,
+        targetDate: localDateString(addLocalDays(new Date(), 4)),
+        targetTimeS: 3000,
+      };
+      state.runPlan!.raceGoal = raceGoal;
+      state.runPlan!.currentWeek = 11;
+      const props = commonProps();
+      const { container, unmount } = renderSection(
+        {
+          ...props,
+          profile: { ...props.profile, runMode: "race_prep", raceGoal },
+        },
+        state
+      );
+      const text = container.textContent ?? "";
+      unmount();
+      return text;
+    };
+    expect(near("sore")).toMatch(/Race-day plan.*Splits/);
+    const off = near("stopped");
+    expect(off).not.toMatch(/Taper week|First week back/);
+    expect(off).not.toMatch(/Race-day plan|Splits/);
+  });
+
   it("opens the question from Home's link, and drops it from the address once closed", async () => {
     const props = commonProps();
     let search = "";

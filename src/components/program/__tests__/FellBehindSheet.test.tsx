@@ -644,6 +644,16 @@ describe("FellBehindSheet — a rebuild that would change nothing", () => {
     today: "2026-09-14",
   };
 
+  it("offers a lighter week in the realign's place after a missed one", async () => {
+    const { onRaceMoved } = setup({ recentLayoff: "none", raceReach: reach });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Make this week easier" })
+    );
+    await waitFor(() =>
+      expect(onRaceMoved).toHaveBeenCalledWith("/program?tab=run&adjust=1")
+    );
+  });
+
   it.each(["none", "detrained"] as const)(
     "has no Realign or Rebuild, and says why (%s)",
     (recentLayoff) => {
@@ -652,7 +662,11 @@ describe("FellBehindSheet — a rebuild that would change nothing", () => {
         screen.queryByRole("button", { name: /Rebuild|Realign/i })
       ).not.toBeInTheDocument();
       expect(
-        screen.getByText("Your plan already starts from where you are.")
+        screen.getByText(
+          recentLayoff === "detrained"
+            ? "Your plan already starts from where you are."
+            : "This week’s runs stay as planned. If that’s too much, you can make the week easier."
+        )
       ).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: /My race moved/i })

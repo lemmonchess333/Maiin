@@ -6,6 +6,7 @@ import {
   continuingRacePlan,
   continuedBlockWeeks,
   racePlanStartedOn,
+  keptInFirstWeek,
   raceWeekFromToday,
 } from "./racePlanContinuation";
 /**
@@ -1282,12 +1283,7 @@ function buildRunPlan(
         }),
       { currentDate: input.currentDate, weekStart },
       input.currentDate,
-      continued
-        ? {
-            runDays: input.existingState?.runDays ?? [],
-            manualCompletions: input.existingState?.manualCompletions,
-          }
-        : undefined
+      keptInFirstWeek(input.existingState, continued)
     );
     const totalWeeks = continuedBlockWeeks(racePlan.totalWeeks, continued);
     const startedOn = racePlanStartedOn(continued, input.currentDate);

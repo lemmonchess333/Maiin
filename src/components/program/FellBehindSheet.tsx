@@ -49,13 +49,14 @@ import { raceLongRunReach } from "@/features/program/raceWeeksAhead";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { returnWeekOf } from "@/features/program/returnWeek";
 import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import { ADJUST_WEEK_PATH } from "@/lib/runPause";
 import { hardRunsIn } from "@/lib/returnRunWhy";
 import { raceOutOfReach } from "@/features/program/runPlanTiming";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import type { UserProfile } from "@/lib/auth";
 import { formatDuration } from "@/utils/formatters";
 import { resolveDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
-import { PLAN_STARTS_HERE } from "@/lib/fellBehindPrompt";
+import { PLAN_STARTS_HERE, WEEK_STAYS } from "@/lib/fellBehindPrompt";
 import { plannedDaysCopy, plannedDaysOffer } from "@/lib/plannedDaysOffer";
 import { distanceLabel } from "@/lib/runLabels";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
@@ -308,6 +309,10 @@ export default function FellBehindSheet({
       onRaceMoved(MOVE_RACE_PATH);
     },
   };
+  /** A missed week the plan hasn't eased, and wouldn't: the week as it is, or
+   *  a lighter one. */
+  const canEase =
+    raceModeActive && !changesWeek && !alreadyEased && !detrained && !checked;
   // D3: a realign that would give the same week is not among them.
   let offered: Choice[] = [];
   if (planDays && daysCopy)
@@ -322,6 +327,19 @@ export default function FellBehindSheet({
         },
       },
       ...(changesWeek ? [{ ...realign, variant: "secondary" as const }] : []),
+    ];
+  else if (canEase)
+    offered = [
+      {
+        id: "ease",
+        label: "Make this week easier",
+        variant: "sport",
+        onSelect: async () => {
+          reportChoice("ease_back");
+          onRaceMoved(ADJUST_WEEK_PATH);
+        },
+      },
+      raceMoved,
     ];
   else if (raceModeActive && !changesWeek) offered = [raceMoved];
   else if (raceModeActive && moveFirst)
@@ -430,7 +448,9 @@ export default function FellBehindSheet({
 
       {body && <p className="text-sm text-muted-foreground">{body}</p>}
       {!changesWeek && !alreadyEased && !daysCopy && (
-        <p className="text-sm text-muted-foreground">{PLAN_STARTS_HERE}</p>
+        <p className="text-sm text-muted-foreground">
+          {canEase ? WEEK_STAYS : PLAN_STARTS_HERE}
+        </p>
       )}
     </ChoiceSheet>
   );

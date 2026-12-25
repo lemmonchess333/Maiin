@@ -28,6 +28,8 @@ import {
   ROLLING_WEEKS_SHOWN,
   type RollingOutline,
 } from "@/features/program/rollingWeeksAhead";
+import { ladderAhead } from "@/features/program/ladderAhead";
+import LadderWeeksAhead from "./LadderWeeksAhead";
 import WeekAheadRows from "./WeekAheadRows";
 
 interface RollingWeeksAheadProps {
@@ -98,6 +100,12 @@ function WeeksAheadList({
 
 export default function RollingWeeksAhead(props: RollingWeeksAheadProps) {
   const [open, setOpen] = useState(false);
+  const ladder = ladderAhead(
+    props.programState?.runPlan?.pause,
+    null,
+    props.today
+  );
+  if (ladder) return <LadderWeeksAhead ahead={ladder} />;
   if (!hasRollingWeeksAhead(props.profile, props.programState)) return null;
   return (
     <PurposeDisclosure label="The weeks ahead" onToggle={setOpen}>

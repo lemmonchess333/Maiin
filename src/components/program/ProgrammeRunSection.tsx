@@ -170,8 +170,6 @@ import {
 } from "@/features/program/runPauseChange";
 import {
   ADJUST_WEEK_PARAM,
-  PAUSE_CHECK,
-  pauseStatusOn,
   runsAreOff,
 } from "@/lib/runPause";
 import AdjustWeekSheet from "./AdjustWeekSheet";
@@ -209,6 +207,7 @@ import { useDismissOnce } from "@/hooks/useDismissOnce";
 import RaceDayPlanCard from "./RaceDayPlanCard";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
+import RunPauseBanner from "./RunPauseBanner";
 import RollingPlanCard from "./RollingPlanCard";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import {
@@ -260,6 +259,7 @@ import {
 } from "@/lib/easyRace";
 import {
   PLAN_STARTS_HERE,
+  WEEK_STAYS,
   currentFellBehindPrompt,
 } from "@/lib/fellBehindPrompt";
 import { plannedDaysCopy, plannedDaysOffer } from "@/lib/plannedDaysOffer";
@@ -380,6 +380,8 @@ interface ProgrammeRunSectionProps {
   /** In unified mode on a lift-only or rest day, let Program.tsx own the
    *  day's card rather than rendering a duplicate Lift day / Rest day run card. */
   hideNonRunDayCard?: boolean;
+  /** The page has said the runs are off over the day's own card. */
+  pauseSaidAbove?: boolean;
   /** A lift leads above: draw the run's card small, with a secondary Start,
    *  so one photograph and one primary button lead the screen. */
   secondarySession?: boolean;
@@ -418,6 +420,7 @@ export default function ProgrammeRunSection({
   controlledDateKey = null,
   unifiedMode = false,
   hideNonRunDayCard = false,
+  pauseSaidAbove = false,
   secondarySession = false,
 }: ProgrammeRunSectionProps) {
   const navigate = useNavigate();
@@ -1577,24 +1580,14 @@ export default function ProgrammeRunSection({
   // until the person says it is better. Over the session card while the runs
   // are off, when there is no session to lead with; under it otherwise.
   const pauseNotice = pause && hasRunPlan && (
-    <Banner
-      variant="info"
-      title={pauseStatusOn(pause, todayKeyDerivation).title}
-      description={pauseStatusOn(pause, todayKeyDerivation).body}
-      action={
-        <Button
-          variant="sport-tinted"
-          onClick={() => {
-            haptic();
-            openAdjustWeek();
-          }}
-        >
-          {PAUSE_CHECK.question}
-        </Button>
-      }
+    <RunPauseBanner
+      pause={pause}
+      today={todayKeyDerivation}
+      onAsk={openAdjustWeek}
     />
   );
   const runsOff = runsAreOff(pause);
+  const onLadder = pause?.kind === "ladder";
 
   // The week's notices, drawn under the session card in every mode (DS4).
   const weekNotices = (
@@ -1813,7 +1806,9 @@ export default function ProgrammeRunSection({
           description={
             realignChanges
               ? "Realign keeps your race date and re-plans the remaining weeks from today."
-              : PLAN_STARTS_HERE
+              : recentLayoff === "detrained" || returnWeek
+                ? PLAN_STARTS_HERE
+                : WEEK_STAYS
           }
           action={
             <div className="flex flex-col gap-2">
@@ -1829,6 +1824,20 @@ export default function ProgrammeRunSection({
                   Realign my plan
                 </Button>
               )}
+              {!realignChanges &&
+                recentLayoff !== "detrained" &&
+                !returnWeek && (
+                  <Button
+                    variant="sport-tinted"
+                    fullWidth
+                    onClick={() => {
+                      haptic();
+                      openAdjustWeek();
+                    }}
+                  >
+                    Make this week easier
+                  </Button>
+                )}
               <Button
                 variant="secondary"
                 fullWidth
@@ -2337,7 +2346,7 @@ export default function ProgrammeRunSection({
             />
           )}
 
-          {runsOff && pauseNotice}
+          {runsOff && !pauseSaidAbove && pauseNotice}
 
           {/* The selected-day command card. Suppressed only when a race
               state-overlay hero (race-today / race-recent) already owns
@@ -2693,11 +2702,13 @@ export default function ProgrammeRunSection({
               eventName={raceCockpitVM.eventName ?? undefined}
               targetDate={raceCockpitVM.targetDate}
               daysToRace={raceCockpitVM.daysToRace}
-              currentWeek={raceCockpitVM.currentWeek}
-              totalWeeks={raceCockpitVM.totalWeeks}
-              phaseLabel={raceCockpitVM.phaseLabel}
-              inTaper={raceCockpitVM.inTaper}
-              returning={firstWeekBack}
+              // On the ladder the plan's weeks stand still: which one it is
+              // says nothing of the runs.
+              currentWeek={onLadder ? null : raceCockpitVM.currentWeek}
+              totalWeeks={onLadder ? null : raceCockpitVM.totalWeeks}
+              phaseLabel={onLadder ? null : raceCockpitVM.phaseLabel}
+              inTaper={raceCockpitVM.inTaper && !runsOff}
+              returning={firstWeekBack && !runsOff}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work
@@ -2771,6 +2782,8 @@ export default function ProgrammeRunSection({
             isRoadDistance(raceGoal.distance) &&
             !sizesLongRunsInTime(raceGoal) &&
             !raceElapsed &&
+            // Nothing to pace or pack for until the runs are back.
+            !runsOff &&
             raceCockpitVM && (
               <RaceDayPlanCard
                 distance={raceGoal.distance}

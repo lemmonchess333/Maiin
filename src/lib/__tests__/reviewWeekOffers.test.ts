@@ -49,7 +49,9 @@ describe("reviewWeekOffers", () => {
       realignChanges: false,
     });
     expect(missed.acceptLabel).toBeNull();
-    expect(missed.reason).toBe(`You ran 1 of 4 planned runs. ${starts}`);
+    expect(missed.reason).toBe(
+      "You ran 1 of 4 planned runs. This week’s runs stay as planned. If that’s too much, you can make the week easier."
+    );
     expect(missed.route?.label).toBe("My race moved");
     const [away] = offers({
       fellBehind: { realRunCount: 0, weeklyTarget: 3 },

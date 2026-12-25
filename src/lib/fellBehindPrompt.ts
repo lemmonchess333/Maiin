@@ -51,3 +51,7 @@ export function currentFellBehindPrompt(
 /** Said in place of a realign or rebuild that would give the same week
  *  (`rebuildChangesWeek`), on the sheet, Train and the review. */
 export const PLAN_STARTS_HERE = "Your plan already starts from where you are.";
+/** The same after a missed week the plan has not eased: it asks for the same
+ *  runs, and says so. */
+export const WEEK_STAYS =
+  "This week’s runs stay as planned. If that’s too much, you can make the week easier.";

@@ -138,8 +138,8 @@ export default function DeloadBanner({
       ? {
           title: "First week back",
           body: buildsAgain
-            ? "Every run is easy this week, and the plan builds again from here."
-            : "Every run is easy this week.",
+            ? "No hard sessions this week, and the plan builds again from here."
+            : "No hard sessions this week.",
         }
       : sport === "run"
         ? raceRest && (raceWeek === "taper" || raceWeek === "race")

@@ -21,6 +21,7 @@ import { readReturn } from "@/features/program/layoffDetection";
 import {
   continuingRacePlan,
   continuedBlockWeeks,
+  keptInFirstWeek,
   raceWeekFromToday,
 } from "@/features/program/racePlanContinuation";
 import type {
@@ -566,12 +567,7 @@ export function getRaceGoalPlannerState(
     (from) => generateFrom(from, input.runningBaseline),
     { currentDate, weekStart: localWeekKey(now) },
     currentDate,
-    continued
-      ? {
-          runDays: input.existingState?.runDays ?? [],
-          manualCompletions: input.existingState?.manualCompletions,
-        }
-      : undefined
+    keptInFirstWeek(input.existingState, continued)
   );
   // The plan's weekly shape, before today's cut: what a week of it holds.
   // A lead-in holds the days left only, so the shape is the first week's.

@@ -27,7 +27,7 @@
  */
 import type { LayoffClass } from "@/features/program/layoffDetection";
 import type { DistanceUnit } from "./distanceUnits";
-import { PLAN_STARTS_HERE } from "./fellBehindPrompt";
+import { PLAN_STARTS_HERE, WEEK_STAYS } from "./fellBehindPrompt";
 import { distanceLabel, paceBandLabel } from "./runLabels";
 import { easyRunAdvice, trainingBands } from "./runPaces";
 
@@ -134,7 +134,7 @@ function realignOffer(input: WeekOffersInput): WeekOffer | null {
       kind: "fell-behind",
       sport: "run",
       title: "Last week didn’t go to plan",
-      reason: `You ran ${fellBehind.realRunCount} of ${plural(fellBehind.weeklyTarget, "planned run", "planned runs")}. ${realignChanges ? "Realigning keeps your race date and plans from today." : PLAN_STARTS_HERE}`,
+      reason: `You ran ${fellBehind.realRunCount} of ${plural(fellBehind.weeklyTarget, "planned run", "planned runs")}. ${realignChanges ? "Realigning keeps your race date and plans from today." : WEEK_STAYS}`,
       change: null,
       acceptLabel: realignChanges ? "Realign my plan" : null,
       route: { label: "My race moved", to: RUN_PLAN_ROUTE },
