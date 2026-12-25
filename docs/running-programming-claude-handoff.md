@@ -394,14 +394,22 @@ minutes and the plan's own, and one more such week after 50 miles or 100K. A
 step-up week comes only before the next race's taper; where the race is too
 close for one, the race editor says so. The plan's own weeks carry on after
 that (`planCarriesOn`). All of it needs the race to have been run: the plan in
-its recovery, the race's run day done, or a run of about its distance saved
-that day (`raceWasRun`), never the date alone. Where nothing says so yet, the
-editor asks for the race to be logged before the save. A save with no race
+its recovery, the race's run day done, or any run saved that day
+(`raceVerdict`, the one rule C2 below reads too), never the date alone. Where
+nothing says so yet, the editor asks for the race to be logged before the save. A save with no race
 keeps the race just run on `recoveringFrom`, so changing your mind inside
 those weeks does not lose them. A goal with no race date still waits for the
 recovery to end. A break after those weeks climbs back towards the longest
 run of the month before it without the race in it (`runningBefore`): read as a
-long run, a 50K took the first Sunday back after eight days off from 12 km to 20. Two weeks and the step up are Tropos heuristics. What was
+long run, a 50K took the first Sunday back after eight days off from 12 km to 20.
+With C2 (below) the plan already starts from half the running before the race,
+and its first weeks hold no hard run. These weeks sit over those: none, then
+short easy runs, then the step up, before the plan's own week. Once the race
+is more than 30 days behind, the long run goes no more than a rung past the
+longest of the 30 days before it (`withClimbSinceRace`): the start from half
+counts as run for the plan's first four weeks, which these are, and five weeks
+after 100K the long run went from 10 km to 18. The second step-up week asks
+for no shorter a long run than the first. Two weeks and the step up are Tropos heuristics. What was
 read, all as abstracts: a marker of muscle damage still raised five days after a marathon
 in 20 trained runners, in some past seven (James 2024, doi
 10.14814/phy2.70155); muscle fuel a third down at two days and back at seven
