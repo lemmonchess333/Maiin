@@ -34,6 +34,10 @@
     align-items: center;
     gap: 0 18px;
   }
+  /* On a phone the words before release are two rows, not one. */
+  .hero-get:has(.site-not-yet) {
+    margin-bottom: 12px;
+  }
   .hero-plan-bar {
     display: grid;
     gap: 10px;
