@@ -29,8 +29,8 @@ export default function BothSports() {
           Lift and run on the same week
         </SiteHeadline>
         <p className="site-lede text-muted-foreground">
-          One plan holds both. You choose the days, and the lift with the least
-          leg work goes the day before your long run.
+          One plan holds both. You choose the days, and if a lift falls the day
+          before your long run, it’s the one with the least leg work.
         </p>
       </div>
       <div className="both-halves">

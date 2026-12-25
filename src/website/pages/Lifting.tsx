@@ -33,7 +33,11 @@ export default function Lifting() {
         tone="lift"
         title="A lifting plan that remembers your last set"
         lede={`Two to six days a week, over ${String(FACTS.drawnOver)} drawn exercises, and your next weights worked out from what you did last time. Choose lifting only in setup, and the week is lifts and rest.`}
-        screen={{ name: "set-log", from: 0 }}
+        screen={{
+          name: "set-log",
+          from: 0,
+          alt: "A workout in progress, 2 of 12 sets done: the barbell squat, its warm-ups done, and a first set of 8 at 52.5 kg ticked beside last time’s 50 kg for 12.",
+        }}
         note="The app, two sets into a session."
         picture={
           <SportPhoto

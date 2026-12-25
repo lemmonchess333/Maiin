@@ -18,9 +18,13 @@ const LIFTS = [
 ] as const;
 type Lifts = (typeof LIFTS)[number]["value"];
 
-/** Why the lift before the long run is the one it is, where the planner got
- *  the order it aims for. */
-function before(lifts: Lifts) {
+/** What comes the day before the long run: a rest day, or the lift that is
+ *  there and why, where the planner got the order it aims for. */
+function before(lifts: Lifts, days: PlannerWeek["days"]) {
+  const long = days.findIndex((d) => d.sessions.some((s) => s.kind === "long"));
+  const ahead = days[long - 1];
+  if (ahead?.sessions[0].kind === "rest")
+    return `${DAY_NAME[ahead.key]} is a rest day, the day before the long run.`;
   const eve = BEFORE_LONG_RUN[lifts];
   if (!eve) return null;
   const work = eve.legs ? "the least leg work of the week" : "no leg work";
@@ -88,11 +92,16 @@ export default function RealWeek() {
                 </>
               }
             >
-              {before(drawn.lifts)}
+              {before(drawn.lifts, week.days)}
             </TwoTone>
           </div>{" "}
           <div className="hybrid-app">
-            <AppScreen {...SCREENS["train-week"]} from={0.03} shape="2.32" />
+            <AppScreen
+              {...SCREENS["train-week"]}
+              alt="The top of the Train page, week 6 of 10: lifts marked on Monday and Friday, runs on Tuesday, Wednesday and Saturday."
+              from={0.03}
+              shape="2.32"
+            />
             <p className="site-small text-muted-foreground">
               Week {week.week} of a 10K plan, and its Monday in the app with two
               lifts. {EXAMPLE_LINE}

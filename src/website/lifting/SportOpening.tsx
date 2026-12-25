@@ -26,8 +26,10 @@ export default function SportOpening({
   tone: CoverTone;
   title: string;
   lede: ReactNode;
-  picture: ReactNode; /** The app's screen for this, and how far down it to start. */
-  screen: { name: ScreenName; from: number; shape?: string };
+  picture: ReactNode;
+  /** The app's screen for this, how far down it to start, and what the part
+   *  shown holds. */
+  screen: { name: ScreenName; from: number; shape?: string; alt: string };
   /** Under the screen: whose it is. */
   note: string;
 }) {
@@ -49,6 +51,7 @@ export default function SportOpening({
       <div className="sport-opening-app">
         <AppScreen
           {...SCREENS[screen.name]}
+          alt={screen.alt}
           from={screen.from}
           shape={screen.shape ?? "1"}
         />

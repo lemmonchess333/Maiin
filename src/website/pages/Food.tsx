@@ -4,6 +4,7 @@ import "@/website/parts/FoodRing.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import PlatePhoto from "@/website/parts/PlatePhoto";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import SportOpening from "@/website/lifting/SportOpening";
 import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
@@ -26,7 +27,12 @@ export default function Food() {
         tone="food"
         title="Eat for the plan you’re on"
         lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how active you are."
-        screen={{ name: "food-day", from: 0, shape: "1.06" }}
+        screen={{
+          name: "food-day",
+          from: 0,
+          shape: "1.06",
+          alt: `The top of the Food page on Friday 12 February: a ring with 1,007 ${CALORIE_UNIT} left of 2,122.`,
+        }}
         note="The app on a Friday, one meal to go."
         picture={
           <PlatePhoto

@@ -27,7 +27,12 @@ export default function Social() {
           tone="ink"
           title="Train with the people you know"
           lede="Plan Saturday’s run together, race a stretch you both know, and keep the week in front of the few people who’ll ask about it."
-          screen={{ name: "circle", from: 0.165 }}
+          screen={{
+            name: "circle",
+            from: 0.165,
+            shape: "1.07",
+            alt: "A Circle called Riverside runners, its five members by name, and a button for the weekly focus.",
+          }}
           note="A Circle in the app. Example names."
           picture={
             <SportPhoto

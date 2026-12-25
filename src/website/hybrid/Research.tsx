@@ -1,6 +1,9 @@
 import type { CSSProperties } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { BOTH_OR_ONE, RUNNERS_WHO_LIFT } from "@/website/hybrid/researchFigures";
+import {
+  BOTH_OR_ONE,
+  RUNNERS_WHO_LIFT,
+} from "@/website/hybrid/researchFigures";
 import { inWords } from "@/website/home/facts";
 
 /** The chart's ends, in the review's own units. */

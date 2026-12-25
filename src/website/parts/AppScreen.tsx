@@ -19,7 +19,8 @@ export default function AppScreen({
   className,
 }: {
   src: string;
-  /** What the screen shows, for someone who cannot see it. */
+  /** What the screen shows, for someone who cannot see it: with `from`,
+   *  only the part that is drawn. */
   alt: string;
   width: number;
   height: number;
