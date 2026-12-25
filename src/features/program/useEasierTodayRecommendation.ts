@@ -12,7 +12,11 @@ import { readFeel, subscribeFeel } from "@/lib/readinessFeel";
 import { runEvidenceDate } from "@/lib/runExecutionEvidence";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import type { Feel } from "@/lib/readiness";
-import { easierTodayRecommendation, isLowerBodyDay } from "./easierToday";
+import {
+  easierTodayRecommendation,
+  isLowerBodyDay,
+  raceHasWeekLighter,
+} from "./easierToday";
 import type { WorkoutDay } from "./programTypes";
 import type { RaceLiftWeek } from "./weekPrescription";
 
@@ -44,8 +48,8 @@ export function useHardRunBefore(): (startedAt: number) => boolean {
 }
 
 /** Advice for the actual cursor/chooser day; never writes a prescription.
- *  One of a race's final weeks is light already, so it recommends nothing
- *  lighter: the easier session stays in the menu, for the person to pick. */
+ *  Recommends nothing in a week a race has light already
+ *  (`raceHasWeekLighter`, which Home follows too). */
 export function useEasierTodayRecommendation(
   day: WorkoutDay | undefined,
   raceWeek?: RaceLiftWeek
@@ -64,7 +68,7 @@ export function useEasierTodayRecommendation(
 
   return useMemo(() => {
     if (!day) return null;
-    if (raceWeek === "taper" || raceWeek === "race" || raceWeek === "after") {
+    if (raceHasWeekLighter(raceWeek)) {
       return { recommended: false, reason: null };
     }
     const yesterday = localDateString(addLocalDays(parseLocalDate(today), -1));
