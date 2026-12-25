@@ -15,11 +15,11 @@
     },
     "src/components/food/FoodRow.tsx": {
       "draws": "a meal's row in the food log",
-      "look": "66a8b298deea4446"
+      "look": "37b8b483f138ca58"
     },
     "src/components/food/FoodTimeline.tsx": {
       "draws": "the food log's card and captions",
-      "look": "2a1934f17c61c643"
+      "look": "dfe1d1cb2f26b26b"
     },
     "src/components/food/FoodLogFlight.tsx": {
       "draws": "the food's flight to the wheel",
@@ -31,7 +31,7 @@
     },
     "src/components/FoodAnalyzer.tsx": {
       "draws": "the result sheet",
-      "look": "df348c12f1cf4c98"
+      "look": "52f60367e90d1b03"
     },
     "src/components/BottomNavigation.tsx": {
       "draws": "the web's tab bar",

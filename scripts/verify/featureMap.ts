@@ -749,14 +749,32 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "run-detail",
-    title: "A saved run",
+    title: "A saved run, and its 3D flyover",
     needs: "signed-in",
-    sources: ["src/pages/RunDetail.tsx", "src/lib/gps.ts"],
+    sources: [
+      "src/pages/RunDetail.tsx",
+      "src/lib/gps.ts",
+      "src/components/run/RunFlyoverModal.tsx",
+      "src/components/run/PlayerHud.tsx",
+      "src/components/run/Flight*.tsx",
+      "src/hooks/useFlight*.ts",
+      "src/hooks/useFlyoverMap.ts",
+      "src/lib/flyover/**",
+      "src/lib/flyoverStyle.ts",
+      "src/lib/runFlyover.ts",
+    ],
     route: "/run/:runId",
     steps: [
       { goto: "run/rich-r0" },
       { see: { role: "button", name: "Share", exact: true } },
       { see: { role: "button", name: "Run this route again" } },
+      /* Under Reduce Motion the flyover opens on the whole route at rest,
+         with no Pause and no speed. */
+      { click: { role: "button", name: "3D Flyover", exact: true } },
+      { see: { role: "slider", name: "Flyover timeline" } },
+      { see: { testId: "flight-distance" } },
+      { see: { role: "button", name: "Overview", exact: true } },
+      { click: { role: "button", name: "Close flyover", exact: true } },
       { click: { role: "button", name: "Export run", exact: true } },
       { see: { role: "button", name: /^GPX file/ } },
     ],
@@ -764,7 +782,10 @@ export const FEATURES: Feature[] = [
       "A saved run: the route on its map (with the map's credit), the " +
       "distance, time and pace, the splits, and Share; then one button to " +
       "run it again over a list of the rest, and the sheet its Export row " +
-      "opens, with a GPX and a TCX file.",
+      "opens, with a GPX and a TCX file. Its flyover, on the dark stage in " +
+      "both themes: the name and the way out at the top; at the foot the " +
+      "distance in white, its time, pace and climb, the timeline in coral " +
+      "and Overview.",
   },
 
   /* ── Social ─────────────────────────────────────────────────── */
