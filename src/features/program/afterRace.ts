@@ -25,7 +25,9 @@ import type { LiftUnit } from "@/lib/liftLoad";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
+  wholeWeeksBetween,
 } from "@/lib/dateHelpers";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { legBackIn } from "./easedBack";
@@ -79,10 +81,43 @@ export function raceRunBefore(
   state: RacedPlan,
   before: string
 ): NonNullable<ProgramState["raceRun"]> | null {
-  const race = raceBehind(state);
-  return race && race.targetDate < before
-    ? { distance: race.distance, targetDate: race.targetDate }
-    : null;
+  // The later one, where a race was run in the weeks after another.
+  const [race] = [state.raceRun, recoveryRaceOf(state.runPlan)]
+    .filter((run) => !!run && run.targetDate < before)
+    .sort((a, b) => (a!.targetDate < b!.targetDate ? 1 : -1));
+  return race ? { distance: race.distance, targetDate: race.targetDate } : null;
+}
+
+/**
+ * Whether a week that isn't the one after a race still has its leg lifts a
+ * step back from it: the second week after a marathon or longer (`back`), and
+ * that week where it is the next race's taper already, which says so by still
+ * keeping the race just run (`raceRun`).
+ */
+export function legsStillBack(
+  state: Pick<RacedPlan, "raceRun"> & Partial<Pick<ProgramState, "raceWeek">>
+): boolean {
+  return (
+    state.raceWeek === "back" ||
+    (state.raceWeek === "taper" && stepsBackIn(state.raceRun?.distance))
+  );
+}
+
+/** The weeks from the plan's lift week to the week of a race still to come,
+ *  or null with none in the plan. */
+export function weeksToNextRace(
+  state:
+    (RacedPlan & Partial<Pick<ProgramState, "liftWeekKey">>) | null | undefined
+): number | null {
+  const plan = state?.runPlan;
+  const date = plan?.raceGoal?.targetDate;
+  if (!state?.liftWeekKey || !date || plan?.phase === "recovery") return null;
+  if (state.raceRun && date <= state.raceRun.targetDate) return null;
+  const weeks = wholeWeeksBetween(
+    state.liftWeekKey,
+    localWeekKey(parseLocalDate(date))
+  );
+  return weeks > 0 ? weeks : null;
 }
 
 /** The days after the plan's race with nothing heavy for the legs. Null with
@@ -145,8 +180,11 @@ export function legFreeLine(
 /** What the week after says of the one that follows it, where that week is
  *  not simply the plan again (`legsBackIn`). */
 export function weekAfterNextLine(
-  state: RacedPlan | null | undefined
+  state: Parameters<typeof weeksToNextRace>[0]
 ): string | null {
+  // The taper's two weeks and race week are lighter weeks of their own.
+  if ((weeksToNextRace(state) ?? Infinity) <= 3)
+    return "Next week is lighter too, before your next race.";
   return stepsBackIn(raceBehind(state)?.distance)
     ? "The plan is back next week, with your leg lifts still a little lighter to start."
     : null;

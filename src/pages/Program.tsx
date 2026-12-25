@@ -28,7 +28,12 @@ import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { lightLegsBeforeLine } from "@/features/program/beforeRace";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { legFreeLine, weekAfterNextLine } from "@/features/program/afterRace";
+import {
+  legFreeLine,
+  legsStillBack,
+  weekAfterNextLine,
+  weeksToNextRace,
+} from "@/features/program/afterRace";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
@@ -1055,6 +1060,8 @@ function ProgramInner() {
             lightLegsBeforeLine(programState) ?? legFreeLine(programState)
           }
           nextWeek={weekAfterNextLine(programState)}
+          legsBack={legsStillBack(programState)}
+          nextRaceIn={weeksToNextRace(programState)}
           raceRest={isRaceRestDay(programState.runPlan, todayKey)}
           runsStayEasy={isRecoveryRunDay(programState.runPlan, nextMonday)}
           returning={

@@ -58,6 +58,12 @@ interface DeloadBannerProps {
   /** How the week after that one starts, where it is not simply the plan
    *  again (`weekAfterNextLine`). */
   nextWeek?: string | null;
+  /** In a taper, that the leg lifts are still a step back from the race
+   *  before it (`legsStillBack`). */
+  legsBack?: boolean;
+  /** The weeks to the next race (`weeksToNextRace`). In the week after one a
+   *  run-only plan with the next that near is in its taper already. */
+  nextRaceIn?: number | null;
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
    *  when a session not done is skipped, so the banner says why. */
   raceRest?: boolean;
@@ -121,9 +127,11 @@ export default function DeloadBanner({
   deloadActive = false,
   reason,
   runsEased,
-  raceWeek,
+  raceWeek: liftRaceWeek,
   legFree = null,
   nextWeek = null,
+  legsBack = false,
+  nextRaceIn = null,
   raceRest = false,
   runsStayEasy = false,
   returning = false,
@@ -133,6 +141,13 @@ export default function DeloadBanner({
   drawnBefore = false,
   sport = "lift",
 }: DeloadBannerProps) {
+  const raceWeek =
+    sport === "run" &&
+    liftRaceWeek === "after" &&
+    nextRaceIn !== null &&
+    nextRaceIn <= 2
+      ? "taper"
+      : liftRaceWeek;
   const own = useDismissOnce(deloadDismissKey(weekKey));
   const dismissed = dismissedProp ?? own.dismissed;
   const dismiss = onDismiss ?? own.dismiss;
@@ -189,9 +204,16 @@ export default function DeloadBanner({
           : raceWeek === "taper"
             ? {
                 title: "Taper",
-                body: legFree
-                  ? `Fewer sets this week, so you start the race fresh. ${legFree}`
-                  : "Fewer sets this week, at the same weights, so you start the race fresh.",
+                body: [
+                  legsBack
+                    ? "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
+                    : legFree
+                      ? "Fewer sets this week, so you start the race fresh."
+                      : "Fewer sets this week, at the same weights, so you start the race fresh.",
+                  legFree,
+                ]
+                  .filter(Boolean)
+                  .join(" "),
               }
             : raceWeek === "race"
               ? {

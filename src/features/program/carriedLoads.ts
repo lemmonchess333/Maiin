@@ -27,6 +27,7 @@
  */
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
+import { fullLoadOf } from "./fullLoad";
 import type { LastSet } from "./lastSets";
 import {
   loweringOf,
@@ -36,7 +37,6 @@ import {
 import { loadGridFor } from "./loadSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
-import { followedWeight, sameWeight } from "./sessionSets";
 import { addedExerciseWeight, type StartingLoadContext } from "./startingLoads";
 
 /** Each exercise's sets in its last session (`lastSetsByExercise`). */
@@ -47,6 +47,8 @@ export type LastSetsMap = ReadonlyMap<string, readonly LastSet[]>;
  * most of its sets were lifted at (`followedWeight`), moved from the fewest
  * reps done at it to `reps` by `scaleLoadForReps`, which never adds load,
  * onto the lift's own kit and never under the bar (`lighterOnTheKit`).
+ * A session the plan had lighter stands for the lift's own weight, behind
+ * the one lifted (`fullLoadOf`).
  * Null for a lift with no last session, a bodyweight lift (which starts
  * from last time in the session itself, `startingSetRows`) and one timed in
  * seconds.
@@ -62,14 +64,16 @@ export function lastLoadFor(
   if (isBodyweightExerciseId(exercise.exerciseId)) return null;
   const sets = lastSets.get(exercise.exerciseId);
   if (!sets?.length) return null;
-  const followed = followedWeight(sets.map((s) => ({ weight: s.weightKg })));
-  if (followed === null || followed <= 0) return null;
-  // The fewest reps done at that weight: the load it says they can lift
+  // From the fewest reps done at that weight: the load it says they can lift
   // for the plan's reps is the lighter reading.
-  const done = Math.min(
-    ...sets.filter((s) => sameWeight(s.weightKg, followed)).map((s) => s.reps)
+  const last = fullLoadOf(
+    sets.map(({ weightKg, ...set }) => ({ ...set, weight: weightKg }))
   );
-  const weight = scaleLoadForReps(followed, done, reps, unit, {
+  if (last === null || last.weight <= 0) return null;
+  // On the way back to it and short of the reps: what was lifted is what
+  // they can lift.
+  const from = last.climbing?.missed ? last.climbing : last;
+  const weight = scaleLoadForReps(from.weight, from.reps, reps, unit, {
     exerciseId: exercise.exerciseId,
   });
   return weight > 0 ? weight : null;

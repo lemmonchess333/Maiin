@@ -43,7 +43,11 @@ import {
 } from "@/features/program/weekPrescription";
 import { isRunStepBackWeek } from "@/features/program/runPlanTiming";
 import { loadsTheLegs } from "@/features/program/easierToday";
-import { legFreeSessionLine, legsAtHalf } from "@/features/program/afterRace";
+import {
+  legFreeSessionLine,
+  legsAtHalf,
+  legsStillBack,
+} from "@/features/program/afterRace";
 import {
   addLocalDays,
   localDateString,
@@ -121,6 +125,11 @@ export const RACE_TAPER_LIGHT_LEGS =
 export const RACE_TAPER_OTHER_DAY =
   "Fewer sets this week, so you start the race fresh.";
 
+/** The same week with a marathon or an ultra just behind it (`legsStillBack`):
+ *  its leg lifts are not at the same weights. */
+export const RACE_TAPER_LEGS_BACK =
+  "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race.";
+
 export const RACE_WEEK =
   "This is race week: one short session, with nothing heavy for your legs.";
 
@@ -193,6 +202,7 @@ function raceTaperLine(
   day: Partial<Pick<WorkoutDay, "exercises">>
 ): string {
   if (legsAtHalf(programme, day)) return RACE_TAPER_LIGHT_LEGS;
+  if (legsStillBack(programme) && legsTrimmed(day)) return RACE_TAPER_LEGS_BACK;
   return programme.workouts?.some((d) => legsAtHalf(programme, d))
     ? RACE_TAPER_OTHER_DAY
     : RACE_TAPER;

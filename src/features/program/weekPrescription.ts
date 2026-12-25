@@ -156,16 +156,22 @@ export type RaceLiftWeek = "build" | "taper" | "race" | "after" | "back";
  * left was. The week after the race comes from the second, because logging
  * the race puts the run plan into its recovery, which has no block week, as
  * soon as the race is saved.
+ *
+ * With the next race booked already, the race just run (`raced`) decides
+ * before the next one's taper: a 10K three weeks after a marathon made the
+ * week after it a taper, with squats at full weight on the Monday (25
+ * December 2026). Only the next race's own race week comes first, whose one
+ * session has nothing heavy for the legs either.
  */
 export function raceLiftWeek(
   next: RaceBlockWeek | null | undefined,
-  weekLeft: RaceLiftWeek | undefined
+  weekLeft: RaceLiftWeek | undefined,
+  raced = false
 ): Exclude<RaceLiftWeek, "build" | "back"> | null {
-  if (next) {
-    const toRace = next.totalWeeks - 1 - next.weekIndex;
-    if (toRace === 0) return "race";
-    if (toRace <= 2) return "taper";
-  }
+  const toRace = next ? next.totalWeeks - 1 - next.weekIndex : Infinity;
+  if (toRace === 0) return "race";
+  if (weekLeft === "race" && raced) return "after";
+  if (toRace <= 2) return "taper";
   return weekLeft === "race" ? "after" : null;
 }
 

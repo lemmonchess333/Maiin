@@ -104,6 +104,16 @@ describe("raceLiftWeek", () => {
     expect(raceLiftWeek(null, "after")).toBeNull();
     expect(raceLiftWeek(undefined, undefined)).toBeNull();
   });
+
+  it("lets a race just run decide before the next one's taper", () => {
+    expect(raceLiftWeek(half(13), "race", true)).toBe("after");
+    expect(raceLiftWeek(half(14), "race", true)).toBe("after");
+    // Not a race moved on before it was run.
+    expect(raceLiftWeek(half(13), "race")).toBe("taper");
+    // The next race's own week comes first, and the taper after one.
+    expect(raceLiftWeek(half(15), "race", true)).toBe("race");
+    expect(raceLiftWeek(half(14), "after", true)).toBe("taper");
+  });
 });
 
 describe("the race's final weeks", () => {

@@ -13,18 +13,22 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import type { LiftUnit } from "@/lib/liftLoad";
 import { liftSessionPurpose } from "@/lib/liftSessionPurpose";
-import { liftDatesOf, withLightLegs } from "../afterRace";
+import { legsAtHalf, liftDatesOf, withLightLegs } from "../afterRace";
 import {
   lightLegsBeforeLine,
   lightLegsFrom,
   relaidBeforeRace,
 } from "../beforeRace";
 import { loadsTheLegs } from "../easierToday";
+import { lighterThan, planWeightOf } from "../fullLoad";
+import { loadGridFor } from "../loadSteps";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek, resetToBaseSets } from "../programEngine";
 import type { ProgramState, WorkoutDay } from "../programTypes";
 import { applySessionProgression } from "../sessionCompletion";
+import { swappedForToday } from "../sessionSwap";
 
 /** The Mondays of the week before race week, race week and the week after. */
 const TAPER = "2027-04-05";
@@ -256,6 +260,92 @@ describe("the leg lifts before a race", () => {
       ),
       { numRuns: 40 }
     );
+  });
+
+  // The stand-in kept the light day's weight as its own (batch 4's fault):
+  // a leg press swapped in five days before a race and kept was in the plan
+  // at half, and swapped in again after it started from there.
+  it("leave a lift swapped in on them its own weight, for next time and in the plan", () => {
+    let kept = 0;
+    assertProperty(
+      fc.property(people, (p) => {
+        const { week, roll } = build(p);
+        const settings = {
+          smallPlates: p.smallPlates,
+          unit: p.unit as LiftUnit,
+        };
+        const at = week.workouts.findIndex((day) => legsAtHalf(week, day));
+        if (at < 0) return;
+        const { exercises } = week.workouts[at];
+        const place = exercises.findIndex(
+          (ex) => loadsTheLegs(ex) && ex.preDeloadWeight !== undefined
+        );
+        const slot = exercises[place];
+        const other =
+          slot.exerciseId === "leg-press" ? "hip-thrust" : "leg-press";
+        const grid = loadGridFor(other, p.smallPlates, settings.unit);
+        const full = grid.above(120);
+        const last = [{ weight: full, reps: slot.reps }];
+        const today = swappedForToday(slot, other, {
+          lastSets: last,
+          ...settings,
+        });
+        // As light as the slot, with its own weight behind it.
+        expect(today.weight).toBeLessThan(full * 0.6);
+        expect(planWeightOf(today)).toBe(full);
+        const own = lighterThan(today)!;
+        // The week after the race, or any other, from that light session.
+        const after = swappedForToday(
+          {
+            ...slot,
+            weight: slot.preDeloadWeight!,
+            preDeloadWeight: undefined,
+          },
+          other,
+          {
+            lastSets: [
+              { weight: today.weight, reps: today.reps, lighterThan: own },
+            ],
+            ...settings,
+          }
+        );
+        expect(after.weight).toBe(full);
+        // "Change my plan" on the light day itself.
+        const ran = exercises.map((ex, i) => (i === place ? today : ex));
+        const changed = applySessionProgression(week, at, {
+          completionId: "s",
+          date: TAPER,
+          prescription: {
+            exercises: ran,
+            progressionBaseline: exercises,
+            swaps: [{ index: place, keep: true }],
+          },
+          setLogs: ran.map((ex) =>
+            Array.from({ length: ex.sets }, () => ({
+              weight: ex.weight,
+              reps: ex.reps,
+              completed: true,
+            }))
+          ),
+        });
+        const inPlan = (state: ProgramState) =>
+          state.workouts[at].exercises.find(
+            (ex) => ex.instanceId === slot.instanceId
+          )!;
+        expect(inPlan(changed).exerciseId).toBe(other);
+        expect(planWeightOf(inPlan(changed))).toBe(full);
+        const home = advanceWeek(
+          roll(changed, RACE_WEEK, 0),
+          p.experience as never,
+          AFTER,
+          null
+        );
+        expect(planWeightOf(inPlan(home))).toBe(full);
+        kept++;
+      }),
+      { numRuns: 60 }
+    );
+    expect(kept).toBeGreaterThan(10);
   });
 
   // Three lifts, a Monday marathon and Monday's session missed: the deadlift

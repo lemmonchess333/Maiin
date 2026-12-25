@@ -10,7 +10,7 @@ const WEIGHT_EPSILON = 0.01;
  *  field names). */
 export type StartFrom = { weight: number; reps: number } & Pick<
   LastSet,
-  "short"
+  "short" | "lighterThan"
 >;
 
 /**

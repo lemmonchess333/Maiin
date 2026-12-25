@@ -120,6 +120,7 @@ import {
   shouldAdvanceWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
+import { legsStillBack } from "./afterRace";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import {
   nextRunWeek,
@@ -130,7 +131,8 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
-import { planWeightOf, replacementLoads, standInLoads } from "./standInLoads";
+import { planWeightOf } from "./fullLoad";
+import { replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -291,6 +293,8 @@ function declineWithReason(base: string, reason: string): ProgramOutcome {
  *  race's final weeks it is (Lift4 (10)). */
 function lighterWeekStarted(state: ProgramState): string {
   const { raceWeek } = state;
+  if (raceWeek === "taper" && legsStillBack(state))
+    return "A lighter week before your race: fewer sets, and lighter leg lifts after your last one";
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
   if (hasLightLegsBefore(state))
@@ -1661,6 +1665,7 @@ export function useProgram() {
         setLogs: sessionData.setLogs,
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
+        planned: sessionData.prescription?.progressionBaseline,
         durationMinutes: sessionData.durationMinutes,
         bodyweightKg: profile?.weightKg ?? 0,
         title: day.dayName,

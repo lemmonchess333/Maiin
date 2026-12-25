@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { withinRoleNumbers } from "../represcribe";
-import { planWeightOf, replacementLoads, standInLoads } from "../standInLoads";
+import { planWeightOf } from "../fullLoad";
+import { replacementLoads, standInLoads } from "../standInLoads";
 import type { ProgramExercise } from "../programTypes";
 
 /**

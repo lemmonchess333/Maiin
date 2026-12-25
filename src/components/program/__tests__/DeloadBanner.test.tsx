@@ -392,6 +392,91 @@ describe("DeloadBanner — the race's final weeks", () => {
     ).toBeInTheDocument();
   });
 
+  it("says the legs are lighter in a taper soon after a long race", () => {
+    render(
+      <DeloadBanner
+        visible={false}
+        weekKey="w43"
+        deloadActive
+        raceWeek="taper"
+        legsBack
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says when the light days before an early-week race are", () => {
+    const taper = (legsBack: boolean) => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w43"
+        deloadActive
+        raceWeek="taper"
+        legsBack={legsBack}
+        legFree="Leg lifts in the five days before the race are at about half weight."
+      />
+    );
+    const { rerender } = render(taper(false));
+    expect(
+      screen.getByText(
+        "Fewer sets this week, so you start the race fresh. Leg lifts in the five days before the race are at about half weight."
+      )
+    ).toBeInTheDocument();
+    rerender(taper(true));
+    expect(
+      screen.getByText(
+        "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race. Leg lifts in the five days before the race are at about half weight."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("does not promise a run-only plan its full week while the runs stay easy", () => {
+    const week = (runsStayEasy: boolean) => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        sport="run"
+        runsStayEasy={runsStayEasy}
+      />
+    );
+    const { rerender } = render(week(true));
+    expect(
+      screen.getByText(
+        "Recovery this week after the race, and next week is easy too."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/full plan is back/)).toBeNull();
+    rerender(week(false));
+    expect(
+      screen.getByText(/The full plan is back next week\./)
+    ).toBeInTheDocument();
+  });
+
+  it("calls a run-only week the taper it is for a race two weeks off", () => {
+    const week = (nextRaceIn: number | null) => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        sport="run"
+        nextRaceIn={nextRaceIn}
+      />
+    );
+    const { rerender } = render(week(2));
+    expect(screen.getByRole("region", { name: "Taper" })).toBeInTheDocument();
+    rerender(week(null));
+    expect(
+      screen.getByRole("region", { name: "Recovery" })
+    ).toBeInTheDocument();
+  });
+
   it("says why nothing is left to lift on the race's rest days", () => {
     for (const raceWeek of ["race", "taper"] as const) {
       const { unmount } = render(
