@@ -18,7 +18,10 @@ import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { raceWeekNeedsBuilding } from "../programMaintenance";
 import type { ProgramState, ScheduledRunDay } from "../programTypes";
 import type { RanRun } from "../recoveryRace";
+import { comingBackOn, type DatedRun } from "../layoffDetection";
 import { DEFAULT_RUN_TUNING } from "../runScheduler";
+import { plannedRunMinutes } from "../runTimeLimits";
+import { nextRunWeek } from "../weekRollover";
 
 /** Sunday 11 April 2027. */
 const RACE = { distance: "marathon" as const, targetDate: "2027-04-11" };
@@ -232,5 +235,139 @@ describe("booking on the day of the race itself", () => {
         true
       );
     }
+  });
+});
+
+describe("a week off once the plan for the next race has carried on", () => {
+  /* A 50K runner with a marathon booked stepped back up by 10 and 14 km,
+     then lost eight days to an injury. The week back asked her for 20 km:
+     the return climbs back towards the longest run of the month before the
+     break, and that was the 50K. */
+  const MARATHON = { distance: "marathon" as const, targetDate: plus(98) };
+  const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id)!;
+  const longKm = (runs: readonly ScheduledRunDay[]) =>
+    Math.max(
+      0,
+      ...runs.map((run) => {
+        const t = templateOf(run.templateId);
+        return t.type === "long" ? (t.config.targetDistanceKm ?? 0) : 0;
+      })
+    );
+  const theRace: DatedRun = {
+    date: RACE.targetDate,
+    distance: 42_300,
+    duration: 4 * 3600,
+    activityType: "race",
+  };
+
+  /** The weeks after the race, every run done but those of the days `off`
+   *  (counted from the race), each week built from the runs before it. */
+  function weeksWithout(off: { from: number; to: number } | null) {
+    const saved = saveOn(afterRace(RUN_IT), plus(1), MARATHON, {
+      runningBaseline: {
+        version: 1,
+        longestRunMinutes: 90,
+        weeklyMinutes: 240,
+        experience: "regular",
+        confirmedAt: "2027-01-04T10:00:00.000Z",
+        source: "self_reported",
+      },
+    } as Partial<PlanBuilderInput>);
+    const profile = {
+      ...saved.profileUpdates,
+      runMode: "race_prep",
+      raceGoal: MARATHON,
+      runningBaseline: {
+        version: 1,
+        longestRunMinutes: 90,
+        weeklyMinutes: 240,
+        experience: "regular",
+        confirmedAt: "2027-01-04T10:00:00.000Z",
+        source: "self_reported",
+      },
+    } as unknown as UserProfile;
+    let state: ProgramState = saved.programState;
+    const runs: DatedRun[] = [theRace];
+    const weeks: { monday: string; long: number; state: ProgramState }[] = [];
+    for (let i = 1; i <= 8; i++) {
+      const monday = plus(1 + 7 * i);
+      const next = nextRunWeek(
+        state,
+        { weekStart: monday, date: monday },
+        profile,
+        "none",
+        [...runs]
+      );
+      const planned = next.runDays ?? [];
+      const isOff = (run: ScheduledRunDay) =>
+        !!off && run.date! >= plus(off.from) && run.date! <= plus(off.to);
+      state = {
+        ...state,
+        runWeekHistory: [
+          ...(state.runWeekHistory ?? []),
+          {
+            weekKey: plus(-6 + 7 * i),
+            runDays: state.runDays ?? [],
+          },
+        ].slice(-2) as ProgramState["runWeekHistory"],
+        runDays: planned.map((run) =>
+          isOff(run) ? run : { ...run, completed: true }
+        ),
+        runPlan: next.runPlan,
+      };
+      for (const run of planned) {
+        if (isOff(run)) continue;
+        const t = templateOf(run.templateId);
+        const minutes = plannedRunMinutes(t, null);
+        runs.push({
+          date: run.date,
+          templateId: run.templateId,
+          activityType: t.type,
+          duration: minutes * 60,
+          distance: (t.config.targetDistanceKm ?? minutes / 6) * 1000,
+        });
+      }
+      weeks.push({ monday, long: longKm(planned), state });
+    }
+    return { weeks, runs };
+  }
+
+  it("never makes the long run longer than with no week off", () => {
+    const whole = weeksWithout(null).weeks.map((week) => week.long);
+    let breaks = 0;
+    // A break of eight to twelve days, from the third week after the race on.
+    for (let from = 16; from <= 34; from++)
+      for (const days of [8, 10, 12]) {
+        const { weeks } = weeksWithout({ from, to: from + days });
+        weeks.forEach((week, i) => {
+          if (week.state.runPlan?.comingBack) breaks++;
+          expect(
+            week.long,
+            `off from ${from}, ${days} days, ${week.monday}`
+          ).toBeLessThanOrEqual(whole[i]);
+        });
+      }
+    expect(breaks).toBeGreaterThan(50);
+  });
+
+  it("climbs back towards the running since, and before, but not the race", () => {
+    const { weeks, runs } = weeksWithout({ from: 26, to: 35 });
+    const state = weeks[4].state;
+    const back = plus(36);
+    const read = [
+      ...runs.filter((run) => run.date! < plus(26)),
+      { ...theRace, date: back, distance: 5000, duration: 1800 },
+    ];
+    const { before } = comingBackOn(read, back, state)!;
+    const longest = Math.max(
+      ...read
+        .filter((run) => run.date !== RACE.targetDate)
+        .map((run) => run.distance! / 1000)
+    );
+    expect(before.longestKm).toBe(longest);
+    expect(before.longestKm).toBeLessThan(20);
+    // With nothing else run in that month, it is all there is to go by.
+    const only = comingBackOn([theRace], plus(25), state)!;
+    expect(only.before.longestKm).toBeCloseTo(42.3);
   });
 });

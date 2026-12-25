@@ -58,6 +58,7 @@ import type {
   RunPlan,
   RunningBefore,
 } from "./programTypes";
+import { easyUntil } from "./recoveryRace";
 
 /* Declared beside the plan that stores it: this module reads the run
    templates, which programTypes must not reach. */
@@ -555,22 +556,31 @@ function runsThatCount(runs: readonly DatedRun[]): DatedRun[] {
 }
 
 /** What the person was running up to `lastRun`, the break's first day off
- *  the day after it. */
+ *  the day after it. `longRace` is the day of the marathon or longer the plan
+ *  eases back from: the longest run is read without it, where they ran
+ *  anything else that month. It is no size to climb back towards: the runs
+ *  since are far shorter, and eight days off a month after a 50K took the long
+ *  run from 12 km to 20. */
 function runningBefore(
   runs: readonly DatedRun[],
-  lastRun: string
+  lastRun: string,
+  longRace: string | null
 ): RunningBefore {
   const until = runs.filter((run) => !!run.date && run.date <= lastRun);
   const { longestKm, longestMinutes, otherMinutes } = recentRunning(
     until,
     shiftDays(lastRun, 1)
   );
+  const training = recentRunning(
+    until.filter((run) => run.date !== longRace),
+    shiftDays(lastRun, 1)
+  );
   const templates = until.map((run) =>
     RUN_TEMPLATES.find((t) => t.id === run.templateId)
   );
   return {
-    longestKm: longestKm ?? 0,
-    longestMinutes: longestMinutes ?? 0,
+    longestKm: training.longestKm ?? longestKm ?? 0,
+    longestMinutes: training.longestMinutes ?? longestMinutes ?? 0,
     otherMinutes: otherMinutes ?? 0,
     ranHard: until.some(
       (run, i) =>
@@ -613,6 +623,9 @@ export function comingBackOn(
     (run) => run.date! <= asOfKey
   );
   const dates = [...new Set(read.map((run) => run.date!))].sort();
+  const raceBehind = record?.runPlan?.recoveryRace;
+  const longRace =
+    raceBehind && easyUntil(raceBehind) !== null ? raceBehind.targetDate : null;
   const stored = record?.runPlan?.comingBack;
   const kept =
     stored &&
@@ -641,7 +654,7 @@ export function comingBackOn(
       : coming && coming.daysOff >= SHORT_BREAK_DAYS
         ? Math.max(0, coming.daysOff - wholeDaysTo(coming.back, lastRun))
         : 0;
-    const before = runningBefore(read, lastRun);
+    const before = runningBefore(read, lastRun, longRace);
     const earlier = isKept
       ? kept.before
       : left > 0 && coming

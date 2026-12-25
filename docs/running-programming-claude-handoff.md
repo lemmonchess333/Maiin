@@ -399,7 +399,9 @@ that day (`raceWasRun`), never the date alone. Where nothing says so yet, the
 editor asks for the race to be logged before the save. A save with no race
 keeps the race just run on `recoveringFrom`, so changing your mind inside
 those weeks does not lose them. A goal with no race date still waits for the
-recovery to end. Two weeks and the step up are Tropos heuristics. What was
+recovery to end. A break after those weeks climbs back towards the longest
+run of the month before it without the race in it (`runningBefore`): read as a
+long run, a 50K took the first Sunday back after eight days off from 12 km to 20. Two weeks and the step up are Tropos heuristics. What was
 read, all as abstracts: a marker of muscle damage still raised five days after a marathon
 in 20 trained runners, in some past seven (James 2024, doi
 10.14814/phy2.70155); muscle fuel a third down at two days and back at seven
