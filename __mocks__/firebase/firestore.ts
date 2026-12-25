@@ -157,6 +157,21 @@ export async function getDocFromCache(ref: DocRef) {
   };
 }
 
+/**
+ * A query of the phone's copy: the documents seeded into the cache under the
+ * collection, none when it is cold, and never an error, as the SDK answers
+ * one. The query's own filters and order are not applied.
+ */
+export async function getDocsFromCache(ref: CollectionRef) {
+  const docs = firestoreFake.peekCacheUnder(ref.path);
+  return {
+    empty: docs.length === 0,
+    size: docs.length,
+    docs,
+    forEach: (cb: (doc: (typeof docs)[number]) => void) => docs.forEach(cb),
+  };
+}
+
 export async function getCountFromServer(ref: CollectionRef) {
   firestoreFake.failIfArmed("getCount", ref.path);
   const snap = firestoreFake.querySnap(ref);
@@ -197,6 +212,10 @@ export function onSnapshot(
   // and the app has to subscribe again. A fake that kept delivering would
   // let a later write revive it, which no device does.
   let ended = false;
+  // What this listener was last given, for the SDK's `docChanges()`: the
+  // documents added, changed or gone since, and none for a snapshot whose
+  // metadata alone moved.
+  let given = new Map<string, string>();
   return firestoreFake.addListener({
     ref,
     includeMetadataChanges,
@@ -209,8 +228,27 @@ export function onSnapshot(
           : firestoreFake.querySnap(ref);
         // Harness reads are authoritative unless a test supplies a cache
         // snapshot explicitly through its own controlled listener.
+        const before = given;
+        if ("docs" in snapshot)
+          given = new Map(
+            snapshot.docs.map((d) => [d.id, JSON.stringify(d.data())])
+          );
+        const after = given;
         next(
           Object.assign(snapshot, {
+            ...("docs" in snapshot && {
+              docChanges: () => [
+                ...[...after]
+                  .filter(([id, data]) => before.get(id) !== data)
+                  .map(([id]) => ({
+                    type: before.has(id) ? "modified" : "added",
+                    doc: snapshot.docs.find((d) => d.id === id),
+                  })),
+                ...[...before.keys()]
+                  .filter((id) => !after.has(id))
+                  .map((id) => ({ type: "removed", doc: { id } })),
+              ],
+            }),
             metadata: firestoreFake.snapshotMetadata.get(ref.path) ?? {
               fromCache: false,
               hasPendingWrites: false,

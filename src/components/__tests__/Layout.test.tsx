@@ -38,7 +38,10 @@ vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ profile: null }),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
-vi.mock("@/lib/preloadTab", () => ({ preloadTab: vi.fn() }));
+vi.mock("@/lib/preloadTab", () => ({
+  preloadTab: vi.fn(),
+  warmTabs: vi.fn(),
+}));
 /* reduced-motion ON keeps framer-motion deterministic under jsdom */
 vi.mock("@/hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
 /* Whether the phone's keyboard is up (`useOnScreenKeyboard`, tested on its

@@ -17,6 +17,8 @@ import {
   useUid,
 } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import { holdForFirstScreen } from "@/lib/firstScreen";
+import { initialPathIsHome } from "@/lib/perfTelemetry";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
@@ -44,6 +46,7 @@ import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
+import { pageCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -83,13 +86,23 @@ const OneTimeMaintenance = lazyRetry(
    only when it renders, so left to that, each would wait for the one above
    it to load: six round trips in series before Home paints.
    `prefetchSignedInShell` starts all six once the session is known, and
-   the module map hands each lazy() below the same promise. */
+   the module map hands each lazy() below the same promise. Not `loadAhead`,
+   as the tabs use: all six drawn in one render is a block of work two and a
+   half times as long, for a launch measured no faster. */
 const loadMotionRoot = () => import("@/components/MotionRoot");
-const loadStreaks = () => import("@/features/streaks/useStreaks");
-const loadReminders = () => import("@/hooks/RemindersProvider");
-const loadDailyLogs = () => import("@/hooks/DailyLogsProvider");
+const loadStreaks = () =>
+  import("@/features/streaks/useStreaks").then((m) => ({
+    default: m.StreaksProvider,
+  }));
+const loadReminders = () =>
+  import("@/hooks/RemindersProvider").then((m) => ({
+    default: m.RemindersProvider,
+  }));
+const loadDailyLogs = () =>
+  import("@/hooks/DailyLogsProvider").then((m) => ({
+    default: m.DailyLogsProvider,
+  }));
 const loadLayout = () => import("@/components/Layout");
-const loadHome = () => import("@/pages/Home");
 
 function prefetchSignedInShell(): void {
   // A failed prefetch is the lazy import's to retry when it renders.
@@ -99,7 +112,7 @@ function prefetchSignedInShell(): void {
     loadReminders,
     loadDailyLogs,
     loadLayout,
-    loadHome,
+    pageCode.Home,
   ])
     void load().catch(() => {});
 }
@@ -108,26 +121,17 @@ function prefetchSignedInShell(): void {
    starts loading with the app's own code rather than once Auth has read
    the session back. A first visit starts none of it, and gets it when
    someone signs in (the effect in AppRoutes). */
-if (hasSignedInOnThisDevice()) prefetchSignedInShell();
+if (hasSignedInOnThisDevice()) {
+  prefetchSignedInShell();
+  if (initialPathIsHome()) holdForFirstScreen();
+}
 
 /* framer's MotionConfig, around the signed-in branches only: nothing
    signed out animates with framer, so Login paints without it. */
 const MotionRoot = lazyRetry(loadMotionRoot);
-const StreaksProvider = lazyRetry(() =>
-  loadStreaks().then((m) => ({
-    default: m.StreaksProvider,
-  }))
-);
-const RemindersProvider = lazyRetry(() =>
-  loadReminders().then((m) => ({
-    default: m.RemindersProvider,
-  }))
-);
-const DailyLogsProvider = lazyRetry(() =>
-  loadDailyLogs().then((m) => ({
-    default: m.DailyLogsProvider,
-  }))
-);
+const StreaksProvider = lazyRetry(loadStreaks);
+const RemindersProvider = lazyRetry(loadReminders);
+const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
 const ShareComposerSheet = lazyRetry(
@@ -158,9 +162,9 @@ const TermsOfService = lazyRetry(() => import("@/pages/TermsOfService"));
 const Support = lazyRetry(() => import("@/pages/Support"));
 const PublicPost = lazyRetry(() => import("@/pages/PublicPost"));
 const WeeklyReviewPage = lazyRetry(() => import("@/pages/WeeklyReview"));
-const Home = lazyRetry(loadHome);
-const Food = lazyRetry(() => import("@/pages/Food"));
-const History = lazyRetry(() => import("@/pages/History"));
+const Home = lazyRetry(pageCode.Home);
+const Food = lazyRetry(pageCode.Food);
+const History = lazyRetry(pageCode.History);
 const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
 const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
 const SettingsProfile = lazyRetry(
@@ -211,10 +215,8 @@ const Upgrade = lazyRetry(() => import("@/pages/Upgrade"));
 const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));
 // Train and the session pages under it share one programme engine, held
 // by this route (TrainWk1 call 2).
-const ProgramEngineRoute = lazyRetry(
-  () => import("@/features/program/ProgramEngineRoute")
-);
-const Program = lazyRetry(() => import("@/pages/Program"));
+const ProgramEngineRoute = lazyRetry(pageCode.ProgramEngineRoute);
+const Program = lazyRetry(pageCode.Program);
 const LiftSession = lazyRetry(() => import("@/pages/LiftSession"));
 const RunSession = lazyRetry(() => import("@/pages/RunSession"));
 const TrainingPlan = lazyRetry(() => import("@/pages/TrainingPlan"));
@@ -225,7 +227,7 @@ const WorkoutDetail = lazyRetry(() => import("@/pages/WorkoutDetail"));
 const Space = lazyRetry(() => import("@/pages/Space"));
 const SpacePost = lazyRetry(() => import("@/pages/SpacePost"));
 const ActivityPost = lazyRetry(() => import("@/pages/ActivityPost"));
-const Social = lazyRetry(() => import("@/pages/Social"));
+const Social = lazyRetry(pageCode.Social);
 const Routine = lazyRetry(() => import("@/pages/Routine"));
 const EmptyWorkout = lazyRetry(() => import("@/pages/EmptyWorkout"));
 const Circuit = lazyRetry(() => import("@/pages/Circuit"));
@@ -386,6 +388,21 @@ function AppRoutes() {
   // covers the first sign-in, and the module map makes a repeat free.
   useEffect(() => {
     if (uid) prefetchSignedInShell();
+  }, [uid]);
+  /* And start what Home reads first (`warmHomeData`), so its answers are on
+     their way while its code runs. A failed import leaves Home to ask, as
+     it does for anything not here. */
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    void import("@/lib/warmHomeData")
+      .then(({ warmHomeData }) => {
+        if (!cancelled) warmHomeData(uid);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
   /* A6: an account on the phone that did not come from Save your plan
      takes none of the answers given signed out, which are another

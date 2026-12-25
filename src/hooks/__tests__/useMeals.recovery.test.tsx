@@ -8,6 +8,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), log: vi.fn() },
 }));
 vi.mock("@/lib/activationTracker", () => ({ noteActivitySnapshot: vi.fn() }));
+import { noteActivitySnapshot } from "@/lib/activationTracker";
 import { queueDurableWrite } from "@/lib/offlineQueue";
 import { useMeals } from "../useMeals";
 import {
@@ -171,7 +172,8 @@ it("scopes queued meals and failed reads to the requested dates and account", as
   expect(result.current.meals.map((meal) => meal.id)).toEqual(["local"]);
   expect(result.current.serverConfirmed).toBe(false);
   failNextFirestore("onSnapshot", { path: "users/audit/meals" });
-  rerender({ from: "2026-09-02", to: "2026-09-02" });
+  // Days the open stream does not hold, so this window is a read of its own.
+  rerender({ from: "2026-09-02", to: "2026-09-03" });
   expect(result.current.meals).toEqual([]);
   await flushSnapshots();
   expect(result.current.error).toBeTruthy();
@@ -187,4 +189,45 @@ it("scopes queued meals and failed reads to the requested dates and account", as
   rerender({ from: "2026-09-01", to: "2026-09-02" });
   expect(result.current.serverConfirmed).toBe(false);
   expect(unfiredFailures()).toHaveLength(0);
+});
+
+it("asks again for a screen that joins a failed read, for everyone on it", async () => {
+  failNextFirestore("onSnapshot", { path: "users/audit/meals" });
+  const month = renderHook(() =>
+    useMeals({ from: "2026-09-01", to: "2026-09-30" })
+  );
+  await waitFor(() => expect(month.result.current.error).toBeTruthy());
+  seedFirestore({
+    "users/audit/meals/m1": { date: "2026-09-10", totalCalories: 200 },
+  });
+  const day = renderHook(() =>
+    useMeals({ from: "2026-09-10", to: "2026-09-10" })
+  );
+  await waitFor(() => expect(day.result.current.meals).toHaveLength(1));
+  expect(day.result.current.error).toBeNull();
+  expect(month.result.current.meals).toHaveLength(1);
+  expect(month.result.current.error).toBeNull();
+});
+
+it("counts no meal as logged while the diary is still being read", async () => {
+  const fired = (baseline: boolean) =>
+    vi
+      .mocked(noteActivitySnapshot)
+      .mock.calls.filter(([, , , o]) => !!o?.baseline === baseline)
+      .map(([, , ids]) => ids);
+  vi.mocked(noteActivitySnapshot).mockClear();
+  setSnapshotMetadata("users/audit/meals", { fromCache: true });
+  renderHook(() => useMeals({ from: "2026-09-01", to: "2026-09-30" }));
+  await flushSnapshots();
+  // The server's answer, with a meal logged on another device.
+  seedFirestore({ "users/audit/meals/old": { date: "2026-09-10" } });
+  act(() => setSnapshotMetadata("users/audit/meals", { fromCache: false }));
+  await flushSnapshots();
+  expect(fired(true).at(-1)).toEqual(["old"]);
+  const baselines = fired(true).length;
+  // One logged after it is new.
+  seedFirestore({ "users/audit/meals/new": { date: "2026-09-11" } });
+  await flushSnapshots();
+  expect(fired(true)).toHaveLength(baselines);
+  expect(fired(false).at(-1)).toContain("new");
 });
