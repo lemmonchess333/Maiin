@@ -818,8 +818,13 @@ export default function RunPlanSettings({
     () =>
       recentLoading || recentFailed
         ? null
-        : recentRunningContext(recentRuns, new Date(), programState?.runPlan),
-    [recentRuns, recentLoading, recentFailed, programState?.runPlan]
+        : recentRunningContext(
+            recentRuns,
+            new Date(),
+            programState?.runPlan,
+            programState
+          ),
+    [recentRuns, recentLoading, recentFailed, programState]
   );
   const recentStart = useMemo(
     () =>
@@ -1969,6 +1974,7 @@ export default function RunPlanSettings({
                     programState?.runPlan?.mode === "rolling")
                 }
                 plan={programState?.runPlan}
+                programme={programState}
                 recentStart={recentStart}
                 defaultExperience={startExperience}
               />

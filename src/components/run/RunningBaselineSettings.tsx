@@ -15,6 +15,7 @@ import {
   newBlockLine,
   type FirstWeek,
 } from "@/features/program/runningStartDraft";
+import type { RacedPlan } from "@/features/program/afterRace";
 import type { RunPlan } from "@/features/program/programTypes";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { distanceUnitLabel } from "@/lib/distanceUnits";
@@ -50,6 +51,7 @@ export default function RunningBaselineSettings({
   source = null,
   fromLastBlock = false,
   plan = null,
+  programme = null,
   recentStart = null,
   defaultExperience = "building",
 }: {
@@ -65,6 +67,8 @@ export default function RunningBaselineSettings({
   fromLastBlock?: boolean;
   /** The run plan they are on. */
   plan?: RunPlan | null;
+  /** The programme that plan is in: whether its race was run. */
+  programme?: RacedPlan | null;
   /** The starting point the recorded runs give, to go back to. */
   recentStart?: RunningBaseline | null;
   defaultExperience?: RunningBaseline["experience"];
@@ -283,6 +287,7 @@ export default function RunningBaselineSettings({
       )}
       <RecentRunningContext
         plan={plan}
+        programme={programme}
         experience={value?.experience ?? defaultExperience}
         onUse={onChange}
       />

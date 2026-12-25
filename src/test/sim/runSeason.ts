@@ -621,7 +621,7 @@ export class RunSide {
     const start =
       given &&
       newRaceStart({
-        usual: usualRunning(datedRuns(this.saved), date, state.runPlan),
+        usual: usualRunning(datedRuns(this.saved), date, state.runPlan, state),
         given,
         runPlan: state.runPlan,
         goal,

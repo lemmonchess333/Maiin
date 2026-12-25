@@ -22,6 +22,7 @@ import {
   RECENT_RUN_DAYS,
   type DatedRun,
 } from "./layoffDetection";
+import { raceStands, type RacedPlan } from "./afterRace";
 import type { RaceDistance, RunPlan } from "./programTypes";
 import {
   recoveryWeeksForDistance,
@@ -77,28 +78,49 @@ const RACED_SHARE = 0.9;
  *  its week is a week like any other. The plan's own race is one they ran
  *  where a run saved that day is about its distance: someone who pulled out
  *  and went on training was started at half their week, as if they had raced
- *  it. */
+ *  it. With no run saved that day, `programme` says what the lifts go by
+ *  (`raceStands`): a marathon run without the app, or marked done by hand,
+ *  opened the next plan on 20 km a week later. */
 function planRaces(
   runs: readonly DatedRun[],
-  plan: RunPlan | null | undefined
+  plan: RunPlan | null | undefined,
+  programme: RacedPlan | null | undefined
 ): Race[] {
   const run: Race[] = runs.flatMap((r) => {
     const distance = r.templateId && RACE_TEMPLATES.get(r.templateId);
     return distance && r.date ? [{ distance, date: r.date }] : [];
   });
-  const goal = plan?.raceGoal;
-  if (!goal || !(goal.distance in TAPER_WEEKS_BY_DISTANCE)) return run;
-  const distance = goal.distance as RaceDistance;
-  const raceKm =
-    RUN_TEMPLATES.find((t) => t.id === `${distance}_race`)?.config
-      .targetDistanceKm ?? 0;
-  const ranIt = runs.some(
-    (r) =>
-      r.date === goal.targetDate &&
-      (RACE_TEMPLATES.get(r.templateId ?? "") === distance ||
-        (r.distance ?? 0) / 1000 >= raceKm * RACED_SHARE)
+  // The race the plan holds, and the one just run where a save has put the
+  // next on it since.
+  const held = [plan?.raceGoal, programme?.raceRun].flatMap((race) =>
+    race && race.distance in TAPER_WEEKS_BY_DISTANCE
+      ? [
+          {
+            distance: race.distance as RaceDistance,
+            targetDate: race.targetDate,
+          },
+        ]
+      : []
   );
-  return [...run, { distance, date: goal.targetDate, missed: !ranIt }];
+  return [
+    ...run,
+    ...held.map(({ distance, targetDate }) => {
+      const thatDay = runs.filter((r) => r.date === targetDate);
+      const raceKm =
+        RUN_TEMPLATES.find((t) => t.id === `${distance}_race`)?.config
+          .targetDistanceKm ?? 0;
+      const ranIt =
+        thatDay.length > 0
+          ? thatDay.some(
+              (r) =>
+                RACE_TEMPLATES.get(r.templateId ?? "") === distance ||
+                (r.distance ?? 0) / 1000 >= raceKm * RACED_SHARE
+            )
+          : !!programme &&
+            raceStands(programme, { distance, targetDate }, runs) !== null;
+      return { distance, date: targetDate, missed: !ranIt };
+    }),
+  ];
 }
 
 /** The shortest race a person tags themselves that counts as a half or
@@ -208,12 +230,14 @@ function startShareOf(spans: readonly RaceSpan[], asOfKey: string): StartShare {
  * it everywhere (`LONGEST_RECENT_RUN_DAYS`), and with a race left out no
  * longer than the longest training run of the weeks read: the race itself
  * is not a long run to start from. Just after a race it is that training run,
- * whose share is what a plan starts from (`startShareOf`).
+ * whose share is what a plan starts from (`startShareOf`). `programme` says
+ * whether a race with no run saved was run (`planRaces`).
  */
 export function usualRunning(
   runs: readonly DatedRun[],
   asOfKey: string,
-  plan?: RunPlan | null
+  plan?: RunPlan | null,
+  programme?: RacedPlan | null
 ): UsualRunning {
   const eligible = eligibleRuns(runs)
     .filter((run) => run.date! <= asOfKey)
@@ -228,7 +252,7 @@ export function usualRunning(
     }
     first = run.date!;
   }
-  const spans = planRaces(runs, plan).map(raceSpan);
+  const spans = planRaces(runs, plan, programme).map(raceSpan);
   const inSpan = (day: string) =>
     spans.some((span) => day >= span.from && day <= span.to);
   // The training days read, latest first.
@@ -296,7 +320,7 @@ export function usualRunning(
     beforeBreak:
       lastBefore !== null &&
       lastBefore > shift(asOfKey, -USUAL_RUNNING_DAYS + 7 * 2)
-        ? usualRunning(runs, lastBefore, plan)
+        ? usualRunning(runs, lastBefore, plan, programme)
         : null,
   };
 }

@@ -1,5 +1,6 @@
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { recentRunningContext } from "@/lib/recentRunningContext";
+import type { RacedPlan } from "@/features/program/afterRace";
 import type { RunPlan } from "@/features/program/programTypes";
 import type { RunningBaseline } from "@/features/program/runningBaseline";
 import {
@@ -13,6 +14,7 @@ import Button from "@/components/ui/Button";
 export default function RecentRunningContext({
   onUse,
   plan = null,
+  programme = null,
   experience = "building",
 }: {
   /** Take the starting point the recorded runs give. */
@@ -20,12 +22,14 @@ export default function RecentRunningContext({
   /** The run plan they are on: its race's taper and recovery are not a
    *  usual week. */
   plan?: RunPlan | null;
+  /** The programme that plan is in: whether its race was run. */
+  programme?: RacedPlan | null;
   experience?: RunningBaseline["experience"];
 } = {}) {
   const { runs, loading, failed, refresh } =
     useRunningStats(USUAL_RUNNING_DAYS);
   const now = new Date();
-  const context = recentRunningContext(runs, now, plan);
+  const context = recentRunningContext(runs, now, plan, programme);
   const start = baselineFromRecentRunning(
     context,
     localDateString(now),

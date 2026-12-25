@@ -4,6 +4,7 @@ import {
   baselineFromRecentRunning,
   usualRunningSource,
 } from "@/features/program/runningStartDraft";
+import type { RacedPlan } from "@/features/program/afterRace";
 import type { RunPlan } from "@/features/program/programTypes";
 import type { RunSummaryItem } from "@/hooks/useRunningStats";
 
@@ -216,6 +217,49 @@ describe("recorded running context", () => {
       ];
       expect(recentRunningContext(ran, now, half).startShare.long).toBe(0.5);
       expect(recentRunningContext(ran, now, marathon).startShare.long).toBe(1);
+    });
+
+    /* A marathon run with a watch the app doesn't read opened the next plan
+       on a 20 km long run the week after. With no run of that day saved, the
+       plan says whether it was run, as it does for the lifts. */
+    it("is a share after a race with no run saved, unless they said or it is known they didn't run it", () => {
+      const raceDay = "2026-08-30";
+      const plan = {
+        mode: "race_prep",
+        currentWeek: 16,
+        raceGoal: { distance: "marathon", targetDate: raceDay },
+      } as RunPlan;
+      const trained = [
+        run("easy", 6, { duration: 1200, distance: 3000 }),
+        ...[3, 4, 5, 6, 7, 8].flatMap((back) => trainingWeek(back, long)),
+      ];
+      const share = (programme: RacedPlan) =>
+        recentRunningContext(trained, now, programme.runPlan, programme)
+          .startShare.long;
+      const row = (over: object) =>
+        ({
+          runPlan: plan,
+          runDays: [{ id: "race", type: "race", date: raceDay, ...over }],
+        }) as RacedPlan;
+      // Marked done by hand, or nothing said yet.
+      expect(share(row({ status: "completed_exact" }))).toBe(0.5);
+      expect(share(row({}))).toBe(0.5);
+      expect(
+        share({ runPlan: { ...plan, phase: "recovery" } as RunPlan })
+      ).toBe(0.5);
+      // The next race is on the plan, and the one just run kept beside it.
+      expect(
+        share({
+          runPlan: {
+            ...plan,
+            raceGoal: { distance: "half", targetDate: "2026-12-20" },
+          } as RunPlan,
+          raceRun: { distance: "marathon", targetDate: raceDay, saved: true },
+        })
+      ).toBe(0.5);
+      // Skipped, and none found by the server.
+      expect(share(row({ status: "skipped" }))).toBe(1);
+      expect(share(row({ status: "race_no_show" }))).toBe(1);
     });
 
     it("is two weeks for someone with two weeks recorded", () => {
