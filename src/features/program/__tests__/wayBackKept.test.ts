@@ -377,6 +377,77 @@ describe("a change to the plan in the weeks after a marathon", () => {
   });
 });
 
+describe("a lift that comes back in the third week after a marathon", () => {
+  /** A sore area or other kit from the second week, gone in the third. */
+  const away = (over: Partial<PlanBuilderInput>) => {
+    const { input, full, state, schedule, saved, today } = after(3, 8);
+    const race = { distance: "marathon", targetDate: RACE };
+    const limits = { injuries: [] as string[], equipment: "full_gym" };
+    const saveOn = (from: ProgramState, day: string, now: object, was = {}) =>
+      buildPlan({
+        ...input,
+        ...now,
+        lastSets: lastSetsByExercise(saved),
+        currentDate: day,
+        existingState: from,
+        preserveHistory: true,
+        previousExperience: "intermediate",
+        previousSessionMinutes: 45,
+        previousLimits: { ...limits, ...was },
+      } as PlanBuilderInput).programState;
+    const during = saveOn(
+      { ...toDoAgain(state), runPlan: { raceGoal: race } } as ProgramState,
+      today,
+      over,
+      {}
+    );
+    let next: ProgramState = during;
+    for (let n = 0; n < 3; n++) next = lift(next, saved);
+    next = advanceWeek(next, "intermediate", plus(15), null, {
+      weekSchedule: schedule,
+    });
+    return {
+      during,
+      full,
+      schedule,
+      back: saveOn(
+        { ...next, runPlan: { raceGoal: race } } as ProgramState,
+        plus(15),
+        {},
+        over
+      ),
+    };
+  };
+
+  it.each<[string, Partial<PlanBuilderInput>]>([
+    ["a sore lower back", { injuries: ["lower_back"] } as never],
+    ["a sore knee", { injuries: ["knee"] } as never],
+    ["a week on home kit", { equipment: "home_gym" } as never],
+  ])("starts lighter and climbs back: %s", (_name, over) => {
+    const { during, full, back, schedule } = away(over);
+    const own = legs(full);
+    const had = new Set(
+      during.workouts.flatMap((d) => d.exercises.map((ex) => ex.exerciseId))
+    );
+    expect(back.raceWeek).not.toBe("back");
+    const returned = back.workouts
+      .flatMap((day) => day.exercises)
+      .filter((ex) => own.has(ex.exerciseId) && !had.has(ex.exerciseId));
+    expect(returned.length).toBeGreaterThan(0);
+    for (const ex of returned) {
+      const weight = own.get(ex.exerciseId)!;
+      expect(ex.weight, ex.exerciseId).toBeLessThan(weight);
+      expect(ex.weight, ex.exerciseId).toBeGreaterThanOrEqual(weight * 0.85);
+      expect(ex.lowered, ex.exerciseId).toMatchObject({ rested: "race" });
+    }
+    const end = legs(carryOn(back, schedule));
+    for (const { exerciseId } of returned)
+      expect(end.get(exerciseId), exerciseId).toBeGreaterThanOrEqual(
+        own.get(exerciseId)!
+      );
+  });
+});
+
 describe("a session on the way back from a marathon", () => {
   it("is saved with the lift's own weight at every step", () => {
     const { full, saved } = after(3, 30);

@@ -67,6 +67,7 @@ import {
   CURRENT_PROGRAM_SCHEMA_VERSION,
   CURRENT_WEEKSCHEDULE_VERSION,
   DEFAULT_PROGRAM_SETTINGS,
+  weightAtRace,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
@@ -97,6 +98,9 @@ import {
   resetToBaseSets,
   withRaceLegTrim,
 } from "./programEngine";
+import { legBackIn } from "./easedBack";
+import { restingFrom } from "./fullLoad";
+import { loadGridFor } from "./loadSteps";
 import {
   firstWeekBack,
   isRaceBuildWeek,
@@ -920,18 +924,13 @@ function buildLiftProgram(
             keepWeekProgress(existing, workouts, { skips: false })
           )
         : keepWeekProgress(existing, workouts)
-      : workouts;
+      : swapsAsFarBack(input, levelled, levelSets?.workouts ?? keptLength);
   const weekBuilt =
     !preserve || refit
       ? keepWeekLighter(input, weekHeld, buildWeekSchedule(input))
       : relaidAfterRace(
           input,
-          withSwapsLighter(
-            input,
-            levelled,
-            levelSets?.workouts ?? keptLength,
-            buildWeekSchedule(input)
-          ),
+          withSwapsLighter(input, levelled, weekHeld, buildWeekSchedule(input)),
           buildWeekSchedule(input)
         );
   return {
@@ -1337,6 +1336,76 @@ export function relaidAfterRace(
   );
 }
 
+/** The weeks a race makes lighter: its own, the one after, and a marathon's
+ *  second. A lift swapped in then is as light as the rest
+ *  (`withSwapsLighter`). */
+const raceMakesLighter = (kept: ProgramState) =>
+  kept.raceWeek === "race" || kept.raceWeek === "after" || legsStillBack(kept);
+
+/** The days after a marathon or longer in which a leg lift coming back to the
+ *  plan has not been lifted at its own weight since: the climb back takes
+ *  about a month. Tropos heuristic. */
+const CLIMB_BACK_DAYS = 28;
+
+/**
+ * From the third week after a marathon: a leg lift a sore area or new kit
+ * brings in is as far on the way back as the lift it takes the place of. In
+ * for one still climbing, it comes in at the same share of its own weight,
+ * never under where those weeks start a lift (`legBackIn`). One that comes
+ * back for a stand-in that has finished its own climb starts there: it has
+ * not been lifted since. In at its own weight, a deadlift was at 102.5 kg
+ * once a sore back had cleared, where it was last at 50 (25 December 2026).
+ * Train's Replace takes the slot's share too (`standInLoads`).
+ */
+function swapsAsFarBack(
+  input: Pick<
+    LiftProgramInput,
+    "existingState" | "preserveHistory" | "currentDate"
+  >,
+  before: readonly WorkoutDay[],
+  after: WorkoutDay[]
+): WorkoutDay[] {
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  if (!kept || raceMakesLighter(kept)) return after;
+  const today = input.currentDate;
+  const race = today ? raceRunBefore(kept, today) : null;
+  const climbBack =
+    !!race &&
+    !!today &&
+    stepsBackIn(race.distance) &&
+    today <=
+      localDateString(
+        addLocalDays(parseLocalDate(race.targetDate), CLIMB_BACK_DAYS)
+      );
+  const smallPlates = kept.settings?.smallPlates === true;
+  const unit = kept.settings?.loadUnit ?? "kg";
+  return after.map((day, d) => ({
+    ...day,
+    exercises: day.exercises.map((ex, e) => {
+      const was = before[d]?.exercises[e];
+      if (!was || was.exerciseId === ex.exerciseId || ex.lowered) return ex;
+      const way = restingFrom(was);
+      if (way?.rested !== "race")
+        return climbBack && was.swappedFrom?.exerciseId === ex.exerciseId
+          ? legBackIn(ex, smallPlates, unit)
+          : ex;
+      const raced = weightAtRace(way);
+      const at = Math.max(was.weight, was.preDeloadWeight ?? 0);
+      const start = at < raced ? legBackIn(ex, smallPlates, unit) : ex;
+      if (!start.lowered) return ex;
+      const weight = Math.max(
+        start.weight,
+        loadGridFor(ex.exerciseId, smallPlates, unit).nearest(
+          (ex.weight * at) / raced
+        )
+      );
+      return weight < ex.weight
+        ? { ...start, weight, lowered: { ...start.lowered, lifted: true } }
+        : ex;
+    }),
+  }));
+}
+
 /**
  * The leg lifts a sore area or new kit brings into a week the person keeps,
  * as light as a race's weeks have the rest: race week's, and the two after a
@@ -1351,12 +1420,7 @@ function withSwapsLighter(
   schedule: readonly ScheduleDay[]
 ): WorkoutDay[] {
   const kept = input.preserveHistory ? input.existingState : undefined;
-  if (
-    kept?.raceWeek !== "race" &&
-    kept?.raceWeek !== "after" &&
-    !(kept && legsStillBack(kept))
-  )
-    return after;
+  if (!kept || !raceMakesLighter(kept)) return after;
   const swappedIn = (d: number, e: number) =>
     loadsTheLegs(after[d].exercises[e]) &&
     before[d]?.exercises[e]?.exerciseId !== after[d].exercises[e].exerciseId;
