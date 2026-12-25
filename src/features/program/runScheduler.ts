@@ -46,6 +46,7 @@ import {
   trialWaits,
   comingBackOn,
   hasSavedRuns,
+  LONGEST_RECENT_RUN_DAYS,
   recentPace,
   recentRunning,
   type ComingBack,
@@ -75,6 +76,7 @@ import { onReturn, returnWeekOf, type RunSizing } from "./returnWeek";
 import {
   easyWeeksIn,
   isEasyWeekAfter,
+  easyUntil,
   isStepUpWeek,
   type RaceBehind,
 } from "./recoveryRace";
@@ -3564,7 +3566,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
       if (!template || template.type === "race") return run;
       const own = plannedRunMinutes(template, minutesPace);
-      const half = (Math.max(EASY_BASE_MINUTES, own) + EASY_BASE_MINUTES) / 2;
+      const halfway =
+        (Math.max(EASY_BASE_MINUTES, own) + EASY_BASE_MINUTES) / 2;
+      // The second such week, after 50 miles or 100K, asks for no shorter a
+      // long run than the first: it fell on the plan's step-back week, and
+      // the way back up went 8 km, then 6, then 12.
+      const half =
+        template.type === "long" &&
+        isStepUpWeek(raceBehind, input.raceGoal, weekKeyOf(w - 1))
+          ? Math.min(own, Math.max(halfway, longSince(w - 1)?.minutes ?? 0))
+          : halfway;
       const onLadder = ladder.tiers.some((tier) => tier.id === template.id);
       const shorter =
         template.type !== "long"
@@ -3599,6 +3610,88 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         ...(clashesWithLift && type === "long" ? { clashesWithLift } : {}),
       };
     });
+  };
+  const minutesOf = (run: ScheduledRunDay) => {
+    const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+    return template ? plannedRunMinutes(template, minutesPace) : 0;
+  };
+  /** The long run week `w` holds since the marathon or longer behind the
+   *  plan, by the calendar: its day and its minutes, or null in a week with
+   *  none (the easy ones), at or before that race, or before the plan. */
+  const longsSince = new Map<
+    number,
+    { date: string; minutes: number } | null
+  >();
+  const longSince = (w: number): { date: string; minutes: number } | null => {
+    const known = longsSince.get(w);
+    if (known !== undefined) return known;
+    const weekKey = weekKeyOf(w);
+    let found: { date: string; minutes: number } | null = null;
+    if (
+      raceBehind &&
+      w >= -preBlock &&
+      weekKey > raceBehind.targetDate &&
+      !isEasyWeekAfter(raceBehind, weekKey)
+    ) {
+      const long = withClimbSinceRace(
+        withStepUp(fittedWeek(blockWeekRunsWithTrial(w), "build"), w),
+        w
+      ).find((run) => run.type === "long" && !isBackToBackRun(run.templateId));
+      if (long?.date) found = { date: long.date, minutes: minutesOf(long) };
+    }
+    longsSince.set(w, found);
+    return found;
+  };
+  /** Week `w` of the build with its long run no more than a rung past the
+   *  longest of the 30 days before it, once a marathon or longer behind the
+   *  plan is out of them: the app's one climb rule, over the weeks that come
+   *  back up. The running a race's plan starts from counts as done through
+   *  its first four weeks (`RECENT_REPORT_WEEKS`), as it would be with the
+   *  plan followed from its first; with those weeks kept easy it had not
+   *  been, and five weeks after 100K the long run went from 10 km to 18. */
+  const withClimbSinceRace = (
+    week: ScheduledRunDay[],
+    w: number
+  ): ScheduledRunDay[] => {
+    const phase = phaseOf(w);
+    if (!raceBehind || phase === "taper" || phase === "race") return week;
+    const at = week.findIndex(
+      (run) => run.type === "long" && !isBackToBackRun(run.templateId)
+    );
+    const long = week[at];
+    if (!long?.date) return week;
+    const from = localDateString(
+      addLocalDays(parseLocalDate(long.date), -LONGEST_RECENT_RUN_DAYS)
+    );
+    if (easyUntil(raceBehind) === null || raceBehind.targetDate >= from)
+      return week;
+    let longest = 0;
+    for (let k = w - 1; k >= w - 5; k--) {
+      const before = longSince(k);
+      if (before && before.date >= from)
+        longest = Math.max(longest, before.minutes);
+    }
+    if (longest === 0) return week;
+    const rungs = ladder.tiers.some((tier) => tier.id === long.templateId)
+      ? ladder.tiers.map((tier) => tier.id)
+      : TIME_ON_FEET_LONG_MINUTES.map(timeOnFeetLongId);
+    const next = rungs.find(
+      (id) => minutesOf({ ...long, templateId: id }) > longest
+    );
+    if (!next || minutesOf({ ...long, templateId: next }) >= minutesOf(long))
+      return week;
+    return week.map((run, i) =>
+      i === at
+        ? {
+            ...run,
+            templateId: next,
+            id: generateScheduledRunId(
+              { dayIndex: run.dayIndex, templateId: next },
+              weekKeyOf(w)
+            ),
+          }
+        : run
+    );
   };
   /** A week as the plan holds it before its fits: the ramp, the floor,
    *  the weekly hold, then its time trial, which the hold does not see. */
@@ -4053,10 +4146,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     mediumLongMinutes: number;
     heldQuality: boolean;
   };
-  const minutesOf = (run: ScheduledRunDay) => {
-    const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
-    return template ? plannedRunMinutes(template, minutesPace) : 0;
-  };
   let heldBuild: TaperBuild | undefined;
   const taperBuild = (): TaperBuild => {
     if (heldBuild) return heldBuild;
@@ -4085,7 +4174,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         continue;
       }
       const planned = blockWeekRunsWithTrial(k);
-      const week = withStepUp(fittedWeek(planned, "build"), k);
+      const week = withClimbSinceRace(
+        withStepUp(fittedWeek(planned, "build"), k),
+        k
+      );
       held.heldQuality ||= week.some(
         (run) => run.type === "tempo" || run.type === "intervals"
       );
@@ -4141,8 +4233,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const weeks = Array.from({ length: calendarWeeks }, (_, offset) =>
     withEasyAfterRace(
       withRacePaceLong(
-        withStepUp(
-          fittedWeek(blockWeekRunsWithTrial(startIndex + offset), "given"),
+        withClimbSinceRace(
+          withStepUp(
+            fittedWeek(blockWeekRunsWithTrial(startIndex + offset), "given"),
+            startIndex + offset
+          ),
           startIndex + offset
         ),
         startIndex + offset

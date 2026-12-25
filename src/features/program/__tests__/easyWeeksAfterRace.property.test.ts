@@ -25,7 +25,11 @@ import {
   RECOVERY_RUN_WHY,
   runSessionExplainer,
 } from "@/lib/runSessionExplainer";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import {
+  BACK_TO_BACK_MINUTES,
+  backToBackId,
+  RUN_TEMPLATES,
+} from "@/lib/workoutTemplates";
 import { layoutRunWeek } from "../layoutRunWeek";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { raceWeekNeedsBuilding, runWeekKeyOf } from "../programMaintenance";
@@ -71,6 +75,14 @@ const people = fc.record({
   ),
 });
 type Person = typeof people extends fc.Arbitrary<infer T> ? T : never;
+
+const minutesOf = (run: ScheduledRunDay) =>
+  plannedRunMinutes(
+    RUN_TEMPLATES.find((t) => t.id === run.templateId)!,
+    null
+  );
+
+const BACK_TO_BACKS = new Set(BACK_TO_BACK_MINUTES.map(backToBackId));
 
 const typeOf = (run: ScheduledRunDay) =>
   RUN_TEMPLATES.find((t) => t.id === (run.userOverride ?? run.templateId))
@@ -254,13 +266,89 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
           next
         )!;
         const later = (state: ProgramState, runs?: DatedRun[]) =>
-          weeksOf(state, profile, next.targetDate, runs)
-            .filter((w) => w.weekKey >= from)
-            .map((w) => w.runs.map((r) => [r.date, r.templateId]));
-        expect(later(booked.programState)).toEqual(later(fresh, ran));
+          weeksOf(state, profile, next.targetDate, runs).filter(
+            (w) => w.weekKey >= from
+          );
+        const own = later(fresh, ran);
+        let caughtUp = true;
+        later(booked.programState).forEach(({ runs }, i) => {
+          const long = runs.find((r) => typeOf(r) === "long");
+          const planned = own[i].runs.find((r) => r.date === long?.date);
+          const held = !!long && minutesOf(long) < minutesOf(planned!);
+          // The long run alone is held, while it climbs back to the plan's
+          // (the next test); a taper after it takes its shares of that.
+          if (held) caughtUp = false;
+          if (caughtUp)
+            expect(runs.map((r) => [r.date, r.templateId])).toEqual(
+              own[i].runs.map((r) => [r.date, r.templateId])
+            );
+          else {
+            expect(runs.map((r) => r.date)).toEqual(
+              own[i].runs.map((r) => r.date)
+            );
+            if (long)
+              expect(minutesOf(long)).toBeLessThanOrEqual(minutesOf(planned!));
+          }
+        });
       }),
       { numRuns: 25 }
     );
+  });
+
+  it("climb a rung at a time once the race is a month behind", () => {
+    // Five weeks after 100K the plan's own long run came back at 18 km, from
+    // 10: its starting point counted as run through its first four weeks,
+    // which these had been.
+    let climbs = 0;
+    const KM = [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32];
+    const MINUTES = Array.from({ length: 30 }, (_, k) => 60 + 15 * k);
+    const sizeOf = (run: ScheduledRunDay) => {
+      const template = RUN_TEMPLATES.find((t) => t.id === run.templateId)!;
+      const km = template.config?.targetDistanceKm;
+      return km
+        ? { rungs: KM, size: km }
+        : { rungs: MINUTES, size: plannedRunMinutes(template, null) };
+    };
+    assertProperty(
+      fc.property(people, (p) => {
+        const { race, next, booked, profile } = book({
+          ...p,
+          bookedAfter: p.bookedAfter % 8,
+        });
+        const plan = booked.programState.runPlan!;
+        if (!plan.recoveryRace) return;
+        const longs = weeksOf(booked.programState, profile, next.targetDate)
+          .slice(0, 9)
+          .flatMap((w) =>
+            w.runs
+              .filter(
+                (r) => typeOf(r) === "long" && !BACK_TO_BACKS.has(r.templateId)
+              )
+              .map((r) => ({
+                run: r,
+                stepUp: isStepUpWeek(plan.recoveryRace, next, w.weekKey),
+              }))
+          );
+        longs.forEach(({ run, stepUp }, i) => {
+          const { rungs, size } = sizeOf(run);
+          const before = longs
+            .slice(0, i)
+            .filter(({ run: r }) => r.date! >= plus(run.date!, -30))
+            .map(({ run: r }) => sizeOf(r).size);
+          if (before.length === 0) return;
+          const longest = Math.max(...before);
+          // The second week stepping up asks for no less than the first.
+          if (stepUp) expect(size, run.date).toBeGreaterThanOrEqual(longest);
+          if (plus(race, 30) >= run.date!) return;
+          climbs++;
+          expect(size, `${run.date} from ${longest}`).toBeLessThanOrEqual(
+            rungs.find((rung) => rung > longest)!
+          );
+        });
+      }),
+      { numRuns: 60 }
+    );
+    expect(climbs).toBeGreaterThan(40);
   });
 
   it("step back up to the plan, between the recovery's runs and its own", () => {
@@ -294,7 +382,8 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
             // plan's own week holds a run of over 50.
             const longest = (days: ScheduledRunDay[]) =>
               Math.max(0, ...days.map((r) => minutes([r])));
-            if (longest(planned) > 60) {
+            const second = isStepUpWeek(race, next, plus(weekKey, -7));
+            if (longest(planned) > 60 && !second) {
               expect(longest(runs)).toBeGreaterThan(30);
               expect(longest(runs)).toBeLessThanOrEqual(
                 (longest(planned) + 30) / 2 + 1
