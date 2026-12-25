@@ -43,6 +43,7 @@ import { loadGridFor } from "./loadSteps";
 import type { RestContext } from "./restTime";
 import { barWeight } from "./warmupRamp";
 import type { LiftUnit } from "@/lib/liftLoad";
+import type { RaceLiftWeek } from "./weekPrescription";
 
 /** A primary/compound never goes below 2 sets on an easier day. */
 export const EASIER_PRIMARY_MIN_SETS = 2;
@@ -172,6 +173,18 @@ export function easierTodayRecommendation(
     };
   }
   return { recommended: false, reason: null };
+}
+
+/**
+ * Whether a race already has the week's lifting light: its taper, race week
+ * and the week after. No screen then offers an easier session on top (Train's
+ * row, Home's line above Start); it stays in Train's menu, for the person to
+ * pick.
+ */
+export function raceHasWeekLighter(
+  raceWeek: RaceLiftWeek | undefined
+): boolean {
+  return raceWeek === "taper" || raceWeek === "race" || raceWeek === "after";
 }
 
 // ── Signal derivation helpers (pure — Program.tsx supplies the data) ──

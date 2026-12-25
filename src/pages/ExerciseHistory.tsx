@@ -437,7 +437,7 @@ export default function ExerciseHistory() {
             className="shrink-0 @max-[14rem]:hidden"
           />
           <div className="flex-1 min-w-0">
-            <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground truncate">
+            <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground text-balance break-words line-clamp-2">
               {decodedName}
             </h1>
             {exercise && (

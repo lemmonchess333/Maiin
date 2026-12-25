@@ -1,11 +1,22 @@
-import type { Workout, WorkoutExercise, WorkoutSet } from "@/lib/savedWorkouts";
+import type { Workout, WorkoutExercise } from "@/lib/savedWorkouts";
 import { isBodyweightExerciseId } from "@/lib/exercises";
+import type { ProgramExercise } from "./programTypes";
 import { followedWeight, sameWeight } from "./sessionSets";
+import { lighterThan, type LighterThan } from "./fullLoad";
 
 /** One set as Train's "Last:" line shows it. */
 export interface LastSet {
   weightKg: number;
   reps: number;
+  /** The set came up short: at the weight its session asked for, or a
+   *  lighter one, with fewer reps than the lift's range starts at, the bar
+   *  a miss is read against (`sessionOutcome`). A set heavier than its
+   *  session asked for is one the person chose, however few its reps, and
+   *  a session that kept no prescription says nothing either way. */
+  short?: true;
+  /** The lift's own weight, where the plan had it lighter that session:
+   *  the same on every set of it (`WorkoutExercise.lighterThan`). */
+  lighterThan?: LighterThan;
 }
 
 /** A run of consecutive sets at one weight: "90 kg × 5, 5". */
@@ -36,16 +47,18 @@ export interface LastSetGroup {
  * none left reads the one before it.
  */
 export function lastSetsByExercise(
-  workouts: readonly { exercises: readonly WorkoutExercise[] }[]
+  workouts: readonly (Pick<Workout, "exercises"> &
+    Partial<Pick<Workout, "programmeCompletion">>)[]
 ): Map<string, LastSet[]> {
   const map = new Map<string, LastSet[]>();
   // Newest first, so the first session found for an exercise is its last.
   for (const workout of workouts) {
-    for (const exercise of workout.exercises) {
-      if (map.has(exercise.exerciseId)) continue;
-      const sets = countedSets(exercise);
+    const asked = prescribedOf(workout);
+    workout.exercises.forEach((exercise, index) => {
+      if (map.has(exercise.exerciseId)) return;
+      const sets = countedSets(exercise, asked?.[index]);
       if (sets.length) map.set(exercise.exerciseId, sets);
-    }
+    });
   }
   return map;
 }
@@ -100,19 +113,20 @@ export function lastSetsBySlot(
   const byExercise = new Map<string, Read>();
   // Newest first, so the first session found for a slot is its last.
   workouts.forEach((workout, at) => {
-    const slots = slotsOf(workout);
+    const ran = prescribedOf(workout);
     workout.exercises.forEach((exercise, index) => {
-      const slot = slots?.[index];
+      const asked = ran?.[index];
+      const slot = asked?.instanceId;
       const key = slot ? slotKey(slot, exercise.exerciseId) : null;
       if (key && !bySlot.has(key)) {
-        const sets = countedSets(exercise);
+        const sets = countedSets(exercise, asked);
         if (sets.length) bySlot.set(key, { sets, at });
       }
       if (
         (!key || !planSlots.has(key)) &&
         !byExercise.has(exercise.exerciseId)
       ) {
-        const sets = countedSets(exercise);
+        const sets = countedSets(exercise, asked);
         if (sets.length) byExercise.set(exercise.exerciseId, { sets, at });
       }
     });
@@ -132,15 +146,28 @@ function slotKey(instanceId: string, exerciseId: string): string {
   return JSON.stringify([instanceId, exerciseId]);
 }
 
+/** What a saved session asked of one exercise. */
+type Prescribed = Pick<
+  ProgramExercise,
+  | "exerciseId"
+  | "instanceId"
+  | "weight"
+  | "reps"
+  | "baseReps"
+  | "preDeloadWeight"
+  | "lowered"
+>;
+
 /**
- * The slot each exercise of a saved session filled, from the prescription
- * its completion kept, which the saved exercises follow one for one. Null
- * when the session records none, or the two lists disagree.
+ * What a saved session asked of each exercise, slot included, from the
+ * prescription its completion kept, which the saved exercises follow one
+ * for one. Null when the session records none, or the two lists disagree.
  */
-function slotsOf(
-  workout: Pick<Workout, "exercises" | "programmeCompletion">
-): (string | undefined)[] | null {
-  const ran =
+function prescribedOf(
+  workout: Pick<Workout, "exercises"> &
+    Partial<Pick<Workout, "programmeCompletion">>
+): readonly Prescribed[] | null {
+  const ran: readonly Prescribed[] | undefined =
     workout.programmeCompletion?.context?.progression?.prescription?.exercises;
   if (
     !Array.isArray(ran) ||
@@ -150,16 +177,30 @@ function slotsOf(
     )
   )
     return null;
-  return ran.map((ex) => ex.instanceId);
+  return ran;
 }
 
-function countedSets({
-  exerciseId,
-  sets,
-}: {
-  exerciseId: string;
-  sets: readonly WorkoutSet[];
-}): LastSet[] {
+function cameUpShort(
+  set: { weightKg: number; reps: number },
+  asked: Prescribed | undefined
+): boolean {
+  if (!asked || !(asked.weight >= 0) || !(asked.reps > 0)) return false;
+  if (set.weightKg > asked.weight && !sameWeight(set.weightKg, asked.weight))
+    return false;
+  return set.reps < Math.min(asked.reps, asked.baseReps ?? asked.reps);
+}
+
+function countedSets(
+  {
+    exerciseId,
+    sets,
+    lighterThan: saved,
+  }: Pick<WorkoutExercise, "exerciseId" | "sets" | "lighterThan">,
+  asked?: Prescribed
+): LastSet[] {
+  // A session saved before the record was kept still says what it asked for.
+  const full = saved ?? (asked && lighterThan(asked));
+  const own = full && full.weightKg > 0 ? { lighterThan: full } : {};
   const loaded = !isBodyweightExerciseId(exerciseId);
   const heaviest = Math.max(0, ...sets.map((set) => set.weightKg));
   return sets
@@ -169,7 +210,11 @@ function countedSets({
         : set.type === "working" || set.type === "failure"
     )
     .filter((set) => set.reps > 0 && (!loaded || set.weightKg > 0))
-    .map(({ weightKg, reps }) => ({ weightKg, reps }));
+    .map(({ weightKg, reps }) =>
+      cameUpShort({ weightKg, reps }, asked)
+        ? { weightKg, reps, short: true, ...own }
+        : { weightKg, reps, ...own }
+    );
 }
 
 /**
@@ -195,7 +240,12 @@ export function lastTimeOf(
   if (weightKg === null) return null;
   const at = sets.filter((set) => sameWeight(set.weightKg, weightKg));
   const total = at.reduce((sum, set) => sum + set.reps, 0);
-  return { weightKg, reps: Math.floor(total / at.length) };
+  const own = sets[0].lighterThan;
+  return {
+    weightKg,
+    reps: Math.floor(total / at.length),
+    ...(own ? { lighterThan: own } : {}),
+  };
 }
 
 /** Consecutive sets at one weight, grouped, so a top set and its back-offs

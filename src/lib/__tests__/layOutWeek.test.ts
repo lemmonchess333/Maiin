@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   layOutWeek,
+  liftsOpeningNextWeek,
   type LayOutWeekInput,
   type LayoutLift,
   type LayoutRun,
@@ -803,6 +804,37 @@ describe("who the week is for", () => {
     expect(lifts(friday)[FRI]).toEqual(["A today"]);
     expect(liftsOn(friday, FRI)[0].movedFrom).toBe(WED);
     expect(names(friday.stillToDo)).toEqual(["B", "C"]);
+  });
+});
+
+describe("the week after a race, looked at from race day", () => {
+  it("names the upper-body lift the rollover opens on, not the plan's leg day", () => {
+    const sunday = shift(MON, 6);
+    const legs = session("Legs", { completed: true }, true);
+    const upper = session("Upper", { skipped: true });
+    const opening = (distance: string) => {
+      const programState = plan([legs, upper], {
+        raceWeek: "race",
+        runPlan: {
+          mode: "race_prep",
+          raceGoal: { distance, targetDate: sunday },
+        },
+      });
+      const week = layOutWeek({
+        weekKey: WEEK,
+        today: sunday,
+        profile: profile(),
+        programState,
+        workouts: [],
+        runs: [],
+        claimMap: new Map(),
+      });
+      return liftsOpeningNextWeek(week, profile(), programState).map(
+        (l) => l.lift.workout?.dayName
+      );
+    };
+    expect(opening("marathon")).toEqual(["Upper", "Legs"]);
+    expect(opening("10k")).toEqual(["Legs", "Upper"]);
   });
 });
 

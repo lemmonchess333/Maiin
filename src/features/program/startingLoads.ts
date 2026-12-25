@@ -34,11 +34,12 @@ import { MAX_WEEKLY_LIFT_EXPOSURES } from "./overlapModel";
 import { figureForSex, type Sex } from "@/lib/sex";
 import { profileAge } from "@/lib/age";
 
-import type {
-  Experience,
-  MovementCategory,
-  ProgramExercise,
-  WorkoutDay,
+import {
+  loweringOf,
+  type Experience,
+  type MovementCategory,
+  type ProgramExercise,
+  type WorkoutDay,
 } from "./programTypes";
 import {
   dumbbellVersion,
@@ -672,6 +673,10 @@ export function seedStartingLoads(
           (ex.performanceHistory ?? []).some((r) => (r.weight ?? 0) > 0);
         if (carriedLoad) return ex; // genuinely calibrated — never touch it
       }
+      // The plan made this lift lighter for a while, after a race or a break:
+      // its weight is the plan's own, not a guess to make again. Seeding it
+      // gave a marathon runner's Monday its full squat back on any save.
+      if (ex.preDeloadWeight !== undefined || loweringOf(ex)) return ex;
       if (unloadedOnly && (ex.weight ?? 0) > 0) return ex;
       // The person's own last session of the lift first, at the highest
       // reps the week asks of it (`topReps`), not the programme's one

@@ -251,7 +251,9 @@ function directionOf(before: TopSet, now: TopSet): LiftChange["direction"] {
 }
 
 /** Each lift's best set in one span against its best in the other. Two
- *  sessions on each side, so one light or one lucky day is neither. */
+ *  sessions on each side, so one light or one lucky day is neither, and
+ *  none the plan itself had lighter (`heldLighter`): getting back to an old
+ *  weight after a marathon is not "stronger". */
 export function liftChanges(
   workouts: readonly ProgressWorkout[],
   before: Span,
@@ -259,8 +261,9 @@ export function liftChanges(
 ): LiftChange[] {
   const out: { change: LiftChange; place: number }[] = [];
   for (const lift of liftHistories(workouts, (d) => inSpan(d, now))) {
-    const a = lift.sessions.filter((s) => inSpan(s.date, before));
-    const b = lift.sessions.filter((s) => inSpan(s.date, now));
+    const own = lift.sessions.filter((s) => !s.heldLighter);
+    const a = own.filter((s) => inSpan(s.date, before));
+    const b = own.filter((s) => inSpan(s.date, now));
     if (a.length < 2 || b.length < 2) continue;
     const pair = { before: best(a), now: best(b) };
     out.push({
@@ -285,7 +288,9 @@ function changesSinceFirst(
 ): LiftChange[] {
   const out: { change: LiftChange; place: number }[] = [];
   for (const lift of liftHistories(workouts, () => true)) {
-    const sets = lift.sessions.filter((s) => s.date <= todayKey);
+    const sets = lift.sessions.filter(
+      (s) => s.date <= todayKey && !s.heldLighter
+    );
     if (sets.length < 3) continue;
     const before = sets[0];
     const now = best(sets.slice(1));

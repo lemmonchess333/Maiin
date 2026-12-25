@@ -97,6 +97,7 @@ describe("easeBackIn — what the plan comes down to", () => {
       unit: "kg",
       target: 8,
       shown: true,
+      rested: "break",
     });
     expect(lifts(easeBackIn(state(), 0.2)).bench.weight).toBe(80);
   });
@@ -150,6 +151,7 @@ describe("easeBackIn — what the plan comes down to", () => {
       unit: "kg",
       target: 8,
       shown: true,
+      rested: "break",
     });
     expect(easedPullUps(25, 0.2).weight).toBe(20);
     expect(easedPullUps(10, 0.1, true).weight).toBe(8.75); // small plates
@@ -165,6 +167,7 @@ describe("easeBackIn — what the plan comes down to", () => {
       unit: "kg",
       target: 8,
       shown: true,
+      rested: "break",
     });
     const atNone = readSessionSets(
       Array.from({ length: lift.sets }, () => ({

@@ -163,12 +163,13 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      chest and shoulders (`lift:acsm-coverage`), and with no race-week
      squat at half weight to break it, the squat's 87.5 kg × 10, held
      through the trimmed build, the taper and the weeks after the race,
-     reads as one run of held weeks (`lift:stall:squat`). */
+     reads as one run of held weeks (`lift:stall:squat`).
+     H3: the week after the race now opens on upper-body days and its squat
+     is at half weight, which breaks that run. */
   "owner-marathon": [
     "derived-low",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
-    "lift:stall:squat",
     "long-share",
     "spike",
     "taper-long",

@@ -165,9 +165,9 @@ function lighterWeekOffer(input: WeekOffersInput): WeekOffer | null {
   if (liftSessions === 0 && !runs) return null;
   const change =
     liftSessions > 0 && runs
-      ? `Half the sets at the same weights, and ${runs}.`
+      ? `Fewer sets at the same weights, and ${runs}.`
       : liftSessions > 0
-        ? "Half the sets, at the same weights."
+        ? "Fewer sets, at the same weights."
         : `${runs}.`;
   return {
     kind: "lighter-week",

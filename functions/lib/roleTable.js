@@ -271,6 +271,9 @@ const MIN_BODYWEIGHT_REPS = 8;
 /** Mirror of roleTable.ts EASY_BODYWEIGHT_EXERCISE_IDS: the bodyweight
  *  lifts most people can do 8 of, which the 8-rep floor is for. */
 const EASY_BODYWEIGHT_EXERCISE_IDS = Object.freeze([
+  "wall-push-up",
+  "incline-push-up",
+  "knee-push-up",
   "push-ups",
   "pike-push-up",
   "diamond-push-ups",
@@ -324,6 +327,16 @@ function fromBodyweightFloor(row) {
   };
 }
 
+/** Mirror of roleTable.ts LOWERING_ONLY_ID and LOWERING_ONLY_REPS. */
+const LOWERING_ONLY_ID = "pull-up-negative";
+const LOWERING_ONLY_REPS = Object.freeze({ bottom: 4, top: 8 });
+
+/** Mirror of roleTable.ts stopsAtThreeSets: the lifts that take three sets
+ *  at most. */
+function stopsAtThreeSets(exerciseId) {
+  return isFloorDeadlift(exerciseId) || exerciseId === LOWERING_ONLY_ID;
+}
+
 /** Mirror of roleTable.ts roleRepsFor. */
 function roleRepsFor(goal, exercise, experience) {
   const floor = isFloorDeadlift(exercise && exercise.exerciseId);
@@ -333,6 +346,8 @@ function roleRepsFor(goal, exercise, experience) {
     experience,
     HIGH_REP_SET.has(exercise && exercise.exerciseId)
   );
+  if (exercise && exercise.exerciseId === LOWERING_ONLY_ID)
+    return { sets: Math.min(row.sets, 3), ...LOWERING_ONLY_REPS };
   const sixRep = hasSixRepFloor(exercise && exercise.exerciseId)
     ? atLeast(row, SIX_REP_FLOOR)
     : row;
@@ -350,6 +365,8 @@ module.exports = {
   HIGH_REP_EXERCISE_IDS,
   ISOLATION_EXERCISE_IDS,
   EASY_BODYWEIGHT_EXERCISE_IDS,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
   MIN_BODYWEIGHT_REPS,
   SIX_REP_FLOOR,
   SIX_REP_FLOOR_IDS,
@@ -360,5 +377,6 @@ module.exports = {
   takesBodyweightFloor,
   roleReps,
   roleRepsFor,
+  stopsAtThreeSets,
   toExperience,
 };

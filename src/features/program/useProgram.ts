@@ -1,6 +1,7 @@
 import {
   ADDED_LIFT_REPS,
   addedLiftWeight,
+  climbingLoadFor,
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
@@ -76,14 +77,13 @@ import type {
   ScheduledRunDay,
   ScheduledRunStatus,
 } from "./programTypes";
-import { represcribeWorkouts, withRoleNumbers } from "./represcribe";
+import {
+  represcribeWorkouts,
+  withinRoleNumbers,
+  withRoleNumbers,
+} from "./represcribe";
 import { withProgramSettings } from "./programSettings";
 import { exerciseRole } from "./exerciseRole";
-import {
-  MIN_BODYWEIGHT_REPS,
-  isFloorDeadlift,
-  takesBodyweightFloor,
-} from "./roleTable";
 import { legacyToActiveBlock, type TrainingBlock } from "./trainingBlock";
 import {
   DEFAULT_PROGRAM_SETTINGS,
@@ -116,9 +116,11 @@ import {
   generateProgram,
   advanceWeek,
   easeBackIn,
+  resetToBaseSets,
   shouldAdvanceWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
+import { lastRaceWas, legsComingBack } from "./afterRace";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import {
   nextRunWeek,
@@ -129,6 +131,8 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
+import { planWeightOf } from "./fullLoad";
+import { replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -287,14 +291,24 @@ function declineWithReason(base: string, reason: string): ProgramOutcome {
 
 /** What "next week" says when it opens a lighter week, naming which of a
  *  race's final weeks it is (Lift4 (10)). */
-function lighterWeekStarted(raceWeek: ProgramState["raceWeek"]): string {
+function lighterWeekStarted(
+  state: Pick<
+    ProgramState,
+    "raceWeek" | "raceRun" | "runPlan" | "runDays" | "workouts"
+  >
+): string {
+  const { raceWeek } = state;
+  if (raceWeek === "taper" && state.workouts.some(legsComingBack))
+    return "A lighter week before your race: fewer sets, and lighter leg lifts after your last one";
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
   if (raceWeek === "taper")
-    return "A lighter week before your race: half the sets, at the same weights";
+    return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
-    return "A lighter week after your race: half the sets, at the same weights";
-  return "A lighter week: half the sets, at the same weights";
+    return lastRaceWas(state) === "run"
+      ? "A lighter week after your race: fewer sets while you recover"
+      : "A lighter week after your race day: fewer sets";
+  return "A lighter week: fewer sets, at the same weights";
 }
 
 /** See `readiness` on the hook's return. */
@@ -651,6 +665,7 @@ export function useProgram() {
             injuries: profile.injuries,
             barbellAtHome: profile.barbellAtHome,
             pullUpBar: profile.pullUpBar,
+            pullUps: profile.pullUps,
           },
           // Run27 (19): an ultra's back-to-back day, kept as the long
           // run's is.
@@ -1617,6 +1632,7 @@ export function useProgram() {
         setLogs: sessionData.setLogs,
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
+        planned: sessionData.prescription?.progressionBaseline,
         durationMinutes: sessionData.durationMinutes,
         bodyweightKg: profile?.weightKg ?? 0,
         title: day.dayName,
@@ -1820,7 +1836,7 @@ export function useProgram() {
     if (!saved) return;
 
     if (saved.currentPhase === "deload") {
-      toast.info(lighterWeekStarted(saved.raceWeek));
+      toast.info(lighterWeekStarted(saved));
     } else {
       toast.success(`Week ${saved.weekNumber} started`);
     }
@@ -2533,6 +2549,9 @@ export function useProgram() {
       // Each lift's last session, for the lifts the reset builds with no
       // history of their own (owner, 29 November 2026).
       const lastSets = await fetchLastSets(user?.uid);
+      // Loaded here: only a rebuild needs the plan builder, and this hook is
+      // Home's too.
+      const { weekStartedOver } = await import("./planBuilder");
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
@@ -2563,12 +2582,14 @@ export function useProgram() {
           runDays ?? []
         );
 
-        const { splitType, workouts } = generateProgram(
+        const schedule = overrides?.weekSchedule ?? profile.weekSchedule;
+        const { splitType, workouts: built } = generateProgram(
           weeklyTarget,
-          base?.workouts,
+          // From the plan's own numbers, not a lighter week's.
+          base?.workouts && resetToBaseSets(base.workouts),
           primaryGoal,
           loadContextFrom(profile),
-          overrides?.weekSchedule ?? profile.weekSchedule,
+          schedule,
           toExperience(profile.experience),
           sessionMinutesFor(profile.liftTimeBudgetMinutes),
           // Lift4 (11): a reset keeps the person's equipment and injuries.
@@ -2577,6 +2598,7 @@ export function useProgram() {
             injuries: profile.injuries,
             barbellAtHome: profile.barbellAtHome,
             pullUpBar: profile.pullUpBar,
+            pullUps: profile.pullUps,
           },
           // Run27 (19): an ultra's back-to-back day, kept as the long
           // run's is.
@@ -2584,18 +2606,18 @@ export function useProgram() {
           // The rebuilt week's real quality runs (Pgm9 STATUS).
           plannedQualityRunDays(runDays),
           // A lift the reset builds with no history starts from the
-          // person's last session of it (owner, 29 November 2026).
-          lastSets
-            ? (exercise, reps) =>
-                lastLoadFor(
-                  exercise,
-                  reps,
-                  lastSets,
-                  base?.settings?.loadUnit ??
-                    loadContextFrom(profile)?.unit ??
-                    "kg"
-                )
-            : undefined
+          // person's last session of it (owner, 29 November 2026), or where
+          // it has climbed to since a race or a break.
+          (exercise, reps) => {
+            const unit =
+              base?.settings?.loadUnit ??
+              loadContextFrom(profile)?.unit ??
+              "kg";
+            return (
+              climbingLoadFor(exercise, reps, base?.workouts, unit) ??
+              (lastSets ? lastLoadFor(exercise, reps, lastSets, unit) : null)
+            );
+          }
         );
 
         const newState: ProgramState = {
@@ -2609,10 +2631,10 @@ export function useProgram() {
           ...(primaryGoal !== undefined && { primaryGoal }),
           // Lift4 (5): the session length the workouts were fitted to.
           sessionMinutes: sessionMinutesFor(profile.liftTimeBudgetMinutes),
-          currentPhase: "base",
+          // The light legs of race week and the weeks after a long race.
+          ...weekStartedOver(base, built, schedule ?? [], localDateString()),
           weekNumber: 1,
           splitType,
-          workouts,
           updatedAt: Date.now(),
           settings: base?.settings ?? DEFAULT_PROGRAM_SETTINGS,
           weekHistory: [],
@@ -2683,34 +2705,54 @@ export function useProgram() {
         return;
       }
       // Run24 (3): free running with a plan with no race date is refreshed
-      // as a plan; free running with none has nothing to refresh.
-      if (runModeWithPlan(profile, programState) === "freeform") return;
+      // as a plan; free running with none has only the lifts of the week
+      // after a race to lay again.
+      const noRunPlan = runModeWithPlan(profile, programState) === "freeform";
+      if (noRunPlan && programState.raceWeek !== "after") return;
 
       const weekSchedule =
         overrides?.weekSchedule ?? profile.weekSchedule ?? [];
+      // Loaded here, as the reset does: only this week needs the builder.
+      const relaidAfterRace =
+        programState.raceWeek === "after"
+          ? (await import("./planBuilder")).relaidAfterRace
+          : null;
+      const lifts = (base: ProgramState) =>
+        relaidAfterRace?.(
+          {
+            existingState: base,
+            preserveHistory: true,
+            currentDate: localDateString(),
+            previousWeekSchedule: profile.weekSchedule,
+          },
+          base.workouts,
+          weekSchedule
+        ) ?? base.workouts;
       const runTarget =
         overrides?.weeklyRunDaysTarget ?? (getWeeklyRunTarget(profile) || 3);
       const weekStart = localWeekKey();
-      const read = await resolveLayoff();
+      const read = noRunPlan ? null : await resolveLayoff();
       // Built against the live document: the overrides snapshot, the
       // recovery check and the carried week position all read the state
       // the store holds at commit, not the render the tap happened on.
       await saveProgram(
         (base) => ({
           ...base,
+          workouts: lifts(base),
           // The run plan where it is, its week laid again on the layout
           // (`layoutRunWeek`, which a change of lift days builds with too).
-          ...layoutRunWeek({
-            base,
-            profile,
-            weekSchedule,
-            weeklyRunDays: runTarget,
-            today: localDateString(),
-            weekStart,
-            recentLayoff: read.layoff,
-            recentRuns: read.runs,
-            tuning: overrides?.tuning,
-          }),
+          ...(read &&
+            layoutRunWeek({
+              base,
+              profile,
+              weekSchedule,
+              weeklyRunDays: runTarget,
+              today: localDateString(),
+              weekStart,
+              recentLayoff: read.layoff,
+              recentRuns: read.runs,
+              tuning: overrides?.tuning,
+            })),
         }),
         overrides?.profileUpdates
       );
@@ -3131,7 +3173,7 @@ export function useProgram() {
       if (!old) return false;
 
       const calibrated = weightAfterExerciseSwap(
-        old,
+        { ...old, weight: planWeightOf(old) },
         replacementExerciseId,
         loadContextFrom(profile)
       );
@@ -3144,6 +3186,18 @@ export function useProgram() {
           ? 30
           : 10
         : old.reps;
+      // As light as the slot is this week, with the plan's weight behind it.
+      const loads = standInLoads(
+        old,
+        {
+          exerciseId: replacementExerciseId,
+          reps: replacementReps,
+          movementCategory: calibrated.movementCategory,
+        },
+        calibrated.weight,
+        programState.settings?.smallPlates === true,
+        programState.settings?.loadUnit ?? "kg"
+      );
 
       const precondition = workoutDayPrecondition(programState, dayIndex);
       if (!precondition) return false;
@@ -3154,7 +3208,7 @@ export function useProgram() {
           ...precondition,
           oldInstanceId,
           replacementExerciseId,
-          replacementWeight: calibrated.weight,
+          ...replacementLoads(loads),
         },
         (state) => {
           const replaced = state.workouts.map((d, i) =>
@@ -3173,7 +3227,7 @@ export function useProgram() {
                           instanceId: `cmd-${commandId}`,
                           sets: old.sets,
                           reps: replacementReps,
-                          weight: calibrated.weight,
+                          ...loads,
                           movementCategory: calibrated.movementCategory,
                           baseReps: unitChanged
                             ? replacementReps
@@ -3200,9 +3254,9 @@ export function useProgram() {
                 }
               : d
           );
-          // Lift5: within a role the slot's numbers stay (still enforcing the
-          // floor-deadlift 3-set cap and easy-bodyweight 8-rep floor); across
-          // one the replacement takes its role's, no more sets than the slot had.
+          // Lift5: within a role the slot's numbers stay, but for the
+          // replacement's own floors (`withinRoleNumbers`); across one the
+          // replacement takes its role's, no more sets than the slot had.
           const replacement = replaced[dayIndex].exercises.find(
             (ex) => ex.instanceId === `cmd-${commandId}`
           );
@@ -3213,51 +3267,11 @@ export function useProgram() {
                     ? d
                     : {
                         ...d,
-                        exercises: d.exercises.map((ex) => {
-                          if (ex.instanceId !== replacement.instanceId)
-                            return ex;
-                          const sets = isFloorDeadlift(ex.exerciseId)
-                            ? Math.min(ex.sets, 3)
-                            : ex.sets;
-                          const baseSets =
-                            ex.baseSets !== undefined &&
-                            isFloorDeadlift(ex.exerciseId)
-                              ? Math.min(ex.baseSets, 3)
-                              : ex.baseSets;
-                          const liftToFloor =
-                            takesBodyweightFloor(ex) &&
-                            ex.reps < MIN_BODYWEIGHT_REPS;
-                          const repShift = liftToFloor
-                            ? MIN_BODYWEIGHT_REPS - ex.reps
-                            : 0;
-                          const reps = liftToFloor
-                            ? MIN_BODYWEIGHT_REPS
-                            : ex.reps;
-                          const baseReps = liftToFloor
-                            ? Math.max(ex.baseReps ?? reps, MIN_BODYWEIGHT_REPS)
-                            : ex.baseReps;
-                          const repRangeMax =
-                            liftToFloor && ex.repRangeMax !== undefined
-                              ? ex.repRangeMax + repShift
-                              : ex.repRangeMax;
-                          if (
-                            sets === ex.sets &&
-                            baseSets === ex.baseSets &&
-                            !liftToFloor
-                          ) {
-                            return ex;
-                          }
-                          return {
-                            ...ex,
-                            sets,
-                            reps,
-                            ...(baseReps !== undefined ? { baseReps } : {}),
-                            ...(repRangeMax !== undefined
-                              ? { repRangeMax }
-                              : {}),
-                            ...(baseSets !== undefined ? { baseSets } : {}),
-                          };
-                        }),
+                        exercises: d.exercises.map((ex) =>
+                          ex.instanceId === replacement.instanceId
+                            ? withinRoleNumbers(ex)
+                            : ex
+                        ),
                       }
                 )
               : replaced;

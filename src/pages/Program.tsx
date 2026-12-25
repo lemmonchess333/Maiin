@@ -27,6 +27,13 @@ import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { isRaceRestDay } from "@/features/program/raceRest";
+import {
+  lastRaceWas,
+  legFreeLine,
+  legsComingBack,
+  weekAfterNextLine,
+  weeksToNextRace,
+} from "@/features/program/afterRace";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
@@ -196,7 +203,7 @@ function ProgramInner() {
       );
       return false;
     }
-    toast.success("A lighter week: half the sets, at the same weights", {
+    toast.success("A lighter week: fewer sets, at the same weights", {
       duration: 8000,
       action: {
         label: "Undo",
@@ -899,7 +906,8 @@ function ProgramInner() {
             ? "Taper"
             : programState.raceWeek === "race"
               ? "Race"
-              : programState.raceWeek === "after"
+              : programState.raceWeek === "after" &&
+                  lastRaceWas(programState) !== "not-run"
                 ? "Recovery"
                 : programState.currentPhase === "deload"
                   ? "Lighter week"
@@ -1031,6 +1039,11 @@ function ProgramInner() {
         deloadActive={programState.currentPhase === "deload"}
         runsEased={deloadRunSwapCount(programState)}
         raceWeek={programState.raceWeek}
+        lastRace={lastRaceWas(programState)}
+        legFree={legFreeLine(programState)}
+        nextWeek={weekAfterNextLine(programState)}
+        legsBack={programState.workouts.some(legsComingBack)}
+        nextRaceIn={weeksToNextRace(programState)}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
         returning={
           returnWeekOf(
@@ -1480,7 +1493,7 @@ function ProgramInner() {
                     Take a lighter week
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    Half the sets this week, at the same weights
+                    Fewer sets this week, at the same weights
                   </span>
                 </span>
               </Button>

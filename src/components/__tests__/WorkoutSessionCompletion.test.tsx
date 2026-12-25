@@ -50,6 +50,7 @@ const h = vi.hoisted(() => ({
   error: vi.fn(),
   success: vi.fn(),
   message: vi.fn(),
+  dismiss: vi.fn(),
   user: null as { uid: string } | null,
   profile: null as Record<string, unknown> | null,
   authReads: vi.fn(),
@@ -94,7 +95,7 @@ vi.mock("@/lib/toast", () => ({
     error: h.error,
     success: h.success,
     message: h.message,
-    dismiss: vi.fn(),
+    dismiss: h.dismiss,
   },
 }));
 /* The sheet draws itself in its own suite; here, what it is handed. */
@@ -2847,6 +2848,110 @@ describe("the stretched line (Pgm7 A3)", () => {
     expect(screen.getByText(/^Up to/)).toHaveTextContent(
       "Up to 19 reps on 10 kg: 12.5 kg is a big jump"
     );
+  });
+});
+
+describe("push-ups and pull-ups with an easier step (H5)", () => {
+  const pushUps = (over: Partial<ProgramExercise> = {}) =>
+    openSession(writer(), vi.fn(), {
+      exerciseId: "push-ups",
+      name: "Push-Ups",
+      movementCategory: "horizontal_push",
+      reps: 12,
+      baseReps: 8,
+      repRangeMax: 12,
+      ...over,
+    });
+
+  it("logs a 0 typed on a bodyweight lift, and names the step below", () => {
+    pushUps();
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "0" } });
+    expect(setField("Set 1", "reps")).toHaveValue(0);
+    logOutstandingSet(0);
+    expect(h.error).not.toHaveBeenCalled();
+    expect(outstandingChips()).toHaveLength(2);
+    expect(h.message).toHaveBeenCalledWith(
+      "Logged. Knee Push-Up is one step easier."
+    );
+    // The way to it is there at once, above the sets.
+    const swap = screen.getByRole("button", { name: "Swap to Knee Push-Up" });
+    expect(
+      swap.compareDocumentPosition(setField("Set 2", "reps")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    fireEvent.click(swap);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Knee Push-Up" })
+    ).toBeVisible();
+    expect(outstandingChips()).toHaveLength(3);
+  });
+
+  it("never swaps away the reps of a set done before the one missed", () => {
+    pushUps();
+    logOutstandingSet(0);
+    fireEvent.change(setField("Set 2", "reps"), { target: { value: "0" } });
+    logOutstandingSet(0);
+    expect(h.message).toHaveBeenCalledWith(
+      "Logged. Knee Push-Up is one step easier."
+    );
+    expect(screen.queryByRole("button", { name: /^Swap to/ })).toBeNull();
+  });
+
+  it("asks for a count when the field is emptied", () => {
+    pushUps();
+    expect(screen.getByRole("button", { name: /^Log set/ })).toHaveTextContent(
+      "Log set 1 · 12 reps"
+    );
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "" } });
+    // An empty field is no count, so the button names none.
+    expect(
+      screen.getByRole("button", { name: /^Log set/ }).textContent?.trim()
+    ).toBe("Log set 1");
+    h.error.mockReturnValueOnce("refused");
+    logOutstandingSet(0);
+    expect(h.error).toHaveBeenCalledWith("Enter a rep count.");
+    expect(outstandingChips()).toHaveLength(3);
+    // And the reason goes once a number is typed.
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "9" } });
+    expect(h.dismiss).toHaveBeenCalledWith("refused");
+  });
+
+  it("refuses a 0 on a loaded lift", () => {
+    openSession(writer(), vi.fn(), {
+      exerciseId: "bench-press",
+      name: "Bench Press",
+      // The empty bar, so the sets have no warm-up before them.
+      weight: 20,
+    });
+    fireEvent.change(setField("Set 1", "reps"), { target: { value: "0" } });
+    logOutstandingSet(0);
+    expect(h.error).toHaveBeenCalledWith(
+      "Log at least one rep to complete the set."
+    );
+  });
+
+  it("offers the step the last session earned, and swaps to it at the bottom of the range", () => {
+    h.profile = { equipment: "no_equipment" };
+    pushUps({ stepOffer: { exerciseId: "push-ups", way: "easier" } });
+    expect(
+      screen.getByText(
+        "Try these with your knees down. Same push, less weight."
+      )
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Swap to Knee Push-Up" })
+    );
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Knee Push-Up" })
+    ).toBeVisible();
+    expect(setField("Set 1", "reps")).toHaveValue(8);
+    expect(screen.queryByRole("button", { name: /^Swap to/ })).toBeNull();
+  });
+
+  it("stops offering once a set is done", () => {
+    pushUps({ stepOffer: { exerciseId: "push-ups", way: "easier" } });
+    logOutstandingSet(0);
+    expect(screen.queryByRole("button", { name: /^Swap to/ })).toBeNull();
   });
 });
 

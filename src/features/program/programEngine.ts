@@ -25,7 +25,15 @@ import {
   type RaceBlockWeek,
 } from "./weekPrescription";
 import { loadsTheLegs } from "./easierToday";
+import { easedBack, legBackIn, nextOnTheWayBack } from "./easedBack";
 import { effortCueFor } from "./effortCue";
+import { restingFrom } from "./fullLoad";
+import {
+  isEasierStep,
+  stepOfferOf,
+  stepsFrom,
+  TOO_HARD_REPS,
+} from "./bodyweightSteps";
 import {
   pickExercise,
   pickAccessory,
@@ -58,7 +66,7 @@ import {
 } from "./startingLoads";
 import {
   automaticStepUp,
-  lighterBy,
+  climbsInReps,
   loadGridFor,
   loweredLoad,
   lowerWithinKit,
@@ -79,6 +87,8 @@ import {
   hasSixRepFloor,
   injurySwapReps,
   isMainFloorDeadlift,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
   mainRepAnchor,
   MIN_BODYWEIGHT_REPS,
   roleRepsFor,
@@ -86,10 +96,25 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { nextUpIndex } from "./nextUpCursor";
+import {
+  layAfterRace,
+  raceRunBefore,
+  raceRunStands,
+  raceWeekWithoutRace,
+  stepsBackIn,
+  legFreeAfter,
+  liftDatesOf,
+  withLightLegs,
+  withPlacesBack,
+} from "./afterRace";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
-import { buildsNoPullDay } from "./programLabels";
+import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
-import { MAX_HOLD_SECONDS } from "./repUnits";
+import {
+  HOLD_STEP_SECONDS,
+  MAX_HOLD_SECONDS,
+  MIN_HOLD_SECONDS,
+} from "./repUnits";
 import {
   hardestEffort,
   recordedReps,
@@ -319,24 +344,21 @@ export function prescribedRepCeiling(ex: {
  *
  * "Bodyweight" here is a lift that climbs in reps alone (`climbsInReps`): a
  * bodyweight lift with load added takes the weighted ceiling (Pgm8 L6).
+ *
+ * An easier step of a push-up or a pull-up stops four reps up, the width of
+ * the table's own ranges, where the next step is offered (H5): at 12 knee
+ * push-ups the next thing is a full one, not 20 on the knees.
  */
 function impliedDoubleRangeMax(
   resetReps: number,
   repsOnly: boolean,
-  isTimed: boolean
+  isTimed: boolean,
+  easierStep = false
 ): number | undefined {
   if (isTimed) return undefined;
+  if (repsOnly && easierStep) return resetReps + 4;
   const ceiling = repsOnly ? MAX_BODYWEIGHT_REPS : resetReps + 2;
   return ceiling > resetReps ? ceiling : undefined;
-}
-
-/**
- * Whether a lift at this load climbs in reps alone: a bodyweight lift with
- * no load added (D-LIFT-11, Lift4 (6)). With load added it
- * climbs and steps as any loaded lift does (Pgm8 L6).
- */
-function climbsInReps(exerciseId: string | undefined, load: number): boolean {
-  return isBodyweightExerciseId(exerciseId) && !(load > 0);
 }
 
 /**
@@ -364,7 +386,8 @@ export function prescribedRepRange(
         impliedDoubleRangeMax(
           base,
           climbsInReps(ex.exerciseId, ex.weight ?? 0),
-          ex.repUnit === "seconds"
+          ex.repUnit === "seconds",
+          isEasierStep(ex.exerciseId)
         ))
       : undefined;
   return {
@@ -372,13 +395,6 @@ export function prescribedRepRange(
     top: Math.max(ex.reps, top ?? ex.reps),
   };
 }
-
-/** Timed holds climb in 5-second steps (N2's time axis). */
-const HOLD_STEP_SECONDS = 5;
-/** Floor for any hold reduction (failure deload or mesocycle deload) — below
- *  ~10s the movement stops being a hold. LIFT-EV-01 named what was a magic
- *  literal in the deload path. */
-const MIN_HOLD_SECONDS = 10;
 
 /**
  * Per-exercise `performanceHistory` ceiling.
@@ -1765,9 +1781,11 @@ export function repDeltaForRole(role: DayRole): number {
  * step, which is different from opening the session at +2.
  */
 export function undulationDeltaFor(
-  ex: { movementCategory?: string; isAccessory?: boolean },
+  ex: { movementCategory?: string; isAccessory?: boolean; exerciseId?: string },
   role: DayRole
 ): number {
+  // Lowering only is the same few reps on every day (H5).
+  if (ex.exerciseId === LOWERING_ONLY_ID) return 0;
   const delta = repDeltaForRole(role);
   if (
     delta > 0 &&
@@ -1783,13 +1801,14 @@ export function undulationDeltaFor(
  *  an easy bodyweight lift with no load added (`takesBodyweightFloor`,
  *  Lift4 (11)); and six for a dumbbell, kettlebell or one-leg lift
  *  (`hasSixRepFloor`, training deep dive D5): a heavy day's -2 took a split
- *  squat to four. */
+ *  squat to four. The lowering-only pull-up keeps its own four. */
 export function repFloorFor(ex: {
   isAccessory?: boolean;
   exerciseId?: string;
   weight?: number;
   repUnit?: string;
 }): number {
+  if (ex.exerciseId === LOWERING_ONLY_ID) return LOWERING_ONLY_REPS.bottom;
   if (
     ex.exerciseId !== undefined &&
     takesBodyweightFloor({ ...ex, exerciseId: ex.exerciseId })
@@ -2132,6 +2151,9 @@ export function generateProgram(
     barbellAtHome?: boolean;
     /** A pull-up bar beside the setup's kit (`hasPullUpBar`). */
     pullUpBar?: boolean;
+    /** How many pull-ups they can do (H5): under five, the plan starts with
+     *  an easier pull. */
+    pullUps?: PullUps;
   },
   /**
    * Run27 (19): whether the plan's weekend holds an ultra's back-to-back
@@ -2331,7 +2353,7 @@ export function generateProgram(
     saved: WorkoutDay[] | undefined,
     reference: WorkoutDay[]
   ): WorkoutDay[] | undefined => {
-    if (!saved || saved.length !== reference.length) return saved;
+    if (!saved || saved.length < reference.length) return saved;
     const byName = new Map<string, WorkoutDay[]>();
     for (const d of saved) {
       const list = byName.get(d.dayName);
@@ -2344,6 +2366,12 @@ export function generateProgram(
     const namesLineUp = reference.every(
       (c) => (byName.get(c.dayName) ?? []).length > 0
     );
+    // A shorter week takes each day from the one it is named for, or as it
+    // always did where the names are another split's. Three days in the order
+    // Deadlift, Posterior, Squat brought down to two gave the deadlift day the
+    // Posterior day's Romanian deadlift, and the plan had no deadlift from the
+    // floor until the days changed again.
+    if (saved.length > reference.length && !namesLineUp) return saved;
     const dayAligned: WorkoutDay[] = [];
     if (namesLineUp) {
       const pool = new Map([...byName].map(([k, v]) => [k, [...v]]));
@@ -2424,14 +2452,17 @@ export function generateProgram(
         limits.equipment ?? "full_gym",
         loadCtx,
         limits.barbellAtHome,
-        limits.pullUpBar
+        limits.pullUpBar,
+        undefined,
+        limits.pullUps
       ),
       injuries,
       limits.equipment,
       loadCtx,
       limits.barbellAtHome,
       limits.pullUpBar,
-      experience
+      experience,
+      limits.pullUps
     );
     workouts = applyEquipmentFilterToWorkouts(
       workouts,
@@ -2440,7 +2471,8 @@ export function generateProgram(
       experience,
       loadCtx,
       limits.barbellAtHome,
-      limits.pullUpBar
+      limits.pullUpBar,
+      { pullUps: limits.pullUps }
     );
     // Lift14 and H1: a supporting lift the kit can't do goes, and the time
     // fit below gives its minutes to the lifts that stay.
@@ -2449,7 +2481,8 @@ export function generateProgram(
       limits.equipment,
       limits.barbellAtHome,
       limits.pullUpBar,
-      injuries
+      injuries,
+      limits.pullUps
     );
     // A main lift nothing in its movement can stand in for takes the nearest
     // that fits the kit and every sore area, or a hold or floor lift, so no
@@ -2462,7 +2495,8 @@ export function generateProgram(
       limits.pullUpBar,
       experience,
       limits.barbellAtHome,
-      true
+      true,
+      { pullUps: limits.pullUps }
     );
     // The kit swaps of a plan being built name lifts it never gave.
     workouts = withoutKitSwapNotes(workouts);
@@ -2755,9 +2789,12 @@ export function applyProgression(
   // its range to `NO_LOAD_MAX_REPS` and stops there, and a hold stays at
   // its 60 seconds, without a word: the "add load" prompt asks for kit the
   // person doesn't have.
-  const climbsToNoLoadTop = noLoad && !isTimed;
+  // An easier step of a push-up or a pull-up does neither: its range's top is
+  // where the next step is offered (H5).
+  const easierStep = isEasierStep(exercise.exerciseId);
+  const climbsToNoLoadTop = noLoad && !isTimed && !easierStep;
   const atTop = (message: string) => {
-    if (!noLoad) updated.notes = `${message}${ADD_LOAD_PROMPT}`;
+    if (!noLoad && !easierStep) updated.notes = `${message}${ADD_LOAD_PROMPT}`;
   };
   const bumpBodyweightReps = () => {
     if (isTimed) {
@@ -2786,7 +2823,7 @@ export function applyProgression(
       // never progresses at all for a lifter who hits the prescription.
       const rangeMax =
         exercise.repRangeMax ??
-        impliedDoubleRangeMax(resetReps, repsOnly, isTimed);
+        impliedDoubleRangeMax(resetReps, repsOnly, isTimed, easierStep);
       // The rep climb's top: past the range to 30 with nothing to load.
       const repsTop =
         repsOnly && climbsToNoLoadTop ? NO_LOAD_MAX_REPS : rangeMax;
@@ -2811,6 +2848,9 @@ export function applyProgression(
           if (isTimed) {
             bumpBodyweightReps();
           } else if (actualReps >= repsTop) {
+            // The target is the top now, not where it stood: 30 done of
+            // 8 asked asked for 8 again next time (H4).
+            updated.reps = repsTop;
             atTop(`Hitting ${repsTop}+ reps`);
           } else {
             updated.reps = Math.min(repsTop, actualReps + 1);
@@ -2875,7 +2915,7 @@ export function applyProgression(
         const rangeMax = climbsToNoLoadTop
           ? NO_LOAD_MAX_REPS
           : (exercise.repRangeMax ??
-            impliedDoubleRangeMax(resetReps, repsOnly, isTimed));
+            impliedDoubleRangeMax(resetReps, repsOnly, isTimed, easierStep));
         if (rangeMax != null && rangeMax > resetReps) {
           // Range-aware bodyweight climb on the LINEAR path too — a
           // running-goal pull-up main (4-6, linear) was frozen for a
@@ -2885,6 +2925,7 @@ export function applyProgression(
             if (isTimed) {
               bumpBodyweightReps();
             } else if (actualReps >= rangeMax) {
+              updated.reps = rangeMax;
               atTop(`Hitting ${rangeMax}+ reps`);
             } else {
               updated.reps = Math.min(rangeMax, actualReps + 1);
@@ -2996,8 +3037,9 @@ function countMiss(
  *   plan's own step does: the target climbed at the lighter weight isn't
  *   one for it.
  *
- * A lift the plan lowered climbs back first: a step a session that is not a
- * miss, to the weight it came down from (`lowered`), and then the usual
+ * A lift the plan lowered climbs back first, after each session that is not a
+ * miss, to the weight it came down from (`lowered`): a step at a time, or half
+ * of what is left where a race brought it down (`nextOnTheWayBack`). Then the usual
  * rules resume. Its line was the next session's alone, so the record goes
  * on only as that way back.
  *
@@ -3052,7 +3094,7 @@ export function applySessionSets(
   const lowering = loweringOf(exercise);
   const { lowered: _line, ...base } = exercise;
 
-  // Climbing back to where the plan lowered the lift from: a step a session
+  // Climbing back to where the plan lowered the lift from: on after a session
   // that is not a miss, reaches at least the rep floor even at a lighter
   // load, and is not redlined on RPE — at most to that weight, and the rep
   // target as it was. At it or past it, the usual rules take over.
@@ -3062,9 +3104,13 @@ export function applySessionSets(
     lifted !== null &&
     lifted < lowering.from
   ) {
-    const climbing = {
+    const climbing: ProgramExercise = {
       ...base,
-      lowered: { ...lowering, shown: true as const },
+      lowered: {
+        ...lowering,
+        shown: true,
+        ...(lowering.rested ? { lifted: true } : {}),
+      },
     };
     if (outcome === "miss") return progressed(climbing);
     const repFloor = Math.min(
@@ -3080,9 +3126,15 @@ export function applySessionSets(
         weight: lifted,
       };
     }
-    const weight = Math.min(
-      lowering.from,
-      loadGridFor(exercise.exerciseId, smallPlates, unit).above(lifted)
+    // Half the way back after a race takes the plan's weight with every set
+    // made; one the person took lighter goes on a step from there.
+    const weight = nextOnTheWayBack(
+      lowering,
+      lifted,
+      weakest >= repFloor && lifted > exercise.weight - 0.01,
+      exercise.exerciseId,
+      smallPlates,
+      unit
     );
     return {
       ...recorded(
@@ -3097,13 +3149,124 @@ export function applySessionSets(
     };
   }
 
-  if (uncalibrated || outcome !== "hold") return progressed(base);
+  const offered = (next: ProgramExercise) =>
+    withStepOffer(next, exercise, read, outcome, { weakest, rpeOk, noLoad });
+  if (uncalibrated || outcome !== "hold") return offered(progressed(base));
   const heavier = lifted !== null && lifted > exercise.weight + 0.01;
-  return {
+  return offered({
     ...recorded(base, read, reps, false, date),
     ...(lifted === null ? {} : { weight: lifted }),
     ...(heavier && base.baseReps !== undefined ? { reps: base.baseReps } : {}),
-  };
+  });
+}
+
+/**
+ * A lift on its way back from a rest, its next weight up (`nextOnTheWayBack`)
+ * after a session that got every rep, for the two that don't progress it
+ * (`applySessionSets`): an easier session's, and any with automatic
+ * progression off, whose lift is at the weight followed. `asPlanned`: not a
+ * weight the person took under the plan's.
+ */
+export function backUpTheWay(
+  exercise: ProgramExercise,
+  read: SessionRead,
+  smallPlates: boolean,
+  unit: LiftUnit,
+  asPlanned = true
+): ProgramExercise {
+  const climb = restingFrom(exercise);
+  if (!climb) return exercise;
+  const floor = Math.min(exercise.reps, exercise.baseReps ?? exercise.reps);
+  const effort = hardestEffort(read);
+  const earned =
+    read.counted.length > 0 &&
+    read.counted.every((set) => set.reps >= floor) &&
+    (effort === undefined || effort < RPE_HOLD_THRESHOLD);
+  const { weight: at } = exercise;
+  const weight =
+    earned && at < climb.from
+      ? nextOnTheWayBack(
+          climb,
+          at,
+          asPlanned,
+          exercise.exerciseId,
+          smallPlates,
+          unit
+        )
+      : at;
+  const { lowered: _wayBack, ...back } = exercise;
+  return weight < climb.from ? { ...exercise, weight } : { ...back, weight };
+}
+
+/**
+ * A push-up or a pull-up done with nothing added, after a session that was
+ * too hard to build on or reached the top of its range, with the offer of
+ * the step below or above it (H5). Too hard is a miss at about three reps a
+ * set or fewer, or any set with none. The top is the range's, or a fixed target's
+ * climb; a full push-up offers a harder one only once it has climbed to
+ * `NO_LOAD_MAX_REPS` with nothing to load, as anyone else is told to add
+ * load. Which step it comes to is the person's kit, level and sore areas
+ * (`offeredStep`), and taking it is theirs.
+ */
+function withStepOffer(
+  next: ProgramExercise,
+  done: ProgramExercise,
+  read: SessionRead,
+  outcome: ReturnType<typeof sessionOutcome>,
+  {
+    weakest,
+    rpeOk,
+    noLoad,
+  }: { weakest: number; rpeOk: boolean; noLoad: boolean }
+): ProgramExercise {
+  const { exerciseId } = done;
+  if (
+    done.repUnit === "seconds" ||
+    !climbsInReps(exerciseId, liftedLoad(exerciseId, read.weight) ?? 0)
+  )
+    return next;
+  if (outcome !== "step") {
+    const tooHard =
+      weakest === 0 ||
+      (outcome === "miss" && recordedReps(read) <= TOO_HARD_REPS);
+    return tooHard && stepsFrom(exerciseId, "easier").length > 0
+      ? { ...next, stepOffer: { exerciseId, way: "easier" } }
+      : next;
+  }
+  if (!rpeOk || stepsFrom(exerciseId, "harder").length === 0) return next;
+  const easierStep = isEasierStep(exerciseId);
+  if (!easierStep && !noLoad) return next;
+  const top = easierStep
+    ? (done.repRangeMax ??
+      impliedDoubleRangeMax(done.baseReps ?? done.reps, true, false, true))
+    : NO_LOAD_MAX_REPS;
+  return top !== undefined && weakest >= top
+    ? { ...next, stepOffer: { exerciseId, way: "harder" } }
+    : next;
+}
+
+/**
+ * An easier step whose offer of the next one up was shown and not taken goes
+ * on climbing a rep a session, to `NO_LOAD_MAX_REPS`. The next step can be one
+ * the person can't be offered: already on the day, kit they don't have, or
+ * hard on a sore area. A beginner training on the floor stayed at 12 knee
+ * push-ups for good, with no line to say why (25 December 2026).
+ */
+export function pastOfferedStep(
+  next: ProgramExercise,
+  done: Pick<ProgramExercise, "exerciseId" | "stepOffer" | "reps">,
+  read: SessionRead
+): ProgramExercise {
+  // Shown last time, or gone with a session short of a rep on the way up.
+  const climbing = stepOfferOf(done)?.way === "harder" || done.reps > next.reps;
+  if (
+    !climbing ||
+    stepOfferOf(next)?.way !== "harder" ||
+    !isEasierStep(next.exerciseId)
+  )
+    return next;
+  const weakest = Math.min(...read.counted.map((set) => set.reps));
+  return { ...next, reps: Math.min(NO_LOAD_MAX_REPS, weakest + 1) };
 }
 
 /**
@@ -3438,11 +3601,24 @@ export function advanceWeek(
      precedence table). An untrained one holds the number, as any week
      does. Without a calendar cycle, or with a race plan placing the
      lighter weeks, the number carries on. */
-  const raceWeek = raceLiftWeek(nextRaceWeek, state.raceWeek);
+  const raced = nextWeekKey ? raceRunBefore(state, nextWeekKey) : null;
+  // A race skipped, or moved to a later date, leaves nothing to recover from:
+  // the plan is back the week after race week, or goes on to the race's new
+  // date. Race week was the lighter week, so it ends a cycle as one taken
+  // from Train does.
+  const noRace =
+    !!nextWeekKey &&
+    state.raceWeek === "race" &&
+    raceWeekWithoutRace(state, nextWeekKey);
+  const raceWeek = raceLiftWeek(
+    nextRaceWeek,
+    noRace ? undefined : state.raceWeek,
+    raced !== null
+  );
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    deloadIsThisWeeks(state) &&
+    (deloadIsThisWeeks(state) || noRace) &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3561,6 +3737,25 @@ export function advanceWeek(
     easingLeft < EASING_BACK_WEEKS &&
     isRaceBuildWeek(nextRaceWeek);
   if (legTrim) workouts = withRaceLegTrim(workouts, true);
+  /* The second week after a marathon or longer. The week before had the legs
+     at half weight, then a step back, so the plan's own is a jump: they start
+     at that step back again, and climb from there. With the next race
+     two or three weeks after the first this week is its taper or its race
+     week, whose fewer sets stay. One a week after it leaves no week after,
+     so its race week takes the step. */
+  const lastRace = raceRunStands(state) ?? raced;
+  const legsBack =
+    (state.raceWeek === "after" && stepsBackIn(lastRace?.distance)) ||
+    (state.raceWeek === "race" &&
+      raceWeek === "race" &&
+      stepsBackIn(raced?.distance));
+  if (legsBack)
+    workouts = legsBackIn(
+      workouts,
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg",
+      { lighterWeek: applyDeloadThisWeek }
+    );
 
   /* Lift7: an ordinary week starts from the plan's own sets, so a day its
      warm-ups outgrew is re-fitted here, to the length the plan was fitted
@@ -3570,7 +3765,11 @@ export function advanceWeek(
      down to climb back: the next ordinary week re-fits. A plan built before
      plans were fitted to time has no length to keep to. */
   const ordinary =
-    !applyDeloadThisWeek && raceWeek === null && !legTrim && easingLeft <= 0;
+    !applyDeloadThisWeek &&
+    raceWeek === null &&
+    !legTrim &&
+    !legsBack &&
+    easingLeft <= 0;
   if (ordinary && state.sessionMinutes !== undefined) {
     workouts = refitOutgrownSessions(
       workouts,
@@ -3586,12 +3785,15 @@ export function advanceWeek(
      rest follow in their order, once each, with nothing doubled up to catch
      up. Every calendar surface puts workouts[0] on the week's first lift day,
      so the week strip opens with it too. When nothing was left to do, or the
-     first session was still next, the order stays as it was.
+     first session was still next, the order stays as it was. A week whose
+     order a race changed has the plan's own back first (`withPlacesBack`).
 
      Last, after every per-day transform, so they all run on the same days
      they did before; the archive above keeps the week in the order it was
      trained in. */
-  const upNext = nextUpIndex(state);
+  const back = withPlacesBack(workouts, nextUpIndex(state), weekWasTrained);
+  workouts = back.workouts;
+  const upNext = back.upNext;
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
@@ -3631,6 +3833,26 @@ export function advanceWeek(
       state.settings?.loadUnit ?? "kg"
     );
   }
+  // The week after a half marathon or longer: upper-body sessions on the
+  // days nearest the race, light legs where a full-body one falls there, and
+  // after a marathon or longer the legs a step back on the days past them.
+  // The race is kept for the week the legs step back in too, but for the
+  // next one's race week, whose own race it would be read as.
+  const raceRun =
+    raceWeek === "after"
+      ? raced
+      : legsBack && raceWeek !== "race"
+        ? lastRace
+        : null;
+  if (raceWeek === "after" && nextWeekKey) {
+    workouts = layAfterRace(
+      workouts,
+      liftDatesOf(nextWeekKey, schedule),
+      legFreeAfter(raceRun),
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg"
+    );
+  }
 
   // The retired keys a stored plan may carry (App1 Q24: the fatigue
   // score, the adjustment rule's count, the plan's template and the
@@ -3645,6 +3867,7 @@ export function advanceWeek(
   const {
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
+    raceRun: _lastRaceRun,
     deloadSnapshot: _lighterWeek,
     easeSnapshot,
     ...kept
@@ -3659,9 +3882,12 @@ export function advanceWeek(
     ...(easingLeft > 0 ? { easingBack: { weeksLeft: easingLeft } } : {}),
     ...(raceWeek
       ? { raceWeek }
-      : legTrim
-        ? { raceWeek: "build" as const }
-        : {}),
+      : legsBack
+        ? { raceWeek: "back" as const }
+        : legTrim
+          ? { raceWeek: "build" as const }
+          : {}),
+    ...(raceRun ? { raceRun } : {}),
     weekNumber: nextWeek,
     // Both of these key off the RESOLVED flag, not the raw prescription.
     // Keying the phase off `prescription.deload` would label a week "deload"
@@ -3688,6 +3914,47 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
       return { ...ex, baseSets: base, sets: Math.max(1, base - 1) };
     }),
   }));
+}
+
+/**
+ * The second week after a marathon or longer (`stepsBackIn`): each loaded
+ * leg lift starts a step back (`legBackIn`), climbs back from there
+ * (`nextOnTheWayBack`), and has one set fewer this week. In a lighter week, the next
+ * race's taper, it keeps that week's sets, which are as few. Sessions done
+ * keep what they were.
+ */
+export function legsBackIn(
+  workouts: WorkoutDay[],
+  smallPlates: boolean,
+  unit: LiftUnit,
+  {
+    down,
+    lighterWeek = false,
+  }: {
+    /** The lifts this week has brought down already, on a rebuild inside it:
+     *  they keep the weight they have climbed to. */
+    down?: ReadonlySet<string>;
+    lighterWeek?: boolean;
+  } = {}
+): WorkoutDay[] {
+  return workouts.map((day) =>
+    day.completed
+      ? day
+      : {
+          ...day,
+          exercises: day.exercises.map((ex) => {
+            if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
+            const base = ex.baseSets ?? ex.sets;
+            return {
+              ...(down?.has(ex.exerciseId)
+                ? ex
+                : legBackIn(ex, smallPlates, unit)),
+              baseSets: base,
+              sets: lighterWeek ? ex.sets : Math.max(1, base - 1),
+            };
+          }),
+        }
+  );
 }
 
 /** A leg lift's sets in a race build week (Lift4 (10)): a third fewer,
@@ -3747,9 +4014,7 @@ export function withRaceLegTrim(
  * week's days still to do (the week's first, from a rollover), with nothing
  * heavy for the legs; the other days still to do are skipped, and a day
  * done stays as it was. Its sets are already halved (`applyDeload`), and
- * each leg lift comes down to half its weight on its own steps, stashed so
- * the next week gets it back (`resetToBaseSets`). A leg lift already under
- * its stash stays as it is, so a rebuild can apply it again.
+ * each leg lift comes down to half its weight (`withLightLegs`).
  */
 export function raceWeekSession(
   workouts: WorkoutDay[],
@@ -3763,30 +4028,7 @@ export function raceWeekSession(
       ? toDo(day)
         ? { ...day, skipped: true }
         : day
-      : {
-          ...day,
-          exercises: day.exercises.map((ex) => {
-            if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
-            if ((ex.preDeloadWeight ?? 0) > ex.weight) return ex;
-            const light = lowerWithinKit(
-              ex.exerciseId,
-              ex.weight,
-              lighterBy(
-                loadGridFor(ex.exerciseId, smallPlates, unit),
-                ex.weight,
-                0.5
-              ),
-              unit
-            );
-            return light !== null && light > 0
-              ? {
-                  ...ex,
-                  preDeloadWeight: Math.max(ex.weight, ex.preDeloadWeight ?? 0),
-                  weight: light,
-                }
-              : ex;
-          }),
-        }
+      : withLightLegs(day, smallPlates, unit)
   );
 }
 
@@ -3805,7 +4047,8 @@ export function raceWeekSession(
  * counts start again, and the return's two weeks begin (`easingBack`,
  * which `advanceWeek` counts down). A lighter week already has fewer sets
  * and wins (the precedence table in the lifting handoff), so in one the
- * sets stay as they are.
+ * sets stay as they are. A leg lift a marathon already brought down, and not
+ * lifted since, isn't taken down a second time (`easedBack`).
  */
 export function easeBackIn(state: ProgramState, share: number): ProgramState {
   const smallPlates = state.settings?.smallPlates === true;
@@ -3819,68 +4062,16 @@ export function easeBackIn(state: ProgramState, share: number): ProgramState {
     workouts: workouts.map((day) => ({
       ...day,
       exercises: day.exercises.map((ex) =>
-        easedBack({ ...ex, consecutiveFailures: 0 }, share, smallPlates, unit)
+        easedBack(
+          { ...ex, consecutiveFailures: 0 },
+          share,
+          smallPlates,
+          unit,
+          "break"
+        )
       ),
     })),
     easingBack: { weeksLeft: EASING_BACK_WEEKS },
     updatedAt: Date.now(),
-  };
-}
-
-function easedBack(
-  ex: ProgramExercise,
-  share: number,
-  smallPlates: boolean,
-  unit: LiftUnit
-): ProgramExercise {
-  if (climbsInReps(ex.exerciseId, ex.weight)) {
-    const timed = ex.repUnit === "seconds";
-    const step = timed ? HOLD_STEP_SECONDS : 1;
-    const floor = Math.min(timed ? MIN_HOLD_SECONDS : 4, ex.reps);
-    const cut = Math.max(step, Math.round((ex.reps * share) / step) * step);
-    return { ...ex, reps: Math.max(floor, ex.reps - cut) };
-  }
-  if (!(ex.weight > 0)) return ex;
-  // A loaded lift with nothing lighter to go to keeps its weight, and a
-  // barbell lift goes no lower than the bar; a bodyweight lift's load comes
-  // down to none, the body alone (Pgm8 L6). All three are `lowerWithinKit`.
-  const grid = loadGridFor(ex.exerciseId, smallPlates, unit);
-  const lower = (from: number) =>
-    lowerWithinKit(ex.exerciseId, from, lighterBy(grid, from, share), unit);
-  const climbing = loweringOf(ex);
-  const { stretched: _line, ...lift } = ex;
-  // Race week's legs are lighter for the week already, with the weight
-  // they go back to stashed: that weight comes down instead.
-  const stash = ex.preDeloadWeight;
-  if (typeof stash === "number" && stash > ex.weight) {
-    const back = lower(stash);
-    if (back === null) return ex;
-    return {
-      ...lift,
-      preDeloadWeight: Math.max(back, ex.weight),
-      lowered: {
-        exerciseId: ex.exerciseId,
-        from: Math.max(stash, climbing?.unit === "kg" ? climbing.from : stash),
-        unit: "kg",
-        target: ex.reps,
-        shown: true,
-      },
-    };
-  }
-  const weight = lower(ex.weight);
-  if (weight === null) return ex;
-  return {
-    ...lift,
-    weight,
-    lowered: {
-      exerciseId: ex.exerciseId,
-      from: Math.max(
-        ex.weight,
-        climbing?.unit === "kg" ? climbing.from : ex.weight
-      ),
-      unit: "kg",
-      target: ex.reps,
-      shown: true,
-    },
   };
 }

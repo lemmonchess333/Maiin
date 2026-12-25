@@ -82,12 +82,14 @@ const {
 const {
   MIN_BODYWEIGHT_REPS,
   exerciseRole,
-  isFloorDeadlift,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
+  stopsAtThreeSets,
   takesBodyweightFloor,
 } = require("./roleTable");
 // The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
 // move the plan's weights onto the plates left (setProgramSettings).
-const { smallPlatesPutAway } = require("./loadKit");
+const { loweredTo, smallPlatesPutAway } = require("./loadKit");
 // Deload-transform mirror (pinned by a parity cross-test). Used by the
 // applyDeloadWeek reducer (PROGRAM-DELOAD-01).
 const {
@@ -579,7 +581,7 @@ const KIND_VALIDATORS = {
       command,
       "replaceExercise",
       ["kind", "commandId", "oldInstanceId", "replacementExerciseId", ...PRECONDITION_KEYS],
-      ["replacementWeight"]
+      ["replacementWeight", "replacementPlanWeight"]
     );
     validatePrecondition(command, out);
     out.oldInstanceId = assertString(command.oldInstanceId, "oldInstanceId", MAX_ID_LEN);
@@ -595,6 +597,16 @@ const KIND_VALIDATORS = {
       out.replacementWeight = assertFiniteNumber(
         command.replacementWeight,
         "replacementWeight",
+        0,
+        MAX_WEIGHT
+      );
+    }
+    // The plan's own weight for it, where the slot is lighter this week or
+    // climbing back after a race or a break (`standInLoads.ts`).
+    if ("replacementPlanWeight" in command) {
+      out.replacementPlanWeight = assertFiniteNumber(
+        command.replacementPlanWeight,
+        "replacementPlanWeight",
         0,
         MAX_WEIGHT
       );
@@ -1450,10 +1462,18 @@ function updateExercise(state, command) {
     failedPrecondition("That exercise is no longer in this workout.");
   }
   // patch is already bounded to { sets?, reps?, weight? } by the validator.
+  // A weight the person sets is the lift's own: the one it would have gone
+  // back to after a lighter week, or climbed back to after a race or a break,
+  // goes, or the next week put it over theirs.
+  const own = (ex) => {
+    if (command.patch.weight === undefined) return ex;
+    const { preDeloadWeight: _stash, lowered: _climb, ...rest } = ex;
+    return rest;
+  };
   return mapWorkoutDay(state, command.dayIndex, (d) => ({
     ...d,
     exercises: d.exercises.map((ex, i) =>
-      i === idx ? { ...ex, ...command.patch } : ex
+      i === idx ? { ...own(ex), ...command.patch } : ex
     ),
   }));
 }
@@ -2167,6 +2187,31 @@ function planGoal(state) {
   return state.primaryGoal || "general";
 }
 
+/** The plan's own weight behind a replacement's lighter one, as the slot held
+ *  it: climbed back to after a race or a break, or stashed for the week a
+ *  lighter one ends in. Mirrors standInLoads.ts, which works the two out. */
+function planWeightBehind(old, command, reps) {
+  const plan = command.replacementPlanWeight;
+  if (plan === undefined || !(plan > (command.replacementWeight ?? 0))) {
+    return {};
+  }
+  const lowering = old.lowered;
+  const resting =
+    isPlainObject(lowering) &&
+    lowering.exerciseId === old.exerciseId &&
+    lowering.unit === "kg" &&
+    lowering.rested;
+  return resting
+    ? {
+        lowered: {
+          ...loweredTo(lowering, plan),
+          exerciseId: command.replacementExerciseId,
+          target: reps,
+        },
+      }
+    : { preDeloadWeight: plan };
+}
+
 function replaceExercise(state, command, profile) {
   const day = requireWorkoutDay(state, command);
   const idx = day.exercises.findIndex(
@@ -2232,6 +2277,7 @@ function replaceExercise(state, command, profile) {
     // bridge). This is the calibrated seed for the TARGET movement, or 0 when
     // the caller did not supply one.
     weight: command.replacementWeight ?? 0,
+    ...planWeightBehind(old, command, replacementReps),
     baseReps: unitChanged ? replacementReps : old.baseReps,
     progressionType: old.progressionType,
     ...(!unitChanged && old.repRangeMax !== undefined
@@ -2250,18 +2296,34 @@ function replaceExercise(state, command, profile) {
     exercises: d.exercises.map((ex, i) => (i === idx ? replacement : ex)),
   }));
   // Lift5: within a role the slot's numbers stay, the person's own among
-  // them (still enforcing the floor-deadlift 3-set cap and easy-bodyweight
-  // 8-rep floor); across one the replacement takes its role's, no more sets
+  // them (still enforcing the 3-set cap, easy-bodyweight 8-rep floor and the
+  // lowering-only pull-up's own reps); across one the replacement takes its role's, no more sets
   // than the slot had.
   if (exerciseRole(old) === exerciseRole(replacement)) {
-    const sets = isFloorDeadlift(replacement.exerciseId)
+    const three = stopsAtThreeSets(replacement.exerciseId);
+    const sets = three
       ? Math.min(replacement.sets, 3)
       : replacement.sets;
     const baseSets =
-      replacement.baseSets !== undefined &&
-      isFloorDeadlift(replacement.exerciseId)
+      replacement.baseSets !== undefined && three
         ? Math.min(replacement.baseSets, 3)
         : replacement.baseSets;
+    if (replacement.exerciseId === LOWERING_ONLY_ID) {
+      // Its own few reps, whatever the slot asked.
+      const lowering = {
+        ...replacement,
+        sets,
+        reps: LOWERING_ONLY_REPS.bottom,
+        baseReps: LOWERING_ONLY_REPS.bottom,
+        repRangeMax: LOWERING_ONLY_REPS.top,
+        progressionType: "double",
+        ...(baseSets !== undefined ? { baseSets } : {}),
+      };
+      return mapWorkoutDay(replaced, command.dayIndex, (d) => ({
+        ...d,
+        exercises: d.exercises.map((ex, i) => (i === idx ? lowering : ex)),
+      }));
+    }
     const liftToFloor =
       takesBodyweightFloor(replacement) &&
       replacement.reps < MIN_BODYWEIGHT_REPS;

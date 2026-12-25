@@ -318,6 +318,36 @@ describe("useProgrammeScheduleEditor — handleApplyScheduleChanges", () => {
   });
 });
 
+describe("useProgrammeScheduleEditor — the week after a race", () => {
+  it("has the lifts laid again on new days with no run plan left", async () => {
+    // The leg lifts kept the weights laid for the old days (H3).
+    const args = {
+      ...makeArgs({
+        weeklyWorkoutsTarget: 3,
+        weeklyRunDaysTarget: 0,
+        runMode: "freeform",
+        weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+          day,
+          type: [1, 3, 5].includes(day) ? "lift" : "rest",
+        })),
+      }),
+      programState: { raceWeek: "after" } as never,
+    };
+    const { result } = renderHook(() => useProgrammeScheduleEditor(args));
+    await act(async () => {
+      await result.current.handleApplyScheduleChanges();
+    });
+    expect(args.updateProfile).not.toHaveBeenCalled();
+    expect(args.refreshRunSchedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        profileUpdates: expect.objectContaining({
+          weekSchedule: expect.any(Array),
+        }),
+      })
+    );
+  });
+});
+
 describe("useProgrammeScheduleEditor — restructure flow", () => {
   it("confirm path writes profile + regenerates + closes modal", async () => {
     const ws: ScheduleDay[] = [

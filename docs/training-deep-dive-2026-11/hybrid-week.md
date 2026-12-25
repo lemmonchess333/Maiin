@@ -256,6 +256,7 @@ The last lifting before the race is Sunday's deadlift session at full weight, th
 - **Size:** L.
 - **In the way:** Lift13 (this extends it). Run20 (2) and (3) keep. Lift4 (10) "nothing moves" holds for plans people already have. ADR-0002 is untouched: this sets a starting order.
 - **STATUS 2026-12-24:** the day types only, where every session has a day of its own (`withLiftsSpaced` in `src/lib/scheduleUtils.ts`): lifts sit no further in a row than they must, so three and three is lift, run, lift, run, lift, rest, long run. It moves 3+1, 3+2, 3+3, 3+4, 4+2 and 5+2. Which run and which lift go on which day still come from the two other pickers, and the one scored week waits until after launch (Ship2).
+- **STATUS 2026-12-25:** two and four rests on Saturday too, with the long run on Sunday (`longRunMovesTo`). With a sore knee or lower back the long run moves to Saturday at three and three, and stays there at two and four, so Friday's full-body lift comes the day before it and Monday's a rest day after it.
 
 ### 3. The spacing lasts until the first missed lift
 

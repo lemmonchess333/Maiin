@@ -54,6 +54,7 @@ const UP: Offer = {
 
 const FORMULA = {
   finalTarget: 2380,
+  everydayTarget: 2380,
   adaptiveSource: "formula",
   taperActive: false,
   calorieMove: null,

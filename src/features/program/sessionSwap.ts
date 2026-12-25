@@ -13,15 +13,23 @@
  */
 import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
-import { normalizeExercise, type ProgramExercise } from "./programTypes";
+import {
+  loweredTo,
+  normalizeExercise,
+  type ProgramExercise,
+} from "./programTypes";
+import { isStepOf, steppedReps, UNASSISTED_PULL_IDS } from "./bodyweightSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
 import {
   MIN_BODYWEIGHT_REPS,
-  isFloorDeadlift,
+  LOWERING_ONLY_ID,
+  stopsAtThreeSets,
   takesBodyweightFloor,
 } from "./roleTable";
-import { followedWeight, sameWeight } from "./sessionSets";
+import { fullLoadOf, planWeightOf, restingFrom } from "./fullLoad";
+import { nextOnTheWayBack } from "./easedBack";
+import { standInLoads } from "./standInLoads";
 import {
   weightAfterExerciseSwap,
   type StartingLoadContext,
@@ -38,13 +46,17 @@ export interface SessionSwap {
  * The exercise done in `planned`'s place today: the planned sets and reps
  * (a hold's 30 seconds or 10 reps where the unit changes, as Train's swap
  * gives, while honouring the lift's safety floors: 8 reps on unloaded easy
- * bodyweight and 3 sets max on floor deadlifts, matching `replaceExercise`),
+ * bodyweight, 3 sets max on a floor deadlift and the lowering-only pull-up,
+ * and that pull-up's own reps, matching `replaceExercise`),
  * the weight the new movement was last lifted at, or else a start for it
  * from the planned lift's (`weightAfterExerciseSwap`), and none of the
- * planned lift's history.
+ * planned lift's history. In a slot the plan has made lighter it is as much
+ * lighter too, with its own full weight kept behind it (`standInLoads`).
+ * Where its own last session was a lighter one, that full weight is the one
+ * the session kept behind it (`fullLoadOf`), never the lighter one lifted.
  */
 export function swappedForToday(
-  planned: ProgramExercise,
+  slot: ProgramExercise,
   replacementId: string,
   from: {
     lastWeight?: number;
@@ -53,7 +65,7 @@ export function swappedForToday(
      *  Train's Replace move it. Taken as it was, a deadlift last done 3 x 5
      *  at 105 kg started a Romanian deadlift's 3 x 8 at 105 (engine audit,
      *  30 November 2026, S2). */
-    lastSets?: readonly { weight: number; reps: number }[];
+    lastSets?: Parameters<typeof fullLoadOf>[0];
     loadContext?: StartingLoadContext;
     /** The lifter's kit (Lift18), whose steps the weight lands on. The
      *  load context carries it only with a body weight known, so an lb
@@ -63,20 +75,32 @@ export function swappedForToday(
     smallPlates?: boolean;
   } = {}
 ): ProgramExercise {
+  // A step of the same push-up or pull-up starts at the bottom of the slot's
+  // range (H5): knee push-ups climbed to 12 don't ask a first full set for 12.
+  // The lowering-only pull-up has its own few, whatever it stands in for.
+  const planned =
+    replacementId === LOWERING_ONLY_ID
+      ? {
+          ...withReps(slot, steppedReps(slot, replacementId)),
+          repUnit: undefined,
+          progressionType: "double" as const,
+        }
+      : isStepOf(slot.exerciseId, replacementId)
+        ? withReps(slot, steppedReps(slot, replacementId))
+        : slot;
   const repUnit = repUnitForExerciseId(replacementId);
   const unit = from.unit ?? from.loadContext?.unit ?? "kg";
   const unitChanged =
     (planned.repUnit === "seconds") !== (repUnit === "seconds");
   const seeded = weightAfterExerciseSwap(
-    planned,
+    { ...planned, weight: planWeightOf(planned) },
     replacementId,
     from.loadContext,
     unit
   );
-  const preliminaryWeight =
-    from.lastWeight !== undefined && from.lastWeight > 0
-      ? from.lastWeight
-      : seeded.weight;
+  const last = from.lastSets?.length ? fullLoadOf(from.lastSets) : null;
+  const lastWeight = last?.weight ?? from.lastWeight ?? 0;
+  const preliminaryWeight = lastWeight > 0 ? lastWeight : seeded.weight;
 
   let reps = unitChanged ? (repUnit === "seconds" ? 30 : 10) : planned.reps;
   if (
@@ -100,12 +124,12 @@ export function swappedForToday(
     !unitChanged && planned.repRangeMax !== undefined
       ? planned.repRangeMax + repShift
       : undefined;
-  const sets = isFloorDeadlift(replacementId)
+  const sets = stopsAtThreeSets(replacementId)
     ? Math.min(planned.sets, 3)
     : planned.sets;
   const baseSets =
     planned.baseSets !== undefined
-      ? isFloorDeadlift(replacementId)
+      ? stopsAtThreeSets(replacementId)
         ? Math.min(planned.baseSets, 3)
         : planned.baseSets
       : undefined;
@@ -117,35 +141,61 @@ export function swappedForToday(
   // weight is moved from its own last reps to those: kept as it was, a
   // deadlift last done 140 kg x 5 came in at 140 kg x 10. Not for a
   // bodyweight lift or a hold, whose last weight stands as it was.
-  const followed = from.lastSets?.length ? followedWeight(from.lastSets) : null;
-  const moved =
-    followed !== null &&
-    followed > 0 &&
+  const atSlotReps = (load: { weight: number; reps: number }) =>
+    load.weight > 0 &&
     repUnit !== "seconds" &&
     !isBodyweightExerciseId(replacementId)
       ? scaleLoadForReps(
-          followed,
-          Math.min(
-            ...from
-              .lastSets!.filter((set) => sameWeight(set.weight, followed))
-              .map((set) => set.reps)
-          ),
+          load.weight,
+          load.reps,
           unitChanged ? reps : (baseReps ?? reps),
           unit,
           { exerciseId: replacementId, smallPlates: from.smallPlates }
-        )
-      : null;
+        ) || load.weight
+      : load.weight;
+  const back = last?.climbing;
+  const way = restingFrom(planned);
+  const full =
+    lastWeight > 0 ? (last ? atSlotReps(last) : lastWeight) : seeded.weight;
+  // On its way back up it goes on from the last session as the slot's own
+  // lift would (`nextOnTheWayBack`), or holds what was lifted where that fell
+  // short. In a slot lifted since its rest,
+  // one last done at its own weight is back at it already.
+  const climb = back
+    ? {
+        weight: back.missed
+          ? atSlotReps(back)
+          : nextOnTheWayBack(
+              way ? loweredTo(way, full) : { from: full },
+              atSlotReps(back),
+              true,
+              replacementId,
+              from.smallPlates === true,
+              unit
+            ),
+        missed: back.missed,
+      }
+    : lastWeight > 0 && way?.lifted
+      ? { weight: full, missed: false }
+      : undefined;
   return normalizeExercise({
     name: getExerciseById(replacementId)?.name ?? replacementId,
     exerciseId: replacementId,
     instanceId: planned.instanceId,
     sets,
     reps,
-    weight:
-      (moved !== null && moved > 0 ? moved : null) ??
-      (from.lastWeight !== undefined && from.lastWeight > 0
-        ? from.lastWeight
-        : seeded.weight),
+    ...standInLoads(
+      planned,
+      {
+        exerciseId: replacementId,
+        reps,
+        movementCategory: seeded.movementCategory,
+      },
+      full,
+      from.smallPlates === true,
+      unit,
+      climb
+    ),
     movementCategory: seeded.movementCategory,
     baseReps,
     progressionType: planned.progressionType,
@@ -161,24 +211,50 @@ export function swappedForToday(
   });
 }
 
+/** A slot asked for other reps, with a range or none. */
+function withReps(
+  slot: ProgramExercise,
+  { reps, repRangeMax }: { reps: number; repRangeMax?: number }
+): ProgramExercise {
+  const { repRangeMax: _old, ...rest } = slot;
+  return {
+    ...rest,
+    reps,
+    baseReps: reps,
+    ...(repRangeMax !== undefined ? { repRangeMax } : {}),
+  };
+}
+
 /**
  * The lift a kept swap leaves in the plan, before today's sets move it: the
  * exercise done today, in the planned lift's slot and at the plan's sets
- * (a shortened session's are the session's alone, and a floor deadlift
- * never takes more than three sets).
+ * (a shortened session's are the session's alone, and a floor deadlift and
+ * a lowering-only pull-up never take more than three sets).
+ *
+ * A step of the same push-up or pull-up (H5) keeps the way back the slot had
+ * (`swappedFrom`): knee push-ups in the place of a floor plan's push-ups are
+ * still there for the bench press a gym brings back. Not a full pull-up: it
+ * is what they have worked up to, and a gym's pulldown is no step on.
  */
 export function keptSwap(
   planned: ProgramExercise,
   ranToday: ProgramExercise
 ): ProgramExercise {
-  const floorDeadlift = isFloorDeadlift(ranToday.exerciseId);
+  const threeSets = stopsAtThreeSets(ranToday.exerciseId);
+  const back =
+    planned.swappedFrom &&
+    planned.swappedFrom.exerciseId !== ranToday.exerciseId &&
+    isStepOf(planned.exerciseId, ranToday.exerciseId) &&
+    !UNASSISTED_PULL_IDS.has(ranToday.exerciseId)
+      ? planned.swappedFrom
+      : undefined;
   return normalizeExercise({
     ...ranToday,
     instanceId: planned.instanceId,
-    sets: floorDeadlift ? Math.min(planned.sets, 3) : planned.sets,
+    sets: threeSets ? Math.min(planned.sets, 3) : planned.sets,
     ...(planned.baseSets !== undefined
       ? {
-          baseSets: floorDeadlift
+          baseSets: threeSets
             ? Math.min(planned.baseSets, 3)
             : planned.baseSets,
         }
@@ -189,5 +265,6 @@ export function keptSwap(
     plateauCount: 0,
     performanceHistory: [],
     lastPerformance: null,
+    ...(back ? { swappedFrom: back } : {}),
   });
 }

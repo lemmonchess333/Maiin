@@ -9,13 +9,16 @@
 import { Toggle } from "@/components/ui/Toggle";
 import OptionCard from "@/components/onboarding/OptionCard";
 import ChoiceArt from "@/components/onboarding/ChoiceArt";
+import PullUpsQuestion from "@/components/onboarding/PullUpsQuestion";
 import { smallPlatesHint } from "@/lib/liftRules";
 import { noEquipmentPullNote } from "@/features/program/noEquipment";
 import {
+  asksPullUps,
   pullUpBarWhenChosen,
   takesBarbellAtHome,
   takesPullUpBar,
   takesSmallPlates,
+  type PullUps,
 } from "@/features/program/programLabels";
 import type { LiftUnit } from "@/lib/liftLoad";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
@@ -79,6 +82,8 @@ export default function LiftKitQuestion({
   onBarbellAtHomeChange,
   pullUpBar,
   onPullUpBarChange,
+  pullUps,
+  onPullUpsChange,
   smallPlates,
   onSmallPlatesChange,
   liftUnit,
@@ -96,6 +101,10 @@ export default function LiftKitQuestion({
    *  (`pullUpBarWhenChosen`). */
   pullUpBar: boolean;
   onPullUpBarChange: (has: boolean) => void;
+  /** How many pull-ups they can do (H5), asked under the level where the
+   *  plan would hand them out. */
+  pullUps: PullUps | undefined;
+  onPullUpsChange: (pullUps: PullUps) => void;
   smallPlates: boolean;
   onSmallPlatesChange: (has: boolean) => void;
   /** The unit the plates are in, for the small plates' line. */
@@ -109,7 +118,8 @@ export default function LiftKitQuestion({
   const pullNote = noEquipmentPullNote(
     equipment,
     pullUpBar,
-    experienceConfirmed ? experience : undefined
+    experienceConfirmed ? experience : undefined,
+    pullUps
   );
   return (
     <>
@@ -217,6 +227,11 @@ export default function LiftKitQuestion({
           />
         ))}
       </div>
+      {equipmentConfirmed &&
+        experienceConfirmed &&
+        asksPullUps(equipment, pullUpBar, experience) && (
+          <PullUpsQuestion value={pullUps} onChange={onPullUpsChange} />
+        )}
     </>
   );
 }
