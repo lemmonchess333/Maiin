@@ -86,6 +86,10 @@ describe("the words", () => {
     expect(fact("about 50 min")).toHaveClass("whitespace-nowrap");
     expect(fact("Z5 166–184 bpm")).toHaveClass("min-w-0");
     expect(fact("Z5 166–184 bpm")).not.toHaveClass("whitespace-nowrap");
+    // After the zone, never inside the range.
+    expect(
+      screen.getAllByText((_, el) => el?.textContent === "166–184 bpm")[0]
+    ).toHaveClass("whitespace-nowrap");
   });
 
   it("always has a line above the name", () => {
