@@ -366,7 +366,7 @@ function buildOrphanSubscriptionAlert({ alert, uid, sandbox }) {
     : [
         "Someone deleted their Tropos account, and the subscription they bought on troposfit.com can still charge their card.",
         "Find the customer in RevenueCat and cancel the subscription, unless they have done it already. If its last renewal was refused, check afterwards that the payment isn’t tried again.",
-        "Tropos’s reminders before a renewal stop with the account, so nothing else tells them.",
+        "Tropos’s reminders before a renewal stop with the account.",
       ];
   if (sandbox)
     lines.push("This is a sandbox purchase, so no real card is charged.");

@@ -68,6 +68,8 @@ describe("deleting an account with a website subscription", () => {
     expect(email.to).toBe("support@troposfit.com");
     expect(email.text).toContain("RevenueCat customer: alice");
     expect(email.text).toMatch(/cancel the subscription/);
+    // RevenueCat's own email before a renewal may still reach them.
+    expect(email.text).not.toMatch(/nothing else/);
     expect(email.idempotencyKey).toContain("alice");
     expect(queued(ctx.firestore)).toEqual([]);
     await runJob(ctx.firestore, now + DAY);
