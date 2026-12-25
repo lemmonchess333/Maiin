@@ -11,7 +11,6 @@ import {
   WEEKLY_BODY,
   WEEKLY_CARD,
   WEEKLY_LINE_UNDER_BAND,
-  WEEKLY_SEGMENTS,
   WEEKLY_WORDS_ROW,
 } from "./challengeBoxes";
 import { WEEKLY_CARD_HEIGHT } from "./WeekTop";
@@ -81,10 +80,6 @@ export default function WeeklyChallengeCardSkeleton({
     >
       <ChallengeMedalBandSkeleton />
       <div className={WEEKLY_BODY}>
-        <div className={WEEKLY_SEGMENTS}>
-          <Bar className="h-2 flex-1 rounded-full" />
-          <Bar className="h-2 flex-1 rounded-full" />
-        </div>
         <div className={WEEKLY_WORDS_ROW}>
           <LineBar text={WEEKLY_LINE_UNDER_BAND} className="w-44" />
         </div>

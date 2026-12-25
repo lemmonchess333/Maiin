@@ -1188,7 +1188,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Every search result has its picture** and one line of facts, in the diary's shape, so six fit above the keyboard where fewer than four did.
 - **Home keeps today's lift when only the runs are missing.** A race plan's week that could not be built took the whole of Home's training away. The lift and the week are drawn now, over one line, "Your runs for this week haven't loaded.", with Retry. With nothing known about today, the notice is a card with its own Retry in place of a button to another screen.
 - **A recap slide has one figure.** The weekly review had five of one size in four colours, each a line above its unit. "6 sessions" leads now, with what it is made of under it, and the rest are ruled rows with the figure beside its unit at the right. The week ahead counts the runs it lists, and its button is docked like the first slide's.
-- **The weekly challenge is counted in segments,** one a lift, so what is left can be seen without reading it. It stands on the page beside its medal with no box of its own, and the week's leaders keep a card.
+- **The weekly challenge is counted in segments,** one a lift, so what is left can be seen without reading it. It stands on the page beside its medal with no box of its own, and the week's leaders keep a card. (Turned down on 25 December, §14as.)
 - **A Space opens on its photograph,** from the top of the screen behind Back and Share down to the Space's name, in the way Home does at half the height (`photo-hero--short`). A race's page leads with the days to go, then Train for this race as its one filled button; entering it and starting a race circle share a line under it. Five buttons stood in one card, two of them Join.
 - **A profile has its way back while it loads,** over the boxes it is about to fill, where it was a spinner alone. A best shows the trophy there as everywhere; a star is a favourite.
 - **A page under Progress is named by what it holds.** Lifting, Running, Body and Food stood under the title "Progress", each with its own name in small below it in its own colour. The page's name is the title now, with the way back above it, and the ranges have the width of the page. Body's Log weight is in its header.
@@ -1216,3 +1216,13 @@ The league's card was taken off Together to keep the page calm, and nothing took
 The league page opens on what a league is (`LeagueIntro`) in place of three grey paragraphs: the five badges on the flat page with the person's own the largest, a heading, how points work in one line, what the league is waiting for, what joining shows and to whom, and Join, the page's one filled button. How a week moves you is two lines under it.
 
 Last week's result is revealed on the league page, not on Social, so its See your league closes it. The finish screens have no league line. The card, its loading shape and the finish's line are deleted.
+
+### 14as. Together keeps its earlier layout (owner, 25 December 2026)
+
+Shown fifteen screens before and after the light pass, the owner preferred Together as it was: the weekly challenge had lost its card.
+
+- **The weekly challenge is one white card**: the medal at 72 px with the time left, the name on one line at 18 px and who is in it beside it, a line, the week's count, then Join challenge, outlined while Start a circle is the page's filled button (`SECONDARY_ON_CARD_EDGE`). The segments, the medal at 126 px and the name at a page title's size are gone (§14ao).
+- **Its small type is 12, 14 and 16 px** (`compact-type` in `index.css`). At 13, 15 and 17 the lines wrapped and Discover left the first screen. The sheets it opens keep the app's own steps.
+- **The lines between its rows run edge to edge** (`divide-y`), as they did.
+- **The league's row stays** (§14ar), as the last row of the joined challenges' card, 44 pt tall: a card of its own there put Discover's heading under the tab bar. With no challenge joined, it is a card on its own.
+- **What it took from the light pass**: the shared colours, icons, tab bar, picked segment and Barlow, and the repairs to spoken names, contrast, larger text and dates.

@@ -926,6 +926,20 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
+  it("text-lg is in one shared class string: the weekly challenge's name", () => {
+    /* The owner wanted Together's card back at its earlier size and layout
+       (25 December 2026, DESIGN_DECISIONS §14as). Class strings kept in a
+       `.ts` file are outside the scan above. */
+    const shared = readdirSync(srcRoot, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.includes("__tests__"))
+      .filter((file) =>
+        /["'`\s]text-lg["'`\s]/.test(
+          readFileSync(resolve(srcRoot, file), "utf8")
+        )
+      );
+    expect(shared).toEqual(["features/challenges/challengeBoxes.ts"]);
+  });
+
   it("a heading size carries its own tracking and line height", () => {
     /* `--text-*--letter-spacing` and `--line-height` in index.css. A
        tighter one beside the name made two headings of one size. */

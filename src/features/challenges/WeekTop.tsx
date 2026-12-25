@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
-import { WEEK_TOP } from "./challengeBoxes";
+import { cn } from "@/lib/utils";
+import { WEEK_ROWS, WEEK_TOP } from "./challengeBoxes";
 
 /** The remembered heights of This week's top and of the weekly card in
  *  it, by name: one of each for an account. */
@@ -55,7 +56,7 @@ export default function WeekTop({
   return (
     <div
       ref={loading ? undefined : measure}
-      className={WEEK_TOP}
+      className={cn("peer", WEEK_TOP)}
       style={loading && top !== null ? { minHeight: top } : undefined}
     >
       {weekly}
@@ -63,7 +64,11 @@ export default function WeekTop({
         <div
           aria-hidden="true"
           data-testid="joined-challenges-loading"
-          className="min-h-0 flex-1 rounded-2xl bg-muted motion-safe:animate-pulse"
+          data-week-rows=""
+          className={cn(
+            "min-h-0 flex-1 rounded-xl bg-muted motion-safe:animate-pulse",
+            WEEK_ROWS
+          )}
         />
       )}
       {children}

@@ -27,10 +27,12 @@ import { useLeague } from "./useLeague";
 export default function LeagueRow({
   uid,
   refreshRef,
+  className,
 }: {
   uid: string;
   /** The page's pull to refresh reads the league again too. */
   refreshRef?: MutableRefObject<(() => void) | null>;
+  className?: string;
 }) {
   const { profile } = useAuth();
   const league = useLeague(uid);
@@ -68,7 +70,8 @@ export default function LeagueRow({
       className={cn(
         cardClasses({ size: "compact", tone: "flat", padded: false }),
         "flex items-center gap-[12px] p-3",
-        PRESS_CARD
+        PRESS_CARD,
+        className
       )}
     >
       <TierBadge tier={tier} size={36} className="shrink-0" />

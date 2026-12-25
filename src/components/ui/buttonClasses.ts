@@ -112,6 +112,15 @@ const BASE_CLASSES = [
  * (the prior `${THEME.running}1A` — 1A hex alpha ≈ 10%). The token is
  * theme-invariant — coral is a fixed sport-coding identity, identical in
  * light and dark. */
+/** The outline a secondary button takes on a white card where it is the
+ *  card's own way on: Together's Join challenge, as it was before the light
+ *  pass (owner, 25 December 2026). Its fill is the card's own white: the
+ *  quiet plate's grey inside a line read as switched off. Dark has no border at all: the plate's
+ *  `chip-edge` is its edge, and a border under it, even a transparent one,
+ *  would push that lit line a pixel in from the pill's rim. */
+export const SECONDARY_ON_CARD_EDGE =
+  "border border-control-edge bg-card dark:border-0 dark:bg-[var(--quiet-fill)]";
+
 /** The edge a field takes, and an outline's one meaning: type, or choose,
  *  here (DESIGN_GUIDE §7). `--control-edge` is 3:1 on the card and the
  *  page in light. On dark it is the hairline `.ds-input` rests on: the

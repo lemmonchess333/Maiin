@@ -170,7 +170,7 @@ function SpaceCard({
           reaches them at larger text. */}
       <PhotoCaption onPhoto={!!photo} className="px-3.5">
         <p
-          className={`${CARD_SIZE[size].name} font-bold line-clamp-2 break-words ${
+          className={`${CARD_SIZE[size].name} font-bold leading-tight line-clamp-2 break-words ${
             photo ? "text-white" : "text-foreground"
           }`}
         >
@@ -336,7 +336,7 @@ function SpaceSearchRow({ def }: { def: SpaceDef }) {
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground line-clamp-2 break-words">
+        <span className="block text-sm font-semibold leading-tight text-foreground line-clamp-2 break-words">
           {def.name}
         </span>
         <span className="mt-0.5 block text-micro text-muted-foreground truncate">

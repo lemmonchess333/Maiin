@@ -237,6 +237,11 @@ describe("the Together page's order", () => {
     const league = within(week).getByRole("link", { name: /^Weekly league/ });
     expect(before(joined, league)).toBe(true);
     expect(league).toHaveAttribute("href", "/league");
+    // It is the last row of the joined challenges' card, so it costs the
+    // page 45px and Discover's heading stays on the first screen.
+    expect(joined).toHaveAttribute("data-week-rows");
+    expect(joined.parentElement!.lastElementChild).toBe(joined);
+    expect(joined.parentElement!.nextElementSibling).toBe(league);
 
     const circles = screen.getByRole("region", { name: "Circles" });
     expect(
