@@ -21,7 +21,7 @@
  *   - not a medical feature: it says what the plan does and who to see,
  *     never what is wrong or what to do about it
  *   - what hurts or that someone is ill is a health detail: analytics hears
- *     that the week changed, and not why
+ *     nothing of it, nor that it is better
  *
  * RUN-EASE-01 moved the easier week off N per-day `overrideRunDay` calls
  * onto one `applyEaseWeek` command. The composition is still thin, but a
@@ -538,7 +538,6 @@ export default function AdjustWeekSheet({
       if (change.kind !== "same") {
         // An easier week's marker goes with the week it was made for.
         clearEasedWeekKey(uid);
-        track("adjust_week_applied", { action: "changed" });
       }
       // The bone question's answer has more to say, on this sheet.
       if (change.kind === "same" && change.bone !== undefined) return;

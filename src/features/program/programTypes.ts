@@ -1262,8 +1262,8 @@ export interface ProgramState {
   /**
    * D2: the stretches the plan itself held no runs, oldest first, so their
    * weeks read as rest once the runs are back (`runsOffInWeek`). `until` is
-   * the day they came back, or the day something else was said. It says when
-   * and never why. `lifts` says the lifts waited with them. Written by
+   * the day they came back, or the day something else was said. `lifts` says the
+   * lifts waited with them, which only an illness makes them do. Written by
    * `runPauseChange.ts`.
    */
   runsOff?: { from: string; until: string; lifts?: true }[];

@@ -24,9 +24,10 @@
  *
  * A HEALTH DETAIL. The answer is stored only for an account that has agreed
  * to health details being stored (`hasCurrentHealthConsent`), only on the
- * owner's own programme, and "Better" takes it off. Analytics says that a
- * week was changed and never which of these was the reason
- * (docs/data-model.md).
+ * owner's own programme, and "Better" takes it off. What stays is the days
+ * (`ProgramState.runsOff`, whose `lifts` only an illness sets) and
+ * `runPlan.comingBack`, whose `fromPain` says that something hurt. Nothing
+ * of it goes to analytics or to the public profile (docs/data-model.md).
  *
  * Pure: the week these make is `pausedWeek` (`returnWeek.ts`), and the
  * writes are `runPauseChange.ts`.
