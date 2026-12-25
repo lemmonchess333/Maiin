@@ -700,11 +700,15 @@ export default function WorkoutSession({
     setRemoving((asked) => asked && { ...asked, open: false });
   const [keepQuestion, setKeepQuestion] = useState<{
     open: boolean;
-    kind: SwapQuestion["kind"];
+    /** The question on screen and the session it was asked of. */
+    asked: {
+      prescription: SessionPrescription;
+      question: SwapQuestion;
+    } | null;
     swaps: SwapToKeep[];
     /** Which question this is: the next one opens as the last closes. */
     id: number;
-  }>({ open: false, kind: "today", swaps: [], id: 0 });
+  }>({ open: false, asked: null, swaps: [], id: 0 });
   /** The saved sessions the swaps are counted over (`swapRuns.ts`), newest
    *  first; null until they are read. */
   const savedSessionsRef = useRef<Awaited<
@@ -2588,7 +2592,8 @@ export default function WorkoutSession({
 
   /** The session's swaps as Finish finds them: any whose plan was kept
    *  before settled, and the next question about the rest. A temporary
-   *  gym's session asks its usual question: what it swaps is that gym's. */
+   *  gym's session is offered no change of plan: what it swaps is that
+   *  gym's. */
   const swapsAtFinish = (finishing: SessionPrescription) =>
     finishSwaps(
       finishing,
@@ -2596,18 +2601,21 @@ export default function WorkoutSession({
         (setLogs[index] ?? []).some(
           (set) => set.completed && set.type !== "warmup"
         ),
-      equipmentOverride ? null : savedSessionsRef.current
+      savedSessionsRef.current,
+      !!equipmentOverride
     );
 
   /** Finish's answer to the question it asked, then the next one, or the
-   *  save. */
+   *  save. The question is the one on screen, kept from when it was asked:
+   *  the saved sessions can arrive while it is open, and worked out again
+   *  "Just for today" became "Keep my plan", for good. */
   const decideSwaps = async (keep: boolean) => {
-    const { prescription: settled, question } = swapsAtFinish(prescription);
-    const decided = question
-      ? answerSwaps(settled, question, keep)
+    const { asked } = keepQuestion;
+    const decided = asked
+      ? answerSwaps(asked.prescription, asked.question, keep)
       : prescription;
     setPrescription(decided);
-    setKeepQuestion((asked) => ({ ...asked, open: false }));
+    setKeepQuestion((shown) => ({ ...shown, open: false }));
     await handleFinish(decided);
   };
 
@@ -2661,14 +2669,14 @@ export default function WorkoutSession({
       decided ?? prescription
     );
     if (question) {
-      setKeepQuestion((asked) => ({
+      setKeepQuestion((shown) => ({
         open: true,
-        kind: question.kind,
+        asked: { prescription: finishing, question },
         swaps: question.indexes.map((index) => ({
           today: day.exercises[index]?.name ?? "",
           planned: plannedAt(index)?.name ?? "",
         })),
-        id: asked.id + 1,
+        id: shown.id + 1,
       }));
       return;
     }
@@ -2969,7 +2977,10 @@ export default function WorkoutSession({
         <KeepSwapSheet
           key={keepQuestion.id}
           open={keepQuestion.open}
-          kind={keepQuestion.kind}
+          kind={keepQuestion.asked?.question.kind}
+          onDay={
+            keepQuestion.asked?.question.onThisDay ? day.dayName : undefined
+          }
           swaps={keepQuestion.swaps}
           onDecide={decideSwaps}
           onClose={() =>

@@ -39,8 +39,8 @@ interface SlotDone {
 }
 
 /** The slots of a saved session that had `planned` in the plan and a set
- *  done in them. One skipped, or cut from a shortened session, says nothing
- *  either way. */
+ *  done in them. One skipped, cut from a shortened session, or swapped on
+ *  another gym's kit says nothing either way. */
 function slotsWith(session: SavedSession, { planned, today }: SwapPair) {
   const progression = session.programmeCompletion?.context?.progression;
   const prescription = progression?.prescription;
@@ -53,6 +53,7 @@ function slotsWith(session: SavedSession, { planned, today }: SwapPair) {
     const sets = Array.isArray(row) ? row : row?.sets;
     if (!sets?.some((set) => set.completed && set.type !== "warmup")) return;
     const swap = swaps?.find((entry) => entry.index === index);
+    if (swap?.otherKit && !swap.planKept) return;
     found.push({
       slot: base.instanceId,
       swap:
@@ -81,14 +82,15 @@ function running(rows: readonly SlotDone[][]): number {
  * `offer`: today makes three running, in this slot of the plan or over every
  * session that had the lift. Either: someone who swaps only the heavy squat
  * is swapping it every time, and a plan rebuilt with new slots does not
- * start the count again.
+ * start the count again. `inSlotOnly`: only the first is true, so the lift
+ * was done as planned on another day and the words name this one.
  *
  * `planKept`: they have been asked about this swap and kept their plan.
  */
 export function swapRunOf(
   pair: SwapPair,
   saved: readonly SavedSession[]
-): { offer: boolean; planKept: boolean } {
+): { offer: boolean; inSlotOnly: boolean; planKept: boolean } {
   const rows = saved.map((session) => slotsWith(session, pair));
   const planKept = rows.some((slots) =>
     slots.some((slot) => slot.swap?.planKept)
@@ -98,8 +100,12 @@ export function swapRunOf(
         rows.map((slots) => slots.filter((slot) => slot.slot === pair.slot))
       )
     : 0;
-  const before = Math.max(inSlot, running(rows));
-  return { offer: !planKept && before + 1 >= SWAP_RUN, planKept };
+  const everywhere = running(rows) + 1 >= SWAP_RUN;
+  return {
+    offer: !planKept && (everywhere || inSlot + 1 >= SWAP_RUN),
+    inSlotOnly: !everywhere,
+    planKept,
+  };
 }
 
 /** What Finish asks next about the session's swaps. */
@@ -109,6 +115,9 @@ export interface SwapQuestion {
   kind: "plan" | "today";
   /** The places in the session it is about. */
   indexes: number[];
+  /** The three sessions are this day's alone: on another day the planned
+   *  lift was done. */
+  onThisDay?: true;
 }
 
 /**
@@ -116,7 +125,9 @@ export interface SwapQuestion {
  * with none left. A swap whose plan was kept before is settled with no
  * question, and says so again, so the answer outlives the sessions read.
  * One question at a time: each swap three sessions running on its own, then
- * the usual one about the rest.
+ * the usual one about the rest. An exercise the session already has in the
+ * plan, or two swaps for the same one, is asked about as usual: put in the
+ * plan it would be there twice.
  */
 export function finishSwaps(
   prescription: SessionPrescription,
@@ -124,10 +135,13 @@ export function finishSwaps(
   trained: (index: number) => boolean,
   /** Saved sessions, newest first; null when they could not be read, which
    *  leaves every swap to the usual question. */
-  saved: readonly SavedSession[] | null
+  saved: readonly SavedSession[] | null,
+  /** The session is on another gym's kit: an answer given before still
+   *  holds, and no change of plan is offered. */
+  otherKit = false
 ): { prescription: SessionPrescription; question: SwapQuestion | null } {
   const { swaps = [], exercises, progressionBaseline } = prescription;
-  const offers: number[] = [];
+  const offers: { index: number; inSlotOnly: boolean }[] = [];
   const usual: number[] = [];
   const settled = swaps.map((swap) => {
     if (swap.keep !== undefined || !trained(swap.index)) return swap;
@@ -145,8 +159,19 @@ export function finishSwaps(
           )
         : null;
     if (run?.planKept) return { ...swap, keep: false, planKept: true as const };
-    (run?.offer ? offers : usual).push(swap.index);
-    return swap;
+    const alreadyIn =
+      progressionBaseline.some((ex) => ex.exerciseId === today?.exerciseId) ||
+      swaps.some(
+        (other) =>
+          other.index !== swap.index &&
+          exercises[other.index]?.exerciseId === today?.exerciseId
+      );
+    if (run?.offer && !otherKit && !alreadyIn)
+      offers.push({ index: swap.index, inSlotOnly: run.inSlotOnly });
+    else usual.push(swap.index);
+    return otherKit && !swap.otherKit
+      ? { ...swap, otherKit: true as const }
+      : swap;
   });
   const next: SessionPrescription = settled.some((swap, i) => swap !== swaps[i])
     ? { ...prescription, swaps: settled }
@@ -155,7 +180,11 @@ export function finishSwaps(
     prescription: next,
     question:
       offers.length > 0
-        ? { kind: "plan", indexes: offers.slice(0, 1) }
+        ? {
+            kind: "plan",
+            indexes: [offers[0].index],
+            ...(offers[0].inSlotOnly ? { onThisDay: true as const } : {}),
+          }
         : usual.length > 0
           ? { kind: "today", indexes: usual }
           : null,

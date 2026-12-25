@@ -25,6 +25,8 @@ interface KeepSwapSheetProps {
   /** Whether to change the plan for one swap made three sessions running,
    *  or the usual question about today's. */
   kind?: SwapQuestion["kind"];
+  /** The session's name, where only this day's sessions swapped it. */
+  onDay?: string;
   swaps: SwapToKeep[];
   onDecide: (keep: boolean) => Promise<void>;
   onClose: () => void;
@@ -33,6 +35,7 @@ interface KeepSwapSheetProps {
 export default function KeepSwapSheet({
   open,
   kind = "today",
+  onDay,
   swaps,
   onDecide,
   onClose,
@@ -74,7 +77,7 @@ export default function KeepSwapSheet({
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          {`You’ve done it in place of ${one.planned} the last ${SWAP_RUN} times. Swapped for the day, it starts where you left it. In your plan, it moves up as you do.`}
+          {`You’ve done it in place of ${one.planned} the last ${SWAP_RUN} times${onDay ? ` on ${onDay}` : ""}. Swapped for the day, it starts where you left it. In your plan, it moves up as you do.`}
         </p>
       </ChoiceSheet>
     );

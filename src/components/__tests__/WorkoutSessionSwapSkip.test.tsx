@@ -4,14 +4,18 @@
  * What the plan does with the answer is `sessionSwapCompletion.test.ts`'s.
  */
 import {
+  deferReads,
   readsAt,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
 } from "@/test/firestoreHarness";
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -445,6 +449,25 @@ describe("Swap for today", () => {
         { index: 0, keep: false, planKept: true },
       ]);
       expect(screen.queryByText(/in your plan\?$/)).toBeNull();
+    });
+
+    // The saved sessions landed between the question and the tap, the
+    // question was worked out again, and "Just for today" was stored as
+    // "Keep my plan", for good.
+    it("answers the question on screen, whatever arrives while it is open", async () => {
+      seedSwaps("three-late", [{}, {}]);
+      deferReads();
+      const complete = openSession();
+      await swapBench();
+      await finish(complete);
+      releaseAllReads();
+      resumeReads();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      fireEvent.click(screen.getByRole("button", { name: /^Just for today/ }));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([{ index: 0, keep: false }]);
     });
 
     it("the second time asks the usual question", async () => {

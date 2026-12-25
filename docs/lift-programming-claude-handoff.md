@@ -552,8 +552,11 @@ session that had the lift, whichever is longer; the planned lift or another
 exercise done in its place starts it again, and a session that skipped it
 says nothing. "Keep my plan" is stored on the session's swap (`planKept`)
 and carried to each later one, so neither question is asked about that swap
-again. A temporary gym's session asks only the usual question. Three is a
-Tropos heuristic. It goes through the kept swap and not Train's Replace,
+again. The change is not offered for an exercise the session already has in
+the plan, or on a temporary gym's kit, whose swaps are not counted
+(`otherKit`); where only one of two days is swapped the words name that
+day. The answer is to the question on screen, whatever loads while it is
+open. Three is a Tropos heuristic. It goes through the kept swap and not Train's Replace,
 because Replace works the new lift's weight out from the planned lift
 again instead of starting from the sets just done, and deleting the session
 would not undo it.

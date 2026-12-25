@@ -110,6 +110,23 @@ describe("three sessions running", () => {
     ).toBe(false);
   });
 
+  it("names the day where only one of two squat days is swapped", () => {
+    const light = squatted({ slot: "b" });
+    expect(swapRunOf(pair, [light, swapped(), light, swapped()])).toEqual({
+      offer: true,
+      inSlotOnly: true,
+      planKept: false,
+    });
+    expect(swapRunOf(pair, [swapped(), swapped()]).inSlotOnly).toBe(false);
+  });
+
+  it("a swap on another gym's kit is not one of them, nor a break in them", () => {
+    const away = swapped({ swap: { otherKit: true } });
+    expect(offers([away, away])).toBe(false);
+    expect(offers([swapped(), away])).toBe(false);
+    expect(offers([swapped(), away, swapped()])).toBe(true);
+  });
+
   it("counts both squat days together, and a plan rebuilt with new slots", () => {
     expect(offers([swapped({ slot: "b" }), swapped({ slot: "c" })])).toBe(true);
   });
@@ -169,6 +186,37 @@ describe("Finish's questions", () => {
         swapped({ swap: { planKept: true } }),
       ]).question
     ).toBeNull();
+  });
+
+  it("offers no change of plan for an exercise the session already has", () => {
+    const usual = { kind: "today", indexes: [0] };
+    const planned = today([{ index: 0 }]);
+    planned.progressionBaseline[1] = lift("leg-press", "p");
+    planned.exercises[1] = lift("leg-press", "p");
+    expect(finishSwaps(planned, all, run).question).toEqual(usual);
+    // Two lifts swapped for the same one.
+    const twice = today([{ index: 0 }, { index: 1 }]);
+    twice.exercises[1] = lift("leg-press", "p");
+    expect(finishSwaps(twice, all, run).question).toEqual({
+      kind: "today",
+      indexes: [0, 1],
+    });
+  });
+
+  it("on another gym's kit offers no change, and keeps an answer given", () => {
+    const away = finishSwaps(today([{ index: 0 }]), all, run, true);
+    expect(away.question).toEqual({ kind: "today", indexes: [0] });
+    expect(away.prescription.swaps).toEqual([{ index: 0, otherKit: true }]);
+    const kept = finishSwaps(
+      today([{ index: 0 }]),
+      all,
+      [swapped({ swap: { planKept: true } })],
+      true
+    );
+    expect(kept.question).toBeNull();
+    expect(kept.prescription.swaps).toEqual([
+      { index: 0, keep: false, planKept: true },
+    ]);
   });
 
   it("is about that swap alone: another exercise is asked about as usual", () => {
