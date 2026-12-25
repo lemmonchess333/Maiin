@@ -1211,7 +1211,7 @@ Props were a flame on a post, a heart in the notices and gold when given, so one
 
 ### 14ar. The league is one quiet row (owner, 24 December 2026)
 
-The league's card was taken off Together to keep the page calm, and nothing took its place: `/league` could be opened only from a notice its members get, while the App Store words, the website and the press page promise a weekly league. One row now closes This week, under the challenges (`LeagueRow`): the tier's badge, "Weekly league", and one line that is true today ("Starts once 10 people have joined", "You’re in · your group starts on Monday", "4th of 18 · 3 days left"). Join is on the page it opens, not on Together.
+The league's card was taken off Together to keep the page calm, and nothing took its place: `/league` could be opened only from a notice its members get, while the App Store words, the website and the press page promise a weekly league. One row now closes the page (`LeagueRow`; in This week until 25 December, §14as): the tier's badge, "Weekly league", and one line that is true today ("Starts once 10 people have joined", "You’re in · your group starts on Monday", "4th of 18 · 3 days left"). Join is on the page it opens, not on Together.
 
 The league page opens on what a league is (`LeagueIntro`) in place of three grey paragraphs: the five badges on the flat page with the person's own the largest, a heading, how points work in one line, what the league is waiting for, what joining shows and to whom, and Join, the page's one filled button. How a week moves you is two lines under it.
 
@@ -1226,7 +1226,7 @@ On Together the weekly challenge had lost its card.
 - **The weekly challenge is one white card**: the medal at 72 px with the time left, the name on one line at 18 px and who is in it beside it, a line, the week's count, then Join challenge, outlined while Start a circle is the page's filled button (`SECONDARY_ON_CARD_WHITE`). The segments, the medal at 126 px and the name at a page title's size are gone (§14ao).
 - **Its small type is 12, 14 and 16 px** (`compact-type` in `index.css`). At 13, 15 and 17 the lines wrapped and Discover left the first screen. The sheets it opens keep the app's own steps.
 - **The lines between its rows run edge to edge** (`divide-y`), as they did.
-- **The league's row stays** (§14ar), as the last row of the joined challenges' card, 44 pt tall: a card of its own there put Discover's heading under the tab bar. With no challenge joined, it is a card on its own.
+- **The league's row stays** (§14ar), as the last card on the page, under Discover's challenges. In This week it pushed Discover's search behind the tab bar, which the earlier layout shows, and joined to the challenges' card it read as a second card tucked under the first.
 - **What it took from the light pass**: the shared colours, icons, tab bar, picked segment and Barlow, and the repairs to spoken names, contrast, larger text and dates.
 
 ### 14at. The Pro offer goes back to three reasons (owner, 25 December 2026)
@@ -1234,7 +1234,7 @@ On Together the weekly challenge had lost its card.
 The owner preferred the trial offer as it was (§14as): a photograph beside three reasons. The price change of 24 December had cut the reasons to one, and the light pass moved the small print under the plans and set the page a step larger.
 
 - **The order is the earlier one**: the plan just built, the heading, the lead, the photograph beside three reasons, the small print, the plans, what stays free, the trial's days, the links. At 393 px every box above the reasons, and the footer, stands where the live app of 25 December has it, and the yearly plan is whole on the first screen. For someone whose long race plan waits on Pro, the line that says so starts the plans lower, and the button covers most of the yearly one.
-- **Three reasons, each true of the person** (`trialOfferReasons`): the meals Pro reads, then higher carbs on training days where theirs would move, the target that adapts, and charts past 3 months. A long race plan that waits on Pro leads; a target set by hand is never sold as one that adapts, and readiness takes its place.
+- **Three reasons, each true of the person** (`trialOfferReasons`): the meals Pro reads, then higher carbs on training days where theirs would move, the target that adapts, and charts past 3 months. At 320 px the last two take two lines each, so the top of the yearly plan shows on the first screen. A long race plan that waits on Pro leads; a target set by hand is never sold as one that adapts, and readiness takes its place.
 - **"From day one" is gone from the lead**, since the target needs two weeks and the charts three months: it reads "Your plan stays free. Pro adds:". The small print says what waits.
 - **The plans are outlined cards with a radio that fills** (`PlanPicker`), on the trial offer, the Pro page and the Pro sheet.
 - **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), on all three. In rem, so they grow with the phone's text.
@@ -1245,10 +1245,10 @@ The owner preferred the trial offer as it was (§14as): a photograph beside thre
 The third of the four screens that were better before (§14as).
 
 - **What was worse.** The empty boxes had become grey ticks, the plates had a row of their own inside the table, and larger type pushed the note under the Log button.
-- **What came back.** An empty outlined box per set, filled when it is tapped; "Best" under a best's tick; the plates as one quiet line under the table and the calculator in the kg heading; the outline on Add set, Rest, Effort, Undo and the rest's buttons; the cross at the top right; the rest's clock at 25 px and the Log button at 44; a hold timed by the button in its own card; effort in RPE under each set to do. The type is 12, 14 and 16 px (`compact-type`), with weight and reps at 18, and grows with the phone's text as before.
-- **What stays from the pass.** Its page, card and sport colours, the icons, the font files, the rise over the page and the rest coming up from behind the bar, the spoken name of each box ("Mark set 2 complete"), warm-ups left out of the strip's bars, Undo there for the whole rest, and the list fading under the header.
+- **What came back.** An empty outlined box per set, filled when it is tapped; "Best" under a best's tick; the plates as one quiet line under the table and the calculator in the kg heading; the outline on Add set, Rest, Effort, Undo, the rest's buttons and the exercise menu's; the strip's bars filling from the first warm-up; the cross at the top right; the rest's clock at 25 px and the Log button at 44; a hold timed by the button in its own card; effort in RPE under each set to do. The type is 12, 14 and 16 px (`compact-type`), with weight and reps at 18, and grows with the phone's text as before.
+- **What stays from the pass.** Its page, card and sport colours, the icons, the font files, the rise over the page and the rest coming up from behind the bar, the spoken name of each box ("Mark set 2 complete"), Undo there for the whole rest (leaving part way through it, it put Log under a thumb on its way to Undo), and the list fading under the header.
 - **The plates are the set in hand's.** The line used to give the working weight's plates all through the warm-ups. It says "Just the bar" for an empty bar, and "10 kg a side" for 40 kg.
-- **Not touched:** the empty workout, the finish, an exercise's own page, and the sheets a workout opens.
+- **Not touched:** the empty workout, the finish, an exercise's own page, and the other sheets a workout opens.
 
 ### 14av. Settings, Nutrition keeps its earlier layout (owner, 25 December 2026)
 

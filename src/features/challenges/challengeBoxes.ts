@@ -13,21 +13,10 @@ export const TOGETHER_STACK = "space-y-8";
 /** A section: its heading, then its cards. */
 export const TOGETHER_SECTION = "space-y-3";
 
-/** This week above the league: the weekly card, then the challenges the
- *  person joined and any that have just ended. One box with a section's
+/** This week: the weekly card, then the challenges the person joined and
+ *  any that have just ended. One box with a section's
  *  own gap, so its height can be held while they are read. */
 export const WEEK_TOP = "flex flex-col gap-3";
-
-/** The challenges the person joined, when they end This week's top: the
- *  league's row is the last row of that card (`WEEK_LEAGUE`), not a card
- *  of its own under it. On its own it took 77px and put Discover's heading
- *  under the tab bar (owner, 25 December 2026). */
-export const WEEK_ROWS = "last:rounded-b-none";
-/** The league's row, straight after the top: joined to those rows where
- *  they are the last thing in it, and a card on its own where there are
- *  none. Said in CSS, so the row is never taken down and read again. */
-export const WEEK_LEAGUE =
-  "peer-has-[[data-week-rows]:last-child]:-mt-[13px] peer-has-[[data-week-rows]:last-child]:rounded-t-none peer-has-[[data-week-rows]:last-child]:py-0.5 peer-has-[[data-week-rows]:last-child]:[&>:first-child]:scale-[0.8] peer-has-[[data-week-rows]:last-child]:active:scale-100 peer-has-[[data-week-rows]:last-child]:active:bg-muted/40";
 
 /** The weekly challenge's card. */
 export const WEEKLY_CARD = "rounded-2xl bg-card surface-flat overflow-hidden";

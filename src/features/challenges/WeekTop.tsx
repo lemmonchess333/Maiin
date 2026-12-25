@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
-import { cn } from "@/lib/utils";
-import { WEEK_ROWS, WEEK_TOP } from "./challengeBoxes";
+import { WEEK_TOP } from "./challengeBoxes";
 
 /** The remembered heights of This week's top and of the weekly card in
  *  it, by name: one of each for an account. */
@@ -9,12 +8,12 @@ export const WEEK_TOP_HEIGHT = "together-week";
 export const WEEKLY_CARD_HEIGHT = "together-weekly";
 
 /**
- * This week above the league: the weekly challenge's card, then the
+ * This week: the weekly challenge's card, then the
  * challenges the person joined and any that have just ended.
  *
  * Which challenges someone is in is read after the page is drawn, and
  * each one is a row under the weekly card: without a place held for them
- * the rows land and push the league and Circles down a row each. So the
+ * the rows land and push Discover down a row each. So the
  * box remembers how tall it was the last time it was drawn for this
  * account, and while it is `loading` it is that tall again, with one block
  * where the rows were. The first time there is nothing to remember, and it
@@ -56,7 +55,7 @@ export default function WeekTop({
   return (
     <div
       ref={loading ? undefined : measure}
-      className={cn("peer", WEEK_TOP)}
+      className={WEEK_TOP}
       style={loading && top !== null ? { minHeight: top } : undefined}
     >
       {weekly}
@@ -64,11 +63,7 @@ export default function WeekTop({
         <div
           aria-hidden="true"
           data-testid="joined-challenges-loading"
-          data-week-rows=""
-          className={cn(
-            "min-h-0 flex-1 rounded-xl bg-muted motion-safe:animate-pulse",
-            WEEK_ROWS
-          )}
+          className="min-h-0 flex-1 rounded-xl bg-muted motion-safe:animate-pulse"
         />
       )}
       {children}

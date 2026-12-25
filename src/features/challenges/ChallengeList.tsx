@@ -13,7 +13,6 @@ import { Spinner } from "@/components/ui/Spinner";
 import { cardClasses } from "@/components/ui/cardClasses";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { useUid } from "@/lib/auth";
@@ -22,12 +21,7 @@ import {
   useChallenges,
   type Challenge,
 } from "./useChallenges";
-import {
-  TOGETHER_SECTION,
-  TOGETHER_STACK,
-  WEEK_LEAGUE,
-  WEEK_ROWS,
-} from "./challengeBoxes";
+import { TOGETHER_SECTION, TOGETHER_STACK } from "./challengeBoxes";
 import WeekTop from "./WeekTop";
 import { featuredChallengesFirst } from "./challengeOrder";
 import {
@@ -62,9 +56,9 @@ const LIST_CARD = cardClasses({
  *
  *   Circles    `circles`, the person's Circles (or the start-or-join card)
  *   This week  the weekly challenge (`WeeklyChallengeCard`), the
- *              challenges the person joined, any that ended this week,
- *              and one quiet row for the weekly league (`LeagueRow`)
- *   Discover   `spaces` (races and Spaces), then the challenges not joined
+ *              challenges the person joined and any that ended this week
+ *   Discover   `spaces` (races and Spaces), the challenges not joined, then
+ *              one quiet row for the weekly league (`LeagueRow`)
  */
 export function ChallengeList({
   refreshRef,
@@ -195,11 +189,7 @@ export function ChallengeList({
           }
         >
           {!loading && joined.length > 0 && (
-            <ul
-              aria-label="Your challenges"
-              data-week-rows=""
-              className={cn(LIST_CARD, WEEK_ROWS)}
-            >
+            <ul aria-label="Your challenges" className={LIST_CARD}>
               {joined.map((ch) => (
                 <JoinedChallengeRow
                   key={ch.id}
@@ -225,14 +215,6 @@ export function ChallengeList({
               />
             ))}
         </WeekTop>
-        {uid && (
-          <LeagueRow
-            key={uid}
-            uid={uid}
-            refreshRef={leagueRefreshRef}
-            className={WEEK_LEAGUE}
-          />
-        )}
       </section>
 
       <section aria-labelledby={discoverId} className="space-y-5">
@@ -264,6 +246,9 @@ export function ChallengeList({
                 </ul>
               </div>
             )}
+        {/* Last on the page (owner, 25 December 2026): in This week it hid
+            Discover's search behind the tab bar. */}
+        {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
       </section>
 
       {/* The challenge a row opened: its picture, goal, board, and Join or

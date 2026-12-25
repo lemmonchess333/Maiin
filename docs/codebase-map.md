@@ -242,8 +242,8 @@ bond stored before then is deleted with either member's account and by
 
 ### league/
 
-Weekly leagues (Soc15 call 3): `LeagueRow.tsx` (the one quiet row last in
-Together's This week, the way into the page), `LeagueIntro.tsx` (the page's
+Weekly leagues (Soc15 call 3): `LeagueRow.tsx` (the one quiet row last on
+Together, the way into the page), `LeagueIntro.tsx` (the page's
 first screen: the five badges, how points work, Join or what you are waiting
 for), `LeagueResultGate.tsx` / `LeagueResultReveal.tsx` (the Monday result,
 once per device, over the league page), `TierBadge.tsx` (the five drawn
@@ -257,7 +257,7 @@ league line until 24 December 2026; neither is drawn.
 
 - `useChallenges.ts` — Challenge data hook
 - `ChallengeList.tsx` / `ChallengeCard.tsx` — Challenge UI components
-- `WeeklyChallengeCard.tsx` / `WeeklyChallengeCardSkeleton.tsx` — the week's challenge and its loading shape, drawn in the same boxes (`challengeBoxes.ts`); `WeekTop.tsx` holds the place of everything above the league while memberships are read
+- `WeeklyChallengeCard.tsx` / `WeeklyChallengeCardSkeleton.tsx` — the week's challenge and its loading shape, drawn in the same boxes (`challengeBoxes.ts`); `WeekTop.tsx` holds the place of This week while memberships are read
 - `__tests__/useChallenges.test.ts`
 
 ### streaks/

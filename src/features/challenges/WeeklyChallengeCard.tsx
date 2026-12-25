@@ -308,7 +308,8 @@ export default function WeeklyChallengeCard({
         ) : (
           /* Leave drops under once the button would be narrower than its
              words need: at double text and 320 px "progress" ran out of
-             the black. */
+             the black. The button's sides are 12px, so beside Leave at
+             320 px "Start your next lift" is one line. */
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={busy}
@@ -318,7 +319,10 @@ export default function WeeklyChallengeCard({
               }}
               rightIcon={<ChevronRight size={16} />}
               {...actionStyle}
-              className={cn("min-w-0 flex-[1_1_11em]", actionStyle.className)}
+              className={cn(
+                "min-w-0 flex-[1_1_11em] px-[12px]",
+                actionStyle.className
+              )}
             >
               {ctaLabel}
             </Button>

@@ -787,8 +787,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "link", name: /^Weekly league\b/ } },
     ],
     expected:
-      "Together: the Circles, this week's challenges with one quiet row for " +
-      "the weekly league under them, and Discover, past their skeletons.",
+      "Together: the Circles, this week's challenges, and Discover with one " +
+      "quiet row for the weekly league at its end, past their skeletons.",
   },
   {
     id: "social-feed",
