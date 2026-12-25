@@ -32,11 +32,18 @@ A close look at every grip before its clip was paid for then found the Reverse
 Barbell Curl drawn underhand and a T-Bar Row bracket that stopped in mid-air.
 Both are [corrected](releases/2026-12-24-reverse-grip/README.md). The Pendlay row's upper
 arm was in the helping purple in one position and white in the other; it is
-[white in both](releases/2026-12-25-row-arm/README.md).
+[white in both](releases/2026-12-25-row-arm/README.md). The Decline Dumbbell Press's far
+hand showed its palm side again; it is
+[drawn as a left hand](releases/2026-12-25-decline-hand/README.md) now, and so is
+the Pendlay row's [near hand](releases/2026-12-25-pendlay-hand/README.md), which was a
+second right hand.
 
 The Goblet Squat to Bench got its first drawings the next day, and three sets
 had their purple put right before their videos were made
-([records](releases/2026-12-25-bench-squat-and-colours/README.md)).
+([records](releases/2026-12-25-bench-squat-and-colours/README.md)). The last hands
+that were the wrong hand, or had no thumb, were found by looking at every hand
+of every lift, and redrawn: [two](releases/2026-12-25-curl-and-row-hands/README.md) in the
+next batch of videos and [six](releases/2026-12-25-six-hands/README.md) elsewhere.
 
 All **153 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and

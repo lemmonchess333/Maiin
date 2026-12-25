@@ -1,0 +1,141 @@
+{
+  "exerciseId": "incline-db-curl",
+  "version": "anatomy-v3-2026-12-25-hands-v1",
+  "width": 817,
+  "height": 861,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T13:30:00+00:00",
+  "reference": {
+    "path": "form-frames/incline-db-curl/1.webp",
+    "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968"
+  },
+  "cueSha256": "df9ce957090965f7984da9058158a3ba3313a3460ec42da9893e5d79b86ca04d",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/incline-db-curl/1.webp",
+      "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/1.webp",
+        "sha256": "eaf58375c5bab009b5914b2c94529f22033776c3708a18b94cb782cf347ad959"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/2.webp",
+      "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/1.webp",
+        "sha256": "eaf58375c5bab009b5914b2c94529f22033776c3708a18b94cb782cf347ad959"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/3.webp",
+      "sha256": "61cf1f7bcc76f0eaaa244b5b0c60e98e0ebeaa12b05c0694e6ba74ceb0b42d30",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/3.webp",
+        "sha256": "865cd1b9d0d7a018d59c7015250e5f44d089a59124e8a96027b05bebbcc5d7e7"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/4.webp",
+      "sha256": "9db1739864c33c16a823488e7d47b5e852549865f0cd78a9f343c17bc50c5941",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/4.webp",
+        "sha256": "613bb24e96abb57a18a7563480f5c47282f007520c97c59ca03ee27a57a19a5d"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/5.webp",
+      "sha256": "b59c5e8a3b4db8145e8ecec5bc59806102f5c6aef62fe451dc1e66a309ad67f3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/2.webp",
+        "sha256": "40d37ca9e9f2c152396b3099cd5bcc66bd450405fcf5324c343d95fef530bbdf"
+      }
+    },
+    {
+      "path": "form-frames/incline-db-curl/6.webp",
+      "sha256": "ee2c282364313b256e900f4ed21c4b0bdceeedaf829e61f6de553d97ff116968",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/incline-db-curl/2026-12-24-redraw/1.webp",
+        "sha256": "eaf58375c5bab009b5914b2c94529f22033776c3708a18b94cb782cf347ad959"
+      }
+    }
+  ],
+  "changes": [
+    "The far hand was a second right hand: halfway up and on the way down its thumb came from the little-finger side, and at the top a stray thumb tip showed there. It is a left hand now, with the thumb coming from the outer side over the tops of the index and middle fingers, and hidden behind the fingers at the top.",
+    "The body, the near hand, the bench and both dumbbells are the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah do it continue till u run out of credits",
+    "context": "25 December 2026. The owner found the decline press's far hand was a copy of the other arm's. Every hand of the next batch was then looked at finger by finger before its video was paid for, and these two were wrong. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-contour-polish/incline-db-curl.json",
+  "provenance": {
+    "method": "The wrong thumb taken out and the right one sketched in by hand in code, the hand tidied by gemini-nano-banana-3 in an enlarged cut-out and set back into the earlier drawing",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/incline-db-curl.json"
+  }
+}

@@ -42,10 +42,11 @@ npx tsx scripts/art/form-motion.ts --review fit.png
 Look at the review picture before committing: each row is a lift's six
 drawings, the frame picked for each, and the two over each other. A clip
 that shows another angle or range than its drawings goes in
-`KEEPS_FRAMES` there, with the reason. Two are there now: the deadlift, whose
-flipbook is from the front and its guide from behind, and the trap bar
-deadlift, whose bar was redrawn on 24 December 2026 after its flipbook was
-made.
+`KEEPS_FRAMES` there, with the reason. Five are there now: the deadlift, whose
+flipbook is from the front and its guide from behind; the trap bar deadlift,
+whose bar was redrawn on 24 December 2026 after its flipbook was made; and
+the barbell row, the Romanian deadlift and the inverted row, each with a hand
+[redrawn](../releases/2026-12-25-six-hands/README.md) the day after.
 
 **When a set is redrawn, recoloured or put in another order,** its clip
 still shows the old drawing. Put the lift in `KEEPS_FRAMES`, run the script,
@@ -109,7 +110,7 @@ pulldown leads none.
    half the price. Batch 3's best halves were used this way wherever the
    other half was wrong. Check that the half starts on its drawing as well as
    ending on it: a clip tends to miss its first picture, not its last, and
-   the sentence about it in `style` is what fixed the decline press.
+   the sentence about it in `style` is what fixes that.
 
    Use 9:16 for anything that rises (squats, deadlifts, presses from the
    shoulders, pull-ups), so the figure has headroom; 16:9 otherwise.
@@ -144,11 +145,11 @@ pulldown leads none.
 redrawn in one style first. Since then clips are made a batch at a time:
 the owner looks at each batch moving before the next one is paid for.
 
-| Batch               | Lifts                                                                                                                                                                                                                                                              | Takes                        | Cost  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ----- |
-| 1, 24 December 2026 | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                                                                                              | 10, none redone              | $2.10 |
-| 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row                                                                             | 27, seven redone             | $5.67 |
-| 3, 25 December 2026 | Cable Lateral Raise, Smith Machine Squat, Barbell Floor Press, Decline Dumbbell Press, Dumbbell Flyes, Cable Crossover, Machine Chest Fly, Spider Curl, Tricep Kickback, Reverse Flyes, Pendlay Row, Sumo Deadlift, Zercher Squat, Landmine Squat, Seated Leg Curl | 40, twelve redone or refused | $8.40 |
+| Batch               | Lifts                                                                                                                                                                                                                         | Takes                        | Cost  |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----- |
+| 1, 24 December 2026 | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                                                         | 10, none redone              | $2.10 |
+| 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row                                        | 27, seven redone             | $5.67 |
+| 3, 25 December 2026 | Cable Lateral Raise, Smith Machine Squat, Barbell Floor Press, Dumbbell Flyes, Cable Crossover, Machine Chest Fly, Spider Curl, Tricep Kickback, Reverse Flyes, Sumo Deadlift, Zercher Squat, Landmine Squat, Seated Leg Curl | 40, twelve redone or refused | $8.40 |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -164,7 +165,12 @@ shadow across the hips and the calf. The shadows were lifted back to the
 body's white and a stray yellow knob on the leg curl turned grey before
 packing. The Pendlay row's arm was purple in one drawing and white in the
 other, so its colour washed in and out: that was the drawing, and it is
-[corrected](../releases/2026-12-25-row-arm/README.md). The donkey calf raise
+[corrected](../releases/2026-12-25-row-arm/README.md). The decline
+dumbbell press and the Pendlay row were made and then taken out: one hand was
+wrong in the drawings of each ([press](../releases/2026-12-25-decline-hand/README.md),
+[row](../releases/2026-12-25-pendlay-hand/README.md)), so each needs a new
+clip from the new ones. The skull crushers of batch 2 came out for the same
+reason ([drawings](../releases/2026-12-25-six-hands/README.md)). The donkey calf raise
 stays on its drawings: the safety filter refused it four times, in two
 wordings.
 
@@ -190,7 +196,7 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 125 to 309 KB, 204 KB on average over the first 30:
+**Sizes.** A video is 125 to 309 KB, 199 KB on average over the first 28:
 about 26 MB for the whole library. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 

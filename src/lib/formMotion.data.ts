@@ -30,10 +30,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
       fps: 20,
     },
   },
-  "barbell-row": {
-    box: { left: 0.0084, top: 0.0504, width: 0.9854, height: 0.8766 },
-    beats: [17, 23, 28, 33, 3, 11],
-  },
   "barbell-upright-row": {
     box: { left: 0.2382, top: 0.1776, width: 0.5221, height: 0.6107 },
     beats: [39, 53, 63, 70, 10, 26],
@@ -117,11 +113,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.2383, top: 0.0247, width: 0.5119, height: 0.8651 },
     beats: [0, 5, 9, 17, 24, 26],
   },
-  "decline-db-press": {
-    box: { left: 0.0252, top: 0.1836, width: 0.9523, height: 0.6274 },
-    beats: [1, 9, 24, 36, 62, 70],
-    video: { src: "form-art/clips/decline-db-press.mp4", frames: 71, fps: 20 },
-  },
   "ez-bar-curl": {
     box: { left: 0.189, top: 0.0086, width: 0.5748, height: 0.9227 },
     beats: [38, 52, 65, 70, 12, 27],
@@ -152,10 +143,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
   "incline-db-press": {
     box: { left: -0.0005, top: 0.001, width: 1.0121, height: 0.991 },
     beats: [18, 23, 26, 33, 8, 14],
-  },
-  "inverted-row": {
-    box: { left: 0.0161, top: 0.2162, width: 0.9251, height: 0.5628 },
-    beats: [6, 13, 15, 17, 24, 33],
   },
   "kettlebell-swing": {
     box: { left: 0.1555, top: -0.0361, width: 0.684, height: 1.0765 },
@@ -198,11 +185,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.1644, top: -0.029, width: 0.6661, height: 0.9718 },
     beats: [15, 17, 25, 32, 1, 8],
   },
-  "pendlay-row": {
-    box: { left: 0.021, top: 0.1447, width: 0.9535, height: 0.7046 },
-    beats: [38, 41, 67, 4, 31, 34],
-    video: { src: "form-art/clips/pendlay-row.mp4", frames: 71, fps: 20 },
-  },
   "preacher-curl": {
     box: { left: 0.1164, top: 0.0244, width: 0.7622, height: 0.9543 },
     beats: [35, 55, 65, 70, 6, 26],
@@ -217,10 +199,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [35, 50, 58, 0, 13, 19],
     video: { src: "form-art/clips/reverse-flyes.mp4", frames: 71, fps: 20 },
   },
-  "romanian-deadlift": {
-    box: { left: 0.1803, top: 0.1199, width: 0.6154, height: 0.7733 },
-    beats: [18, 31, 33, 1, 3, 16],
-  },
   "seated-leg-curl": {
     box: { left: 0.1364, top: 0.0844, width: 0.7371, height: 0.8288 },
     beats: [35, 51, 66, 70, 12, 27],
@@ -234,11 +212,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
   "shoulder-press-machine": {
     box: { left: 0.2001, top: -0.0237, width: 0.5997, height: 1.0505 },
     beats: [17, 21, 25, 0, 9, 13],
-  },
-  "skull-crushers": {
-    box: { left: 0.188, top: 0.054, width: 0.679, height: 0.8803 },
-    beats: [36, 44, 57, 68, 8, 26],
-    video: { src: "form-art/clips/skull-crushers.mp4", frames: 71, fps: 20 },
   },
   "smith-machine-squat": {
     box: { left: 0.1789, top: 0.0188, width: 0.6398, height: 0.9769 },

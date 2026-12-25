@@ -1,0 +1,141 @@
+{
+  "exerciseId": "clean-and-press",
+  "version": "anatomy-v3-2026-12-25-six-hands-v1",
+  "width": 824,
+  "height": 1057,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T17:00:00+00:00",
+  "reference": {
+    "path": "form-frames/clean-and-press/1.webp",
+    "sha256": "e6178cfc9026608636ebec8675d0ae071fe36535a0bd737849883bbd09a3069a"
+  },
+  "cueSha256": "4d9229bdec1f8690409c0e23432b79c1e2350406b398cd8e6df39a671e05bd96",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/clean-and-press/1.webp",
+      "sha256": "e6178cfc9026608636ebec8675d0ae071fe36535a0bd737849883bbd09a3069a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/clean-and-press/2026-12-25-hand/1.webp",
+        "sha256": "30e724ea02684603cf2d45548850aa58379ca55b24f7a9b134ad2a232bdaffb4"
+      }
+    },
+    {
+      "path": "form-frames/clean-and-press/2.webp",
+      "sha256": "a39d9a3b2eb1311376c318a6f8527536dc04ad911279fd10803158dc1f7b320d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/clean-and-press/2026-12-25-hand/2.webp",
+        "sha256": "9ecc9d12d53d8b7e1f64dea0f82f8171e7439a970d86d7e6b386f72467fd1fb1"
+      }
+    },
+    {
+      "path": "form-frames/clean-and-press/3.webp",
+      "sha256": "e873844ef8a8bddda53e62b061e9211c9fe27a392360edf2c68c84ae2793011b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/clean-and-press/2026-12-24-redraw/3.webp",
+        "sha256": "1b1eab73df85156b18a7e192e9c5a05a74aa720aba0c4ecadbf4630718728987"
+      }
+    },
+    {
+      "path": "form-frames/clean-and-press/4.webp",
+      "sha256": "0f13555954dba469c81cb88054c7ab2640b53854a208172ff7c11d27451ecf34",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/clean-and-press/2026-12-24-redraw/4.webp",
+        "sha256": "92d6e2c091df8498323a65019f044e4ec437cf14b302b178902cd14bfe43947c"
+      }
+    },
+    {
+      "path": "form-frames/clean-and-press/5.webp",
+      "sha256": "e873844ef8a8bddda53e62b061e9211c9fe27a392360edf2c68c84ae2793011b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/clean-and-press/2026-12-24-redraw/3.webp",
+        "sha256": "1b1eab73df85156b18a7e192e9c5a05a74aa720aba0c4ecadbf4630718728987"
+      }
+    },
+    {
+      "path": "form-frames/clean-and-press/6.webp",
+      "sha256": "a39d9a3b2eb1311376c318a6f8527536dc04ad911279fd10803158dc1f7b320d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/clean-and-press/2026-12-25-hand/2.webp",
+        "sha256": "9ecc9d12d53d8b7e1f64dea0f82f8171e7439a970d86d7e6b386f72467fd1fb1"
+      }
+    }
+  ],
+  "changes": [
+    "The near hand has its thumb, on the inside, with the bar on the floor and at the thighs. It had none.",
+    "Everything else is the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah u used the right hand and mirrored for the left but this is wrong isn't it?",
+    "context": "25 December 2026. Said of the Decline Dumbbell Press. Every hand of every lift was then looked at finger by finger, and these six had the same kind of fault. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/clean-and-press.json",
+  "provenance": {
+    "method": "An enlarged cut-out of the hand redrawn by gemini-nano-banana-3 from a correct hand of that side elsewhere in the library, lined up on the bar and set back into the earlier drawing in code",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/clean-and-press.json"
+  }
+}

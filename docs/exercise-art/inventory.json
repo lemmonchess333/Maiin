@@ -4,7 +4,7 @@
   "existingSets": 0,
   "newlyApproved": 0,
   "ownerReleasedWithFindings": 153,
-  "releasedBytes": 340490326,
+  "releasedBytes": 340547824,
   "errors": [],
   "inventory": [
     {
@@ -59,7 +59,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1879972
+      "bytes": 1897644
     },
     {
       "id": "db-flyes",
@@ -176,7 +176,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2260432
+      "bytes": 2286246
     },
     {
       "id": "pendlay-row",
@@ -185,7 +185,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2351816
+      "bytes": 2352812
     },
     {
       "id": "db-row",
@@ -212,7 +212,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1425976
+      "bytes": 1428240
     },
     {
       "id": "pull-ups",
@@ -302,7 +302,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2986812
+      "bytes": 2984612
     },
     {
       "id": "overhead-press",
@@ -491,7 +491,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1459954
+      "bytes": 1461072
     },
     {
       "id": "hammer-curl",
@@ -518,7 +518,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2816820
+      "bytes": 2817214
     },
     {
       "id": "preacher-curl",
@@ -590,7 +590,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1732326
+      "bytes": 1741330
     },
     {
       "id": "overhead-extension",
@@ -779,7 +779,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1752568
+      "bytes": 1754112
     },
     {
       "id": "db-rdl",
@@ -1148,7 +1148,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 1410020
+      "bytes": 1410912
     },
     {
       "id": "kettlebell-swing",
