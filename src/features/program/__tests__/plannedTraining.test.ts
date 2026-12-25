@@ -18,6 +18,7 @@ import {
   activityLevelForPlan,
   planLevelMove,
 } from "@/lib/trainingActivityLevel";
+import { asIfBetter, keepPause } from "../pausedRunWeek";
 import { plannedTraining } from "../plannedTraining";
 import type { ProgramState } from "../programTypes";
 import { nextRunWeek, planShape } from "../planShape";
@@ -167,6 +168,49 @@ describe("the plan's ordinary week", () => {
     expect(planned.runs).toBe(3);
     expect(planned.runKm).toBeGreaterThan(5);
     expect(planned.runKm).toBeLessThan(20);
+  });
+
+  it("is the same while runs are eased or off, so a cold asks nothing of Food", () => {
+    // D2 beside G1: the pause changes this week's runs and the way back, not
+    // the training the plan holds in an ordinary week.
+    const kinds = ["sore", "cold", "stopped", "ill", "ladder"] as const;
+    for (const over of [
+      {},
+      { runMode: "freeform", rollingGoal: "build_10k", weeklyRunDays: 4 },
+      { runMode: "starter", runFrequency: "new", weeklyRunDays: 3 },
+    ] as Partial<OnboardingDraft>[]) {
+      const { profile, state } = setUp(over);
+      const read = (programState: ProgramState, today = TODAY) =>
+        plannedTraining({ profile, programState, today });
+      const well = read(state)!;
+      expect(well.runs).toBeGreaterThan(2);
+      const level = activityLevelForPlan(profile, well);
+      // A plan with no date reads one week fewer while its runs are off, so
+      // its middle one can be the next: a little further, never another level.
+      const same = (planned: ReturnType<typeof read>, when: string) => {
+        expect(planned!.runs, when).toBe(well.runs);
+        expect(planned!.runKm / well.runKm, when).toBeCloseTo(1, 1);
+        expect(planLevelMove(level, profile, planned!), when).toBeNull();
+      };
+      for (const kind of kinds) {
+        const paused = keepPause(
+          state,
+          {
+            kind,
+            since: TODAY,
+            askedWeek: TODAY,
+            ...(kind === "ladder" ? { stage: 1, stageStartedWeek: TODAY } : {}),
+          },
+          { from: TODAY, weekSchedule: profile.weekSchedule! }
+        );
+        expect(paused.runPlan?.pause?.kind).toBe(kind);
+        same(read(paused), `${over.runMode ?? "race"} ${kind}`);
+        // Better after two weeks: the easy weeks back are not a new plan.
+        const back = asIfBetter(paused, TODAY, []);
+        expect(back.runPlan?.comingBack).toBeDefined();
+        same(read({ ...state, runPlan: back.runPlan }), `back from ${kind}`);
+      }
+    }
   });
 
   it("counts none of a race's runs once the server has ended it", () => {

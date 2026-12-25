@@ -29,11 +29,14 @@ import type { UserProfile } from "@/lib/auth";
 import { normalizeProgramState, type ProgramState } from "../programTypes";
 import { migrateProgramState } from "../migrations";
 import { carriedToMonday } from "../carriedRun";
+import { keepPause } from "../pausedRunWeek";
+import { loadsTheLegs } from "../easierToday";
 import { advanceWeek } from "../programEngine";
 import type { LayoffClass } from "../layoffDetection";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   MAX_ROLLOVER_WEEKS,
+  RACE_LET_GO,
   nextRunWeek,
   regenerateRacePlan,
   rollLiftWeeks,
@@ -735,6 +738,75 @@ describe("after race day, the race plan waits for the race's own ending", () => 
     );
     expect(next.runPlan?.phase).toBe("recovery");
     expect(next.runPlan?.recoveryEndDate).toBe(shift(raceDay, 7));
+  });
+
+  it("keeps the legs light after a race let go on the run and walk (D2, G2)", () => {
+    const { state, profile } = build({
+      daysPerWeek: 3,
+      runFrequency: "regular",
+      runMode: "race_prep",
+      weeklyRunDays: 3,
+      raceDistance: "marathon",
+      raceTargetDate: raceDay,
+    });
+    const raceWeek = weekOf(raceDay);
+    const built = onDay(raceWeek, () =>
+      rollRunWeeks(state, profile, raceWeek, "none", null)
+    ).state;
+    const paused = keepPause(
+      built,
+      {
+        kind: "ladder",
+        since: raceWeek,
+        askedWeek: raceWeek,
+        stage: 4,
+        stageStartedWeek: raceWeek,
+      },
+      { from: raceWeek, weekSchedule: profile.weekSchedule! }
+    );
+    expect(paused.raceWeek).toBe("race");
+    const rolled = onDay(mondayAfter, () =>
+      rollRunWeeks(paused, profile, mondayAfter, "none", [])
+    );
+    // The race's goal is off the plan and the run and walk goes on.
+    expect(rolled.isRaceLetGo).toBe(true);
+    const after = rolled.state;
+    expect(after.runPlan).toMatchObject({
+      mode: "rolling",
+      pause: { kind: "ladder" },
+    });
+    expect(after.runPlan?.raceGoal).toBeUndefined();
+    expect(after.runDays!.map((run) => run.templateId)).toEqual([
+      "run_walk_4",
+      "run_walk_4",
+    ]);
+    // Nobody has said whether it was run, and the lifts still read the days
+    // after it off the race: every leg lift at about half its weight.
+    expect(after.raceWeek).toBe("after");
+    expect(after.raceRun).toEqual({
+      distance: "marathon",
+      targetDate: raceDay,
+    });
+    const own = new Map(
+      state.workouts.flatMap((d) =>
+        d.exercises.map((e) => [e.exerciseId, e.weight] as const)
+      )
+    );
+    const legs = after.workouts.flatMap((d) =>
+      d.exercises.filter(loadsTheLegs)
+    );
+    expect(legs.length).toBeGreaterThan(4);
+    for (const leg of legs)
+      expect(leg.weight, leg.exerciseId).toBeLessThanOrEqual(
+        own.get(leg.exerciseId)! * 0.6
+      );
+    // The week after that, a step back in, with the run and walk still on.
+    const free = { ...profile, ...RACE_LET_GO } as UserProfile;
+    const next = onDay(shift(mondayAfter, 7), () =>
+      rollRunWeeks(after, free, shift(mondayAfter, 7), "none", [])
+    ).state;
+    expect(next.raceWeek).toBe("back");
+    expect(next.runPlan?.pause?.kind).toBe("ladder");
   });
 
   it("rolls on through a week off after a marathon (D10)", () => {
