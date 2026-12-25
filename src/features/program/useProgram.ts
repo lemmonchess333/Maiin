@@ -136,7 +136,7 @@ import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
-import { PAUSE_REFUSED } from "@/lib/runPause";
+import { keepingOffRecord, PAUSE_REFUSED } from "@/lib/runPause";
 import {
   changedPause,
   pauseSavedAs,
@@ -2701,8 +2701,13 @@ export function useProgram() {
           // The week's days before today keep their ids, and a run marked
           // done by hand on one stays done.
           ...(manualCompletions && { manualCompletions }),
+          // The run days gone by that the plan gave no run on, for the streak.
+          ...(base?.restedRunDays && { restedRunDays: base.restedRunDays }),
         };
-        return newState;
+        // And the days it held off for being ill or hurt.
+        return base
+          ? keepingOffRecord(base, newState, localDateString())
+          : newState;
       };
 
       const profilePatch = {
@@ -2827,7 +2832,7 @@ export function useProgram() {
         if (exit.runMode === "freeform") {
           const next = { ...state, runDays: [] };
           delete next.runPlan;
-          return next;
+          return keepingOffRecord(state, next, localDateString());
         }
         const nextRunPlan = { ...state.runPlan } as Record<string, unknown>;
         delete nextRunPlan.phase;

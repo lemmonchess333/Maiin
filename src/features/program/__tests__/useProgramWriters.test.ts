@@ -839,6 +839,41 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     expect(lastWrite.trainingBlock).toEqual(block);
   });
 
+  it("regenerateProgram keeps the days the plan held off, which the streak reads (D2)", async () => {
+    mockProfile = raceProfile(raceHalfAYearOut());
+    const record = {
+      runsOff: [{ from: "2026-05-01", until: "2026-05-08", lifts: true }],
+      restedRunDays: ["2026-04-28"],
+    };
+    seedProgram({
+      goal: "recomp",
+      currentPhase: "base",
+      weekNumber: 5,
+      splitType: "ppl",
+      workouts: [],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      runDays: [],
+      runPlan: { mode: "race_prep" },
+      ...record,
+    } as ProgramState);
+
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false), {
+      timeout: 2000,
+    });
+    markWrites();
+
+    await act(async () => {
+      await result.current.regenerateProgram();
+    });
+
+    const lastWrite = setDocCalls()[setDocCalls().length - 1]
+      .data as ProgramState;
+    expect(lastWrite).toMatchObject(record);
+  });
+
   // The other direction, so the carry can't be "always write something".
   it("regenerateProgram writes no block when there was none", async () => {
     mockProfile = raceProfile(raceHalfAYearOut());

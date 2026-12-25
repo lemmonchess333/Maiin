@@ -60,7 +60,7 @@ export const runsOffFrom = (pause: RunPause): string | null =>
  *  has ended (`ProgramState.runsOff`). A programme is one. */
 export interface OffRecord {
   runPlan?: { pause?: RunPause } | null;
-  runsOff?: readonly OffSpell[];
+  runsOff?: OffSpell[];
 }
 
 /** Days the plan held no runs, `until` the first after them, and whether
@@ -99,6 +99,24 @@ export function withOffRecorded<T extends OffRecord>(
       },
     ].slice(-SPELLS_KEPT),
   };
+}
+
+/**
+ * `after`, a programme built from `before`, with every day the plan has held
+ * off on its record: the stretches there already, and the pause's own where it
+ * went with its plan and nobody said they were better (free running chosen, a
+ * starter goal finished). `offRecorded` in functions/lib/runsOff.js does it
+ * for the plans the server ends.
+ */
+export function keepingOffRecord<T extends OffRecord>(
+  before: OffRecord,
+  after: T,
+  today: string
+): T {
+  const { runsOff } = after.runPlan?.pause
+    ? before
+    : withOffRecorded(before, today);
+  return runsOff ? { ...after, runsOff } : after;
 }
 
 /**

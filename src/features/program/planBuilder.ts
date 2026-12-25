@@ -101,6 +101,7 @@ import { mainRepAnchor } from "./roleTable";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import { starterWeekFrom } from "./starterWeek";
 import { keepPause, unpaused } from "./pausedRunWeek";
+import { keepingOffRecord } from "@/lib/runPause";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
 import {
   longRunKmOf,
@@ -1680,16 +1681,19 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     ...(easeSnapshot ? { easeSnapshot } : {}),
     ...(easyRaceOn ? { easyRaceOn } : {}),
     // The weeks as they ended, which Sunday's long run is offered from on
-    // Monday, and the days the plan held no runs.
+    // Monday, and the run weekdays the plan gave no run on.
     ...(carried?.runWeekHistory
       ? { runWeekHistory: carried.runWeekHistory }
       : {}),
-    ...(carried?.runsOff ? { runsOff: carried.runsOff } : {}),
     ...(carried?.restedRunDays ? { restedRunDays: carried.restedRunDays } : {}),
   };
 
   const output: PlanBuilderOutput = {
-    programState,
+    // The days the plan held off, a pause that ends here with its plan
+    // included.
+    programState: carried
+      ? keepingOffRecord(carried, programState, input.currentDate)
+      : programState,
     weekSchedule,
     profileUpdates,
   };
