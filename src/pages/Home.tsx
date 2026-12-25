@@ -41,6 +41,7 @@ import { starterGoalReached } from "@/features/program/starterProgress";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
+import { firstScreenReady } from "@/lib/firstScreen";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import HealthRunsRow from "@/components/home/HealthRunsRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
@@ -339,6 +340,8 @@ export default function Home() {
       const ms = performance.now() - homeRenderStartRef.current;
       trackHomeEvent("home_initial_render_ms", { durationMs: Math.round(ms) });
       recordHomeReady();
+      // What waited for this screen starts once it has been painted.
+      requestAnimationFrame(() => setTimeout(firstScreenReady));
       homeRenderReportedRef.current = true;
     },
     [mealsLoading, programLoading]

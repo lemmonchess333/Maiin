@@ -12,7 +12,15 @@ import {
 } from "@testing-library/react";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { addDays, format } from "date-fns";
 import type { Meal } from "@/hooks/useMeals";
 
@@ -216,6 +224,10 @@ afterEach(() => {
 });
 
 describe("Food — the breakdown's way to the week", () => {
+  // The sheet's code comes on demand. Fetched here, so a busy machine's time
+  // to load it is not taken out of the second the query below has.
+  beforeAll(() => import("@/components/food/HeroDrillDownSheet"));
+
   it("Last 7 days closes the breakdown and opens Analytics' Food on them", async () => {
     api.meals = [meal("m1", "Oats", 300)];
     renderFood();

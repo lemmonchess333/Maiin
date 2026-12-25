@@ -1,8 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { Timestamp } from "firebase/firestore";
 import { localDateString } from "@/lib/dateHelpers";
 import {
+  deferReads,
+  pendingReads,
+  rejectRead,
+  releaseRead,
+  seedCache,
   seedFirestore,
   resetFirestore,
   failNextFirestore,
@@ -232,6 +237,48 @@ describe("useHomeData", { timeout: 5000 }, () => {
 
     // 80 * 2.20462 = 176.3696 → "176.4"
     expect(result.current.lastWeightInfo!.weight).toBe("176.4");
+  });
+
+  it("shows the phone's own weigh-in until the server's answers", async () => {
+    seedCache({
+      [`${WEIGHT}/2026-03-29`]: { date: "2026-03-29", weight: 80 },
+    });
+    seedHome([], [{ date: "2026-03-30", weight: 81 }]);
+    deferReads();
+    const user = { uid: "u1" };
+    const profile = makeProfile();
+    const runs: never[] = [];
+    const { result } = renderHook(() =>
+      useHomeData(user, profile, [], "kg", null, TODAY, runs)
+    );
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.lastWeightInfo?.kg).toBe(80);
+    expect(pendingReads()).toEqual([WEIGHT]);
+
+    await act(async () => {
+      releaseRead();
+    });
+    await waitFor(() => expect(result.current.lastWeightInfo?.kg).toBe(81));
+  });
+
+  it("keeps the phone's own weigh-in when the server's read fails", async () => {
+    seedCache({
+      [`${WEIGHT}/2026-03-29`]: { date: "2026-03-29", weight: 80 },
+    });
+    deferReads();
+    const user = { uid: "u1" };
+    const profile = makeProfile();
+    const runs: never[] = [];
+    const { result } = renderHook(() =>
+      useHomeData(user, profile, [], "kg", null, TODAY, runs)
+    );
+    await waitFor(() => expect(result.current.lastWeightInfo?.kg).toBe(80));
+    await act(async () => {
+      rejectRead();
+    });
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    expect(result.current.lastWeightInfo?.kg).toBe(80);
   });
 
   it("refreshes the weight after a saved entry or undo", async () => {

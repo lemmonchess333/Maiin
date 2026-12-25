@@ -53,7 +53,12 @@ export function useFollowingCount() {
       ),
       (result) => {
         if (!active) return;
-        setSnapshot({ uid, count: result.size });
+        // The same count again, as on each return to Social, draws nothing.
+        setSnapshot((shown) =>
+          shown?.uid === uid && shown.count === result.size
+            ? shown
+            : { uid, count: result.size }
+        );
         setFailedUid(null);
         writeString(countKey(uid), String(result.size));
       },

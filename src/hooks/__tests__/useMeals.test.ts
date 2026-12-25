@@ -29,6 +29,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("firebase/firestore");
 
+import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import {
   activeSharedMealsStreamCount,
   parseMealDoc,
@@ -390,6 +391,15 @@ describe("useMeals: the server photo older builds stored", () => {
     first.unmount();
     expect(activeSharedMealsStreamCount()).toBe(1);
     second.unmount();
+    // Kept a while, so Food opened again draws the day at once.
+    expect(activeSharedMealsStreamCount()).toBe(1);
+    const again = renderHook(() => useMeals(window));
+    expect(again.result.current.loading).toBe(false);
+    expect(again.result.current.meals).toHaveLength(1);
+    again.unmount();
+
+    // Signed out: nothing read for the account stays open.
+    dropLingeringStreams(null);
     expect(activeSharedMealsStreamCount()).toBe(0);
   });
 });

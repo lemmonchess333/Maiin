@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useUid } from "@/lib/auth";
 import { db } from "@/lib/firebase";
-import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { localDateString } from "@/lib/dateHelpers";
 import { mealSlotFor } from "@/lib/mealSlots";
+import { activeMealDocs } from "@/lib/mealTotals";
+import { subscribeMealsWindow } from "@/hooks/useMeals";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
 import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
@@ -88,22 +90,9 @@ export function useReminderActivity() {
         };
       });
     };
-    const start = parseLocalDate(clock.dateKey);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-    const dated = (name: string) =>
-      query(
-        collection(db, "users", uid, name),
-        where("date", ">=", clock.dateKey),
-        where("date", "<", localDateString(end))
-      );
     const unsubscribers = [
-      onSnapshot(dated("meals"), (snap) =>
-        publish("meals", {
-          meals: snap.docs
-            .filter((d) => !d.data().deletedAt)
-            .map((d) => mealSlotFor(d.data())),
-        })
+      subscribeMealsWindow(uid, clock.dateKey, clock.dateKey, (meals) =>
+        publish("meals", { meals: activeMealDocs(meals).map(mealSlotFor) })
       ),
       // The push settings as stored, read as the server's senders read
       // them, never written here: whether push carries the streak and

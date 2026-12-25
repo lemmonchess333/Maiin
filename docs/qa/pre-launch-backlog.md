@@ -9382,3 +9382,30 @@ barbell curl and the front squat among them. No phone has played one:
       Lifting. Passing: the man is sharp, his lines sit on the coloured
       muscles with no gap or fringe, and the light and dark purples can be
       told apart in both themes.
+
+## Speed: the launch, the tabs and the workout (#3943, 25 December 2026)
+
+Measured in Chromium on the emulator; only a phone can say how it feels.
+
+- [ ] **Opens on the stored session.** Signed in, close the app fully, turn on
+      Flight mode, open it: Home draws at once. Turn Flight mode off, wait
+      over an hour, open it again on mobile data. Passing: Home draws without
+      sitting on the spinner, and a set logged then is saved.
+- [ ] **A disabled account is signed out.** Disable a test account in the
+      Firebase console with the app closed, then open it online. Passing: the
+      sign-in screen within a few seconds.
+- [ ] **Tabs from the native bar.** Open the app, wait three seconds, tap each
+      tab once. Passing: no grey placeholder, and no stutter if Home is being
+      scrolled while the other tabs' code loads.
+- [ ] **A workout left half done.** Log two sets, leave by Close, then again by
+      killing the app. Passing: Home and Train offer Resume with both sets.
+- [ ] **The exercise picker flicked to the bottom** as it opens. Passing: the
+      rows are there, none blank.
+- [ ] **VoiceOver in a rest.** Passing: "Rest, 1:30", then "Rest over".
+- [ ] **A weigh-in made on another device** shows on Home the next time it is
+      opened from another tab, with the old figure on the tile until then.
+- [ ] **Verified while the app was closed.** Use the link in the email with the
+      app closed, then open it. Passing: Home never asks to verify the address.
+      With an address still unverified, nothing on Home moves after it is
+      drawn, and the ask is there the next time Home is opened from a tab,
+      or the app is left and opened again.
