@@ -23,7 +23,7 @@ import {
   stopsAtThreeSets,
   takesBodyweightFloor,
 } from "./roleTable";
-import { fullLoadOf, planWeightOf } from "./fullLoad";
+import { fullLoadOf, planWeightOf, restingFrom } from "./fullLoad";
 import { loadGridFor } from "./loadSteps";
 import { standInLoads } from "./standInLoads";
 import {
@@ -153,15 +153,20 @@ export function swappedForToday(
   const full =
     lastWeight > 0 ? (last ? atSlotReps(last) : lastWeight) : seeded.weight;
   // On its way back up it goes on a step from the last session, or holds
-  // what was lifted where that fell short.
-  const climb = back && {
-    weight: back.missed
-      ? atSlotReps(back)
-      : loadGridFor(replacementId, from.smallPlates === true, unit).above(
-          atSlotReps(back)
-        ),
-    missed: back.missed,
-  };
+  // what was lifted where that fell short. In a slot lifted since its rest,
+  // one last done at its own weight is back at it already.
+  const climb = back
+    ? {
+        weight: back.missed
+          ? atSlotReps(back)
+          : loadGridFor(replacementId, from.smallPlates === true, unit).above(
+              atSlotReps(back)
+            ),
+        missed: back.missed,
+      }
+    : lastWeight > 0 && restingFrom(planned)?.lifted
+      ? { weight: full, missed: false }
+      : undefined;
   return normalizeExercise({
     name: getExerciseById(replacementId)?.name ?? replacementId,
     exerciseId: replacementId,

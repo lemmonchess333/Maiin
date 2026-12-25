@@ -31,6 +31,7 @@ import {
 } from "@/lib/dateHelpers";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { legBackIn } from "./easedBack";
+import { restingFrom, restingSince } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
 import {
   loweringOf,
@@ -266,7 +267,7 @@ export function raceHasLegsLighter(
   if (state.raceWeek === "after" && stepsBackIn(raceBehind(state)?.distance))
     return true;
   return state.workouts.some((day) =>
-    day.exercises.some((ex) => loweringOf(ex)?.rested === "race")
+    day.exercises.some((ex) => restingSince(ex)?.rested === "race")
   );
 }
 
@@ -330,7 +331,12 @@ export function withLightLegs(
 ): WorkoutDay {
   return withLegsAt(
     day,
-    (ex, full) => halfWeight(ex.exerciseId, full, smallPlates, unit),
+    (ex, full) => {
+      // Half its own weight, where the last race still has it on the way up.
+      const race = restingFrom(ex);
+      const own = race?.rested === "race" ? Math.max(full, race.from) : full;
+      return halfWeight(ex.exerciseId, own, smallPlates, unit);
+    },
     toNone
   );
 }

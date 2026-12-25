@@ -7,13 +7,22 @@
 import { loweringOf, type ProgramExercise } from "./programTypes";
 import { followedWeight, sameWeight } from "./sessionSets";
 
+/** A lift down for a rest that no session has lifted since. */
+export const restingSince = (
+  ex: Pick<ProgramExercise, "exerciseId" | "lowered">
+) => {
+  const lowering = restingFrom(ex);
+  return lowering?.lifted ? undefined : lowering;
+};
+
 export type Loads = Pick<
   ProgramExercise,
   "weight" | "preDeloadWeight" | "lowered"
 >;
 
-/** A lift's lowering while a rest keeps it down, not one for misses: that
- *  one says what the person can lift. */
+/** What a lift came down from for a rest, a race's or a break's, until it has
+ *  climbed all the way back; not one down for misses: that one says what the
+ *  person can lift. */
 export const restingFrom = (
   ex: Pick<ProgramExercise, "exerciseId" | "lowered">
 ) => {

@@ -277,9 +277,15 @@ export interface LoweredBy {
    *  when the person eased back in (`easeBackIn`), with no line to show. */
   shown?: true;
   /** Set while the lift is down for a rest, a marathon's or a break's, and
-   *  not lifted since: a rest that follows doesn't take it down again
-   *  (`easedBack`). A session with the lift clears it (`applySessionSets`). */
+   *  for all of its climb back: `from` is the person's own weight for it the
+   *  whole way (`restingFrom`), so days built again, a new focus or another
+   *  lift in its place climb back to it too. Dropped with the first session
+   *  after the rest, it left all of those at the lighter weight for good. */
   rested?: "race" | "break";
+  /** Set once a session has lifted the slot since that rest: another rest
+   *  then takes it down again (`easedBack`), where one not lifted since
+   *  stays as it is. */
+  lifted?: true;
 }
 
 /** The plan's own lowering of this lift, if it was this lift's. */

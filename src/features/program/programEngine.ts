@@ -27,6 +27,7 @@ import {
 import { loadsTheLegs } from "./easierToday";
 import { easedBack, legBackIn } from "./easedBack";
 import { effortCueFor } from "./effortCue";
+import { restingFrom } from "./fullLoad";
 import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
 import {
   pickExercise,
@@ -3089,8 +3090,14 @@ export function applySessionSets(
     lifted !== null &&
     lifted < lowering.from
   ) {
-    const { rested: _rested, ...way } = lowering;
-    const climbing = { ...base, lowered: { ...way, shown: true as const } };
+    const climbing: ProgramExercise = {
+      ...base,
+      lowered: {
+        ...lowering,
+        shown: true,
+        ...(lowering.rested ? { lifted: true } : {}),
+      },
+    };
     if (outcome === "miss") return progressed(climbing);
     const repFloor = Math.min(
       exercise.reps,
@@ -3131,6 +3138,33 @@ export function applySessionSets(
     ...(lifted === null ? {} : { weight: lifted }),
     ...(heavier && base.baseReps !== undefined ? { reps: base.baseReps } : {}),
   });
+}
+
+/**
+ * A lift on its way back from a rest, a step on after a session that got
+ * every rep, for the two that don't progress it (`applySessionSets`): an
+ * easier session's, and any with automatic progression off.
+ */
+export function backUpAStep(
+  exercise: ProgramExercise,
+  read: SessionRead,
+  smallPlates: boolean,
+  unit: LiftUnit
+): ProgramExercise {
+  const climb = restingFrom(exercise);
+  if (!climb) return exercise;
+  const floor = Math.min(exercise.reps, exercise.baseReps ?? exercise.reps);
+  const effort = hardestEffort(read);
+  const earned =
+    read.counted.length > 0 &&
+    read.counted.every((set) => set.reps >= floor) &&
+    (effort === undefined || effort < RPE_HOLD_THRESHOLD);
+  const { weight: at } = exercise;
+  const grid = loadGridFor(exercise.exerciseId, smallPlates, unit);
+  const weight =
+    earned && at < climb.from ? Math.min(climb.from, grid.above(at)) : at;
+  const { lowered: _wayBack, ...back } = exercise;
+  return weight < climb.from ? { ...exercise, weight } : { ...back, weight };
 }
 
 /**
