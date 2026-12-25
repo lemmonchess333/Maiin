@@ -126,6 +126,10 @@ let mockClaimMap = new Map<
     legacyCompleted: boolean;
   }
 >();
+let mockMondayLift: string | null = null;
+vi.mock("@/features/program/useMondayLiftLine", () => ({
+  useMondayLiftLine: () => mockMondayLift,
+}));
 let mockLongRunOffer: LongRunOffer | null = null;
 vi.mock("@/hooks/useClaimMapForProgram", () => ({
   useClaimMapForProgram: () => ({
@@ -174,6 +178,7 @@ vi.mock("@/hooks/useRunningStats", () => ({
 beforeEach(() => {
   mockClaimMap = new Map();
   mockLongRunOffer = null;
+  mockMondayLift = null;
   mockRecentRuns = [];
   mockWeeklyData = [];
   mockRunsLoading = false;
@@ -870,9 +875,14 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       lighter: [],
       alreadyRun: false,
     };
+    // What the day's lift does beside it, where the plan lifts that day.
+    mockMondayLift = "Monday’s lift stays: Full Body A, which works your legs.";
     const name = "Do Sunday’s long run today";
     const open = renderPlan("10k", 1);
     expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(mockMondayLift.replace(".", "\\.")))
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/still to do\. Monday’s easy run comes out\./)
     ).toBeInTheDocument();

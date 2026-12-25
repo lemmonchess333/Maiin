@@ -343,6 +343,26 @@ describe("a race moved from its final weeks", () => {
     });
   });
 
+  /* Kept on purpose: on race day a race is over, so one moved that day
+     with nothing said of it is taken as run, as a race left alone with
+     nothing said is (`raceSaidBy`). Someone who sat it out without saying so
+     gets a week of light legs they did not need, where the other way round
+     someone who ran it without the app would get full weights the day after
+     a marathon. */
+  it("takes a race moved on race day, with nothing said of it, as run", () => {
+    const { state } = onMonday(0);
+    const newRace = shift(RACE, 42);
+    const saveOn = (day: string) => {
+      const saved = moved({ state, day: RACE_WEEK }, 42, { currentDate: day });
+      return roll(saved, newRace, shift(RACE_WEEK, 7));
+    };
+    const after = saveOn(RACE);
+    expect(after.raceWeek).toBe("after");
+    expect(after.raceRun).toEqual({ distance: "marathon", targetDate: RACE });
+    // The day before, it is a race that never was.
+    expect(saveOn(shift(RACE, -1)).raceWeek).toBeUndefined();
+  });
+
   it("keeps a session the person skipped in the taper, wherever the race moves", () => {
     const from = onMonday(1);
     const skipped = {

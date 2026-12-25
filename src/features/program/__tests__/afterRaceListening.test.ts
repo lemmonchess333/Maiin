@@ -382,6 +382,52 @@ describe("a marathon that went by with the runs off", () => {
     expect(saidSince(recovering, [], AFTER)?.raceWeek).toBe("after");
   });
 
+  it("counts as run when the race is ticked by hand, or its row says so", () => {
+    for (const kind of ["stopped", "ill", "ladder"] as const) {
+      const inRaceWeek = toRaceWeek(kind);
+      const row = inRaceWeek.runDays!.find((run) => run.type === "race")!;
+      const noRun = { ...saidOn, recentRuns: [] };
+      const ticked: ProgramState = {
+        ...inRaceWeek,
+        manualCompletions: {
+          [row.id!]: { completedAt: 0 },
+        } as unknown as ProgramState["manualCompletions"],
+      };
+      expect(nextWeek(noRun, ticked, AFTER).raceWeek, kind).toBe("after");
+      const done: ProgramState = {
+        ...inRaceWeek,
+        runDays: inRaceWeek.runDays!.map((run) =>
+          run === row
+            ? { ...run, status: "completed_exact", completed: true }
+            : run
+        ),
+      };
+      expect(nextWeek(noRun, done, AFTER).raceWeek, kind).toBe("after");
+      expect(nextWeek(noRun, inRaceWeek, AFTER).raceWeek).toBeUndefined();
+    }
+  });
+
+  it("counts a race week they lifted in as the cycle's lighter week", () => {
+    const lifted = (state: ProgramState, weekNumber: number): ProgramState => ({
+      ...state,
+      weekNumber,
+      workouts: state.workouts.map((day) => ({ ...day, completed: true })),
+    });
+    // Week 10 of the lifts: a lighter week ends its cycle, and 13 starts the
+    // next one, as after a lighter week taken in Train.
+    const noRun = { ...saidOn, recentRuns: [] };
+    const next = nextWeek(noRun, lifted(toRaceWeek("stopped"), 10), AFTER);
+    expect(next.raceWeek).toBeUndefined();
+    expect(next.weekNumber).toBe(13);
+    // And so does the light week that the race's late run made of the next.
+    const monday = nextWeek(noRun, toRaceWeek("stopped"), AFTER);
+    const late = saidSince(monday, [theRace], AFTER)!;
+    expect(late.raceWeek).toBe("after");
+    expect(nextWeek(noRun, lifted(late, 10), plus(AFTER, 7)).weekNumber).toBe(
+      13
+    );
+  });
+
   it("follows what is said once next week was started before the race", () => {
     // Friday, race week's one session done and next week tapped.
     const friday = plus(RACE, -2);
@@ -524,6 +570,30 @@ describe("a marathon that went by with the runs off", () => {
     expect(
       nextWeek({ ...saidOn, recentRuns: [] }, saved, AFTER).raceWeek
     ).toBeUndefined();
+    // A plan saved after its week's last run day holds next week's runs
+    // already. Only the lifts move on that Monday, and they are told of the
+    // race's run too.
+    const ahead: ProgramState = {
+      ...saved,
+      runDays: [],
+      runPlan: { ...saved.runPlan!, emptyRunWeekKey: AFTER },
+    };
+    expect(ahead.liftWeekKey).toBe(LAST_WEEK);
+    const goal = { distance: "half" as const, targetDate: plus(RACE, 140) };
+    const moved = (runs: readonly DatedRun[]) =>
+      rollRunWeeks(
+        ahead,
+        { ...saidOn.profile, raceGoal: goal },
+        AFTER,
+        "none",
+        runs
+      );
+    expect(moved([theRace])).toMatchObject({
+      weeks: 1,
+      state: { liftWeekKey: AFTER, raceWeek: "after" },
+    });
+    expect(moved([]).weeks).toBe(1);
+    expect(moved([]).state.raceWeek).toBeUndefined();
     expect(save([theRace]).raceRun).toMatchObject({
       distance: "marathon",
       targetDate: RACE,
