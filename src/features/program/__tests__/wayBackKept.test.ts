@@ -378,7 +378,7 @@ describe("a change to the plan in the weeks after a marathon", () => {
   });
 });
 
-describe("a lift that comes back in the third week after a marathon", () => {
+describe("a lift that comes back in the weeks after a marathon", () => {
   const race = { distance: "marathon", targetDate: RACE };
   const waiting = { raceGoal: race } as ProgramState["runPlan"];
   /** The marathon's place on the plan taken by the next race, which holds it
@@ -388,8 +388,17 @@ describe("a lift that comes back in the third week after a marathon", () => {
     raceGoal: { distance: "10k", targetDate: plus(70) },
     recoveryRace: race,
   } as unknown as ProgramState["runPlan"];
-  /** A sore area or other kit from the second week, gone in the third. */
-  const away = (over: Partial<PlanBuilderInput>, runPlan = waiting) => {
+  /** A sore area or other kit from the second week, gone one week or two on:
+   *  by the second a stand-in may have finished its own climb. */
+  const away = ({
+    over,
+    runPlan,
+    weeks,
+  }: {
+    over: Partial<PlanBuilderInput>;
+    runPlan: ProgramState["runPlan"];
+    weeks: number;
+  }) => {
     const { input, full, state, schedule, saved, today } = after(3, 8);
     const limits = { injuries: [] as string[], equipment: "full_gym" };
     const saveOn = (from: ProgramState, day: string, now: object, was = {}) =>
@@ -411,31 +420,41 @@ describe("a lift that comes back in the third week after a marathon", () => {
       {}
     );
     let next: ProgramState = during;
-    for (let n = 0; n < 3; n++) next = lift(next, saved);
-    next = advanceWeek(next, "intermediate", plus(15), null, {
-      weekSchedule: schedule,
-    });
+    const clears = plus(8 + weeks * 7);
+    for (let week = 1; week <= weeks; week++) {
+      for (let n = 0; n < 3; n++) next = lift(next, saved);
+      next = advanceWeek(next, "intermediate", plus(8 + week * 7), null, {
+        weekSchedule: schedule,
+      });
+    }
     return {
       during,
       full,
       schedule,
-      back: saveOn({ ...next, runPlan } as ProgramState, plus(15), {}, over),
+      // A plan with a race on it holds the one behind there, never here.
+      back: saveOn(
+        { ...next, runPlan, recoveringFrom: undefined } as ProgramState,
+        clears,
+        {},
+        over
+      ),
     };
   };
 
-  it.each<
-    [string, Partial<PlanBuilderInput>, ProgramState["runPlan"] | undefined]
-  >([
-    ["a sore lower back", { injuries: ["lower_back"] } as never, undefined],
-    ["a sore knee", { injuries: ["knee"] } as never, undefined],
-    ["a week on home kit", { equipment: "home_gym" } as never, undefined],
-    [
-      "a sore lower back, the next race booked",
-      { injuries: ["lower_back"] } as never,
-      nextBooked,
-    ],
-  ])("starts lighter and climbs back: %s", (_name, over, runPlan) => {
-    const { during, full, back, schedule } = away(over, runPlan);
+  const reasons: [string, Partial<PlanBuilderInput>][] = [
+    ["a sore lower back", { injuries: ["lower_back"] } as never],
+    ["a sore knee", { injuries: ["knee"] } as never],
+    ["home kit", { equipment: "home_gym" } as never],
+  ];
+  it.each(
+    reasons.flatMap(([name, over]) =>
+      [1, 2].flatMap((weeks) => [
+        { name, over, weeks, next: "not booked", runPlan: waiting },
+        { name, over, weeks, next: "booked", runPlan: nextBooked },
+      ])
+    )
+  )("starts light: $name, weeks $weeks, next race $next", (person) => {
+    const { during, full, back, schedule } = away(person);
     const own = legs(full);
     const had = new Set(
       during.workouts.flatMap((d) => d.exercises.map((ex) => ex.exerciseId))
