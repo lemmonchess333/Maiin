@@ -409,6 +409,11 @@ the usual training week on record (`usualRunning.ts`, `newRaceStart`), not
 from the numbers typed at setup; a taper, race week and recovery are not a
 usual week, and neither is anything before a break of three weeks.
 
+STATUS 2026-12-25 (C2): a race with no run saved that day counts as run where
+the plan says so, by the rule the lifts go by (`raceStands` in
+`afterRace.ts`), so the next plan starts on a share of the usual week. The
+weeks held easy after a race (`racedUntil`) still read saved runs alone.
+
 ## What Runna-like quality means in Tropos
 
 | Quality                | Tropos behavior                                                                                                                  | Anti-pattern                                               |
