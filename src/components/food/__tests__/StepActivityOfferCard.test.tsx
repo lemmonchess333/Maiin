@@ -149,7 +149,9 @@ describe("where it reads steps at all", () => {
     }
   });
 
-  /* Under the day's card on Food, and only today's: it speaks of now. */
+  /* Under the day's card on Food, and only today's: it speaks of now.
+     Food.dayHero.test.tsx draws the page and finds the offer there; this
+     holds the order the three stand in, and that each is mounted once. */
   it("is drawn by Food today alone", () => {
     const page = readFileSync(
       join(process.cwd(), "src/pages/Food.tsx"),

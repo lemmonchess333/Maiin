@@ -23,6 +23,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   createMealEntry: vi.fn(),
   meals: [] as unknown[],
+  offer: null as unknown,
 }));
 
 vi.mock("firebase/firestore");
@@ -81,6 +82,16 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
     fat: 70,
   }),
 }));
+/* What the offer asks is its own tests'; whether the page draws it is
+   this file's. */
+vi.mock("@/hooks/usePlanLevelOffer", () => ({
+  usePlanLevelOffer: () => ({
+    offer: api.offer,
+    reading: false,
+    accept: vi.fn(),
+    keep: vi.fn(),
+  }),
+}));
 vi.mock("@/hooks/useScanUsage", () => ({
   useScanUsage: () => ({
     remaining: DAILY_AI_LIMITS.pro,
@@ -113,6 +124,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   api.meals = [];
+  api.offer = null;
 });
 
 describe("Food — one day at a time", () => {
@@ -142,6 +154,41 @@ describe("Food — one day at a time", () => {
     expect(screen.getAllByTestId("day-hero").map((h) => h.textContent)).toEqual(
       [day(2)]
     );
+  });
+
+  /* The offer changes the target from now on, so it is asked under today's
+     wheel and no other day's. Read from the page's source alone, it could
+     have gone from the screen with every test passing. */
+  it("asks about the daily target under today's wheel, and on no other day", () => {
+    api.offer = {
+      planned: { runs: 5, runKm: 65, liftDays: 0, sessionMinutes: null },
+      from: "moderate",
+      to: "active",
+      nextTarget: 2286,
+    };
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    const offer = () =>
+      screen.queryByRole("region", {
+        name: /^Your plan now has about 65\skm a week/,
+      });
+    const asked = offer();
+    expect(asked).toBeInTheDocument();
+    expect(
+      screen.getByTestId("day-hero").compareDocumentPosition(asked!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
+    });
+    expect(offer()).toBeNull();
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    });
+    expect(offer()).toBeInTheDocument();
   });
 
   it("supports one-handed horizontal swiping on the hero zone to step between days", () => {

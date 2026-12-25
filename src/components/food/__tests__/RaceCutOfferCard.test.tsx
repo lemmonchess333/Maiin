@@ -16,6 +16,7 @@ import { groupText } from "@/test/localeGrouping";
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   offer: null as unknown,
+  reading: false,
   reads: 0,
   accept: vi.fn(() => Promise.resolve()),
   keep: vi.fn(() => Promise.resolve()),
@@ -25,7 +26,12 @@ vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/hooks/useRaceCutOffer", () => ({
   useRaceCutOffer: () => {
     h.reads += 1;
-    return { offer: h.offer, accept: h.accept, keep: h.keep };
+    return {
+      offer: h.offer,
+      reading: h.reading,
+      accept: h.accept,
+      keep: h.keep,
+    };
   },
 }));
 
@@ -42,6 +48,7 @@ const draw = () =>
 beforeEach(() => {
   h.profile = CUTTING;
   h.reads = 0;
+  h.reading = false;
   h.offer = {
     kind: "slow",
     from: 0.5,
@@ -73,6 +80,12 @@ describe("the slower cut's card", () => {
     await waitFor(() => expect(h.accept).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
     await waitFor(() => expect(h.keep).toHaveBeenCalledTimes(1));
+  });
+
+  it("draws nothing until it knows whether it was answered before", () => {
+    h.offer = null;
+    h.reading = true;
+    expect(draw().container).toBeEmptyDOMElement();
   });
 
   it("offers the old pace back after the race", () => {
