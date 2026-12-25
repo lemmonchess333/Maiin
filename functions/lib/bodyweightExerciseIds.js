@@ -19,6 +19,7 @@
  */
 
 const BODYWEIGHT_EXERCISE_IDS = Object.freeze([
+  "band-assisted-pull-up",
   "bench-dips",
   "bicycle-crunch",
   "bodyweight-lunge",
@@ -33,7 +34,9 @@ const BODYWEIGHT_EXERCISE_IDS = Object.freeze([
   "dragon-flag",
   "glute-bridge",
   "handstand-push-ups",
+  "incline-push-up",
   "inverted-row",
+  "knee-push-up",
   "l-sit",
   "leg-raise",
   "mountain-climbers",
@@ -42,6 +45,7 @@ const BODYWEIGHT_EXERCISE_IDS = Object.freeze([
   "pike-push-up",
   "pistol-squat",
   "plank",
+  "pull-up-negative",
   "pull-ups",
   "push-ups",
   "russian-twist",
@@ -51,6 +55,7 @@ const BODYWEIGHT_EXERCISE_IDS = Object.freeze([
   "superman-hold",
   "toe-touches",
   "tricep-dips",
+  "wall-push-up",
   "weighted-chest-dip",
   "weighted-plank",
   "weighted-push-ups",

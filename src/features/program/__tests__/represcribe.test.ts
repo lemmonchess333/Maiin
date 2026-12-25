@@ -266,6 +266,31 @@ describe("represcribeWorkouts — what it must not touch", () => {
     expect("lowered" in o).toBe(false);
   });
 
+  it("moves the weight a lighter week goes back to as well", () => {
+    // The week after a marathon: half weight now, the plan's stashed. With
+    // the first moved alone, the next week asked for a weight for 5, at 8.
+    const at = (over: Partial<ProgramExercise>) =>
+      represcribeWorkouts(
+        [day([ex({ reps: 5, baseReps: 5, ...over })])],
+        "hypertrophy",
+        "beginner"
+      )[0].exercises[0];
+    const full = at({ weight: 100 }).weight;
+    expect(full).toBeLessThan(100);
+    expect(at({ weight: 50, preDeloadWeight: 100 }).preDeloadWeight).toBe(full);
+    const back = at({
+      weight: 90,
+      lowered: {
+        exerciseId: "bench-press",
+        from: 100,
+        unit: "kg",
+        target: 5,
+        rested: "race",
+      },
+    });
+    expect(back.lowered).toMatchObject({ from: full, target: back.reps });
+  });
+
   it("drops a stretched target's record, whose ceiling was the retired range's (Pgm7 A3)", () => {
     const stretched = ex({
       weight: 10,
@@ -1051,6 +1076,21 @@ describe("represcribeSwapped — a swapped-in lift takes its own role's numbers 
         scaleLoadForReps(100, 5, 8, "kg", { exerciseId: "hip-thrust" })
       );
       expect(out.weight).toBeLessThan(100);
+    });
+
+    it("moves the weight behind a lighter week too", () => {
+      const lighter = represcribeSwapped(
+        [day([deadlift])],
+        swapIn(50).map((d) => ({
+          ...d,
+          exercises: d.exercises.map((e) => ({ ...e, preDeloadWeight: 100 })),
+        })),
+        "strength",
+        "intermediate",
+        "kg",
+        ["lower_back"]
+      )[0].exercises[0];
+      expect(lighter.preDeloadWeight).toBe(held(100).weight);
     });
 
     it("steps on small plates where the plan has them", () => {

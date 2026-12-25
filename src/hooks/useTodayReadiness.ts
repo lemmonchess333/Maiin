@@ -24,11 +24,15 @@ import {
   type Readiness,
 } from "@/lib/readiness";
 import { readFeel, subscribeFeel, writeFeel } from "@/lib/readinessFeel";
-import { isLowerBodyDay } from "@/features/program/easierToday";
+import {
+  isLowerBodyDay,
+  raceHasWeekLighter,
+} from "@/features/program/easierToday";
 import {
   HARD_RUN_TYPES,
   type WorkoutDay,
 } from "@/features/program/programTypes";
+import type { RaceLiftWeek } from "@/features/program/weekPrescription";
 
 export interface TodayReadiness {
   readiness: Readiness;
@@ -49,6 +53,10 @@ export interface TodayReadinessOptions {
    * `useWorkouts()`), avoiding a second Firestore listener.
    */
   recentWorkouts?: readonly Pick<Workout, "date" | "exercises">[];
+  /** The plan's race week, if any (`ProgramState.raceWeek`). In one that is
+   *  light already the lift keeps its word and its fact, and offers no
+   *  easier session, as Train doesn't (`raceHasWeekLighter`). */
+  raceWeek?: RaceLiftWeek;
 }
 
 const LOWER_BODY_CATEGORY_RE =
@@ -197,20 +205,27 @@ export function useTodayReadiness(
     ]
   );
 
-  const lift = useMemo(
-    () =>
-      readinessFor({
-        feel,
-        hardRunYesterday,
-        hardRunToday,
-        legDayYesterday: false,
-        legDayToday: false,
-        todayLoadsLegs,
-        todayHardRun: false,
-        body,
-      }),
-    [feel, hardRunYesterday, hardRunToday, todayLoadsLegs, body]
-  );
+  const lightAlready = raceHasWeekLighter(options.raceWeek);
+  const lift = useMemo(() => {
+    const today = readinessFor({
+      feel,
+      hardRunYesterday,
+      hardRunToday,
+      legDayYesterday: false,
+      legDayToday: false,
+      todayLoadsLegs,
+      todayHardRun: false,
+      body,
+    });
+    return lightAlready ? { ...today, offerEasier: false } : today;
+  }, [
+    feel,
+    hardRunYesterday,
+    hardRunToday,
+    todayLoadsLegs,
+    body,
+    lightAlready,
+  ]);
 
   const run = useMemo(
     () =>

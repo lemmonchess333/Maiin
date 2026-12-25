@@ -39,6 +39,7 @@ export function weeklyVolumeTargets(input: {
   injuries?: readonly string[];
   barbellAtHome?: boolean;
   pullUpBar?: boolean;
+  pullUps?: FreshLiftAnswers["pullUps"];
   bodyweightKg?: number;
   sex?: string;
   age?: number;
@@ -57,6 +58,7 @@ export function weeklyVolumeTargets(input: {
     injuries: [...(input.injuries ?? [])],
     barbellAtHome: input.barbellAtHome,
     pullUpBar: input.pullUpBar,
+    pullUps: input.pullUps,
     bodyweightKg: input.bodyweightKg,
     sex: input.sex,
     age: input.age,
@@ -108,6 +110,7 @@ export type TargetKit = Pick<
   | "injuries"
   | "barbellAtHome"
   | "pullUpBar"
+  | "pullUps"
   | "weightKg"
   | "sex"
   | "birthYear"
@@ -121,6 +124,7 @@ export function targetKit(profile: Partial<TargetKit> | null | undefined) {
     injuries: profile?.injuries,
     barbellAtHome: profile?.barbellAtHome,
     pullUpBar: profile?.pullUpBar,
+    pullUps: profile?.pullUps,
     bodyweightKg: profile?.weightKg,
     sex: profile?.sex,
     age: profileAge(profile),

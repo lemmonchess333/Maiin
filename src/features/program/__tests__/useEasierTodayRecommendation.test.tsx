@@ -62,6 +62,24 @@ describe("the next lifting session uses performed run evidence", () => {
     await flushSnapshots();
     expect(result.current?.reason).toContain("hard run yesterday");
   });
+  it.each([
+    ["taper", false],
+    ["race", false],
+    ["after", false],
+    ["build", true],
+    ["back", true],
+    [undefined, true],
+  ] as const)(
+    "after a hard run, in a %s week, recommends an easier session: %s",
+    async (raceWeek, recommended) => {
+      seedFirestore({ [path]: run() });
+      const { result } = renderHook(() =>
+        useEasierTodayRecommendation(lower, raceWeek)
+      );
+      await flushSnapshots();
+      expect(result.current?.recommended).toBe(recommended);
+    }
+  );
   it("does not relabel a two-day-old run as yesterday after a late finish", async () => {
     seedFirestore({ [path]: run({ date: "2026-09-11" }) });
     const { result } = renderHook(() => useEasierTodayRecommendation(lower));

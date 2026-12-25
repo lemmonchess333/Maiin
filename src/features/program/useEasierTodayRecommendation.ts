@@ -12,8 +12,13 @@ import { readFeel, subscribeFeel } from "@/lib/readinessFeel";
 import { runEvidenceDate } from "@/lib/runExecutionEvidence";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import type { Feel } from "@/lib/readiness";
-import { easierTodayRecommendation, isLowerBodyDay } from "./easierToday";
+import {
+  easierTodayRecommendation,
+  isLowerBodyDay,
+  raceHasWeekLighter,
+} from "./easierToday";
 import type { WorkoutDay } from "./programTypes";
+import type { RaceLiftWeek } from "./weekPrescription";
 
 /** A day, in milliseconds. */
 const DAY_MS = 86_400_000;
@@ -42,8 +47,13 @@ export function useHardRunBefore(): (startedAt: number) => boolean {
   );
 }
 
-/** Advice for the actual cursor/chooser day; never writes a prescription. */
-export function useEasierTodayRecommendation(day: WorkoutDay | undefined) {
+/** Advice for the actual cursor/chooser day; never writes a prescription.
+ *  Recommends nothing in a week a race has light already
+ *  (`raceHasWeekLighter`, which Home follows too). */
+export function useEasierTodayRecommendation(
+  day: WorkoutDay | undefined,
+  raceWeek?: RaceLiftWeek
+) {
   const uid = useUid();
   const { runs, evidenceReady } = useRunningStats(2);
   const today = useLocalDateKey();
@@ -58,6 +68,9 @@ export function useEasierTodayRecommendation(day: WorkoutDay | undefined) {
 
   return useMemo(() => {
     if (!day) return null;
+    if (raceHasWeekLighter(raceWeek)) {
+      return { recommended: false, reason: null };
+    }
     const yesterday = localDateString(addLocalDays(parseLocalDate(today), -1));
     const lowerBodyDay = isLowerBodyDay(day);
     const hardRunToday =
@@ -91,5 +104,5 @@ export function useEasierTodayRecommendation(day: WorkoutDay | undefined) {
       return { recommended: true, reason: "you said you’re tired today" };
     }
     return training;
-  }, [day, runs, evidenceReady, today, feel]);
+  }, [day, raceWeek, runs, evidenceReady, today, feel]);
 }

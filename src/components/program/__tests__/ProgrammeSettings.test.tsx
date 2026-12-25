@@ -99,6 +99,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 }
 
 const programState = {
+  workouts: [] as ProgramState["workouts"],
   settings: { autoProgression: true, smallPlates: false },
 } as ProgramState;
 
@@ -544,6 +545,33 @@ describe("ProgrammeSettings — what do you have? (Lift4 (11))", () => {
       screen.getByText(NO_EQUIPMENT_BEGINNER_BAR_NOTE)
     ).toBeInTheDocument();
     expect(screen.queryByText(NO_EQUIPMENT_PULL_NOTE)).toBeNull();
+  });
+
+  it("saves how many pull-ups they can do, and swaps the plan's (H5)", async () => {
+    setup({ equipment: "full_gym", experience: "intermediate" });
+    fireEvent.click(
+      within(
+        screen.getByRole("radiogroup", {
+          name: "How many pull-ups can you do?",
+        })
+      ).getByRole("radio", { name: "None" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    const recap = within(screen.getByRole("alertdialog"));
+    expect(recap.getByText("Pull-ups you can do")).toBeInTheDocument();
+    // The pull lifts do change, so it doesn't say every workout stays.
+    expect(
+      recap.getByText(
+        /Your pull-ups change to match your answer, and your other exercises stay\./
+      )
+    ).toBeInTheDocument();
+    expect(recap.queryByText(/keep your current workouts/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
+    await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+    const payload = configureSpy.mock.calls[0][0] as {
+      profileUpdates: Record<string, unknown>;
+    };
+    expect(payload.profileUpdates.pullUps).toBe(0);
   });
 
   it("asks no equipment only about a bar, and saves it with the plan", async () => {

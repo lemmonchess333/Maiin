@@ -114,8 +114,8 @@ function sub(
  *               curls, chin-ups and pull-ups, dips, and the triceps work
  *               that loads the elbow at its end range.
  *   wrist       "Picks neutral-grip and machine variants": the barbell
- *               presses and curls, the front squat's rack, push-ups and
- *               skull crushers.
+ *               presses and curls, the front squat's rack, push-ups with
+ *               their easier steps, and skull crushers.
  *
  * Every lift named here has a substitute for each of its injuries in
  * `INJURY_SUBSTITUTIONS`, and no substitute is named here for an injury it
@@ -167,11 +167,16 @@ export const CONTRAINDICATED: Readonly<
   "weighted-chest-dip": ["shoulder", "elbow", "wrist"],
   "barbell-upright-row": ["shoulder"],
   "pull-ups": ["shoulder", "elbow"],
+  "band-assisted-pull-up": ["shoulder", "elbow"],
+  "pull-up-negative": ["shoulder", "elbow"],
   "chin-ups": ["elbow"],
   "barbell-curl": ["elbow", "wrist"],
   "db-curl": ["elbow"],
   "skull-crushers": ["elbow", "wrist"],
   "overhead-extension": ["elbow"],
+  "wall-push-up": ["wrist"],
+  "incline-push-up": ["wrist"],
+  "knee-push-up": ["wrist"],
   "push-ups": ["wrist"],
   "diamond-push-ups": ["elbow", "wrist"],
 };
@@ -1004,6 +1009,52 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
     ),
   ],
 
+  // The assisted and the lowering-only pull-up hang from the same bar.
+  "band-assisted-pull-up": [
+    sub(
+      "lat-pulldown",
+      ["shoulder", "elbow"],
+      "Neutral / wide-grip options, controlled ROM spares the elbow"
+    ),
+    sub(
+      "chest-supported-db-row",
+      ["shoulder", "lower_back", "elbow"],
+      "Horizontal pulling with chest support removes overhead and elbow stress"
+    ),
+    sub(
+      "inverted-row",
+      ["shoulder", "elbow"],
+      "Bodyweight row with a neutral grip: no overhead pull and less strain at the elbow"
+    ),
+    sub(
+      "db-row",
+      ["shoulder", "elbow"],
+      "Supported one-arm row with a neutral grip"
+    ),
+  ],
+  "pull-up-negative": [
+    sub(
+      "lat-pulldown",
+      ["shoulder", "elbow"],
+      "Neutral / wide-grip options, controlled ROM spares the elbow"
+    ),
+    sub(
+      "chest-supported-db-row",
+      ["shoulder", "lower_back", "elbow"],
+      "Horizontal pulling with chest support removes overhead and elbow stress"
+    ),
+    sub(
+      "inverted-row",
+      ["shoulder", "elbow"],
+      "Bodyweight row with a neutral grip: no overhead pull and less strain at the elbow"
+    ),
+    sub(
+      "db-row",
+      ["shoulder", "elbow"],
+      "Supported one-arm row with a neutral grip"
+    ),
+  ],
+
   // Chin-ups — elbow-flexion under bodyweight load, worst for tennis /
   // golfer's elbow. Substitutes preserve vertical pulling where the
   // elbow tolerates it and fall back to horizontal otherwise.
@@ -1120,6 +1171,44 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
 
   // Push-ups — bodyweight wrist extension. Elbow is usually fine.
   "push-ups": [
+    sub(
+      "chest-press-machine",
+      ["shoulder", "wrist", "elbow"],
+      "Removes the wrist-extended bodyweight pattern entirely"
+    ),
+    sub(
+      "incline-db-press",
+      ["shoulder", "wrist"],
+      "Neutral-grip dumbbell press, with the wrist in line with the forearm"
+    ),
+  ],
+
+  // The easier push-ups bend the wrist back as a full one does.
+  "wall-push-up": [
+    sub(
+      "chest-press-machine",
+      ["shoulder", "wrist", "elbow"],
+      "Removes the wrist-extended bodyweight pattern entirely"
+    ),
+    sub(
+      "incline-db-press",
+      ["shoulder", "wrist"],
+      "Neutral-grip dumbbell press, with the wrist in line with the forearm"
+    ),
+  ],
+  "incline-push-up": [
+    sub(
+      "chest-press-machine",
+      ["shoulder", "wrist", "elbow"],
+      "Removes the wrist-extended bodyweight pattern entirely"
+    ),
+    sub(
+      "incline-db-press",
+      ["shoulder", "wrist"],
+      "Neutral-grip dumbbell press, with the wrist in line with the forearm"
+    ),
+  ],
+  "knee-push-up": [
     sub(
       "chest-press-machine",
       ["shoulder", "wrist", "elbow"],

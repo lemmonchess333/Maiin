@@ -6,6 +6,7 @@ import {
   NEW_BEST_DAYS,
 } from "../liftProgress";
 import { addLocalDays, localDateString } from "../dateHelpers";
+import type { LighterThan } from "@/features/program/fullLoad";
 
 /* A fixed "today" handed in, never read from the clock: the helper takes
    it as an argument, so these hold on any calendar day. */
@@ -21,6 +22,7 @@ function session(
     id?: string;
     sets: Set[];
     repUnit?: string;
+    lighterThan?: LighterThan;
   }[]
 ) {
   return {
@@ -30,6 +32,7 @@ function session(
       exerciseName: l.name,
       repUnit: l.repUnit,
       sets: l.sets,
+      ...(l.lighterThan ? { lighterThan: l.lighterThan } : {}),
     })),
   };
 }
@@ -59,6 +62,36 @@ describe("liftProgress", () => {
     expect(row.direction).toBe("up");
     expect(row.sessions).toBe(2);
     expect(row.series).toHaveLength(2);
+  });
+
+  it("reads the weeks after a marathon as neither a loss nor a gain", () => {
+    // 105 kg, half for race week, back at 95 and climbing to 105 again.
+    const held = (kg: number, own: Partial<LighterThan> = {}) => ({
+      ...bench(kg, 8),
+      lighterThan: { weightKg: 105, reps: 8, ...own },
+    });
+    const at = (...days: [number, ReturnType<typeof bench>][]) =>
+      liftProgress(
+        days.map(([ago, lift]) => session(ago, [lift])),
+        MONTH
+      );
+    const light: [number, ReturnType<typeof held>][] = [
+      [20, held(52.5)],
+      [12, held(95, { climbing: true })],
+    ];
+    const over = at([27, bench(105, 8)], ...light, [2, bench(105, 8)]);
+    expect(over[0]).toMatchObject({ direction: "level", sessions: 2 });
+    // Halfway there, nothing is "up" or "down" yet.
+    expect(at(...light, [2, held(97.5, { climbing: true })])).toEqual([]);
+    // Lifted at the old weight anyway, or a session the person took easier,
+    // is their own.
+    expect(at(...light, [8, held(105)], [2, bench(110, 8)])[0]).toMatchObject({
+      sessions: 2,
+      direction: "up",
+    });
+    expect(
+      at([27, bench(105, 8)], [2, held(95, { easier: true })])[0].direction
+    ).toBe("down");
   });
 
   it("judges direction on e1RM, not on the bar", () => {

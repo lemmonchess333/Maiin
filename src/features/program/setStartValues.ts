@@ -1,6 +1,17 @@
 import { isBodyweightExerciseId } from "@/lib/exercises";
+import type { LastSet } from "./lastSets";
 import { loweringOf, type LoweredBy } from "./programTypes";
 import { followedWeight, sameWeight } from "./sessionSets";
+
+/** Weights closer than this are one weight (`sameWeight`'s tolerance). */
+const WEIGHT_EPSILON = 0.01;
+
+/** A set last time, as a row starts from it (`LastSet`, in the rows' own
+ *  field names). */
+export type StartFrom = { weight: number; reps: number } & Pick<
+  LastSet,
+  "short" | "lighterThan"
+>;
 
 /**
  * Where each set row of a new session starts (Lift4): from what that set did
@@ -8,6 +19,13 @@ import { followedWeight, sameWeight } from "./sessionSets";
  * lifted. A set lifted at the weight the plan followed starts from the plan
  * instead, since that is where the plan's climb or step lands. Warm-ups keep
  * their ramp, and a row with no set last time starts from the plan.
+ *
+ * A set heavier than the weight followed starts from the plan too when it
+ * came up short of what its session asked for (`LastSet.short`): the person
+ * got 2 of 5 at 60 kg, took weight off and did the rest at 40, and 60 x 2
+ * was set out again every week until the plan was back at 60 (training
+ * build list, H4). One heavier than its session asked for is a top set they
+ * chose, and stays.
  *
  * `last` is last time's counted sets in order (`lastSetsByExercise`), the
  * sets Train's "Last:" line lists. A plan with no weight yet (an
@@ -17,9 +35,6 @@ import { followedWeight, sameWeight } from "./sessionSets";
  * on the belt (Pgm8 L6), has a weight, none: it starts from the plan as any
  * lowered weight does, or last time's plate would undo the drop.
  */
-/** Weights closer than this are one weight (`sameWeight`'s tolerance). */
-const WEIGHT_EPSILON = 0.01;
-
 export function startingSetRows<
   T extends { type?: string; weight: number; reps: number },
 >(
@@ -30,7 +45,7 @@ export function startingSetRows<
     exerciseId?: string;
     lowered?: LoweredBy;
   },
-  last: readonly { weight: number; reps: number }[] | undefined
+  last: readonly StartFrom[] | undefined
 ): T[] {
   if (!last?.length) return [...rows];
   const followed = followedWeight(last);
@@ -51,6 +66,12 @@ export function startingSetRows<
     const prior = own;
     if (!prior) return row;
     if (followed !== null && sameWeight(prior.weight, followed)) return row;
+    if (
+      prior.short &&
+      followed !== null &&
+      prior.weight > followed + WEIGHT_EPSILON
+    )
+      return row;
     // A plan lighter than last time's working weight came down on purpose:
     // two misses, Ease back in, race week, Easier today. A set heavier than
     // it starts from the plan too. Kept as lifted, last time's top set or

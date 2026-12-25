@@ -87,7 +87,7 @@ describe("weekRoleNote", () => {
           longKm: 16,
         }
       )
-    ).toMatch(/Step-back week.*half lifting sets and lighter running/i);
+    ).toMatch(/Step-back week.*fewer lifting sets and lighter running/i);
   });
 
   it("handles lift-only cycles and returns null for empty weeks", () => {
@@ -104,7 +104,7 @@ describe("weekRoleNote", () => {
           longKm: null,
         }
       )
-    ).toMatch(/Lighter week.*half sets/i);
+    ).toMatch(/Lighter week.*fewer sets/i);
 
     expect(
       weekRoleNote(
