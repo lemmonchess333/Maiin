@@ -2728,17 +2728,10 @@ export function useProgram() {
           base.workouts,
           weekSchedule
         ) ?? base.workouts;
-      if (noRunPlan) {
-        await saveProgram(
-          (base) => ({ ...base, workouts: lifts(base) }),
-          overrides?.profileUpdates
-        );
-        return;
-      }
       const runTarget =
         overrides?.weeklyRunDaysTarget ?? (getWeeklyRunTarget(profile) || 3);
       const weekStart = localWeekKey();
-      const read = await resolveLayoff();
+      const read = noRunPlan ? null : await resolveLayoff();
       // Built against the live document: the overrides snapshot, the
       // recovery check and the carried week position all read the state
       // the store holds at commit, not the render the tap happened on.
@@ -2748,17 +2741,18 @@ export function useProgram() {
           workouts: lifts(base),
           // The run plan where it is, its week laid again on the layout
           // (`layoutRunWeek`, which a change of lift days builds with too).
-          ...layoutRunWeek({
-            base,
-            profile,
-            weekSchedule,
-            weeklyRunDays: runTarget,
-            today: localDateString(),
-            weekStart,
-            recentLayoff: read.layoff,
-            recentRuns: read.runs,
-            tuning: overrides?.tuning,
-          }),
+          ...(read &&
+            layoutRunWeek({
+              base,
+              profile,
+              weekSchedule,
+              weeklyRunDays: runTarget,
+              today: localDateString(),
+              weekStart,
+              recentLayoff: read.layoff,
+              recentRuns: read.runs,
+              tuning: overrides?.tuning,
+            })),
         }),
         overrides?.profileUpdates
       );
