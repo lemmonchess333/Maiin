@@ -32,11 +32,12 @@
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 import type { MovementComplexity } from "./experienceModel";
 import type { ProgramExercise, WorkoutDay } from "./programTypes";
-import { plansNoPull } from "./programLabels";
+import { plansNoPull, type PullUps } from "./programLabels";
 import { MAX_HOLD_SECONDS } from "./repUnits";
 
 /** The exercises a person with no equipment can do: floor moves. */
 export const NO_EQUIPMENT_EXERCISE_IDS: ReadonlySet<string> = new Set([
+  "knee-push-up",
   "push-ups",
   "pike-push-up",
   "diamond-push-ups",
@@ -61,6 +62,17 @@ export const NO_EQUIPMENT_EXERCISE_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The lifts a no-equipment plan never hands out and a person may keep: the
+ * wall push-up, the step a floor beginner is offered below the knees (H5).
+ * It needs a wall, which a circuit laid out on a mat doesn't count on, so
+ * it isn't one of the floor moves above; one a person has kept stays in
+ * their plan through every later save.
+ */
+export const NO_EQUIPMENT_KEPT_IDS: ReadonlySet<string> = new Set([
+  "wall-push-up",
+]);
+
+/**
  * The bodyweight exercises the setup leaves out, and what each needs. Read
  * by the tests that keep the two lists whole; the reason is for whoever
  * moves one.
@@ -68,6 +80,10 @@ export const NO_EQUIPMENT_EXERCISE_IDS: ReadonlySet<string> = new Set([
 export const BODYWEIGHT_EXERCISES_NEEDING_KIT: Readonly<
   Record<string, string>
 > = {
+  "wall-push-up": "a wall",
+  "incline-push-up": "a bench or a sturdy step",
+  "band-assisted-pull-up": "a pull-up bar and a long band",
+  "pull-up-negative": "a pull-up bar",
   "pull-ups": "a pull-up bar",
   "chin-ups": "a pull-up bar",
   "muscle-ups": "a pull-up bar or rings",
@@ -91,6 +107,9 @@ export interface NoEquipmentOption {
   id: string;
   /** As the bank's (`variationBank.ts`): absent is simple. */
   complexity?: MovementComplexity;
+  /** For beginners only: past that level the slot goes, or keeps to the
+   *  ones above. */
+  beginnerOnly?: boolean;
 }
 
 /**
@@ -111,7 +130,14 @@ export const NO_EQUIPMENT_STAND_INS: Readonly<
     { id: "push-ups" },
     { id: "diamond-push-ups", complexity: "technical" },
   ],
-  vertical_push: [{ id: "pike-push-up" }],
+  // A pike push-up puts more of the body on the arms than a push-up does, so
+  // a beginner's shoulder press is the push-up on the knees, the easier push
+  // of the week beside their push-ups, whose top offers the full one (H5).
+  vertical_push: [
+    { id: "pike-push-up", complexity: "technical" },
+    { id: "knee-push-up", beginnerOnly: true },
+    { id: "push-ups", beginnerOnly: true },
+  ],
   horizontal_pull: [{ id: "superman-hold" }],
   vertical_pull: [{ id: "superman-hold" }],
   knee_dominant: [
@@ -156,12 +182,20 @@ export const NO_EQUIPMENT_PULL_NOTE =
   "No pulling without something to pull on. Have a doorway pull-up bar? Turn it on above.";
 
 /**
- * With the bar on, a beginner's plan still has no pull: pull-ups and
- * chin-ups aren't a beginner's (`offerableTo`), so the note says why the
- * switch changed nothing.
+ * With the bar on, a beginner's plan still has no pull until they say they
+ * can do a pull-up (H5): pull-ups and chin-ups aren't a beginner's
+ * (`offerableTo`), so the note says what would add one.
  */
 export const NO_EQUIPMENT_BEGINNER_BAR_NOTE =
-  "A beginner’s plan has no pull-ups, so your back work is the superman hold.";
+  "Say how many pull-ups you can do and your plan pulls on the bar. Until then your back work is the superman hold.";
+
+/**
+ * A beginner who can't do one yet keeps the hold, which they can do from
+ * day one: lowering slowly is the hardest a first week can leave someone
+ * sore, so it is there to try and not handed out (H5).
+ */
+export const NO_EQUIPMENT_FIRST_PULL_NOTE =
+  "Your back work is the superman hold for now. To try the bar, swap it for the lowering-only pull-up in a session.";
 
 /**
  * The note a no-equipment setup shows under its bar switch, or none: a
@@ -172,11 +206,15 @@ export const NO_EQUIPMENT_BEGINNER_BAR_NOTE =
 export function noEquipmentPullNote(
   equipment: string | undefined,
   pullUpBar: boolean | undefined,
-  experience: string | undefined
+  experience: string | undefined,
+  pullUps?: PullUps
 ): string | null {
-  if (!plansNoPull(equipment, pullUpBar, experience)) return null;
+  if (!plansNoPull(equipment, pullUpBar, experience, pullUps)) return null;
   if (pullUpBar !== true) return NO_EQUIPMENT_PULL_NOTE;
-  return experience === undefined ? null : NO_EQUIPMENT_BEGINNER_BAR_NOTE;
+  if (experience === undefined) return null;
+  return pullUps === 0
+    ? NO_EQUIPMENT_FIRST_PULL_NOTE
+    : NO_EQUIPMENT_BEGINNER_BAR_NOTE;
 }
 
 /** The most sets of the superman hold in one session. */

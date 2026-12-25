@@ -49,6 +49,7 @@ import {
 import {
   takesBarbellAtHome,
   takesSmallPlates,
+  type PullUps,
 } from "@/features/program/programLabels";
 import {
   DEFAULT_PROGRAM_SETTINGS,
@@ -74,6 +75,8 @@ export interface LiftingAnswers {
   /** "A pull-up bar" (Lift4 (11)), the answer the plan follows where the
    *  kit takes one (`takesPullUpBar`). */
   pullUpBar: boolean;
+  /** How many pull-ups they can do (H5), when they said. */
+  pullUps?: PullUps;
   smallPlates: boolean;
   experience: Experience;
   injuries: string[];
@@ -440,6 +443,7 @@ export function sportChange(
         barbellAtHome:
           takesBarbellAtHome(answers.equipment) && answers.barbellAtHome,
         pullUpBar: answers.pullUpBar,
+        pullUps: answers.pullUps,
         experience: answers.experience,
         injuries: answers.injuries,
       });

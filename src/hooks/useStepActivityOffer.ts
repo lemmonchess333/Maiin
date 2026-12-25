@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth, type UserProfile } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
@@ -9,15 +9,16 @@ import { toast } from "@/lib/toast";
 import { readDailyStepTotals } from "@/lib/healthKit";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
 import {
-  ACTIVITY_SHORT_NAMES,
   lastFullStepWeek,
   stepActivityOffer,
   type StepActivityOffer,
 } from "@/lib/stepActivity";
 import type { DailyValue } from "@/lib/bodySignals";
-import type { ActivityLevel } from "@/lib/tdee";
+import { activityLevelForPlan } from "@/lib/trainingActivityLevel";
+import { saveActivityLevel } from "./activityLevelSave";
 import { useSteps } from "./useSteps";
 import { useLocalDateKey } from "./useLocalDateKey";
+import { usePlannedTraining } from "./usePlannedTraining";
 import { useTrainingFuelData } from "./useTrainingFuelData";
 
 /** `users/{uid}/settings/{this}` = `{ dismissedAt }`, the time "Keep" was
@@ -34,35 +35,6 @@ export interface UseStepActivityOffer {
   accept: () => Promise<void>;
   /** Keep the level, and hide the offer for 30 days. */
   keep: () => Promise<void>;
-}
-
-/** What the change overwrote, for Undo: the fields as they were stored,
- *  rather than worked out again, so Undo puts back exactly what was. The
- *  retired carbs and fat targets and start weight (App1 Q24) are not
- *  written, so not put back. */
-function restorePatch(
-  before: UserProfile,
-  from: ActivityLevel,
-  saved: Partial<UserProfile>
-): Partial<UserProfile> {
-  return {
-    // The learned target, when the change moved it with the goal's offset
-    // (`learnedTargetForGoal`: a legacy unsigned rate re-signed by the save).
-    ...(saved.adaptiveCapState && {
-      adaptiveCapState: before.adaptiveCapState ?? null,
-    }),
-    activityLevel: before.activityLevel ?? from,
-    goalWeightKg: before.goalWeightKg,
-    weeklyRateKg: before.weeklyRateKg,
-    // The plan's two keys, so an older document's retired start weight is
-    // not written back (App1 Q24).
-    program: before.program && {
-      goal: before.program.goal,
-      currentPhase: before.program.currentPhase,
-    },
-    targetCalories: before.targetCalories,
-    targetProtein: before.targetProtein,
-  };
 }
 
 /**
@@ -86,10 +58,11 @@ export function useStepActivityOffer(): UseStepActivityOffer {
   const week = useMemo(() => lastFullStepWeek(today), [today]);
   const reading = connected && uid !== null;
 
-  const { workouts, workoutsLoaded } = useTrainingFuelData(
+  const { program, workouts, workoutsLoaded } = useTrainingFuelData(
     reading ? uid : null,
     today
   );
+  const plan = usePlannedTraining(reading ? profile : null, program, today);
 
   const [stepRead, setStepRead] = useState<{
     uid: string;
@@ -152,10 +125,18 @@ export function useStepActivityOffer(): UseStepActivityOffer {
       liftDays: workouts.map((w) => w.date),
       dismissedAtMs: dismissal.at,
       nowMs: dismissal.readAt,
+      planLevel: plan.planned
+        ? activityLevelForPlan(profile, plan.planned)
+        : null,
     });
+    // A move down waits until the plan's own level is known: it may be the
+    // running that holds the level up.
+    if (offer?.direction === "down" && plan.pending) return null;
     if (!offer) return null;
-    const next = buildActivityLevelPersistPayload(profile, offer.to);
-    const now = buildActivityLevelPersistPayload(profile, offer.from);
+    // Taken, the level is the person's own: their steps chose it, and a
+    // plan that asks for less does not offer it back down.
+    const next = buildActivityLevelPersistPayload(profile, offer.to, "chosen");
+    const now = buildActivityLevelPersistPayload(profile, offer.from, "chosen");
     // A change that would also move the goal phase is not this offer's,
     // and one the calorie floor swallows changes nothing.
     if (!next.keepsPhase || next.targetCalories === now.targetCalories)
@@ -172,6 +153,8 @@ export function useStepActivityOffer(): UseStepActivityOffer {
     answered,
     today,
     workouts,
+    plan.planned,
+    plan.pending,
   ]);
 
   const saveKeep = useCallback(async (forUid: string): Promise<boolean> => {
@@ -206,26 +189,15 @@ export function useStepActivityOffer(): UseStepActivityOffer {
     const { offer, next, before } = found;
     const key = `${uid}:${offer.weekKey}`;
     setAnswered(key);
-    // updateProfile says so itself when the save fails.
-    const saved = await updateProfile(next.payload);
-    if (!saved.ok) {
-      setAnswered((current) => (current === key ? null : current));
-      return;
-    }
-    const undo = async () => {
-      const back = await updateProfile(
-        restorePatch(before, offer.from, next.payload)
-      );
-      if (!back.ok) return;
+    const saved = await saveActivityLevel({
+      before,
+      from: offer.from,
+      payload: next.payload,
+      updateProfile,
       // Undo is a "Keep": the offer stays away for its 30 days.
-      await saveKeep(uid);
-      toast.success(
-        `Activity level back to ${ACTIVITY_SHORT_NAMES[offer.from]}`
-      );
-    };
-    toast.success(`Activity level set to ${ACTIVITY_SHORT_NAMES[offer.to]}`, {
-      action: { label: "Undo", onClick: () => void undo() },
+      onUndone: () => saveKeep(uid),
     });
+    if (!saved) setAnswered((current) => (current === key ? null : current));
   }, [found, uid, updateProfile, saveKeep]);
 
   return {

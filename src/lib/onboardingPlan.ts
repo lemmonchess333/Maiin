@@ -47,6 +47,7 @@ export function buildOnboardingPlan(
     | "sessionMinutes"
     | "barbellAtHome"
     | "pullUpBar"
+    | "pullUps"
     | "smallPlates"
     | "raceLegTrim"
     | "trainingDays"
@@ -107,6 +108,7 @@ export function buildOnboardingPlan(
     sessionMinutes: draft.sessionMinutes,
     barbellAtHome: draft.barbellAtHome,
     pullUpBar: draft.pullUpBar,
+    pullUps: draft.pullUps,
     smallPlates: draft.smallPlates,
     // Lift18: the kit the loads round to, from the body-weight unit.
     loadUnit: liftUnitForBodyWeight(draft.weightDisplayUnit),

@@ -202,7 +202,7 @@ w24 2026-08-17  plan week 24 progression  1/4 sessions  60–60 min
   squat           plan 70 × 8 × 3  1RM 84.0 logged -
   bench-press     plan 55 × 8 × 3  1RM 66.4 logged -
   deadlift        plan 85 × 8 × 3  1RM 111.1 logged -
-  overhead-press  plan 35 × 8 × 3  1RM 43.7 logged 41.2  37.5×[2] 32.5×[8,8] step
+  overhead-press  plan 35 × 8 × 3  1RM 43.7 logged 41.2  32.5×[8,8,8] step
   sets/days: Chest 5/1 · FrontDelts 5/1 · SideDelts 2/1 · RearDelts 5/1 · Triceps 7/1 · Lats 5/1 · UpperBack 4/1 · Biceps 7/1
   · 2026-08-17: skipped Upper — Chest & Back
   · 2026-08-18: skipped Lower — Squat Focus
@@ -212,7 +212,7 @@ w25 2026-08-24  plan week 25 progression  3/4 sessions  57–60 min
   squat           plan 72.5 × 8 × 3  1RM 84.5 logged 88.7  70×[8,8] 57.5×[8] step
   bench-press     plan 55 × 8 × 3  1RM 67.0 logged 69.7  55×[8,6,4] miss
   deadlift        plan 87.5 × 8 × 3  1RM 111.8 logged 107.7  85×[8,8,8] step
-  overhead-press  plan 37.5 × 8 × 3  1RM 44.0 logged 44.3  27.5×[12,12,12] step | 37.5×[2] 35×[8,8] step
+  overhead-press  plan 37.5 × 8 × 3  1RM 44.0 logged 44.3  27.5×[12,12,12] step | 35×[8,8,8] step
   sets/days: Chest 11/2 · FrontDelts 11/2 · SideDelts 2/1 · RearDelts 10/2 · Triceps 15/2 · Lats 10/2 · UpperBack 10/3 · LowerBack 3/1 · Biceps 14/2 · Quads 5/1 · Hamstrings 8/1 · Glutes 8/1 · Calves 4/1 · Abs 3/1
   · 2026-08-28: skipped Lower — Deadlift Focus
 
@@ -231,4 +231,4 @@ summary
   squat           1RM 66.6 → 85.0 (27.6%) · plan 55 → 75 kg · 15 sessions: 11 steps, 0 rep climbs, 0 holds, 3 misses, 1 lowered, 0 own weight
   bench-press     1RM 55.6 → 66.8 (20.0%) · plan 35 → 55 kg · 10 sessions: 8 steps, 0 rep climbs, 0 holds, 2 misses, 0 lowered, 0 own weight
   deadlift        1RM 85.0 → 112.2 (32.1%) · plan 67.5 → 90 kg · 30 sessions: 23 steps, 0 rep climbs, 0 holds, 5 misses, 2 lowered, 0 own weight
-  overhead-press  1RM 35.0 → 43.8 (25.3%) · plan 27.5 → 37.5 kg · 32 sessions: 13 steps, 8 rep climbs, 0 holds, 7 misses, 3 lowered, 1 own weight
+  overhead-press  1RM 35.0 → 43.8 (25.2%) · plan 27.5 → 37.5 kg · 32 sessions: 13 steps, 8 rep climbs, 0 holds, 7 misses, 3 lowered, 1 own weight

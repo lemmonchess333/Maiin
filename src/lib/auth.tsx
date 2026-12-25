@@ -63,6 +63,7 @@ import { stripUndefined } from "@/lib/firestoreGuards";
 import { clampDisplayName } from "@/lib/displayNameLimit";
 import type { ShareDefaults } from "@/lib/shareDefaults";
 import type { ShareType } from "@/lib/shareComposer";
+import type { PullUps } from "@/features/program/programLabels";
 import type { CoachVoice } from "@/lib/coachVoice";
 import type { NotificationPreferences } from "@/lib/notificationPreferences";
 import type { ProChange } from "@/lib/proChange";
@@ -257,6 +258,11 @@ export interface UserProfileFitness {
   age?: number;
   sex?: "male" | "female";
   activityLevel?: "sedentary" | "light" | "moderate" | "active" | "very_active";
+  /** Whose level that is (G1): "plan", worked out from the plan's training
+   *  at setup or taken from its offer, or "chosen", picked by the person.
+   *  A chosen one is never recounted; the plan may offer to move the
+   *  other. */
+  activityLevelSource?: "plan" | "chosen";
   program?: {
     goal: Goal;
     currentPhase: string;
@@ -625,6 +631,10 @@ export interface UserProfileOnboarding {
    *  no-equipment setup's kit, for pull-ups, chin-ups and the hanging leg
    *  raise. Missing on an older profile, which keeps them (`hasPullUpBar`). */
   pullUpBar?: boolean;
+  /** H5: how many pull-ups they can do, asked beside a bar: none, 1 to 4, or
+   *  5 or more. Under five, a plan starts with an easier pull. Missing until
+   *  they answer. */
+  pullUps?: PullUps;
   preferredSplit?: PreferredSplit;
   runFrequency?: "regular" | "occasional" | "none" | "new";
   injuries?: string[];

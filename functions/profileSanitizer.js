@@ -229,6 +229,8 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
   sex: (v) => cleanEnum(v, ["male", "female"]),
   activityLevel: (v) =>
     cleanEnum(v, ["sedentary", "light", "moderate", "active", "very_active"]),
+  // G1: whether the plan's training or the person set that level.
+  activityLevelSource: (v) => cleanEnum(v, ["plan", "chosen"]),
 
   // Body metrics
   heightCm: (v) => cleanNumber(v, { min: 120, max: 230 }),
@@ -297,6 +299,8 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
   // Lift4 (11): a pull-up bar beside a home gym's, a minimal or a
   // no-equipment kit.
   pullUpBar: (v) => (typeof v === "boolean" ? v : undefined),
+  // H5: how many pull-ups they can do, 0, 1 (to 4) or 5 (or more).
+  pullUps: (v) => ([0, 1, 5].includes(v) ? v : undefined),
   preferredSplit: (v) => cleanString(v, 30),
   runFrequency: (v) => cleanString(v, 30),
   // D16 personal "why" — short free-text motivation (chip-seeded or custom).

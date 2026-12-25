@@ -289,14 +289,18 @@ describe("buildActivityLevelPersistPayload — the activity level offer's save",
 
   it("is the level plus Settings' payload worked out at that level", () => {
     const { payload, targetCalories, keepsPhase } =
-      buildActivityLevelPersistPayload(cutter, "active");
+      buildActivityLevelPersistPayload(cutter, "active", "plan");
     const settings = buildGoalWeightPersistPayload({
       profile: { ...cutter, activityLevel: "active" },
       currentKg: 90,
       targetKg: 82,
       rateKgPerWeek: 0.5,
     }).payload;
-    expect(payload).toEqual({ activityLevel: "active", ...settings });
+    expect(payload).toEqual({
+      activityLevel: "active",
+      activityLevelSource: "plan",
+      ...settings,
+    });
     expect(targetCalories).toBe(settings.targetCalories);
     expect(keepsPhase).toBe(true);
     // The pace and the phase are the person's, untouched; the retired
@@ -309,9 +313,13 @@ describe("buildActivityLevelPersistPayload — the activity level offer's save",
   });
 
   it("moves the target with the level", () => {
-    const light = buildActivityLevelPersistPayload(cutter, "light");
-    const active = buildActivityLevelPersistPayload(cutter, "active");
-    const sedentary = buildActivityLevelPersistPayload(cutter, "sedentary");
+    const light = buildActivityLevelPersistPayload(cutter, "light", "plan");
+    const active = buildActivityLevelPersistPayload(cutter, "active", "plan");
+    const sedentary = buildActivityLevelPersistPayload(
+      cutter,
+      "sedentary",
+      "plan"
+    );
     expect(active.targetCalories).toBeGreaterThan(light.targetCalories);
     expect(sedentary.targetCalories).toBeLessThan(light.targetCalories);
   });
@@ -323,7 +331,8 @@ describe("buildActivityLevelPersistPayload — the activity level offer's save",
         heightCm: 175,
         activityLevel: "moderate",
       },
-      "light"
+      "light",
+      "plan"
     );
     // `|| 70`, and the goal at today's weight: maintain.
     expect(payload.goalWeightKg).toBe(70);
@@ -337,7 +346,8 @@ describe("buildActivityLevelPersistPayload — the activity level offer's save",
     // question, not this one's.
     const arrived = buildActivityLevelPersistPayload(
       { ...cutter, weightKg: 82.4 },
-      "active"
+      "active",
+      "plan"
     );
     expect(arrived.keepsPhase).toBe(false);
   });

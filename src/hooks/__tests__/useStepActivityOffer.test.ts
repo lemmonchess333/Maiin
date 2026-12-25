@@ -66,6 +66,7 @@ vi.mock("@/lib/toast", () => ({
 import { useStepActivityOffer } from "../useStepActivityOffer";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
 import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import { group } from "@/test/localeGrouping";
 
 const DAY_MS = 86_400_000;
 const SETTINGS_DOC = "users/u1/settings/stepActivityOffer";
@@ -131,8 +132,11 @@ describe("useStepActivityOffer reads", () => {
       direction: "up",
     });
     expect(result.current.nextTarget).toBe(
-      buildActivityLevelPersistPayload(LIGHT_CUTTER as never, "active")
-        .targetCalories
+      buildActivityLevelPersistPayload(
+        LIGHT_CUTTER as never,
+        "active",
+        "chosen"
+      ).targetCalories
     );
   });
 
@@ -199,13 +203,15 @@ describe("useStepActivityOffer saves", () => {
     });
     const expected = buildActivityLevelPersistPayload(
       LIGHT_CUTTER as never,
-      "active"
+      "active",
+      // The level is theirs from here: the plan does not recount it (G1).
+      "chosen"
     ).payload;
     expect(h.updateProfile).toHaveBeenCalledTimes(1);
     expect(h.updateProfile).toHaveBeenCalledWith(expected);
     expect(result.current.offer).toBeNull();
     expect(toastSuccess).toHaveBeenCalledWith(
-      "Activity level set to Active",
+      `Daily target set to ${group(expected.targetCalories)} kcal`,
       expect.objectContaining({
         action: expect.objectContaining({ label: "Undo" }),
       })
@@ -221,6 +227,7 @@ describe("useStepActivityOffer saves", () => {
     });
     expect(h.updateProfile).toHaveBeenLastCalledWith({
       activityLevel: "light",
+      activityLevelSource: "plan",
       goalWeightKg: 82,
       weeklyRateKg: -0.5,
       program: { goal: "cut", currentPhase: "build" },
@@ -229,7 +236,7 @@ describe("useStepActivityOffer saves", () => {
     });
     await waitFor(() => expect(setDocGuarded).toHaveBeenCalledTimes(1));
     expect(toastSuccess).toHaveBeenLastCalledWith(
-      "Activity level back to Light"
+      `Daily target back to ${group(2210)} kcal`
     );
   });
 

@@ -20,8 +20,17 @@ import { ACTIVITY_LABELS } from "@/lib/tdee";
 import type { ActivityLevel, TDEEResult } from "@/lib/tdee";
 import {
   buildGoalWeightPersistPayload,
+  type ActivityLevelSource,
   type GoalWeightPlan,
 } from "@/lib/goalWeightPlan";
+import { ACTIVITY_SHORT_NAMES } from "@/lib/stepActivity";
+import {
+  plannedTrainingPhrase,
+  planLevelMove,
+} from "@/lib/trainingActivityLevel";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { usePlannedTraining } from "@/hooks/usePlannedTraining";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -104,6 +113,59 @@ export default function NutritionSection({
 
   const prefersReducedMotion = useReducedMotion();
   const latestActivityRef = useRef(0);
+  /** A level on its way to the profile: the stored target is the old one's
+   *  until then, which is not the body having changed. */
+  const [savingLevel, setSavingLevel] = useState(false);
+  const saveLevel = async (
+    level: ActivityLevel,
+    activityLevelSource: ActivityLevelSource
+  ) => {
+    haptic("light");
+    const mine = ++latestActivityRef.current;
+    const prev = activityLevel;
+    setActivityLevel(level);
+    setSavingLevel(true);
+    // The level and the target it gives in one save. Saved apart, the drift
+    // notice below stood in between and said the body had changed.
+    const { payload } = buildGoalWeightPersistPayload({
+      profile: { ...profile, age, activityLevel: level },
+      currentKg,
+      targetKg: goalWeightKg,
+      rateKgPerWeek: weeklyRateKg,
+    });
+    const result = await updateProfile({
+      ...payload,
+      activityLevel: level,
+      activityLevelSource,
+    });
+    if (latestActivityRef.current !== mine) return;
+    setSavingLevel(false);
+    if (!result.ok) setActivityLevel(prev);
+  };
+
+  const today = useLocalDateKey();
+  const { planned } = usePlannedTraining(profile, program, today);
+  const planWeek =
+    planned &&
+    plannedTrainingPhrase(
+      planned,
+      resolveDistanceUnit(profile.preferredDistanceUnit)
+    );
+  /** The level the plan's training works out at, with a plan to read. */
+  const planLevel =
+    planned && planWeek
+      ? (planLevelMove(activityLevel, { ...profile, age }, planned) ??
+        activityLevel)
+      : null;
+  const chosen = profile.activityLevelSource === "chosen";
+  const followsPlan = !chosen && planLevel === activityLevel;
+  const levelLine = !planLevel
+    ? chosen
+      ? "You chose this level."
+      : null
+    : followsPlan
+      ? `Set for ${planWeek}.`
+      : `${chosen ? "You chose this level. " : ""}Your plan has ${planWeek}, which works out at ${ACTIVITY_SHORT_NAMES[planLevel]}.`;
 
   const overrideRecipe = (customCalorieTarget?: number) =>
     buildGoalWeightPersistPayload({
@@ -148,6 +210,7 @@ export default function NutritionSection({
   );
   const showDrift =
     !!onRecalculate &&
+    !savingLevel &&
     shouldShowTargetDrift({
       drift,
       isManualOverride: adaptiveStatus.kind === "manual",
@@ -275,6 +338,13 @@ export default function NutritionSection({
             >
               Activity level
             </span>
+            {/* Whose level it is (G1): the plan's own training, or the
+                person's pick, which a change of plan leaves alone. */}
+            {levelLine && (
+              <p className="text-xs text-muted-foreground text-pretty">
+                {levelLine}
+              </p>
+            )}
             <div
               role="radiogroup"
               aria-labelledby="activity-level-label"
@@ -288,18 +358,7 @@ export default function NutritionSection({
                   role="radio"
                   aria-checked={activityLevel === key}
                   key={key}
-                  onClick={async () => {
-                    haptic("light");
-                    const mine = ++latestActivityRef.current;
-                    const prev = activityLevel;
-                    setActivityLevel(key);
-                    const result = await updateProfile({
-                      activityLevel: key,
-                    });
-                    if (!result.ok && latestActivityRef.current === mine) {
-                      setActivityLevel(prev);
-                    }
-                  }}
+                  onClick={() => void saveLevel(key, "chosen")}
                   className={cn(
                     "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     activityLevel === key
@@ -311,6 +370,16 @@ export default function NutritionSection({
                 </button>
               ))}
             </div>
+            {planLevel && !followsPlan && (
+              <Button
+                variant="secondary"
+                fullWidth
+                className="mt-2"
+                onClick={() => void saveLevel(planLevel, "plan")}
+              >
+                Use my plan’s level
+              </Button>
+            )}
           </div>
 
           {/* TDEE Results */}

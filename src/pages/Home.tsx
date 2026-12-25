@@ -49,6 +49,7 @@ import { useSubscription } from "@/lib/subscription";
 import { useHomeProgram } from "@/features/program/useHomeProgram";
 import { lastSetsBySlot } from "@/features/program/lastSets";
 import { useRollingSessionContexts } from "@/features/program/useRollingSessionContexts";
+import { raceHasLegsLighter } from "@/features/program/afterRace";
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
@@ -675,8 +676,9 @@ export default function Home() {
   );
   // Readiness above the lift hero's Start (whole-app grill Q41): the
   // morning question, or a word and its fact, and the easier session on a
-  // Steady or Go easy day. Free; sleep and heart from Apple Health join it
-  // for Pro on the phone once Health is asked (Q76, as recommended).
+  // Steady or Go easy day, unless a race has the week light already. Free;
+  // sleep and heart from Apple Health join it for Pro on the phone once
+  // Health is asked (Q76, as recommended).
   const heroLift = session.lift;
   const heroRun = session.run;
   // A run that waits on Pro is not one the day has to leave legs for.
@@ -688,6 +690,7 @@ export default function Home() {
     {
       todayHardRun: heroRunHard,
       recentWorkouts: workouts,
+      raceWeek: programState?.raceWeek,
     }
   );
   const liftReadiness = useMemo(() => {
@@ -1929,6 +1932,9 @@ export default function Home() {
             daysAway={liftReturn.daysAway}
             easeBackFirst={liftReturn.easeBackFirst}
             easeBackShare={liftReturn.easeBackShare}
+            legsLighter={
+              programState ? raceHasLegsLighter(programState) : false
+            }
           />
         )}
       </Suspense>

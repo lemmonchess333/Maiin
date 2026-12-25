@@ -128,6 +128,8 @@ import FoodHeroCard from "@/components/food/FoodHeroCard";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
 import MetabolismCard from "@/components/food/MetabolismCard";
 import MyFoodsRow from "@/components/food/MyFoodsRow";
+import PlanLevelOffer from "@/components/food/PlanLevelOfferCard";
+import RaceCutOffer from "@/components/food/RaceCutOfferCard";
 import { StepActivityOffer } from "@/components/food/StepActivityOfferCard";
 import FoodLogFlight from "@/components/food/FoodLogFlight";
 import { useFoodLogFlight } from "@/hooks/useFoodLogFlight";
@@ -2587,10 +2589,21 @@ export default function Food() {
           )}
         </m.div>
       </m.div>
-      {/* Last week's steps against the activity level the target assumes
+      {/* A plan that now holds more or less training than the target counts
+          offers the target that fits it (G1), for every account. With
+          nothing to ask, someone losing weight through a race build whose
+          running leaves little is offered a slower cut (G2), and then last
+          week's steps against the activity level the target assumes
           (whole-app grill Q31): an offer of the level they fall in, beside
-          the target it changes. Phone only; never on the web. */}
-      {isToday && <StepActivityOffer targets={dailyTargets} />}
+          the target it changes. The steps' offer is the phone's only; never
+          on the web. */}
+      {isToday && (
+        <PlanLevelOffer targets={dailyTargets}>
+          <RaceCutOffer targets={dailyTargets}>
+            <StepActivityOffer targets={dailyTargets} />
+          </RaceCutOffer>
+        </PlanLevelOffer>
+      )}
       <FoodLogFlight
         flight={foodFlight}
         onArrive={logFlight.arrive}

@@ -54,6 +54,7 @@ const UP: Offer = {
 
 const FORMULA = {
   finalTarget: 2380,
+  everydayTarget: 2380,
   adaptiveSource: "formula",
   taperActive: false,
   calorieMove: null,
@@ -154,8 +155,9 @@ describe("where it reads steps at all", () => {
       join(process.cwd(), "src/pages/Food.tsx"),
       "utf8"
     );
-    expect(page).toContain(
-      "{isToday && <StepActivityOffer targets={dailyTargets} />}"
+    /* Under the plan's offer and the race build's: one question at a time. */
+    expect(page.replace(/\s+/g, " ")).toContain(
+      "{isToday && ( <PlanLevelOffer targets={dailyTargets}> <RaceCutOffer targets={dailyTargets}> <StepActivityOffer targets={dailyTargets} />"
     );
     expect(page.match(/<StepActivityOffer\b/g)).toHaveLength(1);
   });

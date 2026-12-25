@@ -130,7 +130,9 @@ beforeEach(() => {
 describe("saved workout corrections", () => {
   it("keeps identity, date and planned facts while recomputing the performed totals and burn", () => {
     const original = workout();
+    original.exercises[0].lighterThan = { weightKg: 140, reps: 8 };
     const next = correctedWorkout(original, edits());
+    expect(next.exercises[0].lighterThan).toEqual({ weightKg: 140, reps: 8 });
     expect(next).toMatchObject({
       id: original.id,
       date: original.date,

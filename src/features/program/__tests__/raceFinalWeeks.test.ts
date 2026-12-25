@@ -23,6 +23,7 @@ import type {
 import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import {
   RACE_AFTER,
+  RACE_DAY_AFTER,
   RACE_TAPER,
   RACE_WEEK,
   liftSessionPurpose,
@@ -103,6 +104,16 @@ describe("raceLiftWeek", () => {
     expect(raceLiftWeek(null, "taper")).toBeNull();
     expect(raceLiftWeek(null, "after")).toBeNull();
     expect(raceLiftWeek(undefined, undefined)).toBeNull();
+  });
+
+  it("lets a race just run decide before the next one's taper", () => {
+    expect(raceLiftWeek(half(13), "race", true)).toBe("after");
+    expect(raceLiftWeek(half(14), "race", true)).toBe("after");
+    // Not a race moved on before it was run.
+    expect(raceLiftWeek(half(13), "race")).toBe("taper");
+    // The next race's own week comes first, and the taper after one.
+    expect(raceLiftWeek(half(15), "race", true)).toBe("race");
+    expect(raceLiftWeek(half(14), "after", true)).toBe("taper");
   });
 });
 
@@ -308,6 +319,15 @@ describe("what the race's final weeks say", () => {
     expect(why(racing(15, "race"))).toBe(
       `${RACE_WEEK} Lift by Thursday 17 December, three days before the race.`
     );
-    expect(why(racing(15, "after"))).toBe(RACE_AFTER);
+    // Before the race is logged, only that its day has passed.
+    const after = racing(15, "after");
+    expect(why(after)).toBe(RACE_DAY_AFTER);
+    expect(
+      liftSessionPurpose(
+        { ...after, runPlan: { ...after.runPlan, phase: "recovery" } },
+        { isCustom: false },
+        "2026-12-15"
+      )
+    ).toBe(RACE_AFTER);
   });
 });

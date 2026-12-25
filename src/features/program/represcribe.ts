@@ -22,7 +22,7 @@
  * that carries adaptive or durable state is structurally out of reach:
  * `weekNumber`, `currentPhase`, `weekHistory`, `deloadSnapshot`,
  * `sets`/`baseSets`, `performanceHistory`,
- * `lastPerformance`, `lastSuccessfulWeight`, `preDeloadWeight`,
+ * `lastPerformance`, `lastSuccessfulWeight`,
  * `exerciseId`, `instanceId`, `movementCategory`, `isAccessory`, the split
  * and the day count. No history-death mode is reachable from here, because
  * every one of them requires re-picking a movement.
@@ -49,19 +49,25 @@ import { usesUndulation } from "./experienceModel";
 import { exerciseRole } from "./exerciseRole";
 import {
   injurySwapReps,
-  isFloorDeadlift,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
+  MIN_BODYWEIGHT_REPS,
   roleReps,
   roleRepsFor,
+  stopsAtThreeSets,
+  takesBodyweightFloor,
 } from "./roleTable";
 import { heldForInjury } from "./injurySubstitutions";
 import { lighterOnTheKit } from "./loadSteps";
-import type {
-  ActiveTrainingBlock,
-  BlockPace,
-  Experience,
-  PrimaryGoal,
-  ProgramExercise,
-  WorkoutDay,
+import {
+  loweredTo,
+  loweringOf,
+  type ActiveTrainingBlock,
+  type BlockPace,
+  type Experience,
+  type PrimaryGoal,
+  type ProgramExercise,
+  type WorkoutDay,
 } from "./programTypes";
 
 /**
@@ -111,6 +117,37 @@ export function scaleLoadForReps(
   if (unit === "lbs")
     return lbToKg(Math.round(kgToLb(weight * ratio) / 5 + 1e-9) * 5);
   return Math.round((weight * ratio) / 2.5) * 2.5;
+}
+
+/**
+ * Every weight a lift holds, moved to `reps`: the one it is lifted at, the
+ * one a lighter week goes back to, and the one it climbs back to after a
+ * race or a break. With the first moved alone, the week after a marathon
+ * went back to a deadlift for 5 reps and asked for 8. A lift the plan
+ * lowered for misses loses its way back: that is a weight for the target it
+ * was missing, and its line names that target (Lift4).
+ */
+function weightsAtReps(
+  ex: ProgramExercise,
+  reps: number,
+  unit: LiftUnit,
+  smallPlates: boolean
+): Pick<ProgramExercise, "weight" | "preDeloadWeight" | "lowered"> {
+  const at = (weight: number) =>
+    scaleLoadForReps(weight, ex.baseReps ?? ex.reps, reps, unit, {
+      exerciseId: ex.exerciseId,
+      smallPlates,
+    });
+  const lowering = loweringOf(ex);
+  return {
+    weight: at(ex.weight),
+    ...(ex.preDeloadWeight !== undefined
+      ? { preDeloadWeight: at(ex.preDeloadWeight) }
+      : {}),
+    ...(lowering?.unit === "kg" && lowering.rested
+      ? { lowered: { ...loweredTo(lowering, at(lowering.from)), target: reps } }
+      : {}),
+  };
 }
 
 /**
@@ -168,8 +205,9 @@ export function represcribeWorkouts(
         span
       );
 
+      const { lowered: _climb, ...kept } = ex;
       const out: ProgramExercise = {
-        ...ex,
+        ...kept,
         reps,
         // `applyProgression` resets the climbing target back to `baseReps`
         // after a load step, so leaving it on the old focus's number would
@@ -177,16 +215,7 @@ export function represcribeWorkouts(
         baseReps: reps,
         // A range climbs; a fixed target steps whenever every set reaches it.
         progressionType: row.top === undefined ? "linear" : "double",
-        weight: scaleLoadForReps(
-          ex.weight,
-          ex.baseReps ?? ex.reps,
-          reps,
-          unit,
-          {
-            exerciseId: ex.exerciseId,
-            smallPlates,
-          }
-        ),
+        ...weightsAtReps(ex, reps, unit, smallPlates),
         // Failure counters accumulated against a rep target that no longer
         // exists are not evidence of anything.
         consecutiveFailures: 0,
@@ -196,12 +225,11 @@ export function represcribeWorkouts(
       // `repRangeMax` of 0 would read as a ceiling below the target.
       if (rangeMax !== undefined) out.repRangeMax = rangeMax;
       else delete out.repRangeMax;
-      // A lowered lift's way back is a weight for the old target, and its
-      // line names that target (Lift4); neither holds for the new one. A
-      // stretched target's line names the old range's ceiling (Pgm7 A3),
-      // and the new target starts inside the new range.
-      delete out.lowered;
+      // A stretched target's line names the old range's ceiling (Pgm7 A3),
+      // and the new target starts inside the new range, whose top no session
+      // has reached yet (H5's offer of a step).
       delete out.stretched;
+      delete out.stepOffer;
       return out;
     }),
   }));
@@ -300,14 +328,51 @@ export function withRoleNumbers(
 }
 
 /**
+ * A lift Train's Replace puts in the place of one of its own role keeps the
+ * slot's numbers, but for what it can't be asked for: three sets at most of
+ * a floor deadlift or a lowering-only pull-up, that pull-up's own few reps,
+ * and eight reps at least of an easy bodyweight lift with nothing added.
+ * The `replaceExercise` command does the same on the server
+ * (`functions/lib/programCommands.js`).
+ */
+export function withinRoleNumbers(ex: ProgramExercise): ProgramExercise {
+  const three = stopsAtThreeSets(ex.exerciseId);
+  const sets = three ? Math.min(ex.sets, 3) : ex.sets;
+  const baseSets =
+    ex.baseSets !== undefined && three ? Math.min(ex.baseSets, 3) : ex.baseSets;
+  const held = {
+    ...ex,
+    sets,
+    ...(baseSets !== undefined ? { baseSets } : {}),
+  };
+  if (ex.exerciseId === LOWERING_ONLY_ID)
+    return {
+      ...held,
+      reps: LOWERING_ONLY_REPS.bottom,
+      baseReps: LOWERING_ONLY_REPS.bottom,
+      repRangeMax: LOWERING_ONLY_REPS.top,
+      progressionType: "double",
+    };
+  if (!takesBodyweightFloor(ex) || ex.reps >= MIN_BODYWEIGHT_REPS) return held;
+  return {
+    ...held,
+    reps: MIN_BODYWEIGHT_REPS,
+    baseReps: Math.max(ex.baseReps ?? 0, MIN_BODYWEIGHT_REPS),
+    ...(ex.repRangeMax !== undefined
+      ? { repRangeMax: ex.repRangeMax + MIN_BODYWEIGHT_REPS - ex.reps }
+      : {}),
+  };
+}
+
+/**
  * A lift an equipment or injury swap brings into a plan the person already
  * has takes its own role's numbers (Lift4 (5)): the reps, range and
  * progression its role gives on that day, and its load moved to those reps.
  * A glute bridge in a deadlift's place climbs an isolation's range, not the
  * deadlift's. The sets are the slot's (Lift21: they belong to the lift's
  * place in its day), so a lift that comes back when the injury or the kit
- * does finds the sets it left; a deadlift from the floor takes its row's at
- * most. Slots the swap left alone keep everything. The loads land on the
+ * does finds the sets it left; a deadlift from the floor and a lowering-only
+ * pull-up take their row's at most. Slots the swap left alone keep everything. The loads land on the
  * plan's kit, small plates included. No server copy: only a settings save
  * and a plan build run this, on the device.
  */
@@ -329,7 +394,7 @@ export function represcribeSwapped(
     exercises: day.exercises.map((ex, e) => {
       if (before[d]?.exercises[e]?.exerciseId === ex.exerciseId) return ex;
       if (ex.repUnit === "seconds") return ex;
-      const sets = isFloorDeadlift(ex.exerciseId)
+      const sets = stopsAtThreeSets(ex.exerciseId)
         ? Math.min(ex.sets, roleRepsFor(goal, ex, experience).sets)
         : ex.sets;
       const numbered = fresh[d].exercises[e];
@@ -350,13 +415,7 @@ export function represcribeSwapped(
               // Its load for the reps it is held at, from the reps it came
               // in at. The role's was for the role's reps: on a low-rep
               // focus a weight for 5, asked for 8 (audit M28).
-              weight: scaleLoadForReps(
-                ex.weight,
-                ex.baseReps ?? ex.reps,
-                held.bottom,
-                unit,
-                { exerciseId: ex.exerciseId, smallPlates }
-              ),
+              ...weightsAtReps(ex, held.bottom, unit, smallPlates),
               progressionType:
                 held.top === undefined
                   ? ("linear" as const)

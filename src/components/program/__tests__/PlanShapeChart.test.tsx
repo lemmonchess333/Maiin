@@ -46,6 +46,7 @@ function shapeOf(outline: PlanShapeOutline): PlanShape {
     liftMinutes: i === 15 ? 47 : [3, 7, 11, 13, 14].includes(i) ? 135 : 165,
     runs: 4,
     runMinutes: i === 15 ? 194 : 213,
+    runKm: i === 15 ? 30 : 33,
     longKm: i === 15 ? null : 14,
     lighter: [3, 7, 11, 13, 14, 15].includes(i),
   }));
@@ -58,7 +59,7 @@ function draw(shape: PlanShape | null, outline = raceOutline()) {
       outline={outline}
       shape={shape}
       unit="km"
-      rule="Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
+      rule="Your lighter weeks fall on your run plan’s easier weeks, with fewer sets at the same weights."
     />
   );
 }
