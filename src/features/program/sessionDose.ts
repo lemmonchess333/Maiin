@@ -210,6 +210,20 @@ export function weekMinutesOf(
   return minutes;
 }
 
+/** A week's planned minutes at this runner's pace, a race left out. */
+export const plannedMinutes = (
+  week: readonly { templateId: string; userOverride?: string }[],
+  easyPaceSPerKm: number | null | undefined
+): number =>
+  week.reduce((total, run) => {
+    const template = RUN_TEMPLATES.find(
+      (t) => t.id === (run.userOverride ?? run.templateId)
+    );
+    return template && template.type !== "race"
+      ? total + weekMinutesOf(template, easyPaceSPerKm)
+      : total;
+  }, 0);
+
 /** The kinds of run that count as a faster session. */
 const FASTER_TYPES: ReadonlySet<string> = new Set(["tempo", "intervals"]);
 

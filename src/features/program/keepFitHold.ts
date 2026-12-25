@@ -15,6 +15,7 @@ import {
 import { eligibleRuns, isWeekDone, type DatedRun } from "./layoffDetection";
 import { ROLLING_GOAL_LINES, type RollingGoal } from "./rollingPlan";
 import {
+  DONE_RUNG_SHARE,
   isRunningBaseline,
   type RunningBaseline,
   type RunningClimbWeek,
@@ -33,9 +34,25 @@ export function rollingPlanLine(
     : ROLLING_GOAL_LINES[goal];
 }
 
-/** How far over their start a regular runner's Keep fit goes. A Tropos
- *  heuristic: room for a long run and a faster session, and no more. */
+/** How far over their start a regular runner's Keep fit goes: a fifth, or
+ *  the plan's own step of ten minutes where a fifth is under it (40 minutes a
+ *  week in runs of 20 can only grow to 50). Tropos heuristics: room for a
+ *  long run and a faster session, and no more. */
 export const KEEP_FIT_GROWTH = 1.2;
+const SMALLEST_STEP_MINUTES = 10;
+const grown = (minutes: number) =>
+  Math.max(minutes * KEEP_FIT_GROWTH, minutes + SMALLEST_STEP_MINUTES);
+/** The longest its long run goes: a fifth over theirs, and the ten minutes
+ *  only where the week has one other run to grow instead. On three runs or
+ *  more a 60-minute week keeps its third run and its 30-minute long run. */
+const longestOf = (baseline: RunningBaseline, runDays: number) =>
+  runDays <= 2
+    ? grown(baseline.longestRunMinutes)
+    : baseline.longestRunMinutes * KEEP_FIT_GROWTH;
+/** The most of the top week its long run grows to: two fifths, or half on
+ *  three runs a week or fewer. Built up month after month, a week of 140
+ *  minutes on four runs had a long run of half of it. Tropos heuristics. */
+const longShareOf = (runDays: number) => (runDays <= 3 ? 0.5 : 0.4);
 /** What the plan's lighter week holds of the top one: it is under the weeks
  *  beside it once they have stopped climbing. A Tropos heuristic. */
 export const KEEP_FIT_LIGHTER = 0.85;
@@ -54,8 +71,38 @@ export function keepFitTopMinutes(
   return goal === "keep_fit" &&
     isRunningBaseline(baseline) &&
     baseline.experience === "regular"
-    ? baseline.weeklyMinutes * KEEP_FIT_GROWTH
+    ? grown(baseline.weeklyMinutes)
     : null;
+}
+
+/**
+ * The rungs a regular runner's Keep fit climbs its long run between, in
+ * minutes at their pace. `kept` is the first at or over the longest run they
+ * gave (within the 5% a rung is an estimate by, `DONE_RUNG_SHARE`), so the
+ * plan that starts from their running does not hold them under it: 75 minutes
+ * at 5:50 /km was held at 12 km, 70 minutes. `top` is the last a fifth over
+ * their longest reaches, while that leaves the week its other runs
+ * (`longShareOf`): past that the week grows in its other runs. The first week still opens no longer than they gave
+ * (C1). Indexes in `rungMinutes`; null with no rung in between.
+ */
+export function keepFitLongRungs(
+  rungMinutes: readonly number[],
+  baseline: RunningBaseline,
+  runDays: number
+): { kept: number; top: number } | null {
+  const most = longestOf(baseline, runDays);
+  const kept = rungMinutes.findIndex(
+    (minutes) => minutes >= baseline.longestRunMinutes * DONE_RUNG_SHARE
+  );
+  if (kept < 0 || rungMinutes[kept] > most) return null;
+  const longest = Math.min(
+    most,
+    grown(baseline.weeklyMinutes) * longShareOf(runDays)
+  );
+  let top = kept;
+  while (top + 1 < rungMinutes.length && rungMinutes[top + 1] <= longest)
+    top += 1;
+  return { kept, top };
 }
 
 /**
@@ -70,13 +117,14 @@ export function heldToKeepFit(
   climb: RunningClimbWeek,
   baseline: RunningBaseline,
   topMinutes: number,
+  runDays: number,
   /** The week's long run once held to a longest run, in minutes: a rung
    *  under it as a rule. 0 with none. */
   longMinutesUnder: (longestMinutes: number) => number
 ): RunningClimbWeek {
   const longestMinutes = Math.min(
     climb.longestMinutes,
-    baseline.longestRunMinutes * KEEP_FIT_GROWTH
+    longestOf(baseline, runDays)
   );
   return {
     longestMinutes,

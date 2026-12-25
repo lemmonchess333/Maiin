@@ -67,6 +67,7 @@ import {
 import {
   heldToKeepFit,
   KEEP_FIT_LIGHTER,
+  keepFitLongRungs,
   keepFitTopMinutes,
 } from "./keepFitHold";
 import { onReturn, returnWeekOf, type RunSizing } from "./returnWeek";
@@ -5023,6 +5024,10 @@ export function generateRollingPlan(
       ),
     },
   };
+  /** B7: the most a week of a regular runner's Keep fit holds. */
+  const topMinutes = isRunningBaseline(input.runningBaseline)
+    ? keepFitTopMinutes(input.goal, input.runningBaseline)
+    : null;
   const count = Math.max(1, Math.trunc(input.weeks ?? 1));
   const weekStartDate = startOfLocalWeek(parseLocalDate(input.weekStart));
   const planWeek = Math.max(0, Math.trunc(input.planWeek));
@@ -5092,7 +5097,7 @@ export function generateRollingPlan(
     : KM_LADDER;
   /* B1: the session library sized for this runner, as a race block's. */
   const dose = libraryDoseFor(climbPace);
-  const own =
+  const startingWeek =
     detrained || beginnerPlan
       ? null
       : ownWeekOf({
@@ -5103,6 +5108,59 @@ export function generateRollingPlan(
           runSlots: availableRunSlots.length,
           openingLongKm: spec.startLongKm,
         });
+  /* B7: a regular runner's Keep fit holds the long run they gave, not the
+     rung under it (`keepFitLongRungs`), and has the top week's minutes to
+     grow into whatever they start from: past the goal's own 180 minutes a
+     week it held 200 and 250 at 200 and 250. */
+  const keptRungs =
+    startingWeek && baseline && topMinutes !== null
+      ? keepFitLongRungs(
+          kmLadder.tiers.map((tier) =>
+            tierMinutesForRunner(
+              { km: tier.size, minutes: tier.minutes },
+              climbPace
+            )
+          ),
+          baseline,
+          input.weeklyRunDays
+        )
+      : null;
+  const own =
+    startingWeek && keptRungs && tuning.volume !== "lighter"
+      ? {
+          ...startingWeek,
+          longKm: Math.max(
+            startingWeek.longKm,
+            kmLadder.tiers[keptRungs.kept].size
+          ),
+        }
+      : startingWeek;
+  if (own && keptRungs && topMinutes !== null) {
+    const { horizon } = spec;
+    const long = kmLadder.tiers[keptRungs.top];
+    if (tuning.volume !== "lighter")
+      horizon.longKm = Math.max(horizon.longKm, long.size);
+    const otherRuns = Math.max(
+      1,
+      Math.min(input.weeklyRunDays, availableRunSlots.length) - 1
+    );
+    // An hour at most, the longest easy run beside a session and a long run.
+    horizon.easyMinutes = Math.max(
+      horizon.easyMinutes,
+      Math.min(
+        60,
+        Math.ceil(
+          (topMinutes -
+            tierMinutesForRunner(
+              { km: long.size, minutes: long.minutes },
+              climbPace
+            )) /
+            otherRuns /
+            10
+        ) * 10
+      )
+    );
+  }
   const stepsBack = (k: number) => k >= 0 && isRollingStepBack(k);
   /* The time trials, as a race block holds them: without a benchmark a
      3 km one in the second week, then a 5 km one every five weeks, a week
@@ -5137,7 +5195,8 @@ export function generateRollingPlan(
     isStepBack: stepsBack,
     own,
     longerRuns: ownMinutes?.longerRuns ?? false,
-    ownWeekMinutes: own && baseline ? baseline.weeklyMinutes : undefined,
+    ownWeekMinutes:
+      own && baseline ? (topMinutes ?? baseline.weeklyMinutes) : undefined,
     detrained,
     easyPaceSPerKm: input.easyPaceSPerKm,
     ladders: dose.ladders,
@@ -5318,7 +5377,6 @@ export function generateRollingPlan(
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
     const climbed = climbTo(lately && lately.week);
-    const topMinutes = keepFitTopMinutes(input.goal, baseline);
     // B7: a regular runner's Keep fit stops a fifth over their start.
     const climb =
       climbed && baseline && topMinutes !== null
@@ -5326,6 +5384,7 @@ export function generateRollingPlan(
             climbed,
             baseline,
             topMinutes * (stepsBack(k) ? KEEP_FIT_LIGHTER : 1),
+            input.weeklyRunDays,
             (longestMinutes) => {
               const long = limited.find((row) => row.type === "long");
               return plannedWeekMinutes(
@@ -5359,7 +5418,23 @@ export function generateRollingPlan(
           !!lately && !!weekKey && returning.sparesSessions(weekKey),
       }
     );
-    const fitted = building?.week(fittedToClimb, k, "fitted") ?? fittedToClimb;
+    /* B7: a run the plan's own top holds, not the climb, says nothing of
+       being shorter for now: there is no later week it is longer in. */
+    const atTop =
+      !!climbed &&
+      !!climb &&
+      topMinutes !== null &&
+      (climb.longestMinutes < climbed.longestMinutes ||
+        climb.otherMinutes < climbed.otherMinutes);
+    const atOwnSize = atTop
+      ? fittedToClimb.map((row) => {
+          const reason = row.trainingBasis?.reason;
+          if (reason !== "weekly" && reason !== "longest") return row;
+          const { trainingBasis: _held, ...own } = row;
+          return own;
+        })
+      : fittedToClimb;
+    const fitted = building?.week(atOwnSize, k, "fitted") ?? atOwnSize;
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
     // (`holdLongRunToDone`); the weeks ahead, and a person with no saved

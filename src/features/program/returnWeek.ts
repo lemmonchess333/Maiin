@@ -1432,8 +1432,23 @@ export function pausedWeek(
   const spaced = soreForLong(pause, monday)
     ? alternateDays(easedWeek, 0, stillToRun)
     : easedWeek;
+  // B7: no run still to do offers a time trial (`trainingBasis`), one whose
+  // easy run a pause leaves as it is among them: someone with a sore knee was
+  // told the 5 km was theirs to run.
+  const unoffered = withinLately(spaced, pause, stillToRun, minutesOf).map(
+    (run) => {
+      const reason = run.trainingBasis?.reason;
+      if (
+        (reason !== "trial" && reason !== "trialOffer") ||
+        (run.date && run.date < from)
+      )
+        return run;
+      const { trainingBasis: _offer, ...plain } = run;
+      return plain;
+    }
+  );
   return {
-    runDays: withinLately(spaced, pause, stillToRun, minutesOf),
+    runDays: unoffered,
     pause: long && long !== pause.long ? { ...pause, long } : pause,
   };
 }

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Footprints, SlidersHorizontal } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -11,11 +12,8 @@ import {
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import PlanCardRow from "./PlanCardRow";
 import { planRunDaysLine } from "@/lib/runDaysForNow";
-import {
-  keepFitHeldMinutes,
-  rollingPlanLine,
-} from "@/features/program/keepFitHold";
-import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import { rollingPlanLine } from "@/features/program/keepFitHold";
+import { keepFitQuestion } from "@/features/program/keepFitQuestion";
 import KeepFitHeld from "./KeepFitHeld";
 import RollingWeeksAhead from "./RollingWeeksAhead";
 
@@ -55,13 +53,18 @@ export default function RollingPlanCard({
     recentRuns,
     today,
   });
-  const heldMinutes = keepFitHeldMinutes({
-    goal,
-    runningBaseline: profile.runningBaseline,
-    runs: monthRuns,
-    runDays: getWeeklyRunTarget(profile) || 3,
-    today,
-  });
+  const question = useMemo(
+    () =>
+      keepFitQuestion({
+        goal,
+        profile,
+        programState,
+        runs: monthRuns,
+        recentLayoff,
+        today,
+      }),
+    [goal, profile, programState, monthRuns, recentLayoff, today]
+  );
   const cover = resolveRunCoverPhoto({ rollingGoal: goal });
   return (
     <Card
@@ -98,9 +101,9 @@ export default function RollingPlanCard({
       {runDaysLine && (
         <p className="text-sm text-muted-foreground">{runDaysLine}</p>
       )}
-      {heldMinutes !== null && monthRuns && programState && (
+      {question && monthRuns && programState && (
         <KeepFitHeld
-          heldMinutes={heldMinutes}
+          question={question}
           runs={monthRuns}
           profile={profile}
           programState={programState}

@@ -1,5 +1,7 @@
 import type { UserProfile } from "@/lib/auth";
 import {
+  addLocalDays,
+  localDateString,
   localWeekKey,
   parseLocalDate,
   wholeWeeksBetween,
@@ -28,9 +30,14 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { raceWeekFromToday } from "./racePlanContinuation";
-import { rebuiltForReturn } from "./returnWeek";
+import { rebuiltForReturn, returnWeekOf } from "./returnWeek";
+import { plannedMinutes } from "./sessionDose";
 import type { RollingGoal } from "./rollingPlan";
-import { longRunKmHeld, type RunningBaseline } from "./runningBaseline";
+import {
+  DONE_RUNG_SHARE,
+  longRunKmHeld,
+  type RunningBaseline,
+} from "./runningBaseline";
 import type { RunTimeLimits } from "./runTimeLimits";
 import {
   generateRollingPlan,
@@ -199,6 +206,9 @@ export function rollingTuningEffect(input: {
       }),
     hasRaceDate: false,
     shortRunway: false,
+    keepsLongRun:
+      input.goal === "keep_fit" &&
+      runner.runningBaseline?.experience === "regular",
     runDays: input.weeklyRunDays,
     longestRun: (weeks) => {
       const km = Math.max(0, ...weeks.map(longRunKmOf));
@@ -435,6 +445,48 @@ export function regenerateRollingPlan(input: {
     (input.recentRuns && recentPace(input.recentRuns, runsReadOn)) ??
     input.record?.runPlan?.runsPaceSPerKm;
   const marked = doneByHand(input.recentRuns, runsReadOn, input.record);
+  /** B7: from the return's second week, whether the week is as long as the
+   *  plan's own had there been no break (`ComingBack.planWeek`). */
+  const planWeek =
+    !!comingBack &&
+    (returnWeekOf(comingBack, weekStart)?.week ?? 1) > 1 &&
+    (() => {
+      const pace = runner.easyPaceSPerKm;
+      const own = generateRollingPlan({
+        goal: input.goal,
+        ...runner,
+        weekSchedule: input.weekSchedule,
+        weeklyRunDays: input.weeklyRunDays,
+        currentDate: weekStart,
+        weekStart,
+        planWeek: planWeekOf(weekStart),
+        newRunnerUntil: runWalk?.until ?? null,
+        newRunnerBuildFrom: runWalk?.buildFrom,
+        qualityFrom,
+        recentLayoff: "none",
+        comingBack: null,
+        // The runs up to the break, read as they stood on its first day.
+        recentRuns:
+          input.recentRuns?.filter(
+            (run) => !!run.date && run.date <= comingBack.lastRun
+          ) ?? null,
+        recentRunsAsOf: localDateString(
+          addLocalDays(parseLocalDate(comingBack.lastRun), 1)
+        ),
+        returnRuns: null,
+      })[0];
+      const long = (week: readonly ScheduledRunDay[]) =>
+        plannedMinutes(
+          week.filter((run) => run.type === "long"),
+          pace
+        );
+      return (
+        plannedMinutes(runDays, pace) >=
+          plannedMinutes(own, pace) * DONE_RUNG_SHARE &&
+        long(runDays) >= long(own) * DONE_RUNG_SHARE
+      );
+    })();
+  const { planWeek: _was, ...back } = comingBack ?? {};
   return {
     runDays,
     runPlan: {
@@ -442,7 +494,14 @@ export function regenerateRollingPlan(input: {
       ...(marked.length > 0 ? { doneByHand: marked } : {}),
       ...(runsPaceSPerKm ? { runsPaceSPerKm } : {}),
       ...(runWalk ? { runWalk } : {}),
-      ...(comingBack ? { comingBack } : {}),
+      ...(comingBack
+        ? {
+            comingBack: {
+              ...(back as ComingBack),
+              ...(planWeek ? { planWeek: true as const } : {}),
+            },
+          }
+        : {}),
       ...(qualityWaits && qualityFrom !== null ? { qualityFrom } : {}),
     },
     ...(manualCompletions ? { manualCompletions } : {}),

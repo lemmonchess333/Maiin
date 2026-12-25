@@ -289,6 +289,40 @@ describe("a plan with no race date (B8)", () => {
     }
   });
 
+  it("says why Bigger is off on a held Keep fit", () => {
+    expect(
+      rollingEffect("keep_fit", { days: 4, minutes: 200 }).volume.bigger.off
+    ).toBe("Keep fit holds your long run near the one you started from.");
+  });
+
+  /* A new runner whose faster runs wait for longer ones read "No faster
+     runs.", and could not keep Gentler for when they come. */
+  it("says the plan is easy for now while its faster runs wait", () => {
+    const { difficulty } = rollingTuningEffect({
+      runner: {
+        tuning: at("standard", "standard"),
+        easyPaceSPerKm: 420,
+        runningBaseline: baseline({ days: 3, minutes: 90, experience: "new" }),
+        runTimeLimits: null,
+        newRunnerUntil: "2026-02-02",
+      },
+      goal: "keep_fit",
+      planWeek: 8,
+      weekSchedule: schedule(3),
+      weeklyRunDays: 3,
+      today: START,
+      recentLayoff: "none",
+      recentRuns: [{ date: "2026-03-06", duration: 1800, distance: 4300 }],
+      distance: (km) => `${km} km`,
+    });
+    expect(difficulty.standard).toEqual({
+      holds: "Easy running for now.",
+      off: null,
+    });
+    expect(difficulty.gentler.off).toBeNull();
+    expect(difficulty.harder.off).toBe("Your plan is easy running for now.");
+  });
+
   it("holds no all-out trial under Gentler", () => {
     for (const goal of ROLLING_GOALS) {
       const weeks = generateRollingPlan({

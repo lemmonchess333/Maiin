@@ -815,6 +815,11 @@ export interface ComingBack {
    *  crowded week. The week is laid the same and nothing calls it a week
    *  back: they were never away (`returnSpokenOf`). */
   crowdedOut?: true;
+  /** B7: this week of the return is the plan's own week, no shorter for the
+   *  break: Keep fit is held near the person's start, and was back there a
+   *  fortnight before the return's own weeks ended. Nothing then calls it
+   *  shorter or building back up (`returnSpokenOf`). */
+  planWeek?: true;
   /** D2: the day the person said something hurt or they were ill, where the
    *  return is from that (`comingBackFromPause`). Easy running since then
    *  shows no gap, and holds no harder session. */

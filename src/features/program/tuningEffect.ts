@@ -43,6 +43,9 @@ export interface TuningEffectInput {
   hasRaceDate: boolean;
   /** A race with too few weeks, whose plan holds its faster running down. */
   shortRunway: boolean;
+  /** B7: Keep fit from a regular runner's own week, which holds the long run
+   *  near the one they gave (`keepFitLongRungs`). */
+  keepsLongRun?: boolean;
   /** Run days a week, as chosen. */
   runDays: number;
   /** The longest run the weeks reach, as the person reads it ("24 km"). */
@@ -179,9 +182,7 @@ function harderIsOff(input: TuningEffectInput, standard: Weeks): string {
   return "Your week has room for one faster run for now.";
 }
 
-function gentlerIsOff(input: TuningEffectInput, standard: Weeks): string {
-  if (fasterRunsAWeek(standard) === "none")
-    return "Your plan has no faster runs to ease.";
+function gentlerIsOff(input: TuningEffectInput): string {
   return input.shortRunway
     ? "This close to the race, faster running is already held down."
     : "Your faster runs are already as few as Gentler has.";
@@ -194,6 +195,8 @@ function biggerIsOff(input: TuningEffectInput, standard: Weeks): string {
     )
   )
     return "Your time limit sets your longest run.";
+  if (input.keepsLongRun)
+    return "Keep fit holds your long run near the one you started from.";
   return input.shortRunway
     ? "There’s no time before the race to build the long run further."
     : "Your long run is already at its longest.";
@@ -231,6 +234,14 @@ export function tuningEffectOf(input: TuningEffectInput): TuningEffect {
     whyOff: () => string
   ): TuningChoice => {
     const weeks = at({ difficulty: choice });
+    // A plan that waits for longer runs, or for a race to be recovered from,
+    // has no faster runs yet: "No faster runs" read as if it never would, and
+    // Gentler, which its later weeks will heed, could not be kept.
+    if (!input.shortRunway && fasterRunsAWeek(plain) === "none")
+      return {
+        holds: "Easy running for now.",
+        off: choice === "harder" ? harderIsOff(input, plain) : null,
+      };
     if (choice === "standard")
       return { holds: `${fasterRunsLine(weeks)}.`, off: null };
     // Its faster runs, not a week whose easy runs alone moved; and a Harder
@@ -259,7 +270,7 @@ export function tuningEffectOf(input: TuningEffectInput): TuningEffect {
       bigger: volume("bigger", () => biggerIsOff(input, plainVolume)),
     },
     difficulty: {
-      gentler: difficulty("gentler", () => gentlerIsOff(input, plain)),
+      gentler: difficulty("gentler", () => gentlerIsOff(input)),
       standard: difficulty("standard", () => ""),
       harder: difficulty("harder", () => harderIsOff(input, plain)),
     },

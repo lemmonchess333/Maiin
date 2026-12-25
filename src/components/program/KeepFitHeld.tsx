@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
+import type { KeepFitQuestion } from "@/features/program/keepFitQuestion";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -10,20 +11,20 @@ import { logger } from "@/lib/logger";
 
 /**
  * Keep fit's question (B7): a regular runner who has held the plan's top
- * week for a month (`keepFitHeldMinutes`) is asked whether to build from
+ * week for a month (`keepFitQuestion`) is asked whether to build from
  * there. Build up starts the plan again from the running they have held;
  * Stay here keeps the plan as it is, and is asked once for each starting
- * point, on this device. Nothing changes until they choose.
+ * point, by this account on this device. Nothing changes until they choose.
  */
 export default function KeepFitHeld({
-  heldMinutes,
+  question: { heldMinutes, from },
   runs,
   profile,
   programState,
   recentLayoff,
   today,
 }: {
-  heldMinutes: number;
+  question: KeepFitQuestion;
   runs: readonly DatedRun[];
   profile: UserProfile;
   programState: ProgramState;
@@ -47,7 +48,7 @@ export default function KeepFitHeld({
       const { buildUpKeepFit } =
         await import("@/features/program/keepFitBuild");
       await buildUpKeepFit({
-        heldMinutes,
+        from,
         runs,
         profile,
         programState,
