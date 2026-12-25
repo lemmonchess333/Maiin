@@ -271,6 +271,44 @@ describe("a read that failed once", () => {
     }
   );
 
+  it("is loading for a screen that turns from another day to it", async () => {
+    failNextFirestore("onSnapshot", { path: `users/u1/waterLog/${TODAY}` });
+    const stays = renderHook(() => useWaterLog(TODAY));
+    await waitFor(() => expect(stays.result.current.syncStatus).not.toBe(""));
+    const drawn: string[] = [];
+    const food = renderHook(
+      ({ day }) => {
+        const water = useWaterLog(day);
+        drawn.push(water.syncStatus);
+        return water;
+      },
+      { initialProps: { day: "2026-01-02" } }
+    );
+    await waitFor(() => expect(food.result.current.loading).toBe(false));
+    delayListeners();
+    food.rerender({ day: TODAY });
+    await waitFor(() => expect(food.result.current.loading).toBe(false));
+    expect(new Set(drawn)).toEqual(new Set([""]));
+  });
+
+  it("is loading for a screen that opens while another's retry is on its way", async () => {
+    lift("a");
+    failNextFirestore("onSnapshot", { path: WORKOUTS });
+    const stays = renderHook(useNewest);
+    await waitFor(() => expect(stays.result.current.readFailed).toBe(true));
+    delayListeners();
+    act(() => stays.result.current.refresh());
+    const drawn: boolean[] = [];
+    const screen = renderHook(() => {
+      const read = useNewest();
+      drawn.push(read.readFailed);
+      return read;
+    });
+    expect(screen.result.current.loading).toBe(true);
+    await waitFor(() => expect(screen.result.current.items).toHaveLength(1));
+    expect(drawn).not.toContain(true);
+  });
+
   it("on a refresh does not leave the old rows for good", async () => {
     lift("a");
     renderHook(() => useTrainingFuelData("u1", TODAY));

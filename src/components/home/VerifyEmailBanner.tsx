@@ -43,10 +43,18 @@ export default function VerifyEmailBanner() {
   const uid = user?.uid ?? null;
   const mayBeOutOfDate = () => uid !== null && uncheckedSession() === uid;
   const [nextVisit, setNextVisit] = useState(mayBeOutOfDate);
-  // Again each time Home comes back from behind another tab, before it paints.
+  // Again each time Home comes back from behind another tab, before it paints,
+  // and as the app is left, so it is in place for someone who only looks at
+  // Home.
   useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- settled before the paint, or the cards under it would move
-    setNextVisit(uid !== null && uncheckedSession() === uid);
+    const settle = () =>
+      setNextVisit(uid !== null && uncheckedSession() === uid);
+    settle();
+    const onLeave = () => {
+      if (document.visibilityState === "hidden") settle();
+    };
+    document.addEventListener("visibilitychange", onLeave);
+    return () => document.removeEventListener("visibilitychange", onLeave);
   }, [uid]);
   const { dismissed, dismiss } = useDismissOnce(VERIFY_EMAIL_DISMISS_KEY);
   const [sending, setSending] = useState(false);

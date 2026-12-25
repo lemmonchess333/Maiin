@@ -113,6 +113,20 @@ describe("VerifyEmailBanner", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
   });
 
+  it("is in place when someone who only looks at Home comes back to the app", () => {
+    h.user = emailUser();
+    check.uid = "u1";
+    show();
+    act(() => check.over());
+    expect(screen.queryByRole("status")).toBeNull();
+    const seen = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("hidden");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
+    seen.mockRestore();
+  });
+
   it("asks at once when the check was over before Home was drawn", () => {
     h.user = emailUser();
     show();

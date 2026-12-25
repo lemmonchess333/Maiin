@@ -1,6 +1,8 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 
-const joined = new WeakSet<object>();
+/** What each screen has joined: its own `subscribe`, which changes with what
+ *  it reads (another day, another account). */
+const joined = new WeakMap<object, unknown>();
 
 /**
  * A shared stream's snapshot, for one screen. A read that failed is asked
@@ -22,10 +24,10 @@ export function useSharedRead<S extends object>(
   const me = reader ?? own;
   const listen = useCallback(
     (listener: () => void) => {
-      joined.add(me);
+      joined.set(me, subscribe);
       const stop = subscribe(listener);
       return () => {
-        joined.delete(me);
+        if (joined.get(me) === subscribe) joined.delete(me);
         stop();
       };
     },
@@ -33,7 +35,7 @@ export function useSharedRead<S extends object>(
   );
   const read = useCallback(() => {
     const snapshot = getSnapshot();
-    return joined.has(me) ? snapshot : askingAgain(snapshot);
-  }, [me, getSnapshot, askingAgain]);
+    return joined.get(me) === subscribe ? snapshot : askingAgain(snapshot);
+  }, [me, subscribe, getSnapshot, askingAgain]);
   return useSyncExternalStore(listen, read, read);
 }

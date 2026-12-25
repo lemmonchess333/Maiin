@@ -411,6 +411,11 @@ function subscribeSessionStream<T, W>(
     stream.directListeners.add(directSub);
     // New, or closed by a read that failed, whoever is still on it.
     if (stream.unsubscribes.length === 0) attachStream(stream);
+    else if (stream.snapshot.failed) {
+      // Another reader's retry is on its way: it is this one's answer too.
+      stream.snapshot = askingAgain(stream.snapshot) as StreamSnapshot<T>;
+      emitStream(stream as SharedStream);
+    }
   }
 
   bind();

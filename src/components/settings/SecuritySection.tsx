@@ -54,7 +54,10 @@ export default function SecuritySection({
   const [busy, setBusy] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [checkingVerify, setCheckingVerify] = useState(false);
-  const { emailVerified, recheck } = useEmailVerificationGate(user);
+  const { emailVerified, unchecked, recheck } = useEmailVerificationGate(user);
+  // Until the launch has checked the stored account, "not verified" may only
+  // be out of date, so neither is said.
+  const unverified = !emailVerified && !unchecked;
 
   if (!user) return null;
 
@@ -181,12 +184,12 @@ export default function SecuritySection({
                     />
                     Verified
                   </span>
-                ) : (
+                ) : unverified ? (
                   <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-muted-foreground">
                     <MailWarning className="size-3.5" aria-hidden="true" />
                     Not verified
                   </span>
-                )
+                ) : undefined
               }
             />
           )}
@@ -204,7 +207,7 @@ export default function SecuritySection({
           )}
         </SettingsGroup>
 
-        {user.email && !emailVerified && (
+        {user.email && unverified && (
           <div className="rounded-xl bg-card p-3 space-y-2 surface-flat">
             <p className="text-sm text-muted-foreground">
               Verify your email to post or comment. You can keep logging

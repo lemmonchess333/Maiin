@@ -125,5 +125,5 @@ export function useEmailVerificationGate(
     return stop;
   }, [checkOnResume, needsVerification, recheck]);
 
-  return { needsVerification, emailVerified, recheck };
+  return { needsVerification, emailVerified, unchecked, recheck };
 }
