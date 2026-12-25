@@ -4,6 +4,7 @@ import type { SessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { useAuth } from "@/lib/auth";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { RESUME_PARAM } from "@/lib/resumeParam";
+import { liftsWait } from "@/lib/runPause";
 import {
   resumableLift,
   resumableWorkout,
@@ -308,6 +309,10 @@ export function useLiftSession({
     setSessionDayIndex(index);
   }, []);
 
+  // D2: with an illness the lifts wait. A link that starts one, kept from
+  // before it was said, only opens the day; one under way still resumes.
+  const waits = liftsWait(programState?.runPlan?.pause);
+
   // The plan page's week reset opens a day's Express session (XB1 call 2).
   const expressRequested = searchParams.get("express") === "1";
   // Home's links, read below.
@@ -344,10 +349,11 @@ export function useLiftSession({
       },
       { replace: true }
     );
+    if (waits) return;
     const day = linkedDay === null ? null : linkPlan.workouts[linkedDay];
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot deep link, consumed above
     if (day && !day.completed && !day.skipped) setExpressChooserDay(linkedDay);
-  }, [expressRequested, linkPlan, linkedDay, setSearchParams]);
+  }, [expressRequested, linkPlan, waits, linkedDay, setSearchParams]);
 
   // Home's Today card links here with `?day=N&start=1` (DS3): Start on Home
   // begins the session. Begin it the way the day's own Start does, once,
@@ -371,7 +377,7 @@ export function useLiftSession({
       },
       { replace: true }
     );
-    if (viewingHistory || linkedDay === null) return;
+    if (viewingHistory || waits || linkedDay === null) return;
     const day = linkPlan.workouts[linkedDay];
     if (!day || day.completed || day.skipped) return;
     /* eslint-disable react-hooks/set-state-in-effect -- a one-shot reaction
@@ -391,6 +397,7 @@ export function useLiftSession({
     startRequested,
     easierRequested,
     linkPlan,
+    waits,
     viewingHistory,
     linkedDay,
     liftBudget,
