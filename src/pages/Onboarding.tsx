@@ -1519,8 +1519,6 @@ export default function Onboarding() {
       finishSetupSave();
       const profileData: Record<string, unknown> = {
         displayName: displayNameValidation.trimmed,
-        // Dark is the app default (see public/init.js + auth.tsx).
-        darkMode: true,
         weeklyWorkoutsTarget: daysPerWeek,
         weeklyMealsTarget: 10,
         weeklyRunsTarget: effectiveRunDays,

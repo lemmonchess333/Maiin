@@ -2,6 +2,7 @@ import {
   Suspense,
   useEffect,
   useId,
+  useRef,
   useState,
   type MutableRefObject,
   type ReactNode,
@@ -33,6 +34,7 @@ import JoinedChallengeRow from "./JoinedChallengeRow";
 import WeeklyChallengeCard from "./WeeklyChallengeCard";
 import { ChallengeFinaleCard } from "./ChallengeFinaleCard";
 import { useChallengeReach } from "./useChallengeReach";
+import LeagueRow from "@/features/league/LeagueRow";
 
 /* The full card is drawn only in the sheet a row opens, so it loads once
    the page has settled rather than with it. */
@@ -54,7 +56,8 @@ const LIST_CARD = cardClasses({
  *
  *   Circles    `circles`, the person's Circles (or the start-or-join card)
  *   This week  the weekly challenge (`WeeklyChallengeCard`), the
- *              challenges the person joined, and any that ended this week
+ *              challenges the person joined, any that ended this week,
+ *              and one quiet row for the weekly league (`LeagueRow`)
  *   Discover   `spaces` (races and Spaces), then the challenges not joined
  */
 export function ChallengeList({
@@ -99,10 +102,14 @@ export function ChallengeList({
   const discoverId = useId();
 
   /* Publish the progress refetch for the shell's pull-to-refresh
-     (effect-time sync, latest-ref pattern). */
+     (effect-time sync, latest-ref pattern), and read the league again. */
+  const leagueRefreshRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!refreshRef) return;
-    refreshRef.current = refreshProgress;
+    refreshRef.current = () => {
+      leagueRefreshRef.current?.();
+      return refreshProgress();
+    };
   }, [refreshRef, refreshProgress]);
 
   /* Joining confirms which edition the person is in and when the next
@@ -208,6 +215,7 @@ export function ChallengeList({
               />
             ))}
         </WeekTop>
+        {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
       </section>
 
       <section aria-labelledby={discoverId} className="space-y-5">

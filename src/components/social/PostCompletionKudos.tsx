@@ -1,4 +1,5 @@
-import { Flame, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { PropsIcon } from "@/components/icons/TroposIcons";
 import { THEME } from "@/lib/theme";
 import { Button } from "@/components/ui/Button";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
@@ -69,7 +70,7 @@ export default function PostCompletionKudos({
             variant="primary"
             className="flex-1"
             loading={sending}
-            leftIcon={<Flame className="size-4" aria-hidden="true" />}
+            leftIcon={<PropsIcon className="size-4" />}
             onClick={onSend}
           >
             {sending ? "Sending…" : "Give props"}

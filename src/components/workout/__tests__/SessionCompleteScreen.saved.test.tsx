@@ -94,14 +94,6 @@ vi.mock("@/components/social/CircleShareSheet", () => ({
   ),
 }));
 
-/* The league line reads its own group (its tests are the league's); here
-   it only has to be told where the finish is. */
-vi.mock("@/features/league/LeagueRiseLine", () => ({
-  default: ({ stage }: { stage: string }) => (
-    <span data-testid="league-line" data-stage={stage} />
-  ),
-}));
-
 /* The week the lift was done in (`useSessionWeek`), read once saved. A
    read that failed is the screen as it was before the week moved onto it,
    so the tests written then hold it; the week's own tests set it ready. */
@@ -828,7 +820,7 @@ describe("no league rank banner on workout completion", () => {
         })}
       />
     );
-    expect(screen.queryByTestId("league-line")).toBeNull();
+    expect(screen.queryByText(/league/i)).toBeNull();
   });
 });
 

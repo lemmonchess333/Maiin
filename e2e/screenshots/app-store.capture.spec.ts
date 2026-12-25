@@ -38,7 +38,7 @@
  * The race plan's copy also sets a race goal, saved as the app's Run plan
  * editor saves one (`setHalfMarathonGoal`).
  *
- * The copy keeps the default dark theme. The seeds store light
+ * The copy picks the dark theme. The seeds store light
  * (`darkMode: false`) for their own light captures, and a profile's theme
  * reaches more than the root class: RunDetail draws its basemap from
  * `profile.darkMode`, so toggling `.dark` would leave a light map under a
