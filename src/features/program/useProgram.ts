@@ -22,7 +22,11 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
-import { hasLightLegsBefore, relaidBeforeRace } from "./beforeRace";
+import {
+  hasLightLegsBefore,
+  relaidBeforeRace,
+  withLegsBeforeRace,
+} from "./beforeRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
@@ -48,6 +52,7 @@ import {
   useCallback,
   useRef,
   useSyncExternalStore,
+  useMemo,
 } from "react";
 import { captureError } from "@/lib/errorReporting";
 import { doc, getDoc, getDocFromCache, onSnapshot } from "firebase/firestore";
@@ -3831,11 +3836,22 @@ export function useProgram() {
     ? generateWeekPrescription(programState.weekNumber)
     : null;
 
-  return {
-    programState:
+  // The plan as it is drawn and a session opens on it: one object until
+  // something in it changes, as the stored one is.
+  const drawn = useMemo(
+    () =>
       programState && profile
-        ? repairRunPrescriptions(programState, profile, today)
+        ? withLegsBeforeRace(
+            repairRunPrescriptions(programState, profile, today),
+            profile.weekSchedule,
+            today
+          )
         : programState,
+    [programState, profile, today]
+  );
+
+  return {
+    programState: drawn,
     prescription,
     loading,
     /** Refresh canonical state after a queued command is replayed. */

@@ -7,6 +7,7 @@ import {
   migrateProgramState,
 } from "./migrations";
 import { sameStoredValue } from "./stateTransition";
+import { withLegsBeforeRace } from "./beforeRace";
 import {
   raceWeekNeedsBuilding,
   starterWeekNeedsBuilding,
@@ -40,7 +41,8 @@ export function homeProgramSnapshot(
     raceWeekNeedsBuilding(programState, profile, today) ||
     starterWeekNeedsBuilding(programState, profile);
   return {
-    programState: repaired,
+    // Drawn here and not waited for: nothing Home does needs it stored.
+    programState: withLegsBeforeRace(repaired, profile.weekSchedule, today),
     needsMaintenance:
       sessionPending ||
       repaired !== programState ||

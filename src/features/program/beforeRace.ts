@@ -144,6 +144,21 @@ export function relaidBeforeRace(
   return weights(laid) === weights(state.workouts) ? null : laid;
 }
 
+/**
+ * The plan as a screen reads it: that week as it stands today. The engine
+ * stores the same weights once it has the server's copy, and it runs on
+ * Train, so Home drew the day's lift at its full weight, and Start opened it
+ * there, until Train had been opened. The plan itself on every other day.
+ */
+export function withLegsBeforeRace(
+  state: ProgramState,
+  schedule: Parameters<typeof liftDatesOf>[1],
+  today: string
+): ProgramState {
+  const workouts = relaidBeforeRace(state, schedule, today);
+  return workouts ? { ...state, workouts } : state;
+}
+
 /** Whether the week before race week has light legs in it. */
 export function hasLightLegsBefore(
   state: Pick<ProgramState, "raceWeek" | "workouts" | "settings">

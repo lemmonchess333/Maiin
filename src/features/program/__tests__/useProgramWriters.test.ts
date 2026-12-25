@@ -2350,9 +2350,17 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     const { result } = mountProgram();
     const deadlift = () =>
       result.current.programState?.workouts[0].exercises[0].weight;
-    await waitFor(() => expect(deadlift()).toBe(light ? 50 : 100), {
-      timeout: 2000,
-    });
+    // The first plan it shows is already light, and it is stored so.
+    await waitFor(() => expect(deadlift()).toBeDefined());
+    expect(deadlift()).toBe(light ? 50 : 100);
+    await waitFor(
+      () =>
+        expect(
+          (readDoc(PROGRAM) as unknown as ProgramState).workouts[0].exercises[0]
+            .weight
+        ).toBe(light ? 50 : 100),
+      { timeout: 2000 }
+    );
   });
 
   it("Lift4 (10) — advanceToNextWeek into a build week trims the legs on a yes at race setup", async () => {

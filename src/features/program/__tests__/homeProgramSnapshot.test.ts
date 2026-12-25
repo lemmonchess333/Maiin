@@ -87,6 +87,50 @@ describe("Home programme maintenance boundary", () => {
     expect(result.programState?.runPlan).toBeUndefined();
     expect(result.programState?.runDays).toEqual([]);
   });
+  it("draws a session left until a race is close with light legs, before the engine stores them", () => {
+    // The week before race week, a marathon on the Monday after it, and the
+    // session laid for Tuesday not done by Friday.
+    const plan = {
+      ...clean,
+      raceWeek: "taper",
+      currentPhase: "deload",
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: { distance: "marathon", targetDate: "2026-09-21" },
+      },
+      workouts: [
+        {
+          dayName: "Legs",
+          dayType: "legs",
+          completed: false,
+          exercises: [
+            {
+              exerciseId: "deadlift",
+              name: "Deadlift",
+              sets: 2,
+              reps: 5,
+              weight: 100,
+            },
+            {
+              exerciseId: "bench-press",
+              name: "Bench Press",
+              sets: 2,
+              reps: 5,
+              weight: 60,
+            },
+          ],
+        },
+      ],
+    } as unknown as ProgramState;
+    const weights = (today: string) =>
+      homeProgramSnapshot(
+        plan,
+        { ...profile, weekSchedule: generateSchedule(3, 0) },
+        today
+      ).programState?.workouts[0].exercises.map((ex) => ex.weight);
+    expect(weights("2026-09-18")).toEqual([50, 60]);
+    expect(weights("2026-09-14")).toEqual([100, 60]);
+  });
   it("checks malformed run-day shapes even at the latest schema version", () => {
     const result = homeProgramSnapshot(
       {
