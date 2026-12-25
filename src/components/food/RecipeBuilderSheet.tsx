@@ -8,7 +8,7 @@ import IconButton from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
 import PortionFigures from "@/components/nutrition/PortionFigures";
-import FigureField from "./FigureField";
+import FigureField, { FigureTrio } from "./FigureField";
 import FoodNameField from "./FoodNameField";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
@@ -739,9 +739,9 @@ export default function RecipeBuilderSheet({
                     />
                   </div>
                   {MANUAL_FIGURES.slice(0, 1).map(manualFigure)}
-                  <div className="grid grid-cols-3 gap-2">
+                  <FigureTrio>
                     {MANUAL_FIGURES.slice(1).map(manualFigure)}
-                  </div>
+                  </FigureTrio>
                 </div>
                 {(manualInvalid || manualBlocked) && (
                   <p

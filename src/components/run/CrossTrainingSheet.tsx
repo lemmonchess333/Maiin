@@ -226,6 +226,13 @@ export default function CrossTrainingSheet({
             type="text"
             value={durationText}
             onChange={(next) => setDurationText(next.replace(/[^\d]/g, ""))}
+            /* What is saved is 1 to 600, so what is shown is too. */
+            onBlur={() => {
+              if (durationText !== "")
+                setDurationText(
+                  String(Math.min(600, Math.max(1, Number(durationText))))
+                );
+            }}
           />
           <FigureField
             id="xt-distance"

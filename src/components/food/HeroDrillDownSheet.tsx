@@ -204,14 +204,15 @@ function MicroRow({
       )}
     </>
   );
-  /* No food logged today carries this figure. "0 mg, 2,300 mg left" read as
-     a measurement, and most labels simply do not say. */
+  /* None of the day's foods carries this figure. "0 mg, 2,300 mg left" read
+     as a measurement, and most labels simply do not say. The sheet opens for
+     any day, so the words name no day, and the target stays. */
   if (consumed <= 0) {
     return (
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm text-foreground">{name}</span>
         <span className="ml-auto text-xs text-muted-foreground">
-          Not on today’s foods
+          {`Not on these foods · ${amount(target)} ${isLimit ? "limit" : "goal"}`}
         </span>
       </div>
     );

@@ -27,7 +27,7 @@ import {
 } from "@/hooks/useFoodFavourites";
 import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
 import FoodNameField from "@/components/food/FoodNameField";
-import FigureField from "@/components/food/FigureField";
+import FigureField, { FigureTrio } from "@/components/food/FigureField";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Card } from "@/components/ui/Card";
@@ -218,9 +218,7 @@ function PantryFoodSheet({
             />
           </div>
           {MACRO_FIELDS.slice(0, 1).map(figureField)}
-          <div className="grid grid-cols-3 gap-2">
-            {MACRO_FIELDS.slice(1).map(figureField)}
-          </div>
+          <FigureTrio>{MACRO_FIELDS.slice(1).map(figureField)}</FigureTrio>
           {(invalid || blocked) && (
             <p
               id="pantry-error"

@@ -38,7 +38,9 @@ export default function PortionFigures({
         </span>{" "}
         <span className="text-base text-muted-foreground">{CALORIE_UNIT}</span>
       </p>
-      <dl className="mt-2 grid grid-cols-3 gap-2">
+      {/* Three across until a third is narrower than "Protein": at double
+          text the word ran into Carbs. */}
+      <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.75rem),1fr))] gap-2">
         {(["protein", "carbs", "fat"] as const).map((macro) => (
           <div key={macro} className="min-w-0">
             <dt className="flex items-center gap-1 text-sm text-muted-foreground">

@@ -294,7 +294,8 @@ const SAVED_FLASH_MS = 500;
 function CountedCalories({ value }: { value: number }) {
   const counted = useCountUp(value);
   const shown = useTransform(counted, (text) => formatCalories(Number(text)));
-  return <m.span>{shown}</m.span>;
+  // It counts, so its digits keep one width and the unit stands still.
+  return <m.span className="tabular-nums">{shown}</m.span>;
 }
 
 export default function FoodAnalyzer({
@@ -1383,7 +1384,7 @@ export default function FoodAnalyzer({
                   informs, it doesn't block. */}
               {activeResult.confidence === "low" && (
                 <div
-                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-transparent dark:border-border bg-muted text-foreground flex items-start gap-2"
+                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl bg-card surface-flat dark:border dark:border-border dark:bg-muted dark:shadow-none text-foreground flex items-start gap-2"
                   role="status"
                 >
                   <AlertTriangle
