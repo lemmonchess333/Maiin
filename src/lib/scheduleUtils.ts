@@ -3,7 +3,6 @@
  * day: 0=Sun, 1=Mon ... 6=Sat (matches JS Date.getDay())
  */
 
-import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
 import { weekPosition } from "@/lib/dateHelpers";
 import { THEME } from "@/lib/theme";
 
@@ -215,20 +214,10 @@ function assembleSlots(
 
 /**
  * The fewest days a week of `liftDays` lifts and `runDays` runs fits on:
- * a day holds a lift, a run, or one of each, so the larger count. C3: a new
- * runner's first plan takes up to `STARTER_MOST_RUNS_A_WEEK` of the run days
- * chosen, so setup asks them for no more: it stopped someone who chose five
- * until they picked two days their plan would leave empty.
+ * a day holds a lift, a run, or one of each, so the larger count.
  */
-export function fewestDaysFor(
-  liftDays: number,
-  runDays: number,
-  newRunner = false
-): number {
-  return Math.max(
-    liftDays,
-    newRunner ? Math.min(STARTER_MOST_RUNS_A_WEEK, runDays) : runDays
-  );
+export function fewestDaysFor(liftDays: number, runDays: number): number {
+  return Math.max(liftDays, runDays);
 }
 
 /**

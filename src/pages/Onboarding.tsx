@@ -1,6 +1,9 @@
 import { useState, useMemo, useEffect, useRef, Suspense } from "react";
 import { plannedIntervalPaceSPerKm } from "@/lib/intervalRest";
-import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
+import {
+  newRunnerRunDays,
+  STARTER_MOST_RUNS_A_WEEK,
+} from "@/features/program/starterPlan";
 import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";
 import { setStarterGoalPatch } from "@/features/program/runModeResolution";
 import { Toggle } from "@/components/ui/Toggle";
@@ -1341,8 +1344,9 @@ export default function Onboarding() {
   const usualDaysOnRunStep = trainingActivity !== "lifting";
   const fewestDays = fewestDaysFor(
     hasLifting ? daysPerWeek : 0,
-    effectiveRunDays,
     newRunnerDaysInput.newRunnerUntil !== null
+      ? newRunnerRunDays(effectiveRunDays)
+      : effectiveRunDays
   );
   const usualDaysHold =
     fewestDays === 0 ||

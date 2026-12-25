@@ -9,10 +9,9 @@ import { isLongestRunKm } from "@/lib/sizingPace";
 import { RECENT_RUN_DAYS } from "./layoffDetection";
 import type { RaceDistance, RunPlan, ScheduledRunDay } from "./programTypes";
 import { continuingRacePlan } from "./racePlanContinuation";
-import type { RunningBaseline } from "./runningBaseline";
+import { longRunKmHeld, type RunningBaseline } from "./runningBaseline";
 import { ROLLING_SPECS, type RollingGoal } from "./rollingPlan";
 import { RACE_CONFIGS } from "./runPlanTiming";
-import { longRunKmOf } from "./rollingWeek";
 import { plannedMinutes } from "./sessionDose";
 import type { UsualRunning } from "./usualRunning";
 
@@ -291,7 +290,7 @@ export function firstWeekOf(
   easyPaceSPerKm: number | null | undefined
 ): FirstWeek | null {
   if (!week?.length) return null;
-  const long = longRunKmOf([...week]);
+  const long = Math.max(0, ...week.map(longRunKmHeld));
   return {
     minutes: Math.round(plannedMinutes(week, easyPaceSPerKm)),
     longKm:

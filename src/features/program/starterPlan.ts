@@ -46,6 +46,12 @@ export const STARTER_RUNS_FOR_A_DONE_WEEK = 2;
 /** The most runs a starter week plans: two or three, three by default. */
 export const STARTER_MOST_RUNS_A_WEEK = 3;
 
+/** C3: how many of the run days chosen a new runner's first plan takes, and so
+ *  the fewest setup asks them to pick: it stopped someone who chose five until
+ *  they picked two days their plan would leave empty. */
+export const newRunnerRunDays = (chosen: number): number =>
+  Math.min(STARTER_MOST_RUNS_A_WEEK, chosen);
+
 /**
  * Weeks in a row without a run after which the stage steps back. A
  * shorter gap holds it: the week repeats until it is done.
