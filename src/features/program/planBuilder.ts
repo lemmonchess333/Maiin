@@ -917,7 +917,12 @@ function buildLiftProgram(
   const weekBuilt =
     !preserve || refit
       ? keepWeekLighter(input, weekHeld, buildWeekSchedule(input))
-      : (levelSets?.workouts ?? keptLength);
+      : withSwapsLighter(
+          input,
+          levelled,
+          levelSets?.workouts ?? keptLength,
+          buildWeekSchedule(input)
+        );
   return {
     splitType: base.splitType,
     // New days or a new session length build the week's sets afresh, so a
@@ -1133,7 +1138,11 @@ function keepWeekLighter(
     "existingState" | "preserveHistory" | "currentDate"
   >,
   built: WorkoutDay[],
-  schedule: readonly ScheduleDay[]
+  schedule: readonly ScheduleDay[],
+  /** For lifts just swapped in (`withSwapsLighter`): the sessions stay in the
+   *  order they are in, and each lift is at a full weight of its own, not one
+   *  this week has already brought down. */
+  inPlace = false
 ): WorkoutDay[] {
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (!kept) return built;
@@ -1142,21 +1151,22 @@ function keepWeekLighter(
   const legsStepBack =
     kept.raceWeek === "back" ||
     (kept.raceWeek === "after" && stepsBackIn(raceRunKept(input)?.distance));
-  const workouts = legsStepBack
-    ? built.map((day) => ({
-        ...day,
-        exercises: day.exercises.map((ex) =>
-          loadsTheLegs(ex)
-            ? withPlanClimb(
-                ex,
-                kept.workouts,
-                kept.settings?.smallPlates === true,
-                kept.settings?.loadUnit ?? "kg"
-              )
-            : ex
-        ),
-      }))
-    : built;
+  const workouts =
+    legsStepBack && !inPlace
+      ? built.map((day) => ({
+          ...day,
+          exercises: day.exercises.map((ex) =>
+            loadsTheLegs(ex)
+              ? withPlanClimb(
+                  ex,
+                  kept.workouts,
+                  kept.settings?.smallPlates === true,
+                  kept.settings?.loadUnit ?? "kg"
+                )
+              : ex
+          ),
+        }))
+      : built;
   if (kept.currentPhase === "deload") {
     const lighter = applyDeload(workouts);
     const smallPlates = kept.settings?.smallPlates === true;
@@ -1178,7 +1188,8 @@ function keepWeekLighter(
         dates.filter((date) => date > today || (date === today && !doneToday)),
         legFreeWindow({ raceRun: raceRunKept(input) }),
         smallPlates,
-        unit
+        unit,
+        inPlace
       );
     }
     return lighter;
@@ -1187,9 +1198,50 @@ function keepWeekLighter(
     return legsBackIn(
       workouts,
       kept.settings?.smallPlates === true,
-      kept.settings?.loadUnit ?? "kg"
+      kept.settings?.loadUnit ?? "kg",
+      inPlace
+        ? undefined
+        : new Set(
+            kept.workouts.flatMap((day) =>
+              day.exercises
+                .filter((ex) => ex.weight > 0)
+                .map((ex) => ex.exerciseId)
+            )
+          )
     );
   return firstWeekBack(kept) ? oneSetFewer(workouts) : workouts;
+}
+
+/**
+ * The leg lifts a sore area or new kit brings into a week the person keeps,
+ * as light as a race's weeks have the rest: race week's, and the two after a
+ * long race. Each starts at its own full weight, as a swap in any other week
+ * does; without this one came in heavy on the days with nothing heavy for the
+ * legs. Everything else in the week stays as it is.
+ */
+function withSwapsLighter(
+  input: Parameters<typeof keepWeekLighter>[0],
+  before: readonly WorkoutDay[],
+  after: WorkoutDay[],
+  schedule: readonly ScheduleDay[]
+): WorkoutDay[] {
+  const raceWeek = input.preserveHistory
+    ? input.existingState?.raceWeek
+    : undefined;
+  if (raceWeek !== "race" && raceWeek !== "after" && raceWeek !== "back")
+    return after;
+  const swappedIn = (d: number, e: number) =>
+    loadsTheLegs(after[d].exercises[e]) &&
+    before[d]?.exercises[e]?.exerciseId !== after[d].exercises[e].exerciseId;
+  if (!after.some((day, d) => day.exercises.some((_, e) => swappedIn(d, e))))
+    return after;
+  const lighter = keepWeekLighter(input, after, schedule, true);
+  return after.map((day, d) => ({
+    ...day,
+    exercises: day.exercises.map((ex, e) =>
+      swappedIn(d, e) ? lighter[d].exercises[e] : ex
+    ),
+  }));
 }
 
 /**

@@ -170,8 +170,9 @@ const ex = (instanceId: string | undefined, name: string) => ({
   lastPerformance: null,
 });
 
-function seed(withIds: boolean): void {
+function seed(withIds: boolean, bravo: object = {}, over: object = {}): void {
   const state = {
+    ...over,
     weekNumber: 1,
     splitType: "upper_lower",
     goal: "recomp",
@@ -182,7 +183,7 @@ function seed(withIds: boolean): void {
         completed: false,
         exercises: [
           ex(withIds ? "i-a" : undefined, "Alpha"),
-          ex(withIds ? "i-b" : undefined, "Bravo"),
+          { ...ex(withIds ? "i-b" : undefined, "Bravo"), ...bravo },
           ex(withIds ? "i-c" : undefined, "Charlie"),
         ],
       },
@@ -193,8 +194,8 @@ function seed(withIds: boolean): void {
   seedFirestore({ [PROGRAM]: state as unknown as Record<string, unknown> });
 }
 
-async function mounted(withIds = true) {
-  seed(withIds);
+async function mounted(withIds = true, bravo: object = {}, over: object = {}) {
+  seed(withIds, bravo, over);
   const hook = renderHook(() => useProgram());
   await waitFor(() => expect(hook.result.current.programState).toBeTruthy());
   return hook;
@@ -603,6 +604,47 @@ describe("replaceExerciseInDay — the load the reducer cannot compute", () => {
       "replacementExerciseId",
       "replacementWeight",
     ]);
+  });
+
+  it("sends the plan's weight too where the slot is lighter this week", async () => {
+    // The week after a marathon: half weight, the plan's 60 kg behind it.
+    const hook = await mounted(
+      true,
+      {
+        exerciseId: "squat",
+        movementCategory: "knee_dominant",
+        weight: 30,
+        preDeloadWeight: 60,
+      },
+      {
+        currentPhase: "deload",
+        programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+      }
+    );
+    let release: (() => void) | undefined;
+    sendProgramCommand.mockImplementation(
+      () => new Promise<undefined>((r) => (release = () => r(undefined)))
+    );
+    let pending: Promise<unknown> | undefined;
+    await act(async () => {
+      pending = hook.result.current.replaceExerciseInDay(
+        0,
+        "i-b",
+        "front-squat"
+      );
+    });
+    const sent = sendProgramCommand.mock.calls[0][0] as any;
+    expect(sent.replacementPlanWeight).toBeGreaterThan(sent.replacementWeight);
+    const row = (hook.result.current.programState as ProgramState).workouts[0]
+      .exercises[1];
+    expect(row).toMatchObject({
+      weight: sent.replacementWeight,
+      preDeloadWeight: sent.replacementPlanWeight,
+    });
+    await act(async () => {
+      release?.();
+      await pending;
+    });
   });
 
   it("REFETCHES on rejection — a stale swap cannot be forced", async () => {

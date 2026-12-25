@@ -12,12 +12,14 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { isBodyweightExerciseId } from "@/lib/exercises";
 import { liftSessionPurpose } from "@/lib/liftSessionPurpose";
 import { loadsTheLegs } from "../easierToday";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
-import { advanceWeek } from "../programEngine";
+import { advanceWeek, resetToBaseSets } from "../programEngine";
 import { applySessionProgression } from "../sessionCompletion";
 import { loadGridFor } from "../loadSteps";
+import type { LastSet } from "../lastSets";
 import {
   loweringOf,
   type ProgramExercise,
@@ -31,7 +33,16 @@ const plus = (date: string, days: number) =>
   localDateString(addLocalDays(parseLocalDate(date), days));
 const [FIRST, SECOND, THIRD] = [7, 14, 21].map((n) => plus(RACE_WEEK, n));
 
-type Save = "none" | "length" | "days" | "next race";
+const SAVES = [
+  "none",
+  "length",
+  "days",
+  "days twice",
+  "next race",
+  "injury",
+  "kit",
+] as const;
+type Save = (typeof SAVES)[number];
 interface Setup {
   liftDays: number;
   runDays: number;
@@ -53,6 +64,7 @@ interface Setup {
   /** Sessions done in the first and second week, and a save made then. */
   done: [number, number];
   saves: [Save, Save];
+  soreArea: string;
   saveDay: number;
 }
 
@@ -76,9 +88,10 @@ const setups: fc.Arbitrary<Setup> = fc.record({
     fc.integer({ min: 0, max: 7 })
   ),
   saves: fc.tuple(
-    fc.constantFrom<Save>("none", "length", "days", "next race"),
-    fc.constantFrom<Save>("none", "length", "days", "next race")
+    fc.constantFrom<Save>(...SAVES),
+    fc.constantFrom<Save>(...SAVES)
   ),
+  soreArea: fc.constantFrom("knee", "lower_back"),
   saveDay: fc.integer({ min: 0, max: 6 }),
 });
 
@@ -106,16 +119,36 @@ const planWeight = (ex: ProgramExercise) => {
     lowering?.unit === "kg" ? lowering.from : 0
   );
 };
+/** The weight a lift was at before the race, behind this week's. */
+const workWeight = (ex: ProgramExercise) =>
+  Math.max(ex.weight, ex.preDeloadWeight ?? 0);
 const repsOf = (ex: ProgramExercise) => ex.baseReps ?? ex.reps;
 const at = (ex: ProgramExercise) => `${ex.exerciseId} ${ex.weight}`;
 
-/** The next sessions of the week done as they ask, on these days. */
-function lift(state: ProgramState, dates: string[]): ProgramState {
+const DAYS_TWICE: Save[] = ["days", "days"];
+const newDays = (kind: Save) => kind === "days" || kind === "days twice";
+
+/** The next sessions of the week done as they ask, on these days, and each
+ *  lift's sets kept as its last (`sets`). */
+function lift(
+  state: ProgramState,
+  dates: string[],
+  sets: Map<string, LastSet[]>
+): ProgramState {
   let next = state;
   for (const date of dates) {
     const index = next.workouts.findIndex((d) => !d.completed && !d.skipped);
     if (index < 0) return next;
     const { exercises } = next.workouts[index];
+    for (const ex of exercises)
+      if (ex.weight > 0)
+        sets.set(
+          ex.exerciseId,
+          Array.from({ length: ex.sets }, () => ({
+            weightKg: ex.weight,
+            reps: ex.reps,
+          }))
+        );
     next = applySessionProgression(next, index, {
       completionId: date,
       date,
@@ -136,6 +169,22 @@ function lift(state: ProgramState, dates: string[]): ProgramState {
     };
   }
   return next;
+}
+
+/** The same plan in a week no race is behind, at its own weights. */
+function ordinaryWeek(state: ProgramState): ProgramState {
+  const { raceWeek: _week, raceRun: _race, runPlan: _run, ...plan } = state;
+  return {
+    ...plan,
+    currentPhase: "progression",
+    workouts: resetToBaseSets(state.workouts).map((day) => ({
+      ...day,
+      exercises: day.exercises.map((ex) => {
+        const { lowered, ...own } = ex;
+        return lowered?.unit === "kg" ? { ...own, weight: lowered.from } : ex;
+      }),
+    })),
+  };
 }
 
 function season(setup: Setup) {
@@ -221,7 +270,16 @@ function season(setup: Setup) {
   };
   let schedule = built.weekSchedule;
   let current = input;
-  const save = (state: ProgramState, kind: Save, today: string) => {
+  /** The person's saved sessions, which a save reads as Settings does. */
+  const lastSets = new Map<string, LastSet[]>();
+  /** What a new sore area or new kit gives in a week with no race. */
+  let ordinary: ReturnType<typeof buildPlan> | undefined;
+  const save = (
+    state: ProgramState,
+    kind: Save,
+    today: string
+  ): ProgramState => {
+    ordinary = undefined;
     if (kind === "none") return state;
     const next = {
       ...current,
@@ -233,12 +291,26 @@ function season(setup: Setup) {
       ...(kind === "length"
         ? { sessionMinutes: current.sessionMinutes === 60 ? 45 : 60 }
         : {}),
+      ...(kind === "injury" ? { injuries: [setup.soreArea] } : {}),
+      ...(kind === "kit"
+        ? {
+            equipment:
+              current.equipment === "full_gym" ? "home_gym" : "full_gym",
+          }
+        : {}),
+      previousLimits: {
+        injuries: current.injuries,
+        equipment: current.equipment,
+      },
+      lastSets,
       ...(kind === "days"
         ? { liftDays: current.liftDays === 7 ? 3 : current.liftDays + 1 }
         : {}),
       raceGoal: { distance: "10k", targetDate: "2027-08-01" },
     } as PlanBuilderInput;
     const out = buildPlan(next);
+    if (kind === "injury" || kind === "kit")
+      ordinary = buildPlan({ ...next, existingState: ordinaryWeek(state) });
     current = next;
     schedule = out.weekSchedule;
     return out.programState;
@@ -254,6 +326,8 @@ function season(setup: Setup) {
     save,
     roll,
     grid,
+    lastSets,
+    ordinary: () => ordinary?.programState,
     schedule: () => schedule,
   };
 }
@@ -264,7 +338,16 @@ describe("the weeks after a marathon or longer", () => {
     let saved = 0;
     assertProperty(
       fc.property(setups, (setup) => {
-        const { race, raceWeek, save, roll, grid, schedule } = season(setup);
+        const {
+          race,
+          raceWeek,
+          save,
+          roll,
+          grid,
+          schedule,
+          lastSets,
+          ordinary,
+        } = season(setup);
         const lastFree = plus(race, 5);
         const onTheKit = (state: ProgramState) => {
           for (const { ex } of legsOf(state))
@@ -291,19 +374,108 @@ describe("the weeks after a marathon or longer", () => {
         /** What the first week asked of each slot, before it was lifted. */
         const asked = new Map<
           string,
-          { lift: string; weight: number; plan: number; reps: number }
+          {
+            lift: string;
+            weight: number;
+            plan: number;
+            work: number;
+            reps: number;
+          }
         >();
         /** That, for a slot still comparable to it. Days built again give a
          *  slot other reps, and one weight to a lift that had two. */
         let rebuilt = false;
-        const askedOf = (ex: ProgramExercise) => {
+        const askedOf = (ex: ProgramExercise, state: ProgramState) => {
           const before = asked.get(ex.instanceId!);
-          if (!before || !rebuilt) return before;
-          const alike = [...asked.values()]
-            .filter((b) => b.lift === ex.exerciseId)
-            .every((b) => b.plan === before.plan && b.reps === repsOf(ex));
-          return before.lift === ex.exerciseId && alike ? before : undefined;
+          if (before?.lift !== ex.exerciseId) return undefined;
+          if (!rebuilt) return before;
+          const alike =
+            [...asked.values()]
+              .filter((b) => b.lift === ex.exerciseId)
+              .every((b) => b.plan === before.plan && b.reps === repsOf(ex)) &&
+            legsOf(state)
+              .filter((now) => now.ex.exerciseId === ex.exerciseId)
+              .every((now) => repsOf(now.ex) === repsOf(ex));
+          return alike ? before : undefined;
         };
+        /** The most a lift put in another's place may be asked for: what the
+         *  same save gives it in an ordinary week of the plan's weights. */
+        const standIns = new Map<string, { lift: string; most: number }>();
+        const swapped = (was: ProgramState, now: ProgramState) => {
+          const plain = new Map(
+            ordinary()?.workouts.flatMap((d) =>
+              d.exercises.map((ex) => [ex.instanceId!, ex])
+            )
+          );
+          const old = new Map(
+            was.workouts.flatMap((d) =>
+              d.exercises.map((ex) => [ex.instanceId!, ex])
+            )
+          );
+          for (const { ex } of legsOf(now)) {
+            const from = old.get(ex.instanceId!);
+            if (!from || from.exerciseId === ex.exerciseId) continue;
+            const own = plain.get(ex.instanceId!);
+            if (own?.exerciseId === ex.exerciseId)
+              standIns.set(ex.instanceId!, {
+                lift: ex.exerciseId,
+                most: own.weight,
+              });
+          }
+        };
+        /** Days built again keep each lift's own weight, where the lift had
+         *  one weight and its reps stay the same. */
+        const builtAgain = (was: ProgramState, now: ProgramState) => {
+          const old = legsOf(was).map(({ ex }) => ex);
+          const built = legsOf(now).map(({ ex }) => ex);
+          for (const ex of built) {
+            const same = old.filter((b) => b.exerciseId === ex.exerciseId);
+            const [own] = same;
+            if (!own || isBodyweightExerciseId(ex.exerciseId)) continue;
+            // One never lifted and never lightened is still a first guess.
+            if (
+              !own.performanceHistory.length &&
+              planWeight(own) === own.weight
+            )
+              continue;
+            if (
+              same.every(
+                (b) =>
+                  planWeight(b) === planWeight(own) && b.weight === own.weight
+              ) &&
+              [...same, ...built]
+                .filter((b) => b.exerciseId === ex.exerciseId)
+                .every((b) => repsOf(b) === repsOf(ex))
+            )
+              expect(
+                planWeight(ex),
+                `${at(ex)} of ${planWeight(own)}, built again`
+              ).toBeGreaterThanOrEqual(planWeight(own) - EPS);
+          }
+        };
+        const saveIn = (state: ProgramState, kind: Save, today: string) => {
+          let now = state;
+          for (const one of kind === "days twice" ? DAYS_TWICE : [kind]) {
+            const was = now;
+            now = save(was, one, today);
+            swapped(was, now);
+            if (one === "days") builtAgain(was, now);
+          }
+          return now;
+        };
+        const noHeavierThanTheirOwn = (state: ProgramState) => {
+          for (const { ex } of legsOf(state)) {
+            const stand = standIns.get(ex.instanceId!);
+            if (stand?.lift === ex.exerciseId)
+              expect(planWeight(ex), `${at(ex)} stands in`).toBeLessThanOrEqual(
+                stand.most + EPS
+              );
+          }
+        };
+        /** A plan's weight, or a plate under it for a lift built again: days
+         *  changed there and back round it for other reps on the way. */
+        const kept = (ex: ProgramExercise, plan: number) =>
+          rebuilt ? grid(ex.exerciseId).below(plan) : plan;
         const readFirst = (state: ProgramState, free: string[]) => {
           expect(state.raceWeek).toBe("after");
           onTheKit(state);
@@ -325,10 +497,12 @@ describe("the weeks after a marathon or longer", () => {
           for (const { ex, day, index } of legsOf(state)) {
             if (day.completed) continue;
             const plan = planWeight(ex);
+            const work = workWeight(ex);
             asked.set(ex.instanceId!, {
               lift: ex.exerciseId,
               weight: ex.weight,
               plan,
+              work,
               reps: repsOf(ex),
             });
             const date = dates.get(index);
@@ -339,13 +513,14 @@ describe("the weeks after a marathon or longer", () => {
             const back = says.includes("a little lighter than your plan’s");
             if (date !== undefined && date > lastFree) {
               later++;
-              // Lighter, where the kit has anything lighter.
-              if (grid(ex.exerciseId).below(plan) >= 25)
-                expect(ex.weight, `${at(ex)} on ${date}`).toBeLessThan(plan);
+              // Lighter than before the race, a lift on its way back up
+              // included, where the kit has anything lighter.
+              if (grid(ex.exerciseId).below(work) >= 25)
+                expect(ex.weight, `${at(ex)} on ${date}`).toBeLessThan(work);
               if (ex.weight < plan) expect(half || back, says).toBe(true);
-            } else if (date !== undefined && plan >= 60) {
+            } else if (date !== undefined && work >= 60) {
               expect(ex.weight, `${at(ex)} on ${date}`).toBeLessThan(
-                plan * 0.65
+                work * 0.65
               );
               expect(half, says).toBe(true);
             }
@@ -358,13 +533,14 @@ describe("the weeks after a marathon or longer", () => {
         // The sessions done by then, the last of them on the last day to lift.
         const by = liftDays(FIRST).filter((date) => date <= today);
         const done = by.slice(Math.max(0, by.length - setup.done[0]));
-        first = lift(first, done);
+        first = lift(first, done, lastSets);
         const records = recordsOf(first);
-        first = save(first, setup.saves[0], today);
+        first = saveIn(first, setup.saves[0], today);
+        noHeavierThanTheirOwn(first);
         if (setup.saves[0] !== "none") {
           saved++;
           // A session done keeps its record.
-          if (setup.saves[0] !== "days")
+          if (["length", "next race"].includes(setup.saves[0]))
             expect(recordsOf(first)).toEqual(records);
           asked.clear();
           readFirst(
@@ -375,43 +551,60 @@ describe("the weeks after a marathon or longer", () => {
           );
         }
 
+        let lifted = false;
         /** The second week's weights against the first's and the plan's. */
         let second = roll(first, SECOND);
         const readSecond = (state: ProgramState) => {
           expect(state.raceWeek).toBe("back");
           onTheKit(state);
+          noHeavierThanTheirOwn(state);
           for (const { ex, day } of legsOf(state)) {
             expect(ex.preDeloadWeight).toBeUndefined();
             if (day.completed) continue;
             const plan = planWeight(ex);
             const steps = grid(ex.exerciseId);
-            // One step back from the plan, never two. A slot built again
-            // for other reps rounds both weights, so it can be a plate out.
-            const back = Math.min(steps.below(plan), steps.nearest(plan * 0.9));
+            const before = askedOf(ex, state);
+            // One step back from the weight before the race, never two. A
+            // lift on its way back up was a step under its plan's then. A
+            // slot built again for other reps rounds both weights, so it can
+            // be a plate out, and so can a lift put in another's place.
+            const work =
+              before?.work ?? (setup.climbing ? steps.below(plan) : plan);
+            const back = Math.min(steps.below(work), steps.nearest(work * 0.9));
             expect(ex.weight, `${at(ex)} of ${plan}`).toBeGreaterThanOrEqual(
-              (rebuilt ? steps.below(back) : back) - EPS
+              (rebuilt || !before ? steps.below(back) : back) - EPS
             );
-            const before = askedOf(ex);
             if (!before) continue;
             expect(
               ex.weight,
               `${at(ex)}, was ${before.weight} of ${before.plan}`
             ).toBeGreaterThanOrEqual(before.weight - EPS);
             expect(ex.weight, at(ex)).toBeLessThanOrEqual(before.plan + EPS);
+            if (steps.below(before.work) >= 25 && !lifted)
+              expect(ex.weight, at(ex)).toBeLessThan(before.work);
             // Never a step off a step: the plan's weight is still behind it.
-            expect(plan, at(ex)).toBeGreaterThanOrEqual(before.plan - EPS);
+            expect(plan, at(ex)).toBeGreaterThanOrEqual(
+              kept(ex, before.plan) - EPS
+            );
           }
         };
         readSecond(second);
+        lifted = true;
         const start = new Map(
-          legsOf(second).map(({ ex }) => [ex.instanceId!, ex.weight])
+          legsOf(second).map(({ ex }) => [
+            `${ex.instanceId} ${ex.exerciseId}`,
+            ex.weight,
+          ])
         );
-        second = lift(second, liftDays(SECOND).slice(0, setup.done[1]));
-        // New days have no sessions behind them yet, and a second save would
-        // read their weights from the saved workouts, which are not here.
-        const again = setup.saves[0] === "days" ? "none" : setup.saves[1];
-        second = save(second, again, plus(SECOND, setup.saveDay));
-        rebuilt = again === "days";
+        second = lift(
+          second,
+          liftDays(SECOND).slice(0, setup.done[1]),
+          lastSets
+        );
+        // Lifted now, so they climb from here.
+        standIns.clear();
+        second = saveIn(second, setup.saves[1], plus(SECOND, setup.saveDay));
+        rebuilt = newDays(setup.saves[1]);
         readSecond(second);
 
         // The third week is the plan's: every set, and each lift at its
@@ -423,12 +616,12 @@ describe("the weeks after a marathon or longer", () => {
         for (const { ex } of legsOf(third)) {
           expect(ex.preDeloadWeight).toBeUndefined();
           expect(ex.sets, at(ex)).toBe(ex.baseSets);
-          const before = askedOf(ex);
+          const before = askedOf(ex, third);
           if (before)
             expect(planWeight(ex), at(ex)).toBeGreaterThanOrEqual(
-              before.plan - EPS
+              kept(ex, before.plan) - EPS
             );
-          const from = start.get(ex.instanceId!);
+          const from = start.get(`${ex.instanceId} ${ex.exerciseId}`);
           if (from !== undefined && (before || !rebuilt))
             expect(ex.weight, at(ex)).toBeGreaterThanOrEqual(from - EPS);
         }

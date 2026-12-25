@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { withinRoleNumbers } from "../represcribe";
+import { planWeightOf, replacementLoads, standInLoads } from "../standInLoads";
 import type { ProgramExercise } from "../programTypes";
 
 /**
@@ -42,7 +43,9 @@ const NUMBERS = [
 
 function onTheServer(
   slot: (typeof SLOTS)[number],
-  exerciseId: string
+  exerciseId: string,
+  over: Partial<ProgramExercise> = {},
+  loads: object = { replacementWeight: 0 }
 ): ProgramExercise {
   return applyProgramCommand({
     state: {
@@ -61,7 +64,7 @@ function onTheServer(
           completed: false,
           skipped: false,
           dayRole: "moderate",
-          exercises: [{ ...bench, ...slot }],
+          exercises: [{ ...bench, ...slot, ...over }],
         },
       ],
     },
@@ -74,7 +77,7 @@ function onTheServer(
       kind: "replaceExercise",
       oldInstanceId: "inst-bench",
       replacementExerciseId: exerciseId,
-      replacementWeight: 0,
+      ...loads,
     },
     now: 2_000_000,
   }).state.workouts[0].exercises[0];
@@ -97,6 +100,44 @@ describe("Replace on the phone and on the server", () => {
         weight: 0,
       } as unknown as ProgramExercise);
       for (const key of NUMBERS) expect(server[key], key).toBe(phone[key]);
+    }
+  });
+
+  it("gives a lift put in a lighter slot the plan's weight behind it", () => {
+    const squat = {
+      exerciseId: "squat",
+      movementCategory: "knee_dominant",
+    } as const;
+    const resting = {
+      exerciseId: "squat",
+      from: 100,
+      unit: "kg",
+      target: 5,
+      shown: true,
+      rested: "race",
+    } as const;
+    const to = {
+      exerciseId: "front-squat",
+      reps: 5,
+      movementCategory: "knee_dominant",
+    } as const;
+    for (const over of [
+      // The five days after a marathon, the week after, and a plain week.
+      { ...squat, weight: 50, preDeloadWeight: 100 },
+      { ...squat, weight: 90, lowered: resting },
+      { ...squat, weight: 100 },
+    ]) {
+      const loads = standInLoads(over, to, 80, false, "kg");
+      const server = onTheServer(
+        SLOTS[0],
+        "front-squat",
+        over,
+        replacementLoads(loads)
+      );
+      expect(server.weight).toBe(loads.weight);
+      expect(server.preDeloadWeight).toBe(loads.preDeloadWeight);
+      expect(server.lowered).toEqual(loads.lowered);
+      expect(planWeightOf(server)).toBe(80);
     }
   });
 

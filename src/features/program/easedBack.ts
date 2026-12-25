@@ -16,87 +16,78 @@ import {
 import { loweringOf, type ProgramExercise } from "./programTypes";
 import { HOLD_STEP_SECONDS, MIN_HOLD_SECONDS } from "./repUnits";
 
-/** A lift `share` lighter on its own steps, with the weight it came down
- *  from to climb back to (`lowered`). What `easeBackIn` does to each lift. */
+/**
+ * A lift `share` lighter on its own steps, with the weight to climb back to
+ * (`lowered`). What `easeBackIn` does to each lift.
+ *
+ * The step is off the weight the lift was at, not the one it was climbing
+ * to: a squat two misses had taken from 105 kg to 95 came back at 95 after a
+ * marathon, no lighter than before it. A lift a race already brought down
+ * and not lifted since (`rested`) is `share` under where it climbs to and no
+ * lower, and so is one eased after a break when a race follows, so it is
+ * never a step off a step.
+ */
 export function easedBack(
   ex: ProgramExercise,
   share: number,
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  why: "race" | "break"
 ): ProgramExercise {
-  if (climbsInReps(ex.exerciseId, ex.weight)) {
+  // A lighter week's lift comes down from the weight it goes back to.
+  const own = Math.max(ex.weight, ex.preDeloadWeight ?? 0);
+  const lowering = loweringOf(ex);
+  const climbing = lowering?.unit === "kg" ? lowering : undefined;
+  const already =
+    climbing?.rested === "race" ||
+    (climbing?.rested === "break" && why === "race");
+  if (!already && climbsInReps(ex.exerciseId, own)) {
     const timed = ex.repUnit === "seconds";
     const step = timed ? HOLD_STEP_SECONDS : 1;
     const floor = Math.min(timed ? MIN_HOLD_SECONDS : 4, ex.reps);
     const cut = Math.max(step, Math.round((ex.reps * share) / step) * step);
     return { ...ex, reps: Math.max(floor, ex.reps - cut) };
   }
-  if (!(ex.weight > 0)) return ex;
+  if (!already && !(own > 0)) return ex;
   // A loaded lift with nothing lighter to go to keeps its weight, and a
   // barbell lift goes no lower than the bar; a bodyweight lift's load comes
   // down to none, the body alone (Pgm8 L6). All three are `lowerWithinKit`.
   const grid = loadGridFor(ex.exerciseId, smallPlates, unit);
   const lower = (from: number) =>
     lowerWithinKit(ex.exerciseId, from, lighterBy(grid, from, share), unit);
-  const climbing = loweringOf(ex);
-  const { stretched: _line, ...lift } = ex;
-  // Race week's legs are lighter for the week already, with the weight
-  // they go back to stashed: that weight comes down instead.
-  const stash = ex.preDeloadWeight;
-  if (typeof stash === "number" && stash > ex.weight) {
-    const back = lower(stash);
-    if (back === null) return ex;
-    return {
-      ...lift,
-      preDeloadWeight: Math.max(back, ex.weight),
-      lowered: {
-        exerciseId: ex.exerciseId,
-        from: Math.max(stash, climbing?.unit === "kg" ? climbing.from : stash),
-        unit: "kg",
-        target: ex.reps,
-        shown: true,
-      },
-    };
-  }
-  const weight = lower(ex.weight);
-  if (weight === null) return ex;
+  const to = already
+    ? Math.min(own, lower(climbing!.from) ?? climbing!.from)
+    : lower(own);
+  if (to === null || (already && to >= own)) return ex;
+  const { stretched: _line, preDeloadWeight: _stash, ...lift } = ex;
   return {
     ...lift,
-    weight,
+    weight: Math.min(ex.weight, to),
+    ...(ex.weight < to ? { preDeloadWeight: to } : {}),
     lowered: {
       exerciseId: ex.exerciseId,
-      from: Math.max(
-        ex.weight,
-        climbing?.unit === "kg" ? climbing.from : ex.weight
-      ),
+      from: Math.max(own, climbing?.from ?? own),
       unit: "kg",
       target: ex.reps,
       shown: true,
+      rested: already ? climbing!.rested : why,
     },
   };
 }
 
 /**
- * A loaded leg lift where the second week after a marathon or longer starts
- * it: as much lighter as "Ease back in" makes one after a break
- * (`EASE_BACK_SHARE`). A lift already climbing back is taken from where it
- * is climbing to, so it is never a step off a step, and one lower than that
- * stays where it is. The days of the first week past the legs' days start
- * at the same weight (`withLegsAStepBack`).
+ * A loaded leg lift where the weeks after a marathon or longer start it: as
+ * much lighter as "Ease back in" makes one after a break (`EASE_BACK_SHARE`),
+ * from the weight it was at before the race. One rule for the second week
+ * (`legsBackIn`) and for the days of the first past the legs' own
+ * (`withLegsAStepBack`).
  */
 export function legBackIn(
   ex: ProgramExercise,
   smallPlates: boolean,
   unit: LiftUnit
 ): ProgramExercise {
-  if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
-  const climbing = loweringOf(ex);
-  const { lowered: _climb, ...full } = ex;
-  const eased = easedBack(
-    climbing?.unit === "kg" ? { ...full, weight: climbing.from } : ex,
-    EASE_BACK_SHARE,
-    smallPlates,
-    unit
-  );
-  return climbing && eased.weight >= ex.weight ? ex : eased;
+  return loadsTheLegs(ex) && ex.weight > 0
+    ? easedBack(ex, EASE_BACK_SHARE, smallPlates, unit, "race")
+    : ex;
 }

@@ -255,6 +255,32 @@ function scaleLoadForReps(weight, fromReps, toReps, unit = "kg", kit) {
   return Math.round((weight * ratio) / 2.5) * 2.5;
 }
 
+/** Mirror of represcribe.ts weightsAtReps: every weight a lift holds, moved
+ *  to `reps`. A lift the plan lowered for misses loses its way back; one down
+ *  for a race or a break (`rested`) keeps it. */
+function weightsAtReps(ex, reps, unit, smallPlates) {
+  const at = (weight) =>
+    scaleLoadForReps(weight, ex.baseReps ?? ex.reps, reps, unit, {
+      exerciseId: ex.exerciseId,
+      smallPlates,
+    });
+  const lowering = ex.lowered;
+  const resting =
+    lowering &&
+    lowering.exerciseId === ex.exerciseId &&
+    lowering.unit === "kg" &&
+    lowering.rested;
+  return {
+    weight: at(ex.weight),
+    ...(ex.preDeloadWeight !== undefined
+      ? { preDeloadWeight: at(ex.preDeloadWeight) }
+      : {}),
+    ...(resting
+      ? { lowered: { ...lowering, from: at(lowering.from), target: reps } }
+      : {}),
+  };
+}
+
 /** Mirror of trainingBlock.ts makeBlockId. */
 function makeBlockId(startDate, createdAt) {
   return `${startDate}-${createdAt}`;
@@ -304,8 +330,9 @@ function represcribeWorkouts(
         span
       );
 
+      const { lowered: _climb, ...kept } = ex;
       const out = {
-        ...ex,
+        ...kept,
         reps,
         // applyProgression resets the climbing target back to `baseReps`
         // after a load step, so leaving it on the old focus's number would
@@ -313,10 +340,7 @@ function represcribeWorkouts(
         baseReps: reps,
         // A range climbs; a fixed target steps whenever every set reaches it.
         progressionType: row.top === undefined ? "linear" : "double",
-        weight: scaleLoadForReps(ex.weight, ex.baseReps ?? ex.reps, reps, unit, {
-          exerciseId: ex.exerciseId,
-          smallPlates,
-        }),
+        ...weightsAtReps(ex, reps, unit, smallPlates),
         // Failure counters accumulated against a rep target that no longer
         // exists are not evidence of anything.
         consecutiveFailures: 0,
@@ -326,12 +350,9 @@ function represcribeWorkouts(
       // `repRangeMax` of 0 would read as a ceiling below the target.
       if (rangeMax !== undefined) out.repRangeMax = rangeMax;
       else delete out.repRangeMax;
-      // A lowered lift's way back is a weight for the old target, and its
-      // line names that target (Lift4); neither holds for the new one. A
-      // stretched target's line names the old range's ceiling (Pgm7 A3),
+      // A stretched target's line names the old range's ceiling (Pgm7 A3),
       // and the new target starts inside the new range, whose top no session
       // has reached yet (H5's offer of a step).
-      delete out.lowered;
       delete out.stretched;
       delete out.stepOffer;
       return out;

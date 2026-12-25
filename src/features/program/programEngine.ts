@@ -3089,10 +3089,8 @@ export function applySessionSets(
     lifted !== null &&
     lifted < lowering.from
   ) {
-    const climbing = {
-      ...base,
-      lowered: { ...lowering, shown: true as const },
-    };
+    const { rested: _rested, ...way } = lowering;
+    const climbing = { ...base, lowered: { ...way, shown: true as const } };
     if (outcome === "miss") return progressed(climbing);
     const repFloor = Math.min(
       exercise.reps,
@@ -3816,7 +3814,10 @@ export function oneSetFewer(workouts: WorkoutDay[]): WorkoutDay[] {
 export function legsBackIn(
   workouts: WorkoutDay[],
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  /** The lifts this week has brought down already, on a rebuild inside it:
+   *  they keep the weight they have climbed to. */
+  down?: ReadonlySet<string>
 ): WorkoutDay[] {
   return workouts.map((day) =>
     day.completed
@@ -3827,7 +3828,9 @@ export function legsBackIn(
             if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
             const base = ex.baseSets ?? ex.sets;
             return {
-              ...legBackIn(ex, smallPlates, unit),
+              ...(down?.has(ex.exerciseId)
+                ? ex
+                : legBackIn(ex, smallPlates, unit)),
               baseSets: base,
               sets: Math.max(1, base - 1),
             };
@@ -3926,7 +3929,8 @@ export function raceWeekSession(
  * counts start again, and the return's two weeks begin (`easingBack`,
  * which `advanceWeek` counts down). A lighter week already has fewer sets
  * and wins (the precedence table in the lifting handoff), so in one the
- * sets stay as they are.
+ * sets stay as they are. A leg lift a marathon already brought down, and not
+ * lifted since, isn't taken down a second time (`easedBack`).
  */
 export function easeBackIn(state: ProgramState, share: number): ProgramState {
   const smallPlates = state.settings?.smallPlates === true;
@@ -3940,7 +3944,13 @@ export function easeBackIn(state: ProgramState, share: number): ProgramState {
     workouts: workouts.map((day) => ({
       ...day,
       exercises: day.exercises.map((ex) =>
-        easedBack({ ...ex, consecutiveFailures: 0 }, share, smallPlates, unit)
+        easedBack(
+          { ...ex, consecutiveFailures: 0 },
+          share,
+          smallPlates,
+          unit,
+          "break"
+        )
       ),
     })),
     easingBack: { weeksLeft: EASING_BACK_WEEKS },

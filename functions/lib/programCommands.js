@@ -581,7 +581,7 @@ const KIND_VALIDATORS = {
       command,
       "replaceExercise",
       ["kind", "commandId", "oldInstanceId", "replacementExerciseId", ...PRECONDITION_KEYS],
-      ["replacementWeight"]
+      ["replacementWeight", "replacementPlanWeight"]
     );
     validatePrecondition(command, out);
     out.oldInstanceId = assertString(command.oldInstanceId, "oldInstanceId", MAX_ID_LEN);
@@ -597,6 +597,16 @@ const KIND_VALIDATORS = {
       out.replacementWeight = assertFiniteNumber(
         command.replacementWeight,
         "replacementWeight",
+        0,
+        MAX_WEIGHT
+      );
+    }
+    // The plan's own weight for it, where the slot is lighter this week or
+    // climbing back after a race or a break (`standInLoads.ts`).
+    if ("replacementPlanWeight" in command) {
+      out.replacementPlanWeight = assertFiniteNumber(
+        command.replacementPlanWeight,
+        "replacementPlanWeight",
         0,
         MAX_WEIGHT
       );
@@ -2169,6 +2179,32 @@ function planGoal(state) {
   return state.primaryGoal || "general";
 }
 
+/** The plan's own weight behind a replacement's lighter one, as the slot held
+ *  it: climbed back to after a race or a break, or stashed for the week a
+ *  lighter one ends in. Mirrors standInLoads.ts, which works the two out. */
+function planWeightBehind(old, command, reps) {
+  const plan = command.replacementPlanWeight;
+  if (plan === undefined || !(plan > (command.replacementWeight ?? 0))) {
+    return {};
+  }
+  const lowering = old.lowered;
+  const resting =
+    isPlainObject(lowering) &&
+    lowering.exerciseId === old.exerciseId &&
+    lowering.unit === "kg" &&
+    lowering.rested;
+  return resting
+    ? {
+        lowered: {
+          ...lowering,
+          exerciseId: command.replacementExerciseId,
+          from: plan,
+          target: reps,
+        },
+      }
+    : { preDeloadWeight: plan };
+}
+
 function replaceExercise(state, command, profile) {
   const day = requireWorkoutDay(state, command);
   const idx = day.exercises.findIndex(
@@ -2234,6 +2270,7 @@ function replaceExercise(state, command, profile) {
     // bridge). This is the calibrated seed for the TARGET movement, or 0 when
     // the caller did not supply one.
     weight: command.replacementWeight ?? 0,
+    ...planWeightBehind(old, command, replacementReps),
     baseReps: unitChanged ? replacementReps : old.baseReps,
     progressionType: old.progressionType,
     ...(!unitChanged && old.repRangeMax !== undefined

@@ -276,6 +276,10 @@ export interface LoweredBy {
    *  sessions under 5 reps"), which it shows only then; set from the start
    *  when the person eased back in (`easeBackIn`), with no line to show. */
   shown?: true;
+  /** Set while the lift is down for a rest, a marathon's or a break's, and
+   *  not lifted since: a rest that follows doesn't take it down again
+   *  (`easedBack`). A session with the lift clears it (`applySessionSets`). */
+  rested?: "race" | "break";
 }
 
 /** The plan's own lowering of this lift, if it was this lift's. */

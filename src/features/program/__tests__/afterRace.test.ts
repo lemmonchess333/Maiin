@@ -18,12 +18,16 @@ import {
   legFreeLine,
   legFreeWindow,
   legFreeSessionLine,
+  legsAtHalf,
   liftDatesOf,
+  raceHasLegsLighter,
   weekAfterNextLine,
+  withLightLegs,
 } from "../afterRace";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
-import { advanceWeek, legsBackIn } from "../programEngine";
-import type { ProgramState, RunPlan } from "../programTypes";
+import { advanceWeek, easeBackIn, legsBackIn } from "../programEngine";
+import { legsBefore, liftSessionPurpose } from "@/lib/liftSessionPurpose";
+import type { ProgramState, RunPlan, WorkoutDay } from "../programTypes";
 
 /** A Sunday, and the Monday after it. */
 const RACE = "2027-04-18";
@@ -369,7 +373,7 @@ describe("the week after a race", () => {
     expect(says(6)).toContain("about half weight");
   });
 
-  it("brings a lift near the top of a climb down as far as the rest", () => {
+  it("takes the step off the weight a climbing lift was at, once", () => {
     const squat = {
       exerciseId: "squat",
       movementCategory: "knee_dominant",
@@ -391,15 +395,108 @@ describe("the week after a race", () => {
         "kg"
       )[0].exercises[0];
     const back = week({});
-    expect(back).toMatchObject({ sets: 2, lowered: { from: 120 } });
-    expect(back.weight).toBe(week({ weight: 120, lowered: undefined }).weight);
-    expect(back.weight).toBeLessThan(117.5);
-    // One already lower than that stays where it has climbed to.
-    expect(week({ weight: 90 })).toMatchObject({ weight: 90, sets: 2 });
+    expect(back).toMatchObject({
+      weight: 105,
+      sets: 2,
+      lowered: { from: 120, rested: "race" },
+    });
+    // Two misses had it at 95 kg on its way back to 105: it came back from
+    // a marathon at 95, no lighter than before the race.
+    expect(
+      week({ weight: 95, lowered: { ...squat.lowered, from: 105 } })
+    ).toMatchObject({ weight: 85, sets: 2, lowered: { from: 105 } });
     // And a save in the same week changes nothing more.
     const again = legsBackIn([{ exercises: [back] }] as never, false, "kg")[0]
       .exercises[0];
     expect(again).toEqual(back);
+  });
+
+  it('takes the legs down once when "Ease back in" follows a race', () => {
+    const built = plan({ liftDays: 2, weeklyRunDays: 4 });
+    const own = slots(built.programState);
+    // The week after was missed; its second week opens on the welcome back
+    // sheet.
+    const back = advanceWeek(
+      weekAfter(built, "marathon"),
+      "intermediate",
+      "2027-04-26"
+    );
+    expect(back.raceWeek).toBe("back");
+    expect(raceHasLegsLighter(back)).toBe(true);
+    const tenth = slots(easeBackIn(back, 0.1));
+    const fifth = slots(easeBackIn(back, 0.2));
+    let legs = 0;
+    for (const [id, ex] of slots(back)) {
+      const was = own.get(id)!.weight;
+      if (!(was > 0)) continue;
+      if (loadsTheLegs(ex)) {
+        legs++;
+        expect(tenth.get(id)!.weight, ex.exerciseId).toBe(ex.weight);
+        // Two weeks off or more asks for a fifth: off the old weight, not
+        // off the tenth already gone.
+        expect(fifth.get(id)!.weight, ex.exerciseId).toBeLessThan(ex.weight);
+        if (was >= 40)
+          expect(fifth.get(id)!.weight, ex.exerciseId).toBeGreaterThanOrEqual(
+            was * 0.77
+          );
+        expect(fifth.get(id)!.lowered?.from, ex.exerciseId).toBe(was);
+      } else expect(tenth.get(id)!.weight, ex.exerciseId).toBeLessThan(was);
+    }
+    expect(legs).toBeGreaterThan(0);
+  });
+
+  it("lets the lightest plate come off only in the days after a marathon", () => {
+    // A squat holding the one lightest plate.
+    const plate = [
+      {
+        exercises: [
+          {
+            exerciseId: "bodyweight-squat",
+            movementCategory: "knee_dominant",
+            sets: 3,
+            reps: 8,
+            weight: 2.5,
+          },
+        ],
+      },
+    ] as never as WorkoutDay[];
+    const at = (toNone?: boolean) =>
+      withLightLegs(plate[0], false, "kg", toNone).exercises[0].weight;
+    expect(at()).toBe(2.5);
+    expect(at(true)).toBe(0);
+  });
+
+  it("calls no session heavy where its leg lifts are at half weight", () => {
+    const built = plan({ liftDays: 2, weeklyRunDays: 4 });
+    const after = weekAfter(built, "marathon");
+    // The next race booked on race day puts running back in the week.
+    const runs = {
+      ...after,
+      runDays: [
+        {
+          id: "r",
+          date: plus(AFTER, 1),
+          type: "long",
+          templateId: "long-run",
+          status: "planned",
+        },
+      ],
+    } as never as ProgramState;
+    const day = after.workouts[0];
+    expect(legsAtHalf(after, day)).toBe(true);
+    const says = liftSessionPurpose(runs, day, AFTER);
+    expect(says).toContain("about half weight");
+    expect(says).not.toContain(legsBefore("long run"));
+    // At the plan's weights the same session has the line.
+    expect(
+      liftSessionPurpose(
+        { ...runs, raceWeek: undefined, currentPhase: "progression" },
+        built.programState.workouts.find((d) =>
+          d.exercises.some(loadsTheLegs)
+        )!,
+        AFTER
+      )
+    ).toContain(legsBefore("long run"));
   });
 
   it("keeps the legs light when the next race is saved on race day, or the Monday after", () => {

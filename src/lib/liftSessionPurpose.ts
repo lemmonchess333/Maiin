@@ -43,7 +43,7 @@ import {
 } from "@/features/program/weekPrescription";
 import { isRunStepBackWeek } from "@/features/program/runPlanTiming";
 import { loadsTheLegs } from "@/features/program/easierToday";
-import { legFreeSessionLine } from "@/features/program/afterRace";
+import { legFreeSessionLine, legsAtHalf } from "@/features/program/afterRace";
 import {
   addLocalDays,
   localDateString,
@@ -297,9 +297,11 @@ export function liftSessionPurpose(
   }
   // Heavy legs the day before a long run or a key session stay the
   // person's choice: said once, here, and nothing moves (Lift4 (10)). Not in
-  // race week, which has nothing heavy for the legs.
+  // race week, nor where the days after a race have the leg lifts at half
+  // weight: neither has anything heavy for the legs.
   if (
     programme.raceWeek !== "race" &&
+    !(programme.raceWeek === "after" && legsAtHalf(programme, day)) &&
     (day.exercises ?? []).some(loadsTheLegs)
   ) {
     const run = demandingRunNextDay(programme, date);

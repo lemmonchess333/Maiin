@@ -152,6 +152,11 @@ import {
   loadContextFrom,
   weightAfterExerciseSwap,
 } from "@/features/program/startingLoads";
+import {
+  planWeightOf,
+  replacementLoads,
+  standInLoads,
+} from "@/features/program/standInLoads";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { CommandSender } from "./commands";
 
@@ -1437,9 +1442,20 @@ export function simulateLiftSeason(
         if (pre && old?.instanceId) {
           // Train's "Replace exercise" (`replaceExerciseInDay`).
           const calibrated = weightAfterExerciseSwap(
-            old,
+            { ...old, weight: planWeightOf(old) },
             replace.replacementId,
             loadContextFrom(profile)
+          );
+          const loads = standInLoads(
+            old,
+            {
+              exerciseId: replace.replacementId,
+              reps: old.reps,
+              movementCategory: calibrated.movementCategory,
+            },
+            calibrated.weight,
+            state.settings?.smallPlates === true,
+            state.settings?.loadUnit ?? "kg"
           );
           send(
             date,
@@ -1448,9 +1464,9 @@ export function simulateLiftSeason(
               ...pre,
               oldInstanceId: old.instanceId,
               replacementExerciseId: replace.replacementId,
-              replacementWeight: calibrated.weight,
+              ...replacementLoads(loads),
             },
-            `replaced ${replace.exerciseId} with ${replace.replacementId} at ${String(calibrated.weight)} kg`
+            `replaced ${replace.exerciseId} with ${replace.replacementId} at ${String(loads.weight)} kg`
           );
         }
       }

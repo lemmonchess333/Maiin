@@ -24,6 +24,7 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { followedWeight, sameWeight } from "./sessionSets";
+import { planWeightOf, standInLoads } from "./standInLoads";
 import {
   weightAfterExerciseSwap,
   type StartingLoadContext,
@@ -44,7 +45,8 @@ export interface SessionSwap {
  * and that pull-up's own reps, matching `replaceExercise`),
  * the weight the new movement was last lifted at, or else a start for it
  * from the planned lift's (`weightAfterExerciseSwap`), and none of the
- * planned lift's history.
+ * planned lift's history. In a slot the plan has made lighter it is as much
+ * lighter too, with its own full weight kept behind it (`standInLoads`).
  */
 export function swappedForToday(
   slot: ProgramExercise,
@@ -84,7 +86,7 @@ export function swappedForToday(
   const unitChanged =
     (planned.repUnit === "seconds") !== (repUnit === "seconds");
   const seeded = weightAfterExerciseSwap(
-    planned,
+    { ...planned, weight: planWeightOf(planned) },
     replacementId,
     from.loadContext,
     unit
@@ -151,17 +153,28 @@ export function swappedForToday(
           { exerciseId: replacementId, smallPlates: from.smallPlates }
         )
       : null;
+  const full =
+    (moved !== null && moved > 0 ? moved : null) ??
+    (from.lastWeight !== undefined && from.lastWeight > 0
+      ? from.lastWeight
+      : seeded.weight);
   return normalizeExercise({
     name: getExerciseById(replacementId)?.name ?? replacementId,
     exerciseId: replacementId,
     instanceId: planned.instanceId,
     sets,
     reps,
-    weight:
-      (moved !== null && moved > 0 ? moved : null) ??
-      (from.lastWeight !== undefined && from.lastWeight > 0
-        ? from.lastWeight
-        : seeded.weight),
+    ...standInLoads(
+      planned,
+      {
+        exerciseId: replacementId,
+        reps,
+        movementCategory: seeded.movementCategory,
+      },
+      full,
+      from.smallPlates === true,
+      unit
+    ),
     movementCategory: seeded.movementCategory,
     baseReps,
     progressionType: planned.progressionType,

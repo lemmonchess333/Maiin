@@ -128,6 +128,7 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
+import { planWeightOf, replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -3132,7 +3133,7 @@ export function useProgram() {
       if (!old) return false;
 
       const calibrated = weightAfterExerciseSwap(
-        old,
+        { ...old, weight: planWeightOf(old) },
         replacementExerciseId,
         loadContextFrom(profile)
       );
@@ -3145,6 +3146,18 @@ export function useProgram() {
           ? 30
           : 10
         : old.reps;
+      // As light as the slot is this week, with the plan's weight behind it.
+      const loads = standInLoads(
+        old,
+        {
+          exerciseId: replacementExerciseId,
+          reps: replacementReps,
+          movementCategory: calibrated.movementCategory,
+        },
+        calibrated.weight,
+        programState.settings?.smallPlates === true,
+        programState.settings?.loadUnit ?? "kg"
+      );
 
       const precondition = workoutDayPrecondition(programState, dayIndex);
       if (!precondition) return false;
@@ -3155,7 +3168,7 @@ export function useProgram() {
           ...precondition,
           oldInstanceId,
           replacementExerciseId,
-          replacementWeight: calibrated.weight,
+          ...replacementLoads(loads),
         },
         (state) => {
           const replaced = state.workouts.map((d, i) =>
@@ -3174,7 +3187,7 @@ export function useProgram() {
                           instanceId: `cmd-${commandId}`,
                           sets: old.sets,
                           reps: replacementReps,
-                          weight: calibrated.weight,
+                          ...loads,
                           movementCategory: calibrated.movementCategory,
                           baseReps: unitChanged
                             ? replacementReps

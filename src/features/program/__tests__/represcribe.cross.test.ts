@@ -193,6 +193,29 @@ function week(days: number): WorkoutDay[] {
         baseReps: 45,
         weight: 0,
       }),
+      // Lighter for the week after a marathon, and climbing back in the one
+      // after: both copies move the weight behind it too.
+      exercise({
+        instanceId: `rest-${i}`,
+        exerciseId: "squat",
+        movementCategory: "knee_dominant",
+        weight: 50,
+        preDeloadWeight: 100,
+      }),
+      exercise({
+        instanceId: `back-${i}`,
+        exerciseId: "squat",
+        movementCategory: "knee_dominant",
+        weight: 90,
+        lowered: {
+          exerciseId: "squat",
+          from: 100,
+          unit: "kg",
+          target: 8,
+          shown: true,
+          rested: "race",
+        },
+      }),
       // Hinge MAIN: the pump day's +2 exempts it (undulationDeltaFor) — a
       // day-count sweep puts this slot under every role, so a mirror that
       // drops the exemption fails parity here rather than shipping a

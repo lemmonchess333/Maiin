@@ -234,6 +234,14 @@ function afterItsLine(ex: ProgramExercise): ProgramExercise {
   return afterStepOffer(afterStretchedLine(afterLoweredLine(ex)));
 }
 
+/** A lift down for a rest once a session has lifted it: its weight is the
+ *  person's again, and another rest starts from it (`easedBack`). */
+function liftedSinceRest(ex: ProgramExercise): ProgramExercise {
+  if (!ex.lowered?.rested) return ex;
+  const { rested: _rested, ...lowered } = ex.lowered;
+  return { ...ex, lowered };
+}
+
 /** Called only within the transaction that creates this session's workout. */
 export function applySessionProgression(
   before: ProgramState,
@@ -358,7 +366,7 @@ export function applySessionProgression(
                 // until Eng1 call 8 made Welcome back the one way back.)
                 const lifted = liftedLoad(start.exerciseId, read.weight);
                 next = {
-                  ...start,
+                  ...liftedSinceRest(start),
                   ...(lifted === null ? {} : { weight: lifted }),
                   lastAttemptedWeight: read.weight,
                   lastPerformance: {

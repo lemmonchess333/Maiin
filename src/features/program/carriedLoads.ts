@@ -114,9 +114,15 @@ function planSlotFor(
     for (const held of day.exercises) {
       if (held.exerciseId !== exercise.exerciseId) continue;
       if (held.repUnit === "seconds") continue;
-      const done = (held.performanceHistory ?? []).some(
-        (record) => (record.weight ?? 0) > 0
-      );
+      // A lift the plan has made lighter holds the plan's own weight behind
+      // it, sessions or none: days built a second time in the week after a
+      // marathon read the lighter session just done instead.
+      const done =
+        held.preDeloadWeight !== undefined ||
+        loweringOf(held) !== undefined ||
+        (held.performanceHistory ?? []).some(
+          (record) => (record.weight ?? 0) > 0
+        );
       const weight = Math.max(held.weight ?? 0, held.preDeloadWeight ?? 0);
       if (!done || !(weight > 0)) continue;
       const atReps = scaleLoadForReps(
@@ -134,10 +140,11 @@ function planSlotFor(
 
 /**
  * A lift built again (`planLoadFor`) with the weight the old plan had it
- * climbing back to, moved as far as its own weight was for its new reps.
- * Without it a change of lift days in the weeks after a marathon took the
- * lighter weight for the plan's, and brought the leg lifts down again from
- * there.
+ * climbing back to, moved as far as its own weight was for its new reps, and
+ * the lift's own sessions. Without the first, a change of lift days in the
+ * weeks after a marathon took the lighter weight for the plan's, and brought
+ * the leg lifts down again from there; without the second, days changed twice
+ * read the last session's lighter weight instead of the plan's.
  */
 export function withPlanClimb(
   exercise: ProgramExercise,
@@ -145,21 +152,29 @@ export function withPlanClimb(
   smallPlates: boolean,
   unit: LiftUnit
 ): ProgramExercise {
-  if (loweringOf(exercise)) return exercise;
   const reps = exercise.baseReps ?? exercise.reps;
   const held = planSlotFor(exercise, reps, workouts, unit)?.held;
-  const climb = held && loweringOf(held);
-  if (!held || climb?.unit !== "kg") return exercise;
+  if (!held) return exercise;
+  const known = exercise.performanceHistory?.length
+    ? exercise
+    : { ...exercise, performanceHistory: held.performanceHistory ?? [] };
+  const climb = loweringOf(held);
+  if (loweringOf(exercise) || climb?.unit !== "kg") return known;
+  // Never past where it was: a slot can come back at another slot's weight,
+  // heavier than this one's.
   const was = Math.max(held.weight, held.preDeloadWeight ?? 0);
-  const from = loadGridFor(exercise.exerciseId, smallPlates, unit).nearest(
-    (climb.from * exercise.weight) / was
+  const from = Math.min(
+    climb.from,
+    loadGridFor(exercise.exerciseId, smallPlates, unit).nearest(
+      (climb.from * exercise.weight) / was
+    )
   );
   return from > exercise.weight
     ? {
-        ...exercise,
+        ...known,
         lowered: { ...climb, from, target: exercise.reps, shown: true },
       }
-    : exercise;
+    : known;
 }
 
 export function withLastLoads(

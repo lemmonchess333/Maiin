@@ -23,6 +23,7 @@ function setup({
   easeBackFirst = true,
   easeBackShare = 0.1,
   onEaseBack = vi.fn(async () => {}),
+  legsLighter = false,
 } = {}) {
   const onClose = vi.fn();
   render(
@@ -33,6 +34,7 @@ function setup({
       daysAway={daysAway}
       easeBackFirst={easeBackFirst}
       easeBackShare={easeBackShare}
+      legsLighter={legsLighter}
     />
   );
   return { onClose, onEaseBack };
@@ -64,6 +66,23 @@ describe("LiftReturnSheet — what it offers", () => {
     fireEvent.click(screen.getByRole("button", { name: WELCOME_BACK.keep }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onEaseBack).not.toHaveBeenCalled();
+  });
+
+  it("says the leg lifts are lighter already after a race, and never twice", () => {
+    setup({ legsLighter: true });
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "Your leg lifts are already lighter after your race. Easing back takes 10% off your other lifts"
+    );
+    expect(dialog).toHaveTextContent("Only your leg lifts are lighter");
+    expect(dialog).not.toHaveTextContent("Your plan is unchanged");
+  });
+
+  it("counts a longer break's share from the old weights", () => {
+    setup({ legsLighter: true, easeBackShare: 0.2 });
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Easing back puts each lift 20% under its old weight"
+    );
   });
 
   it("stays open when easing back couldn't be saved", async () => {

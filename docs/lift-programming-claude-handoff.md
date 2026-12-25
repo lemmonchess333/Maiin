@@ -612,14 +612,25 @@ last two of the week's five. No session is dropped, and the plan's own order
 (`placeBeforeRace`) is back the week after. After a half marathon its weights
 are too. After a marathon or longer that second week is marked `back`: each
 loaded leg lift starts 10% down, as after a break (`legsBackIn`), climbs a
-step a session, and has one set fewer that week. A leg lift in the first week
-past the five days starts at that same weight (`legBackIn`, one rule for
-both), with the lighter week's sets and the plan's weight stashed, so the
-weight only climbs from the race on: at the plan's weight, day 6 was heavier
-than day 9. Lift days changed in either week keep the weight each leg lift
-climbs back to (`withPlanClimb`). The race the days count from
-is kept on the plan (`raceRun`) until the week after it ends, so booking the
-next race on race day changes none of this. The lighter week's words say
+step a session, and has one set fewer that week. The step is off the weight
+the lift was at before the race, so a lift already climbing back after two
+misses comes down too, and still climbs to where it was going. A leg lift in
+the first week past the five days starts at that same weight (`legBackIn`,
+one rule for both), with the lighter week's sets and the plan's weight
+stashed, so each session's leg lifts only climb from the race on: at the
+plan's weight, day 6 was heavier than day 9. The same lift at other reps in
+another session has its own weight. A lift brought down for a race or a break
+carries `rested` on its `lowered` record until it is lifted, so easing back
+after the race, or saving the plan, never takes the step twice. Lift days
+changed in either week keep the weight each leg lift climbs back to
+(`withPlanClimb`); a lift put in another's place starts from the plan's own
+weight and is as light as the week (`standInLoads` for Replace and Swap,
+`withSwapsLighter` for a sore area or new kit); a change of level or focus
+moves the weight behind a lighter one as well (`weightsAtReps`). The lightest
+plate on a belt comes off only in the days after a marathon or longer. The
+race the days count from is kept on the plan (`raceRun`) until the week after
+it ends, so booking the next race on race day changes none of this on the
+lifting side; the running starts as it does for any new race. The lighter week's words say
 "fewer sets", because `applyDeload` rounds up: three become two. In the taper,
 race week and the week after, Home and Train recommend no easier session.
 

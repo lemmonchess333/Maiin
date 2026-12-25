@@ -2847,6 +2847,32 @@ describe("addExercises / replaceExercise (catalog-derived, mirrors pinned by cro
     });
   });
 
+  it("replaceExercise keeps the plan's weight behind a lighter one", () => {
+    const { state } = apply({
+      kind: "replaceExercise",
+      commandId: CMD,
+      ...dayPre(),
+      oldInstanceId: "inst-a",
+      replacementExerciseId: "front-squat",
+      replacementWeight: 42.5,
+      replacementPlanWeight: 85,
+    });
+    expect(state.workouts[0].exercises[0]).toMatchObject({
+      weight: 42.5,
+      preDeloadWeight: 85,
+    });
+    expect(() =>
+      apply({
+        kind: "replaceExercise",
+        commandId: CMD,
+        ...dayPre(),
+        oldInstanceId: "inst-a",
+        replacementExerciseId: "front-squat",
+        replacementPlanWeight: -1,
+      })
+    ).toThrow();
+  });
+
   it("replaceExercise bounds the client-sent load", () => {
     // The scalar is trusted only within bounds. Same treatment as every other
     // client-supplied weight (updateExercise.patch).

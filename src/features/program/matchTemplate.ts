@@ -1,7 +1,8 @@
-import type {
-  MovementCategory,
-  ProgramExercise,
-  WorkoutDay,
+import {
+  loweringOf,
+  type MovementCategory,
+  type ProgramExercise,
+  type WorkoutDay,
 } from "./programTypes";
 import { getExerciseById } from "@/lib/exercises";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
@@ -120,7 +121,25 @@ function replaceExercise(
   loadShare = 1
 ): ProgramExercise {
   if (exerciseId === ex.exerciseId) return { ...ex, notes };
-  const calibrated = weightAfterExerciseSwap(ex, exerciseId, loadCtx);
+  // From the plan's own weight, not a lighter week's, and with neither of the
+  // old lift's others: a split squat put in for a sore knee was asked for the
+  // squat's 92.5 kg the week after a marathon. A race's weeks make the new
+  // lift lighter themselves (`withSwapsLighter` in `planBuilder.ts`).
+  const lowering = loweringOf(ex);
+  const calibrated = weightAfterExerciseSwap(
+    {
+      ...ex,
+      weight: Math.max(
+        ex.weight,
+        ex.preDeloadWeight ?? 0,
+        lowering?.unit === "kg" && lowering.rested === "race"
+          ? lowering.from
+          : 0
+      ),
+    },
+    exerciseId,
+    loadCtx
+  );
   const unit = loadCtx?.unit ?? "kg";
   const weight =
     loadShare < 1 && calibrated.weight > 0
@@ -137,7 +156,13 @@ function replaceExercise(
   // reps of a dead bug. The new unit starts at Train's Replace's numbers.
   const repUnit = repUnitForExerciseId(exerciseId);
   const unitChanged = (ex.repUnit === "seconds") !== (repUnit === "seconds");
-  const { repUnit: _oldUnit, repRangeMax: _oldMax, ...rest } = ex;
+  const {
+    repUnit: _oldUnit,
+    repRangeMax: _oldMax,
+    preDeloadWeight: _oldStash,
+    lowered: _oldLowering,
+    ...rest
+  } = ex;
   const counted = unitChanged
     ? { reps: repUnit === "seconds" ? 30 : 10 }
     : {
