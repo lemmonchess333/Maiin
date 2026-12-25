@@ -112,14 +112,18 @@ const BASE_CLASSES = [
  * (the prior `${THEME.running}1A` — 1A hex alpha ≈ 10%). The token is
  * theme-invariant — coral is a fixed sport-coding identity, identical in
  * light and dark. */
-/** The outline a secondary button takes on a white card where it is the
- *  card's own way on: Together's Join challenge, as it was before the light
- *  pass (owner, 25 December 2026). Its fill is the card's own white: the
- *  quiet plate's grey inside a line read as switched off. Dark has no border at all: the plate's
- *  `chip-edge` is its edge, and a border under it, even a transparent one,
- *  would push that lit line a pixel in from the pill's rim. */
+/** The outline a workout's own buttons keep (Add set, Rest, Effort, Undo,
+ *  the rest's) and Together's Join challenge, on the owner's choice of 25
+ *  December 2026 (DESIGN_DECISIONS §14as, §14au); every other labelled
+ *  button has none. Dark has no border: the plate's lit rim is its edge,
+ *  and a border under it, even a transparent one, would push that rim a
+ *  pixel in. In light the line stands in for the plate's shadow. */
 export const SECONDARY_ON_CARD_EDGE =
-  "border border-control-edge bg-card dark:border-0 dark:bg-[var(--quiet-fill)]";
+  "border border-control-edge [--quiet-shadow:0_0_transparent] dark:border-0 dark:[--quiet-shadow:var(--ds-shadow-chip)]";
+
+/** The same outline on one of Together's white cards, filled with the
+ *  card's own white: the plate's grey inside a line read as switched off. */
+export const SECONDARY_ON_CARD_WHITE = `${SECONDARY_ON_CARD_EDGE} bg-card dark:bg-[var(--quiet-fill)]`;
 
 /** The edge a field takes, and an outline's one meaning: type, or choose,
  *  here (DESIGN_GUIDE §7). `--control-edge` is 3:1 on the card and the

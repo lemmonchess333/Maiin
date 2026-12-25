@@ -1221,7 +1221,7 @@ Last week's result is revealed on the league page, not on Social, so its See you
 
 Shown fifteen screens before and after the light pass, the owner preferred Together as it was: the weekly challenge had lost its card.
 
-- **The weekly challenge is one white card**: the medal at 72 px with the time left, the name on one line at 18 px and who is in it beside it, a line, the week's count, then Join challenge, outlined while Start a circle is the page's filled button (`SECONDARY_ON_CARD_EDGE`). The segments, the medal at 126 px and the name at a page title's size are gone (§14ao).
+- **The weekly challenge is one white card**: the medal at 72 px with the time left, the name on one line at 18 px and who is in it beside it, a line, the week's count, then Join challenge, outlined while Start a circle is the page's filled button (`SECONDARY_ON_CARD_WHITE`). The segments, the medal at 126 px and the name at a page title's size are gone (§14ao).
 - **Its small type is 12, 14 and 16 px** (`compact-type` in `index.css`). At 13, 15 and 17 the lines wrapped and Discover left the first screen. The sheets it opens keep the app's own steps.
 - **The lines between its rows run edge to edge** (`divide-y`), as they did.
 - **The league's row stays** (§14ar), as the last row of the joined challenges' card, 44 pt tall: a card of its own there put Discover's heading under the tab bar. With no challenge joined, it is a card on its own.
@@ -1237,3 +1237,13 @@ Shown fifteen screens before and after the light pass, the owner preferred the t
 - **The plans are outlined cards with a radio that fills** (`PlanPicker`), on the trial offer, the Pro page and the Pro sheet.
 - **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), on all three. In rem, so they grow with the phone's text.
 - **What it took from the light pass**: the shared colours and icons, Barlow, a card's shadow and a picked plan's line no longer cut at the scroll's edge, and hyphened words kept whole.
+
+### 14au. A workout keeps its earlier layout (owner, 25 December 2026)
+
+The owner compared fifteen screens before and after the light pass. Eleven are fine as redrawn; a workout, Together, the Pro offer and Settings › Nutrition were better before. This is the workout.
+
+- **What was worse.** The empty boxes had become grey ticks, the plates had a row of their own inside the table, and larger type pushed the note under the Log button.
+- **What came back.** An empty outlined box per set, filled when it is tapped; "Best" under a best's tick; the plates as one quiet line under the table and the calculator in the kg heading; the outline on Add set, Rest, Effort, Undo and the rest's buttons; the cross at the top right; the rest's clock at 25 px and the Log button at 44; a hold timed by the button in its own card; effort in RPE under each set to do. The type is 12, 14 and 16 px (`compact-type`), with weight and reps at 18, and grows with the phone's text as before.
+- **What stays from the pass.** Its page, card and sport colours, the icons, the font files, the rise over the page and the rest coming up from behind the bar, the spoken name of each box ("Mark set 2 complete"), warm-ups left out of the strip's bars, Undo there for the whole rest, and the list fading under the header.
+- **The plates are the set in hand's.** The line used to give the working weight's plates all through the warm-ups. It says "Just the bar" for an empty bar, and "10 kg a side" for 40 kg.
+- **Not touched:** the empty workout, the finish, an exercise's own page, and the sheets a workout opens.

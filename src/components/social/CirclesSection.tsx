@@ -55,7 +55,7 @@ import Avatar from "@/components/Avatar";
 import {
   PRESS_CARD,
   PRESS_BUTTON,
-  SECONDARY_ON_CARD_EDGE,
+  SECONDARY_ON_CARD_WHITE,
   optionTile,
 } from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
@@ -1356,7 +1356,7 @@ export default function CirclesSection({
                             <div className="flex gap-2">
                               <Button
                                 variant="secondary"
-                                className={cn("flex-1", SECONDARY_ON_CARD_EDGE)}
+                                className={cn("flex-1", SECONDARY_ON_CARD_WHITE)}
                                 loading={targetBusy}
                                 disabled={!newTargetDate}
                                 onClick={() =>
@@ -1380,7 +1380,7 @@ export default function CirclesSection({
                           <div className="flex gap-2">
                             <Button
                               variant="secondary"
-                              className={cn("flex-1", SECONDARY_ON_CARD_EDGE)}
+                              className={cn("flex-1", SECONDARY_ON_CARD_WHITE)}
                               disabled={targetBusy}
                               onClick={() => {
                                 haptic("light");

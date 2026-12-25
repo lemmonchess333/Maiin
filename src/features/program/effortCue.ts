@@ -75,47 +75,23 @@ export function effortCueFor(
   };
 }
 
-/** One answer to "how much was left": the RPE it is stored as, and the
- *  words on its button. */
-interface EffortOption {
-  value: number;
-  label: string;
-}
+/** The effort ratings a set can be given, on the row under it and where a
+ *  done set is corrected. */
+export const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
 /**
- * The effort question, asked in the words the plan above it uses ("Finish
- * with 2 reps to spare"). It was nine bare RPE numbers under every set,
- * and nothing said what 7.5 was. In a set it is five whole answers in one
- * row; the halves are where a done set is corrected. A hold has no reps to
- * spare, so it keeps the scale's own numbers. The mapping is Helms's
- * repetitions-in-reserve scale.
+ * The numeric RPE scale translated into the same reserve currency, so the
+ * words and the chips (behind the showRPE toggle) never diverge. Mapping
+ * follows Helms's repetitions-in-reserve scale.
  */
-export function effortQuestion(timed: boolean): {
-  title: string;
-  whole: EffortOption[];
-  halves: EffortOption[];
-} {
-  const labels: Record<number, string> = {
-    6: "4+",
-    6.5: "3–4",
-    7: "3",
-    7.5: "2–3",
-    8: "2",
-    8.5: "1–2",
-    9: "1",
-    9.5: "0–1",
-    10: "0",
-  };
-  const halves = Object.keys(labels)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .map((value) => ({
-      value,
-      label: timed ? String(value) : labels[value],
-    }));
-  return {
-    title: timed ? "Effort out of 10" : "Reps to spare",
-    whole: halves.filter(({ value }) => Number.isInteger(value)),
-    halves,
-  };
+export function rpeReserveWords(rpe: number): string {
+  if (rpe >= 10) return "nothing left";
+  if (rpe >= 9.5) return "no full rep left";
+  if (rpe >= 9) return "1 to spare";
+  if (rpe >= 8.5) return "1–2 to spare";
+  if (rpe >= 8) return "2 to spare";
+  if (rpe >= 7.5) return "2–3 to spare";
+  if (rpe >= 7) return "3 to spare";
+  if (rpe >= 6.5) return "3–4 to spare";
+  return "4+ to spare";
 }

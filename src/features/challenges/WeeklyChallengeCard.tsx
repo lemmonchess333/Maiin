@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight, Trophy } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
+import { SECONDARY_ON_CARD_WHITE } from "@/components/ui/buttonClasses";
 import LeaderboardRow from "@/components/social/LeaderboardRow";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
@@ -217,7 +217,7 @@ export default function WeeklyChallengeCard({
     ? { variant: "neutral" as const, className: undefined }
     : {
         variant: "secondary" as const,
-        className: SECONDARY_ON_CARD_EDGE,
+        className: SECONDARY_ON_CARD_WHITE,
       };
 
   return (

@@ -368,6 +368,20 @@
   line-height: 1.5;
 }
 
+@utility workout-screen {
+  /* What a workout has beside `compact-type`'s sizes (owner, 25 December
+     2026, DESIGN_DECISIONS §14au): its heading's own set, and in light the
+     near-white its quiet fill was, since what is pressed here is told by
+     its outline. The sheets over a workout, its finish and the empty
+     workout are outside it. */
+  --text-h2--line-height: 1.25;
+  --text-h2--letter-spacing: -0.025em;
+  :root:not(.dark) & {
+    --fill: 240 6% 97.5%; /* #F8F8F9 */
+    --color-muted: hsl(var(--fill));
+  }
+}
+
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
    as shadow-color=card (a no-op without a shadow size), so cards that used
    it rendered FLAT. `card-shadow` applies the design-system card box-shadow;
