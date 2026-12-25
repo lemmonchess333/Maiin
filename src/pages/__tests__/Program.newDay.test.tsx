@@ -36,6 +36,7 @@ import {
   seedFirestore,
 } from "@/test/firestoreHarness";
 import { FIRST_LIFT_STEP, FIRST_WEIGHT_NOTE } from "@/lib/homeHero";
+import { rememberedTrainCard } from "@/lib/trainCardMemory";
 import { WORKOUT } from "@/test/journeyScreens";
 
 vi.mock("firebase/firestore");
@@ -368,6 +369,27 @@ describe("Train's photograph card", () => {
     );
     expect(card).not.toHaveTextContent(first.name);
     expect(screen.getByText(first.name)).toBeInTheDocument();
+  });
+
+  it("is remembered as the card this weekday opens on, for the placeholder next time", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    // A linked day is not the day Train opens on.
+    renderTrain("/program?day=0");
+    await screen.findByRole("button", { name: WORKOUT.start });
+    expect(rememberedTrainCard({ uid: "u1" }, 3)).toBe("short");
+    expect(localStorage.getItem("tropos.train.card.3:u1")).toBeNull();
+    cleanup();
+
+    // Wednesday (3) is a run day of this plan.
+    renderTrain();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-photo="run"]')
+      ).not.toBeNull()
+    );
+    expect(rememberedTrainCard({ uid: "u1" }, 3)).toBe("tall");
   });
 });
 

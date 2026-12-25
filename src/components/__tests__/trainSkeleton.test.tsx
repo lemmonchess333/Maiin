@@ -21,6 +21,15 @@ describe("Train's placeholder", () => {
       );
   });
 
+  it("is the tall card's on a day that opens on a run or a rest day", () => {
+    const { container } = render(
+      <PageContentSkeleton pathname="/program" trainTallCard />
+    );
+    const card = container.querySelector('[data-skeleton-for="session"]');
+    expect(card).toHaveClass("photo-hero", "photo-hero--card");
+    expect(card).not.toHaveClass("photo-hero--brief");
+  });
+
   it("is Train's alone: the plan page opens on no photograph", () => {
     expect(session("/program/plan")).toBeNull();
   });
