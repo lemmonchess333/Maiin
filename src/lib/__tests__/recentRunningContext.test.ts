@@ -223,11 +223,18 @@ describe("recorded running context", () => {
             completedAt: raceDay,
           }),
         ];
-        for (const plan of [half, marathon])
+        for (const plan of [half, marathon]) {
+          const name = `${plan.raceGoal!.distance}, ${metres} m`;
+          const usual = recentRunningContext(ran, now, plan);
+          expect(usual.startShare.long, name).toBe(0.5);
+          // Nor is it training of the week just run, the least a plan
+          // starts from: three 40-minute runs the day after.
+          const dayAfter = new Date(2026, 7, 31, 12);
           expect(
-            recentRunningContext(ran, now, plan).startShare.long,
-            `${plan.raceGoal!.distance}, ${metres} m`
-          ).toBe(0.5);
+            recentRunningContext(ran, dayAfter, plan).lastWeekMinutes,
+            name
+          ).toBe(120);
+        }
       }
     });
 

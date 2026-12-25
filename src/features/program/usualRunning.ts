@@ -299,7 +299,8 @@ export function usualRunning(
           (run) =>
             run.date! >= shift(asOfKey, -7) &&
             run.date! < asOfKey &&
-            !RACE_TEMPLATES.has(run.templateId ?? "")
+            !RACE_TEMPLATES.has(run.templateId ?? "") &&
+            !spans.some((span) => !span.missed && span.date === run.date)
         )
         .map(minutes)
     ),
