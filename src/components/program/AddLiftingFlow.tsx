@@ -337,7 +337,6 @@ export default function AddLiftingFlow({
           {index > 0 && (
             <Button
               variant="secondary"
-              on="page"
               disabled={saving}
               leftIcon={<ChevronLeft className="size-4" />}
               onClick={() => go(STEPS[index - 1])}

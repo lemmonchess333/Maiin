@@ -216,7 +216,6 @@ export default function ShoeSelector({
           </div>
           <Button
             variant="outline"
-            on="page"
             fullWidth
             leftIcon={<Plus className="size-4" />}
             onClick={() => {

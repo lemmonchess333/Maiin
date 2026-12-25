@@ -36,9 +36,13 @@ export function activeTabForPath(
       return null;
     return "/social";
   }
-  // Social owns profiles, the weekly league, and community/race spaces
-  // (including their posts). A space still belongs to Social when opened
-  // from a training-plan card rather than the Together directory.
+  // Social owns profiles, posts, who follows whom, the weekly league, and
+  // community/race spaces (including their posts). A space still belongs to
+  // Social when opened from a training-plan card rather than the Together
+  // directory; a post or a list of followers opened from Home lights no
+  // tab, as a profile from there does.
+  if (p.startsWith("/activity/") || p === "/followers" || p === "/following")
+    return opts?.from === "home" ? null : "/social";
   if (
     p === "/social" ||
     p.startsWith("/social/") ||

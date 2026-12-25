@@ -117,10 +117,13 @@ export default function EmptySessionScreen({
                         {joinFacts([exercise.muscleGroup, exercise.equipment])}
                       </span>
                     </span>
-                    <Plus
-                      className="size-5 shrink-0 text-muted-foreground"
+                    {/* The disc the exercise picker's own rows add with. */}
+                    <span
                       aria-hidden="true"
-                    />
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted dark:bg-transparent"
+                    >
+                      <Plus className="size-4 text-foreground dark:size-5 dark:text-muted-foreground" />
+                    </span>
                   </button>
                 </li>
               ))}

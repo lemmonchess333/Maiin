@@ -47,7 +47,7 @@ const LIST_CARD = cardClasses({
   size: "compact",
   tone: "flat",
   padded: false,
-  className: "@container overflow-hidden",
+  className: "@container overflow-hidden divide-y divide-border/40",
 });
 
 /**
@@ -56,9 +56,9 @@ const LIST_CARD = cardClasses({
  *
  *   Circles    `circles`, the person's Circles (or the start-or-join card)
  *   This week  the weekly challenge (`WeeklyChallengeCard`), the
- *              challenges the person joined, any that ended this week,
- *              and one quiet row for the weekly league (`LeagueRow`)
- *   Discover   `spaces` (races and Spaces), then the challenges not joined
+ *              challenges the person joined and any that ended this week
+ *   Discover   `spaces` (races and Spaces), the challenges not joined, then
+ *              one quiet row for the weekly league (`LeagueRow`)
  */
 export function ChallengeList({
   refreshRef,
@@ -215,7 +215,6 @@ export function ChallengeList({
               />
             ))}
         </WeekTop>
-        {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
       </section>
 
       <section aria-labelledby={discoverId} className="space-y-5">
@@ -247,6 +246,9 @@ export function ChallengeList({
                 </ul>
               </div>
             )}
+        {/* Last on the page (owner, 25 December 2026): in This week it hid
+            Discover's search behind the tab bar. */}
+        {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
       </section>
 
       {/* The challenge a row opened: its picture, goal, board, and Join or

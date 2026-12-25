@@ -189,13 +189,21 @@ function TrainingSessionRow({
 
   const content = (
     <div className="flex w-full items-center gap-3 text-left">
-      {picture}
-      <div className="min-w-0 flex-1">
-        <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
-          {session.title}
-        </p>
-        <MetaLine size="xs" items={statsParts} />
-        {fuelCue && <p className="text-xs text-muted-foreground">{fuelCue}</p>}
+      {/* Where a food row's picture goes above its name, so does this one:
+          beside it, "Tempo run" was left 64px at double text. */}
+      <div className="@container min-w-0 flex-1">
+        <div className="flex items-center gap-3 @max-[9em]:flex-col @max-[9em]:items-start @max-[9em]:gap-2">
+          {picture}
+          <div className="max-w-full min-w-0 flex-1">
+            <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
+              {session.title}
+            </p>
+            <MetaLine size="xs" items={statsParts} />
+            {fuelCue && (
+              <p className="text-xs text-muted-foreground">{fuelCue}</p>
+            )}
+          </div>
+        </div>
       </div>
       {onOpen && (
         <ChevronRight

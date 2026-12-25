@@ -9,10 +9,9 @@
  * `.dark`. Before Sprint 0, 28 usages of `*-destructive` classes
  * silently fell through because neither half existed.
  *
- * Plus: legacy `--ds-success` / `--ds-warning` / `--ds-error` in
- * `src/styles/tokens.css` MUST bridge to the new semantic variables
- * rather than ship a separate hardcoded red. Otherwise the
- * ToastProvider and `bg-destructive` consumers will drift.
+ * Plus: `src/styles/tokens.css` ships no `--ds-success` / `--ds-warning` /
+ * `--ds-error` beside them, so a toast and a `bg-destructive` button cannot
+ * drift to two reds.
  *
  * Plus: no source file may reference the undefined variable
  * `var(--text-muted)`. The correct token is `--muted-foreground`
@@ -291,48 +290,12 @@ describe("Nutrition domain-colour token contract — --nutrition / --nutrition-s
   });
 });
 
-describe("Sprint 0 theme contract — tokens.css bridges legacy --ds-* to semantic variables", () => {
-  it("--ds-error bridges to hsl(var(--destructive))", () => {
-    expect(tokensCss).toMatch(/--ds-error\s*:\s*hsl\(var\(--destructive\)\)/);
-  });
-  it("--ds-error-bg bridges to hsl(var(--destructive-bg))", () => {
-    expect(tokensCss).toMatch(
-      /--ds-error-bg\s*:\s*hsl\(var\(--destructive-bg\)\)/
-    );
-  });
-  it("--ds-success bridges to hsl(var(--success))", () => {
-    expect(tokensCss).toMatch(/--ds-success\s*:\s*hsl\(var\(--success\)\)/);
-  });
-  it("--ds-success-bg bridges to hsl(var(--success-bg))", () => {
-    expect(tokensCss).toMatch(
-      /--ds-success-bg\s*:\s*hsl\(var\(--success-bg\)\)/
-    );
-  });
-  it("--ds-warning bridges to hsl(var(--warning))", () => {
-    expect(tokensCss).toMatch(/--ds-warning\s*:\s*hsl\(var\(--warning\)\)/);
-  });
-  it("--ds-warning-bg bridges to hsl(var(--warning-bg))", () => {
-    expect(tokensCss).toMatch(
-      /--ds-warning-bg\s*:\s*hsl\(var\(--warning-bg\)\)/
-    );
-  });
-
-  it("tokens.css no longer ships hardcoded hex values for the four status colours", () => {
-    // Defence-in-depth — bridge replaced the hex values, not added
-    // alongside them. If a future commit accidentally restored the
-    // hex it would silently override the hsl() bridge (last
-    // declaration wins).
-    // Be specific so we don't false-positive on other --ds-* colour
-    // hex values (the brand palette is hex, intentionally).
-    const lines = tokensCss.split("\n");
-    const offenders: string[] = [];
-    for (const line of lines) {
-      const m = line.match(
-        /--ds-(success|warning|error)(?:-bg)?\s*:\s*#[0-9a-fA-F]/
-      );
-      if (m) offenders.push(line.trim());
-    }
-    expect(offenders).toEqual([]);
+describe("Sprint 0 theme contract — one name for each status colour", () => {
+  it("tokens.css ships no second copy of success, warning or error", () => {
+    // They were bridges to the semantic variables, kept for ToastProvider.
+    // It reads those directly now, so a `--ds-` copy is one more red to
+    // drift.
+    expect(tokensCss).not.toMatch(/--ds-(success|warning|error)/);
   });
 });
 

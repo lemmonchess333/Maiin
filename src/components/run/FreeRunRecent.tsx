@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { Card } from "@/components/ui/Card";
+import MetaLine from "@/components/ui/MetaLine";
 import SectionLabel from "@/components/ui/SectionLabel";
 import StatFigure from "@/components/ui/StatFigure";
 import type { FreeformCadence } from "@/lib/freeformCadence";
@@ -105,7 +106,7 @@ export default function FreeRunRecent({
     );
   }
   return (
-    <Card tone="flat" className="space-y-3 rounded-xl" aria-busy={busy}>
+    <Card tone="flat" className="space-y-3" aria-busy={busy}>
       {/* R2-1 descriptive cadence headline (not a target). */}
       <p className="text-sm font-semibold text-foreground">
         <Held on={loading}>
@@ -145,37 +146,29 @@ export default function FreeRunRecent({
           </HeldBlock>
         </div>
       )}
-      {/* Prose labels in the body font; only the numerals take
-          tabular digits (`font-mono`). Each fact stays whole when
-          the line wraps ("5.0 km", "1 day ago"). */}
+      {/* Named as the week above it is, with its facts on a line that never
+          ends on a loose dot. */}
       {shown.lastRun && (
-        <p className="text-sm text-muted-foreground">
-          <Held on={loading}>
-            <span className="text-foreground">Last run</span>
-            {" · "}
-            <span className="whitespace-nowrap font-mono tabular-nums">
-              {distanceLabel(shown.lastRun.distance, unit)}
-            </span>
-            {" · "}
-            <span className="whitespace-nowrap font-mono tabular-nums">
-              {formatClock(shown.lastRun.duration)}
-            </span>
-            {shown.lastRun.avgPace > 0 && (
-              <>
-                {" · "}
-                <span className="whitespace-nowrap font-mono tabular-nums">
-                  {paceLabel(shown.lastRun.avgPace, unit)}
-                </span>
-              </>
-            )}
-            {" · "}
-            <span className="whitespace-nowrap">
-              {formatDistanceToNowStrict(shown.lastRun.completedAt, {
-                addSuffix: true,
-              })}
-            </span>
-          </Held>
-        </p>
+        <div>
+          <SectionLabel>
+            <Held on={loading}>Last run</Held>
+          </SectionLabel>
+          <HeldBlock on={loading}>
+            <MetaLine
+              className="mt-1"
+              items={[
+                distanceLabel(shown.lastRun.distance, unit),
+                formatClock(shown.lastRun.duration),
+                ...(shown.lastRun.avgPace > 0
+                  ? [paceLabel(shown.lastRun.avgPace, unit)]
+                  : []),
+                formatDistanceToNowStrict(shown.lastRun.completedAt, {
+                  addSuffix: true,
+                }),
+              ]}
+            />
+          </HeldBlock>
+        </div>
       )}
     </Card>
   );

@@ -91,7 +91,7 @@ describe("MuscleWeekCard — whole weeks judged", () => {
 
   it("opens the rest behind Show all, with none said twice", () => {
     renderCard({ rows });
-    const all = screen.getByRole("button", { name: "Show all 3" });
+    const all = screen.getByRole("button", { name: "Show all 3 muscles" });
     expect(all).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(all);
     expect(all).toHaveAttribute("aria-expanded", "true");
@@ -155,7 +155,7 @@ describe("MuscleWeekCard — whole weeks judged", () => {
     });
     expect(screen.getByText("Quads recovers in 1 day")).toBeInTheDocument();
     expect(screen.getByText("recovers in 1 day")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show all 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 2 muscles" }));
     // Said to a reader, and nothing on screen: there is nothing to wait for.
     expect(screen.getByText("Chest is recovered")).toHaveClass("sr-only");
   });

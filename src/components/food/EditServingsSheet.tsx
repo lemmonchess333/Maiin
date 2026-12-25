@@ -8,7 +8,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import RollingNumber from "@/components/ui/RollingNumber";
 import { FIELD_FOCUS_RING, SHEET_TILE } from "@/components/ui/buttonClasses";
-import FigureField from "@/components/food/FigureField";
+import FigureField, { FigureTrio } from "@/components/food/FigureField";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
   MEAL_ORDER,
@@ -695,7 +695,7 @@ function EditServingsSheet({
                   : undefined
               }
             />
-            <div className="grid grid-cols-3 gap-2">
+            <FigureTrio>
               {(
                 [
                   {
@@ -739,7 +739,7 @@ function EditServingsSheet({
                   }
                 />
               ))}
-            </div>
+            </FigureTrio>
           </div>
         )}
 

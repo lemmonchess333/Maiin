@@ -7,8 +7,11 @@
  * neither to the race's distance nor to three quarters of what the same
  * plan builds with a full block's weeks.
  *
- * Every date comes from the clock, so the suite means the same thing on any
- * day it runs.
+ * Every date comes from the clock's week, so the suite means the same thing
+ * on any day it runs. The day itself is that week's Wednesday or Saturday,
+ * never the day the suite runs on: a return on a Saturday or Sunday starts
+ * its first week on the Monday after (`returnStarts`), so it has one week
+ * less to climb in than a return on a weekday.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildOnboardingPlan } from "@/lib/onboardingPlan";
@@ -26,10 +29,11 @@ import type { DatedRun } from "../layoffDetection";
 import { raceLongRunReach } from "../raceWeeksAhead";
 import { raceOutOfReach } from "../runPlanTiming";
 
-const TODAY = localDateString(new Date());
-const MONDAY = localWeekKey(parseLocalDate(TODAY));
+const MONDAY = localWeekKey(new Date());
 const shift = (date: string, days: number) =>
   localDateString(addLocalDays(parseLocalDate(date), days));
+const TODAY = shift(MONDAY, 2);
+const SATURDAY = shift(MONDAY, 5);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -102,14 +106,17 @@ const RUNS = [1, 2, 3, 4, 5, 6].flatMap((w) =>
 
 const reach = (
   plan: ReturnType<typeof returningTo>,
-  recentRuns: readonly DatedRun[] | null = RUNS
+  recentRuns: readonly DatedRun[] | null = RUNS,
+  today = TODAY
 ) =>
-  raceLongRunReach({
-    ...plan,
-    recentLayoff: "detrained",
-    recentRuns,
-    today: TODAY,
-  });
+  onDay(today, () =>
+    raceLongRunReach({
+      ...plan,
+      recentLayoff: "detrained",
+      recentRuns,
+      today,
+    })
+  );
 
 describe("a race the plan can't build up to in time", () => {
   it("is a half five weeks out: the long run gets to 12 km", () => {
@@ -152,6 +159,16 @@ describe("a race in reach", () => {
     const r = reach(returningTo("half", 10));
     expect(r!.longestKm).toBeGreaterThanOrEqual(0.75 * r!.fullKm);
     expect(raceOutOfReach(r)).toBe(false);
+  });
+});
+
+describe("a return on a Saturday", () => {
+  it("climbs from the Monday after, so it needs the race a week further off", () => {
+    const five = reach(returningTo("half", 5), RUNS, SATURDAY);
+    const six = reach(returningTo("half", 6), RUNS, SATURDAY);
+    expect(five!.longestKm).toBeLessThan(12);
+    expect(raceOutOfReach(five)).toBe(true);
+    expect(six?.longestKm).toBe(reach(returningTo("half", 5))?.longestKm);
   });
 });
 

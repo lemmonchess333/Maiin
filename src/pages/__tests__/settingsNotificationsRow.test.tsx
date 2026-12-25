@@ -1,8 +1,7 @@
 /**
  * The Settings list says what is set, in one line a row: the name, and the
  * value at the right. A value is never a claim the list cannot back, so
- * Notifications reads "On" only when a reminder is on and the phone lets it
- * through, and Shoes counts only the pairs still in use.
+ * Notifications reads "On" only when a reminder or a push can arrive, and Shoes counts only the pairs still in use.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -11,6 +10,7 @@ import { MemoryRouter } from "react-router-dom";
 const state = vi.hoisted(() => ({
   permission: "granted" as string,
   streak: false,
+  push: {} as Record<string, unknown>,
   shoes: [] as { retired: boolean }[],
   steps: "unavailable" as string,
   profile: {} as Record<string, unknown>,
@@ -27,6 +27,13 @@ vi.mock("@/hooks/RemindersProvider", () => {
     useReviewReminder: () => ({ prefs: { enabled: false } }),
   };
 });
+vi.mock("@/hooks/usePushSettings", () => ({
+  usePushSettings: () => ({
+    consent: { enabled: false, badge: false, challenges: false, ...state.push },
+    loading: false,
+    failed: false,
+  }),
+}));
 vi.mock("@/hooks/useShoes", () => ({
   useShoes: () => ({ shoes: state.shoes, loading: false, error: null }),
 }));
@@ -51,6 +58,7 @@ vi.mock("@/components/settings/SettingsOfflineBanner", () => ({
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 import SettingsIndex from "../SettingsIndex";
+import { NOTIFICATION_CATEGORIES } from "@/lib/notificationPreferences";
 
 // Vite defines this at build time; the unit suite does not.
 vi.stubGlobal("__APP_VERSION__", "0.0.0-test");
@@ -69,6 +77,7 @@ beforeEach(() => {
   Object.assign(state, {
     permission: "granted",
     streak: false,
+    push: {},
     shoes: [],
     steps: "unavailable",
     profile: {},
@@ -84,6 +93,24 @@ describe("the Settings list's values", () => {
     cleanup();
 
     state.permission = "denied";
+    renderList();
+    expect(await row(/^NotificationsOff$/)).toBeInTheDocument();
+  });
+
+  it("counts push, which carries props, comments and results", async () => {
+    // Someone who turned on the monthly challenges alone.
+    state.push = { enabled: true, challenges: true };
+    renderList();
+    expect(await row(/^NotificationsOn$/)).toBeInTheDocument();
+    cleanup();
+
+    // Push on with every kind it carries off: nothing arrives.
+    state.push = { enabled: true };
+    state.profile = {
+      notificationPreferences: Object.fromEntries(
+        NOTIFICATION_CATEGORIES.map((kind) => [kind, false])
+      ),
+    };
     renderList();
     expect(await row(/^NotificationsOff$/)).toBeInTheDocument();
   });

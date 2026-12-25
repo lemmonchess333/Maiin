@@ -55,7 +55,6 @@ export default function GpxImportButton({
       />
       <Button
         variant="secondary"
-        on="page"
         className={className}
         onClick={() => inputRef.current?.click()}
       >

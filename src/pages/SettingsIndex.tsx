@@ -50,6 +50,7 @@ import {
   useStreakReminder,
   useWorkoutReminders,
 } from "@/hooks/RemindersProvider";
+import { usePushSettings } from "@/hooks/usePushSettings";
 import { useShoes } from "@/hooks/useShoes";
 import { useSteps } from "@/hooks/useSteps";
 import {
@@ -61,6 +62,10 @@ import { pageItemVariant } from "@/components/ui/pageMotion";
 import SettingsAvatar from "@/components/settings/SettingsAvatar";
 import SettingsOfflineBanner from "@/components/settings/SettingsOfflineBanner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import {
+  NOTIFICATION_CATEGORIES,
+  notificationEnabled,
+} from "@/lib/notificationPreferences";
 import { COACHES, coachVoiceOf } from "@/lib/coachVoice";
 import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, resolveLiftUnit } from "@/lib/liftLoad";
@@ -183,13 +188,18 @@ const GROUPS: SectionGroup[] = [
   },
 ];
 
-/** Whether any reminder can arrive: one is on, and the phone lets it
- *  through. Nothing until the phone has answered. */
+/** Whether any notification can arrive: a reminder is on, or push is and one
+ *  of the kinds it carries is, and the phone lets it through. Someone with
+ *  only the monthly challenges on read "Off" while props, comments and
+ *  results still reached them. Nothing until the phone and the push settings
+ *  have answered. */
 function NotificationsValue() {
   const meal = useMealReminders();
   const workout = useWorkoutReminders();
   const streak = useStreakReminder();
   const review = useReviewReminder();
+  const push = usePushSettings();
+  const { profile } = useAuth();
   const [permission, setPermission] =
     useState<NotificationPermissionState | null>(null);
   useEffect(() => {
@@ -202,12 +212,21 @@ function NotificationsValue() {
     };
   }, []);
   if (permission === null) return null;
-  const on =
+  const reminderOn =
     meal.reminders.enabled ||
     workout.reminders.enabled ||
     streak.prefs.enabled ||
     review.prefs.enabled;
-  return on && permission === "granted" ? "On" : "Off";
+  if (!reminderOn && (push.loading || push.failed)) return null;
+  const pushOn =
+    push.consent.enabled &&
+    (push.consent.badge ||
+      push.consent.challenges ||
+      push.consent.challengeReminders ||
+      NOTIFICATION_CATEGORIES.some((kind) =>
+        notificationEnabled(profile?.notificationPreferences, kind)
+      ));
+  return (reminderOn || pushOn) && permission === "granted" ? "On" : "Off";
 }
 
 function ShoesValue() {

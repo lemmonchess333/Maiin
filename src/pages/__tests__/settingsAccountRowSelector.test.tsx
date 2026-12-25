@@ -40,6 +40,13 @@ vi.mock("@/hooks/RemindersProvider", () => {
     useReviewReminder: off,
   };
 });
+vi.mock("@/hooks/usePushSettings", () => ({
+  usePushSettings: () => ({
+    consent: { enabled: false },
+    loading: false,
+    failed: false,
+  }),
+}));
 vi.mock("@/hooks/useShoes", () => ({
   useShoes: () => ({ shoes: [], loading: false, error: null }),
 }));

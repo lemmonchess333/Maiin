@@ -126,7 +126,6 @@ export default function EaseWeekNudgeCard({
         </Button>
         <Button
           variant="outline"
-          on="page"
           fullWidth
           onClick={() => {
             setOpen(false);

@@ -479,7 +479,7 @@ describe("HeroDrillDownSheet — other nutrients keep each unit's treatment", ()
     expect(text).not.toMatch(/\dmg\b/);
   });
 
-  it("says so when no food logged carries a figure, and draws no empty bar", () => {
+  it("says so when no food carries a figure, on any day, and keeps the target", () => {
     render(
       <HeroDrillDownSheet
         open
@@ -490,8 +490,11 @@ describe("HeroDrillDownSheet — other nutrients keep each unit's treatment", ()
         dailyTargets={targets()}
       />
     );
-    expect(screen.getByText("Not on today’s foods")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/2,?300 mg/);
+    expect(
+      screen.getByText(/^Not on these foods · 2.?300 mg limit$/)
+    ).toBeInTheDocument();
+    // Nothing that reads as a measurement of the day.
+    expect(document.body.textContent).not.toMatch(/2.?300 mg left/);
   });
 
   /* Setup stores no `sex` for Prefer not to say (owner, 22 November 2026),

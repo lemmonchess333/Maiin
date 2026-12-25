@@ -96,7 +96,7 @@ describe("SettingsPantry", () => {
   it("lists the saved foods by name, each with its serving and figures", () => {
     renderPage();
     expect(
-      screen.getByRole("heading", { name: "Your pantry" })
+      screen.getByRole("heading", { name: "My foods & recipes" })
     ).toBeInTheDocument();
     const rows = screen
       .getAllByRole("button")
@@ -142,7 +142,7 @@ describe("SettingsPantry", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Mocha is already in your pantry."
+      "Mocha is already in My foods."
     );
     expect(screen.getByLabelText("Name")).toBeInvalid();
     expect(api.toast.error).not.toHaveBeenCalled();
@@ -161,7 +161,9 @@ describe("SettingsPantry", () => {
   it("removes a food with Undo", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: /^Mocha/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove from pantry" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove from My foods" })
+    );
     await waitFor(() =>
       expect(api.removeFavourite).toHaveBeenCalledWith("mocha")
     );
@@ -178,7 +180,9 @@ describe("SettingsPantry", () => {
   it("says what the pantry is for when it is empty", () => {
     api.favourites = [];
     renderPage();
-    expect(screen.getByText("Nothing in your pantry yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("No saved foods or recipes yet")
+    ).toBeInTheDocument();
   });
 
   it("shows an error with Try again instead of empty state when the read fails", () => {
@@ -186,9 +190,9 @@ describe("SettingsPantry", () => {
     api.error = "Couldn’t load your saved foods.";
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn’t load your pantry"
+      "Couldn’t load your foods"
     );
-    expect(screen.queryByText("Nothing in your pantry yet")).toBeNull();
+    expect(screen.queryByText("No saved foods or recipes yet")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(api.retry).toHaveBeenCalledOnce();
   });
@@ -249,7 +253,7 @@ describe("SettingsPantry", () => {
     ];
     renderPage();
 
-    expect(screen.getByText("My foods & recipes")).toBeInTheDocument();
+    expect(screen.getByText("Saved by hand")).toBeInTheDocument();
     expect(screen.getByText("1 logged food")).toBeInTheDocument();
     expect(
       screen.getByText(/Recipe · 4 servings · 1600 g pot · 500 kcal/)
@@ -286,7 +290,7 @@ describe("SettingsPantry", () => {
     ];
     renderPage();
 
-    const search = screen.getByLabelText("Search your pantry");
+    const search = screen.getByLabelText("Search your foods");
     fireEvent.change(search, { target: { value: "kidney" } });
     expect(
       screen.getByRole("button", { name: /^Turkey chilli/ })

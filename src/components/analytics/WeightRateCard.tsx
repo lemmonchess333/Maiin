@@ -14,7 +14,11 @@ import {
   STEADY_RATE_KG,
   weeklyWeightAverages,
 } from "@/utils/weightTrend";
-import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatDayMonthYear,
+  keepTogether,
+} from "@/utils/formatters";
 
 /** A signed figure in the reader's rate unit: "−0.33", "+0.20", "0.00". The
  *  minus is the typographic one, which a screen reader says as "minus". */
@@ -129,7 +133,7 @@ export default function WeightRateCard({
                 {signed(rate.kgPerWeek, unit, 2)}
               </span>
               <span className="block text-sm text-muted-foreground">
-                {rateUnit} a week, {rateSpan}
+                {rateUnit} a week, {keepTogether(rateSpan)}
               </span>
             </div>
             {targetKgPerWeek !== null && (

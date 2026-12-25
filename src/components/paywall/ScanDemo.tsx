@@ -1258,7 +1258,7 @@ export default function ScanDemo({
       <div
         aria-hidden="true"
         inert
-        className="absolute left-0 top-0 origin-top-left"
+        className="absolute left-0 top-0 origin-top-left fixed-type"
         style={{
           width: STAGE_W,
           height: STAGE_H,

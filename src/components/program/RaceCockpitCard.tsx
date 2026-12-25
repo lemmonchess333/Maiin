@@ -242,6 +242,14 @@ export default function RaceCockpitCard({
         <SeasonRail phases={phaseWeeks} currentWeek={currentWeek!} />
       )}
 
+      {/* What this week is, with the phase it stands in. It was the card's
+          last line, alone under the actions. */}
+      {(inTaper || returning) && (
+        <SectionLabel className="text-running-strong">
+          {returning ? "First week back" : "Taper week"}
+        </SectionLabel>
+      )}
+
       {weeksAhead}
 
       {/* The card's quiet rows, under the rail. A Circle and a race space
@@ -295,12 +303,6 @@ export default function RaceCockpitCard({
             </>
           )}
         </div>
-      )}
-
-      {(inTaper || returning) && (
-        <SectionLabel className="text-running-strong">
-          {returning ? "First week back" : "Taper week"}
-        </SectionLabel>
       )}
 
       {/* belowFloor is checked FIRST: it implies `compressed`, but the two

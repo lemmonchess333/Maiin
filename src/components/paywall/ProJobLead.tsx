@@ -13,7 +13,11 @@ import type {
 import { personalTargetWords } from "@/lib/personalTargetWords";
 import { cn } from "@/lib/utils";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
-import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatDayMonthYear,
+  keepHyphens,
+} from "@/utils/formatters";
 import HistoryLine from "./HistoryLine";
 import ProLeadCard from "./ProLeadCard";
 import TargetSteps from "./TargetSteps";
@@ -102,7 +106,7 @@ function TargetLead({
   if (target.personal === null)
     return (
       <ProLeadCard name="adaptive_target" kicker="Your target now">
-        <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
+        <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
           {formatCalories(target.now)}{" "}
           <span className="text-sm font-medium text-muted-foreground">
             {CALORIE_UNIT} a day
@@ -121,8 +125,12 @@ function TargetLead({
         ) : null}
         <Reading>
           {target.gathered > 0
-            ? `You’ve logged ${Math.round(target.gathered * 100)}% of the meals and weigh-ins Pro needs to start adapting it.`
-            : "Log about two weeks of meals and weigh-ins, and Pro starts adapting it."}
+            ? keepHyphens(
+                `You’ve logged ${Math.round(target.gathered * 100)}% of the meals and weigh-ins Pro needs to start adapting it.`
+              )
+            : keepHyphens(
+                "Log about two weeks of meals and weigh-ins, and Pro starts adapting it."
+              )}
         </Reading>
       </ProLeadCard>
     );
@@ -170,7 +178,7 @@ function TargetLead({
       <Reading>
         {sample
           ? `Losing weight, but steady for two weeks at ${formatCalories(target.now)} ${CALORIE_UNIT}, so the target came down ${formatCalories(target.now - target.weeks[0])} ${CALORIE_UNIT}.`
-          : `${words.line} ${words.pro}`}
+          : keepHyphens(`${words.line} ${words.pro}`)}
       </Reading>
     </ProLeadCard>
   );
@@ -199,7 +207,7 @@ export function RaceLead({
       sample={!race}
       loading={loading}
     >
-      <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
+      <p className="text-3xl font-extrabold leading-none text-foreground font-figure">
         Week {week}{" "}
         <span className="text-sm font-medium text-muted-foreground">
           of {totalWeeks}

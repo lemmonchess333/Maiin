@@ -12,8 +12,9 @@ import TierBadge from "./TierBadge";
 import { useLeague } from "./useLeague";
 
 /**
- * The weekly league on Together: one quiet row, last in This week, under
- * the challenges (owner, 24 December 2026). The big card came off the page
+ * The weekly league on Together: one quiet row (owner, 24 December 2026),
+ * the last on the page: in This week it pushed Discover's search behind the
+ * tab bar (25 December 2026). The big card came off the page
  * to keep it calm and nothing took its place, so the league could be
  * opened only from a notice its members get, while the App Store words
  * and the website promise one. The row is the way in: the tier's badge,

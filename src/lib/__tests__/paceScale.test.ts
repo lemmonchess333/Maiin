@@ -128,9 +128,9 @@ describe("a finished run's route, shaded within coral", () => {
 });
 
 describe("the heart-rate zones", () => {
-  /* The zones keep their scale (teal, green, two ambers); only zone 5
-     moves, since coral means running and the error red is THEME.danger. */
-  const Z4 = THEME.warning;
+  /* The zones keep their scale (teal, green, amber, orange); zone 5
+     is off the running scale, since coral means running and the error red is THEME.danger. */
+  const Z4 = THEME.hrZoneHard;
   const Z5 = THEME.hrZoneMax;
 
   it("zone 5 is neither the running coral nor the error red", () => {
@@ -146,10 +146,21 @@ describe("the heart-rate zones", () => {
   });
 
   it("zone 5 is no nearer another zone than main's two ambers are", () => {
-    // Zones 3 and 4 measure 9.6 at deutan 100 on main, its weakest pair.
+    // Zones 3 and 4 measured 9.6 at deutan 100 as two ambers, the weakest
+    // pair the scale has had.
     for (const z of [THEME.teal, THEME.success, THEME.amberLight])
       for (const v of ["deutan", "protan"] as const)
         expect(distance(z, Z5, v)).toBeGreaterThanOrEqual(9.6);
+  });
+
+  it("zone 4 stands apart from zone 3 beside it", () => {
+    // The settings bar draws the two side by side. As two ambers they were
+    // 12.2 apart on the run and 7.4 in settings.
+    expect(distance(THEME.amberLight, Z4, "normal")).toBeGreaterThanOrEqual(20);
+    for (const v of ["deutan", "protan"] as const)
+      expect(distance(THEME.amberLight, Z4, v)).toBeGreaterThanOrEqual(9.6);
+    expect(contrast(Z4, THEME.surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(Z4, "#ffffff")).toBeGreaterThanOrEqual(3);
   });
 
   it("zone 5's dot clears 3:1 on the stats pill", () => {
@@ -177,7 +188,7 @@ describe("the heart-rate zones", () => {
       "1: THEME.teal",
       "2: THEME.success",
       "3: THEME.amberLight",
-      "4: THEME.warning",
+      "4: THEME.hrZoneHard",
       "5: THEME.hrZoneMax",
     ])
       expect(sheet).toContain(z);

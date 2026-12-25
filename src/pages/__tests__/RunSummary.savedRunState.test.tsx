@@ -177,12 +177,14 @@ vi.mock("@/components/run/PaceInsightCard", () => ({ default: () => null }));
 vi.mock("canvas-confetti", () => ({
   default: Object.assign(vi.fn(), { reset: vi.fn() }),
 }));
-vi.mock("@/components/WeekPulseView", () => ({
-  default: () => {
+vi.mock("@/components/WeekPulseView", () => ({ default: () => null }));
+// Saved, the week is the first screen's, with what comes next under it.
+vi.mock("@/components/run/RunFinishWeek", () => ({
+  default: ({ next }: { next: string | null }) => {
     h.optionalAttempts.push("week");
     if (h.failedOptional === "week")
       throw new TypeError("Importing a module script failed.");
-    return null;
+    return next;
   },
 }));
 vi.mock("@/components/social/SavedSessionKudos", () => ({
@@ -309,7 +311,7 @@ describe("RunSummary — the off-plan prompt's stored dismissal", () => {
     writeString("tropos:reconcileDismissed:run-1", "1");
     renderSummary();
     // POSITIVE anchor: the saved summary is on screen.
-    expect(await screen.findByText("Run saved")).toBeInTheDocument();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
 
     expect(screen.queryByText("Off-plan save")).toBeNull();
     expect(
@@ -449,7 +451,7 @@ describe("RunSummary — the week's runs are counted once", () => {
       streak: null,
     };
     renderSummary();
-    expect(await screen.findByText("Run saved")).toBeInTheDocument();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(screen.queryByText("runs this week")).toBeNull();
     expect(screen.queryByText(/2\s*of\s*3/)).toBeNull();
   });
@@ -534,7 +536,7 @@ describe("RunSummary — the week's runs are counted once", () => {
       weekday: "long",
     });
     expect(
-      await screen.findByText(new RegExp(`^Next run: .* · ${weekday}$`))
+      await screen.findByText(new RegExp(`^Next: .* · ${weekday}$`))
     ).toBeInTheDocument();
   });
 
@@ -577,7 +579,7 @@ describe("RunSummary — the week's runs are counted once", () => {
       raceGoal: { distance: "marathon", targetDate: daysFromToday(-15) },
     };
     renderSummary();
-    expect(await screen.findByText("Run saved")).toBeInTheDocument();
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(screen.queryByText(/Week \d+ of \d+/)).toBeNull();
   });
 

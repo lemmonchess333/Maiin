@@ -481,6 +481,7 @@ export function ShareCardSheet({
         {/* Format */}
         <SegmentedControl
           ariaLabel="Share format"
+          size="sm"
           value={format}
           onChange={(v) => setFormat(v as ShareFormat)}
           options={[
@@ -492,6 +493,7 @@ export function ShareCardSheet({
         {/* Background */}
         <SegmentedControl
           ariaLabel="Card background"
+          size="sm"
           value={background}
           onChange={(v) => onBackgroundChange(v as ShareBackground)}
           onReselect={(v) => {

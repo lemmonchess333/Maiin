@@ -720,7 +720,7 @@ describe("EditServingsSheet", function () {
     ).toBeTruthy();
     // Its own row: the macro grid holds the other three and not it.
     const grid = protein.closest(".grid") as HTMLElement;
-    expect(grid).toHaveClass("grid-cols-3");
+    expect(grid.children).toHaveLength(3);
     expect(grid.contains(cal)).toBe(false);
     // The larger number of the four.
     expect(cal).toHaveClass("text-2xl");

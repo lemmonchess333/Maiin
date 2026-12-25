@@ -29,7 +29,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ButtonVariant } from "./Button";
-import { PRESS_ROUND } from "./buttonClasses";
+import { PRESS_ROUND, QUIET_PLATE } from "./buttonClasses";
 
 export type IconButtonSize = "sm" | "md" | "lg";
 
@@ -67,14 +67,13 @@ const BASE_CLASSES = [
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     "bg-primary-strong text-primary-foreground hover:bg-primary-strong/90",
-  secondary: "bg-muted text-foreground hover:bg-muted/80 chip-edge",
+  secondary: `${QUIET_PLATE} text-foreground hover:bg-[var(--quiet-hover)]`,
   destructive:
     "bg-destructive text-destructive-foreground hover:bg-destructive/90",
   "destructive-tinted":
     "bg-destructive/10 text-destructive-strong hover:bg-destructive/20 chip-edge",
   ghost: "bg-transparent text-foreground hover:bg-muted",
-  outline:
-    "bg-muted text-foreground border border-transparent hover:bg-muted/80 dark:bg-transparent dark:border-border dark:hover:bg-muted",
+  outline: `${QUIET_PLATE} text-foreground border border-transparent hover:bg-[var(--quiet-hover)] dark:bg-transparent dark:shadow-none dark:border-border dark:hover:bg-muted`,
   sport: "bg-running-fill text-white hover:bg-running-fill/90",
   // Mirrors Button.tsx — the sport variants resolve via three coral
   // tokens: --running-fill under white, --running/10 as the tint, and

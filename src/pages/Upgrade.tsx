@@ -40,6 +40,7 @@
  *   - Returning from a Stripe round-trip shows a status banner and
  *     clears `?checkout=...` from the URL.
  */
+import { keepHyphens } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscription, isCheckoutTrialEligible } from "@/lib/subscription";
@@ -445,7 +446,7 @@ export default function Upgrade() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 compact-type">
       {/* Header: back on the plans beat, close on the offer beat. */}
       <header className="flex items-center justify-between min-h-11">
         {shownBeat === "plans" ? (
@@ -632,7 +633,7 @@ export default function Upgrade() {
                   {heading}
                 </h1>
                 <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-                  {sub}
+                  {keepHyphens(sub)}
                 </p>
               </div>
 

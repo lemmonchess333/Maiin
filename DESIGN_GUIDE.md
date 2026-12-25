@@ -95,6 +95,9 @@ or coloured `rgba()` into components.
   it. A control on a run's map is `run/MapDisc.tsx`, a 44 px card disc,
   and a map a page opens on reaches the top edge. The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
+  The flyover's line is not a pace scale: coral, cream behind the runner,
+  and gold for the fastest kilometre only (`LINE` in
+  `src/lib/flyover/light.ts`).
 - **Surfaces:** Dark is a `#0E0E11` page, `#17171B` card, `#212127` raised
   and `#F4F4F6` text. Light is white cards on a cool
   near-white page, as iOS groups a list. A grey surface inside a card
@@ -103,18 +106,31 @@ or coloured `rgba()` into components.
   `hsl(var(--muted))`. Always verify both themes. Every colour dark mode has
   is pinned (`darkUnchanged.test.ts`), so a change to light cannot move dark
   by accident; a change meant for dark changes the pinned file with it.
+- **A white card holds rows, not grey boxes.** Two or more figures that belong
+  together are rows with a hairline between them, or figures side by side; the
+  one picked over a chart stands on a 2 px bar of ink. A grey ground inside a
+  card is for what you can press or have picked. A plain fact ("Logged 27 of 30
+  days") is a line of words.
 - **An outline means "type here".** A field and a number box have the one 3:1
   edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
-  (`bg-muted`), or a white one standing on the page (`on="page"`), with no
-  outline: its word is what identifies it.
+  on a white card and a white one on the page or a sheet, with no outline:
+  its word is what identifies it. The ground sets which (`QUIET_PLATE`), so a
+  call site never says; an unpicked loose chip is the same plate. Two screens
+  are the exception, on the owner's choice of 25 December 2026: a workout's
+  buttons and the empty box of a set not done (§14au), and Together's Join
+  challenge (§14as), keep their outline (`SECONDARY_ON_CARD_EDGE`).
 - **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
-  light, under the one bold label. In a list of options, `optionTile(picked)`
-  with an `OptionMark`: a grey tile, or a white one with a solid line and a
-  filled mark. Options that stand on the page itself (setup, the two Pro
-  plans) take `optionTile(picked, "page")`, white before they are picked too.
-  A loose chip is a filled pill (`FilterChip`), and the day you are on in a
+  light, under the one bold label. In a list of options, `optionTile(picked, on)`
+  with an `OptionMark`: a white tile with a solid line and a filled mark.
+  Not picked, it follows what it stands on, which every call names: white on
+  the page (`"page"`: setup) and on a sheet (`"sheet"`),
+  which is the page's own grey, and grey only inside a white card or dialog
+  (`"card"`). A loose chip is a filled pill (`FilterChip`), the quiet plate
+  before it is picked, and the day you are on in a
   week is a disc of ink. Never a sport's tint: it
-  says "running" where it means "chosen".
+  says "running" where it means "chosen". The two Pro plans are the exception
+  the owner kept (25 December 2026, §14at): outlined cards with a radio that
+  fills (`PlanPicker`).
 
 ---
 
@@ -148,7 +164,12 @@ headings (`text-h3`–`text-display`) and `text-xl`–`text-5xl` scale additivel
 
 The small steps are 13, 15 and 17, one up from the 12, 14 and 16 they were
 (24 December 2026): iOS sets its own captions, lines and body at these sizes,
-and Barlow's letters are narrower than the system's.
+and Barlow's letters are narrower than the system's. The screens whose
+earlier layout the owner chose keep the 12, 14 and 16 (`compact-type`, 25
+December 2026, §14as to §14av): Together, the Pro offers (the trial offer, the
+Pro page and its sheet), a workout, and Settings, Nutrition. The larger steps
+wrapped their words and pushed them off the first screen. No other screen
+takes it.
 
 | Token          | Base size | Line-height | Role                                                        |
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
@@ -170,7 +191,9 @@ and Barlow's letters are narrower than the system's.
   quiet meta. Never mix `700` and `800` in the same tier.
 - **A size carries its own line height and tracking.** `tracking-tight` and
   `leading-tight` are not written beside one, and Tailwind's `text-lg` is not
-  used: 17 px is `text-base`, 20 px is `text-h3`
+  used: 17 px is `text-base`, 20 px is `text-h3`. Three figures and names on the
+  screens the owner kept stay at its 18 px: a workout's weight and reps,
+  Nutrition's two burn figures and the weekly challenge's name
   (`designSystemInvariants.test.ts`).
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
@@ -220,14 +243,21 @@ A light card is told from the page by a hairline and a soft shadow, both
 neutral and both in one token, never by a tinted rim. With Increase Contrast
 on, it is a solid line and no shadow. One line stands between two rows:
 `row-divider`, half a pixel in light, from where the words start to 16 px short
-of the card's edge.
+of the card's edge. Together's lists keep a line from edge to edge
+(`divide-y`, §14as).
 
 A Settings page is groups of rows and nothing else (`SettingsGroup`,
 `SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
 row that opens a page of ours has a chevron right; one that opens under itself
 has a chevron down; one that leaves the app has none. What a page is for comes
-first and largest: Nutrition leads with the target in use. A mistake is said
-under its field, not in a toast (`settingsRows.test.ts`).
+first and largest. A mistake is said under its field, not in a toast
+(`settingsRows.test.ts`).
+
+Nutrition is the exception, kept as it was before the light pass (owner, 25
+December 2026, §14av): the calculator's card, then one card holding the goal
+weight, the sum it sets, the macros and the override, in quiet inner panels,
+16 px apart and at the smaller text steps (`compact-type`, `SettingsSection`'s
+`compact`).
 
 A sheet that sets how much of a food was eaten says what that comes to first:
 `PortionFigures`, the calories large with the three macros named under them, and
@@ -304,9 +334,9 @@ durations (pinned by `motionCurves.test.ts`):
 Use `src/components/ui/` primitives instead of hand-rolled markup (live visual
 reference at `/dev/ui`):
 
-- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
+- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px; `sm` is 36 px drawn in a 44 px target), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `ShowAll` (the end of a cut list: "Show all 13 muscles", on the card's left edge), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
 - **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
-- **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
+- **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, its words never cut: a longer one takes more room, and a row too short wraps; and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
 - **Icons:** what the app is about is drawn by us
@@ -360,7 +390,8 @@ reference at `/dev/ui`):
 - **Gold is the standing best.** On an exercise's page one point of the chart
   and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
-  times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
+  times. Mid-workout PRs fire `haptic("newBest")`, say "Best" under the set's
+  tick in gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,
   3.5 s auto-clear); full PR celebration cards appear post-workout on
   `SessionCompleteScreen`.
@@ -370,12 +401,11 @@ reference at `/dev/ui`):
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **A session under way** (workout, circuit, run): each fact once, only the set
   in hand boxed, the row's buttons one shape, and progress as one thin line on
-  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). What belongs to
-  one set is on its row: its plates, and how hard it was, asked in the plan's
-  words ("Reps to spare") under the set in hand and nowhere else. A set not
-  done yet shows a grey tick to press, never an empty square; one that is a
-  best shows the gold trophy. The bar's one button does the next thing, so it
-  starts and stops a hold as it logs a set. A circuit shows the move by name,
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A workout keeps
+  the layout and the sizes it had before light mode was redrawn (owner,
+  25 December 2026, §14au): an empty box for each set to do, the plates for the
+  set in hand as the quiet line under the table, and the note whole above the
+  button. A circuit shows the move by name,
   large, with "Next" above it in a rest and "Then ..." below. A workout rises
   over the page that started it and goes back down (`WorkoutRise`). A run's
   panel is as tall as what it holds, its buttons never scroll away, and the

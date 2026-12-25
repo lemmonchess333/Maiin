@@ -55,6 +55,7 @@ import Avatar from "@/components/Avatar";
 import {
   PRESS_CARD,
   PRESS_BUTTON,
+  SECONDARY_ON_CARD_WHITE,
   optionTile,
 } from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
@@ -1237,7 +1238,7 @@ export default function CirclesSection({
           }
         >
           {listRows.length > 0 && (
-            <ul aria-label="Your circles">
+            <ul aria-label="Your circles" className="divide-y divide-border/40">
               {listRows.map((c) => {
                 const isFeatured = c.space.id === featuredId;
                 const targetReached = isTargetReached(c.space, uid);
@@ -1355,7 +1356,10 @@ export default function CirclesSection({
                             <div className="flex gap-2">
                               <Button
                                 variant="secondary"
-                                className="flex-1"
+                                className={cn(
+                                  "flex-1",
+                                  SECONDARY_ON_CARD_WHITE
+                                )}
                                 loading={targetBusy}
                                 disabled={!newTargetDate}
                                 onClick={() =>
@@ -1379,7 +1383,7 @@ export default function CirclesSection({
                           <div className="flex gap-2">
                             <Button
                               variant="secondary"
-                              className="flex-1"
+                              className={cn("flex-1", SECONDARY_ON_CARD_WHITE)}
                               disabled={targetBusy}
                               onClick={() => {
                                 haptic("light");
@@ -1487,7 +1491,7 @@ export default function CirclesSection({
                 setShowCreate(true);
               }}
               className={cn(
-                "w-full min-h-[44px] p-3 rounded-xl text-left bg-muted chip-edge",
+                "w-full min-h-[44px] p-3 rounded-xl text-left bg-card surface-flat dark:bg-muted dark:chip-edge",
                 PRESS_BUTTON
               )}
             >
@@ -1503,7 +1507,7 @@ export default function CirclesSection({
               navigate("/review");
             }}
             className={cn(
-              "w-full min-h-[44px] p-3 rounded-xl text-left bg-muted chip-edge",
+              "w-full min-h-[44px] p-3 rounded-xl text-left bg-card surface-flat dark:bg-muted dark:chip-edge",
               PRESS_BUTTON
             )}
           >
@@ -1593,7 +1597,7 @@ export default function CirclesSection({
                     className={cn(
                       "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
                       PRESS_BUTTON,
-                      optionTile(selected)
+                      optionTile(selected, "sheet")
                     )}
                   >
                     <div className="min-w-0">
@@ -1750,7 +1754,7 @@ export default function CirclesSection({
                   className="flex flex-wrap gap-x-2 gap-y-3 pt-3"
                 >
                   {visibleMembers.map((m) => (
-                    <li key={m.uid} className="w-[76px]">
+                    <li key={m.uid} className="w-[max(76px,4rem)]">
                       <ProfileLink
                         uid={m.uid}
                         onClick={() => setDetailOf(null)}
@@ -1819,7 +1823,6 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
-                      on="page"
                       size="md"
                       className="min-w-fit flex-1"
                       disabled={publishBusy}
@@ -1829,7 +1832,6 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
-                      on="page"
                       size="md"
                       className="min-w-fit flex-1"
                       disabled={publishBusy}

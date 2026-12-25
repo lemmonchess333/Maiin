@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight, Trophy } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { cardClasses } from "@/components/ui/cardClasses";
+import { SECONDARY_ON_CARD_WHITE } from "@/components/ui/buttonClasses";
 import LeaderboardRow from "@/components/social/LeaderboardRow";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
@@ -17,8 +17,6 @@ import {
   WEEKLY_BODY,
   WEEKLY_CARD,
   WEEKLY_LINE_UNDER_BAND,
-  WEEKLY_SEGMENTS,
-  WEEKLY_SEGMENTS_MAX,
   WEEKLY_WORDS_ROW,
 } from "./challengeBoxes";
 import ChallengeMedalBand from "./ChallengeMedalBand";
@@ -36,10 +34,6 @@ import { getWeeklyAccountability } from "./weeklyAccountability";
 
 /** How many of the challenge's leaders the card shows. */
 const TOP_SHOWN = 3;
-/** A lift still to do. Dark's track is a groove cut in a card, and on the
- *  page it all but went. */
-const OPEN_SEGMENT = "bg-track dark:bg-muted";
-const LEADERS_CARD = cardClasses({ tone: "flat" });
 
 /**
  * This week's challenge on Together: the medal the week is working
@@ -220,13 +214,11 @@ export default function WeeklyChallengeCard({
      (Soc16, §0 rule 12): white on dark, the colour left to the medal and
      the progress. */
   const actionStyle = leads
-    ? { variant: "neutral" as const }
+    ? { variant: "neutral" as const, className: undefined }
     : {
         variant: "secondary" as const,
-        /* It stands on the page, as the medal does. */
-        on: "page" as const,
+        className: SECONDARY_ON_CARD_WHITE,
       };
-  const done = Math.min(myWeeklyCount, target);
 
   return (
     <div
@@ -247,36 +239,6 @@ export default function WeeklyChallengeCard({
         />
       )}
       <div className={WEEKLY_BODY}>
-        {/* The goal drawn, a segment a lift. The line under it says the
-            same count, so a screen reader hears it once. */}
-        {medal && (
-          <div className={WEEKLY_SEGMENTS} aria-hidden="true">
-            {target <= WEEKLY_SEGMENTS_MAX ? (
-              Array.from({ length: target }, (_, i) => (
-                <span
-                  key={i}
-                  data-week-segment={i < done ? "done" : "open"}
-                  className={cn(
-                    "h-2 flex-1 rounded-full",
-                    i < done ? "bg-lifting" : OPEN_SEGMENT
-                  )}
-                />
-              ))
-            ) : (
-              <span
-                className={cn(
-                  "h-2 flex-1 overflow-hidden rounded-full",
-                  OPEN_SEGMENT
-                )}
-              >
-                <span
-                  className="block h-full rounded-full bg-lifting"
-                  style={{ width: `${(done / target) * 100}%` }}
-                />
-              </span>
-            )}
-          </div>
-        )}
         {/* The countdown drops under the words once they would be
             narrower than 8em beside it, rather than running over the
             title at 320 px and double text. */}
@@ -344,6 +306,10 @@ export default function WeeklyChallengeCard({
             Join challenge
           </Button>
         ) : (
+          /* Leave drops under once the button would be narrower than its
+             words need: at double text and 320 px "progress" ran out of
+             the black. The button's sides are 12px, so beside Leave at
+             320 px "Start your next lift" is one line. */
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={busy}
@@ -353,7 +319,10 @@ export default function WeeklyChallengeCard({
               }}
               rightIcon={<ChevronRight size={16} />}
               {...actionStyle}
-              className="min-w-0 flex-1"
+              className={cn(
+                "min-w-0 flex-[1_1_11em] px-[12px]",
+                actionStyle.className
+              )}
             >
               {ctaLabel}
             </Button>
@@ -372,7 +341,7 @@ export default function WeeklyChallengeCard({
 
         {/* Secondary: the challenge's own leaders. */}
         {leaders.length > 0 && (
-          <div className={cn(LEADERS_CARD, "mt-4 space-y-2")}>
+          <div className="pt-1 space-y-2">
             <SectionHeading as="h3" size="compact">
               Leading this week
             </SectionHeading>

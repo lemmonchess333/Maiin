@@ -19,6 +19,7 @@ describe("SetCheck", () => {
     const onComplete = vi.fn();
     const onEdit = vi.fn();
     const props = {
+      completeLabel: "Mark set 1 complete",
       editLabel: "Edit completed set 1",
       best,
       onComplete,
@@ -39,7 +40,9 @@ describe("SetCheck", () => {
 
   it("completes the set from the empty box, and opens a done set to correct it", () => {
     const { onComplete, onEdit, tick } = check(false);
-    fireEvent.click(screen.getByRole("button", { name: "Mark set complete" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Mark set 1 complete" })
+    );
     expect(onComplete).toHaveBeenCalledTimes(1);
     tick();
     fireEvent.click(
@@ -68,7 +71,7 @@ describe("SetCheck", () => {
     tick();
     untick();
     expect(
-      screen.getByRole("button", { name: "Mark set complete" })
+      screen.getByRole("button", { name: "Mark set 1 complete" })
     ).toBeInTheDocument();
     tick();
     expect(pops()).toBe(true);
@@ -82,19 +85,16 @@ describe("SetCheck", () => {
     expect(pops()).toBe(false);
   });
 
-  it("shows a tick waiting to be pressed, not an empty square", () => {
+  it("is an empty box until the set is done (owner, 25 December 2026)", () => {
     check(false);
-    expect(
-      screen.getByTestId("set-check-empty").querySelector("svg")
-    ).not.toBeNull();
+    expect(screen.getByTestId("set-check-empty")).toBeEmptyDOMElement();
   });
 
-  it("gives a set that holds a best the gold trophy, and says so aloud", () => {
+  it("marks a set that holds a best, and says so aloud", () => {
     check(true, true);
     expect(
       screen.getByRole("button", { name: "Edit completed set 1" })
     ).toHaveAccessibleDescription("Best");
-    expect(mark().querySelector(".lucide-trophy")).not.toBeNull();
-    expect(mark().className).toContain("text-achievement-strong");
+    expect(screen.getByText("Best")).toBeVisible();
   });
 });

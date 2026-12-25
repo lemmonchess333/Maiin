@@ -5,10 +5,11 @@ import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 
 /**
- * "Your week so far" for a week already read: the run finish screen's,
- * which reads the week itself, once, because its plan row counts the same
- * runs. The lift's finish screen draws its week as Home's segments on its
- * first screen instead (`FinishWeek`, owner, 29 November 2026).
+ * "Your week so far" for a week already read: the run finish screen's
+ * before the run is saved, which reads the week itself, once, because its
+ * plan row counts the same runs. Saved, a lift's finish and a run's draw
+ * the week as Home's segments on the first screen instead (`FinishWeek`,
+ * owner, 29 November 2026).
  *
  * Its own file because the run finish screen loads it lazily: from the
  * card that read the week for the lift's finish it brought the hook's

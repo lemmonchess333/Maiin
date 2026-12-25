@@ -30,7 +30,13 @@ Decline Dumbbell Press, which had the fly's hand.
 
 A close look at every grip before its clip was paid for then found the Reverse
 Barbell Curl drawn underhand and a T-Bar Row bracket that stopped in mid-air.
-Both are [corrected](releases/2026-12-24-reverse-grip/README.md).
+Both are [corrected](releases/2026-12-24-reverse-grip/README.md). The Pendlay row's upper
+arm was in the helping purple in one position and white in the other; it is
+[white in both](releases/2026-12-25-row-arm/README.md). The Decline Dumbbell Press's far
+hand showed its palm side again; it is
+[drawn as a left hand](releases/2026-12-25-decline-hand/README.md) now, and so is
+the Pendlay row's [near hand](releases/2026-12-25-pendlay-hand/README.md), which was a
+second right hand.
 
 All **152 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and

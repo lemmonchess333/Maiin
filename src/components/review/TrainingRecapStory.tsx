@@ -363,7 +363,7 @@ export function TrainingRecapPages({
               <>
                 {onward("See your next session", () => {
                   onClose();
-                  navigate("/train");
+                  navigate("/program");
                 })}
                 {done}
               </>

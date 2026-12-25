@@ -4,6 +4,7 @@ import type { LayoutDay, LayoutLift, WeekLayout } from "@/lib/layOutWeek";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import { formatWeekdayDayMonth } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -96,13 +97,25 @@ export default function UnifiedTrainWeekStrip({
           const hasRun = day.lanes.run !== "none";
           const hasSession = hasLift || hasRun;
           const dayNum = String(parseLocalDate(day.date).getDate());
-          const summary = sessionSummaryFor(day);
-          const ariaParts = [dayNum, summary].filter(Boolean).join(", ");
-          const statusSuffix = allDone
-            ? ", completed"
-            : isToday
-              ? ", today"
-              : "";
+          /* As Home's week says it: the day, what it holds, then what of
+             it is done. It was "25, Push A" and a bare "26", which left the
+             weekday, a rest day and a done day's sport to the drawing. The
+             circle's number is in the date, for Voice Control. */
+          const dayLabel = [
+            formatWeekdayDayMonth(parseLocalDate(day.date)),
+            sessionSummaryFor(day),
+            day.lanes.lift === "done" && "completed lift",
+            day.lanes.run === "done" && "completed run",
+            !hasSession &&
+              (day.beforeStart
+                ? "before you started"
+                : day.rest === "race"
+                  ? "rest before your race"
+                  : "rest day"),
+            isToday && "today",
+          ]
+            .filter(Boolean)
+            .join(", ");
 
           const doneTintClass =
             hasLift && hasRun
@@ -132,7 +145,7 @@ export default function UnifiedTrainWeekStrip({
                 aria-selected={isSelected}
                 aria-current={isToday ? "date" : undefined}
                 tabIndex={isSelected || (!selectedDate && idx === 0) ? 0 : -1}
-                aria-label={`${ariaParts}${statusSuffix}`}
+                aria-label={dayLabel}
                 onClick={() => {
                   haptic("select");
                   onSelectDate(day.date);
@@ -243,7 +256,6 @@ export default function UnifiedTrainWeekStrip({
               <Button
                 key={lift.index}
                 variant={active ? "neutral" : "secondary"}
-                on="page"
                 size="sm"
                 onClick={() => {
                   haptic("select");

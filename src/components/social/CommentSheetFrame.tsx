@@ -109,7 +109,7 @@ export function CommentListStatus({
         <p className="text-xs text-muted-foreground">
           Check your connection and try again.
         </p>
-        <Button variant="secondary" on="page" onClick={onRetry}>
+        <Button variant="secondary" onClick={onRetry}>
           Try again
         </Button>
       </div>

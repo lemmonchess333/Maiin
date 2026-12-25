@@ -378,6 +378,16 @@ describe("Button variants — the label clears AA on its own surface", () => {
 
     const bgClass = classes.find((c) => c.startsWith("bg-"));
     expect(bgClass, `${variant} has no bg- class`).toBeTruthy();
+    if (bgClass === "bg-[var(--quiet-fill)]") {
+      // The quiet plate takes its fill from the ground: the card's white or
+      // the quiet grey (`--quiet-fill`), so its label clears both.
+      for (const plate of ["card", "muted"] as const)
+        expect(
+          contrast(fg!, hslToRgb(...readHsl(block, plate))),
+          `${variant} (${theme}) on the ${plate} plate`
+        ).toBeGreaterThanOrEqual(AA_NORMAL);
+      return;
+    }
     const [bgName, alpha] = bgClass!.slice("bg-".length).split("/");
 
     // `bg-transparent` (ghost, outline) inherits whatever it sits on, so

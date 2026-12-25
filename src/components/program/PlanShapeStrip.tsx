@@ -51,7 +51,7 @@ export default function PlanShapeStrip({
       state={state}
       aria-label={planShapeLinkLabel(outline)}
       data-testid="plan-shape-strip"
-      className="block min-h-[44px] rounded-xl bg-card p-3 space-y-2 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
+      className="block min-h-[44px] rounded-2xl bg-card p-4 space-y-2 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
     >
       <div
         aria-hidden="true"

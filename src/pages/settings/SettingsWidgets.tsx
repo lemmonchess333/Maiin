@@ -78,7 +78,7 @@ export default function SettingsWidgets() {
               <span className="flex gap-3">
                 <span
                   aria-hidden="true"
-                  className="w-[12px] shrink-0 text-muted-foreground"
+                  className="w-3 shrink-0 text-muted-foreground"
                 >
                   {i + 1}
                 </span>
@@ -108,7 +108,7 @@ function Widget({
     <figure className={cn("min-w-0", wide && "col-span-2")}>
       <div
         className={cn(
-          "overflow-hidden rounded-2xl bg-card p-4 surface-flat",
+          "overflow-hidden rounded-2xl bg-card p-[16px] surface-flat",
           wide ? "min-h-[148px]" : "flex min-h-[158px] flex-col justify-between"
         )}
       >

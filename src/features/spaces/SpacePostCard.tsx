@@ -288,7 +288,7 @@ export default function SpacePostCard({
           <ProfileLink
             uid={!post.official ? post.authorId : null}
             ariaLabel={`View ${post.authorName}’s profile`}
-            className="shrink-0 @max-[10em]:hidden"
+            className="relative shrink-0 before:absolute before:-inset-[4px] before:content-[''] @max-[10em]:hidden"
           >
             <Avatar
               photoURL={post.authorPhotoURL}

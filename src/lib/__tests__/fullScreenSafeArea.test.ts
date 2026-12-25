@@ -206,4 +206,11 @@ describe("full-screen layers clear the status bar", () => {
       "top-[var(--map-overlay-top,0.5rem)]"
     );
   });
+
+  it("a saved run's map says it has no tiles below its row of buttons, not under Share", () => {
+    const page = read("pages/RunDetail.tsx");
+    const map = page.slice(page.indexOf("ref={mapContainerRef}"));
+    const box = map.slice(0, map.indexOf("<RunMap"));
+    expect(box).toContain('"--map-overlay-top": "68px"');
+  });
 });

@@ -29,6 +29,7 @@
  *      one implementation for ProModal and Upgrade.tsx so they
  *      can't diverge on loading / error / auth handling.
  */
+import { keepHyphens } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
@@ -238,7 +239,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       {/* The gutter is the wrapper's; the three parts run edge to edge and
           keep it inside, so the footer's line and the scroll reach the
           sheet's sides. */}
-      <div className="@container flex min-h-0 flex-1 flex-col px-5">
+      <div className="@container flex min-h-0 flex-1 flex-col px-5 compact-type">
         {/* Header strip — visual drag handle + close X, as tall as the X at
           every size, so what scrolls under it stops below. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
@@ -272,7 +273,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                 {title}
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {words.sub}
+                {keepHyphens(words.sub)}
               </p>
             </div>
 

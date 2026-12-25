@@ -264,7 +264,6 @@ export default function CorrectWorkoutSheet({
             <div className="flex gap-3">
               <Button
                 variant="secondary"
-                on="page"
                 fullWidth
                 disabled={saving}
                 onClick={() => setQuestion(null)}
@@ -286,7 +285,6 @@ export default function CorrectWorkoutSheet({
             <Button
               type="button"
               variant="secondary"
-              on="page"
               fullWidth
               disabled={saving}
               onClick={onClose}

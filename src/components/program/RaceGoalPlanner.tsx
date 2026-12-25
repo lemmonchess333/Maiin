@@ -179,7 +179,6 @@ export default function RaceGoalPlanner({
             {keepDroppedRace && (
               <Button
                 variant="outline"
-                on="page"
                 size="md"
                 onClick={keepDroppedRace.onKeep}
               >

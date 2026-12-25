@@ -32,9 +32,11 @@ export interface BackButtonProps {
 
 /* The chevron's drawn edge is 7.5px into its own 20px box. The target
    reaches 12px into the page's margin and the box starts 4.5px inside it,
-   which puts that edge on the margin itself. In px, as every target is. */
+   which puts that edge on the margin itself. In px, as every target is.
+   Those 12px are added back to the widest it may be, or a name that fills
+   the line lost them from its end. */
 const CLASSES = [
-  "-ml-[12px] inline-flex min-h-[44px] min-w-[44px] max-w-full shrink-0 items-center pl-[4.5px]",
+  "-ml-[12px] inline-flex min-h-[44px] min-w-[44px] max-w-[calc(100%+12px)] shrink-0 items-center pl-[4.5px]",
   "rounded-xl select-none",
   PRESS_ROUND,
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",

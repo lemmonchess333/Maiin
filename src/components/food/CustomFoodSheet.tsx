@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import FigureField from "./FigureField";
+import FigureField, { FigureTrio } from "./FigureField";
 import FoodNameField from "./FoodNameField";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
@@ -175,7 +175,7 @@ export default function CustomFoodSheet({
         description={
           initial
             ? initial.name
-            : "Saved in your pantry so you can log it in a tap."
+            : "Saved in My foods so you can log it in a tap."
         }
         dismissible={!saving}
         maxHeight="max-h-[85dvh]"
@@ -208,9 +208,7 @@ export default function CustomFoodSheet({
             />
           </div>
           {MACRO_FIELDS.slice(0, 1).map(figureField)}
-          <div className="grid grid-cols-3 gap-2">
-            {MACRO_FIELDS.slice(1).map(figureField)}
-          </div>
+          <FigureTrio>{MACRO_FIELDS.slice(1).map(figureField)}</FigureTrio>
           <FigureField
             id="custom-food-fiber"
             type="text"
@@ -237,8 +235,8 @@ export default function CustomFoodSheet({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Figures are for one serving. Custom foods stay in your pantry and
-            are never pruned.
+            Figures are for one serving. Custom foods stay in My foods and are
+            never pruned.
           </p>
           {onDelete && (
             <Button
@@ -251,7 +249,7 @@ export default function CustomFoodSheet({
                 onDelete();
               }}
             >
-              Remove from pantry
+              Remove from My foods
             </Button>
           )}
         </div>

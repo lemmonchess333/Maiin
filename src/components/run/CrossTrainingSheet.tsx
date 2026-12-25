@@ -167,7 +167,7 @@ export default function CrossTrainingSheet({
                   }}
                   className={cn(
                     "h-auto justify-start gap-2.5 whitespace-normal rounded-xl px-3 py-2.5 text-left font-normal text-foreground",
-                    optionTile(active)
+                    optionTile(active, "sheet")
                   )}
                 >
                   <Icon className="size-5 shrink-0" filled={active} />
@@ -226,6 +226,13 @@ export default function CrossTrainingSheet({
             type="text"
             value={durationText}
             onChange={(next) => setDurationText(next.replace(/[^\d]/g, ""))}
+            /* What is saved is 1 to 600, so what is shown is too. */
+            onBlur={() => {
+              if (durationText !== "")
+                setDurationText(
+                  String(Math.min(600, Math.max(1, Number(durationText))))
+                );
+            }}
           />
           <FigureField
             id="xt-distance"

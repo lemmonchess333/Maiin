@@ -1079,6 +1079,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The count is the run's.** It ends on the distance the finish screen says, even where the route was cut short to hide a home.
 - **No record is claimed on it.** Bests and medals are decided when the run is saved, so they stay on the finish screen, one tap later.
 - **The video is the same flight,** at 720 × 1280 with the same figure and colours, made on the phone.
+- **STATUS 2026-12-24:** "The city or the hills, never both", the single dusk look, 6.5 to 10.5 seconds and 720 × 1280 are replaced by 14aw.
 
 ### 14af. The workout is one product: one face, one button shape, one box (owner, 23 December 2026)
 
@@ -1150,11 +1151,11 @@ Benchmarked against Runna, Hevy, and Strava:
 - **White cards on a cool page.** The page is a cool near-white, a card is white with a hairline and a soft neutral shadow, and a grey plate inside one is see-through grey, so it is as visible on the page as on a card. Increase Contrast gives a card a solid line instead.
 - **Sport colours are a pair.** Light has its own purple, coral, orange and teal, brighter than dark's and still 3:1 on a card, on the page and on a track. The hues and what they mean are §2's. This is what §14i's single set of values becomes; share cards, maps, videos and the Lock Screen keep the one set.
 - **The picked segment is a white plate** with a bold label, on a grey track, as iOS draws it. It was the filled grey of §14w, which stays for what has no track: a chip, a day, a wrapped choice. In dark it is as §14w left it.
-- **An outline means "type here".** Fields and number boxes have the only one. §14o's outline on a labelled button on a card is gone in light: a grey plate on a card, a white one on the page. A button that cannot be pressed is a grey plate with grey words; at half strength it looked like a picked chip.
+- **An outline means "type here".** Fields and number boxes have the only one. §14o's outline on a labelled button on a card is gone in light: a grey plate on a card, a white one on the page. A button that cannot be pressed is a grey plate with grey words; at half strength it looked like a picked chip. (A workout's buttons and Together's Join challenge have their outline back since 25 December, §14as and §14au.)
 - **The bars are quiet in light.** The tab bar is a plain frost with a flat grey lens, and a collapsed header is the page's colour with a hairline. The glass's dome, rim and refraction (§14o) are light on something dark, and over white they were smudges. They stay in dark. The iPhone's own tab bar (§14z) is not touched.
 - **Toasts are dark in both themes,** so one is never a white card on white cards. The scrim behind a sheet dims without blurring the page.
 - **Home's photograph goes under the page.** In light the page rises over its foot with two round shoulders, where the photograph used to end in round corners of its own above a page it never met. Dark still fades into the page.
-- **Text is 13, 15 and 17 px,** from 12, 14 and 16: iOS's own footnote, subheadline and body. A size has one step whichever name asks for it, and the large ones carry their tracking. Digits keep their own widths unless they move or stand in a column.
+- **Text is 13, 15 and 17 px,** from 12, 14 and 16: iOS's own footnote, subheadline and body. A size has one step whichever name asks for it, and the large ones carry their tracking. Digits keep their own widths unless they move or stand in a column. (Four screens keep 12, 14 and 16: `compact-type`, §14as to §14av.)
 - **An icon's line keeps its weight** at every size: a 12 px icon is drawn with a thicker stroke in its own units than a 24 px one, so both come out near the weight of the words beside them.
 - **One of each part.** One mark and one tile for an option in a list, one line between rows, one switch (48 × 28 with a 44 px target), one press per size of thing.
 - **A tab opened again is there at once.** What a screen reads stays open for five minutes after it is left and closes when the account changes, so Food's wheel no longer empties and fills on every visit.
@@ -1169,7 +1170,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The plan reveal opens on a photograph** behind the header, with the plan's name on it, and the page rises over its foot as Home's does. The week is seven bars that rise once, in Home's week's shape. The first lift or run is not listed twice: a card under the week shows it only where the week does not open on it.
 - **Runs per week is six numbers to tap,** 2 to 7, where it was a slider.
 - **A race or an ongoing plan has a screen of its own,** "Your race" or "Your running plan", straight after how running fits in. One screen asked thirteen things. The race's climb, lighter leg sessions, a recent race and the usual days wait behind one row, Fine-tune, which opens by itself when something in it holds Continue.
-- **The offer.** What Pro adds, then the two plans whole, then the free trial's days and the small print. The yearly plan is first, with the app's own radio.
+- **The offer.** What Pro adds, then the two plans whole, then the free trial's days and the small print. The yearly plan is first, with the app's own radio. (Its layout was turned down on 25 December, §14at; the yearly plan is still first.)
 - **The legal pages have a bar** that stays, with the way back and the page's name once its title has gone, and the two long ones list their sections under the title. Settings › Support & legal opens the help page, says the address once, and shows a chevron only on a row that opens a page.
 
 ### 14an. Social leads with what was done (owner's design pass, 24 December 2026)
@@ -1188,20 +1189,20 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Every search result has its picture** and one line of facts, in the diary's shape, so six fit above the keyboard where fewer than four did.
 - **Home keeps today's lift when only the runs are missing.** A race plan's week that could not be built took the whole of Home's training away. The lift and the week are drawn now, over one line, "Your runs for this week haven't loaded.", with Retry. With nothing known about today, the notice is a card with its own Retry in place of a button to another screen.
 - **A recap slide has one figure.** The weekly review had five of one size in four colours, each a line above its unit. "6 sessions" leads now, with what it is made of under it, and the rest are ruled rows with the figure beside its unit at the right. The week ahead counts the runs it lists, and its button is docked like the first slide's.
-- **The weekly challenge is counted in segments,** one a lift, so what is left can be seen without reading it. It stands on the page beside its medal with no box of its own, and the week's leaders keep a card.
+- **The weekly challenge is counted in segments,** one a lift, so what is left can be seen without reading it. It stands on the page beside its medal with no box of its own, and the week's leaders keep a card. (Turned down on 25 December, §14as.)
 - **A Space opens on its photograph,** from the top of the screen behind Back and Share down to the Space's name, in the way Home does at half the height (`photo-hero--short`). A race's page leads with the days to go, then Train for this race as its one filled button; entering it and starting a race circle share a line under it. Five buttons stood in one card, two of them Join.
 - **A profile has its way back while it loads,** over the boxes it is about to fill, where it was a spinner alone. A best shows the trophy there as everywhere; a star is a favourite.
 - **A page under Progress is named by what it holds.** Lifting, Running, Body and Food stood under the title "Progress", each with its own name in small below it in its own colour. The page's name is the title now, with the way back above it, and the ranges have the width of the page. Body's Log weight is in its header.
 - **Your routes is on Progress › Running,** as the latest four shapes over the page's name, so the row is a picture of what it opens. It is not drawn before there is a route to draw.
 - **The run you are about to start is the title.** The launch sheet and More options are headed by the type picked ("Easy run") with its pace and how it feels under it, where one said "Start a run" and the other "Ready to run?". On More options the type's own mark stands beside it with Change, and a route, which few runs have, comes after what every run has, in the page's quiet buttons.
 - **Placeholders are the page they become.** A Space, a profile and Social have their own; a feed card's has the person first and the figure beside its picture.
-- **What the pass took out stays out.** `designSystemInvariants.test.ts` refuses the footprints, the branching share mark and the back arrow, `text-lg`, a tighter line or tracking beside a heading size, and a picked option drawn as a primary wash with a primary edge.
+- **What the pass took out stays out.** `designSystemInvariants.test.ts` refuses the footprints, the branching share mark and the back arrow, `text-lg` outside the screens of §14as to §14av, a tighter line or tracking beside a heading size, and a picked option drawn as a primary wash with a primary edge.
 
 ### 14ap. A new account follows the phone (owner, 24 December 2026)
 
 Every new account opened dark whatever the phone was set to, so nobody met light mode without finding Settings. With light redrawn (§14al), an account that has picked nothing follows its phone, and turns with it at sunset.
 
-- **The account holds the pick.** `darkMode` is true or false once a theme is picked, and absent while the account follows the phone. Settings' System takes the field off, so a second phone follows itself too. Anyone who picked a theme keeps it (`lib/themePreference.ts`).
+- **The account holds the pick.** `darkMode` is true or false once a theme is picked, and absent while the account follows the phone. Settings' System takes the field off, so a second phone follows itself too. Dark or Light already picked is kept (`lib/themePreference.ts`). Someone who had picked System picks it once more: until this release the account held only the look of that moment, so it reads as a pick of Dark or Light.
 - **No flash.** The first frame, the launch overlay, the browser's bar and the iPhone's launch image each have a light and a dark version. iOS draws its launch image before any app runs, so it can only follow the phone: for someone who picked the other theme it fades into theirs over 200 ms, where a cut would flash.
 - **Signed out**, the screens follow the phone. The welcome keeps its photographs and their light words in both, and the phone's clock is light over them.
 
@@ -1211,8 +1212,79 @@ Props were a flame on a post, a heart in the notices and gold when given, so one
 
 ### 14ar. The league is one quiet row (owner, 24 December 2026)
 
-The league's card was taken off Together to keep the page calm, and nothing took its place: `/league` could be opened only from a notice its members get, while the App Store words, the website and the press page promise a weekly league. One row now closes This week, under the challenges (`LeagueRow`): the tier's badge, "Weekly league", and one line that is true today ("Starts once 10 people have joined", "You’re in · your group starts on Monday", "4th of 18 · 3 days left"). Join is on the page it opens, not on Together.
+The league's card was taken off Together to keep the page calm, and nothing took its place: `/league` could be opened only from a notice its members get, while the App Store words, the website and the press page promise a weekly league. One row now closes the page (`LeagueRow`; in This week until 25 December, §14as): the tier's badge, "Weekly league", and one line that is true today ("Starts once 10 people have joined", "You’re in · your group starts on Monday", "4th of 18 · 3 days left"). Join is on the page it opens, not on Together.
 
 The league page opens on what a league is (`LeagueIntro`) in place of three grey paragraphs: the five badges on the flat page with the person's own the largest, a heading, how points work in one line, what the league is waiting for, what joining shows and to whom, and Join, the page's one filled button. How a week moves you is two lines under it.
 
 Last week's result is revealed on the league page, not on Social, so its See your league closes it. The finish screens have no league line. The card, its loading shape and the finish's line are deleted.
+
+### 14as. Together keeps its earlier layout (owner, 25 December 2026)
+
+On 25 December the owner compared fifteen screens before and after the light pass (§14al to §14ar). Eleven are fine as redrawn. Four were better before, and go back to the layout they had, in the pass's colours, icons and Barlow files: Together, the Pro offer (§14at), a workout (§14au) and Settings, Nutrition (§14av).
+
+On Together the weekly challenge had lost its card.
+
+- **The weekly challenge is one white card**: the medal at 72 px with the time left, the name on one line at 18 px and who is in it beside it, a line, the week's count, then Join challenge, outlined while Start a circle is the page's filled button (`SECONDARY_ON_CARD_WHITE`). The segments, the medal at 126 px and the name at a page title's size are gone (§14ao).
+- **Its small type is 12, 14 and 16 px** (`compact-type` in `index.css`). At 13, 15 and 17 the lines wrapped and Discover left the first screen. The sheets it opens keep the app's own steps.
+- **The lines between its rows run edge to edge** (`divide-y`), as they did.
+- **The league's row stays** (§14ar), as the last card on the page, under Discover's challenges. In This week it pushed Discover's search behind the tab bar, which the earlier layout shows, and joined to the challenges' card it read as a second card tucked under the first.
+- **What it took from the light pass**: the shared colours, icons, tab bar, picked segment and Barlow, and the repairs to spoken names, contrast, larger text and dates.
+
+### 14at. The Pro offer goes back to three reasons (owner, 25 December 2026)
+
+The owner preferred the trial offer as it was (§14as): a photograph beside three reasons. The price change of 24 December had cut the reasons to one, and the light pass moved the small print under the plans and set the page a step larger.
+
+- **The order is the earlier one**: the plan just built, the heading, the lead, the photograph beside three reasons, the small print, the plans, what stays free, the trial's days, the links. At 393 px every box above the reasons, and the footer, stands where the live app of 25 December has it, and the yearly plan is whole on the first screen. For someone whose long race plan waits on Pro, the line that says so starts the plans lower, and the button covers most of the yearly one.
+- **Three reasons, each true of the person** (`trialOfferReasons`): the meals Pro reads, then higher carbs on training days where theirs would move, the target that adapts, and charts past 3 months. At 320 px the last two take two lines each, so the top of the yearly plan shows on the first screen. A long race plan that waits on Pro leads; a target set by hand is never sold as one that adapts, and readiness takes its place.
+- **"From day one" is gone from the lead**, since the target needs two weeks and the charts three months: it reads "Your plan stays free. Pro adds:". The small print says what waits.
+- **The plans are outlined cards with a radio that fills** (`PlanPicker`), on the trial offer, the Pro page and the Pro sheet.
+- **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), on all three. In rem, so they grow with the phone's text.
+- **What it took from the light pass**: the shared colours and icons, Barlow, a card's shadow and a picked plan's line no longer cut at the scroll's edge, and hyphened words kept whole.
+
+### 14au. A workout keeps its earlier layout (owner, 25 December 2026)
+
+The third of the four screens that were better before (§14as).
+
+- **What was worse.** The empty boxes had become grey ticks, the plates had a row of their own inside the table, and larger type pushed the note under the Log button.
+- **What came back.** An empty outlined box per set, filled when it is tapped; "Best" under a best's tick; the plates as one quiet line under the table and the calculator in the kg heading; the outline on Add set, Rest, Effort, Undo, the rest's buttons and the exercise menu's; the strip's bars filling from the first warm-up; the cross at the top right; the rest's clock at 25 px and the Log button at 44; a hold timed by the button in its own card; effort in RPE under each set to do. The type is 12, 14 and 16 px (`compact-type`), with weight and reps at 18, and grows with the phone's text as before.
+- **What stays from the pass.** Its page, card and sport colours, the icons, the font files, the rise over the page and the rest coming up from behind the bar, the spoken name of each box ("Mark set 2 complete"), Undo there for the whole rest (leaving part way through it, it put Log under a thumb on its way to Undo), and the list fading under the header.
+- **The plates are the set in hand's.** The line used to give the working weight's plates all through the warm-ups. It says "Just the bar" for an empty bar, and "10 kg a side" for 40 kg.
+- **Not touched:** the empty workout, the finish, an exercise's own page, and the other sheets a workout opens.
+
+### 14av. Settings, Nutrition keeps its earlier layout (owner, 25 December 2026)
+
+The owner preferred Nutrition as it was (§14as). The pass had led with the target in use at 48 px and split the page into three groups, which put the goal weight at the foot of the first screen.
+
+- **The order is the earlier one**: the daily burn calculator in its own card; then one card with the goal weight and its stepper, the weekly pace, the phase and its offset, the base and target lines, the three macros and the override; then Your foods. The stepper's buttons are white with their outline, the inner panels are a shade off the card, and a macro's mark is its dot.
+- **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), with 16 px between cards. `SettingsSection`, `SettingsGroup` and `SettingsRow` take `compact` for it. The other Settings pages keep the app's steps.
+- **The target in use is said in the status line** when it is not the sum's last line: "In use now: 2,200 kcal." ends it, where the line had room, so nothing moves.
+- **What it took from the light pass**: the shared colours, Barlow, the back button and the pantry row's name, "steady weight" in place of "0.00 kg/wk", and a target that is no longer saved over by opening the page.
+
+### 14aw. The flyover has the light of your run (owner asked, 24 December 2026)
+
+- **Why.** The owner: "Look at the 3D flyover that we've just made and try and improve that as much as possible." Filmed as it was: one hour of day for every run, no horizon in any still, water the brightest thing, the fastest kilometre nowhere, and a flat street plan to end on.
+- **The light is the run's own.** Night, dawn, day, golden or dusk, from the sun's height and side at the middle of the run (`src/lib/flyover/light.ts`). A run with no times gets dusk, the look approved in 14ae. Lit windows at night, a path of sun on water, long shadows by day.
+- **How it is drawn.** The light is written into MapLibre's own shaders as it links them (`cityPatch.ts`): warm and cool walls, lit windows, water, shadows, and one haze for sky, ground, buildings and hills that is whole where MapLibre stops drawing the ground, so there is no line at the horizon. A shader a phone refuses is put back as MapLibre wrote it. A phone that runs late lets go of shadows and waves first, then windows (`quality.ts`).
+- **The line is the clearest thing on the ground** in all five, held by a test at three to one against the ground, grass, woods, water and lanes, and four to one on what is paler, where it has a dark edge under it. By day it is a deep coral with little light of its own and no pale tail: brighter than a noon city it cannot be. Its warm end is cream after dark; gold means one thing, the fastest kilometre.
+- **No pace colours in flight.** The run's page keys pace as deep for faster, which a dark city would hide. One named stretch says more at a glance.
+- **The city and the hills together.** This replaces 14ae's "never both": the line is now drawn over both, and shows through a building at 72% instead of going behind it. The hills button is gone.
+- **The camera is planned before it flies** (`shots.ts`): 28 degrees a second at most, the horizon in the frame, slower and closer at the fastest kilometre and the highest point, then one slow sway over the landing and still (one whole wave in 48 seconds, 7 degrees either side, eased in and out; 1.5 in a video, which rests for two seconds and is framed closer for it).
+- **Both ends are the whole route, close to.** It rests at 68 degrees, from where there is a sky, or at 65 or 62 where the route would come to less than a fifth of the picture's height. It opens from whichever side of the runner, within 80 degrees, shows the route largest, no more than 0.45 of a zoom level further out than it will rest: from straight behind the runner a coast was a dot on the horizon. Where no side is near enough, it opens over the runner, as a finish does. While it is up there the road ahead is at 0.7 and not 0.3, and shows through the city. On hills the camera goes by the route's heights and not only its ground, so the summit is under the title and the last dot is above the words.
+- **Over hills** it holds an even height and does not heave with the ground under it (`ground.ts`).
+- **Whose the camera is.** The plan's in flight. The person can send it up over the route (Overview), or take it with a drag, a pinch or a turn, and Follow takes it back in one move (`camera.ts`). A finish takes no hands until it has landed. Speeds are 1x, 2x and 0.5x.
+- **The city at rest** needs MapLibre asked for the closest tiles there are (`cityTiles.ts`): only those have buildings with their own heights, and left alone it reads most of a tilted view from further out. Shadows go before the camera is that high: a pixel or two there, and over half of all that was drawn.
+- **It goes at your pace,** softened: 60% of the real difference.
+- **One foot for both flights,** so the sky is free: a caption, the distance, time, pace and climb. The timeline is the run's height, or its pace where it is flat.
+- **What is said beside the line** (`moments.ts`): the fastest kilometre in gold on the line, its post and the timeline, with the time its page's table prints; numbered posts at every 1, 2, 5 or 10 laps, twelve at most, only those passed and the next one, and always the fastest kilometre's; five of them, a size smaller, once it has landed, less any whose tab would stand on the runner's dot; each lap's own time for 1.4 seconds as it is passed, or two fifths of the lap. The line turns gold under the runner as they run the fastest kilometre, and the words name it for as long as it is gold. The words are in one line over the distance, and it lands on the fastest kilometre. A lap's time is left out where laps come faster than 1.25 seconds apart (a finish of about 6 km or more).
+- **The map's credit stands under the buttons,** in line with them. It was half behind Skip and Close.
+- **The video is a film of its own** (`film.ts`, `filmSet.ts`), the same one from either flight: the finish's plan in a story's frame, 9 to 12.5 seconds and 1.8 at rest. Each picture is drawn at its own time on the map's clock, waits up to 1.5 seconds for its tiles (20 seconds in all, so a dead network costs that and not minutes), and is encoded with that time on it (`filmEncoder.ts`, H.264 Baseline, 1080 x 1920, 30 a second, in an MP4 we write ourselves, `mp4.ts`). A slow phone takes longer and loses nothing. It is always in full light, whatever the phone can fly in. A phone that would be longer than 45 seconds over it makes 720 x 1280; one with no `VideoEncoder` (before iOS 16.4) has the flight recorded as it plays.
+- **Its first picture is its last:** the landed route with its figures for 0.7 seconds, which is what a chat shows for it, and then the flight from the start.
+- **With Reduce Motion the video stands still too:** the whole route seen from above, and the line drawn along it.
+- **What the video says** (`filmWords.ts`) is the flight's own head and foot, laid out on a 360 by 640 page: the name, the day and never the time of day, the mark, the caption, the count, the figures, the run's shape, and the map's credit whole. No ghost.
+- **While it is made** the flight on the screen stays as it was, behind a dimmed picture of itself, with "Making your video 42%" and Cancel. Leaving the app stops it and says so; nothing half made is kept.
+- **It reads ahead in the dark** (`warm.ts`), from the moment the map knows where its tiles are: the first three seconds of the way, then all of it, into the phone's own cache. Once the opening is drawn the map stands at three places of the way down, and sets off as soon as they are ready, 1.5 seconds later at most (1.2 in a finish, and inside the 4 it has already).
+- **At rest** it draws thirty times a second and keeps twelve tiles it cannot see (`useFlyoverMap.ts`). A phone that falls behind there lets go of one thing.
+- **The map no longer keeps a copy of every frame** (`preserveDrawingBuffer`). What reads its picture does so in the task that drew it.
+- **Refused:** a warm glow over the ground towards a low sun (a picture drawn over the whole screen on every frame), place names, trees, weather, a tap to end the flight, an endless orbit, 4x.
+- **Built and taken out:** a curtain of light standing on the climbs. The camera follows from behind, so it saw the curtain edge on: a stain on the hillside and a spike over the runner, at the metres climbed and at three times them. The land, the timeline and the count of metres up say the climb.
+- **In the light pass** (§14al) it stays one look in both themes, on the dark stage. It took that pass's share mark and its 13, 15 and 17 px steps, with a pixel or two more room kept in the foot for them. The film's own words are set in its own px and did not change.

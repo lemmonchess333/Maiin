@@ -215,7 +215,6 @@ export default function StreakSheet({
           onClick={() => onOpenChange(false)}
           className={buttonClasses({
             variant: "secondary",
-            on: "page",
             fullWidth: true,
           })}
         >

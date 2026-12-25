@@ -36,7 +36,6 @@ import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
 import { goBackOr } from "@/lib/backNavigation";
 import {
-  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Bookmark,
@@ -73,7 +72,7 @@ import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import Collapse from "@/components/ui/Collapse";
-import { IconButton } from "@/components/ui/IconButton";
+import { BackButton } from "@/components/ui/BackButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import SectionHeading from "@/components/ui/SectionHeading";
 import StatFigure from "@/components/ui/StatFigure";
@@ -647,11 +646,7 @@ function WorkoutDetailContent() {
           )}
           style={{ top: "var(--safe-top)" }}
         >
-          <IconButton
-            icon={<ChevronLeft className="size-5" />}
-            aria-label="Back"
-            variant="ghost"
-            className="-ml-2 shrink-0"
+          <BackButton
             onClick={() => {
               haptic("light");
               goBackOr(navigate, historyReturnTo ?? "/history");
@@ -671,7 +666,7 @@ function WorkoutDetailContent() {
                 setCardOpen(true);
               }}
               leftIcon={<Share className="size-4" aria-hidden="true" />}
-              className="-mr-2 shrink-0 px-3 text-sm font-semibold"
+              className="-mr-[12px] shrink-0 px-[12px] text-sm font-semibold"
             >
               Share
             </Button>

@@ -1,5 +1,9 @@
 import { cn } from "@/lib/utils";
-import { PRESS_ROUND } from "@/components/ui/buttonClasses";
+import {
+  FIELD_EDGE,
+  FIELD_FOCUS_RING,
+  PRESS_ROUND,
+} from "@/components/ui/buttonClasses";
 import {
   DURATION_BASE,
   DURATION_SLOW,
@@ -547,7 +551,11 @@ export default function ExercisePicker({
                   }}
                   placeholder="Search exercises…"
                   aria-label="Search exercises"
-                  className="w-full pl-9 pr-4 h-11 text-base text-foreground placeholder:text-muted-foreground bg-muted rounded-xl border-none focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  className={cn(
+                    "h-[44px] w-full rounded-xl bg-card pl-9 pr-4 text-base text-foreground placeholder:text-muted-foreground dark:border-transparent dark:bg-muted",
+                    FIELD_EDGE,
+                    FIELD_FOCUS_RING
+                  )}
                 />
               </div>
               <AnimatePresence>
@@ -678,7 +686,6 @@ export default function ExercisePicker({
                   {allowCustom && (
                     <Button
                       variant="secondary"
-                      on="page"
                       fullWidth
                       onClick={() => {
                         haptic("light");
@@ -983,7 +990,7 @@ function ExerciseRow({
             PRESS_ROUND
           )}
         >
-          <span className="size-8 rounded-full border-[1.5px] border-control-edge flex items-center justify-center">
+          <span className="flex size-8 items-center justify-center rounded-full bg-muted dark:border-[1.5px] dark:border-control-edge dark:bg-transparent">
             <ArrowLeftRight className="size-4 text-foreground" />
           </span>
         </button>
@@ -1005,7 +1012,7 @@ function ExerciseRow({
               <Check className="size-4" strokeWidth={3} />
             </span>
           ) : (
-            <span className="size-8 rounded-full border-[1.5px] border-control-edge flex items-center justify-center">
+            <span className="flex size-8 items-center justify-center rounded-full bg-muted dark:border-[1.5px] dark:border-control-edge dark:bg-transparent">
               <Plus className="size-4 text-foreground" />
             </span>
           )}

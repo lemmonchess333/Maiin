@@ -8,7 +8,7 @@ import { localDateString } from "@/lib/dateHelpers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import FigureField from "@/components/food/FigureField";
+import FigureField, { FigureTrio } from "@/components/food/FigureField";
 import { Toggle } from "@/components/ui/Toggle";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import { useFoodFavourites } from "@/hooks/useFoodFavourites";
@@ -268,28 +268,30 @@ export function ManualFoodLogger({
               inputRef={caloriesRef}
             />
           </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {[
-              { label: "Protein", value: protein, set: setProtein },
-              { label: "Carbs", value: carbs, set: setCarbs },
-              { label: "Fat", value: fat, set: setFat },
-            ].map((field) => (
-              <FigureField
-                key={field.label}
-                id={`manual-macro-${field.label.toLowerCase()}`}
-                label={field.label}
-                unit="g"
-                ariaLabel={`${field.label} (g)`}
-                value={field.value}
-                onChange={field.set}
-              />
-            ))}
+          <div className="mt-3">
+            <FigureTrio>
+              {[
+                { label: "Protein", value: protein, set: setProtein },
+                { label: "Carbs", value: carbs, set: setCarbs },
+                { label: "Fat", value: fat, set: setFat },
+              ].map((field) => (
+                <FigureField
+                  key={field.label}
+                  id={`manual-macro-${field.label.toLowerCase()}`}
+                  label={field.label}
+                  unit="g"
+                  ariaLabel={`${field.label} (g)`}
+                  value={field.value}
+                  onChange={field.set}
+                />
+              ))}
+            </FigureTrio>
           </div>
           {!barcode && <div className="mt-3">{nameField}</div>}
           {barcode && (
             <div className="mt-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm text-foreground">Add to your pantry</p>
+                <p className="text-sm text-foreground">Save to My foods</p>
                 <p className="text-xs text-muted-foreground">
                   The next scan of this barcode finds it.
                 </p>
@@ -297,7 +299,7 @@ export function ManualFoodLogger({
               <Toggle
                 checked={addToPantry}
                 onChange={() => setAddToPantry((on) => !on)}
-                label="Add to your pantry"
+                label="Save to My foods"
               />
             </div>
           )}

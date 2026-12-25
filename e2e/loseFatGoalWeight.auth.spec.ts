@@ -20,13 +20,13 @@ import { SETUP, TRIAL_OFFER } from "../src/test/journeyScreens";
 /** A whole number from a figure on screen ("2,145 kcal" → 2145). */
 const figure = (text: string | null) => Number((text ?? "").replace(/\D/g, ""));
 
-/** The figure beside a name in the calculator's sum. */
+/** The value beside a label in Settings' calorie chain. */
 async function chainValue(page: Page, label: string) {
   const row = page
-    .locator("dl div")
+    .locator("#calorie-targets div")
     .filter({ has: page.getByText(label, { exact: true }) })
     .last();
-  return figure(await row.locator("dd").textContent());
+  return figure(await row.locator("span").last().textContent());
 }
 
 test.describe("lose fat with a goal weight", () => {
@@ -136,12 +136,11 @@ test.describe("lose fat with a goal weight", () => {
           .getByRole("radiogroup", { name: "Weekly pace" })
           .getByRole("radio", { checked: true })
       ).toContainText("Relaxed");
-      await expect(page.getByText("Losing weight")).toBeVisible();
-      await page.getByRole("button", { name: /Daily burn calculator/ }).click();
+      await expect(page.getByText(/^Losing → Cut$/)).toBeVisible();
 
       // The target, under maintenance, and the same one the review showed.
-      const maintenance = await chainValue(page, "Daily burn (TDEE)");
-      const target = await chainValue(page, "Works out at");
+      const maintenance = await chainValue(page, "Base daily burn");
+      const target = await chainValue(page, "Daily target");
       expect(maintenance).toBeGreaterThan(1000);
       expect(target).toBeLessThan(maintenance);
       expect(target).toBe(reviewTarget);

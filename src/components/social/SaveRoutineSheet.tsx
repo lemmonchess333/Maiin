@@ -234,7 +234,6 @@ export default function SaveRoutineSheet({
           ) : (
             <Button
               variant="secondary"
-              on="page"
               className="flex-1"
               onClick={onClose}
               disabled={saving}

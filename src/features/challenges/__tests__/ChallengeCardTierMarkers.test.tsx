@@ -186,7 +186,9 @@ describe("tier labels at the extremes", () => {
       }),
       44
     );
-    expect(labelFor(groupText(15000)).className).toContain("-translate-x-1/2");
+    const label = labelFor(groupText(15000));
+    expect(label).toHaveClass("absolute", "right-1/2");
+    expect(label.className).not.toContain("translate-x");
   });
 
   it("leaves a mid-bar label centred on its threshold", () => {
@@ -201,7 +203,10 @@ describe("tier labels at the extremes", () => {
       }),
       44
     );
-    expect(labelFor(groupText(8000)).className).not.toContain("translate-x");
+    expect(labelFor(groupText(8000))).toHaveClass(
+      "left-1/2",
+      "-translate-x-1/2"
+    );
   });
 
   it("keeps the label on one line so it cannot wrap instead of clipping", () => {

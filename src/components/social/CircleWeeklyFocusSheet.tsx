@@ -94,7 +94,7 @@ export default function CircleWeeklyFocusSheet({
               className={cn(
                 "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
                 PRESS_BUTTON,
-                optionTile(selected === focus)
+                optionTile(selected === focus, "sheet")
               )}
             >
               <p className="text-sm font-semibold text-foreground">

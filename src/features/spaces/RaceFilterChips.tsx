@@ -10,7 +10,11 @@ import {
   type RaceEventDistance,
 } from "./spaceDefs";
 import type { RaceBrowseFilters } from "./raceBrowse";
-import { PRESS_BUTTON, optionTile } from "@/components/ui/buttonClasses";
+import {
+  PRESS_BUTTON,
+  QUIET_PLATE,
+  optionTile,
+} from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
 
 const catalogue = raceSpaceDefs();
@@ -46,7 +50,7 @@ const chip = (selected: boolean) =>
     PRESS_BUTTON,
     selected
       ? "bg-segment-selected text-segment-selected-foreground border border-transparent"
-      : "bg-muted text-foreground chip-edge border border-transparent"
+      : cn(QUIET_PLATE, "text-foreground border border-transparent")
   );
 
 /**
@@ -157,7 +161,7 @@ export default function RaceFilterChips({
                 className={cn(
                   "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left text-sm font-semibold text-foreground",
                   PRESS_BUTTON,
-                  optionTile(value.country === code)
+                  optionTile(value.country === code, "sheet")
                 )}
               >
                 <span className="min-w-0">

@@ -870,7 +870,7 @@ export default function LiftSessionView({
                     session.startEasier(idx);
                   }}
                   className={cn(
-                    "w-full min-h-[44px] p-3 rounded-xl bg-muted text-left chip-edge",
+                    "w-full min-h-[44px] p-4 rounded-2xl bg-card surface-flat dark:bg-muted dark:chip-edge text-left",
                     PRESS_CARD
                   )}
                 >
@@ -1472,7 +1472,7 @@ export default function LiftSessionView({
                   setSkipTargetDay(idx);
                   setShowSkipConfirm(true);
                 }}
-                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal text-destructive hover:bg-destructive/10"
+                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal text-foreground"
               >
                 <SkipForward className="size-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 flex-1">

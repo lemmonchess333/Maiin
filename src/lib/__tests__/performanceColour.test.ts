@@ -78,7 +78,9 @@ describe("getCardColour", () => {
     });
 
     it("stroke stays brand purple for Recovering and Building bands (no amber for low scores)", () => {
-      expect(getCardColour(15, "deload", false).hue).toBe(dataColour("lifting"));
+      expect(getCardColour(15, "deload", false).hue).toBe(
+        dataColour("lifting")
+      );
       expect(getCardColour(35, "low", false).hue).toBe(dataColour("lifting"));
     });
   });

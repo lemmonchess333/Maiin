@@ -550,7 +550,7 @@ function FoodSuggestionsDropdown({
               className="size-3 text-muted-foreground"
             />
             <SectionLabel as="span" tier="section">
-              Your pantry
+              My foods
             </SectionLabel>
           </div>
           {pantryResults.map((p) => (

@@ -3120,6 +3120,6 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
     expect(card).toHaveClass("rounded-xl");
     expect(card).not.toHaveClass("rounded-2xl");
     // Secondary button rather than a second competing neutral filled primary CTA
-    expect(startBtn.className).toMatch(/bg-muted|border/);
+    expect(startBtn.className).toMatch(/--quiet-fill|border/);
   });
 });

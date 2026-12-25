@@ -333,7 +333,6 @@ export default function AccountForm({
           disabled={isLoading && loadingAction !== "google"}
           fullWidth
           variant="outline"
-          on="page"
           leftIcon={<GoogleMark />}
         >
           Continue with Google
@@ -450,7 +449,6 @@ export default function AccountForm({
         <Button
           type="submit"
           variant="outline"
-          on="page"
           loading={loadingAction === "email"}
           disabled={isLoading && loadingAction !== "email"}
           fullWidth

@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,6 +13,7 @@ export default function FigureField({
   unit,
   value,
   onChange,
+  onBlur,
   ariaLabel,
   large = false,
   placeholder = "0",
@@ -28,6 +29,8 @@ export default function FigureField({
   unit?: string;
   value: string;
   onChange: (next: string) => void;
+  /** For a figure held to a range once the person has finished typing it. */
+  onBlur?: () => void;
   /** Its name when the label alone is not enough ("Per-serving fat"). */
   ariaLabel?: string;
   /** The one figure the sheet is for: 24px. */
@@ -61,6 +64,7 @@ export default function FigureField({
           placeholder={placeholder}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           className={cn(
             "ds-input text-right placeholder:font-normal [appearance:textfield] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
             large
@@ -88,6 +92,20 @@ export default function FigureField({
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Protein, carbs and fat side by side, and one under another where the text
+ * is too large for three. A field keeps its unit's room at any size, so in a
+ * fixed third at double text it showed "12" for 125. The smallest a field may
+ * be is its unit, its insets and four digits.
+ */
+export function FigureTrio({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,calc(4.25rem+10px)),1fr))] gap-2">
+      {children}
     </div>
   );
 }

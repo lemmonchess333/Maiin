@@ -929,12 +929,59 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
-  it("text-lg does not appear (17 is text-base, 20 is text-h3)", () => {
+  it("text-lg does not appear (17 is text-base, 20 is text-h3) but in a workout's two set fields and Nutrition's two burn figures", () => {
+    /* Weight and reps, and the calculator's BMR and TDEE, keep the 18 px
+       they had: the owner chose both screens' earlier layout and sizes on
+       25 December 2026 (DESIGN_DECISIONS §14au, §14av). */
     expect(
       offenders((src) =>
-        classNameChunks(src).filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+        classNameChunks(src)
+          .filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+          .map(() => "text-lg")
+      ).sort()
+    ).toEqual([
+      ...Array<string>(2).fill("src/components/WorkoutSession.tsx: text-lg"),
+      ...Array<string>(2).fill(
+        "src/components/settings/NutritionSection.tsx: text-lg"
+      ),
+    ]);
+  });
+
+  it("the earlier text sizes are on the four screens the owner kept, and on no other", () => {
+    /* `compact-type` (index.css): a fifth screen at its sizes would be a
+       second type scale (DESIGN_GUIDE §5, 25 December 2026). */
+    expect(
+      offenders((src) => (/\bcompact-type\b/.test(src) ? ["compact-type"] : []))
+        .map((line) => line.split(": ")[0])
+        .sort()
+    ).toEqual([
+      "src/components/ProModal.tsx",
+      "src/components/WorkoutSession.tsx",
+      "src/components/settings/SettingsSection.tsx",
+      "src/components/social/views/CommunityView.tsx",
+      "src/pages/TrialOffer.tsx",
+      "src/pages/Upgrade.tsx",
+    ]);
+    /* `SettingsSection`'s own switch for them is Nutrition's alone. */
+    expect(
+      offenders((src) =>
+        /<SettingsSection\b[^>]*?\bcompact\b/.test(src) ? ["compact"] : []
       )
-    ).toEqual([]);
+    ).toEqual(["src/pages/settings/SettingsNutrition.tsx: compact"]);
+  });
+
+  it("text-lg is in one shared class string: the weekly challenge's name", () => {
+    /* The owner wanted Together's card back at its earlier size and layout
+       (25 December 2026, DESIGN_DECISIONS §14as). Class strings kept in a
+       `.ts` file are outside the scan above. */
+    const shared = readdirSync(srcRoot, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.includes("__tests__"))
+      .filter((file) =>
+        /["'`\s]text-lg["'`\s]/.test(
+          readFileSync(resolve(srcRoot, file), "utf8")
+        )
+      );
+    expect(shared).toEqual(["features/challenges/challengeBoxes.ts"]);
   });
 
   it("a heading size carries its own tracking and line height", () => {

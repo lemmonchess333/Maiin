@@ -749,14 +749,32 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "run-detail",
-    title: "A saved run",
+    title: "A saved run, and its 3D flyover",
     needs: "signed-in",
-    sources: ["src/pages/RunDetail.tsx", "src/lib/gps.ts"],
+    sources: [
+      "src/pages/RunDetail.tsx",
+      "src/lib/gps.ts",
+      "src/components/run/RunFlyoverModal.tsx",
+      "src/components/run/PlayerHud.tsx",
+      "src/components/run/Flight*.tsx",
+      "src/hooks/useFlight*.ts",
+      "src/hooks/useFlyoverMap.ts",
+      "src/lib/flyover/**",
+      "src/lib/flyoverStyle.ts",
+      "src/lib/runFlyover.ts",
+    ],
     route: "/run/:runId",
     steps: [
       { goto: "run/rich-r0" },
       { see: { role: "button", name: "Share", exact: true } },
       { see: { role: "button", name: "Run this route again" } },
+      /* Under Reduce Motion the flyover opens on the whole route at rest,
+         with no Pause and no speed. */
+      { click: { role: "button", name: "3D flyover", exact: true } },
+      { see: { role: "slider", name: "Flyover timeline" } },
+      { see: { testId: "flight-distance" } },
+      { see: { role: "button", name: "Overview", exact: true } },
+      { click: { role: "button", name: "Close flyover", exact: true } },
       { click: { role: "button", name: "Export run", exact: true } },
       { see: { role: "button", name: /^GPX file/ } },
     ],
@@ -764,7 +782,10 @@ export const FEATURES: Feature[] = [
       "A saved run: the route on its map (with the map's credit), the " +
       "distance, time and pace, the splits, and Share; then one button to " +
       "run it again over a list of the rest, and the sheet its Export row " +
-      "opens, with a GPX and a TCX file.",
+      "opens, with a GPX and a TCX file. Its flyover, on the dark stage in " +
+      "both themes: the name and the way out at the top; at the foot the " +
+      "distance in white, its time, pace and climb, the timeline in coral " +
+      "and Overview.",
   },
 
   /* ── Social ─────────────────────────────────────────────────── */
@@ -787,8 +808,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "link", name: /^Weekly league\b/ } },
     ],
     expected:
-      "Together: the Circles, this week's challenges with one quiet row for " +
-      "the weekly league under them, and Discover, past their skeletons.",
+      "Together: the Circles, this week's challenges, and Discover with one " +
+      "quiet row for the weekly league at its end, past their skeletons.",
   },
   {
     id: "social-feed",
@@ -959,7 +980,7 @@ export const FEATURES: Feature[] = [
     "nutrition",
     "Nutrition",
     ["src/pages/settings/SettingsNutrition.tsx", "src/lib/tdee.ts"],
-    "Calorie and macro targets, adaptive TDEE, and the way into Your pantry."
+    "Calorie and macro targets, adaptive TDEE, and the way into My foods & recipes."
   ),
   {
     id: "settings-sections",
@@ -993,7 +1014,7 @@ export const FEATURES: Feature[] = [
         ["hidden-posts", "Hidden posts"],
         ["health", "Apple Health"],
         ["shoes", "Shoes"],
-        ["pantry", "Your pantry"],
+        ["pantry", "My foods & recipes"],
         ["recently-deleted-meals", "Recently deleted meals"],
         ["support-legal", "Support & legal"],
       ] as const
@@ -1004,7 +1025,7 @@ export const FEATURES: Feature[] = [
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
+      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods & recipes, Recently deleted " +
       "meals, Support & legal.",
   },
   {

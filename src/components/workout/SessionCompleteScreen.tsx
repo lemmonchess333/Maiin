@@ -650,7 +650,6 @@ export default function SessionCompleteScreen({
                     fullWidth
                     size="lg"
                     variant="secondary"
-                    on="page"
                     onClick={() => {
                       haptic("light");
                       onEdit();
@@ -912,7 +911,6 @@ export default function SessionCompleteScreen({
               <div className="flex gap-3">
                 <Button
                   variant="outline"
-                  on="page"
                   size="lg"
                   className="flex-1"
                   onClick={() => {

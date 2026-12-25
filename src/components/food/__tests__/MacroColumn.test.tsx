@@ -505,8 +505,7 @@ describe("MacroColumn — compact size", () => {
       />
     );
     const icon = container.querySelector("svg")!;
-    const number =
-      container.querySelector("[data-macro-unit]")!.parentElement!;
+    const number = container.querySelector("[data-macro-unit]")!.parentElement!;
     const track = container.querySelector<HTMLElement>("[data-macro-bar]")!;
     const out = {
       icon: icon.getAttribute("class") ?? "",

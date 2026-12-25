@@ -271,7 +271,6 @@ export default function ShareComposerSheet() {
           <Button
             fullWidth
             variant="secondary"
-            on="page"
             onClick={() => choose("followers")}
             disabled={captionIsProfane || held || unchecked}
             leftIcon={<Users className="size-4 shrink-0" aria-hidden="true" />}
@@ -281,7 +280,6 @@ export default function ShareComposerSheet() {
           <Button
             fullWidth
             variant="secondary"
-            on="page"
             onClick={() => choose("public")}
             disabled={captionIsProfane || held || unchecked}
             leftIcon={<Globe className="size-4 shrink-0" aria-hidden="true" />}
@@ -291,7 +289,6 @@ export default function ShareComposerSheet() {
           <Button
             fullWidth
             variant="secondary"
-            on="page"
             onClick={skip}
             leftIcon={<EyeOff className="size-4 shrink-0" aria-hidden="true" />}
           >

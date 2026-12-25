@@ -167,7 +167,8 @@ function titleSize(title: string): number {
 
 /** The title, in the display face. It grows with the text size to a third
  *  over, and its longest word always fits the line: a letter of the cut is
- *  about 0.76 em wide. */
+ *  about 0.76 em wide, and a W or an M a third of one more ("Women’s" ran
+ *  2px past its line). */
 export function HeroTitle({
   title,
   as: Tag = "h2",
@@ -181,7 +182,10 @@ export function HeroTitle({
      "Push" and an "A" alone on the line under it. */
   const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
   const words = held ? [...head.trim().split(" "), held] : title.split(" ");
-  const longest = Math.max(...words.map((w) => w.length), 1);
+  const longest = Math.max(
+    ...words.map((w) => w.length + 0.3 * (w.match(/[mw]/gi)?.length ?? 0)),
+    1
+  );
   return (
     <Tag
       className="photo-hero__title mt-1.5 text-foreground text-balance"

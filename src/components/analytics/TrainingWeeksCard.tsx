@@ -246,11 +246,24 @@ export default function TrainingWeeksCard({
           as PeriodSummaryCard does: at larger text "52.8k" was wider than
           a third of the card. Wide-first. */}
       <div className="@container">
-        <div className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-2">
+        <div className="grid grid-cols-[repeat(3,auto)] @max-[16em]:grid-cols-1 gap-2">
           {figures.map((f) => (
             <div key={f.label} className="min-w-0">
               <span className="block whitespace-nowrap text-h2 font-extrabold font-figure text-foreground">
-                {f.value}
+                {/* A time's units are words, so they step back from its
+                    figures. */}
+                {f.value.split(/( ?(?:h|min)\b ?)/).map((part, i) =>
+                  i % 2 ? (
+                    <span
+                      key={i}
+                      className="font-sans text-sm font-normal text-muted-foreground"
+                    >
+                      {part}
+                    </span>
+                  ) : (
+                    part
+                  )
+                )}
               </span>
               <span className="block text-sm text-muted-foreground truncate">
                 {f.label}

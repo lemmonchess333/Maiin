@@ -123,13 +123,15 @@ describe("HeartRateZonesSection", () => {
     /* It said "Live heart rate streams in the app during runs (Apple
        Watch / HealthKit)", and no heart-rate source exists on any
        platform (heartRateSource.ts). */
-    /* The line under the max says it, once. A footer under the zones,
+    /* The line under the max says it, once, and the rest of it runs the
+       width of the card under the row. A footer under the zones,
        "Zones come from your age, or from the max heart rate you enter.",
        said the same thing again and went. */
     renderSection();
+    expect(screen.getByText("An estimate from your age")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."
+        "The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Zones come from/)).toBeNull();
@@ -146,7 +148,7 @@ describe("HeartRateZonesSection", () => {
     renderSection();
     const set = screen.getByRole("button", { name: "Set" });
     expect(set.className).toContain("min-h-[44px]");
-    expect(set.className).toContain("bg-muted");
+    expect(set.className).toContain("bg-[var(--quiet-fill)]");
   });
 
   it("draws Set max HR and its Save in the run coral at full size", () => {

@@ -154,6 +154,7 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
       </div>
       <SegmentedControl
         ariaLabel="Followers or following"
+        size="sm"
         options={[
           { value: "followers", label: "Followers" },
           { value: "following", label: "Following" },
@@ -194,7 +195,7 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
       ) : status === "loading" ? (
         <ul
           aria-label={`Loading ${title.toLowerCase()}`}
-          className="rounded-2xl bg-card px-4 surface-flat"
+          className="rounded-2xl bg-card px-[16px] surface-flat"
         >
           {[0, 1, 2].map((i) => (
             <li
@@ -226,9 +227,12 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
         />
       ) : (
         <>
+          {/* Gutters in px: at the largest text size on a 320 px screen
+              they grew with the words and left a name of seven letters
+              too narrow a line to stay whole. */}
           <ul
             aria-label={title}
-            className="rounded-2xl bg-card px-4 surface-flat"
+            className="rounded-2xl bg-card px-[16px] surface-flat"
           >
             {shown.map((person) => (
               <li
@@ -237,7 +241,7 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
               >
                 <Link
                   to={`/user/${person.uid}`}
-                  className="flex min-h-[44px] min-w-0 flex-1 basis-40 items-center gap-3"
+                  className="flex min-h-[44px] min-w-0 flex-1 basis-40 items-center gap-[12px]"
                 >
                   <BlockAwareAvatar
                     uid={person.uid}
@@ -270,7 +274,6 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           {next && (
             <Button
               variant="secondary"
-              on="page"
               fullWidth
               loading={more}
               onClick={() => void loadMore()}

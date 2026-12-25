@@ -84,7 +84,7 @@ describe("WeightTile", function () {
     // aria-label does NOT announce the raw figure.
     const tile = screen.getByRole("button", {
       // The tile's words as drawn lead the name (WCAG 2.5.3).
-      name: /^Weight, Trending down, Logged today\. Tap to log weight\.$/,
+      name: /^Weight, Trending down, Logged today\. Log weight$/,
     });
     expect(tile).toBeInTheDocument();
     expect(tile.getAttribute("aria-label") || "").not.toContain("75.4");
@@ -200,9 +200,26 @@ describe("WeightTile", function () {
     expect(screen.getByText("lb")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /^Weight 12 st 7 lb, Logged today\. Tap to log weight\.$/,
+        name: /^Weight 12 st 7 lb, Logged today\. Log weight$/,
       })
     ).toBeInTheDocument();
+  });
+
+  it("has the pill's words in its name, in the order they are drawn", function () {
+    render(
+      <WeightTile
+        lastWeight="70.0"
+        weightUnit="kg"
+        onLogWeight={vi.fn()}
+        lastWeightDate="From profile"
+        syncStatus="Waiting to sync"
+      />
+    );
+    const tile = screen.getByRole("button", { name: /^Weight/ });
+    const words = (text: string) => text.match(/[\p{L}\d.]+/gu)!.join(" ");
+    expect(words(tile.getAttribute("aria-label")!.replace(/\. /g, " "))).toBe(
+      words(tile.textContent!)
+    );
   });
 
   it("shows a 7-day trend sparkline and signed delta when 2+ weigh-ins exist, hidden under hideNumber", function () {

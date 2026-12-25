@@ -2,7 +2,7 @@ import { useId, useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { effortQuestion } from "@/features/program/effortCue";
+import { RPE_OPTIONS, rpeReserveWords } from "@/features/program/effortCue";
 import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { kitLoadIn, kitLoadToKg } from "@/features/program/loadSteps";
@@ -55,7 +55,6 @@ export default function EditSetSheet({
   const [weight, setWeight] = useState(shownWeight);
   const [reps, setReps] = useState(String(set.reps));
   const [rpe, setRpe] = useState(set.rpe);
-  const effort = effortQuestion(timed);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<SetQuestion | null>(null);
@@ -163,13 +162,21 @@ export default function EditSetSheet({
         {askEffort && (
           <div className="space-y-2">
             <div className="flex min-h-[32px] items-center justify-between gap-2 text-sm">
-              <span>{effort.title}</span>
+              <span>
+                Effort (RPE)
+                {rpe !== undefined && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {rpe}, {rpeReserveWords(rpe)}
+                  </span>
+                )}
+              </span>
               {rpe !== undefined && (
                 <Button
                   variant="ghost"
                   disabled={saving}
                   className="-my-2 -mr-2 px-2 text-muted-foreground"
-                  aria-label={`Clear ${effort.title.toLowerCase()}`}
+                  aria-label="Clear effort"
                   onClick={() => {
                     haptic("soft");
                     setRpe(undefined);
@@ -180,10 +187,10 @@ export default function EditSetSheet({
               )}
             </div>
             <SegmentedControl
-              ariaLabel={effort.title}
+              ariaLabel="Effort (RPE)"
               layout="wrap"
               value={rpe ?? null}
-              options={effort.halves}
+              options={RPE_OPTIONS.map((value) => ({ value, label: value }))}
               disabled={saving}
               onChange={(next) => {
                 haptic("select");
@@ -233,7 +240,6 @@ export default function EditSetSheet({
             {onChangeType && (
               <Button
                 variant="secondary"
-                on="page"
                 fullWidth
                 disabled={saving}
                 onClick={() => {

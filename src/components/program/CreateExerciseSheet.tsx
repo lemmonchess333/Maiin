@@ -208,7 +208,7 @@ export default function CreateExerciseSheet({
                 }}
                 className={cn(
                   "h-auto justify-between gap-2 whitespace-normal rounded-xl px-3 py-2.5 text-left text-foreground",
-                  optionTile(mechanic === value)
+                  optionTile(mechanic === value, "sheet")
                 )}
               >
                 <span className="min-w-0">

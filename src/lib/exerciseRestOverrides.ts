@@ -49,7 +49,8 @@ export function writeExerciseRestOverride(
   return next;
 }
 
-/** Compact human-readable rest label, e.g. "45 s", "1:15", "2:30". */
+/** A rest or a hold in few letters: "45 s", "1:15", "2:30". The hold's ring
+ *  and the button under it both read this, so one time is written one way. */
 export function formatRestChipLabel(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
   if (whole < 60) return `${whole} s`;

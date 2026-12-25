@@ -1,3 +1,4 @@
+import ShowAll from "@/components/ui/ShowAll";
 import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -26,9 +27,10 @@ import PRCard, {
 import { samePRSet, runningPRKey, liftPRKey } from "@/lib/prSetIdentity";
 
 const LIFT_PR_DEFAULT_LIMIT = 8;
-/** Search and the muscle chips come in once the list is long enough to
- *  hunt through; fourteen lifts are two flicks of a thumb. */
-const LIFT_FILTER_FROM = 25;
+/** Search and the muscle chips come in once there are more lifts than a
+ *  glance takes in: the newest best comes first, so an older one is found by
+ *  its name. */
+const LIFT_FILTER_FROM = 6;
 
 type BestsSport = "lift" | "run";
 const SPORTS: SegmentedOption<BestsSport>[] = [
@@ -281,7 +283,6 @@ function LiftPRList({
     !expanded &&
     filtered.length > collapseAfter;
   const visible = collapsed ? filtered.slice(0, collapseAfter) : filtered;
-  const hiddenCount = filtered.length - visible.length;
 
   return (
     <div className="rounded-2xl bg-card overflow-hidden surface-flat">
@@ -356,36 +357,19 @@ function LiftPRList({
               <LiftPRRow key={pr.name} pr={pr} />
             ))}
           </div>
-          {hiddenCount > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              fullWidth
-              onClick={() => {
-                haptic("select");
-                setExpanded(true);
-              }}
-              className="rounded-none text-sm font-medium text-foreground"
-            >
-              Show all {filtered.length}
-            </Button>
-          )}
-          {!isFiltered &&
-            expanded &&
-            filtered.length > (collapseAfter ?? Infinity) && (
-              <Button
-                type="button"
-                variant="ghost"
-                fullWidth
-                onClick={() => {
+          {!isFiltered && filtered.length > (collapseAfter ?? Infinity) && (
+            <div className="px-4 pb-1">
+              <ShowAll
+                open={expanded}
+                onToggle={() => {
                   haptic("select");
-                  setExpanded(false);
+                  setExpanded((v) => !v);
                 }}
-                className="rounded-none text-sm font-medium text-muted-foreground"
-              >
-                Show fewer
-              </Button>
-            )}
+                count={filtered.length}
+                noun="exercises"
+              />
+            </div>
+          )}
         </>
       ) : isFiltered ? (
         <div className="px-4 py-6 space-y-2">
@@ -515,6 +499,7 @@ export default function PRsTab({
       {both && (
         <SegmentedControl
           ariaLabel="Sport"
+          size="sm"
           options={SPORTS}
           value={sport}
           onChange={setChosen}

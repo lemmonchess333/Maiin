@@ -34,7 +34,7 @@ export default function WidgetsRow({ sessions }: { sessions: number }) {
       className={cardClasses({
         size: "compact",
         tone: "flat",
-        className: "flex items-center gap-1",
+        className: "@container flex items-center gap-1",
       })}
     >
       <Link
@@ -49,7 +49,7 @@ export default function WidgetsRow({ sessions }: { sessions: number }) {
         )}
       >
         <LayoutGrid
-          className="size-5 shrink-0 text-muted-foreground"
+          className="size-5 shrink-0 text-muted-foreground @max-[10em]:hidden"
           aria-hidden="true"
         />
         <span className="min-w-0 flex-1">

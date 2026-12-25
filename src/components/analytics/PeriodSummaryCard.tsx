@@ -235,9 +235,10 @@ export default function PeriodSummaryCard({
         )}
       </div>
 
-      {/* The figures are the chart's switch. Their backgrounds reach into
-          the card's padding, so the numbers still start on the title's
-          edge. */}
+      {/* The figures are the chart's switch: the one drawn stands on a bar
+          of ink. In light it was a grey box with a grey outline, and an
+          outline there means "type here". Their padding reaches into the
+          card's, so the numbers still start on the title's edge. */}
       {/* Three across while 16em of card allows (a 320px phone at the
           designed size), one per row below that: at larger text "52.8k"
           was wider than a third of the card. */}
@@ -262,12 +263,20 @@ export default function PeriodSummaryCard({
                 onClick={() => choose(i)}
                 onKeyDown={(event) => onKeyDown(event, i)}
                 className={cn(
-                  "min-w-0 rounded-lg px-2 py-2 text-left",
+                  "relative min-w-0 rounded-lg px-2 py-2 text-left",
                   "active:scale-[0.97] motion-safe:transition-[background-color,scale]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  selected && "bg-muted ring-1 ring-inset ring-border"
+                  selected &&
+                    "dark:bg-muted dark:ring-1 dark:ring-inset dark:ring-border"
                 )}
               >
+                {selected && (
+                  <span
+                    aria-hidden="true"
+                    data-picked-bar=""
+                    className="absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-foreground dark:hidden"
+                  />
+                )}
                 <span className="block text-h2 font-extrabold font-figure text-foreground">
                   {f.value}
                 </span>

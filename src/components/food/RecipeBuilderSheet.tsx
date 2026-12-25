@@ -8,7 +8,7 @@ import IconButton from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
 import PortionFigures from "@/components/nutrition/PortionFigures";
-import FigureField from "./FigureField";
+import FigureField, { FigureTrio } from "./FigureField";
 import FoodNameField from "./FoodNameField";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
@@ -629,7 +629,7 @@ export default function RecipeBuilderSheet({
                 type="text"
                 aria-label="Search ingredients"
                 value={searchQuery}
-                placeholder="Search your pantry or food library"
+                placeholder="Search My foods or the food library"
                 disabled={saving || atLimit}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="ds-input py-3 pl-9 pr-3 text-base"
@@ -655,7 +655,7 @@ export default function RecipeBuilderSheet({
                           {ingredient.name}
                         </p>
                         <p className="text-xs text-muted-foreground truncate">
-                          {source === "pantry" ? "Pantry · " : ""}
+                          {source === "pantry" ? "My foods · " : ""}
                           {ingredient.servingSize} ·{" "}
                           {formatCalories(ingredient.calories)} {CALORIE_UNIT} ·
                           P {formatMacro(ingredient.protein)}g
@@ -739,9 +739,9 @@ export default function RecipeBuilderSheet({
                     />
                   </div>
                   {MANUAL_FIGURES.slice(0, 1).map(manualFigure)}
-                  <div className="grid grid-cols-3 gap-2">
+                  <FigureTrio>
                     {MANUAL_FIGURES.slice(1).map(manualFigure)}
-                  </div>
+                  </FigureTrio>
                 </div>
                 {(manualInvalid || manualBlocked) && (
                   <p
@@ -838,7 +838,7 @@ export default function RecipeBuilderSheet({
                 onDelete();
               }}
             >
-              Remove from pantry
+              Remove from My foods
             </Button>
           )}
         </div>

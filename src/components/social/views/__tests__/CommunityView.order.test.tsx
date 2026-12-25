@@ -233,10 +233,11 @@ describe("the Together page's order", () => {
       name: "Your challenges",
     });
     expect(before(weekly, joined)).toBe(true);
-    // The league closes the section: one row, under the challenges.
-    const league = within(week).getByRole("link", { name: /^Weekly league/ });
-    expect(before(joined, league)).toBe(true);
-    expect(league).toHaveAttribute("href", "/league");
+    // The league is not in This week: there it pushed Discover's search
+    // behind the tab bar (owner's layout, 25 December 2026).
+    expect(within(week).queryByRole("link", { name: /^Weekly league/ })).toBe(
+      null
+    );
 
     const circles = screen.getByRole("region", { name: "Circles" });
     expect(
@@ -252,6 +253,12 @@ describe("the Together page's order", () => {
     expect(
       before(within(discover).getByRole("heading", { name: "Spaces" }), toJoin)
     ).toBe(true);
+    // One quiet row for the league closes the page.
+    const league = within(discover).getByRole("link", {
+      name: /^Weekly league/,
+    });
+    expect(before(toJoin, league)).toBe(true);
+    expect(league).toHaveAttribute("href", "/league");
   });
 
   it("leads the Circles with a live one, ahead of one still waiting on its invite", async () => {

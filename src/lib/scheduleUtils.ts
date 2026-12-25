@@ -182,10 +182,10 @@ export function fewestDaysFor(liftDays: number, runDays: number): number {
  * 28 November 2026: setup asks the usual days on one screen, "Lay it out
  * for me" the default). Their days take the sessions in the same priority
  * as the default week (`SLOT_ORDER`: Mon, Wed, Fri, Tue, Thu, Sat, Sun)
- * and the same rules (`generateSchedule`): lifts and runs alternate, a day
- * holds one session while there are days enough, and the rest pair a lift
- * with a run. A day they did not pick is a rest day. Null when the days
- * cannot hold the week (fewer than `fewestDaysFor`).
+ * and the same rules (`generateSchedule`, `withLiftsSpaced`): lifts and runs
+ * alternate, a day holds one session while there are days enough, and the
+ * rest pair a lift with a run. A day they did not pick is a rest day. Null
+ * when the days cannot hold the week (fewer than `fewestDaysFor`).
  */
 export function weekScheduleOnDays(
   liftDays: number,
@@ -219,7 +219,7 @@ export function weekScheduleOnDays(
     pattern.forEach((type, i) => {
       schedule[order[i]].type = type;
     });
-    return schedule;
+    return withLiftsSpaced(schedule, order);
   }
   const bothCount = total - order.length;
   return assembleSlots(
@@ -317,7 +317,10 @@ export function isValidWeekSchedule(
  * to Saturday when Sunday is taken: the one that leaves the runs most
  * spread out, so the long run doesn't land beside another run where the
  * week has room (Mon, Wed, Fri becomes Wed, Fri, Sun, not Mon, Wed, Sun).
- * A week with no free weekend day stays as it is, and so do the lift days.
+ * A week with no free weekend day keeps its run days.
+ *
+ * Then its lifts are spaced where they sit side by side and need not
+ * (`withLiftsSpaced`).
  *
  * `generateSchedule` stays the week derived for a profile that never stored
  * one (`backfillWeekScheduleIfMissing`, the calendar's fallback), so a plan
@@ -333,7 +336,9 @@ export function defaultWeekSchedule(
   runDays: number,
   bothWeekendDays = false
 ): ScheduleDay[] {
-  const first = weekendRunWeek(generateSchedule(liftDays, runDays));
+  const first = withLiftsSpaced(
+    weekendRunWeek(generateSchedule(liftDays, runDays))
+  );
   return bothWeekendDays ? weekendRunWeek(first, true) : first;
 }
 
@@ -378,6 +383,86 @@ function weekendRunWeek(schedule: ScheduleDay[], both = false): ScheduleDay[] {
         ? { ...d, type: "run" }
         : d
   );
+}
+
+/**
+ * `schedule` with its lift days no further in a row than they have to be, on
+ * `days` (owner, 24 December 2026). `generateSchedule` alternates lifts and
+ * runs through `SLOT_ORDER`, not through the week, so its later sessions land
+ * between the first ones: three lifts and three runs came out lift, run, run,
+ * lift, lift, run, two full-body days side by side, and five lifts and two
+ * runs lifted Thursday to Monday with the long run on a Tuesday.
+ *
+ * A week whose lifts are already as far apart as they can be is returned as
+ * it is, and so is one with no runs. Otherwise, in order: the shortest stretch
+ * of lift days, round the week; a run on Sunday, else Saturday (Run20 (2));
+ * the runs spread out, and the fewest side by side; no lift the day before
+ * the long run (Lift13); the fewest days changed; then the days filled first.
+ *
+ * Only where every session has a day of its own. Which lift a run shares a
+ * day with is Eng1 call 1's, which waits until after launch (Ship2).
+ */
+function withLiftsSpaced(
+  schedule: ScheduleDay[],
+  days: readonly number[] = SLOT_ORDER
+): ScheduleDay[] {
+  const on = (type: DayType) =>
+    schedule.filter((d) => d.type === type).map((d) => d.day);
+  const lifts = on("lift");
+  const runs = on("run");
+  if (runs.length === 0 || on("both").length > 0) return schedule;
+  let best: { lifts: number[]; runs: number[]; score: number[] } | null = null;
+  for (const l of choose(days, lifts.length)) {
+    const free = days.filter((d) => !l.includes(d));
+    for (const r of choose(free, runs.length)) {
+      const longDay = [0, 6].find((d) => r.includes(d));
+      const gaps = circularGaps(r);
+      const kept =
+        l.filter((d) => lifts.includes(d)).length +
+        r.filter((d) => runs.includes(d)).length;
+      const score = [
+        -longestStretch(l),
+        longDay === undefined ? 0 : longDay === 0 ? 2 : 1,
+        Math.min(...gaps),
+        -gaps.filter((gap) => gap === 1).length,
+        longDay !== undefined && l.includes((longDay + 6) % 7) ? 0 : 1,
+        kept,
+        ...l.map((d) => -SLOT_ORDER.indexOf(d)),
+      ];
+      if (!best || isBetter(score, best.score))
+        best = { lifts: l, runs: r, score };
+    }
+  }
+  if (!best || longestStretch(best.lifts) === longestStretch(lifts))
+    return schedule;
+  const { lifts: liftDays, runs: runDays } = best;
+  return schedule.map(({ day }) => ({
+    day,
+    type: liftDays.includes(day)
+      ? "lift"
+      : runDays.includes(day)
+        ? "run"
+        : "rest",
+  }));
+}
+
+/** The most of `days` in a row, round the week (Sunday, then Monday). */
+function longestStretch(days: readonly number[]): number {
+  if (days.length === 7) return 7;
+  const stretchFrom = (day: number): number =>
+    days.includes(day) ? 1 + stretchFrom((day + 1) % 7) : 0;
+  return Math.max(0, ...days.map(stretchFrom));
+}
+
+/** Every way to choose `n` of `items`, in order. */
+export function choose<T>(items: readonly T[], n: number): T[][] {
+  if (n === 0) return [[]];
+  if (items.length < n) return [];
+  const [head, ...tail] = items;
+  return [
+    ...choose(tail, n - 1).map((rest) => [head, ...rest]),
+    ...choose(tail, n),
+  ];
 }
 
 /** The days between each run and the next, round the week (Sunday to

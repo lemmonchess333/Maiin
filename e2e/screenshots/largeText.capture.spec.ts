@@ -14,11 +14,11 @@
  * on Following and on Explore, a Space, a profile and its followers and
  * following, Settings and every section of it, Train's exercise menu, a
  * workout, a run before, during and after, the exercise, run and workout
- * detail pages, the Weekly review, sign-up, setup (with the health-details
- * agreement, and its Not now) and the Pro page, and the same agreement as
+ * detail pages, a run's 3D flyover, the Weekly review, sign-up, setup
+ * (with the health-details agreement, and its Not now) and the Pro page, and the same agreement as
  * an account set up before it meets it, before the app. The
  * sheets: the weight log,
- * the streak's days, Social's notifications and a run's share and
+ * the streak's days, Social's notifications and a run's share, options and
  * rename sheets,
  * with Food's two above.
  *
@@ -62,7 +62,7 @@ import { setTestUserTier } from "../helpers/testUserTier";
 import { emulatorActive } from "../helpers/emulator";
 import { SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleCommunity } from "../helpers/settleCommunity";
-import { brokenWords, layoutBreaks } from "../helpers/layoutBreaks";
+import { brokenWords, cutChoices, layoutBreaks } from "../helpers/layoutBreaks";
 import {
   openCircuit,
   runCircuitClock,
@@ -213,6 +213,20 @@ test.describe("large text", () => {
     });
   }
 
+  /** `measure`, and the words of the screen's switch at those sizes and at
+   *  the normal one, where a 320px phone cut "Leaderboard". */
+  async function measureWithSwitch(
+    page: Page,
+    screen: string,
+    width: number,
+    found: string[],
+    name: string
+  ) {
+    for (const cut of await cutChoices(page, name))
+      found.push(`${screen} ${width}px 100%: ${cut}`);
+    await measure(page, screen, width, found, (p) => cutChoices(p, name));
+  }
+
   /** Waits for a screen's marker, then closes anything that opened over it. */
   async function ready(page: Page, marker: ReturnType<Page["getByRole"]>) {
     await marker.waitFor({ state: "visible", timeout: 20_000 });
@@ -249,6 +263,25 @@ test.describe("large text", () => {
             ? [
                 `cuts "${radio.textContent?.trim()}" by ${Math.round(over)}px in the feed's source switch`,
               ]
+            : [];
+        })
+      );
+  }
+
+  /* A flight does not scroll, so a control its words push down is off the
+     screen for good, which the checks above, all of width, cannot see. */
+  async function offTheFoot(page: Page): Promise<string[]> {
+    return page
+      .getByRole("dialog")
+      .locator("button, [role=slider]")
+      .evaluateAll((controls) =>
+        controls.flatMap((control) => {
+          const { top, bottom } = control.getBoundingClientRect();
+          const past = Math.max(-top, bottom - window.innerHeight);
+          const name =
+            control.getAttribute("aria-label") ?? control.textContent?.trim();
+          return past > 1
+            ? [`"${name}" is ${Math.round(past)}px off the screen`]
             : [];
         })
       );
@@ -462,7 +495,7 @@ test.describe("large text", () => {
 
       await page.goto("run");
       await page.waitForTimeout(2500);
-      await measure(page, "run-start", width, found);
+      await measureWithSwitch(page, "run-start", width, found, "Run location");
       const freeRun = page.getByRole("button", { name: /free run/i }).first();
       const launch = page
         .getByRole("button", { name: /^start( run)?$/i })
@@ -785,9 +818,15 @@ test.describe("large text", () => {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
 
-      // The same run's rename sheet.
-      await page.getByRole("button", { name: "Rename run" }).click();
+      // The same run's options, and the rename sheet they open.
+      await page.getByRole("button", { name: "More", exact: true }).click();
       await dialog.waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(800);
+      await measure(page, "run-options-sheet", width, found);
+      await dialog.getByRole("button", { name: "Rename run" }).click();
+      await page
+        .getByRole("dialog", { name: "Rename run" })
+        .waitFor({ timeout: 10_000 });
       await page.waitForTimeout(800);
       await measure(page, "rename-run-sheet", width, found);
 
@@ -807,7 +846,7 @@ test.describe("large text", () => {
         await link.click();
         await page.waitForURL((url) => url.pathname.includes(href));
         await page.waitForTimeout(2000);
-        await measure(page, screen, width, found);
+        await measureWithSwitch(page, screen, width, found, "Exercise view");
       };
 
       await follow("history?view=lifting", "/history/exercise/", "exercise");
@@ -820,6 +859,11 @@ test.describe("large text", () => {
         await ready(page, page.getByRole("heading").first());
         await page.waitForTimeout(1000);
         await measure(page, screen, width, found);
+        if (screen !== "run-detail") continue;
+        await page.getByRole("button", { name: "3D Flyover" }).click();
+        await page.getByRole("slider", { name: "Flyover timeline" }).waitFor();
+        await measure(page, "flyover", width, found, offTheFoot);
+        await page.keyboard.press("Escape");
       }
 
       // The recap's first card, not the spinner in front of it: the page's

@@ -232,17 +232,23 @@ export const THEME = {
     slow: "#EDA8B7",
   },
   /* Heart-rate zone 5, the hottest step of the zones' scale (teal, green,
-     two ambers, then this; RunBottomSheet). A raspberry, so it is
+     amber, orange, then this; RunBottomSheet). A raspberry, so it is
      neither the running coral nor the error red: 17.0 from coral and 26.8
-     from #EF4444 in normal vision (CIEDE2000). Against zone 4's amber it
-     measures 49.4 normal, 40.7 deutan 100 and 52.4 protan 100 (amber
-     against coral measures 18.9 deutan); its nearest other zone is teal,
+     from #EF4444 in normal vision (CIEDE2000). Against zone 4's orange
+     it measures 40.3 normal, 40.2 deutan 100 and 49.9 protan 100; its nearest other zone is teal,
      11.1 at deutan 100. It is the 10 px dot beside "HR Z5", 3.2:1 on the stats
      pill: under 4.5:1, so the bpm keeps the stat colour. The steps that
      clear 4.5:1 there are violet (lifting's purple), pale, under 15 from
      coral, or under 9.6 from teal under colour blindness. `paceScale.test.ts` holds
      the numbers. */
   hrZoneMax: "#CD1D93",
+  /* Heart-rate zone 4, between zone 3's amber and zone 5's raspberry: a
+     clear orange, in both themes and on the live run. It was the warning
+     amber, which stands 1.06:1 beside zone 3 in dark and was the duller of
+     the two, so the harder zone looked the easier. 22.4 from zone 3 in
+     normal vision and 11.2 at deutan 100 (CIEDE2000); 5.0:1 on the dark
+     card and 3.6:1 on the white one. */
+  hrZoneHard: "#EA580C",
 } as const;
 
 export type MacroKey = keyof typeof THEME.macros;

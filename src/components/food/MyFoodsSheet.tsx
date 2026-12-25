@@ -103,7 +103,7 @@ export default function MyFoodsSheet({
         if (!next && !loggingId) onClose();
       }}
       title="My foods & recipes"
-      description="Custom foods and recipes you saved to your pantry."
+      description="Custom foods and recipes you saved."
       dismissible={!loggingId}
       maxHeight="max-h-[85dvh]"
     >
@@ -192,7 +192,7 @@ export default function MyFoodsSheet({
               compact
               icon={BookOpen}
               headline="No saved foods or recipes yet"
-              sub="Create a homemade recipe from ingredients or save a custom food you eat often. They stay in your pantry permanently."
+              sub="Create a homemade recipe from ingredients or save a custom food you eat often. They stay here permanently."
             />
           </Card>
         ) : visible.length === 0 ? (

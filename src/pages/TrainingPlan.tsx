@@ -331,11 +331,7 @@ export default function TrainingPlan() {
             // history returns to it rather than to a fresh plan.
             returnState: location.state,
           }}
-          /* Its word ends on the page's margin. */
-          className={buttonClasses({
-            variant: "ghost",
-            className: "-mr-[16px]",
-          })}
+          className={buttonClasses({ variant: "ghost" })}
         >
           History
         </Link>
@@ -481,7 +477,7 @@ export default function TrainingPlan() {
                     ]}
                   />
                 )}
-              <Card size="compact" tone="flat">
+              <Card tone="flat">
                 <PlanShapeChart
                   outline={planShapeView.outline}
                   shape={planShapeView.shape}
@@ -979,7 +975,7 @@ export default function TrainingPlan() {
           </section>
           <section className="space-y-2" aria-label="Programme setup">
             <SectionHeading size="compact">Plan settings</SectionHeading>
-            <ul className="@container rounded-xl bg-card overflow-hidden *:row-divider *:[--row-start:46px] @max-[14em]:*:[--row-start:16px] surface-flat">
+            <ul className="@container rounded-xl bg-card overflow-hidden surface-flat">
               <SettingsRow
                 icon={CalendarCog}
                 label="Usual weekly layout"
@@ -990,44 +986,18 @@ export default function TrainingPlan() {
                 }
                 onClick={() => setLayout(true)}
               />
-              <li>
-                <Link
-                  to="/settings/lift-plan"
-                  onClick={() => haptic("light")}
-                  className="w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99]"
-                >
-                  <LiftIcon
-                    className="size-[18px] shrink-0 text-lifting @max-[14em]:hidden"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-                    Lift plan
-                  </span>
-                  <ChevronRight
-                    className="size-[16px] text-muted-foreground shrink-0"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/settings/run-plan"
-                  onClick={() => haptic("light")}
-                  className="w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99]"
-                >
-                  <RunIcon
-                    className="size-[18px] shrink-0 text-running @max-[14em]:hidden"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-                    Run plan
-                  </span>
-                  <ChevronRight
-                    className="size-[16px] text-muted-foreground shrink-0"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
+              <SettingsRow
+                icon={LiftIcon}
+                iconClassName="text-lifting"
+                label="Lift plan"
+                to="/settings/lift-plan"
+              />
+              <SettingsRow
+                icon={RunIcon}
+                iconClassName="text-running"
+                label="Run plan"
+                to="/settings/run-plan"
+              />
               {programState.workouts.length > 0 &&
                 typeof startTrainingBlock === "function" &&
                 (programState.trainingBlock ||

@@ -38,7 +38,8 @@ function WeightSparkline({ points }: { points: readonly number[] }) {
       <polyline
         fill="none"
         stroke="hsl(var(--muted-foreground))"
-        strokeOpacity={0.65}
+        // 3:1 on the card in light, where 65% of this grey was 2.8:1.
+        className="[stroke-opacity:0.75] dark:[stroke-opacity:0.65]"
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -158,18 +159,22 @@ export default function WeightTile({
   /* Each label starts with the tile's words in the order they are drawn
      ("Weight 75.4 kg, Logged today"): Voice Control is spoken to with
      the words on the screen, so all of them are in the name, first
-     (WCAG 2.5.3, Label in Name). A visible sync line is one of them. */
+     (WCAG 2.5.3, Label in Name). A visible sync line is one of them, and
+     so are the pill's own words, before it. */
   const sync = syncStatus ? `, ${syncStatus}` : "";
+  const act = showLogPill
+    ? `. Log weight${sync}`
+    : `${sync}. Tap to log weight.`;
   const formattedSpokenWeight = stoneParts
     ? lastWeight
     : `${lastWeight} ${weightUnitDisplay}`;
   const weightAriaLabel = pending
     ? "Weight loading."
     : !lastWeight
-      ? `Weight. ${lastWeightDate}${sync}. Tap to log weight.`
+      ? `Weight. ${lastWeightDate}${act}`
       : hidden
-        ? `Weight, ${trendPhrase}, ${lastWeightDate}${sync}. Tap to log weight.`
-        : `Weight ${formattedSpokenWeight}, ${lastWeightDate}${sync}. Tap to log weight.`;
+        ? `Weight, ${trendPhrase}, ${lastWeightDate}${act}`
+        : `Weight ${formattedSpokenWeight}, ${lastWeightDate}${act}`;
   return (
     /* home-declutter pyramid: this component lives in the RIGHT column
        of the water/weight duo. h-full lets the weight tile stretch to

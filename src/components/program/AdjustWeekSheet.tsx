@@ -526,7 +526,6 @@ export default function AdjustWeekSheet({
             <div className="flex gap-2 pt-1">
               <Button
                 variant="outline"
-                on="page"
                 fullWidth
                 onClick={() => setStep({ kind: "intent" })}
                 disabled={busy}
@@ -569,7 +568,6 @@ export default function AdjustWeekSheet({
             <div className="flex gap-2 pt-1">
               <Button
                 variant="outline"
-                on="page"
                 fullWidth
                 onClick={() => setStep({ kind: "intent" })}
                 disabled={busy}

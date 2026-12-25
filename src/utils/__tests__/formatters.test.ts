@@ -9,6 +9,7 @@ import {
   formatDayMonthYear,
   formatClock,
   formatTimeOfDay,
+  keepHyphens,
   keepTogether,
   formatDayMonthLong,
   formatDayMonthYearLong,
@@ -193,6 +194,16 @@ describe("keepTogether", () => {
     expect(keepTogether("target 180 g")).toBe("target\u00A0180\u00A0g");
     expect(keepTogether("30 Aug")).toBe("30\u00A0Aug");
     expect(keepTogether("2,350")).toBe("2,350");
+  });
+});
+
+describe("keepHyphens", () => {
+  it("holds a hyphened word together, and leaves a dash or a minus alone", () => {
+    expect(keepHyphens("meals and weigh-ins")).toBe(
+      "meals and weigh-\u2060ins"
+    );
+    expect(keepHyphens("your 12-week trend")).toBe("your 12-\u2060week trend");
+    expect(keepHyphens("8–10 reps, -2 kg")).toBe("8–10 reps, -2 kg");
   });
 });
 

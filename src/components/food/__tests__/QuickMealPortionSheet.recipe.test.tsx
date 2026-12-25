@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
-import { group } from "@/test/localeGrouping";
+import { groupText } from "@/test/localeGrouping";
 import QuickMealPortionSheet from "../QuickMealPortionSheet";
 
 const weighedRecipeMeal: QuickAddItem = {
@@ -35,7 +35,7 @@ afterEach(cleanup);
 
 /** The calories lead, large; the macros are named under them. */
 function expectFigures(calories: number, protein: string) {
-  expect(screen.getByText(group(calories))).toBeInTheDocument();
+  expect(screen.getByText(groupText(calories))).toBeInTheDocument();
   expect(screen.getByText("Protein").parentElement).toHaveTextContent(protein);
 }
 
