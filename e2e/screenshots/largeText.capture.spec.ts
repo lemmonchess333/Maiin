@@ -62,7 +62,7 @@ import { setTestUserTier } from "../helpers/testUserTier";
 import { emulatorActive } from "../helpers/emulator";
 import { SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleCommunity } from "../helpers/settleCommunity";
-import { brokenWords, layoutBreaks } from "../helpers/layoutBreaks";
+import { brokenWords, cutChoices, layoutBreaks } from "../helpers/layoutBreaks";
 import {
   openCircuit,
   runCircuitClock,
@@ -211,6 +211,20 @@ test.describe("large text", () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "";
     });
+  }
+
+  /** `measure`, and the words of the screen's switch at those sizes and at
+   *  the normal one, where a 320px phone cut "Leaderboard". */
+  async function measureWithSwitch(
+    page: Page,
+    screen: string,
+    width: number,
+    found: string[],
+    name: string
+  ) {
+    for (const cut of await cutChoices(page, name))
+      found.push(`${screen} ${width}px 100%: ${cut}`);
+    await measure(page, screen, width, found, (p) => cutChoices(p, name));
   }
 
   /** Waits for a screen's marker, then closes anything that opened over it. */
@@ -481,7 +495,7 @@ test.describe("large text", () => {
 
       await page.goto("run");
       await page.waitForTimeout(2500);
-      await measure(page, "run-start", width, found);
+      await measureWithSwitch(page, "run-start", width, found, "Run location");
       const freeRun = page.getByRole("button", { name: /free run/i }).first();
       const launch = page
         .getByRole("button", { name: /^start( run)?$/i })
@@ -832,7 +846,7 @@ test.describe("large text", () => {
         await link.click();
         await page.waitForURL((url) => url.pathname.includes(href));
         await page.waitForTimeout(2000);
-        await measure(page, screen, width, found);
+        await measureWithSwitch(page, screen, width, found, "Exercise view");
       };
 
       await follow("history?view=lifting", "/history/exercise/", "exercise");

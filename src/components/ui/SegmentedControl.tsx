@@ -90,7 +90,10 @@ export interface SegmentedControlProps<T extends string | number> {
    *  rule 18 asks of a control row under a title (32-40pt), while each
    *  option keeps its 44pt hit area: the button stays 44 tall and the
    *  track and pill are drawn inside it. Track emphasis, fill layout only
-   *  (Train's Lift/Run switch); anything else draws the `md` track. */
+   *  (Train's Lift/Run switch); anything else draws the `md` track.
+   *  Its parts are equal until a label would be cut, then the longer
+   *  label takes what it needs, and a row too short for all of them
+   *  (large text on a narrow phone) wraps. */
   size?: "md" | "sm";
   /** Disable the whole group (e.g. a write in progress). */
   disabled?: boolean;
@@ -215,6 +218,35 @@ function SegmentedControl<T extends string | number>({
     };
   }
 
+  /** The part under the finger, or the nearest along the row it is on.
+   *  Measured, as a longer label can hold a wider part; equal parts where
+   *  nothing is laid out. */
+  function partUnder(x: number, y: number, track: DOMRect): number {
+    const parts = options.map((_, i) =>
+      btnRefs.current[i]?.getBoundingClientRect()
+    );
+    if (parts.some((part) => !part || part.width <= 0)) {
+      const share = (x - track.left) / (track.width / options.length);
+      return Math.max(0, Math.min(options.length - 1, Math.floor(share)));
+    }
+    const past = (at: number, from: number, to: number) =>
+      Math.max(from - at, 0, at - to);
+    let nearest = 0;
+    let least = Infinity;
+    parts.forEach((part, i) => {
+      if (!part) return;
+      // The row first, then the place along it.
+      const away =
+        past(y, part.top, part.bottom) * 10_000 +
+        past(x, part.left, part.right);
+      if (away < least) {
+        least = away;
+        nearest = i;
+      }
+    });
+    return nearest;
+  }
+
   function handleTrackPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
@@ -229,14 +261,7 @@ function SegmentedControl<T extends string | number>({
       drag.active = true;
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
-    const cellW = drag.rect.width / options.length;
-    const idx = Math.max(
-      0,
-      Math.min(
-        options.length - 1,
-        Math.floor((e.clientX - drag.rect.left) / cellW)
-      )
-    );
+    const idx = partUnder(e.clientX, e.clientY, drag.rect);
     if (idx !== drag.lastIndex && isOptionEnabled(idx)) {
       drag.lastIndex = idx;
       focusAndSelect(idx, false);
@@ -348,7 +373,7 @@ function SegmentedControl<T extends string | number>({
               ? /* The track is the group's own backdrop, inset 4px top
                    and bottom of the 44pt row: 36pt, 16pt corners, so
                    the 14pt pill 2px inside it is concentric. */
-                "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-xl before:bg-track dark:before:bg-muted before:content-['']"
+                "relative isolate flex-wrap gap-[2px] px-[2px] before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-xl before:bg-track dark:before:bg-muted before:content-['']"
               : cn(
                   "relative isolate gap-1 p-1 rounded-xl bg-track dark:bg-muted",
                   layout === "fill-wrap" && "flex-wrap"
@@ -385,7 +410,7 @@ function SegmentedControl<T extends string | number>({
               selected
                 ? "font-bold dark:font-semibold"
                 : "font-medium dark:font-semibold",
-              slim && "flex-1 min-w-0 rounded-[14px]",
+              slim && "flex-1 min-w-fit rounded-[14px]",
               // The md track's corner is 16px and its inset 4px.
               !slim &&
                 emphasis !== "tabs" &&
@@ -439,10 +464,11 @@ function SegmentedControl<T extends string | number>({
           >
             {slim ? (
               /* The pill: 32pt, its fill the selected state as on the
-                 md track. Equal parts end a label in "…" as there. */
+                 md track. Its inset is px, so larger text
+                 leaves the words the room. */
               <span
                 className={cn(
-                  "relative flex h-8 w-full min-w-0 items-center justify-center rounded-[14px] px-[4px]",
+                  "relative flex h-8 w-full min-w-0 items-center justify-center rounded-[14px] px-[2px]",
                   selected &&
                     !animateSlide &&
                     "bg-segment-thumb segment-pill-surface"

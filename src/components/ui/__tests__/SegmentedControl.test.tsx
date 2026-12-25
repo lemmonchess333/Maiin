@@ -499,6 +499,81 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     );
   });
 
+  /* An exercise's page read "Leaderbo…" at 320px, and at 393px with larger
+     text. jsdom lays nothing out, so the words themselves are measured in
+     largeText.capture.spec.ts (`cutChoices`). */
+  it("holds each part at its label's width, and wraps a row too short for them", () => {
+    const { group, lift, run } = renderSlim();
+    expect(group.className.split(" ")).toContain("flex-wrap");
+    for (const part of [lift, run]) {
+      const classes = part.className.split(" ");
+      expect(classes).toEqual(expect.arrayContaining(["flex-1", "min-w-fit"]));
+      expect(classes).not.toContain("min-w-0");
+    }
+  });
+
+  it("scrubs to the part under the finger when a longer label is wider", () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        ariaLabel="Exercise view"
+        value="progress"
+        onChange={onChange}
+        size="sm"
+        options={[
+          { value: "progress", label: "Progress" },
+          { value: "form", label: "Form" },
+          { value: "board", label: "Leaderboard" },
+        ]}
+      />
+    );
+    const box = (left: number, top: number, width: number) =>
+      ({
+        left,
+        top,
+        width,
+        height: 44,
+        right: left + width,
+        bottom: top + 44,
+      }) as DOMRect;
+    const group = screen.getByRole("radiogroup", { name: "Exercise view" });
+    const lay = (name: string, rect: DOMRect) =>
+      vi
+        .spyOn(screen.getByRole("radio", { name }), "getBoundingClientRect")
+        .mockReturnValue(rect);
+    vi.spyOn(group, "getBoundingClientRect").mockReturnValue(box(0, 0, 300));
+    lay("Progress", box(0, 0, 80));
+    lay("Form", box(80, 0, 80));
+    lay("Leaderboard", box(160, 0, 140));
+
+    // 170 is in the middle third, and already on Leaderboard.
+    const drag = (clientX: number, clientY: number) => {
+      fireEvent.pointerDown(group, {
+        pointerId: 1,
+        button: 0,
+        clientX: 20,
+        clientY: 22,
+      });
+      fireEvent.pointerMove(group, { pointerId: 1, clientX, clientY });
+      fireEvent.pointerUp(group, { pointerId: 1, clientX, clientY });
+    };
+    drag(170, 22);
+    expect(onChange).toHaveBeenLastCalledWith("board");
+
+    // Past the end of the track, the last part of the row the finger is on.
+    onChange.mockClear();
+    drag(400, 22);
+    expect(onChange).toHaveBeenLastCalledWith("board");
+
+    // Wrapped, the long label has a row of its own.
+    lay("Progress", box(0, 0, 150));
+    lay("Form", box(150, 0, 150));
+    lay("Leaderboard", box(0, 46, 300));
+    onChange.mockClear();
+    drag(170, 22);
+    expect(onChange).toHaveBeenLastCalledWith("form");
+  });
+
   it("is the md track for anything but a filled track row", () => {
     render(
       <SegmentedControl

@@ -304,3 +304,24 @@ export async function clippedNames(
     { names }
   );
 }
+
+/**
+ * A switch's words, which are never cut: "Leaderbo…" is not a choice.
+ * `layoutBreaks` counts an ellipsis as truncating on purpose, so it cannot
+ * see one. `name` is the switch's accessible name; a screen without it
+ * fails, or the check would pass by looking at nothing.
+ */
+export async function cutChoices(page: Page, name: string): Promise<string[]> {
+  return page
+    .getByRole("radiogroup", { name, exact: true })
+    .first()
+    .evaluate((group) =>
+      Array.from(group.querySelectorAll('[role="radio"], [role="radio"] *'))
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .filter((el) => getComputedStyle(el).textOverflow === "ellipsis")
+        .map(
+          (el) =>
+            `cuts "${(el.textContent ?? "").trim()}" (${el.clientWidth}px of ${el.scrollWidth}px)`
+        )
+    );
+}

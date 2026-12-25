@@ -87,7 +87,7 @@ export default function RunLaunchShell({
 
         {/* Top chrome: floats cleanly over the map or sits flat on bg-background */}
         <header className="relative z-20 flex flex-col px-[16px] pt-2 pb-1.5 shrink-0 pointer-events-none">
-          <div className="flex items-center justify-between gap-2 pointer-events-auto">
+          <div className="flex items-center justify-between gap-[6px] pointer-events-auto">
             {showMap ? (
               <MapDisc aria-label="Back" icon={ChevronLeft} onClick={back} />
             ) : (
@@ -99,7 +99,7 @@ export default function RunLaunchShell({
                 className={cn(
                   "min-w-0 flex-1 max-w-[14rem] rounded-xl",
                   showMap &&
-                    "bg-card px-1 shadow-[var(--ds-shadow-pill)] dark:bg-muted"
+                    "bg-card px-[4px] shadow-[var(--ds-shadow-pill)] dark:bg-muted"
                 )}
               >
                 <SegmentedControl
