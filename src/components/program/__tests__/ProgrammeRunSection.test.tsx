@@ -43,6 +43,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import type { UserProfile } from "@/lib/auth";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { formatDayMonth } from "@/utils/formatters";
 import { withStartOnArrival } from "@/features/run/startOnArrival";
@@ -1313,6 +1314,31 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     renderToday({});
     expect(metaLine()).toMatch(/^15 km\b/);
     expect(metaLine()).not.toMatch(/about \d+ min/);
+  });
+
+  it("gives today's long run in miles to a runner on miles", () => {
+    renderWith(
+      <DistanceUnitContext value="mi">
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={makeProfile({})}
+          programState={makeProgramState([
+            makeRunDay({
+              id: "runday_long",
+              templateId: "long_15k",
+              status: "planned",
+              date: TODAY_KEY,
+              dayIndex: TODAY_DOW,
+            }),
+          ])}
+        />
+      </DistanceUnitContext>
+    );
+    const line = Array.from(document.querySelectorAll("p"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => text.startsWith("Due today"));
+    expect(line).toContain("9.3 mi");
+    expect(line).not.toContain("15 km");
   });
 
   it("Run21 (3): today's run card says what it is, how it should feel, why and what to do", () => {

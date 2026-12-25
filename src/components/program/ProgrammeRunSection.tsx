@@ -1161,7 +1161,8 @@ export default function ProgrammeRunSection({
       ...runDoseLine(
         selectedTemplate,
         longRunPaceSPerKm(profile, programState?.runPlan),
-        plannedIntervalPaceSPerKm(profile.runFitness)
+        plannedIntervalPaceSPerKm(profile.runFitness),
+        unit
       ).split(" · ")
     );
     if (selectedPaceLabel) meta.push(selectedPaceLabel);
