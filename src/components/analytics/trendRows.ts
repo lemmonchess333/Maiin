@@ -137,7 +137,7 @@ export function nutritionRows({
       label: "Calories",
       detail:
         targetCalories > 0
-          ? `Daily average · ${keepTogether(
+          ? `Daily average, ${keepTogether(
               `target ${formatCalories(targetCalories)}`
             )}`
           : "Daily average",
@@ -154,7 +154,7 @@ export function nutritionRows({
       label: "Protein",
       detail:
         targetProtein > 0
-          ? `Daily average · ${keepTogether(
+          ? `Daily average, ${keepTogether(
               `target ${Math.round(targetProtein)} g`
             )}`
           : "Daily average",

@@ -146,10 +146,9 @@ export function goDeeperRows({
   const protein = trend("protein");
   if (calories)
     rows.food = {
-      detail: join(
-        "Daily average",
-        protein && keepTogether(`${protein.value} g protein`)
-      ),
+      detail: protein
+        ? `Daily average, ${keepTogether(`${protein.value} g protein`)}`
+        : "Daily average",
       value: calories.value,
       unit: calories.unit,
       series: calories.series,

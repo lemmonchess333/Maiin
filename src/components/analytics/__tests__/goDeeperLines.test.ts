@@ -168,7 +168,7 @@ describe("goDeeperRows", () => {
     });
     expect(rows.body).toMatchObject({ value: "82.2", series: [83.4, 82.2] });
     expect(rows.food).toMatchObject({
-      detail: `Daily average · 164${NB}g${NB}protein`,
+      detail: `Daily average, 164${NB}g${NB}protein`,
       value: "2,248",
     });
   });

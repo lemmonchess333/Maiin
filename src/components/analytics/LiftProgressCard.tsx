@@ -28,7 +28,8 @@ const setText = (set: { weight: number; reps: number }, unit: LiftUnit) =>
 function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
   if (row.holding) {
     const n = row.holding.sessionsSince;
-    return `No new best since ${day(row.holding.best.date)} · ${keepTogether(
+    // A comma, not a dot: the line wraps on a phone, and ended on the dot.
+    return `No new best since ${day(row.holding.best.date)}, ${keepTogether(
       `${n} ${n === 1 ? "session" : "sessions"}`
     )}`;
   }

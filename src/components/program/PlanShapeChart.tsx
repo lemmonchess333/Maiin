@@ -24,7 +24,7 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 import { weekRoleNote } from "@/lib/hybridTrainingPath";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { haptic } from "@/lib/haptic";
-import { formatDuration } from "@/utils/formatters";
+import { formatDuration, keepHyphens } from "@/utils/formatters";
 import PlanShapeBars from "./PlanShapeBars";
 import {
   planWeekLifting,
@@ -260,7 +260,7 @@ export default function PlanShapeChart({
         )}
         {roleNote && (
           <p className="text-xs leading-snug text-muted-foreground">
-            {roleNote}
+            {keepHyphens(roleNote)}
           </p>
         )}
       </div>

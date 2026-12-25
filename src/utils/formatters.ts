@@ -270,6 +270,16 @@ export function keepTogether(phrase: string): string {
 }
 
 /**
+ * A sentence whose hyphened words stay whole when it wraps: "weigh-ins" and
+ * "4-week" were cut at the hyphen, "from your meals and weigh-" over "ins".
+ * A word joiner after the hyphen, which draws nothing, rather than U+2011:
+ * Barlow has no such hyphen, so the phone's own font drew a shorter one.
+ */
+export function keepHyphens(sentence: string): string {
+  return sentence.replace(/(\w-)(?=\w)/g, "$1\u2060");
+}
+
+/**
  * Facts on one line with a middot between them ("6 of 7 days · This is your
  * longest"). The dot is tied to the fact before it, so a line that wraps
  * ends with a dot and never starts with one. For a string: a line of its

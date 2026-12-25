@@ -74,7 +74,7 @@ describe("each lift's line", () => {
       }),
     ]);
     expect(screen.getByTestId("lift-status")).toHaveTextContent(
-      "No new best since 21 Aug · 4 sessions"
+      "No new best since 21 Aug, 4 sessions"
     );
   });
 

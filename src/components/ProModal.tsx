@@ -29,6 +29,7 @@
  *      one implementation for ProModal and Upgrade.tsx so they
  *      can't diverge on loading / error / auth handling.
  */
+import { keepHyphens } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
@@ -272,7 +273,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
                 {title}
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                {words.sub}
+                {keepHyphens(words.sub)}
               </p>
             </div>
 
