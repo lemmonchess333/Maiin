@@ -38,7 +38,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   "food-day": screen(
     foodDay,
-    `The Food page on Friday 12 February: 1,007 ${CALORIE_UNIT} left of 2,122, with 47g of protein, 129g of carbs and 33g of fat to go, a line to type a meal into, and the food log.`
+    `The Food page on Friday 12 February: 830 ${CALORIE_UNIT} left of 1,882, with 48g of protein, 99g of carbs and 26g of fat to go, a line to type a meal into, and the food log.`
   ),
   "run-detail": screen(
     runDetail,

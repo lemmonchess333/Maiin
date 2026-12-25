@@ -31,7 +31,7 @@ export default function Food() {
           name: "food-day",
           from: 0,
           shape: "1.06",
-          alt: `The top of the Food page on Friday 12 February: a ring with 1,007 ${CALORIE_UNIT} left of 2,122.`,
+          alt: `The top of the Food page on Friday 12 February: a ring with 830 ${CALORIE_UNIT} left of 1,882.`,
         }}
         note="The app on a Friday, one meal to go."
         picture={

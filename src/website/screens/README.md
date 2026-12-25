@@ -34,7 +34,10 @@ says "Map: OpenFreeMap, OpenStreetMap contributors". The route is
 `scripts/website/flight/thames10k.json`, on paths and bridges throughout.
 
 All eleven were taken on 25 December 2026 from this branch with the settled
-design (#3937) merged in. A change to the drawings, the plan or a screen's
+design (#3937) merged in. Ten were taken again that evening, once training
+batch 4 (#3944) and the speed work (#3943) were in it: only `food-day` had
+changed, with the runner's new target. The eleventh, `run-detail`, shows a
+page neither touched. A change to the drawings, the plan or a screen's
 layout means taking them again, then `pressScreens.ts` and
 `renderOgImages.ts lifting running food social press`, whose share pictures
 are cut from them: look at each one, since a sheet that opens a little lower
