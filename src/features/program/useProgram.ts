@@ -21,6 +21,7 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
+import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
@@ -1392,7 +1393,11 @@ export function useProgram() {
      plan for a layoff to reshape, so the read is not worth making for
      them. */
   // A plan with no race date is reshaped by a layoff too (Run24 (3)).
-  const readsLayoff = runModeWithPlan(profile, programState) !== "freeform";
+  // And a race left as not run is asked again until its week is over, on
+  // free running too (`weekAsRaceSaid`).
+  const readsLayoff =
+    runModeWithPlan(profile, programState) !== "freeform" ||
+    !!programState?.raceUnrun;
   useEffect(() => {
     if (!user?.uid) return;
     if (!readsLayoff) return;
@@ -1481,6 +1486,48 @@ export function useProgram() {
     saveProgram,
     mirrorReady,
     readsLayoff,
+    layoffRead,
+    recentRuns,
+    user,
+    queuedWrites,
+    openSessions,
+    runClears,
+    today,
+  ]);
+
+  /* The week after a race whose answer changed since its lifts were laid
+     (`weekAsRaceSaid`): a run of it saved late, from a watch that hadn't
+     synced. The same waits as the rollovers above, today's runs included,
+     and after them: a week still to roll over is theirs to move first. */
+  useEffect(() => {
+    if (!programState || !profile) return;
+    if (!mirrorReady) return;
+    if (programState.programSchemaVersion !== CURRENT_PROGRAM_SCHEMA_VERSION)
+      return;
+    if (!programState.raceUnrun && !programState.raceRun) return;
+    if (
+      user &&
+      (layoffRead.uid !== user.uid ||
+        layoffRead.day !== today ||
+        layoffRead.clears !== runClears)
+    )
+      return;
+    if (finishOutstanding(user?.uid, today, programState)) return;
+    const rollover = weekRolloverAnchor(programState, profile);
+    if (rollover && rollover.weekKey < localWeekKey()) return;
+    const asSaid = (state: ProgramState) =>
+      weekAsRaceSaid(state, recentRuns, today, profile.weekSchedule ?? []);
+    if (!asSaid(programState)) return;
+    // As the rollovers' own saves: state only after the awaited write.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    saveProgram(asSaid, undefined, { quiet: true }).catch((err) => {
+      logger.warn("[late-race] save failed", err);
+    });
+  }, [
+    programState,
+    profile,
+    saveProgram,
+    mirrorReady,
     layoffRead,
     recentRuns,
     user,

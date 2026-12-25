@@ -817,7 +817,11 @@ describe("after race day, the race plan waits for the race's own ending", () => 
       ])
     ).state;
     expect(ran.raceWeek).toBe("after");
-    expect(ran.raceRun).toEqual({ distance: "marathon", targetDate: raceDay });
+    expect(ran.raceRun).toEqual({
+      distance: "marathon",
+      targetDate: raceDay,
+      saved: true,
+    });
     for (const { leg, plan } of legsOf(ran))
       expect(leg.weight, leg.exerciseId).toBeLessThanOrEqual(plan.weight * 0.6);
   });

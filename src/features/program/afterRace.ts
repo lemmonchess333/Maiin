@@ -96,6 +96,8 @@ type RaceWeekPlan = Partial<
   Pick<
     ProgramState,
     | "raceWeek"
+    | "raceRun"
+    | "raceUnrun"
     | "liftWeekKey"
     | "runPlan"
     | "runDays"
@@ -104,56 +106,167 @@ type RaceWeekPlan = Partial<
   >
 >;
 
-/** The race day of the race week a plan is in, and its row in the week's
- *  runs. The row says it where the server has let the race go and taken its
- *  goal off the plan (`raceReconciliation.js`), or put the next one there. */
-function raceDayOfWeek(state: RaceWeekPlan) {
+/** The saved runs, null or absent when they weren't read. */
+type SavedRuns = readonly { date?: string }[] | null | undefined;
+
+const weekKeyOf = (day: string) => localWeekKey(parseLocalDate(day));
+
+/** The race day of the race week a plan is in. The week's own row says it
+ *  where the server has let the race go and taken its goal off the plan
+ *  (`raceReconciliation.js`), or put the next one there. */
+function raceDayOfWeek(state: RaceWeekPlan): string | undefined {
   const isThisWeeks = (day: string | undefined): day is string =>
-    !!day &&
-    (!state.liftWeekKey ||
-      localWeekKey(parseLocalDate(day)) === state.liftWeekKey);
-  const row = state.runDays?.find(
-    (run) => run.type === "race" && isThisWeeks(run.date)
-  );
+    !!day && (!state.liftWeekKey || weekKeyOf(day) === state.liftWeekKey);
   const goal = recoveryRaceOf(state.runPlan)?.targetDate;
-  return { date: isThisWeeks(goal) ? goal : row?.date, row };
+  return isThisWeeks(goal)
+    ? goal
+    : state.runDays?.find((run) => run.type === "race" && isThisWeeks(run.date))
+        ?.date;
+}
+
+/** Whether the plan had the person's runs off, or on the run and walk steps
+ *  (D2), on race day and since before it. Said on the day itself, it says
+ *  nothing of a race that may be behind them: sore at the finish, or ill
+ *  that evening. */
+function runsWereOff(state: RaceWeekPlan, raceDay: string): boolean {
+  const pause = state.runPlan?.pause;
+  const isOff = (day: string) =>
+    offOn(state, day).runs || (pause?.kind === "ladder" && pause.since <= day);
+  return (
+    isOff(raceDay) &&
+    isOff(localDateString(addLocalDays(parseLocalDate(raceDay), -1)))
+  );
 }
 
 /**
- * Whether the race of the week a plan is in was not run (decided on
- * 25 December 2026): on race day the plan had the person's runs off, or on
- * the run and walk steps (D2), and no run was saved on that date. Their
- * lifts then go on as in any other week. Someone hurt for two weeks was told
- * "Your lifts don't change", and then given half weights for their legs while
- * they "recover from the race".
- *
- * Any run saved that day says it was run, whatever was said before it. So
- * does silence: someone who said nothing and saved nothing may have run it
- * without the app. And runs that couldn't be read (`runs` null) are never
- * taken for none, unless the server read them and marked the race not run.
+ * Whether a race was run, by the runs saved on its date and what was said of
+ * them (decided on 25 December 2026). Any run saved that day says it was,
+ * whatever was said before it. With none, and the runs off
+ * (`runsWereOff`), it was not. Someone who said nothing and saved nothing
+ * ("unsaid") may have run it without the app. And runs that couldn't be read
+ * are never taken for none, unless the server read them and marked the race
+ * not run.
  */
-export function raceNotRun(
+function raceSaidBy(
   state: RaceWeekPlan,
-  runs: readonly { date?: string }[] | null | undefined
-): boolean {
+  raceDay: string,
+  runs: SavedRuns
+): "run" | "notRun" | "unsaid" {
+  const plan = state.runPlan;
+  const row = state.runDays?.find(
+    (run) => run.type === "race" && run.date === raceDay
+  );
+  if (
+    // The server's own answer, from a run it matched to the race.
+    (plan?.phase === "recovery" &&
+      recoveryRaceOf(plan)?.targetDate === raceDay) ||
+    runs?.some((run) => run.date === raceDay) ||
+    (row &&
+      (isScheduledRunCompleted(getScheduledRunStatus(row)) ||
+        (row.id && state.manualCompletions?.[row.id])))
+  )
+    return "run";
+  return runsWereOff(state, raceDay) && (runs || row?.status === "race_no_show")
+    ? "notRun"
+    : "unsaid";
+}
+
+/**
+ * Whether the race of the week a plan is in was not run (`raceSaidBy`). The
+ * person's lifts then go on as in any other week. Someone hurt for two weeks
+ * was told "Your lifts don't change", and then given half weights for their
+ * legs while they "recover from the race".
+ */
+export function raceNotRun(state: RaceWeekPlan, runs: SavedRuns): boolean {
   if (state.raceWeek !== "race" || state.runPlan?.phase === "recovery")
     return false;
-  const { date, row } = raceDayOfWeek(state);
-  if (!date) return false;
-  const pause = state.runPlan?.pause;
-  const wasOff =
-    offOn(state, date).runs ||
-    (pause?.kind === "ladder" && pause.since <= date);
-  if (!wasOff) return false;
-  if (
-    row &&
-    (isScheduledRunCompleted(getScheduledRunStatus(row)) ||
-      (row.id && state.manualCompletions?.[row.id]))
-  )
-    return false;
-  return runs
-    ? !runs.some((run) => run.date === date)
-    : row?.status === "race_no_show";
+  const raceDay = raceDayOfWeek(state);
+  return !!raceDay && raceSaidBy(state, raceDay, runs) === "notRun";
+}
+
+/** A race just judged not run, for the plan to keep (`raceUnrun`). Null
+ *  where the plan no longer names it. */
+export function raceLeftUnrun(
+  state: RaceWeekPlan
+): NonNullable<ProgramState["raceUnrun"]> | null {
+  const race = recoveryRaceOf(state.runPlan);
+  return race && race.targetDate === raceDayOfWeek(state)
+    ? { distance: race.distance, targetDate: race.targetDate }
+    : null;
+}
+
+/** The race a plan keeps as not run into the week after its race week: the
+ *  one that week left so, or that a save on race day moved on from. */
+export const raceUnrunInto = (
+  state: RaceWeekPlan,
+  isRaceNotRun: boolean
+): ProgramState["raceUnrun"] | null =>
+  isRaceNotRun
+    ? raceLeftUnrun(state)
+    : state.raceUnrun &&
+        state.liftWeekKey === weekKeyOf(state.raceUnrun.targetDate)
+      ? state.raceUnrun
+      : null;
+
+/** The race just run with the runs off, known by a run saved that day. */
+export function raceRunSaved(
+  state: RaceWeekPlan,
+  race: NonNullable<ProgramState["raceRun"]>,
+  runs: SavedRuns
+): NonNullable<ProgramState["raceRun"]> {
+  return (state.raceRun?.saved &&
+    race.targetDate === state.raceRun.targetDate) ||
+    (runsWereOff(state, race.targetDate) &&
+      raceSaidBy(state, race.targetDate, runs) === "run")
+    ? { ...race, saved: true }
+    : race;
+}
+
+/** The Monday of the week after a race. */
+export const weekAfterRace = (raceDay: string): string =>
+  localDateString(addLocalDays(parseLocalDate(weekKeyOf(raceDay)), 7));
+
+/**
+ * What a plan now says of a race it judged as its week was left, where that
+ * has changed since. A run of it saved late, from a watch that had not
+ * synced, makes a race left as not run one that was: without this it changed
+ * nothing. And one the lifts moved on from as run, before the day (they were
+ * all done) or with no runs to read, was not after all. Null where the
+ * answer stands, or once the plan is in another race's final weeks.
+ *
+ * `today` is given while the week is still going. Before the race is over,
+ * what is said about the runs now decides it: better by race day, they may
+ * run it.
+ *
+ * A race known by its saved run (`raceRun.saved`) stays run: a phone that
+ * hasn't read that run yet must not undo what another wrote.
+ */
+export function raceSaidSince(
+  state: RaceWeekPlan,
+  runs: SavedRuns,
+  today?: string
+): Pick<ProgramState, "raceWeek" | "raceRun" | "raceUnrun"> | null {
+  const { raceWeek, raceRun, raceUnrun, liftWeekKey } = state;
+  if (raceUnrun && (!raceWeek || raceWeek === "build")) {
+    const said = raceSaidBy(state, raceUnrun.targetDate, runs);
+    const isRun =
+      said === "run" ||
+      (!!today &&
+        today <= raceUnrun.targetDate &&
+        !runsWereOff(state, raceUnrun.targetDate));
+    if (!isRun) return null;
+    return {
+      raceWeek:
+        liftWeekKey === weekKeyOf(raceUnrun.targetDate) ? "race" : "after",
+      raceRun: said === "run" ? { ...raceUnrun, saved: true } : raceUnrun,
+    };
+  }
+  return raceWeek === "after" &&
+    raceRun &&
+    !raceRun.saved &&
+    raceSaidBy(state, raceRun.targetDate, runs) === "notRun"
+    ? { raceUnrun: raceRun }
+    : null;
 }
 
 /** The days after the plan's race with nothing heavy for the legs. Null with
@@ -503,6 +616,43 @@ export function layAfterRace(
     ...day,
     placeBeforeRace: day.placeBeforeRace ?? from.get(i) ?? i,
   }));
+}
+
+/**
+ * `layAfterRace` on a week already going (or not come yet): its days still
+ * to lift on, from today. The plan doesn't hold which day a session was done
+ * on, so today counts as done once as many are as the week has had days to
+ * lift: counting it again put every session after it a day too near the race.
+ */
+export function layRestAfterRace(
+  workouts: WorkoutDay[],
+  week: {
+    liftWeekKey: string | undefined;
+    today: string;
+    schedule: ReadonlyArray<{ day: number; type: string }> | null | undefined;
+    raceRun: ProgramState["raceRun"];
+    smallPlates: boolean;
+    unit: LiftUnit;
+    inPlace?: boolean;
+  }
+): WorkoutDay[] {
+  const { liftWeekKey, today, schedule } = week;
+  const thisWeek = weekKeyOf(today);
+  const dates = liftDatesOf(
+    liftWeekKey && liftWeekKey > thisWeek ? liftWeekKey : thisWeek,
+    schedule
+  );
+  const doneToday =
+    workouts.filter((day) => day.completed).length >=
+    dates.filter((date) => date <= today).length;
+  return layAfterRace(
+    workouts,
+    dates.filter((date) => date > today || (date === today && !doneToday)),
+    legFreeWindow({ raceRun: week.raceRun }),
+    week.smallPlates,
+    week.unit,
+    week.inPlace
+  );
 }
 
 /**

@@ -95,6 +95,9 @@ import {
   layAfterRace,
   raceNotRun,
   raceRunBefore,
+  raceRunSaved,
+  raceSaidSince,
+  raceUnrunInto,
   stepsBackIn,
   legFreeWindow,
   liftDatesOf,
@@ -3444,7 +3447,7 @@ function keepRefitCuts(
 }
 
 export function advanceWeek(
-  state: ProgramState,
+  left: ProgramState,
   experience?: Experience,
   /**
    * D1: local week key the rolled-into week belongs to. Stamped onto
@@ -3492,6 +3495,11 @@ export function advanceWeek(
     recentRuns?: readonly { date?: string }[] | null;
   } = {}
 ): ProgramState {
+  /* The race judged as its week was left, where a run of it was saved after
+     (`raceSaidSince`): the week after it was due, so its own next is too. */
+  const said = raceSaidSince(left, options.recentRuns);
+  const { raceWeek: _said, raceRun: _run, raceUnrun: _unrun, ...own } = left;
+  const state: ProgramState = said ? { ...own, ...said } : left;
   /* Did the week being rolled OUT of actually happen?
      `liftWeekKey` tracks where the user is in TIME; `weekNumber` tracks where
      they are in the TRAINING BLOCK. Those are different things, and conflating
@@ -3531,7 +3539,9 @@ export function advanceWeek(
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    (isRaceNotRun || deloadIsThisWeeks(state)) &&
+    // A week after a race that the race's late run made one (or a race not
+    // run after all) didn't end the cycle as it was entered.
+    (isRaceNotRun || deloadIsThisWeeks(state) || state.raceWeek === "after") &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =
@@ -3750,6 +3760,7 @@ export function advanceWeek(
     raceWeek === "after" && nextWeekKey
       ? raceRunBefore(state, nextWeekKey)
       : null;
+  const raceUnrun = raceUnrunInto(state, isRaceNotRun);
   if (raceWeek === "after" && nextWeekKey) {
     workouts = layAfterRace(
       workouts,
@@ -3787,6 +3798,7 @@ export function advanceWeek(
     easingBack: _easing,
     raceWeek: _lastRaceWeek,
     raceRun: _lastRaceRun,
+    raceUnrun: _lastRaceUnrun,
     deloadSnapshot: _lighterWeek,
     easeSnapshot,
     ...kept
@@ -3806,7 +3818,10 @@ export function advanceWeek(
         : legTrim
           ? { raceWeek: "build" as const }
           : {}),
-    ...(raceRun ? { raceRun } : {}),
+    ...(raceRun
+      ? { raceRun: raceRunSaved(state, raceRun, options.recentRuns) }
+      : {}),
+    ...(raceUnrun ? { raceUnrun } : {}),
     weekNumber: nextWeek,
     // Both of these key off the RESOLVED flag, not the raw prescription.
     // Keying the phase off `prescription.deload` would label a week "deload"

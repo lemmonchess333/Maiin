@@ -122,12 +122,11 @@ import {
   waitsOnRecovery,
 } from "./rollingAfterRecovery";
 import {
-  layAfterRace,
-  legFreeWindow,
-  stepsBackIn,
-  liftDatesOf,
+  layRestAfterRace,
+  raceLeftUnrun,
   raceNotRun,
   raceRunBefore,
+  stepsBackIn,
 } from "./afterRace";
 import { withLiftsAroundTodaysCarried } from "./carriedLifts";
 import { isRaceRestDay } from "./raceRest";
@@ -1115,6 +1114,20 @@ function raceRunKept(
   return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
 }
 
+/** The race a plan left as not run, as it carries it; or the one a save on
+ *  race day moves on from with the runs off, which can still be run that day
+ *  (`raceSaidSince`). */
+function raceUnrunKept(
+  input: PlanBuilderInput,
+  raceGone: boolean
+): ProgramState["raceUnrun"] {
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  if (!kept || !raceGone || !raceNotRun(kept, input.recentRuns))
+    return kept?.raceUnrun;
+  const race = raceLeftUnrun(kept);
+  return race && race.targetDate <= input.currentDate ? race : kept.raceUnrun;
+}
+
 /** The race's final week a save finds the plan in, its race not run yet:
  *  a race plan in its taper or race week kept. */
 function finalWeekKept(input: PlanBuilderInput): "taper" | "race" | null {
@@ -1191,25 +1204,16 @@ function keepWeekLighter(
     const unit = kept.settings?.loadUnit ?? "kg";
     if (kept.raceWeek === "race")
       return raceWeekSession(lighter, smallPlates, unit);
-    // The days still to lift on, as the week lays them from today. The plan
-    // doesn't hold which day a session was done on, so today counts as done
-    // once as many are as the week has had days to lift: counting it again
-    // put every session after it a day too near the race.
-    const today = input.currentDate;
-    if (kept.raceWeek === "after" && today) {
-      const dates = liftDatesOf(localWeekKey(parseLocalDate(today)), schedule);
-      const doneToday =
-        lighter.filter((day) => day.completed).length >=
-        dates.filter((date) => date <= today).length;
-      return layAfterRace(
-        lighter,
-        dates.filter((date) => date > today || (date === today && !doneToday)),
-        legFreeWindow({ raceRun: raceRunKept(input) }),
+    if (kept.raceWeek === "after" && input.currentDate)
+      return layRestAfterRace(lighter, {
+        liftWeekKey: kept.liftWeekKey,
+        today: input.currentDate,
+        schedule,
+        raceRun: raceRunKept(input),
         smallPlates,
         unit,
-        inPlace
-      );
-    }
+        inPlace,
+      });
     return lighter;
   }
   if (kept.raceWeek === "back")
@@ -1860,6 +1864,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     : trimmedWorkouts;
   const raceWeek = lighterWeek ?? trimWeek;
   const raceRun = raceRunKept(input);
+  const raceUnrun = raceUnrunKept(input, raceGone);
   const profileUpdates = buildProfileUpdates(input, weekSchedule);
 
   // Blk2. This literal spreads nothing from `existingState`, so every
@@ -1956,6 +1961,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // keeps the week's phase.
     ...(raceWeek ? { raceWeek } : {}),
     ...(raceRun ? { raceRun } : {}),
+    ...(raceUnrun ? { raceUnrun } : {}),
     ...(manualCompletions ? { manualCompletions } : {}),
     ...(deloadSnapshot ? { deloadSnapshot } : {}),
     ...(easeSnapshot ? { easeSnapshot } : {}),

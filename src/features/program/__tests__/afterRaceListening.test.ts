@@ -28,8 +28,9 @@ import { raceHasLegsLighter } from "../afterRace";
 import { carriedToMonday } from "../carriedRun";
 import { loadsTheLegs } from "../easierToday";
 import type { DatedRun, LayoffClass } from "../layoffDetection";
+import { weekAsRaceSaid } from "../lateRace";
 import { buildPlan } from "../planBuilder";
-import { resetToBaseSets } from "../programEngine";
+import { advanceWeek, resetToBaseSets } from "../programEngine";
 import type { ProgramState } from "../programTypes";
 import { changedPause } from "../runPauseChange";
 import { rollLiftWeeks, rollRunWeeks } from "../weekRollover";
@@ -275,7 +276,154 @@ describe("a marathon that went by with the runs off", () => {
     };
     const after = openedTo(paused, AFTER, ran);
     expect(after.raceWeek).toBe("after");
-    expect(after.raceRun).toEqual({ distance: "marathon", targetDate: RACE });
+    expect(after.raceRun).toEqual({
+      distance: "marathon",
+      targetDate: RACE,
+      saved: true,
+    });
+  });
+
+  const toRaceWeek = (kind: RunPauseKind) =>
+    openedTo(said(saidOn, saidOn.state, kind, plus(AFTER, -21)), LAST_WEEK);
+  const theRace = { date: RACE, distance: 42_300, duration: 14_400 };
+  const saidSince = (state: ProgramState, runs: DatedRun[], day: string) =>
+    weekAsRaceSaid(state, runs, day, saidOn.profile.weekSchedule!);
+
+  it.each(["stopped", "ill", "ladder"] as const)(
+    "lays the light week once the race's run arrives late: %s",
+    (kind) => {
+      const inRaceWeek = toRaceWeek(kind);
+      const monday = nextWeek({ ...saidOn, recentRuns: [] }, inRaceWeek, AFTER);
+      expect(monday.raceUnrun).toEqual({
+        distance: "marathon",
+        targetDate: RACE,
+      });
+      // Nothing new, nothing written.
+      expect(saidSince(monday, [], AFTER)).toBeNull();
+      const known = nextWeek(
+        { ...saidOn, recentRuns: [theRace] },
+        inRaceWeek,
+        AFTER
+      );
+      const late = saidSince(monday, [theRace], AFTER)!;
+      expect(lifts(late)).toEqual(lifts(known));
+      expect(late.raceUnrun).toBeUndefined();
+      expect(late.weekNumber).toBe(monday.weekNumber);
+      expect(raceHasLegsLighter(late)).toBe(true);
+      // Told once, and not taken back by a phone that hasn't read the run.
+      expect(saidSince(late, [theRace], AFTER)).toBeNull();
+      expect(saidSince(late, [], AFTER)).toBeNull();
+      // The week after it steps the legs back in, as after any marathon.
+      const next = plus(AFTER, 7);
+      const trainedOn = (state: ProgramState) =>
+        nextWeek(
+          { ...saidOn, recentRuns: [] },
+          {
+            ...state,
+            workouts: state.workouts.map((day) => ({
+              ...day,
+              completed: true,
+            })),
+          },
+          next
+        );
+      const rolled = trainedOn(late);
+      expect(rolled.raceWeek).toBe("back");
+      expect(rolled.weekNumber).toBe(trainedOn(known).weekNumber);
+      // Read only once that week was over, it does the same.
+      expect(
+        nextWeek({ ...saidOn, recentRuns: [theRace] }, monday, next).raceWeek
+      ).toBe("back");
+      // And with no run read by then, the race is behind the plan.
+      const done = nextWeek({ ...saidOn, recentRuns: [] }, monday, next);
+      expect(done.raceWeek).toBeUndefined();
+      expect(done.raceUnrun).toBeUndefined();
+    }
+  );
+
+  it("lays only the sessions still to do, from the day the run arrives", () => {
+    const monday = nextWeek(
+      { ...saidOn, recentRuns: [] },
+      toRaceWeek("stopped"),
+      AFTER
+    );
+    const lifted: ProgramState = {
+      ...monday,
+      workouts: monday.workouts.map((day, i) =>
+        i === 0 ? { ...day, completed: true } : day
+      ),
+    };
+    const late = saidSince(lifted, [theRace], plus(AFTER, 1))!;
+    expect(late.raceWeek).toBe("after");
+    expect(late.workouts[0]).toEqual(lifted.workouts[0]);
+    const before = lifted.workouts
+      .slice(1)
+      .flatMap((day) => day.exercises.filter(loadsTheLegs));
+    const now = late.workouts
+      .slice(1)
+      .flatMap((day) => day.exercises.filter(loadsTheLegs));
+    expect(now.length).toBe(before.length);
+    for (const ex of now) {
+      const own = before.find((b) => b.instanceId === ex.instanceId)!;
+      if (own.weight > 0) expect(ex.weight).toBeLessThan(own.weight);
+    }
+  });
+
+  it("takes the server's word that it was run", () => {
+    const monday = nextWeek(
+      { ...saidOn, recentRuns: [] },
+      toRaceWeek("stopped"),
+      AFTER
+    );
+    const recovering: ProgramState = {
+      ...monday,
+      runPlan: { ...monday.runPlan!, phase: "recovery" },
+    };
+    expect(saidSince(recovering, [], AFTER)?.raceWeek).toBe("after");
+  });
+
+  it("follows what is said once next week was started before the race", () => {
+    // Friday, race week's one session done and next week tapped.
+    const friday = plus(RACE, -2);
+    const early = (state: ProgramState) =>
+      advanceWeek(state, "intermediate", AFTER, null, {
+        weekSchedule: saidOn.profile.weekSchedule,
+        recentRuns: [],
+      });
+    const stopped = early(toRaceWeek("stopped"));
+    expect(stopped.raceWeek).toBeUndefined();
+    expect(saidSince(stopped, [], friday)).toBeNull();
+    // The runs not read says nothing.
+    expect(
+      weekAsRaceSaid(stopped, null, friday, saidOn.profile.weekSchedule!)
+    ).toBeNull();
+    // Run after all, it brings the light week.
+    expect(saidSince(stopped, [theRace], AFTER)?.raceWeek).toBe("after");
+    // Better before race day: they may run it.
+    const isBack = better(saidOn, stopped, friday);
+    const ready = saidSince(isBack, [], friday)!;
+    expect(ready.raceWeek).toBe("after");
+    expect(saidSince(ready, [], AFTER)).toBeNull();
+    // Started early with nothing said, then stopped before race day.
+    const quiet = early(raceWeek.state);
+    expect(quiet.raceWeek).toBe("after");
+    const hurt = said(raceWeek, quiet, "stopped", friday);
+    const unrun = saidSince(hurt, [], AFTER)!;
+    expect(unrun.raceWeek).toBeUndefined();
+    expect(unrun.currentPhase).toBe("progression");
+    expect(unrun.raceUnrun?.targetDate).toBe(RACE);
+    expect(legLoads(unrun).sort()).toEqual([...ownLegs].sort());
+  });
+
+  it("keeps the light week when it is first said on race day", () => {
+    // Sore at the finish, or ill that evening: the race may be behind them.
+    const noRun = { ...raceWeek, recentRuns: [] };
+    for (const kind of ["stopped", "ill", "ladder"] as const) {
+      const sunday = said(raceWeek, raceWeek.state, kind, RACE);
+      expect(nextWeek(noRun, sunday, AFTER).raceWeek, kind).toBe("after");
+      const before = said(raceWeek, raceWeek.state, kind, plus(RACE, -1));
+      expect(nextWeek(noRun, before, AFTER).raceWeek, kind).toBeUndefined();
+    }
   });
 
   it("and for someone who said nothing, or was running easily", () => {
@@ -368,7 +516,15 @@ describe("a marathon that went by with the runs off", () => {
       expect(ex.sets, ex.exerciseId).toBe(ex.baseSets ?? ex.sets);
       expect(ex.preDeloadWeight, ex.exerciseId).toBeUndefined();
     }
-    expect(save([{ date: RACE, distance: 42_300 }]).raceRun).toEqual({
+    // Run that afternoon, it still brings the light week.
+    expect(saved.raceUnrun?.targetDate).toBe(RACE);
+    const ran = nextWeek({ ...saidOn, recentRuns: [theRace] }, saved, AFTER);
+    expect(ran.raceWeek).toBe("after");
+    expect(ran.raceRun?.targetDate).toBe(RACE);
+    expect(
+      nextWeek({ ...saidOn, recentRuns: [] }, saved, AFTER).raceWeek
+    ).toBeUndefined();
+    expect(save([theRace]).raceRun).toMatchObject({
       distance: "marathon",
       targetDate: RACE,
     });

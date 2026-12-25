@@ -640,7 +640,14 @@ walk steps, and no run is saved on that date, the lifts go on in the plan's
 own week: no `raceRun`, no legs at half weight, no `back` week
 (`raceNotRun`, `src/features/program/afterRace.ts`). Any run saved that day
 says the race was run. Someone who said nothing and saved nothing keeps the
-light week, since they may have run it without the app.
+light week, since they may have run it without the app, and so does someone
+who first said so on race day, whose race may be what hurt them. The plan keeps
+the race it left as not run (`raceUnrun`) until the week after it ends: a run
+of it saved late lays the light week on the sessions still to do
+(`weekAsRaceSaid`, `src/features/program/lateRace.ts`), whether the app or the
+server read it first, and a race its saved run settled (`raceRun.saved`) is
+never unsettled by a phone that has not read that run. A week started before
+the race follows what is said by race day the same way.
 
 STATUS 2026-12-25 (Lift4 (10)): a save that moves the race out of reach of the
 week's lifts gives them back at once, in race week and in the taper alike:

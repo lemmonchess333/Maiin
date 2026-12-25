@@ -74,6 +74,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     why: "lift-side rollover catch-up (D1) — same advanceWeek closure",
   },
   {
+    owner: "useEffect",
+    category: "week-engine",
+    why: "the week after a race again, once its run is saved late: `weekAsRaceSaid` lays it by advanceWeek's own helpers, from the runs the phone has read",
+  },
+  {
     owner: "advanceToNextWeek",
     category: "week-engine",
     why: "the manual button for the same engine",

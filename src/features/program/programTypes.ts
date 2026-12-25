@@ -1385,9 +1385,17 @@ export interface ProgramState {
    * the leg-free days are counted from (`legFreeWindow`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
    * saved, or the recovery is skipped. Never a race that went by unrun with
-   * the runs off (`raceNotRun`).
+   * the runs off (`raceNotRun`). `saved` is a race known to be run, with
+   * the runs off, by the run saved that day.
    */
-  raceRun?: { distance: string; targetDate: string };
+  raceRun?: { distance: string; targetDate: string; saved?: true };
+
+  /**
+   * The race a plan left as not run (`raceNotRun`), until the week after it
+   * is over: a run of it saved late lays that week after all
+   * (`raceSaidSince`).
+   */
+  raceUnrun?: { distance: string; targetDate: string };
 
   /**
    * The last exercise removed through the command boundary, stashed verbatim
