@@ -1224,7 +1224,7 @@ export default function Onboarding() {
   /* G1: the target counts the training in this plan, runs with lifts.
      Worked out on the two steps that show it, About you and the review,
      which is also the one that saves. */
-  const { activityLevel, line: trainingLine } = setupActivityLevel({
+  const trained = setupActivityLevel({
     plan: step === 5 || step === 7 ? plan : null,
     liftDays: daysPerWeek,
     body: { weightKg, heightCm, age: age ?? AGE_BEFORE_ANSWER, sex },
@@ -1233,6 +1233,7 @@ export default function Onboarding() {
     today: currentDate,
     unit: resolveDistanceUnit(profile?.preferredDistanceUnit),
   });
+  const { activityLevel } = trained;
   const tdee = useMemo(
     () =>
       calculateTDEE(
@@ -1246,17 +1247,6 @@ export default function Onboarding() {
       ),
     [weightKg, heightCm, age, activityLevel, goalPlan, sex]
   );
-  const dailyTarget = {
-    calories: tdee.targetCalories,
-    protein: tdee.protein,
-    carbs: tdee.carbs,
-    fat: tdee.fat,
-    training: trainingLine,
-    note:
-      goalPlan.direction === "maintain"
-        ? "Enough to hold your weight while you start. Set a goal weight any time in Settings → Nutrition."
-        : `To ${goalPlan.direction === "lose" ? "lose" : "gain"} about ${paceLabel(paceKgPerWeek)} a week.`,
-  };
   const legTrimCut = useMemo(
     () => raceLegTrimCut(plan.programState.workouts),
     [plan.programState.workouts]
@@ -1358,6 +1348,22 @@ export default function Onboarding() {
     newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
   });
   const runsAWeek = runsAWeekLine(runsInWeeks, effectiveRunDays);
+  const dailyTarget = {
+    calories: tdee.targetCalories,
+    protein: tdee.protein,
+    carbs: tdee.carbs,
+    fat: tdee.fat,
+    /* A plan that builds to more runs says its count is a typical week's: "Set
+       for 3 runs a week" stood under "2 runs a week, building to 5". */
+    training:
+      Math.max(0, ...runsInWeeks) > (runsInWeeks[0] ?? 0)
+        ? trained.typicalLine
+        : trained.line,
+    note:
+      goalPlan.direction === "maintain"
+        ? "Enough to hold your weight while you start. Set a goal weight any time in Settings → Nutrition."
+        : `To ${goalPlan.direction === "lose" ? "lose" : "gain"} about ${paceLabel(paceKgPerWeek)} a week.`,
+  };
   const firstTrialWeek =
     planWeeks.findIndex((week) =>
       week.some((run) => run.templateId === "time_trial_3k")

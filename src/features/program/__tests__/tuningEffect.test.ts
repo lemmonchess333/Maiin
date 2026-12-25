@@ -22,7 +22,8 @@ import {
   type RunTuning,
   type RunVolumePreset,
 } from "../runScheduler";
-import { fasterRunsAWeek, weeksChanged } from "../tuningEffect";
+import type { ScheduledRunDay } from "../programTypes";
+import { fasterRunsAWeek, tuningEffectOf, weeksChanged } from "../tuningEffect";
 
 /** A Monday. */
 const START = "2026-03-09";
@@ -95,12 +96,19 @@ const raceEffect = (
     runningBaseline: baseline(runner),
     tuning,
   })!;
-const rollingEffect = (goal: RollingGoal, runner: Runner) =>
+const rollingEffect = (
+  goal: RollingGoal,
+  runner: Runner,
+  longestRunMinutes?: number
+) =>
   rollingTuningEffect({
     runner: {
       tuning: at("standard", "standard"),
-      easyPaceSPerKm: 345,
-      runningBaseline: baseline(runner),
+      easyPaceSPerKm: runner.noPace ? null : 345,
+      runningBaseline: {
+        ...baseline(runner),
+        ...(longestRunMinutes && { longestRunMinutes }),
+      },
       runTimeLimits: null,
       newRunnerUntil: null,
     },
@@ -272,6 +280,115 @@ describe("a race plan's choices (B8)", () => {
         weeklyRunDays: 3,
       })
     ).toBeNull();
+  });
+});
+
+/* Setup said "Your longest run will be 1 h 45 min" and Train "Long 1 h 45";
+   Settings said "Longest run 18 km" of the same plan. */
+describe("the longest run of a plan with no pace known (C1)", () => {
+  const holds = (effect: ReturnType<typeof raceEffect>) => {
+    const { lighter, standard, bigger } = effect.volume;
+    return [lighter.holds, standard.holds, bigger.holds];
+  };
+
+  it("is in minutes, as setup says it, and each choice has its own", () => {
+    const runner = { days: 4, minutes: 200, noPace: true };
+    expect(holds(raceEffect("half", runner))).toEqual([
+      "Longest run 1 h 15 min.",
+      "Longest run 1 h 45 min.",
+      "Longest run 2 h 15 min.",
+    ]);
+    for (const distance of RACES)
+      for (const line of holds(raceEffect(distance, runner)))
+        expect(line, distance).not.toMatch(/ km/);
+    // With a pace the same runs have a distance.
+    for (const line of holds(raceEffect("half", { ...runner, noPace: false })))
+      expect(line).toMatch(/^Longest run \d+ km\.$/);
+  });
+
+  it("is in minutes in a plan with no race date", () => {
+    const runner = { days: 4, minutes: 150, noPace: true };
+    expect(rollingEffect("keep_fit", runner, 45).volume.standard.holds).toBe(
+      "Longest run 45 min."
+    );
+    expect(holds(rollingEffect("build_10k", runner, 45))).toEqual([
+      "Longest run 45 min.",
+      "Longest run 1 h.",
+      "Longest run 1 h 15 min.",
+    ]);
+  });
+
+  it("says where a choice that reaches the same run differs", () => {
+    const week = (templateId: string, weekKey: string): ScheduledRunDay[] => [
+      { id: weekKey, weekKey, dayIndex: 0, templateId, type: "long" },
+    ];
+    const effect = tuningEffectOf({
+      tuning: at("standard", "standard"),
+      weeksAt: ({ volume }) => [
+        week("long_10k", START),
+        week(volume === "lighter" ? "long_10k" : "long_12k", "2026-03-16"),
+        week("long_15k", "2026-03-23"),
+      ],
+      hasRaceDate: true,
+      shortRunway: false,
+      runDays: 3,
+      distance: (km) => `${km} km`,
+    });
+    expect(effect.volume.standard.holds).toBe("Longest run 15 km.");
+    expect(effect.volume.lighter).toEqual({
+      holds: "Longest run 15 km, shorter in 1 week.",
+      off: null,
+    });
+  });
+});
+
+describe("faster runs that start some weeks in (B2)", () => {
+  /** Weeks from `START`, each with this many tempos beside an easy run. */
+  const weeks = (...tempos: number[]): ScheduledRunDay[][] =>
+    tempos.map((held, i) => {
+      const weekKey = localDateString(
+        addLocalDays(parseLocalDate(START), i * 7)
+      );
+      return ["easy_30", ...Array<string>(held).fill("tempo_20")].map(
+        (templateId, day) => ({
+          id: `${weekKey}-${day}`,
+          weekKey,
+          dayIndex: day,
+          templateId,
+          type: day === 0 ? "easy" : "tempo",
+        })
+      );
+    });
+  const reads = (...tempos: number[]) =>
+    tuningEffectOf({
+      tuning: at("standard", "standard"),
+      weeksAt: () => weeks(...tempos),
+      hasRaceDate: true,
+      shortRunway: false,
+      runDays: 5,
+      distance: (km) => `${km} km`,
+    }).difficulty.standard.holds;
+
+  /* One a week from week five, a lighter week and a taper week without one:
+     Settings said "every other week". */
+  it("counts them from the week they start, and says which", () => {
+    expect(reads(0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 0)).toBe(
+      "1 faster run a week from 6\u00a0Apr."
+    );
+    expect(reads(0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0)).toBe(
+      "1 faster run every other week from 30\u00a0Mar."
+    );
+    expect(reads(0, 0, 0, 1, 1, 2, 2, 2, 1)).toBe(
+      "2 faster runs a week from 30\u00a0Mar."
+    );
+  });
+
+  it("says no start for one in the first weeks, and no rate for the last few", () => {
+    expect(reads(0, 1, 1, 1, 1, 1, 1)).toBe("1 faster run a week.");
+    expect(reads(1, 0, 1, 0, 1, 0, 1)).toBe("1 faster run every other week.");
+    expect(reads(0, 0, 0, 0, 0, 0, 1, 1)).toBe(
+      "2 faster runs in the next 8 weeks."
+    );
   });
 });
 

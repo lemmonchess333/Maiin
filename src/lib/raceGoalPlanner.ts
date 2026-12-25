@@ -565,12 +565,7 @@ export function raceTuningEffect(
     hasRaceDate: true,
     shortRunway: plan.compressed && !plan.blockInputs?.readyShort,
     runDays: input.weeklyRunDays,
-    longestRun: (weeks) => {
-      const held = weeksHold([...weeks, []]);
-      if (held.longestKm > 0)
-        return distanceWords(held.longestKm, input.distanceUnit ?? "km");
-      return held.longestMinutes > 0 ? aboutTime(held.longestMinutes) : null;
-    },
+    distance: (km) => distanceWords(km, input.distanceUnit ?? "km"),
   });
 }
 
@@ -1035,14 +1030,27 @@ export function raceTargetVerdict(input: {
     durability && durability.slowS > targetTimeS + 600
       ? `${toTheMinute(durability.fastS)} to ${toTheMinute(durability.slowS)}`
       : null;
+  /* A goal inside the range is not told the range is likelier than itself:
+     4:00 read "3:59 to 4:24 is more likely". Weighed to the minute, as the
+     range reads. */
+  const minutesPast =
+    Math.round(targetTimeS / 60) - Math.round((durability?.fastS ?? 0) / 60);
+  const rangeReads =
+    range && durability && minutesPast >= 0
+      ? `${range} is likely, and this is ${
+          minutesPast * 60 <= (durability.slowS - durability.fastS) / 2
+            ? "at the fast end of it"
+            : "within it"
+        }`
+      : range && `${range} is more likely`;
   // The week comes first where it doubts the goal: the race time approved it
   // in one sentence and the week questioned it in the next.
   const week =
     recordedKm !== null
       ? `the ${Math.round(distanceIn(recordedKm * 1000, unit))} ${distanceUnitLabel(unit)} a week you have run lately`
       : `the ${stated} minutes a week you told us`;
-  const reading = range
-    ? `at ${week}, ${range} is more likely (a Tropos estimate, not a promise)`
+  const reading = rangeReads
+    ? `at ${week}, ${rangeReads} (a Tropos estimate, not a promise)`
     : `${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise)`;
   const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${reading}.${holdNote}`;
   return {

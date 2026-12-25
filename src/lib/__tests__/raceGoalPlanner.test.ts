@@ -829,7 +829,7 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
     };
     const lowVolume = raceTargetVerdict({
       distance: "marathon",
-      targetTimeS: 3 * 3600 + 12 * 60, // ~3:12 marathon, VDOT-equivalent on paper
+      targetTimeS: 3 * 3600 + 5 * 60, // a little faster than the 5K's own ~3:12
       runFitness: fitness,
       unit: "km",
       avgWeeklyKm: 22,
@@ -845,7 +845,36 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       unit: "km",
       avgWeeklyKm: 95,
     });
-    expect(highVolume?.line).not.toMatch(/more likely/);
+    expect(highVolume?.line).not.toMatch(/likely/);
+  });
+
+  /* 4:00 read "3:59 to 4:24 is more likely", as if it were outside it. */
+  it("says a range is more likely only of a goal faster than it", () => {
+    const at = (targetTimeS: number, timeS = 52 * 60, avgWeeklyKm = 20) =>
+      raceTargetVerdict({
+        distance: "marathon",
+        targetTimeS,
+        runFitness: {
+          benchmark: { distanceM: 10_000, timeS },
+          vdot: null,
+          source: "manual" as const,
+        },
+        unit: "km",
+        avgWeeklyKm,
+      })!.line;
+    expect(at(3 * 3600 + 10 * 60)).toMatch(
+      /, 3:59 to 4:24 is more likely \(a Tropos/
+    );
+    expect(at(3 * 3600 + 58 * 60)).toMatch(/, 3:59 to 4:24 is more likely \(/);
+    for (const minutes of [239, 240, 245])
+      expect(at(minutes * 60), String(minutes)).toMatch(
+        /, 3:59 to 4:24 is likely, and this is at the fast end of it \(a Tropos/
+      );
+    // A slower runner on very little has a range wide enough to hold a goal
+    // past its middle.
+    expect(at(5 * 3600 + 40 * 60, 70 * 60, 5)).toMatch(
+      /, 5:\d\d to 5:\d\d is likely, and this is within it \(/
+    );
   });
 
   it("reads the minutes they gave where no running is on record (C3)", () => {
@@ -865,7 +894,10 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
         ...more,
       })!.line;
     expect(verdict()).toMatch(
-      /^Goal pace 5:41 \/km · at the 160 minutes a week you told us, 3:59 to 4:2\d is more likely \(a Tropos estimate, not a promise\)\.$/
+      /^Goal pace 5:41 \/km · at the 160 minutes a week you told us, 3:59 to 4:2\d is likely, and this is at the fast end of it \(a Tropos estimate, not a promise\)\.$/
+    );
+    expect(verdict({ targetTimeS: 3 * 3600 + 10 * 60 })).toMatch(
+      /at the 160 minutes a week you told us, 3:59 to 4:2\d is more likely \(/
     );
     // The race they typed is named, not running nobody has recorded.
     expect(verdict({ statedWeeklyMinutes: null })).toMatch(

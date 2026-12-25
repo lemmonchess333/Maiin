@@ -2038,6 +2038,9 @@ describe("a small week on more run days than it fills", () => {
     ).getAllByRole("button", { name: /^\w{3}: run$/ }).length;
     expect(held).toBeLessThan(5);
     expect(
+      screen.getByText(/Set for a typical week of your plan: \d runs, about/)
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(new RegExp(`· ${held} runs a week(, building to \\d)?$`))
     ).toBeInTheDocument();
     expect(screen.queryByText(/5 runs a week/)).toBeNull();
