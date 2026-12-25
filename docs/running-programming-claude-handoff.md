@@ -411,8 +411,13 @@ usual week, and neither is anything before a break of three weeks.
 
 STATUS 2026-12-25 (C2): a race with no run saved that day counts as run where
 the plan says so, by the rule the lifts go by (`raceStands` in
-`afterRace.ts`), so the next plan starts on a share of the usual week. The
-weeks held easy after a race (`racedUntil`) still read saved runs alone.
+`afterRace.ts`), so the next plan starts on a share of the usual week. Any
+run saved that day counts as the race, however short: a watch that died at 36
+km of a marathon left the next plan opening on a 20 km long run a week later.
+Such a run is not last week's training either (`lastWeekMinutes`). The weeks
+held easy after a race (`racedUntil`) still read saved runs alone, and know a
+race by its own template or a race tag, so a marathon a watch saved as an
+ordinary run is followed by a light fartlek in its first week.
 
 ## What Runna-like quality means in Tropos
 
