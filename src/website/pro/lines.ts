@@ -22,7 +22,7 @@ export const LINES: readonly FreeProGroup[] = [
       },
       {
         what: "Macros",
-        free: "The same each day",
+        free: "The same most days",
         pro: "Shift with your training",
       },
     ],

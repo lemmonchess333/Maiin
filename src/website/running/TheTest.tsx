@@ -42,9 +42,14 @@ function repeats(plan: SitePlan, name: RegExp, one: string): Test {
   const pieces = Number(count);
   const each = Number(size) >= 100 ? Number(size) / 1000 : Number(size);
   const km = pieces * each;
+  // The app rounds a session's pace on its own: 5:18 beside a race at 5:17.
+  const near =
+    session.pace![0] === race.pace![0]
+      ? "the pace"
+      : "within a second or two of the pace";
   return {
     title: `${String(km)} km at race pace, in week ${String(at + 1)} of ${String(plan.weeks)}`,
-    about: `That week has ${inWords(pieces)} ${one} at ${formatClock(session.pace![0])} /km, the pace the race asks for, with a rest after each. On the day, the same pace has ${String(race.km! - km)} km more to go and no rests.`,
+    about: `That week has ${inWords(pieces)} ${one} at ${formatClock(session.pace![0])} /km, ${near} the race asks for, with a rest after each. On the day, the same pace has ${String(race.km! - km)} km more to go and no rests.`,
     bars: [
       {
         name: `Week ${String(at + 1)}, ${session.name.replace(/ at .*/, "")}`,

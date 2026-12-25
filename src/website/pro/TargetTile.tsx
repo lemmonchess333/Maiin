@@ -18,7 +18,7 @@ export default function TargetTile() {
   return (
     <div className="pro-target">
       <Swap
-        free={<Figure kcal={last.free} note="a day, every week" />}
+        free={<Figure kcal={last.free} note="a day, from day one" />}
         pro={
           <Figure
             kcal={last.pro}

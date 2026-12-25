@@ -57,7 +57,7 @@ const DIFFERENCES: readonly Difference[] = [
   },
   {
     title: "Carbs through the week",
-    free: "The same every day.",
+    free: "The same each day of an ordinary week.",
     pro: "More on the days you train hardest, at the same calories.",
     picture: <CarbsTile />,
     className: "lg:col-span-6",

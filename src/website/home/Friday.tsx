@@ -11,7 +11,7 @@ import PlatePhoto from "@/website/parts/PlatePhoto";
 import Choice from "@/website/parts/Choice";
 import FoodRing from "@/website/parts/FoodRing";
 import { grouped } from "@/website/parts/grouped";
-import { portionWords } from "@/website/parts/portionWords";
+import { gramsWords, portionWords } from "@/website/parts/portionWords";
 import PlayAgain from "@/website/parts/PlayAgain";
 import TwoTone from "@/website/parts/TwoTone";
 import { usePlayOnce } from "@/website/parts/usePlayOnce";
@@ -86,7 +86,9 @@ function Composer({
             {SCAN.items.map((item) => (
               <li key={item.name}>
                 {item.name}{" "}
-                <span className="text-muted-foreground">{item.portion}</span>
+                <span className="text-muted-foreground">
+                  {gramsWords(item.portion)}
+                </span>
                 <span>
                   {item.calories} {CALORIE_UNIT}
                 </span>

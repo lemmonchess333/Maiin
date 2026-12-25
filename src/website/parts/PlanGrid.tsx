@@ -10,6 +10,7 @@ import {
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth } from "@/utils/formatters";
 import type { DayKey, SitePlan } from "@/website/data/types";
+import { raceIn } from "@/website/home/facts";
 import { DAY_NAME, DAY_SHORT } from "@/website/parts/weekDays";
 import { inTwo } from "@/website/running/sessionWords";
 
@@ -79,8 +80,8 @@ export default function PlanGrid({
     <div className="site-card plan-grid">
       <table ref={table}>
         <caption className="sr-only">
-          Every session of a {plan.weeks}-week {plan.race} plan, a row for each
-          week.
+          Every session of {plan.weeks === 8 ? "an" : "a"} {plan.weeks}-week{" "}
+          {raceIn(plan.race)} plan, a row for each week.
         </caption>
         <thead>
           <tr>

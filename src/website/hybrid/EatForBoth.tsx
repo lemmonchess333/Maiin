@@ -23,7 +23,7 @@ export default function EatForBoth() {
           <p className="site-lede mt-4 text-muted-foreground">
             One daily calorie target, worked out from your body, your goal and
             the lifts and runs in your plan. On free, it splits into protein,
-            carbs and fat the same way every day.
+            carbs and fat the same way each day of an ordinary week.
           </p>
           <p className="site-lede mt-4 text-muted-foreground">
             On Pro, the days you train hardest get more of it as carbs and less

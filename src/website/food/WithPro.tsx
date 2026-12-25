@@ -7,6 +7,7 @@ import { TARGET_LINE } from "@/website/data/pro";
 import { inWords } from "@/website/home/facts";
 import PlatePhoto from "@/website/parts/PlatePhoto";
 import { grouped } from "@/website/parts/grouped";
+import { gramsWords } from "@/website/parts/portionWords";
 import { sitePage } from "@/website/sitePages";
 
 const { burns, weeks } = TARGET_LINE;
@@ -53,7 +54,7 @@ export default function WithPro() {
             viewBox={`0 0 ${String(WIDE)} ${String(TALL)}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`Over ${inWords(weeks.length)} weeks the free target stays at ${grouped(LAST.free)} ${CALORIE_UNIT}. Pro’s moves to ${grouped(LAST.pro)}, near the ${grouped(burns)} this person burns.`}
+            aria-label={`Over ${inWords(weeks.length)} weeks the free target is ${grouped(LAST.free)} ${CALORIE_UNIT}. Pro’s moves to ${grouped(LAST.pro)}, near the ${grouped(burns)} this person burns.`}
           >
             <line
               className="target-burns"
@@ -71,12 +72,12 @@ export default function WithPro() {
               {LAST.week}
             </p>
             <p data-line="free">
-              <b>{grouped(LAST.free)}</b> {CALORIE_UNIT} on free, all{" "}
-              {inWords(weeks.length)} weeks
+              <b>{grouped(LAST.free)}</b> {CALORIE_UNIT} on free
             </p>
             <p data-line="burns">What this person burns</p>
             <p className="site-small text-muted-foreground">
-              An example, for someone who burns more than the formula says.
+              An example with no race booked, for someone who burns more than
+              the formula says.
             </p>
           </figcaption>
         </figure>
@@ -101,7 +102,7 @@ export default function WithPro() {
                   <span>
                     {item.name}{" "}
                     <span className="text-muted-foreground">
-                      {item.portion}
+                      {gramsWords(item.portion)}
                     </span>
                   </span>
                   <span>

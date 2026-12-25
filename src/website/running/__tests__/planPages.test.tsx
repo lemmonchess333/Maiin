@@ -27,6 +27,7 @@ import Running from "@/website/pages/Running";
 import GhostRace from "@/website/running/GhostRace";
 import RaceDayLine from "@/website/running/RaceDayLine";
 import PlanView from "@/website/running/PlanView";
+import TheTest from "@/website/running/TheTest";
 import WeekByWeek from "@/website/running/WeekByWeek";
 import { formatClock } from "@/utils/formatters";
 
@@ -54,6 +55,27 @@ describe("the race plan pages", () => {
     expect(stops).toHaveLength(1);
     expect(stops[0]).toHaveAttribute("data-kind", kind);
     expect(stops[0]).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it.each([
+    [PLAN_5K, "an 8-week 5K plan"],
+    [PLAN_10K, "a 10-week 10K plan"],
+    [PLAN_HALF, "a 12-week half marathon plan"],
+    [PLAN_MARATHON, "a 16-week marathon plan"],
+  ])("$key's table is named as a sentence", (plan, name) => {
+    const { container } = show(<PlanView plan={plan} />);
+    expect(container.querySelector("caption")?.textContent).toBe(
+      `Every session of ${name}, a row for each week.`
+    );
+  });
+
+  it("calls a session's pace the race's only when they are one figure", () => {
+    const about = (plan: typeof PLAN_5K) =>
+      show(<TheTest plan={plan} />).container.textContent;
+    expect(about(PLAN_10K)).toContain("at 5:30 /km, the pace the race asks");
+    expect(about(PLAN_5K)).toContain(
+      "at 5:18 /km, within a second or two of the pace the race asks"
+    );
   });
 
   it.each(PLANS)("$key prints every session of the plan as words", (plan) => {
