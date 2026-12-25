@@ -398,15 +398,22 @@ export function useProgram() {
    * One read per account and day, shared: the effect below holds its
    * answer, and a rebuild that starts before it lands waits on the same
    * read rather than making a second. Read again once a run stored on this
-   * phone has gone (saved, it is a run the last read did not have).
+   * phone has gone (saved, it is a run the last read did not have), and
+   * after a read that failed: kept, it refused every "Better" until the
+   * next day, under words that said to try again.
    */
   const recentRunReads = useRef(new Map<string, Promise<RecentRuns>>());
   const recentRunsFor = useCallback((uid: string, day: string) => {
     const key = `${uid}|${day}|${storedRunClears()}`;
     let read = recentRunReads.current.get(key);
     if (!read) {
-      read = fetchRecentRuns(uid, day);
-      recentRunReads.current.set(key, read);
+      const reads = recentRunReads.current;
+      const asked = fetchRecentRuns(uid, day);
+      read = asked;
+      reads.set(key, asked);
+      void asked.then(({ runs }) => {
+        if (!runs && reads.get(key) === asked) reads.delete(key);
+      });
     }
     return read;
   }, []);
