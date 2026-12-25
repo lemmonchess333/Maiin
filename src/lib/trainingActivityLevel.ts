@@ -21,10 +21,27 @@
  * Energy, not days: three lifts and three runs counted as six training
  * days would overshoot the need by 600 to 800 kcal.
  *
- * NEVER BELOW THE LIFT DAYS' LEVEL. Someone who lifts keeps the level their
- * lift days gave them before. The same sum says that level is high for four
- * lift days and more, but lowering lifters' food is its own decision and
- * this is not it.
+ * LIFTERS KEEP THEIR LIFT DAYS' LEVEL, WITH ONE STEP OFF AT SIX DAYS. The
+ * sum above also says that level is about 230 kcal a day high at four lift
+ * days and 690 at six, and on its own it is not good enough evidence to take
+ * food away with. Its day outside training is 1.2, and measured days are
+ * busier: over 890 adults the middle one was 1.63 times rest, a quarter were
+ * under 1.49 and a tenth under 1.40 (doubly labelled water; SACN, Dietary
+ * Reference Values for Energy, 2011, table 10, read in full). So a day of
+ * 1.63 is taken instead (`ORDINARY_DAY`), with the week's lifting and
+ * running on top, each once:
+ *
+ *   - four lift days of an hour come to about 1.72 and are given 1.55, so
+ *     nothing comes off;
+ *   - six come to about 1.77 and were given 1.9, so the level is the nearest
+ *     one, 1.725: about 240 kcal a day less at 62 kg and 310 at 80 kg;
+ *   - six and a few km of running, or six of an hour and a half, do reach
+ *     1.9 and keep it.
+ *
+ * How sure: the middle half of those adults spans 1.49 to 1.78, about 500
+ * kcal a day at 80 kg, and no lifters were measured in a study we found. The
+ * learned target corrects either way, for Pro only, so an account that has
+ * the higher level is asked and not moved (`usePlanLevelOffer`).
  *
  * Matching to the nearest multiplier and the 1.2 day are Tropos heuristics.
  * The multipliers are the usual ones for Mifflin-St Jeor.
@@ -75,7 +92,13 @@ export interface TrainingWeek {
 /** The minutes a lift with no stored length is counted at. */
 const DEFAULT_SESSION_MINUTES = 60;
 
-/** The level the lift days alone give, which nothing here goes below. */
+/** A whole day for an adult who is up and about, as a multiple of rest: the
+ *  middle of 890 measured ones (SACN 2011, above). Some of them trained, so
+ *  it is a full day, not a quiet one. */
+const ORDINARY_DAY = 1.63;
+
+/** The most the lift days alone give: a lifter's level is this, or a step
+ *  under it where their week does not reach it (`levelAt`). */
 export function activityLevelForLiftDays(liftDays: number): ActivityLevel {
   if (liftDays >= 6) return "very_active";
   return liftDays >= 4 ? "moderate" : "light";
@@ -106,6 +129,30 @@ export function dailyNeedForTraining(
   );
 }
 
+/** An ordinary day with this week's training on top, as a multiple of rest.
+ *  An hour of lifting takes the place of an hour at rest, so that hour's one
+ *  MET comes off its cost (4.5, `workoutBurn.ts`; the Compendium of Physical
+ *  Activities 2024 has 3.5 for sets of 8 to 15 and 6.0 for hard lifting). */
+function ordinaryDayMultiple(body: TrainingBody, week: TrainingWeek): number {
+  const rest = restingBurn(body.weightKg, body.heightCm, body.age, body.sex);
+  const running = estimateRunBurn({
+    distanceKm: week.weeklyRunKm,
+    bodyweightKg: body.weightKg,
+  });
+  const liftMinutes =
+    Math.max(0, week.liftDays) *
+    (week.sessionMinutes || DEFAULT_SESSION_MINUTES);
+  const lifting =
+    estimateLiftBurn({
+      durationMinutes: liftMinutes,
+      tonnageKg: 0,
+      bodyweightKg: body.weightKg,
+      completedSetCount: 0,
+    }) -
+    (liftMinutes / 60) * body.weightKg;
+  return ORDINARY_DAY + (running + lifting) / 7 / rest;
+}
+
 /** The level whose multiplier is nearest `multiple`. */
 function nearestLevel(multiple: number): ActivityLevel {
   return ACTIVITY_LEVEL_ORDER.reduce((best, level) =>
@@ -122,16 +169,29 @@ function needMultiple(body: TrainingBody, week: TrainingWeek): number {
   return rest > 0 ? dailyNeedForTraining(body, week) / rest : NaN;
 }
 
-/** The activity level for a plan's week: the multiplier nearest its need,
- *  and never below the lift days' own level. */
+/** The level for a week: the multiplier nearest its need, and for a lifter
+ *  never below the lift days' own level, itself brought down to what an
+ *  ordinary day with the week's training reaches. `shift` moves both sums,
+ *  for a need near the line between two levels. */
+function levelAt(
+  body: TrainingBody,
+  week: TrainingWeek,
+  shift = 0
+): ActivityLevel {
+  const liftDays = activityLevelForLiftDays(week.liftDays);
+  const multiple = needMultiple(body, week);
+  if (!Number.isFinite(multiple)) return liftDays;
+  const reached = nearestLevel(ordinaryDayMultiple(body, week) + shift);
+  const floor =
+    higherLevel(liftDays, reached) === liftDays ? reached : liftDays;
+  return higherLevel(nearestLevel(multiple + shift), floor);
+}
+
+/** The activity level for a plan's week (`levelAt`). */
 export function activityLevelForTraining(
   input: TrainingBody & TrainingWeek
 ): ActivityLevel {
-  const floor = activityLevelForLiftDays(input.liftDays);
-  const multiple = needMultiple(input, input);
-  return Number.isFinite(multiple)
-    ? higherLevel(nearestLevel(multiple), floor)
-    : floor;
+  return levelAt(input, input);
 }
 
 /** How far past the halfway mark between two multipliers the need must be
@@ -188,10 +248,10 @@ export function planLevelMove(
   const to = activityLevelForPlan(profile, planned);
   if (to === stored) return null;
   const up = higherLevel(to, stored) === to;
-  const multiple = needMultiple(bodyOf(profile), weekOf(planned));
-  const eased = higherLevel(
-    nearestLevel(multiple + (up ? -LEVEL_MARGIN : LEVEL_MARGIN)),
-    activityLevelForLiftDays(planned.liftDays)
+  const eased = levelAt(
+    bodyOf(profile),
+    weekOf(planned),
+    up ? -LEVEL_MARGIN : LEVEL_MARGIN
   );
   return eased === stored ? null : to;
 }
@@ -244,13 +304,20 @@ export function planLevelOfferWords(
       : null;
   const lifting = planned.liftDays > 0 ? count(planned.liftDays, "lift") : null;
   const week = [running, lifting].filter(Boolean).join(" and ");
+  const down = targets.next < targets.now;
+  // A lower target can be asked of a plan that has not changed: the six-day
+  // lifter's, whose level came down a step. So "now" is said going up only.
+  const has = down ? "has" : "now has";
   return {
     heading: week
-      ? `Your plan now has ${week} a week.`
-      : "Your plan now has no lifts or runs.",
+      ? `Your plan ${has} ${week} a week.`
+      : `Your plan ${has} no lifts or runs.`,
     line: `Eat ${formatCalories(targets.next)} ${CALORIE_UNIT} a day?`,
     target: null,
-    caveat: null,
+    // The scale knows more than the sum: a day on your feet is not in it.
+    caveat: down
+      ? "If your weight is moving the way you want, keep the target you have."
+      : null,
     accept: `Use ${formatCalories(targets.next)}`,
     keep: `Keep ${formatCalories(targets.now)}`,
   };

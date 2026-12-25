@@ -7,6 +7,7 @@ import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
+import { targetUnderRest } from "@/lib/lowTarget";
 import type { ActivityLevel } from "@/lib/tdee";
 import {
   planLevelMove,
@@ -76,6 +77,13 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
     // As the steps' offer: not one that would also move the goal phase, or
     // one the calorie floor swallows.
     if (!next.keepsPhase || next.targetCalories === currentTarget) return null;
+    // Nor a lower target that would sit under what the person uses at rest:
+    // less food is never the app's idea there.
+    if (
+      next.targetCalories < currentTarget &&
+      targetUnderRest(profile, next.targetCalories)
+    )
+      return null;
     return {
       from,
       to,
