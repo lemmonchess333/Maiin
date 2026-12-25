@@ -93,6 +93,7 @@ import {
   type RunTimeLimits,
 } from "./runTimeLimits";
 import {
+  holdsTimeTrials,
   ranFasterSessionLately,
   readyForShortRunway,
   sessionDoseFor,
@@ -3363,7 +3364,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     (tuning.difficulty !== "gentler" || (noBenchmark && w === firstTrialWeek));
   /* Run26 (2): a trail plan speaks in effort and holds no time trial: its
      sessions take no pace for one to set. */
-  if (!belowFloor && !detrained && !trail) {
+  if (!belowFloor && !detrained && !trail && holdsTimeTrials(blockPace)) {
     const fits = (w: number) =>
       w >= -preBlock &&
       w < lastRampWeek &&
@@ -5108,7 +5109,11 @@ export function generateRollingPlan(
      earlier where that week steps back; never in a week with no quality. */
   const noBenchmark = !input.easyPaceSPerKm;
   const trialFits = (k: number) =>
-    spec.timeTrials && !detrained && k >= 0 && !holdsNoQuality(k);
+    spec.timeTrials &&
+    !detrained &&
+    k >= 0 &&
+    !holdsNoQuality(k) &&
+    holdsTimeTrials(climbPace);
   const onTrialBeat = (k: number) => k > 1 && (k - 1) % TRIAL_EVERY_WEEKS === 0;
   /* Eng3 call 5 (running 13): the breaks between the runs, for the time
      trials that wait after one. */

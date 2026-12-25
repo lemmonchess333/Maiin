@@ -12,6 +12,7 @@ import {
 import { ROLLING_GOALS } from "../rollingPlan";
 import {
   fitsPace,
+  holdsTimeTrials,
   rungForPace,
   sessionDoseFor,
   weekMinutesOf,
@@ -209,5 +210,19 @@ describe("a session for the runner's pace (B1)", () => {
     expect(fitsPace(template("8x400"), pace)).toBe(false);
     expect(fitsPace(template("5x3min"), pace)).toBe(true);
     expect(fitsPace(template("12x200"), pace)).toBe(true);
+  });
+});
+
+describe("a runner whose 3 km takes over 20 minutes", () => {
+  it("is asked for no time trial, and keeps the week's session", () => {
+    expect(holdsTimeTrials(null)).toBe(true);
+    expect(holdsTimeTrials(easyAt(33 * 60))).toBe(true);
+    expect(holdsTimeTrials(easyAt(37 * 60))).toBe(false);
+    const trials = (seconds: number) =>
+      weeksAt(seconds).filter((week) =>
+        week.ids.some((id) => id.startsWith("time_trial"))
+      ).length;
+    expect(trials(33 * 60)).toBeGreaterThan(0);
+    expect(trials(38 * 60)).toBe(0);
   });
 });

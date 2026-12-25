@@ -40,9 +40,11 @@ import { limitMinutes, plannedRunMinutes } from "./runTimeLimits";
  *  a runner's sessions go by time: a 5K of about 26 minutes. */
 const LONGEST_REPEAT_SECONDS = 300;
 
-/** The 5K time past which an all-out trial is 3 km, so it stays under about
- *  20 minutes. A Tropos heuristic. */
+/** The 5K time past which an all-out trial is 3 km, and the 3 km time past
+ *  which a plan holds none: a 3 km of over 20 minutes is a race, not a test,
+ *  and a runner that slow keeps effort words. Tropos heuristics. */
 const SHORT_TRIAL_5K_SECONDS = 30 * 60;
+const LONGEST_TRIAL_SECONDS = 20 * 60;
 
 /** A plan holds the easy pace in whole seconds, and the interval pace read
  *  back from it can be a second slow, and the 5K six: without the slack a
@@ -104,6 +106,19 @@ export function rungForPace(
   return metres && pace && (metres / 1000) * pace > LONGEST_REPEAT_SECONDS
     ? byTime
     : templateId;
+}
+
+/** Whether a plan for a runner of this easy pace holds time trials at all
+ *  (`LONGEST_TRIAL_SECONDS`). With no pace known it does. */
+export function holdsTimeTrials(
+  easyPaceSPerKm: number | null | undefined
+): boolean {
+  const pace = intervalPaceFromEasyPace(easyPaceSPerKm);
+  const vdot = pace ? vdotFromIntervalPace(pace) : 0;
+  return !(
+    vdot > 0 &&
+    raceTimeAtVdot(vdot, 3000) > LONGEST_TRIAL_SECONDS + TRIAL_ROUNDING_SECONDS
+  );
 }
 
 /** What the last easy pace asked reads as. A plan weighs the same few
