@@ -27,6 +27,7 @@ import {
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek, easeBackIn, legsBackIn } from "../programEngine";
 import { legsBefore, liftSessionPurpose } from "@/lib/liftSessionPurpose";
+import { MIN_RACE_RUN_DAYS } from "@/lib/raceGoalPlanner";
 import type {
   ProgramState,
   RaceDistance,
@@ -857,6 +858,62 @@ describe("afterRaceOrder", () => {
       "upper",
       "legs",
       "legs",
+    ]);
+  });
+
+  it("puts two leg days in a row at these counts and no others", () => {
+    // Every count a race plan takes, sore or not, after a race on the Saturday
+    // or the Sunday, whichever session race week did. No plan's own week does
+    // it: it is the cost of keeping leg days off the race's days, or as late
+    // in them as they go. The owner signs the week after a race (Pgm9), so a
+    // count that joins or leaves this list changes one he has signed.
+    const found = new Set<string>();
+    const inARow = (week: WorkoutDay[], dates: string[]) =>
+      week.some(
+        (day, i) =>
+          i > 0 &&
+          isLowerBodyDay(day) &&
+          isLowerBodyDay(week[i - 1]) &&
+          plus(dates[i - 1], 1) === dates[i]
+      );
+    for (const injuries of [[], ["knee"], ["lower_back"]])
+      for (let lifts = 2; lifts <= 6; lifts++)
+        for (let runs = MIN_RACE_RUN_DAYS; runs <= 7; runs++) {
+          const built = plan({
+            liftDays: lifts,
+            weeklyRunDays: runs,
+            injuries,
+          });
+          const dates = liftDatesOf(AFTER, built.weekSchedule);
+          const label = `${lifts} lifts, ${runs} runs`;
+          expect(inARow(built.programState.workouts, dates), label).toBe(false);
+          for (const distance of ["half", "marathon"])
+            for (const [day, targetDate] of [
+              ["Saturday", "2027-04-17"],
+              ["Sunday", RACE],
+            ])
+              for (let leading = 0; leading < lifts; leading++) {
+                const week = weekAfter(built, distance, {
+                  targetDate,
+                  leading,
+                });
+                if (inARow(week.workouts, dates))
+                  found.add(`${label}, ${distance} on ${day}`);
+              }
+        }
+    expect([...found].sort()).toEqual([
+      // Mon, Tue, Thu and Fri lift: at the plan's weights after a half, and
+      // about half of them after a marathon.
+      "4 lifts, 2 runs, half on Sunday",
+      "4 lifts, 2 runs, marathon on Sunday",
+      // Past a marathon's five days, a step back.
+      "5 lifts, 2 runs, marathon on Saturday",
+      // Every lift is on one of the five days, so at about half weight.
+      ...[3, 4, 5, 6, 7].map((n) => `5 lifts, ${n} runs, marathon on Sunday`),
+      // Friday and Saturday, past the five days, a step back.
+      ...[2, 3, 4, 5, 6, 7].map(
+        (n) => `6 lifts, ${n} runs, marathon on Saturday`
+      ),
     ]);
   });
 

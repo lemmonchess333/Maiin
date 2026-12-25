@@ -530,6 +530,11 @@ describe("defaultWeekSchedule — the week a new plan is offered", () => {
       expect(planWeekSchedule(lifts, runs, stored, false, ["knee"])).toBe(
         stored
       );
+      // A knee that gets sore on the Sunday week moves no days either.
+      const sunday = defaultWeekSchedule(lifts, runs);
+      expect(planWeekSchedule(lifts, runs, sunday, false, ["knee"])).toBe(
+        sunday
+      );
     }
   });
 

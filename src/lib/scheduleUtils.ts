@@ -565,8 +565,9 @@ function isBetter(score: number[], than: number[]): boolean {
   return false;
 }
 
-/** Keep chosen weekdays when the requested weekly counts have not changed;
- *  otherwise the week a new plan is offered (`defaultWeekSchedule`). */
+/** Keep chosen weekdays when the requested weekly counts have not changed,
+ *  a sore area added since included: it moves no days of a plan already made.
+ *  Otherwise the week a new plan is offered (`defaultWeekSchedule`). */
 export function planWeekSchedule(
   liftDays: number,
   runDays: number,
