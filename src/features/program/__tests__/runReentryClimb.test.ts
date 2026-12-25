@@ -4,13 +4,12 @@
  * three, and came back to the full base week: three 30-minute runs and the
  * base 10 km long run, 158 minutes against the 179 of the last week they
  * trained, then the same 10 km for three weeks while the race got no closer
- * to reach. Now the week back is a rung under base with 20-minute easy runs,
- * about 60% of the last week trained, and each week after climbs one rung
- * and ten minutes, never past the ramp's own.
+ * to reach. Now the week back is just over half the plan's, and the long run
+ * climbs from there a rung a week (`returnWeek.ts`).
  */
 import { describe, expect, it } from "vitest";
 import { generateRacePlanV2, DEFAULT_RUN_TUNING } from "../runScheduler";
-import { returnWeekKey, type DatedRun } from "../layoffDetection";
+import type { DatedRun } from "../layoffDetection";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import {
   addLocalDays,
@@ -54,42 +53,25 @@ const long = (week: { templateId: string }[]) =>
 const easies = (week: { templateId: string }[]) =>
   week.filter((r) => r.templateId.startsWith("easy_")).map((r) => r.templateId);
 
-describe("the week a runner came back in", () => {
-  it("is the week of their first run after the gap", () => {
-    const back = [...TRAINED, run(day(56), 4)];
-    expect(returnWeekKey(back, day(60))).toBe(day(56));
-  });
-
-  it("is this week while they are still away", () => {
-    expect(returnWeekKey(TRAINED, day(56))).toBe(day(56));
-  });
-
-  it("is none for someone who never stopped, or never ran", () => {
-    expect(returnWeekKey(TRAINED, day(35))).toBeNull();
-    expect(returnWeekKey([], day(35))).toBeNull();
-  });
-});
-
 describe("a half-marathon plan after three weeks off", () => {
-  it("opens a rung under the base long run, with 20-minute easy runs", () => {
+  it("opens at just over half the 10 km run before the break", () => {
     const week = weekOf(day(56), TRAINED, "detrained");
-    expect(long(week)).toBe("long_8k");
-    expect(easies(week).every((id) => id === "easy_20")).toBe(true);
+    expect(long(week)).toBe("long_6k");
+    expect(easies(week)).toEqual(["easy_20", "easy_30_strides", "easy_20"]);
   });
 
   it("climbs a rung a week after it", () => {
     const back = [
       ...TRAINED,
-      ...[56, 58, 60, 62].map((d) => run(day(d), d === 62 ? 8 : 3)),
+      ...[56, 58, 60, 62].map((d) => run(day(d), d === 62 ? 6 : 3)),
     ];
     const second = weekOf(day(63), back, "detrained");
-    expect(long(second)).toBe("long_10k");
-    expect(easies(second).every((id) => id === "easy_30")).toBe(true);
+    expect(long(second)).toBe("long_8k");
     const more = [
       ...back,
-      ...[63, 65, 67, 69].map((d) => run(day(d), d === 69 ? 10 : 4.5)),
+      ...[63, 65, 67, 69].map((d) => run(day(d), d === 69 ? 8 : 4.5)),
     ];
-    expect(long(weekOf(day(70), more, "detrained"))).toBe("long_12k");
+    expect(long(weekOf(day(70), more, "detrained"))).toBe("long_10k");
   });
 
   it("is the full base week without the runs to see the gap in", () => {

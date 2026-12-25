@@ -379,6 +379,34 @@ export const OWNER_MARATHON: LiftPersona = {
   },
 };
 
+/** C1: a runner of 63 on four runs a week, easy at about 8:22 /km, with a
+ *  half in sixteen weeks. Their longest run lately is 10.8 km, 90 minutes,
+ *  which is all they tell setup: no distance and no race. Read at the
+ *  templates' 5:30 /km it was 16 km, 133 minutes of running. */
+export const OLDER_HALF_RUNNER: LiftPersona = {
+  name: "older-half-runner",
+  answers: {
+    ...RUNNING_ONLY,
+    runFrequency: "regular",
+    runMode: "race_prep",
+    weeklyRunDays: 4,
+    raceDistance: "half",
+    raceTargetDate: fromStart(15, 6),
+    experience: "intermediate",
+  },
+  nutrition: "recomp",
+  ...NO_LIFTING,
+  running: {
+    runner: {
+      vdot: 28,
+      weeklyMinutes: 210,
+      runningWeeks: 200,
+      longestRunKm: 10.8,
+    },
+    runShare: 0.9,
+  },
+};
+
 /** Run26 (2): a regular runner who lifts twice a week, on four runs and
  *  about 50 km a week, with a 50K over hills twenty weeks out: 1,500 m of
  *  climb, 30 m a km, so a trail plan with downhill running. Their longest
@@ -455,6 +483,7 @@ export const RUN_PERSONAS: readonly { persona: LiftPersona; weeks: number }[] =
   [
     { persona: COUCH_TO_5K, weeks: 15 },
     { persona: HALF_ON_3_DAYS, weeks: 20 },
+    { persona: OLDER_HALF_RUNNER, weeks: 22 },
     { persona: SUB_330, weeks: 23 },
     { persona: SICK_SIX_WEEKS, weeks: 25 },
     { persona: NEW_RUNNER_MARATHON, weeks: 27 },

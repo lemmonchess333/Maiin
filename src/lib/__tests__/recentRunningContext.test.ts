@@ -32,6 +32,7 @@ describe("recorded running context", () => {
       averageWeeklyMinutes: 22.5,
       averageWeeklyKm: 3.75,
       longestMinutes: 30,
+      longestKm: 5,
       latestDate: "2026-09-13",
     });
   });
@@ -79,6 +80,7 @@ describe("recorded running context", () => {
       averageWeeklyMinutes: 0,
       averageWeeklyKm: 0,
       longestMinutes: 0,
+      longestKm: 0,
       latestDate: null,
     });
   });

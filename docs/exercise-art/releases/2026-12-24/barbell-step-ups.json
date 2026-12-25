@@ -1,0 +1,142 @@
+{
+  "exerciseId": "barbell-step-ups",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 627,
+  "height": 866,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/barbell-step-ups/1.webp",
+    "sha256": "63538d00cbdd53ecef576fac7d0b875f2e5ae349c16a49399f9f12e88137b78f"
+  },
+  "cueSha256": "a5a789ef36e2c3676cc29bbc9e6a0d9cda34601680e28256cb296df10cfc3ec7",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/barbell-step-ups/1.webp",
+      "sha256": "63538d00cbdd53ecef576fac7d0b875f2e5ae349c16a49399f9f12e88137b78f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/barbell-step-ups/2026-12-24-redraw/1.webp",
+        "sha256": "9b77c69629d210e83086edaafc7b0523cb4afee1acf44b4a623120d245a86a16"
+      }
+    },
+    {
+      "path": "form-frames/barbell-step-ups/2.webp",
+      "sha256": "63e2aaeda55d39d6f69a8d916f4a713abddf9c28d3f5e70a05840717a0bafca3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/barbell-step-ups/2026-12-24-redraw/2.webp",
+        "sha256": "23c9bdbffd87fb663a817f926756478c06459058bbee9721f90e5834dd51abe7"
+      }
+    },
+    {
+      "path": "form-frames/barbell-step-ups/3.webp",
+      "sha256": "3d9832a9b70670e2da6d3127d3929c04aa8d2e5cc6b1098f74e3c62a079868cc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/barbell-step-ups/2026-12-24-redraw/4.webp",
+        "sha256": "92d33b6ae5703545ff8fbb85d11bb35d6f556c13d38e91bdfe697bf9ef9ac029"
+      }
+    },
+    {
+      "path": "form-frames/barbell-step-ups/4.webp",
+      "sha256": "3d9832a9b70670e2da6d3127d3929c04aa8d2e5cc6b1098f74e3c62a079868cc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/barbell-step-ups/2026-12-24-redraw/4.webp",
+        "sha256": "92d33b6ae5703545ff8fbb85d11bb35d6f556c13d38e91bdfe697bf9ef9ac029"
+      }
+    },
+    {
+      "path": "form-frames/barbell-step-ups/5.webp",
+      "sha256": "66f9b6fa79e33c4747b7d9ca6c472b1ded7e91bf44cc94a2f46265389012c30d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/barbell-step-ups/2026-12-24-redraw/3.webp",
+        "sha256": "534b87384e4221bc02726ac9a10ead0496ddd64d4be70d2599fa0de9d2739fa4"
+      }
+    },
+    {
+      "path": "form-frames/barbell-step-ups/6.webp",
+      "sha256": "63538d00cbdd53ecef576fac7d0b875f2e5ae349c16a49399f9f12e88137b78f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/barbell-step-ups/2026-12-24-redraw/1.webp",
+        "sha256": "9b77c69629d210e83086edaafc7b0523cb4afee1acf44b4a623120d245a86a16"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-12/barbell-step-ups.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-12/barbell-step-ups.json"
+  }
+}

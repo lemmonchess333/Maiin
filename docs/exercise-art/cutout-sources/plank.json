@@ -1,10 +1,9 @@
 {
-  "reference": "form-frames/plank/3.webp",
-  "referenceSha256": "100c8d8ef4c326eb0fc2dd5a607bf4ca058584bd1fdcf2e463449e1f447f5e1c",
-  "image": "plank.png",
-  "imageSha256": "7a259921354392f855de05255fc75376de7f2dd95688b8bfaa3a36030a2c798e",
-  "method": "image_gen.imagegen transparent-background derivative of the reviewed full-plank pose. Minor outline/framing changes are reviewed separately; full guide unchanged.",
   "reviewStatus": "reviewed",
-  "reviewedAt": "2026-10-03T09:13:10.728Z",
+  "image": "plank.png",
+  "imageSha256": "abc2a39b24c4e18c6b9fe0fd58effacfb95e6b89c94fafa8ab9dc97305dcb1be",
+  "reference": "form-frames/plank/3.webp",
+  "referenceSha256": "079ca45e6813592c6ca5d5dfe65dba32bc8db2996642558e789d67a32717860e",
+  "method": "The earlier prepared cut-out in the shading of 24 December 2026 (scripts/art/form-art-shade.py): main #5C48EB, helping #BEB4FA. Outline and transparency unchanged. Its earlier method: image_gen.imagegen transparent-background derivative of the reviewed full-plank pose. Minor outline/framing changes are reviewed separately; full guide unchanged.",
   "reviewEvidence": "docs/exercise-art/releases/2026-10-03/plank-evidence"
 }

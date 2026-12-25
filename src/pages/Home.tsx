@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
-import { RETURN_RUN_TEMPLATE_ID } from "@/features/program/runReturn";
+import { returnRunTemplateId } from "@/features/program/runReturn";
 import {
   raceCheckDismissKey,
   raceLongRunCheck,
@@ -140,6 +140,8 @@ import TrialEndedDialog from "@/components/home/TrialEndedDialog";
 import { targetHasAdapted } from "@/hooks/useTrialReminder";
 import { shouldShowHomeProStrip } from "@/lib/homeProStrip";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
+import { trainingDayMacros } from "@/lib/proExamples";
+import { proEndedAt, racePlanAfterPro } from "@/lib/racePlanAccess";
 import { usePriorHomeVisit } from "@/hooks/usePriorHomeVisit";
 import { isCheckoutTrialEligible } from "@/lib/subscription";
 import { DEFAULT_PLAN } from "@/lib/proPlans";
@@ -217,7 +219,7 @@ export default function Home() {
   const {
     programState,
     loading: programLoading,
-    needsMaintenance: programNeedsMaintenance,
+    sessionPending: programSessionPending,
     maintenanceFailed: programMaintenanceFailed,
     overrideRunDay,
     markManualComplete,
@@ -349,11 +351,10 @@ export default function Home() {
   // HealthKit steps (native iOS only; web resolves to status "unavailable"
   // so the priming modal never opens). Steps feed the activity level offer
   // on Food (whole-app grill Q31), so Home asks to connect them only where
-  // they can change the target: a Pro account on the formula's target with
-  // no number of its own (`stepsFeedTheTarget`).
+  // they can change the target: an account on the formula's target with no
+  // number of its own (`stepsFeedTheTarget`).
   const stepsData = useSteps();
   const stepsFeedTarget = stepsFeedTheTarget({
-    isPro,
     adaptiveSource: effectiveTargets.adaptiveSource,
     manualTarget: !!profile?.customCalorieTarget,
   });
@@ -588,9 +589,9 @@ export default function Home() {
     DEFAULT_PLAN
   );
   // A half, marathon or ultra plan past its free first week (whole-app
-  // grill Q85, Run27 (18)): its planned sessions are left out of today's
-  // stack, which offers only what can be started (`todaySession`); the
-  // race itself still starts, and Train keeps the Pro offer.
+  // grill Q85, Run27 (18)): today's planned run keeps its card, with Pro
+  // and a free run offered on it (`todaySession`); the race itself still
+  // starts.
   // The hook also records the account's free week as used, once.
   const runPlanLocked = useRacePlanLocked(programState?.runPlan);
   const proStripOffersTrial =
@@ -670,7 +671,8 @@ export default function Home() {
   // for Pro on the phone once Health is asked (Q76, as recommended).
   const heroLift = session.lift;
   const heroRun = session.run;
-  const heroRunHard = isScheduledHardRun(heroRun?.runDay);
+  // A run that waits on Pro is not one the day has to leave legs for.
+  const heroRunHard = !heroRun?.locked && isScheduledHardRun(heroRun?.runDay);
   const bodySignals = useBodySignals(isPro);
   const todayReadiness = useTodayReadiness(
     heroLift?.workout ?? undefined,
@@ -718,6 +720,7 @@ export default function Home() {
       !heroRun ||
       !heroRun.runDay ||
       heroRun.completed ||
+      heroRun.locked ||
       heroRun.inProgress ||
       !heroRunHard
     ) {
@@ -947,6 +950,7 @@ export default function Home() {
     eligible: runReturn.offer !== null && !runReturnDismissed,
     suppressedBy: ["fell-behind"],
   });
+  const returnRunId = returnRunTemplateId(programState?.runDays, todayKey);
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -1118,7 +1122,7 @@ export default function Home() {
   // is no signal.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const maintenanceReconciling =
-    Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
+    Boolean(programSessionPending) && !programMaintenanceFailed;
   const trainingUnavailable =
     !programLoading &&
     (!programState ||
@@ -1919,10 +1923,11 @@ export default function Home() {
               closeRunReturn();
               closePeek();
               navigate(
-                `/run?template=${RETURN_RUN_TEMPLATE_ID}&${START_ON_ARRIVAL_PARAM}=1`
+                `/run?template=${returnRunId}&${START_ON_ARRIVAL_PARAM}=1`
               );
             }}
             daysAway={runReturn.daysAway}
+            templateId={returnRunId}
           />
         )}
         {runReturn.offer === "rebuild" && (
@@ -2004,7 +2009,13 @@ export default function Home() {
         {trialSurface.active && (
           <TrialEndedDialog
             targetAdapted={targetHasAdapted(profile?.adaptiveCapState)}
-            racePlanLocked={runPlanLocked}
+            macrosShifted={trainingDayMacros(profile, programState) !== null}
+            racePlan={racePlanAfterPro({
+              runPlan: programState?.runPlan,
+              raceDistance: profile?.raceGoal?.distance,
+              freeWeekUsed: profile?.racePlanFreeWeekUsed === true,
+              proEndedAt: proEndedAt(profile),
+            })}
             onDismiss={function () {
               trialSurface.dismiss();
               updateProfile({ trialExpiryPromptShown: true });

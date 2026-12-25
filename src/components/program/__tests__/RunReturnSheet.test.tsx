@@ -29,7 +29,7 @@ const paragraph = (text: string | RegExp) =>
     return typeof text === "string" ? content === text : text.test(content);
   });
 
-function setup(daysAway = 24) {
+function setup(daysAway = 24, templateId?: string) {
   const onClose = vi.fn();
   const onEasyRun = vi.fn();
   render(
@@ -38,6 +38,7 @@ function setup(daysAway = 24) {
       onClose={onClose}
       onEasyRun={onEasyRun}
       daysAway={daysAway}
+      templateId={templateId}
     />
   );
   return { onClose, onEasyRun };
@@ -110,6 +111,17 @@ describe("RunReturnSheet — what it says", () => {
     setup();
     expect(
       paragraph(/20 minutes at a pace you could talk at/i)
+    ).toBeInTheDocument();
+  });
+
+  it("says the plan's own run where the plan has one", () => {
+    // It said 20 minutes and started 20, where the plan's row for the day
+    // said 30 (A2).
+    setup(24, "easy_30");
+    expect(
+      paragraph(
+        "Your plan starts you back easy: 30 minutes at a pace you could talk at."
+      )
     ).toBeInTheDocument();
   });
 

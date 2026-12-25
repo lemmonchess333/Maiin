@@ -1,7 +1,8 @@
 /**
- * The form guide with a clip: it plays the rep, rests on the drawings, and
- * steps, drags and falls back as the guide without one does. The animation
- * frame clock is driven by hand.
+ * The form guide with a flipbook: it plays the rep, rests on the drawings,
+ * and steps, drags and falls back as the guide without one does. The
+ * animation frame clock is driven by hand. A video's own behaviour is in
+ * ExerciseFormFrames.video.test.tsx.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -12,7 +13,7 @@ import {
   screen,
 } from "@testing-library/react";
 import ExerciseFormFrames from "../ExerciseFormFrames";
-import { sheetPosition } from "@/lib/heroMotion";
+import { sheetPosition, type HeroMotionSheet } from "@/lib/heroMotion";
 import type { FormMotion } from "@/lib/formMotion";
 import { restoreRealTimers } from "@/test/fakeTimers";
 
@@ -21,17 +22,20 @@ vi.mock("@/hooks/useReducedMotion", () => ({
   useReducedMotion: () => reduced.value,
 }));
 
+const sheet: HeroMotionSheet = {
+  src: "form-art/motion/test.webp",
+  still: "form-art/test.webp",
+  frames: 30,
+  fps: 12,
+  frameWidth: 240,
+  frameHeight: 480,
+  cols: 6,
+  sha256: "",
+};
 const motion: FormMotion = {
-  sheet: {
-    src: "form-art/motion/test.webp",
-    still: "form-art/test.webp",
-    frames: 30,
-    fps: 12,
-    frameWidth: 240,
-    frameHeight: 480,
-    cols: 6,
-    sha256: "",
-  },
+  frames: sheet.frames,
+  fps: 10,
+  picture: { kind: "sheet", sheet },
   box: { left: 0.25, top: 0, width: 0.5, height: 1 },
   beats: [15, 20, 25, 0, 5, 10],
 };
@@ -79,7 +83,7 @@ const open = async (props = {}) => {
   return view;
 };
 const clip = () => screen.getByTestId("form-clip");
-const at = (frame: number) => sheetPosition(motion.sheet, frame);
+const at = (frame: number) => sheetPosition(sheet, frame);
 /** The frame the clip shows, read back from where the sheet sits. */
 const frame = () =>
   Array.from({ length: 30 }, (_, i) => i).find(
@@ -88,7 +92,7 @@ const frame = () =>
 const scrubber = () => screen.getByTestId("form-frames-scrubber");
 const button = (name: string) => screen.getByRole("button", { name });
 
-describe("form guide with a clip", () => {
+describe("form guide with a flipbook", () => {
   it("plays every frame of the rep, round and round, and says which step it is on", async () => {
     const steps: number[] = [];
     const view = await open({ onStep: (step: number) => steps.push(step) });

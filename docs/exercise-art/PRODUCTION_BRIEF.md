@@ -61,11 +61,10 @@ an automated integrity check.
     card, Train's rows and the finish screen, so a new or regenerated set must
     arrive normalised:
     - **One highlight purple.** The primary muscles are one purple in every
-      set, with the secondary lilac and the stabiliser pale purple as its
-      tints. A set whose primary purple is not the library's is rejected, not
-      graded. The released library does not meet this yet: its primary purple
-      runs from #4e40c7 to #8d3db6, about half each, and the regeneration pass
-      that normalises it fixes the one value and writes it into this item.
+      set, `#5C48EB`, and the helping muscles one lilac, `#BEB4FA`. There is
+      no third shade: a muscle is main, helping or plain white. Since 24
+      December 2026 the whole library is on these two, and
+      `scripts/art/form-art-shade.py` puts a new drawing on them.
     - **A shared bounding box.** The athlete is drawn at one scale across the
       library: the same head-to-sole height for a standing figure at the same
       camera distance, never enlarged or shrunk to fill a canvas. Released

@@ -22,6 +22,7 @@ import {
   weekRolloverAnchor,
 } from "./programMaintenance";
 import { raceRestSkips } from "./raceRest";
+import { racePlanStartedOn } from "./racePlanContinuation";
 import {
   completionLandsOn,
   markDayDone,
@@ -123,6 +124,8 @@ import {
   nextRunWeek,
   regenerateRacePlan,
   rollLiftWeeks,
+  rebuiltFromToday,
+  rebuiltOnReturn,
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
@@ -525,6 +528,7 @@ export function useProgram() {
           const read = await recentRunsFor(user.uid, today);
           if (cancelled || auth.currentUser?.uid !== user.uid) return;
           const runs = regenerateRacePlan({
+            record: next,
             recentLayoff: read.layoff,
             recentRuns: read.runs,
             profile,
@@ -542,6 +546,7 @@ export function useProgram() {
                   leadInWeek: next.runPlan.leadInWeek,
                   blockInputs: next.runPlan.blockInputs,
                   shortBase: next.runPlan.shortBase,
+                  startedOn: racePlanStartedOn(next.runPlan, today),
                   completedRaces: next.runPlan.completedRaces,
                 }
               : undefined,
@@ -604,6 +609,7 @@ export function useProgram() {
           const read = await recentRunsFor(user.uid, today);
           if (cancelled || auth.currentUser?.uid !== user.uid) return;
           ({ runDays, runPlan } = regenerateRacePlan({
+            record: null,
             recentLayoff: read.layoff,
             recentRuns: read.runs,
             profile,
@@ -680,6 +686,8 @@ export function useProgram() {
           // next read. Without this, the doc would migrate (no-op)
           // on every cold open until the next saveProgram.
           programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+          // The week it was built in, as a rebuild names it.
+          liftWeekKey: localWeekKey(),
           ...(runDays !== undefined && { runDays }),
           ...(runPlan !== undefined && { runPlan }),
         };
@@ -1240,7 +1248,26 @@ export function useProgram() {
     // the lifts move into it on the Monday after (`rollRunWeeks`).
     const liftsBehind =
       !!programState.liftWeekKey && programState.liftWeekKey < todayKeyG;
-    if (runDayWeekKey >= todayKeyG && !liftsBehind) return;
+    if (runDayWeekKey >= todayKeyG && !liftsBehind) {
+      // A1, A2: a break this week was not built for: its runs again from
+      // today.
+      if (
+        rebuiltOnReturn(programState, profile, today, recentLayoff, recentRuns)
+      ) {
+        logger.log("[return] rebuilt this week's runs from today");
+        // As the rollover's own save, below.
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- see below
+        saveProgram(
+          (stored) =>
+            rebuiltOnReturn(stored, profile, today, recentLayoff, recentRuns),
+          undefined,
+          { quiet: true }
+        ).catch((err) => {
+          logger.warn("[return] save failed", err);
+        });
+      }
+      return;
+    }
 
     // Moves up to MAX_ROLLOVER_WEEKS weeks without writing; the one
     // saveProgram below writes them all, and a plan further behind moves
@@ -1271,8 +1298,8 @@ export function useProgram() {
     // disagree. Declined, neither is written.
     //
     // saveProgram sets state only after its awaited write, never
-    // synchronously: the rule counts any call that reaches a setter.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    // synchronously: the rule counts any call that reaches a setter (and
+    // reports the effect's first, above).
     saveProgram(
       (stored) => {
         const rolled = rollRunWeeks(
@@ -3728,40 +3755,18 @@ export function useProgram() {
       saved = await saveProgram((base) => {
         const today = localDateString();
         if (isInRecoveryOn(base.runPlan, today)) return null;
-        const prevRunPlan = base.runPlan;
-        const { runDays, runPlan, manualCompletions } = regenerateRacePlan({
-          recentLayoff: read.layoff,
-          recentRuns: read.runs,
-          profile,
-          raceGoal,
-          weekSchedule: profile.weekSchedule ?? [],
-          weeklyRunDays: getWeeklyRunTarget(profile) || 3,
-          currentDate: today,
-          weekStart: localWeekKey(),
-          // Run19: re-planned from today, so no run before it; the week's
-          // own days before today stay as they were.
-          plannedFrom: today,
-          carry: {
-            currentWeek: prevRunPlan?.currentWeek,
-            // Carried WITH currentWeek, as every other regen site does: the
-            // phase of a week is currentWeek against totalWeeks, so carrying
-            // the position without the block length re-derived the phase from
-            // the weeks REMAINING — a realign at week 10 of 18 with 6 weeks
-            // left generated a base week while the cockpit showed the carried
-            // build phase.
-            totalWeeks: prevRunPlan?.totalWeeks,
-            leadInWeek: prevRunPlan?.leadInWeek,
-            blockInputs: prevRunPlan?.blockInputs,
-            shortBase: prevRunPlan?.shortBase,
-            completedRaces: prevRunPlan?.completedRaces,
-          },
-          prior: {
-            runDays: base.runDays ?? [],
-            manualCompletions: base.manualCompletions,
-          },
-        });
-        planned = runPlan;
-        const next = { ...base, runDays, runPlan, manualCompletions };
+        // The week a return from a break rebuilds by itself, too
+        // (`rebuiltOnReturn`).
+        const rebuilt = rebuiltFromToday(
+          base,
+          { ...profile, raceGoal },
+          today,
+          read.layoff,
+          read.runs
+        );
+        if (!rebuilt) return null;
+        planned = rebuilt.runPlan;
+        const next = { ...rebuilt };
         delete next.pendingFellBehindPrompt;
         return next;
       });

@@ -5,10 +5,7 @@ import { FORM_ARTWORK, getReleasedFormArtwork } from "../formArtwork";
 import { isFormArtQuarantined } from "../formArtQuarantine";
 import { getAuthoredBeats, getFormBeats } from "../bodyRig";
 import { validateOwnerArtworkRelease } from "../formArtOwnerRelease";
-import {
-  artworkReviewExpectation,
-  validateArtworkReview,
-} from "../formArtReview";
+import { artworkReviewExpectation } from "../formArtReview";
 
 const sha = (bytes: string | Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -39,29 +36,26 @@ describe("owner-authorized artwork activation", () => {
      I/O, and raising it further would be treating the symptom. If this
      starts failing regularly rather than occasionally, the thing to
      look at is suite concurrency, not this number. */
-  it("ships one guide under owner-only approval: the 2026-11-07 straight-arm pulldown redraw", () => {
-    expect(
-      Object.keys(FORM_ARTWORK).filter(
-        (id) => FORM_ARTWORK[id].status === "owner-released-with-findings"
-      )
-    ).toEqual(["straight-arm-pulldown"]);
-    const redraw = evidence("straight-arm-pulldown");
-    expect(validateOwnerArtworkRelease(redraw.review, redraw.expected)).toEqual(
-      []
-    );
-    expect(redraw.review.supersedesApprovedRelease).toBe(
-      "docs/exercise-art/releases/2026-10-20-strict-review/straight-arm-pulldown.json"
-    );
-    for (const frame of redraw.review.frames)
-      expect(sha(readFileSync(frame.source.path)), frame.source.path).toBe(
-        frame.source.sha256
+  it("ships the whole library on the owner's 24 December 2026 release", () => {
+    // Every set was recoloured or redrawn that day, so no strict approval
+    // describes the files the app ships. A strict review brings a set back.
+    const owned = Object.keys(FORM_ARTWORK);
+    expect(owned).toHaveLength(152);
+    for (const id of owned) {
+      expect(getReleasedFormArtwork(id)?.status, id).toBe(
+        "owner-released-with-findings"
       );
-    for (const id of ["swimming", "turkish-get-up"]) {
-      expect(FORM_ARTWORK[id].status, id).toBe("approved");
-      expect(
-        validateArtworkReview(evidence(id).review, evidence(id).expected),
-        id
-      ).toEqual([]);
+      if (isFormArtQuarantined(id)) expect(getFormBeats(id), id).toBeNull();
+      else expect(getFormBeats(id), id).toHaveLength(6);
+      const { review, expected } = evidence(id);
+      expect(validateOwnerArtworkRelease(review, expected), id).toEqual([]);
+      // A source with a commit is the earlier frame at that commit; the
+      // others are images kept in the repo.
+      for (const { source } of review.frames)
+        if (!source.commit)
+          expect(sha(readFileSync(source.path)), source.path).toBe(
+            source.sha256
+          );
     }
   }, 30_000);
   it("keeps draft and unregistered sets inactive", () => {
@@ -70,26 +64,6 @@ describe("owner-authorized artwork activation", () => {
         expect(getReleasedFormArtwork(id), id).toBeNull();
     expect(getReleasedFormArtwork("not-an-exercise")).toBeNull();
   });
-  /* Every approved set, not a hand-kept list of them: a list that each
-     release had to extend covered 26 of the 54. The budget is the one
-     above, for the same reason: the whole library is hashed here, and
-     under the full parallel suite the worker can wait for its turn. */
-  it("keeps every approved release recorded, with cues withheld for quarantined sets", () => {
-    const approved = Object.keys(FORM_ARTWORK).filter(
-      (id) => FORM_ARTWORK[id].status === "approved"
-    );
-    expect(approved).toHaveLength(151);
-    for (const id of approved) {
-      expect(getReleasedFormArtwork(id)?.status, id).toBe("approved");
-      if (isFormArtQuarantined(id)) {
-        expect(getFormBeats(id), id).toBeNull();
-      } else {
-        expect(getFormBeats(id), id).toHaveLength(6);
-      }
-      const { review, expected } = evidence(id);
-      expect(validateArtworkReview(review, expected), id).toEqual([]);
-    }
-  }, 30_000);
   it("rejects missing permission, erased findings, certified checks and stale release data", () => {
     // The last active owner record has now passed strict review. Keep an
     // immutable historical owner fixture so negative contract cases still

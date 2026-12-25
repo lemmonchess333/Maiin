@@ -1,0 +1,146 @@
+{
+  "exerciseId": "dead-bug",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/dead-bug/3.webp",
+    "sha256": "9aa5426a034884bf93f331a95da64712e25649f4fe4016a1348ae317df23097c"
+  },
+  "cueSha256": "277c9dcf6076c904abe4252eb0709a584f4d77a7733b558c32daf57126c3a8e7",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/dead-bug/1.webp",
+      "sha256": "9aa5426a034884bf93f331a95da64712e25649f4fe4016a1348ae317df23097c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dead-bug/1.webp",
+        "sha256": "a4724700049b2233a62439f44366dcc0b312483bd1171a8d93a8bec3963e5f5e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dead-bug/2.webp",
+      "sha256": "0a34ccc03dc404817f4ecb1f77ffca1bd30d178d936944cb2533091bf366ead4",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dead-bug/2.webp",
+        "sha256": "1704f12c9b5e345a572dcb6dc5a3cc6cd35c05044e57a8d6c5a455b7a3cdf280",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dead-bug/3.webp",
+      "sha256": "9aa5426a034884bf93f331a95da64712e25649f4fe4016a1348ae317df23097c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dead-bug/3.webp",
+        "sha256": "a4724700049b2233a62439f44366dcc0b312483bd1171a8d93a8bec3963e5f5e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dead-bug/4.webp",
+      "sha256": "c15779958428be5884751f3acf4ac37ef2a09154ba18b54bdd0aac7b02500e2b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dead-bug/4.webp",
+        "sha256": "27eda301137b5f35744d1f21fce0952cde3b02e9dc2667a4dc0d52af0322b2bc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dead-bug/5.webp",
+      "sha256": "9ec6243cab774e44ebfa43ba395fcd0d5213262412b69e87ebd197a235f837b5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dead-bug/5.webp",
+        "sha256": "8a5e919bd71fffe6b69205e985d1751626d235ad55d8ac1160cca3dde169bae9",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/dead-bug/6.webp",
+      "sha256": "9aa5426a034884bf93f331a95da64712e25649f4fe4016a1348ae317df23097c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/dead-bug/6.webp",
+        "sha256": "a4724700049b2233a62439f44366dcc0b312483bd1171a8d93a8bec3963e5f5e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-29/dead-bug.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-29/dead-bug.json"
+  }
+}

@@ -144,6 +144,7 @@ export const NO_EQUIPMENT_LAST_RESORT: readonly string[] = [
   "side-plank",
   "crunches",
   "bodyweight-squat",
+  "mountain-climbers",
 ];
 
 /**

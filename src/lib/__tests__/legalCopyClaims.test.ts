@@ -553,7 +553,7 @@ describe("Apple Health permissions and storage match the policy", () => {
     // compared there; the policy says the count is not stored or sent,
     // and the one write the offer makes is the time of a "Keep".
     expect(PRIVACY_PROSE).toMatch(
-      /With Pro, it compares last week’s average with the activity level your calorie target assumes/
+      /It compares last week’s average with the activity level your calorie target assumes/
     );
     expect(PRIVACY_PROSE).not.toMatch(/to show it on Home/);
     expect(STEP_OFFER_HOOK.match(/setDocGuarded\(/g)).toHaveLength(1);
@@ -1171,7 +1171,7 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
     // under contract, and the health row does not name it.
     expect(healthRow).not.toMatch(/\bsex\b/);
     expect(PRIVACY_PROSE).toMatch(
-      /"Your account, your plan and logs \(with your sex for the calorie calculation, if you give it\)/
+      /"Your account, your plan and logs \(with your sex, if you give it, and your year of birth, for the calorie calculation and your first lifting weights\)/
     );
     // The consent row for the chosen emails rests on the server's record.
     expect(FUNCTIONS("emailConsent.js")).toMatch(/givenAt/);

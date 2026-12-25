@@ -124,6 +124,8 @@ type CameraState = "idle" | "granted" | "denied" | "unavailable";
  *  - `no-food`  — the AI answered but found nothing identifiable
  *                 (a photo of the dog, the desk, your parents…)
  *  - `error`    — the request itself failed (network, server, auth)
+ *  - `limit`    — the day's AI reads are used, so another photo cannot
+ *                 work until they come back
  *  - `offline`  — pre-empted before the request: scanning needs a
  *                 connection, so we say so instantly instead of
  *                 burning the sweep on a fetch that must fail
@@ -131,6 +133,7 @@ type CameraState = "idle" | "granted" | "denied" | "unavailable";
 export type ScanFailureKind =
   | "no-food"
   | "error"
+  | "limit"
   | "offline"
   /* A barcode the food database does not have. The scanner resolves on
      F2d's choice, Describe it or Type details, instead of a toast. */
@@ -214,8 +217,12 @@ type Props = {
    *  offered only in Barcode mode, as for a locked account. A photo lock
    *  takes precedence: its offer is the one shown. */
   aiOff?: AiOff | null;
-  /** The mode the scanner opens on (default Meal). A locked account
-   *  always opens on Barcode. */
+  /** The day's AI reads are used. The scanner opens on Barcode, which needs
+   *  none, and the photo tabs say so in place of the shutter: a photo taken
+   *  there was refused after the wait. */
+  noReadsLeft?: boolean;
+  /** The mode the scanner opens on (default Meal). A locked account, and
+   *  one with no reads left, opens on Barcode. */
   initialTab?: ScanMode;
   /** Fired each time the scanner comes on screen. The page's opening
    *  animation holds the screen until this lands. */
@@ -285,11 +292,11 @@ export default function FoodCameraModal({
   onTypeProductDetails,
   photoLock = null,
   aiOff = null,
-  initialTab = "food",
+  noReadsLeft = false,
+  initialTab: askedTab = "food",
   onShown,
 }: Props) {
-  /* The photo tabs cannot send a picture: no Pro, or AI analysis off. */
-  const photoBlocked = Boolean(photoLock || aiOff);
+  const initialTab = noReadsLeft ? "barcode" : askedTab;
   const focusTrapRef = useFocusTrap<HTMLDivElement>(open);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -298,6 +305,11 @@ export default function FoodCameraModal({
      an "Analysing…" label invites the user to re-aim a shot that has
      already been taken. */
   const [preview, setPreview] = useState<string | null>(null);
+  /* A photo being read when the count reached zero is let finish. */
+  const outOfReads = noReadsLeft && !preview;
+  /* The photo tabs cannot send a picture: no Pro, AI analysis off, or no
+     reads left today. */
+  const photoBlocked = Boolean(photoLock || aiOff || outOfReads);
   const reducedMotion = useReducedMotion();
   /* Drop the held frame when the modal closes so a later scan can never
      flash the previous meal. (The component stays mounted across
@@ -993,9 +1005,11 @@ export default function FoodCameraModal({
         ? "Photo scanning is part of Pro"
         : aiOff
           ? "AI analysis is off"
-          : tab === "label"
-            ? "Fit the nutrition panel in the frame"
-            : "Fit the whole plate in the frame";
+          : outOfReads
+            ? "No AI reads left today"
+            : tab === "label"
+              ? "Fit the nutrition panel in the frame"
+              : "Fit the whole plate in the frame";
   const scanLineStyle = {
     background: THEME.semantic.nutrition,
     boxShadow: `0 0 12px 2px ${THEME.semantic.nutrition}`,
@@ -1025,6 +1039,10 @@ export default function FoodCameraModal({
             failureDetail ??
             "Might be the connection. Try again, or type it in.",
         },
+        limit: {
+          title: "No AI reads left",
+          sub: `${failureDetail ?? "You’ve used today’s AI reads."} Typing it in still works.`,
+        },
         offline: {
           title: "You’re offline",
           sub: "Scanning needs a connection. Typing it in still works.",
@@ -1052,15 +1070,22 @@ export default function FoodCameraModal({
      branch the user came in through. The buttons follow this surface's
      own chrome idiom (the blocked-branch fallback pair): h-12 ≥ the
      44px floor. The PRIMARY slot goes to the action that can actually
-     succeed: normally Retake — but offline, retaking lands on the same
-     dead end, while typing works fully offline (local NL parser +
-     queue-routed write), so Type-it-instead takes the orange. */
+     succeed: normally Retake — but offline
+     retaking lands on the same dead end, while typing works fully offline (local NL parser +
+     queue-routed write), so Type-it-instead takes the orange. With the
+     day's reads used it does too, and Retake gives way to the barcode,
+     which needs no read. */
   type FailureActionKey =
-    "retake" | "typed" | "describe" | "details" | "rescan";
+    "retake" | "barcode" | "typed" | "describe" | "details" | "rescan";
 
   const handleFailureAction = (key: FailureActionKey) => {
     if (key === "retake" || key === "rescan") {
       handleScanRetry();
+      return;
+    }
+    if (key === "barcode") {
+      handleScanRetry();
+      setTab("barcode");
       return;
     }
     haptic("light");
@@ -1074,11 +1099,17 @@ export default function FoodCameraModal({
     icon: React.ReactNode;
     label: string;
   }> = [
-    {
-      key: "retake",
-      icon: <Camera className="size-4" />,
-      label: cameraBlocked ? "Try another photo" : "Retake photo",
-    },
+    failure === "limit"
+      ? {
+          key: "barcode",
+          icon: <ScanBarcode className="size-4" />,
+          label: "Scan a barcode",
+        }
+      : {
+          key: "retake",
+          icon: <Camera className="size-4" />,
+          label: cameraBlocked ? "Try another photo" : "Retake photo",
+        },
     ...(onRequestTypedInput
       ? [
           {
@@ -1089,7 +1120,10 @@ export default function FoodCameraModal({
         ]
       : []),
   ];
-  if (failure === "offline" && failureButtons.length > 1)
+  if (
+    (failure === "offline" || failure === "limit") &&
+    failureButtons.length > 1
+  )
     failureButtons.reverse();
   /* A barcode with no match: F2d's two choices lead, Describe it in the
      primary slot. Most products missing from the database are home or
@@ -1947,6 +1981,32 @@ export default function FoodCameraModal({
               >
                 Turn on
               </Button>
+            </div>
+          ) : outOfReads && tab !== "barcode" ? (
+            /* No reads left: the two ways to log that need none. */
+            <div className="h-[72px] flex items-center justify-center gap-2">
+              <Button
+                variant="primary"
+                className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                onClick={() => {
+                  haptic("light");
+                  setTab("barcode");
+                }}
+              >
+                Scan a barcode
+              </Button>
+              {onRequestTypedInput && (
+                <Button
+                  variant="secondary"
+                  className="bg-stage-raised text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
+                  onClick={() => {
+                    haptic("light");
+                    onRequestTypedInput();
+                  }}
+                >
+                  Type it instead
+                </Button>
+              )}
             </div>
           ) : (
             <div className="flex items-center justify-between">

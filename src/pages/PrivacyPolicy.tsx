@@ -22,7 +22,7 @@ import LegalBack from "@/components/legal/LegalBack";
 const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
   {
     purpose:
-      "Your account, your plan and logs (with your sex for the calorie calculation, if you give it), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
+      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for the calorie calculation and your first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
     basis: "Contract: it is the service you signed up for.",
   },
   {
@@ -142,17 +142,18 @@ export default function PrivacyPolicy() {
                 <strong className="text-foreground">
                   Profile and Fitness Details:
                 </strong>{" "}
-                your sex for the calorie calculation (if you give it), year of
-                birth (an older account may hold an age or an age range
-                instead), height and weight, activity level and training
-                experience, any injury limits you tell us about, your maximum
-                heart rate, your goals (including a goal weight), and the
-                details of any race you are training for, such as its distance,
-                date and event. Sex is optional: choose Prefer not to say in
-                setup, or Not set on your profile in Settings, and Tropos stores
-                none and uses a figure halfway between the male and female ones.
-                We also keep when you agreed to Tropos storing your health
-                details, and to which wording of that question.
+                your sex, if you give it, and your year of birth, for the
+                calorie calculation and your first lifting weights (an older
+                account may hold an age or an age range instead), height and
+                weight, activity level and training experience, any injury
+                limits you tell us about, your maximum heart rate, your goals
+                (including a goal weight), and the details of any race you are
+                training for, such as its distance, date and event. Sex is
+                optional: choose Prefer not to say in setup, or Not set on your
+                profile in Settings, and Tropos stores none and uses a figure
+                halfway between the male and female ones. We also keep when you
+                agreed to Tropos storing your health details, and to which
+                wording of that question.
               </li>
               <li>
                 <strong className="text-foreground">
@@ -215,7 +216,7 @@ export default function PrivacyPolicy() {
                 <strong className="text-foreground">
                   Apple Health (optional):
                 </strong>{" "}
-                if you connect it, your daily step count, which Pro compares
+                if you connect it, your daily step count, which Tropos compares
                 with your activity level. With Pro, if you add them, your sleep,
                 resting heart rate and heart rate variability for readiness. If
                 you say yes, your running workouts, which Tropos adds as runs.
@@ -1005,11 +1006,11 @@ export default function PrivacyPolicy() {
             <p>
               <strong className="text-foreground">Apple Health.</strong> If you
               connect steps, Tropos reads your daily step count on your phone.
-              With Pro, it compares last week’s average with the activity level
-              your calorie target assumes, and offers to change the level when
-              they differ; nothing changes unless you accept, and then only the
-              new activity level is saved. The step count is not stored or sent
-              to Tropos. With Pro, if you add sleep and heart, Tropos reads your
+              It compares last week’s average with the activity level your
+              calorie target assumes, and offers to change the level when they
+              differ; nothing changes unless you accept, and then only the new
+              activity level is saved. The step count is not stored or sent to
+              Tropos. With Pro, if you add sleep and heart, Tropos reads your
               sleep, resting heart rate and heart rate variability for the last
               four weeks to say how ready you are for today’s session. They are
               read on your phone each time and are not stored or sent to Tropos.

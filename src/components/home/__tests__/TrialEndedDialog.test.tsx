@@ -19,7 +19,7 @@ describe("TrialEndedDialog", () => {
       screen.getByRole("dialog", { name: "Your free trial has ended" })
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Photo logging is paused and your calorie target/)
+      screen.getByText(/Your calorie target is back to the formula/)
     ).toBeInTheDocument();
     expect(screen.getByText(/work as before/)).toBeInTheDocument();
   });
@@ -34,9 +34,9 @@ describe("TrialEndedDialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Photo logging is paused. Typing, search and your programme work as before."
+      "Reading meals with AI is paused, for photos, labels and typed meals.Typed meals are read on your phone. Search, barcode scanning and your programme work as before."
     );
-    expect(dialog.textContent).not.toMatch(/adapt/);
+    expect(dialog.textContent).not.toMatch(/calorie target|macros/i);
   });
 
   it("names nothing that is free as a reason to pay", () => {
@@ -75,38 +75,70 @@ describe("TrialEndedDialog", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("names a locked race plan honestly instead of claiming the whole programme works as before", () => {
+  it("never says typed meals work as before, since AI no longer reads them", () => {
     render(
       <TrialEndedDialog
         targetAdapted={false}
-        racePlanLocked
         onDismiss={vi.fn()}
         onKeep={vi.fn()}
       />
     );
     const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(
-      "Photo logging and your race plan are paused. Typing, search, lifting and free runs work as before."
-    );
-    expect(dialog.textContent).not.toMatch(/programme work as before/i);
+    expect(dialog).toHaveTextContent(/paused, for photos, labels and typed/);
+    expect(dialog.textContent).not.toMatch(/typing[^.]*as before/i);
   });
 
-  it("names all three paused items when both racePlanLocked and targetAdapted are true", () => {
+  it("names the macros only where Pro moved them", () => {
+    render(
+      <TrialEndedDialog
+        targetAdapted={false}
+        macrosShifted
+        onDismiss={vi.fn()}
+        onKeep={vi.fn()}
+      />
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Your macros are the same every day again."
+    );
+  });
+
+  it("a race plan past its first week: paused, and not everything works as before", () => {
     render(
       <TrialEndedDialog
         targetAdapted
-        racePlanLocked
+        racePlan={{ state: "locked", race: "marathon" }}
         onDismiss={vi.fn()}
         onKeep={vi.fn()}
       />
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Photo logging, your race plan and adaptive calorie targets are paused. Typing, search, lifting and free runs work as before."
+      "Your calorie target is back to the formula’s number. Your marathon plan is paused. Race day and recovery stay free."
     );
+    expect(dialog).toHaveTextContent(
+      "Search, barcode scanning, lifting and free runs work as before."
+    );
+    expect(dialog.textContent).not.toMatch(/programme/i);
   });
 
-  it("Home sends Keep Pro to the offer page, tagged as the trial-end entry, and passes racePlanLocked", () => {
+  it("a race plan still in its first week: says when it stops being free", () => {
+    // The dialog shows once, and the plan locks on the Monday after it.
+    render(
+      <TrialEndedDialog
+        targetAdapted={false}
+        racePlan={{ state: "first_week", race: "marathon" }}
+        onDismiss={vi.fn()}
+        onKeep={vi.fn()}
+      />
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "Your marathon plan is free until the end of its first week. After that it is part of Pro. Race day and recovery stay free."
+    );
+    expect(dialog.textContent).not.toMatch(/programme|plan is paused/i);
+  });
+
+  it("Home sends Keep Pro to the offer page, tagged as the trial-end entry, and says what became of the race plan", () => {
     // Home owns the wiring (the surface slot, the one-time flag, the
     // navigate), and no Home suite stages the trial surface — so pin the
     // destination at source. `/upgrade` alone would land on the plans
@@ -118,7 +150,7 @@ describe("TrialEndedDialog", () => {
     const start = home.indexOf("<TrialEndedDialog");
     const block = home.slice(start, home.indexOf("</AnimatePresence>", start));
     expect(start).toBeGreaterThan(0);
-    expect(block).toMatch(/racePlanLocked=\{runPlanLocked\}/);
+    expect(block).toMatch(/racePlan=\{racePlanAfterPro\(/);
     expect(block).toMatch(/navigate\("\/upgrade\?from=trial_end"\)/);
     expect(block).not.toMatch(/navigate\("\/upgrade"\)/);
   });

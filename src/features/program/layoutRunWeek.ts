@@ -24,6 +24,7 @@ import {
 } from "./rollingAfterRecovery";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import { starterWeekFrom } from "./starterWeek";
+import { racePlanStartedOn } from "./racePlanContinuation";
 import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
 
 /**
@@ -102,6 +103,7 @@ export function layoutRunWeek(input: {
     today <= profile.raceGoal.targetDate
   ) {
     ({ runDays, runPlan } = regenerateRacePlan({
+      record: base ?? null,
       recentLayoff: input.recentLayoff,
       recentRuns: input.recentRuns,
       profile,
@@ -117,6 +119,7 @@ export function layoutRunWeek(input: {
         leadInWeek: plan?.leadInWeek,
         blockInputs: plan?.blockInputs,
         shortBase: plan?.shortBase,
+        startedOn: racePlanStartedOn(plan, today),
         completedRaces: plan?.completedRaces,
       },
     }));
@@ -136,6 +139,7 @@ export function layoutRunWeek(input: {
   } else if (rollingGoal) {
     const from = plan?.rollingWeekKey ?? weekStart;
     ({ runDays, runPlan } = regenerateRollingPlan({
+      record: base ?? null,
       runner: rollingRunnerOf(profile, input.tuning),
       goal: rollingGoal,
       runWalk: plan?.runWalk,

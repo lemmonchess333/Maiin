@@ -1,12 +1,11 @@
 /**
- * The weeks after a return from a break of three or four weeks climb back
- * a step a week (Run24 (6): 15% over the week before; Eng1 call 13: the
- * long run a rung over the one before). The plan's own hold compared a
- * week with the one before as it works it out now, at today's layoff, so
- * the week the 21-day re-entry ended came back at the plan's full level:
+ * The weeks after a return from a break of three or four weeks climb back a
+ * step at a time (`returnWeek.ts`): the long run by a rung of 2 km, or two
+ * within a month of the last run before the break. The plan's own hold once
+ * compared a week with the one before as it works it out now, at today's
+ * layoff, so the week the re-entry ended came back at the plan's full level:
  * a regular runner's no-date plan went from a 6 km long run to 10 km in one
- * week, a week up by half (engine audit, 30 November 2026, R2). The
- * rollover now holds the week to the one stored before it.
+ * week, a week up by half (engine audit, 30 November 2026, R2).
  */
 import { describe, it, expect } from "vitest";
 import {

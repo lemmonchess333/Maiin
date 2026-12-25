@@ -81,6 +81,7 @@ const LOADED_EQUIPMENT_BY_ID = Object.freeze({
   "front-raise": "Dumbbells",
   "front-squat": "Barbell",
   "glute-ham-raise": "Machine",
+  "goblet-box-squat": "Dumbbells",
   "goblet-squat": "Dumbbells",
   "hack-squat": "Machine",
   "hammer-curl": "Dumbbells",

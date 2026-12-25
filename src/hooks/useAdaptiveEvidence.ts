@@ -28,8 +28,15 @@ interface Evidence {
   intakeByDay: { dateKey: string; kcal: number }[];
   weighIns: { dateKey: string; weightKg: number }[];
   loaded: boolean;
+  /** A read was refused or failed, so `loaded` will not come. */
+  failed: boolean;
 }
-const EMPTY: Evidence = { intakeByDay: [], weighIns: [], loaded: false };
+const EMPTY: Evidence = {
+  intakeByDay: [],
+  weighIns: [],
+  loaded: false,
+  failed: false,
+};
 interface Entry {
   value: Evidence;
   listeners: Set<() => void>;
@@ -117,7 +124,7 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
       () => {
         rawIntakeByDay = new Map();
         mealsReady = false;
-        publish({ intakeByDay: [] });
+        publish({ intakeByDay: [], failed: true });
       }
     );
     const stopWeights = onSnapshot(
@@ -152,7 +159,7 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
       },
       () => {
         weightsReady = false;
-        publish({ weighIns: [] });
+        publish({ weighIns: [], failed: true });
       }
     );
     owner.stop = () => {

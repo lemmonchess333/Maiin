@@ -60,6 +60,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
   },
   {
     owner: "useEffect",
+    category: "whole-plan",
+    why: "a return from a break that passed three weeks inside a week already built (A1): `rebuiltOnReturn` rebuilds the runs from today through the run scheduler, once, as realignRacePlan does when tapped",
+  },
+  {
+    owner: "useEffect",
     category: "week-engine",
     why: "run-side auto week-rollover — calls advanceWeek, whose dependency closure is 12 of 16 helpers unmirrored (ADR-0011, measured)",
   },
@@ -155,8 +160,9 @@ describe("programme document writers outside the command boundary", () => {
   });
 
   it("matches ADR-0011's reasoning for all but one, which is marked", () => {
-    /* Seven are covered by the ADR's reasoning: the six it enumerates,
-       and easing back after a break, which its 2026-10-06 update adds for
+    /* Eight are covered by the ADR's reasoning: the six it enumerates,
+       a return's own rebuild (A1), which is realignRacePlan's, and easing
+       back after a break, which its 2026-10-06 update adds for
        the same reason. Two deliberate compatibility writers (legacy reorder and beginner prescription repair). One genuinely outside the
        account.
 
@@ -166,7 +172,7 @@ describe("programme document writers outside the command boundary", () => {
        to work out for themselves. */
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
-    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(7);
+    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(8);
     expect(byCategory("deliberate")).toBe(2);
     expect(byCategory("unaccounted")).toBe(1);
   });

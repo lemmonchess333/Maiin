@@ -1440,7 +1440,7 @@ const TIME_ON_FEET_TEMPLATES: RunTemplate[] = [
     type: "long",
     icon: "route",
     description:
-      "Easy effort for the time, not a distance. Walk the steep climbs",
+      "Easy effort for the time, not a distance. Walk any steep climbs",
     estimatedDuration: minutes,
     config: { targetDurationMinutes: minutes, timeOnFeet: true },
   })),

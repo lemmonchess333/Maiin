@@ -305,6 +305,7 @@ describe("the stored plan", () => {
     // A realign re-plans from today with the plan's carry.
     const realigned = onDay(shift(START, 29), () =>
       regenerateRacePlan({
+        record: null,
         profile,
         raceGoal: RACE,
         recentLayoff: "none",
@@ -320,6 +321,7 @@ describe("the stored plan", () => {
           leadInWeek: week5.runPlan?.leadInWeek,
           blockInputs: week5.runPlan?.blockInputs,
           shortBase: week5.runPlan?.shortBase,
+          startedOn: week5.runPlan?.startedOn,
         },
       })
     );

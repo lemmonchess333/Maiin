@@ -1111,6 +1111,12 @@ card.
       moves the countdown on; End rest or the next set takes the card away
       at once. After the lift, no ended rest cards are left on the Lock
       Screen.
+- [ ] **The new drawings, on a phone.** On a build with the 24 December 2026
+      drawings, start a lift session and lock the phone, then open a few
+      form guides (Leg Press, Elliptical, Front Squat, Trap Bar Deadlift).
+      Passing: the card's figure has the same deep and pale purple as the
+      guide's, no guide shows an older drawing for a moment first, and each
+      step's words match the drawing over them.
 - [ ] **A run on the lock screen.** On a build with the runner's drawing
       (Wid2, 2026-11-12 or later), start an outdoor run and lock the phone.
       Passing: a dark card with the runner drawn on the left in a coral
@@ -9297,6 +9303,22 @@ flipbook. Captured in Chromium at 393 and 320 px; no phone has played one.
       Passing: the app does not reload, and the last one still moves.
 - [ ] **Reduce Motion.** Turn it on and open the squat's guide. Passing: the
       first drawing, still; Next steps through the six.
+
+The lifts made since 24 December 2026 are videos (`useClipVideo`), the
+barbell curl and the front squat among them. No phone has played one:
+
+- [ ] **A video plays like the rest.** Open the front squat's guide, then the
+      barbell curl's. Passing: smoother than the squat's, no black flash as
+      it opens, no pause where the rep starts again, and no darker or lighter
+      box round the figure at full screen brightness.
+- [ ] **It follows a finger.** Drag slowly across the figure, back and forth.
+      Passing: it keeps up, and Next then rests on the sharper drawing.
+- [ ] **Your music plays on.** Start a song, then open the front squat's
+      guide in a workout. Passing: the song does not stop, dip or lose its
+      place on the Lock Screen.
+- [ ] **Low Power Mode.** Turn it on and open the front squat's guide.
+      Passing: it moves, or steps through its drawings; never one still
+      picture. Tap Next, then Play. Passing: it moves.
 
 ## The muscle map's man (23 December 2026)
 

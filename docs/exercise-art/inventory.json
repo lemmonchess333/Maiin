@@ -1,10 +1,10 @@
 {
   "catalogue": 152,
   "inScope": 141,
-  "existingSets": 6,
-  "newlyApproved": 55,
-  "ownerReleasedWithFindings": 3,
-  "releasedBytes": 193614926,
+  "existingSets": 0,
+  "newlyApproved": 0,
+  "ownerReleasedWithFindings": 152,
+  "releasedBytes": 338637898,
   "errors": [],
   "inventory": [
     {
@@ -13,8 +13,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "existing-needs-review",
-      "bytes": 421764
+      "status": "owner-released-with-findings",
+      "bytes": 4573844
     },
     {
       "id": "incline-bench",
@@ -22,8 +22,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3598116
+      "status": "owner-released-with-findings",
+      "bytes": 3297436
     },
     {
       "id": "decline-bench",
@@ -31,8 +31,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3998592
+      "status": "owner-released-with-findings",
+      "bytes": 1849134
     },
     {
       "id": "db-bench",
@@ -40,17 +40,17 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3270356
+      "status": "owner-released-with-findings",
+      "bytes": 2404082
     },
     {
       "id": "incline-db-press",
       "name": "Incline Dumbbell Press",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1974806
     },
     {
       "id": "decline-db-press",
@@ -58,8 +58,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4299364
+      "status": "owner-released-with-findings",
+      "bytes": 1879972
     },
     {
       "id": "db-flyes",
@@ -67,8 +67,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3296968
+      "status": "owner-released-with-findings",
+      "bytes": 1134900
     },
     {
       "id": "cable-crossover",
@@ -76,8 +76,8 @@
       "equipment": "Cable Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3474408
+      "status": "owner-released-with-findings",
+      "bytes": 3155940
     },
     {
       "id": "chest-press-machine",
@@ -85,8 +85,8 @@
       "equipment": "Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3145776
+      "status": "owner-released-with-findings",
+      "bytes": 2745104
     },
     {
       "id": "pec-deck",
@@ -94,8 +94,8 @@
       "equipment": "Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3237852
+      "status": "owner-released-with-findings",
+      "bytes": 2977152
     },
     {
       "id": "machine-chest-fly",
@@ -103,17 +103,17 @@
       "equipment": "Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3218216
+      "status": "owner-released-with-findings",
+      "bytes": 2924348
     },
     {
       "id": "smith-bench-press",
       "name": "Smith Machine Bench Press",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1867792
     },
     {
       "id": "push-ups",
@@ -121,8 +121,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3145868
+      "status": "owner-released-with-findings",
+      "bytes": 2522580
     },
     {
       "id": "pike-push-up",
@@ -130,8 +130,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4203836
+      "status": "owner-released-with-findings",
+      "bytes": 3666072
     },
     {
       "id": "weighted-push-ups",
@@ -139,8 +139,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3105876
+      "status": "owner-released-with-findings",
+      "bytes": 1310298
     },
     {
       "id": "barbell-floor-press",
@@ -148,8 +148,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3250084
+      "status": "owner-released-with-findings",
+      "bytes": 2817432
     },
     {
       "id": "weighted-chest-dip",
@@ -157,8 +157,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2836196
+      "status": "owner-released-with-findings",
+      "bytes": 2685088
     },
     {
       "id": "deadlift",
@@ -166,8 +166,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "needs-artwork",
-      "bytes": 0
+      "status": "owner-released-with-findings",
+      "bytes": 1702620
     },
     {
       "id": "barbell-row",
@@ -175,35 +175,35 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "existing-needs-review",
-      "bytes": 626884
+      "status": "owner-released-with-findings",
+      "bytes": 2260432
     },
     {
       "id": "pendlay-row",
       "name": "Pendlay Row",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2353668
     },
     {
       "id": "db-row",
       "name": "Dumbbell Row",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2510180
     },
     {
       "id": "chest-supported-db-row",
       "name": "Chest-Supported Dumbbell Row",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2678108
     },
     {
       "id": "meadows-row",
@@ -211,8 +211,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3493508
+      "status": "owner-released-with-findings",
+      "bytes": 1425976
     },
     {
       "id": "pull-ups",
@@ -220,89 +220,89 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "needs-artwork",
-      "bytes": 0
+      "status": "owner-released-with-findings",
+      "bytes": 1620332
     },
     {
       "id": "chin-ups",
       "name": "Chin-Ups",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1883244
     },
     {
       "id": "lat-pulldown",
       "name": "Lat Pulldown",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1520360
     },
     {
       "id": "single-arm-lat-pulldown",
       "name": "Single-Arm Lat Pulldown",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2818046
     },
     {
       "id": "seated-row",
       "name": "Seated Cable Row",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2028584
     },
     {
       "id": "t-bar-row",
       "name": "T-Bar Row",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1498130
     },
     {
       "id": "face-pulls",
       "name": "Face Pulls",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1671020
     },
     {
       "id": "rack-pull",
       "name": "Rack Pull",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1677812
     },
     {
       "id": "straight-arm-pulldown",
       "name": "Straight-Arm Pulldown",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1597984
     },
     {
       "id": "inverted-row",
       "name": "Inverted Row",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2986812
     },
     {
       "id": "overhead-press",
@@ -310,17 +310,17 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "existing-needs-review",
-      "bytes": 369056
+      "status": "owner-released-with-findings",
+      "bytes": 2731500
     },
     {
       "id": "db-shoulder-press",
       "name": "Dumbbell Shoulder Press",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3133622
     },
     {
       "id": "lateral-raise",
@@ -328,26 +328,26 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2539196
+      "status": "owner-released-with-findings",
+      "bytes": 2119820
     },
     {
       "id": "reverse-pec-deck",
       "name": "Reverse Pec Deck",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2016962
     },
     {
       "id": "cable-lateral-raise",
       "name": "Cable Lateral Raise",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2022060
     },
     {
       "id": "front-raise",
@@ -355,26 +355,26 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2926548
+      "status": "owner-released-with-findings",
+      "bytes": 886922
     },
     {
       "id": "reverse-flyes",
       "name": "Reverse Flyes",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2103762
     },
     {
       "id": "rear-delt-machine-fly",
       "name": "Rear Delt Machine Fly",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2016962
     },
     {
       "id": "arnold-press",
@@ -382,26 +382,26 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2842344
+      "status": "owner-released-with-findings",
+      "bytes": 2622204
     },
     {
       "id": "shoulder-press-machine",
       "name": "Shoulder Press Machine",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3391184
     },
     {
       "id": "smith-shoulder-press",
       "name": "Smith Machine Shoulder Press",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3335032
     },
     {
       "id": "barbell-upright-row",
@@ -409,8 +409,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3061848
+      "status": "owner-released-with-findings",
+      "bytes": 2976512
     },
     {
       "id": "shrugs",
@@ -418,8 +418,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2864460
+      "status": "owner-released-with-findings",
+      "bytes": 2210008
     },
     {
       "id": "barbell-shrug",
@@ -427,17 +427,17 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3199012
+      "status": "owner-released-with-findings",
+      "bytes": 2611588
     },
     {
       "id": "cuban-press",
       "name": "Cuban Press",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1502558
     },
     {
       "id": "lu-raise",
@@ -445,17 +445,17 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2370962
+      "status": "owner-released-with-findings",
+      "bytes": 1685280
     },
     {
       "id": "landmine-press",
       "name": "Landmine Press",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2121676
     },
     {
       "id": "barbell-curl",
@@ -464,7 +464,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 363948
+      "bytes": 1040102
     },
     {
       "id": "ez-bar-curl",
@@ -472,8 +472,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2833528
+      "status": "owner-released-with-findings",
+      "bytes": 2291240
     },
     {
       "id": "db-curl",
@@ -481,17 +481,17 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3418156
+      "status": "owner-released-with-findings",
+      "bytes": 2866508
     },
     {
       "id": "incline-db-curl",
       "name": "Incline Dumbbell Curl",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1459954
     },
     {
       "id": "hammer-curl",
@@ -499,8 +499,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3540988
+      "status": "owner-released-with-findings",
+      "bytes": 2969296
     },
     {
       "id": "cross-body-hammer-curl",
@@ -508,8 +508,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3361716
+      "status": "owner-released-with-findings",
+      "bytes": 2800824
     },
     {
       "id": "zottman-curl",
@@ -517,35 +517,35 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3467498
+      "status": "owner-released-with-findings",
+      "bytes": 2816820
     },
     {
       "id": "preacher-curl",
       "name": "Preacher Curl",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3343200
     },
     {
       "id": "cable-curl",
       "name": "Cable Curl",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1527712
     },
     {
       "id": "bayesian-cable-curl",
       "name": "Bayesian Cable Curl",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1672316
     },
     {
       "id": "concentration-curl",
@@ -553,8 +553,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3975296
+      "status": "owner-released-with-findings",
+      "bytes": 3168060
     },
     {
       "id": "spider-db-curl",
@@ -562,8 +562,8 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3439412
+      "status": "owner-released-with-findings",
+      "bytes": 3154708
     },
     {
       "id": "reverse-barbell-curl",
@@ -571,8 +571,8 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3211580
+      "status": "owner-released-with-findings",
+      "bytes": 1227538
     },
     {
       "id": "rope-tricep-pushdown",
@@ -580,8 +580,8 @@
       "equipment": "Cable Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "existing-needs-review",
-      "bytes": 757492
+      "status": "owner-released-with-findings",
+      "bytes": 1467086
     },
     {
       "id": "skull-crushers",
@@ -589,35 +589,35 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "existing-needs-review",
-      "bytes": 424828
+      "status": "owner-released-with-findings",
+      "bytes": 1732326
     },
     {
       "id": "overhead-extension",
       "name": "Overhead Tricep Extension",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1198428
     },
     {
       "id": "overhead-cable-tricep-extension",
       "name": "Overhead Cable Tricep Extension",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1445018
     },
     {
       "id": "tricep-dips",
       "name": "Tricep Dips",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2908076
     },
     {
       "id": "bench-dips",
@@ -625,17 +625,17 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3887604
+      "status": "owner-released-with-findings",
+      "bytes": 2981010
     },
     {
       "id": "close-grip-bench",
       "name": "Close Grip Bench Press",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3012856
     },
     {
       "id": "tricep-kickback",
@@ -643,35 +643,35 @@
       "equipment": "Dumbbells",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2982912
+      "status": "owner-released-with-findings",
+      "bytes": 2578600
     },
     {
       "id": "single-arm-cable-pushdown",
       "name": "Single-Arm Cable Pushdown",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1503780
     },
     {
       "id": "reverse-grip-cable-pushdown",
       "name": "Reverse Grip Cable Pushdown",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2705974
     },
     {
       "id": "jm-press",
       "name": "JM Press",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1525032
     },
     {
       "id": "diamond-push-ups",
@@ -679,8 +679,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2976208
+      "status": "owner-released-with-findings",
+      "bytes": 2438840
     },
     {
       "id": "squat",
@@ -689,16 +689,16 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 350728
+      "bytes": 1232268
     },
     {
       "id": "front-squat",
       "name": "Front Squat",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1260284
     },
     {
       "id": "goblet-squat",
@@ -707,133 +707,133 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 301846
+      "bytes": 968748
     },
     {
       "id": "sissy-squat",
       "name": "Sissy Squat",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1603212
     },
     {
       "id": "smith-machine-squat",
       "name": "Smith Machine Squat",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2474204
     },
     {
       "id": "hack-squat",
       "name": "Hack Squat",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 4030312
     },
     {
       "id": "leg-press",
       "name": "Leg Press",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2256948
     },
     {
       "id": "leg-extension",
       "name": "Leg Extension",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2231108
     },
     {
       "id": "seated-leg-curl",
       "name": "Seated Leg Curl",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1509056
     },
     {
       "id": "romanian-deadlift",
       "name": "Romanian Deadlift",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1752568
     },
     {
       "id": "db-rdl",
       "name": "Dumbbell Romanian Deadlift",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1974180
     },
     {
       "id": "nordic-hamstring-curl",
       "name": "Nordic Hamstring Curl",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1355414
     },
     {
       "id": "glute-ham-raise",
       "name": "Glute-Ham Raise",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2365684
     },
     {
       "id": "sumo-deadlift",
       "name": "Sumo Deadlift",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1970412
     },
     {
       "id": "trap-bar-deadlift",
       "name": "Trap Bar Deadlift",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 831788
     },
     {
       "id": "lunges",
       "name": "Lunges",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 734796
     },
     {
       "id": "bodyweight-lunge",
       "name": "Bodyweight Lunge",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 824336
     },
     {
       "id": "bodyweight-squat",
@@ -841,35 +841,35 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2968044
+      "status": "owner-released-with-findings",
+      "bytes": 2575624
     },
     {
       "id": "walking-dumbbell-lunges",
       "name": "Walking Dumbbell Lunges",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 838540
     },
     {
       "id": "bulgarian-split",
       "name": "Bulgarian Split Squat",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2352052
     },
     {
       "id": "barbell-step-ups",
       "name": "Barbell Step-Ups",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1000320
     },
     {
       "id": "calf-raise",
@@ -877,8 +877,8 @@
       "equipment": "Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4660540
+      "status": "owner-released-with-findings",
+      "bytes": 1728884
     },
     {
       "id": "standing-calf-raise",
@@ -886,17 +886,17 @@
       "equipment": "Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4660540
+      "status": "owner-released-with-findings",
+      "bytes": 1728884
     },
     {
       "id": "seated-calf-raise",
       "name": "Seated Calf Raise",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3461548
     },
     {
       "id": "donkey-calf-raise",
@@ -904,26 +904,26 @@
       "equipment": "Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2630440
+      "status": "owner-released-with-findings",
+      "bytes": 1212344
     },
     {
       "id": "single-leg-calf-raise",
       "name": "Single-Leg Calf Raise",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1345956
     },
     {
       "id": "hip-thrust",
       "name": "Hip Thrust",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 999432
     },
     {
       "id": "glute-bridge",
@@ -931,35 +931,35 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4260636
+      "status": "owner-released-with-findings",
+      "bytes": 3708412
     },
     {
       "id": "hip-abduction-machine",
       "name": "Hip Abduction Machine",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2103988
     },
     {
       "id": "hip-adduction-machine",
       "name": "Hip Adduction Machine",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2908252
     },
     {
       "id": "cable-glute-kickback",
       "name": "Cable Glute Kickback",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2372368
     },
     {
       "id": "pistol-squat",
@@ -967,8 +967,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3117100
+      "status": "owner-released-with-findings",
+      "bytes": 2629464
     },
     {
       "id": "plank",
@@ -976,8 +976,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3094212
+      "status": "owner-released-with-findings",
+      "bytes": 2564502
     },
     {
       "id": "superman-hold",
@@ -985,26 +985,26 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4102376
+      "status": "owner-released-with-findings",
+      "bytes": 3666468
     },
     {
       "id": "side-plank",
       "name": "Side Plank",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2341680
     },
     {
       "id": "weighted-plank",
       "name": "Weighted Plank",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1934520
     },
     {
       "id": "crunches",
@@ -1012,8 +1012,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3508792
+      "status": "owner-released-with-findings",
+      "bytes": 2818512
     },
     {
       "id": "bicycle-crunch",
@@ -1021,8 +1021,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4393214
+      "status": "owner-released-with-findings",
+      "bytes": 3755608
     },
     {
       "id": "decline-sit-up",
@@ -1030,8 +1030,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3479192
+      "status": "owner-released-with-findings",
+      "bytes": 3145768
     },
     {
       "id": "leg-raise",
@@ -1039,8 +1039,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3437788
+      "status": "owner-released-with-findings",
+      "bytes": 2973208
     },
     {
       "id": "toe-touches",
@@ -1048,8 +1048,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3020048
+      "status": "owner-released-with-findings",
+      "bytes": 2559000
     },
     {
       "id": "russian-twist",
@@ -1057,8 +1057,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4070272
+      "status": "owner-released-with-findings",
+      "bytes": 3597746
     },
     {
       "id": "mountain-climbers",
@@ -1066,8 +1066,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4120108
+      "status": "owner-released-with-findings",
+      "bytes": 3660672
     },
     {
       "id": "cable-crunch",
@@ -1075,8 +1075,8 @@
       "equipment": "Cable Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3659508
+      "status": "owner-released-with-findings",
+      "bytes": 3332792
     },
     {
       "id": "cable-woodchopper",
@@ -1084,8 +1084,8 @@
       "equipment": "Cable Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 3770676
+      "status": "owner-released-with-findings",
+      "bytes": 3456352
     },
     {
       "id": "pallof-press",
@@ -1093,8 +1093,8 @@
       "equipment": "Cable Machine",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4410096
+      "status": "owner-released-with-findings",
+      "bytes": 1575990
     },
     {
       "id": "dead-bug",
@@ -1102,8 +1102,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2687568
+      "status": "owner-released-with-findings",
+      "bytes": 2460234
     },
     {
       "id": "dragon-flag",
@@ -1111,17 +1111,17 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4435752
+      "status": "owner-released-with-findings",
+      "bytes": 2439016
     },
     {
       "id": "ab-wheel",
       "name": "Ab Wheel Rollout",
       "equipment": "Ab Wheel",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2651788
     },
     {
       "id": "l-sit",
@@ -1129,8 +1129,8 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 4565916
+      "status": "owner-released-with-findings",
+      "bytes": 2567276
     },
     {
       "id": "clean-and-press",
@@ -1138,206 +1138,206 @@
       "equipment": "Barbell",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "approved",
-      "bytes": 2008968
+      "status": "owner-released-with-findings",
+      "bytes": 1410020
     },
     {
       "id": "kettlebell-swing",
       "name": "Kettlebell Swing",
       "equipment": "Kettlebell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1166728
     },
     {
       "id": "burpees",
       "name": "Burpees",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 631178
     },
     {
       "id": "thrusters",
       "name": "Thrusters",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1299312
     },
     {
       "id": "farmers-carry",
       "name": "Farmer's Carry",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3267390
     },
     {
       "id": "sled-push-pull",
       "name": "Sled Push/Pull",
       "equipment": "Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3459918
     },
     {
       "id": "landmine-squat",
       "name": "Landmine Squat",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2145550
     },
     {
       "id": "zercher-squat",
       "name": "Zercher Squat",
       "equipment": "Barbell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3232914
     },
     {
       "id": "turkish-get-up",
       "name": "Turkish Get-Up",
       "equipment": "Kettlebell",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 614804
     },
     {
       "id": "man-maker",
       "name": "Man Maker",
       "equipment": "Dumbbells",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1227294
     },
     {
       "id": "battle-ropes",
       "name": "Battle Ropes",
       "equipment": "Battle Ropes",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3522164
     },
     {
       "id": "box-jumps",
       "name": "Box Jumps",
       "equipment": "Box",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1363842
     },
     {
       "id": "treadmill",
       "name": "Treadmill",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2556462
     },
     {
       "id": "incline-treadmill-walk",
       "name": "Incline Treadmill Walking",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2987866
     },
     {
       "id": "elliptical",
       "name": "Elliptical",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1901038
     },
     {
       "id": "rowing-machine",
       "name": "Rowing Machine",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3060964
     },
     {
       "id": "stairmaster",
       "name": "Stairmaster",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 4308764
     },
     {
       "id": "bike",
       "name": "Stationary Bike",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 3166900
     },
     {
       "id": "spin-bike",
       "name": "Spin Bike",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1765338
     },
     {
       "id": "assault-bike",
       "name": "Assault Bike",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2132600
     },
     {
       "id": "ski-erg",
       "name": "Ski Erg",
       "equipment": "Machine",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1288778
     },
     {
       "id": "jump-rope",
       "name": "Jump Rope",
       "equipment": "Jump Rope",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2018278
     },
     {
       "id": "swimming",
       "name": "Swimming",
       "equipment": "Pool",
       "inScope": false,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1301990
     },
     {
       "id": "dips",
@@ -1345,35 +1345,35 @@
       "equipment": "Bodyweight",
       "inScope": true,
       "authoredBeats": 6,
-      "status": "existing-needs-review",
-      "bytes": 462310
+      "status": "owner-released-with-findings",
+      "bytes": 1354236
     },
     {
       "id": "muscle-ups",
       "name": "Muscle-Ups",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 2036592
     },
     {
       "id": "handstand-push-ups",
       "name": "Handstand Push-Ups",
       "equipment": "Bodyweight",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 855512
     },
     {
       "id": "cable-fly",
       "name": "Cable Fly",
       "equipment": "Cable Machine",
       "inScope": true,
-      "authoredBeats": 0,
-      "status": "needs-artwork",
-      "bytes": 0
+      "authoredBeats": 6,
+      "status": "owner-released-with-findings",
+      "bytes": 1376704
     }
   ]
 }

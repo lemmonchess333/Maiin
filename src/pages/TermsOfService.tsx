@@ -11,7 +11,7 @@ export default function TermsOfService() {
             Terms of Service
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Last updated: November 2026
+            Last updated: December 2026
           </p>
         </div>
 
@@ -64,7 +64,8 @@ export default function TermsOfService() {
               <li>
                 Payment is charged to your Apple ID account when you confirm the
                 purchase. Where a free trial is offered, it becomes a paid
-                subscription when it ends unless you cancel before then.
+                subscription when it ends, unless you cancel at least 24 hours
+                before it ends.
               </li>
               <li>
                 A subscription renews automatically at the end of each billing

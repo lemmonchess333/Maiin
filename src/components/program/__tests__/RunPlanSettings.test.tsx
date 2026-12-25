@@ -430,7 +430,7 @@ describe("RunPlanSettings", () => {
           (_, node) =>
             node?.tagName === "P" &&
             node.textContent ===
-              "Starting from your recent running: about 25 min a week, longest run 25 min."
+              "Starting from your recent running: about 25 min a week, longest run 25 min, 2.9 km."
         )
       ).toBeInTheDocument();
       expect(
@@ -443,6 +443,7 @@ describe("RunPlanSettings", () => {
         experience: "building",
         weeklyMinutes: 25,
         longestRunMinutes: 25,
+        longestRunKm: 2.9,
         confirmedAt: localDateString(),
         source: "recorded",
       });

@@ -324,6 +324,7 @@ describe("Start next week moves the lifts on and leaves this week's runs (H21)",
     );
     const profile = freeformProfile() as unknown as UserProfile;
     const week = regenerateRollingPlan({
+      record: null,
       runner: rollingRunnerOf(profile),
       goal: "build_10k",
       planWeek: 3,

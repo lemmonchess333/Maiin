@@ -557,25 +557,21 @@ export default function Food() {
   const scanUsage = useScanUsage();
   // #978 — at the AI-scan gate, open the inline ProModal (contextual, at the
   // moment of intent) instead of a hard /upgrade redirect. Only free users
-  // reach this (trial/Pro have unlimited scans → the gate never fires). The
+  // reach this: a trial or Pro account's scanner has no offer in it. The
   // full /upgrade comparison page stays reachable from elsewhere.
   const [showProModal, setShowProModal] = useState(false);
   const handleUpgrade = () => {
     setShowProModal(true);
   };
-  const scanOverrides = useScanButtonOverrides(
-    scanUsage.remaining,
-    scanUsage.isUnlimited,
-    (origin) => {
-      haptic();
-      setScannerShown(false);
-      setScanGrowFrom(origin && !reducedMotion ? origin : null);
-      setScanForkCode(null);
-      setDescribeHint(false);
-      setScanSession((n) => n + 1);
-      setScanOpen(true);
-    }
-  );
+  const scanOverrides = useScanButtonOverrides(scanUsage.isPro, (origin) => {
+    haptic();
+    setScannerShown(false);
+    setScanGrowFrom(origin && !reducedMotion ? origin : null);
+    setScanForkCode(null);
+    setDescribeHint(false);
+    setScanSession((n) => n + 1);
+    setScanOpen(true);
+  });
 
   /* The read starts the day before the week in view: that covers the week
      strip's seven days and the day before any day in the week (Copy
@@ -1218,6 +1214,10 @@ export default function Food() {
     setNlParsing(true);
     let items: ParsedFood[];
     let confidence: string;
+    /* Why a Pro account's meal was read on the phone, when the day's AI
+       reads are used. It goes in whichever toast answers this meal: one of
+       its own was covered by that toast the moment it showed. */
+    let readOnPhone: string | undefined;
     /* A Pro typed meal goes to Gemini only with the person's yes: asked
        the first time (AiConsentSheet), and never sent once they have said
        no, when it is read on the phone as a free account's is — and
@@ -1230,7 +1230,10 @@ export default function Food() {
     }
     if (consent === "allowed") {
       try {
-        const result = await analyzeFoodText(nlInput);
+        const { data: result, limitReached } = await analyzeFoodText(nlInput);
+        if (limitReached)
+          readOnPhone =
+            "You’ve used today’s AI reads, so this was read on your phone.";
         // Every item needs a calorie figure to log. One the model wrote as
         // words is read as the local parser would read the meal; a macro it
         // left out is 0, as the scan path counts it, never the NaN total
@@ -1267,6 +1270,7 @@ export default function Food() {
     if (items.length === 0) {
       toast.error("Couldn’t read that. Try rewording it, or add it manually.", {
         id: "food-nl-error",
+        description: readOnPhone,
         action: { label: "Log manually", onClick: () => setManualOpen(true) },
       });
       setNlParsing(false);
@@ -1283,6 +1287,7 @@ export default function Food() {
           `Couldn’t calculate these quantities: ${corrections.join(", ")}. Nothing logged. Correct the description or add the foods manually.`,
           {
             id: "food-nl-warning",
+            description: readOnPhone,
             duration: 10000,
             action: {
               label: "Edit description",
@@ -1308,6 +1313,7 @@ export default function Food() {
           `Couldn’t find macros for: ${unresolved.map((i) => i.name).join(", ")}. Nothing logged. Correct the description or add the foods manually.`,
           {
             id: "food-nl-warning",
+            description: readOnPhone,
             action: {
               label: "Edit description",
               onClick: (event) => {
@@ -1419,7 +1425,8 @@ export default function Food() {
             uid,
             [added.id],
             `${items.length} ${itemNoun} logged${mergedSuffix}`,
-            { path: "nl" }
+            { path: "nl" },
+            readOnPhone
           );
         }
 
@@ -2777,7 +2784,6 @@ export default function Food() {
             listening: voiceInput.listening,
             onToggle: () => voiceInput.toggle(nlInput),
           }}
-          onUpgrade={handleUpgrade}
           onManualOpen={() => setManualOpen(true)}
         />
         {/* The guide's hint on a first visit (FV1). */}
@@ -2921,7 +2927,7 @@ export default function Food() {
                threshold scales with the user's planned day. */
             effectiveDailyTarget={dailyTargets.finalTarget}
             day={dayBudget}
-            /* No photo scans on this tier: the scanner opens on Barcode,
+            /* No AI on this plan: the scanner opens on Barcode,
                which is free, and its photo tabs carry the Pro offer. The
                offer closes the scanner before opening the Pro sheet, the
                same hand-off as onRequestManualLog below. */
@@ -2934,6 +2940,11 @@ export default function Food() {
                     },
                   }
                 : null
+            }
+            noReadsLeft={
+              scanUsage.limit > 0 &&
+              !scanUsage.loading &&
+              scanUsage.remaining === 0
             }
             aiConsent={aiConsent.gate}
             onSaved={() => {

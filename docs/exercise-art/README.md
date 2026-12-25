@@ -3,7 +3,49 @@
 Home's hero animations (flipbooks of a lead lift's rep and the runner) are
 made from these frames: see [motion/README.md](motion/README.md).
 
-## Current checkpoint — 7 November 2026
+## Current checkpoint — 24 December 2026
+
+The owner found the library uneven: some bodies far more detailed than
+others, the purple a different colour from set to set, plates that started in
+mid-air, hands the wrong way round. So the whole library changed at once.
+
+- **One look.** Every drawing has the same white body, the same amount of
+  shading and two purples: main `#5C48EB`, helping `#BEB4FA`.
+  [form-art-shade.py](../../scripts/art/form-art-shade.py) does it, with the
+  corrections in [shade-roles.json](shade-roles.json).
+- **36 sets redrawn** where the pose, the hands or the machine was wrong; the
+  raw drawings are in `sources/<id>/2026-12-24-redraw/`. Reverse Pec Deck and
+  Calf Raise use the set drawn for their twin.
+- **The pictures follow the words.** In 22 sets the drawings were put in the
+  order their six cues describe, and three sets' cues were rewritten.
+- **No dated folders.** Every set is `public/form-frames/<id>/1.webp` to
+  `6.webp`. The frames older records name are in git at those records' commits.
+- **No overlay.** The Man Maker's shoes are drawn into its frames, so
+  `formArtComposites.ts` is gone.
+
+Later the same day the owner saw that the Dumbbell Fly's hand curled in and
+that the Donkey Calf Raise's machine was not one they had ever seen. Both are
+[redrawn](releases/2026-12-24-hands-and-machine/README.md), and so is the
+Decline Dumbbell Press, which had the fly's hand.
+
+A close look at every grip before its clip was paid for then found the Reverse
+Barbell Curl drawn underhand and a T-Bar Row bracket that stopped in mid-air.
+Both are [corrected](releases/2026-12-24-reverse-grip/README.md).
+
+All **152 sets** are owner releases with findings
+([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
+nobody has signed the eleven strict checks on the new files. A later strict
+approval of a set takes over from its owner release.
+
+The cards were cut out again that evening. On the light theme 124 of the 152
+showed black in a gap the drawing closes off (under an arm, inside a machine's
+frame), and a black bench or panel could be missing from its own card.
+[keying.ts](../../scripts/art/keying.ts) now tells the backdrop from dark
+equipment by how black it is. A drawing with a pool of light on the floor goes
+in `SOFT_FLOOR` in `cut-out-form-art.ts`. The food and running cut-outs were
+compared, gained nothing and were left as they are.
+
+## Previous checkpoint — 7 November 2026
 
 The owner had Straight-Arm Pulldown redrawn ("looks bad", "needs redoing").
 Its [owner release](releases/2026-11-07/straight-arm-pulldown.json) supersedes
@@ -158,9 +200,9 @@ A release is its record and its cues. Nothing else is written by hand.
 5. Run `npm run art:cutouts -- --only=<id>` for its card thumbnail.
 6. Run `npm run check:form-art` and `npm run test`.
 
-When a set has more than one approved record, the newest review wins. Sets
-released without a strict review (the older shipped sets and the owner
-releases) are still listed by hand in `formArtwork.ts`; no new set joins them.
+When a set has more than one approved record, the newest review wins. No set
+is listed by hand: `src/lib/formArtwork.ts` builds every entry from the
+generated file.
 
 An existing strict release can be replaced by an explicitly reviewed owner
 release with outstanding findings. That owner record must name the exact
@@ -169,9 +211,9 @@ and have a strictly later `reviewedAt`. It must target the latest approval
 before its own review date. An ordinary owner record without this field
 cannot withdraw approval. Equal eligible decision timestamps are rejected.
 Every historical approval is still validated and preserved. A later genuine
-strict approval restores the generated row; remove its obsolete hand entry
-then, as the existing no-overlap registry guard requires. Owner authorization
-does not certify any of the eleven strict review checks.
+strict approval takes the row back. Until then the generated row is the newest
+such owner release, with its status. Owner authorization does not certify any
+of the eleven strict review checks.
 
 ## Production commands
 

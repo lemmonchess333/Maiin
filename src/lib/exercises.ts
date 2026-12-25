@@ -535,7 +535,7 @@ export const EXERCISES: Exercise[] = [
     caloriesPerMinute: 6,
     instructions: [
       "Attach a single handle to a high pulley and sit or kneel facing it.",
-      "Grip the handle neutrally and lean slightly away for a deeper stretch.",
+      "Grip the handle palm forward and lean slightly away for a deeper stretch.",
       "Pull the handle down toward your side, elbow driving back behind your torso.",
       "Return slowly to a full overhead stretch and complete reps on one side.",
     ],
@@ -1429,6 +1429,26 @@ export const EXERCISES: Exercise[] = [
     tip: "Letting the weight tip you forward. Hold the bell tight to your chest, keep elbows inside your knees at the bottom, and stay tall through mid-foot.",
   },
   {
+    id: "goblet-box-squat",
+    name: "Goblet Squat to Bench",
+    category: "Legs",
+    muscleGroup: "Quads",
+    secondaryMuscles: ["Glutes", "Core"],
+    equipment: "Dumbbells",
+    caloriesPerMinute: 7,
+    instructions: [
+      "Stand just in front of a bench or a sturdy chair, feet shoulder-width, a dumbbell held upright against your chest.",
+      "Push your hips back and bend your knees, chest up, as if sitting down.",
+      "Touch the bench lightly without resting on it. A folded mat or a cushion on the bench makes the squat shorter.",
+      "Stand up through your whole foot, keeping the dumbbell at your chest.",
+    ],
+    tip: "Don’t drop onto the bench. Lower for about two seconds and touch it lightly.",
+    commonMistakes: [
+      "Rocking back to stand up. Keep your weight over your whole foot and drive straight up.",
+      "Letting the dumbbell drift away from your chest, which tips you forward.",
+    ],
+  },
+  {
     id: "sissy-squat",
     name: "Sissy Squat",
     category: "Legs",
@@ -1814,7 +1834,7 @@ export const EXERCISES: Exercise[] = [
     equipment: "Machine",
     caloriesPerMinute: 4.5,
     instructions: [
-      "Set the pad on your lower back and hinge forward to about 90°.",
+      "Lean on the forearm rest, back flat, with the pad across your hips.",
       "Place the balls of your feet on the platform, heels hanging.",
       "Rise up onto your toes, squeezing calves hard at the top.",
       "Lower slowly to a deep stretch below the platform.",

@@ -402,6 +402,17 @@ describe("the rollover functions", () => {
   });
 });
 
+it("a race plan keeps the day it was made as its weeks roll on", () => {
+  const { state, profile } = build(race10k);
+  expect(state.runPlan?.startedOn).toBe(START);
+  const later = shift(START, 21);
+  const rolled = onDay(later, () =>
+    rollRunWeeks(state, profile, weekOf(later), "none", null)
+  );
+  expect(rolled.weeks).toBe(3);
+  expect(rolled.state.runPlan?.startedOn).toBe(START);
+});
+
 describe("a race week built mid-week (Run19, R21)", () => {
   /* The load-time rebuild of a stale race week and "Re-plan from today"
      rebuild this week through regenerateRacePlan. Built from the week's
@@ -415,6 +426,7 @@ describe("a race week built mid-week (Run19, R21)", () => {
   ) =>
     onDay(saturday, () =>
       regenerateRacePlan({
+        record: null,
         profile: plan.profile,
         raceGoal: plan.profile.raceGoal!,
         weekSchedule: plan.profile.weekSchedule ?? [],
@@ -430,6 +442,7 @@ describe("a race week built mid-week (Run19, R21)", () => {
           totalWeeks: plan.state.runPlan?.totalWeeks,
           blockInputs: plan.state.runPlan?.blockInputs,
           shortBase: plan.state.runPlan?.shortBase,
+          startedOn: plan.state.runPlan?.startedOn,
         },
         ...extra,
       })

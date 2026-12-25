@@ -6,9 +6,10 @@
  * promise covers. Across the goals, day counts and equipment a plan can be
  * built for, with each injury and with all five: none of those lifts stays
  * in the plan; nothing in it needs equipment the person said they don't
- * have, or, where nothing safe is left, the lift says so; no day holds a
- * lift twice; and the next save swaps nothing more, since no substitute is itself named for the injury it was chosen
- * for. The list is written here, not read from `CONTRAINDICATED`, so the
+ * have; no day holds a lift twice; and the next save swaps nothing more,
+ * since no substitute is itself named for the injury it was chosen for.
+ * Every pair of injuries is covered the same way, across the session
+ * lengths and levels (H1). The list is written here, not read from `CONTRAINDICATED`, so the
  * table can't drop a lift without this failing.
  *
  * It replaces the sweep that ran the same checks over the hand-written
@@ -18,15 +19,6 @@ import { describe, it, expect } from "vitest";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { getExerciseById } from "@/lib/exercises";
 import type { PrimaryGoal, WorkoutDay } from "../programTypes";
-
-/**
- * The injuries a home gym or a minimal setup can always work around. With a
- * sore elbow there is one safe triceps lift without a cable (the
- * kickback), so a push day with two triceps slots, and a plan with every
- * injury at once, can be left a lift the person can't do: safety comes
- * first, and the lift says so and asks them to replace it.
- */
-const STRICT = new Set(["lower_back", "knee", "shoulder", "wrist"]);
 
 /** What a home gym and a minimal setup train with (`matchTemplate.ts`). */
 const OWNED: Record<string, ReadonlySet<string> | undefined> = {
@@ -138,15 +130,7 @@ describe("injury coverage over the generator's plans", () => {
                   issues.push(`${config} ${day.dayName}: ${ex.exerciseId} x2`);
                 seen.add(ex.exerciseId);
                 const kit = getExerciseById(ex.exerciseId)?.equipment;
-                const said = ex.notes?.includes(
-                  "needs equipment you don’t have"
-                );
-                if (
-                  kit &&
-                  OWNED[equipment] &&
-                  !OWNED[equipment]!.has(kit) &&
-                  (STRICT.has(injuries.join("+")) || !said)
-                )
+                if (kit && OWNED[equipment] && !OWNED[equipment]!.has(kit))
                   issues.push(
                     `${config} ${day.dayName}: ${ex.exerciseId} needs ${kit}`
                   );
@@ -175,4 +159,75 @@ describe("injury coverage over the generator's plans", () => {
       expect(issues).toEqual([]);
     }
   );
+});
+
+const AREAS = Object.keys(PROMISED);
+const PAIRS = AREAS.flatMap((a, i) => AREAS.slice(i + 1).map((b) => [a, b]));
+const LEVELS = ["beginner", "intermediate", "advanced"] as const;
+
+describe("two sore areas at once (H1)", () => {
+  // Shoulder with lower back or wrist left a landmine press or a shoulder
+  // press machine in every home plan of four days at 45 minutes or more.
+  it.each(PAIRS.map((p) => [p.join("+"), p] as const))(
+    "%s: every lift fits the kit and both areas, at any length",
+    (_label, injuries) => {
+      const issues: string[] = [];
+      for (const experience of LEVELS)
+        for (const equipment of EQUIPMENT)
+          for (const liftDays of [2, 3, 4, 5, 6])
+            for (const sessionMinutes of [30, 45, 60, 75]) {
+              const { workouts } = buildPlan({
+                ...input("hypertrophy", liftDays, equipment, [...injuries]),
+                experience,
+                sessionMinutes,
+              }).programState;
+              for (const day of workouts) {
+                const at = `${experience}/${equipment}/${liftDays}d/${sessionMinutes} ${day.dayName}`;
+                if (day.exercises.length < 2) issues.push(`${at}: too few`);
+                for (const ex of day.exercises) {
+                  const kit = getExerciseById(ex.exerciseId)?.equipment ?? "";
+                  const owned = OWNED[equipment];
+                  if (
+                    (owned && !owned.has(kit)) ||
+                    ex.notes?.includes("needs equipment") ||
+                    injuries.some((i) => PROMISED[i].includes(ex.exerciseId))
+                  )
+                    issues.push(`${at}: ${ex.exerciseId}`);
+                }
+              }
+            }
+      expect(issues).toEqual([]);
+    }
+  );
+});
+
+describe("a beginner with a sore knee (H1)", () => {
+  const plans = (injuries: string[], experience: string) =>
+    EQUIPMENT.flatMap((equipment) =>
+      [2, 3, 4, 5, 6].flatMap((liftDays) =>
+        [30, 45, 60, 75].map(
+          (sessionMinutes) =>
+            buildPlan({
+              ...input("general", liftDays, equipment, injuries),
+              experience: experience as PlanBuilderInput["experience"],
+              sessionMinutes,
+            }).programState.workouts
+        )
+      )
+    );
+
+  it("squats to a bench, and never opens a day on a Bulgarian split squat", () => {
+    for (const workouts of plans(["knee"], "beginner")) {
+      const all = ids(workouts);
+      expect(all.flat()).toContain("goblet-box-squat");
+      expect(all.map((day) => day[0])).not.toContain("bulgarian-split");
+    }
+  });
+
+  it("keeps the split squat for a lifter past their first months", () => {
+    for (const workouts of plans(["knee"], "intermediate")) {
+      expect(ids(workouts).flat()).toContain("bulgarian-split");
+      expect(ids(workouts).flat()).not.toContain("goblet-box-squat");
+    }
+  });
 });

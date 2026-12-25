@@ -252,6 +252,7 @@ const STORED_CATEGORY: Record<string, MovementCategory> = {
   "front-squat": "knee_dominant",
   "glute-bridge": "hip_dominant",
   "glute-ham-raise": "hip_dominant",
+  "goblet-box-squat": "knee_dominant",
   "goblet-squat": "knee_dominant",
   "hack-squat": "knee_dominant",
   "hammer-curl": "arms_biceps",

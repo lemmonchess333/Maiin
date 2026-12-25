@@ -1,0 +1,145 @@
+{
+  "exerciseId": "sled-push-pull",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/sled-push-pull/1.webp",
+    "sha256": "bbbc2ffcddbd8ae6d78366412d220605d7a9185613b50e09998cde7b1d581888"
+  },
+  "cueSha256": "c928982fadb62873056628fb8ce51cc2b5be46fef8c7da9842b457463568f585",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/sled-push-pull/1.webp",
+      "sha256": "bbbc2ffcddbd8ae6d78366412d220605d7a9185613b50e09998cde7b1d581888",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/sled-push-pull/1.webp",
+        "sha256": "d530b0e3469628bc623d32a5b3007a79570fee0ce684622c935b45bc1006c58e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/sled-push-pull/2.webp",
+      "sha256": "179683ad12f5239fe783c7ffb05d50357650941fea75e5bc83a50ea2bf53ed42",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/sled-push-pull/2.webp",
+        "sha256": "514d7841370eec29341fc7bb51bcce8c637bb07eca17c400137d005834f9da1e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/sled-push-pull/3.webp",
+      "sha256": "3cf655dd039b0c79f691665370ec0710b88c96f56a69bd1c44ed8781f7df4206",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/sled-push-pull/3.webp",
+        "sha256": "ffb85c071460c09624d8811841da4c2fed007a0a804bb29e9bead3e596907241",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/sled-push-pull/4.webp",
+      "sha256": "62a56033212c47c2eadd7bdf33e9ada91db4c4e4dce47577c74b06f902c4d702",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/sled-push-pull/4.webp",
+        "sha256": "0565aaaf0d58cd5e7e3ad262a0a5ad64ce74f379e8e50e4035df31d264856341",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/sled-push-pull/5.webp",
+      "sha256": "cbf2dff02944b17c5e77bff0127f558f9bf2c405cdae2183e8825fb0c11f1541",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/sled-push-pull/5.webp",
+        "sha256": "1099e1049ec00b7f37679bb52141f416194b61ec8c33bf397d835130a071dc19",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/sled-push-pull/6.webp",
+      "sha256": "3358df8e43acbc2984da284b879a2979c3692e9389a84684000c62e5cc09ca86",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/sled-push-pull/6.webp",
+        "sha256": "a861195845ebd7251df792a40f235816119ceb37d68ac9079cc3176e610f79c3",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/sled-push-pull.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/sled-push-pull.json"
+  }
+}

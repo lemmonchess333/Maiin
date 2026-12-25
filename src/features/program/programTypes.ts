@@ -215,10 +215,9 @@ export interface ProgramExercise {
   };
   /**
    * Optional free-text note surfaced in the UI. Currently used by
-   * `applyInjuryFilters` to explain a substitution ("Swapped from
-   * Barbell Squat (knee limitation): ...") or flag an exercise with no
-   * safe substitute ("No safe substitute found — consider reducing
-   * load"). Carried from `TemplateExercise.notes` through
+   * `applyInjuryFiltersToWorkouts` to say what a lift stands in for ("In
+   * place of Barbell Squat, for your knee.") or that nothing does
+   * ("Nothing here stands in for ..."). Carried from `TemplateExercise.notes` through
    * `templateExToProgEx` so the warning survives the template →
    * program-state conversion.
    */
@@ -631,11 +630,12 @@ export interface ScheduledRunDay {
    *  running starting point confirmed on `confirmedAt` ("experience",
    *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
    *  starting point held to the runs done before its week ("runs"), whose
-   *  `confirmedAt` is the day those runs were read. */
+   *  `confirmedAt` is the day those runs were read. "timed" (C1): a long
+   *  run by time, of a person whose pace isn't known yet. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
-    reason: "experience" | "longest" | "weekly" | "review" | "runs";
+    reason: "experience" | "longest" | "weekly" | "review" | "runs" | "timed";
   };
 
   /** Authoritative status enum (v7+). Optional in v1 type because
@@ -733,6 +733,47 @@ export interface RunWalkProgress {
  *  words are `rollingPlan.ts`'s. */
 export type RollingGoal = "build_5k" | "build_10k" | "faster_5k" | "keep_fit";
 
+/** What a person was running before a break, read from their runs. */
+export interface RunningBefore {
+  /** The longest run of the 30 days up to the break. */
+  longestKm: number;
+  longestMinutes: number;
+  /** The most one of the four weeks before it ran besides its longest run,
+   *  in minutes. */
+  otherMinutes: number;
+  /** They had run a tempo, intervals or a race. */
+  ranHard: boolean;
+  /** They had run a back-to-back weekend. */
+  backToBack: boolean;
+}
+
+/** A runner's return from a break, as their runs show it on a day. Kept on
+ *  the plan its week was built for (`RunPlan.comingBack`) until the person
+ *  is back at the plan's own week: the runs read are the latest 20, which a
+ *  runner on six a week fills before a long return is over. */
+export interface ComingBack {
+  /** The last day run before the break, "YYYY-MM-DD". */
+  lastRun: string;
+  /** The day of the first run after it, or the day asked about while they
+   *  are still away: the plan reads them as coming back that day. */
+  back: string;
+  /** The days off the return climbs back from: the break's own, and where
+   *  it came before an earlier return was over, what was left of that. */
+  daysOff: number;
+  /** What was left of an earlier return when this break began, in days. */
+  left?: number;
+  /** They had not run again when this was read, so `back` is not yet the
+   *  day of a run. */
+  isAway?: true;
+  before: RunningBefore;
+}
+
+/** A planned run marked done by hand, with no saved run behind it. */
+export interface DoneRun {
+  date: string;
+  templateId: string;
+}
+
 export interface RunPlan {
   /** `starter`: Run9's starter goal, 30 minutes without stopping, a week
    *  at each stage (`starterPlan.ts`). A stored "structured" plan (retired,
@@ -766,6 +807,12 @@ export interface RunPlan {
    *  tempo or intervals, a week key, once the runs have shown it, as a race
    *  block keeps it (`RaceBlockInputs.qualityFrom`). Absent elsewhere. */
   qualityFrom?: string;
+  /** C1: the pace of the recent runs a plan with no race date was last
+   *  sized at, seconds a km, as a race block keeps its own
+   *  (`RaceBlockInputs.runsPaceSPerKm`): what a long run's card times it at
+   *  without a confirmed benchmark (`longRunPaceSPerKm`). Kept when a read
+   *  fails. Absent until runs give one. */
+  runsPaceSPerKm?: number;
   raceGoal?: {
     distance: string;
     targetDate: string;
@@ -843,6 +890,22 @@ export interface RunPlan {
    *  starting point and runs change. Absent: the plan's base is
    *  `BASE_SHARE`, as every plan without it reads. */
   shortBase?: boolean;
+  /** A1, A2: the return from a break the plan's weeks were last built for
+   *  (`comingBackOn`): what a week already built when the runs come to show
+   *  one, or a longer one, is built again by (`rebuiltOnReturn`), and what
+   *  the weeks after it climb back by (`returnWeek.ts`). Absent for anyone
+   *  who hasn't been away. */
+  comingBack?: ComingBack;
+  /** The runs of the last weeks marked done by hand (`doneByHand`), which a
+   *  return from a break counts as run: `runWeekHistory` keeps two weeks,
+   *  and a break is read over more. Absent for anyone who saves every run. */
+  doneByHand?: DoneRun[];
+  /** The day a race plan was made, "YYYY-MM-DD", carried by every rebuild
+   *  of it and by a race moved to another date (`continuingRacePlan`). The
+   *  weeks cannot say it: a moved race keeps their number and counts them
+   *  back from its new date. Read by `racePlanAccess.ts`, which asks
+   *  whether the runner trained on this plan with Pro. */
+  startedOn?: string;
 }
 
 /* ================================

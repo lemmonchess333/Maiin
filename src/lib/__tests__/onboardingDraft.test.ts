@@ -365,8 +365,19 @@ describe("a recent race (adaptive paces §10.2)", () => {
     });
     saveOnboardingDraft(UID_A, answered);
     expect(loadOnboardingDraft(UID_A, MAX_STEP)).toEqual(answered);
+    // C1: a half and a marathon too, with their hours.
+    for (const recentRaceDistance of ["half", "marathon"] as const) {
+      const long = makeDraft({
+        recentRaceDistance,
+        recentRaceHours: "2",
+        recentRaceMinutes: "35",
+      });
+      saveOnboardingDraft(UID_A, long);
+      expect(loadOnboardingDraft(UID_A, MAX_STEP)).toEqual(long);
+    }
     for (const bad of [
-      { recentRaceDistance: "half" },
+      { recentRaceDistance: "50k" },
+      { recentRaceHours: 2 },
       { recentRaceMinutes: 48 },
       { recentRaceSeconds: null },
     ]) {

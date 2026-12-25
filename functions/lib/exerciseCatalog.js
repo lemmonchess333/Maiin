@@ -79,6 +79,7 @@ const EXERCISE_NAME_BY_ID = Object.freeze({
   "front-squat": "Front Squat",
   "glute-bridge": "Glute Bridge",
   "glute-ham-raise": "Glute-Ham Raise",
+  "goblet-box-squat": "Goblet Squat to Bench",
   "goblet-squat": "Goblet Squat",
   "hack-squat": "Hack Squat",
   "hammer-curl": "Hammer Curl",

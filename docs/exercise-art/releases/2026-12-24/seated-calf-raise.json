@@ -1,0 +1,147 @@
+{
+  "exerciseId": "seated-calf-raise",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 940,
+  "height": 1310,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/seated-calf-raise/1.webp",
+    "sha256": "9c476dd3b416d9b923d11c056a9c99945b3c523fe92765b91de0d6026431d3f1"
+  },
+  "cueSha256": "75e543726d37111f3603d7255379ebd637c8c481148b1e52c044e9be39d69818",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/seated-calf-raise/1.webp",
+      "sha256": "9c476dd3b416d9b923d11c056a9c99945b3c523fe92765b91de0d6026431d3f1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/seated-calf-raise/1.webp",
+        "sha256": "9b5c6fc7e48d0d1d6ddacf1e2c76178dabe97048d5c409721ee57c1b24537b3c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/seated-calf-raise/2.webp",
+      "sha256": "b34bc3b2f28c1d3b0020f57335d5959f03bf519e4ae416119c9ac8d039bef9d9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/seated-calf-raise/2.webp",
+        "sha256": "ffaacfd445a4c28a1e45e2c0c8cee1d750abfd0f3abb7fbef8c08b02d0c2ffe8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/seated-calf-raise/3.webp",
+      "sha256": "b23cc50617ce70f8fea7bb1e49e70ec7d3be247ce13f479f781f5bbcb5afe898",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/seated-calf-raise/3.webp",
+        "sha256": "90cfa3269fba0395b92b5339989d5167fe0cccbdc5a92ee703e1ad426fe2cc36",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/seated-calf-raise/4.webp",
+      "sha256": "b23cc50617ce70f8fea7bb1e49e70ec7d3be247ce13f479f781f5bbcb5afe898",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/seated-calf-raise/4.webp",
+        "sha256": "90cfa3269fba0395b92b5339989d5167fe0cccbdc5a92ee703e1ad426fe2cc36",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/seated-calf-raise/5.webp",
+      "sha256": "b34bc3b2f28c1d3b0020f57335d5959f03bf519e4ae416119c9ac8d039bef9d9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/seated-calf-raise/5.webp",
+        "sha256": "ffaacfd445a4c28a1e45e2c0c8cee1d750abfd0f3abb7fbef8c08b02d0c2ffe8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/seated-calf-raise/6.webp",
+      "sha256": "9c476dd3b416d9b923d11c056a9c99945b3c523fe92765b91de0d6026431d3f1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/seated-calf-raise/6.webp",
+        "sha256": "9b5c6fc7e48d0d1d6ddacf1e2c76178dabe97048d5c409721ee57c1b24537b3c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "Close up, the near hand is simplified.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-13/seated-calf-raise.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-13/seated-calf-raise.json"
+  }
+}

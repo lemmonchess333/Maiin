@@ -256,9 +256,15 @@ describe("each session's shape, and the name coaches give it (Run21 (2))", () =>
   });
 
   it("names a session's physiology only as 'Coaches also call this'", () => {
-    expect(about("easy_30").alsoCalled).toBe("Zone 2, or aerobic running.");
-    expect(about("easy_75").alsoCalled).toBe("Zone 2, or aerobic running.");
-    expect(about("long_15k").alsoCalled).toBe("Zone 2, or aerobic running.");
+    expect(about("easy_30").alsoCalled).toBe(
+      "Zone 2 to low Zone 3, or aerobic running."
+    );
+    expect(about("easy_75").alsoCalled).toBe(
+      "Zone 2 to low Zone 3, or aerobic running."
+    );
+    expect(about("long_15k").alsoCalled).toBe(
+      "Zone 2 to low Zone 3, or aerobic running."
+    );
     expect(about("tempo_20").alsoCalled).toBe("A threshold run.");
     expect(about("5x1k").alsoCalled).toBe("VO2 max intervals.");
     // None where coaches have no physiology name for it.

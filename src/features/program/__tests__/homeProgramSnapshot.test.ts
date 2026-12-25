@@ -3,6 +3,7 @@ import { homeProgramSnapshot } from "../homeProgramSnapshot";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "../programTypes";
+import { generateProgram } from "../programEngine";
 
 const profile = {
   runMode: "freeform",
@@ -34,6 +35,24 @@ describe("Home programme maintenance boundary", () => {
     expect(
       homeProgramSnapshot(clean, profile, "2026-09-21").needsMaintenance
     ).toBe(true);
+  });
+  it("draws a plan that only wants its shape stored, as setup and a rebuild save one", () => {
+    const { splitType, workouts } = generateProgram(2);
+    expect(workouts[0]).not.toHaveProperty("skipped");
+    const { liftWeekKey: _week, runDays: _runs, ...rest } = clean;
+    const result = homeProgramSnapshot(
+      { ...rest, splitType, workouts } as ProgramState,
+      profile,
+      date
+    );
+    expect(result.needsMaintenance).toBe(true);
+    expect(result.sessionPending).toBe(false);
+  });
+  it("holds the session for a new week and for a plan not built yet", () => {
+    expect(
+      homeProgramSnapshot(clean, profile, "2026-09-21").sessionPending
+    ).toBe(true);
+    expect(homeProgramSnapshot(null, profile, date).sessionPending).toBe(true);
   });
   it("repairs missing anchors without silently advancing a legacy programme", () => {
     const legacy = { ...clean, liftWeekKey: undefined };

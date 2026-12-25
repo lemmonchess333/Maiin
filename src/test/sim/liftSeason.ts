@@ -114,7 +114,11 @@ import {
 import { getPhaseForWeek } from "@/features/program/runPlanTiming";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
-import { rollLiftWeeks, rollRunWeeks } from "@/features/program/weekRollover";
+import {
+  rebuiltOnReturn,
+  rollLiftWeeks,
+  rollRunWeeks,
+} from "@/features/program/weekRollover";
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import { sequentialInstanceIds } from "@/test/instanceIds";
@@ -131,6 +135,7 @@ import {
   runTypeOf,
   RunSide,
   runnerStartingPoint,
+  setupRecentRace,
   type RunHabits,
   type RunRecord,
 } from "./runSeason";
@@ -598,6 +603,11 @@ function rollOver(
       state = { ...run.state, updatedAt: Date.now() };
       continue;
     }
+    const returned = rebuiltOnReturn(state, profile, today, layoff, recentRuns);
+    if (returned) {
+      state = { ...returned, updatedAt: Date.now() };
+      continue;
+    }
     const lift = rollLiftWeeks(state, profile, todayKey);
     if (lift.weeks > 0) {
       const trained = state.workouts.some((d) => d.completed);
@@ -886,12 +896,10 @@ export function simulateLiftSeason(
       options.runningStart !== undefined
         ? options.runningStart
         : runnerStartingPoint(persona, start);
-    const plan = buildOnboardingPlan(
-      answers,
-      persona.nutrition,
-      start,
-      runningStart ? { runningBaseline: runningStart } : undefined
-    );
+    const plan = buildOnboardingPlan(answers, persona.nutrition, start, {
+      ...(runningStart ? { runningBaseline: runningStart } : {}),
+      runFitness: setupRecentRace(persona.running),
+    });
     let state = migrateProgramState(
       normalizeProgramState(plan.programState),
       weekOf(start)
@@ -913,6 +921,10 @@ export function simulateLiftSeason(
       experience: answers.experience,
       weightKg: answers.weightKg,
       gender: answers.gender,
+      // Setup's own save: the year of birth, once typed (Onboarding.tsx).
+      ...(answers.birthYearText
+        ? { birthYear: Number(answers.birthYearText) }
+        : {}),
       // Setup saves it with the plan (Onboarding.tsx): a new runner's first
       // weeks read it when a plan is rebuilt (`profileNewRunnerUntil`).
       runFrequency: answers.runFrequency,

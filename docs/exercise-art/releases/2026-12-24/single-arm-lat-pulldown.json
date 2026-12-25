@@ -1,0 +1,148 @@
+{
+  "exerciseId": "single-arm-lat-pulldown",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/single-arm-lat-pulldown/1.webp",
+    "sha256": "00acaac0ee82398e238403c18ed692739353af7a32f6b55273598907d5703de8"
+  },
+  "cueSha256": "2c6531f2a5dae942ddfb68ceb7198479cb45d0f2ed417581fbbeda8c8815dbcb",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/single-arm-lat-pulldown/1.webp",
+      "sha256": "00acaac0ee82398e238403c18ed692739353af7a32f6b55273598907d5703de8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/single-arm-lat-pulldown/1.webp",
+        "sha256": "d4efe89d65991bc136941a9de73182f239c5590724df055b54987bef12905f56",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/single-arm-lat-pulldown/2.webp",
+      "sha256": "29b042be39793db5ad6626ab6686439d856da60c39ece4a812efcdddaab60eae",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/single-arm-lat-pulldown/2.webp",
+        "sha256": "93f697da1c69e0d987743715a40d134a6e768e37f7758fb14655b4b3d48c9acc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/single-arm-lat-pulldown/3.webp",
+      "sha256": "26a7ffb3282a06499c82a33192a9b5e45d880859d247a700f621df0c267a1803",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/single-arm-lat-pulldown/3.webp",
+        "sha256": "45cfd269912adcc993678b09de3c57beb461ee797e503d5caefeec46daed7069",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/single-arm-lat-pulldown/4.webp",
+      "sha256": "ad0cae9dd0a6f38a5eccff3624184cc501a39d344d925bc52966b0b5687bfd8c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/single-arm-lat-pulldown/4.webp",
+        "sha256": "5c0c18004638be48b1d04ed59bd295c86a4899b34a9e2ffdabc3f2c5440a02c4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/single-arm-lat-pulldown/5.webp",
+      "sha256": "26a7ffb3282a06499c82a33192a9b5e45d880859d247a700f621df0c267a1803",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/single-arm-lat-pulldown/5.webp",
+        "sha256": "45cfd269912adcc993678b09de3c57beb461ee797e503d5caefeec46daed7069",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/single-arm-lat-pulldown/6.webp",
+      "sha256": "29b042be39793db5ad6626ab6686439d856da60c39ece4a812efcdddaab60eae",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/single-arm-lat-pulldown/6.webp",
+        "sha256": "93f697da1c69e0d987743715a40d134a6e768e37f7758fb14655b4b3d48c9acc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The weight stack rests at the bottom in the first position and rises from there.",
+    "The grip in the drawing is palm forward, so the exercise instructions now say so."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/single-arm-lat-pulldown.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/single-arm-lat-pulldown.json"
+  }
+}

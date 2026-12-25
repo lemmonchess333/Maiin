@@ -446,7 +446,11 @@ describe("buildPlan · a plan made mid-week plans no run before that day (Run19)
     expect(runs.map((run) => [run.date, run.templateId])).toEqual(
       (monday.runDays ?? []).map((run) => [run.date, run.templateId])
     );
-    expect(made(sunday).programState.runPlan).toEqual(monday.runPlan);
+    // Each keeps the day it was made, which the taper after Pro reads.
+    expect(made(sunday).programState.runPlan).toEqual({
+      ...monday.runPlan,
+      startedOn: sunday,
+    });
   });
 
   it("plans a starter week from that day too", () => {

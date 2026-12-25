@@ -44,11 +44,11 @@ export interface ProPlan {
   id: PlanId;
   /** Display label on the plan card (e.g. "Monthly"). */
   label: string;
-  /** Display price including its currency symbol: "£6.99" as authored
+  /** Display price including its currency symbol: "£8.99" as authored
    *  here, or the App Store's own string on the RevenueCat build. */
   price: string;
   /** The same price as a number, in `currencyCode` — drives derived copy
-   *  (weekly anchoring, the saving) so the maths can never drift from the
+   *  (the monthly figure, the saving) so the maths can never drift from the
    *  display string or change currency under it. */
   priceValue: number;
   /** ISO 4217 code of `price` and `priceValue`. */
@@ -67,10 +67,9 @@ export interface ProPlan {
   shortPeriod: string;
   /** "Billed monthly" under the plan card's label. */
   billingFrequency: "monthly" | "annually";
-  /** Small saving callout shown next to the label (e.g. "Save 52%"). */
+  /** The saving, the pill beside the label (e.g. "Save 63%"). It took the
+   *  place of a "Most popular" ribbon, which no sale had yet shown. */
   savingsLabel?: string;
-  /** Ribbon-style badge on the recommended card (e.g. "Most popular"). */
-  topBadge?: string;
   /** Marks the default-selected plan. Exactly one entry should be true. */
   recommended?: boolean;
 }
@@ -78,22 +77,11 @@ export interface ProPlan {
 /**
  * The pound prices. What the web shows (RevenueCat runs only in the iOS
  * shell), and what the iOS paywall shows until the App Store's prices
- * arrive, or if they never do.
+ * arrive, or if they never do. The year comes first, the order every
+ * picker shows them in: it is the plan chosen for you (owner, 24 December
+ * 2026).
  */
 export const PRO_PLANS: ProPlan[] = [
-  {
-    id: "monthly",
-    label: "Monthly",
-    price: "£6.99",
-    priceValue: 6.99,
-    currencyCode: "GBP",
-    priceLocale: "en-GB",
-    periodsPerYear: 12,
-    period: "/month",
-    periodPhrase: "a month",
-    shortPeriod: "mo",
-    billingFrequency: "monthly",
-  },
   {
     id: "yearly",
     label: "Yearly",
@@ -106,9 +94,21 @@ export const PRO_PLANS: ProPlan[] = [
     periodPhrase: "a year",
     shortPeriod: "yr",
     billingFrequency: "annually",
-    savingsLabel: "Save 52%",
-    topBadge: "Most popular",
+    savingsLabel: "Save 63%",
     recommended: true,
+  },
+  {
+    id: "monthly",
+    label: "Monthly",
+    price: "£8.99",
+    priceValue: 8.99,
+    currencyCode: "GBP",
+    priceLocale: "en-GB",
+    periodsPerYear: 12,
+    period: "/month",
+    periodPhrase: "a month",
+    shortPeriod: "mo",
+    billingFrequency: "monthly",
   },
 ];
 
@@ -149,8 +149,8 @@ function isUsableStorePrice(p: StorePrice | undefined): p is StorePrice {
 
 /**
  * The plans priced by the App Store (IAP slice 3): Apple's string
- * for each product, with the number and currency behind it, so the weekly
- * anchor and the saving are worked out in the currency of the price they
+ * for each product, with the number and currency behind it, so the monthly
+ * figure and the saving are worked out in the currency of the price they
  * sit beside, and the saving is what THESE two prices save — Apple's price
  * tiers do not keep one ratio across storefronts.
  *
@@ -206,7 +206,7 @@ export function yearlySavingPercent(plans: readonly ProPlan[]): number | null {
  *  (`RenewalDisclosure`). Otherwise the plan-priced CTA, e.g.
  *  "Start Pro — £39.99/yr". */
 export function getCheckoutCtaLabel(plan: ProPlan, withTrial = false): string {
-  if (withTrial) return `Start your ${TRIAL_DAYS}-day free trial`;
+  if (withTrial) return "Start free trial";
   return `Start Pro · ${plan.price}/${plan.shortPeriod}`;
 }
 
@@ -255,7 +255,7 @@ export function getRenewalDisclosure(
 
 /**
  * Short inline price summary for places with no room for a plan tile:
- * "£6.99 a month or £39.99 a year". Takes the plans the page is showing,
+ * "£8.99 a month or £39.99 a year". Takes the plans the page is showing,
  * so on the App Store build it is in the storefront's currency.
  */
 export function getInlinePriceSummary(plans: readonly ProPlan[]): string {
@@ -279,20 +279,21 @@ function formatInPlanCurrency(plan: ProPlan, amount: number): string | null {
 }
 
 /**
- * Weekly-price anchoring (Runna-teardown paywall pattern, Sub3): the same
- * plan price expressed per week — "£39.99/year" reads big, "≈ £0.77/wk"
- * reads tiny, and showing BOTH plans per-week makes the annual saving
- * visceral. Worked out from the plan's own price and currency, so it can
- * never drift from the display price or show pounds beside a dollar price.
- * Null when it cannot be written in that currency; the card then shows no
- * weekly figure rather than a wrong one.
+ * What a plan longer than a month comes to each month: "£3.33 a month"
+ * beside "£39.99/year", so the year can be read against the monthly price
+ * under it (owner, 24 December 2026; it was a weekly figure on both plans,
+ * a unit neither is sold in). Null for the monthly plan, whose price is
+ * already that. Worked out from the plan's own price and currency, so it
+ * can never drift from the display price or show pounds beside a dollar
+ * price. Null when it cannot be written in that currency; the card then
+ * shows no monthly figure rather than a wrong one.
  *
- * Not RevenueCat's `pricePerWeekString`: that divides a monthly price by
- * four, which reads the monthly plan dearer per week than it is and
- * disagrees with the saving printed on the yearly card.
+ * The year is what is billed, so wherever this is shown the yearly price is
+ * beside it and larger (App Store Guideline 3.1.2).
  */
-export function weeklyPriceLabel(plan: ProPlan): string | null {
-  const perWeek = (plan.priceValue * plan.periodsPerYear) / 52;
-  const amount = formatInPlanCurrency(plan, perWeek);
-  return amount === null ? null : `≈ ${amount}/wk`;
+export function perMonthLabel(plan: ProPlan): string | null {
+  if (plan.periodsPerYear === 12) return null;
+  const perMonth = (plan.priceValue * plan.periodsPerYear) / 12;
+  const amount = formatInPlanCurrency(plan, perMonth);
+  return amount === null ? null : `${amount} a month`;
 }

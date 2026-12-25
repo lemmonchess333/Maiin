@@ -23,6 +23,7 @@ import {
 } from "./runLabels";
 import { resolveDistanceUnit } from "./distanceUnits";
 import { plannedRunDose } from "./runDose";
+import { longRunPaceSPerKm } from "./sizingPace";
 import { formatDuration, formatShortWeekday } from "@/utils/formatters";
 import { workoutTitle } from "./workoutLabels";
 import { liftWeekDayNames } from "./liftDayLabel";
@@ -262,7 +263,12 @@ export function buildTrainingPlanWorkspace({
       const dose = claimedRun
         ? distanceLabel(claimedRun.distance, unit)
         : day.run.template
-          ? plannedRunDose(day.run.template, profile?.runFitness, unit)
+          ? plannedRunDose(
+              day.run.template,
+              profile?.runFitness,
+              unit,
+              longRunPaceSPerKm(profile, programState?.runPlan)
+            )
           : null;
       activities.push({
         id: `planned-run:${planned.id ?? day.dateKey}`,
