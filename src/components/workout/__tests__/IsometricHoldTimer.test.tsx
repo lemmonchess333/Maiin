@@ -90,11 +90,36 @@ describe("IsometricHoldTimer", () => {
     setTarget(24);
     // 24 s is what was held, not what was asked for.
     expect(screen.queryByText("Target reached")).toBeNull();
-    expect(screen.getByText("30")).toBeInTheDocument();
+    expect(screen.getByText("30 s")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset hold timer" }));
     expect(readout()).toHaveTextContent("0 s");
     expect(onApplySeconds).toHaveBeenLastCalledWith(30);
+  });
+
+  it("leaves the set alone when a double tap starts and stops it", () => {
+    const { toggle, onApplySeconds, onState } = hold(30);
+    toggle();
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    toggle();
+    expect(onApplySeconds).not.toHaveBeenCalled();
+    expect(onState).toHaveBeenLastCalledWith({ running: false, seconds: 0 });
+    expect(screen.queryByRole("button")).toBeNull();
+
+    // And the next hold counts from nothing.
+    toggle();
+    act(() => {
+      vi.advanceTimersByTime(12_000);
+    });
+    toggle();
+    expect(onApplySeconds).toHaveBeenLastCalledWith(12);
+  });
+
+  it("writes a target past a minute as the bar's button does", () => {
+    hold(75);
+    expect(screen.getByText("1:15")).toBeInTheDocument();
   });
 
   it("goes on from where it stopped", () => {

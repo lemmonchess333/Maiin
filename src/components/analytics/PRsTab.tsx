@@ -27,9 +27,10 @@ import PRCard, {
 import { samePRSet, runningPRKey, liftPRKey } from "@/lib/prSetIdentity";
 
 const LIFT_PR_DEFAULT_LIMIT = 8;
-/** Search and the muscle chips come in once the list is long enough to
- *  hunt through; fourteen lifts are two flicks of a thumb. */
-const LIFT_FILTER_FROM = 25;
+/** Search and the muscle chips come in once there are more lifts than a
+ *  glance takes in: the newest best comes first, so an older one is found by
+ *  its name. */
+const LIFT_FILTER_FROM = 6;
 
 type BestsSport = "lift" | "run";
 const SPORTS: SegmentedOption<BestsSport>[] = [

@@ -20,7 +20,7 @@ export default function RecapHero({
   return (
     <div>
       <p data-recap-hero className="text-foreground">
-        <span className="text-display font-extrabold leading-none font-figure">
+        <span className="text-display font-extrabold leading-none font-figure tabular-nums">
           {value}
         </span>{" "}
         <span className="text-h3 font-semibold">{noun}</span>

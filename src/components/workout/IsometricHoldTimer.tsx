@@ -14,6 +14,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { formatRestChipLabel } from "@/lib/exerciseRestOverrides";
 import { holdCue } from "@/features/program/liftCues";
 
 /** Where the hold is, for the workout's bar button, which runs it. */
@@ -45,13 +46,6 @@ interface IsometricHoldTimerProps {
 /** Same 240-unit SVG ring geometry as RestRing. */
 const R = 108;
 const RING = 2 * Math.PI * R;
-
-function formatHoldClock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(whole / 60);
-  const s = whole % 60;
-  return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `${s} s`;
-}
 
 /**
  * Live stopwatch for timed isometric holds (`repUnit === "seconds"`), anchored
@@ -128,9 +122,12 @@ export default function IsometricHoldTimer({
     haptic("light");
     if (running) {
       if (startedAtRef.current !== null) {
-        baseMsRef.current += Date.now() - startedAtRef.current;
+        const heldMs = baseMsRef.current + Date.now() - startedAtRef.current;
+        /* Under a second is a double tap, not a hold: it wrote 1 s over the
+           set's target, with nothing drawn to take it back. */
+        baseMsRef.current = heldMs < 1000 ? 0 : heldMs;
         setElapsedMs(baseMsRef.current);
-        onApplySeconds(Math.max(1, Math.floor(baseMsRef.current / 1000)));
+        if (heldMs >= 1000) onApplySeconds(Math.floor(heldMs / 1000));
       }
       startedAtRef.current = null;
       setRunning(false);
@@ -211,7 +208,9 @@ export default function IsometricHoldTimer({
             ) : (
               <>
                 Target{" "}
-                <span className="font-mono tabular-nums">{safeTarget}</span> s
+                <span className="font-mono tabular-nums">
+                  {formatRestChipLabel(safeTarget)}
+                </span>
               </>
             )}
           </span>
@@ -221,7 +220,7 @@ export default function IsometricHoldTimer({
             aria-label="Hold duration"
             className="ds-display-figure ds-display-ring whitespace-nowrap text-foreground"
           >
-            {formatHoldClock(elapsedSec)}
+            {formatRestChipLabel(elapsedSec)}
           </p>
         </div>
       </div>
