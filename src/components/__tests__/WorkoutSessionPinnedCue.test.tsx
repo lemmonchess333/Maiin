@@ -65,6 +65,7 @@ vi.mock("@/lib/restTimerNotification", () => ({
 
 import WorkoutSession from "../WorkoutSession";
 import { LiftUnitContext } from "@/hooks/useLiftUnit";
+import { subscribeHold, whileHeld } from "@/lib/sessionsInFlightHold";
 
 type CompleteDay = ComponentProps<typeof WorkoutSession>["onCompleteDay"];
 const receipt = (): LiftCompletionReceipt => ({
@@ -159,5 +160,23 @@ describe("WorkoutSession persistent pinned setup cues", () => {
     await waitFor(() =>
       expect(screen.getByText(/about 2 more clean reps/)).toBeVisible()
     );
+  });
+});
+
+describe("WorkoutSession over Home and Train", () => {
+  afterEach(cleanup);
+
+  it("keeps their reading of its draft still until it closes", () => {
+    const readAgain = vi.fn();
+    const stop = subscribeHold(readAgain);
+    const { unmount } = openSession();
+    const during = whileHeld("u-pin", () => "a draft");
+    // A set logged meanwhile is not read by the screens it covers.
+    expect(whileHeld("u-pin", () => "the next set")).toBe(during);
+    expect(readAgain).not.toHaveBeenCalled();
+    unmount();
+    expect(readAgain).toHaveBeenCalledTimes(1);
+    expect(whileHeld("u-pin", () => "the next set")).toContain("the next set");
+    stop();
   });
 });

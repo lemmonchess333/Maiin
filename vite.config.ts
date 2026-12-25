@@ -367,7 +367,7 @@ function chunkFor(id: string) {
 }
 
 const CORE_RUNTIME_RE =
-  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
+  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|authLaunch|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
 
 const SAFE_EXTERNAL_LEAF_RE =
   /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;

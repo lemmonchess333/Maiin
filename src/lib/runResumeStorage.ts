@@ -473,6 +473,12 @@ export function readStoredRunSummary(
   };
 }
 
+/** The stored run's META record as stored: a string that changes when what
+ *  `readStoredRunSummary` answers does. */
+export function storedRunSignature(uid: string): string {
+  return readString(runResumeKey(uid)) ?? "";
+}
+
 /**
  * Idempotent delete of meta + every chunk. Safe to call from
  * save-success, discard, and cancel paths without checking whether

@@ -165,6 +165,10 @@ export type WorkoutWindow =
   | { latest: number; before?: string }
   | { all: true };
 
+/** The newest workouts, as the screens that need the latest state read them
+ *  (`useWorkouts`' "recent"). One object, so they share one stream. */
+export const RECENT_WORKOUTS: WorkoutWindow = { latest: 50 };
+
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**

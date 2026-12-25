@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { listWorkoutDrafts, type WorkoutDraft } from "@/hooks/useWorkoutDraft";
+import {
+  listWorkoutDrafts,
+  workoutDraftsSignature,
+  type WorkoutDraft,
+} from "@/hooks/useWorkoutDraft";
 import {
   readStoredRunSummary,
+  storedRunSignature,
   type StoredRunSummary,
 } from "@/lib/runResumeStorage";
 import {
@@ -10,7 +15,8 @@ import {
 } from "@/features/program/routineSession";
 import type { RoutinesInFlight } from "@/lib/sessionsInFlight";
 import { watchSavedRoutine } from "@/lib/savedRoutineWatch";
-import { getLocalStoreVersion, subscribeLocalStore } from "@/lib/localStore";
+import { subscribeLocalStore } from "@/lib/localStore";
+import { subscribeHold, whileHeld } from "@/lib/sessionsInFlightHold";
 
 export interface SessionsInFlight {
   /** The workout drafts on this phone, newest first. Which one can be
@@ -26,14 +32,15 @@ export interface SessionsInFlight {
 
 interface Snapshot {
   uid: string | null;
-  ver: number;
+  /** What storage held (`storedState`) when this was read. */
+  ver: string;
   drafts: WorkoutDraft[];
   run: StoredRunSummary | null;
 }
 
 const NO_ROUTINES: RoutinesInFlight = new Map();
 
-function read(uid: string | null, ver: number): Snapshot {
+function read(uid: string | null, ver: string): Snapshot {
   if (!uid) return { uid, ver, drafts: [], run: null };
   return {
     uid,
@@ -43,13 +50,28 @@ function read(uid: string | null, ver: number): Snapshot {
   };
 }
 
+/** A string that changes when the account's stored sessions do, so a write
+ *  of anything else to local storage draws nothing again. */
+function storedState(uid: string | null): string {
+  if (!uid) return "";
+  return whileHeld(
+    uid,
+    () => `${storedRunSignature(uid)}\n${workoutDraftsSignature(uid)}`
+  );
+}
+
+function subscribe(listener: () => void): () => void {
+  const stops = [subscribeLocalStore(listener), subscribeHold(listener)];
+  return () => stops.forEach((stop) => stop());
+}
+
 /**
  * The sessions under way on this phone for the signed-in account: the
  * workout drafts and the stored run. Both live in local storage, outside
  * React, so they are read when the screen opens, when the account
- * changes, when any `localStore` write lands (including across kept-alive
- * tabs), when the app comes back to the foreground, and on `refresh`
- * (Train calls it as a workout closes over it).
+ * changes, when a `localStore` write changes one of them (including across
+ * kept-alive tabs), when the app comes back to the foreground, as a workout
+ * screen closes (`holdSessionsInFlight`), and on `refresh`.
  *
  * A routine's draft is offered only while its routine still builds the
  * same session, which only the routine can say, so the routines the
@@ -62,12 +84,12 @@ export function useSessionsInFlight(
 ): SessionsInFlight & { refresh: () => void } {
   const owner = uid ?? null;
   const storeVer = useSyncExternalStore(
-    subscribeLocalStore,
-    getLocalStoreVersion,
-    () => 0
+    subscribe,
+    () => storedState(owner),
+    () => ""
   );
   const [snapshot, setSnapshot] = useState(() => read(owner, storeVer));
-  // A new account or a new localStore write (including one saved while this
+  // A new account or a changed session (including one saved while this
   // tab was hidden in KeepAliveTabs) reads fresh state in the same render:
   // another account's session is never drawn, and an interrupted draft is
   // offered as soon as Home/Train becomes visible.
@@ -78,7 +100,7 @@ export function useSessionsInFlight(
   }
 
   const refresh = useCallback(
-    () => setSnapshot(read(owner, getLocalStoreVersion())),
+    () => setSnapshot(read(owner, storedState(owner))),
     [owner]
   );
   useEffect(() => {
