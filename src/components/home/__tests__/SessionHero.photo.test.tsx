@@ -204,3 +204,14 @@ describe("with Reduce Motion on, the photograph is in its place at once", () => 
     for (const part of placed) expect(still).toContain(part);
   });
 });
+
+describe("a distance in the name", () => {
+  it("stays with its unit when the name takes two lines", () => {
+    render(
+      <SessionHero sport="run" title="Long 12.4 mi with half marathon pace" />
+    );
+    expect(screen.getByRole("heading").textContent).toBe(
+      "Long 12.4\u00a0mi with half marathon pace"
+    );
+  });
+});
