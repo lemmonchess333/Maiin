@@ -7,13 +7,7 @@
  * shows its own.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Timestamp } from "firebase/firestore";
 
@@ -260,29 +254,33 @@ describe("WeeklyChallengeCard — who has joined", () => {
   });
 });
 
-/* The week's goal is drawn a segment a lift, so what is left can be counted
-   (24 December 2026). It was one bar, read by its length. */
-describe("WeeklyChallengeCard: the week's segments", () => {
-  const segments = () =>
-    [...document.querySelectorAll("[data-week-segment]")].map((el) =>
-      el.getAttribute("data-week-segment")
-    );
+/* The owner put this card back as it was before the light pass (25 December
+   2026): one card holding the medal, a line, the count and the way in. On
+   24 December it stood on the page with its goal drawn in segments, and
+   lost the card that said it was one thing. */
+describe("WeeklyChallengeCard: one card", () => {
+  const body = () =>
+    document.querySelector("[data-challenge-medal-band]")!
+      .nextElementSibling as HTMLElement;
 
-  it("fills one for each lift done and leaves the rest open", async () => {
-    card({ joined: true, progress: mine(1) });
-    await waitFor(() =>
-      expect(segments()).toEqual([
-        "done",
-        ...Array.from({ length: weekly.tiers.bronze - 1 }, () => "open"),
-      ])
+  it("holds the medal, a line under it, the count and the way in", async () => {
+    card({ joined: false, progress: undefined });
+    const band = document.querySelector("[data-challenge-medal-band]")!;
+    expect(band.parentElement).toHaveClass("bg-card", "rounded-2xl");
+    expect(band).toHaveClass("border-b");
+    expect(body().children).toHaveLength(2);
+    const count = await within(body()).findByText(
+      `1 of ${weekly.tiers.bronze} lifts this week.`
     );
+    expect(body().firstElementChild).toContainElement(count);
   });
 
-  it("is one bar where the goal is too many to count at a glance", () => {
-    card({
-      weekly: { ...weekly, tiers: { bronze: 40, silver: 50, gold: 60 } },
-    });
-    expect(segments()).toEqual([]);
+  it("outlines Join challenge while Start a circle is the filled button", () => {
+    card({ joined: false, progress: undefined, leads: false });
+    expect(screen.getByRole("button", { name: "Join challenge" })).toHaveClass(
+      "border",
+      "border-control-edge"
+    );
   });
 });
 
@@ -333,10 +331,10 @@ describe("WeeklyChallengeCard — while the challenges are being read", () => {
         "[data-challenge-medal-band-loading]"
       ) as HTMLElement
     );
-    // The week's segments, the line under them and the button.
+    // The line under the band and the button, and nothing else.
     const body = loadingCard().lastElementChild as HTMLElement;
-    expect(body.children).toHaveLength(3);
-    const line = body.children[1]?.firstElementChild as HTMLElement;
+    expect(body.children).toHaveLength(2);
+    const line = body.firstElementChild?.firstElementChild as HTMLElement;
     const button = body.lastElementChild as HTMLElement;
     expect(button.className).toContain("min-h-[44px]");
     loading.unmount();

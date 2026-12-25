@@ -322,6 +322,29 @@
   font-size: 17px;
 }
 
+@utility compact-type {
+  /* The small steps at the sizes they had before 24 December 2026 (12, 14
+     and 16px), for a screen the owner wants back at its earlier layout
+     (25 December 2026): Together. The larger steps wrapped its lines and
+     pushed Discover off the first screen. In rem, so they still grow with
+     the phone's text size. A sheet it opens stands outside it and keeps
+     the app's own steps. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: 1.375;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  --text-hero--line-height: 1.05;
+  font-size: 1rem;
+}
+
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
    as shadow-color=card (a no-op without a shadow size), so cards that used
    it rendered FLAT. `card-shadow` applies the design-system card box-shadow;

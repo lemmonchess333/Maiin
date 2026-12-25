@@ -55,6 +55,7 @@ import Avatar from "@/components/Avatar";
 import {
   PRESS_CARD,
   PRESS_BUTTON,
+  SECONDARY_ON_CARD_EDGE,
   optionTile,
 } from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
@@ -1237,7 +1238,7 @@ export default function CirclesSection({
           }
         >
           {listRows.length > 0 && (
-            <ul aria-label="Your circles">
+            <ul aria-label="Your circles" className="divide-y divide-border/40">
               {listRows.map((c) => {
                 const isFeatured = c.space.id === featuredId;
                 const targetReached = isTargetReached(c.space, uid);
@@ -1355,7 +1356,7 @@ export default function CirclesSection({
                             <div className="flex gap-2">
                               <Button
                                 variant="secondary"
-                                className="flex-1"
+                                className={cn("flex-1", SECONDARY_ON_CARD_EDGE)}
                                 loading={targetBusy}
                                 disabled={!newTargetDate}
                                 onClick={() =>
@@ -1379,7 +1380,7 @@ export default function CirclesSection({
                           <div className="flex gap-2">
                             <Button
                               variant="secondary"
-                              className="flex-1"
+                              className={cn("flex-1", SECONDARY_ON_CARD_EDGE)}
                               disabled={targetBusy}
                               onClick={() => {
                                 haptic("light");

@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { cardClasses } from "@/components/ui/cardClasses";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { useUid } from "@/lib/auth";
@@ -21,7 +22,12 @@ import {
   useChallenges,
   type Challenge,
 } from "./useChallenges";
-import { TOGETHER_SECTION, TOGETHER_STACK } from "./challengeBoxes";
+import {
+  TOGETHER_SECTION,
+  TOGETHER_STACK,
+  WEEK_LEAGUE,
+  WEEK_ROWS,
+} from "./challengeBoxes";
 import WeekTop from "./WeekTop";
 import { featuredChallengesFirst } from "./challengeOrder";
 import {
@@ -47,7 +53,7 @@ const LIST_CARD = cardClasses({
   size: "compact",
   tone: "flat",
   padded: false,
-  className: "@container overflow-hidden",
+  className: "@container overflow-hidden divide-y divide-border/40",
 });
 
 /**
@@ -189,7 +195,11 @@ export function ChallengeList({
           }
         >
           {!loading && joined.length > 0 && (
-            <ul aria-label="Your challenges" className={LIST_CARD}>
+            <ul
+              aria-label="Your challenges"
+              data-week-rows=""
+              className={cn(LIST_CARD, WEEK_ROWS)}
+            >
               {joined.map((ch) => (
                 <JoinedChallengeRow
                   key={ch.id}
@@ -215,7 +225,14 @@ export function ChallengeList({
               />
             ))}
         </WeekTop>
-        {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
+        {uid && (
+          <LeagueRow
+            key={uid}
+            uid={uid}
+            refreshRef={leagueRefreshRef}
+            className={WEEK_LEAGUE}
+          />
+        )}
       </section>
 
       <section aria-labelledby={discoverId} className="space-y-5">

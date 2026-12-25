@@ -112,7 +112,9 @@ or coloured `rgba()` into components.
   edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
   on a white card and a white one on the page or a sheet, with no outline:
   its word is what identifies it. The ground sets which (`QUIET_PLATE`), so a
-  call site never says; an unpicked loose chip is the same plate.
+  call site never says; an unpicked loose chip is the same plate. The owner
+  kept one outlined button on Together: Join challenge
+  (`SECONDARY_ON_CARD_EDGE`, 25 December 2026, §14as).
 - **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
   light, under the one bold label. In a list of options, `optionTile(picked, on)`
   with an `OptionMark`: a white tile with a solid line and a filled mark.
@@ -156,7 +158,9 @@ headings (`text-h3`–`text-display`) and `text-xl`–`text-5xl` scale additivel
 
 The small steps are 13, 15 and 17, one up from the 12, 14 and 16 they were
 (24 December 2026): iOS sets its own captions, lines and body at these sizes,
-and Barlow's letters are narrower than the system's.
+and Barlow's letters are narrower than the system's. Together keeps the 12, 14
+and 16 (`compact-type`, owner, 25 December 2026, §14as): the larger steps
+pushed Discover off its first screen.
 
 | Token          | Base size | Line-height | Role                                                        |
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
@@ -178,7 +182,7 @@ and Barlow's letters are narrower than the system's.
   quiet meta. Never mix `700` and `800` in the same tier.
 - **A size carries its own line height and tracking.** `tracking-tight` and
   `leading-tight` are not written beside one, and Tailwind's `text-lg` is not
-  used: 17 px is `text-base`, 20 px is `text-h3`
+  used: 17 px is `text-base`, 20 px is `text-h3`, except the weekly challenge's name
   (`designSystemInvariants.test.ts`).
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
@@ -228,7 +232,8 @@ A light card is told from the page by a hairline and a soft shadow, both
 neutral and both in one token, never by a tinted rim. With Increase Contrast
 on, it is a solid line and no shadow. One line stands between two rows:
 `row-divider`, half a pixel in light, from where the words start to 16 px short
-of the card's edge.
+of the card's edge. Together's lists keep a line from edge to edge
+(`divide-y`, §14as).
 
 A Settings page is groups of rows and nothing else (`SettingsGroup`,
 `SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A

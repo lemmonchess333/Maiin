@@ -15,6 +15,7 @@ import {
 } from "@/features/challenges/challengeBoxes";
 import CirclesCardHeld from "@/components/social/CirclesCardHeld";
 import SectionHeading from "@/components/ui/SectionHeading";
+import { cn } from "@/lib/utils";
 /* ChallengeList is lazy-loaded so the Social entry chunk stays lean: it
    only loads when the user opens the Together tab. lazyRetry gives the
    same stale-chunk recovery the page-level lazy loads use. */
@@ -106,7 +107,10 @@ export default function CommunityView({
   ) : null;
 
   return (
-    <section aria-label="Together" className={TOGETHER_STACK}>
+    <section
+      aria-label="Together"
+      className={cn("compact-type", TOGETHER_STACK)}
+    >
       {uid ? <RaceHero /> : null}
       <Suspense
         fallback={

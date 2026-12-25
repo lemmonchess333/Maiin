@@ -58,7 +58,7 @@ export default function JoinedChallengeRow({
   const medal = rowMedalFace(challenge, progress, liftUnit, distanceUnit);
 
   return (
-    <li className="row-divider flex items-center gap-[12px] p-3 [--row-start:calc(0.75rem+48px)]">
+    <li className="relative flex items-center gap-[12px] p-3">
       <button
         type="button"
         aria-haspopup="dialog"
@@ -71,7 +71,7 @@ export default function JoinedChallengeRow({
       {medal ? (
         <MedalArt {...medal} size={36} className="shrink-0" />
       ) : (
-        <SportIconTile sport={sport} className="size-[36px]" />
+        <SportIconTile sport={sport} />
       )}
       <div className="min-w-0 flex-1 space-y-2 pointer-events-none">
         <div>

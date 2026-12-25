@@ -42,7 +42,7 @@ export default function CircleRow({
 }) {
   const titleId = useId();
   return (
-    <li className="row-divider p-3 space-y-3 [--row-start:calc(1.75rem+12px)]">
+    <li className="p-3 space-y-3">
       {/* The step drops under the name, at the right, once the name would
           be narrower than 10em beside it (larger text on a narrow phone). */}
       <div className="flex flex-wrap items-center justify-end gap-x-[8px] gap-y-1">
