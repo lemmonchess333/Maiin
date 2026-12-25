@@ -735,7 +735,10 @@ export function TrainSkeleton() {
           </div>
         ))}
       </div>
-      <div data-skeleton-for="session" className="photo-hero photo-hero--card">
+      <div
+        data-skeleton-for="session"
+        className="photo-hero photo-hero--card photo-hero--brief"
+      >
         <div className="photo-hero__photo" />
       </div>
       {/* Exercise rows */}

@@ -1825,6 +1825,25 @@ html.launching [data-brand-mark] {
 .photo-hero--card > .photo-hero__photo {
   border-radius: 24px;
 }
+/* A lift's, whose exercises are listed right under it: a third of a phone's
+   height, so they start on the first screen (§14ay). Its words begin nearer
+   its top, so their shade comes in faster: a run-up as long as the taller
+   card's covered the face, which `CARD_CUT` keeps above them. */
+.photo-hero.photo-hero--brief {
+  min-height: clamp(240px, 32svh, 300px);
+  padding-top: 56px;
+}
+.photo-hero--brief > .photo-hero__photo::before {
+  height: calc(var(--cover-words, 230px) + 84px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.24) 36px,
+    hsl(var(--cover-ground) / 0.66) 84px,
+    hsl(var(--cover-ground) / 0.84) 150px,
+    hsl(var(--cover-ground)) 100%
+  );
+}
 /* On the light page the card casts its own dark, as a printed photograph
    would. */
 :root:not(.dark) .photo-hero--card > .photo-hero__photo {

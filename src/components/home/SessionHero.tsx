@@ -14,6 +14,7 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { usePhotoCover } from "@/hooks/usePhotoCover";
 import { cn } from "@/lib/utils";
 import type { HeroLine } from "@/lib/homeHero";
+import { CARD_CUT } from "@/lib/homePhotos";
 import "@/styles/archivo-cover.css";
 
 export type HeroSport = "lift" | "run" | "rest";
@@ -255,6 +256,7 @@ const KEEP_LAST_MS = 400;
 export function PhotoHeroFrame({
   photo,
   card = false,
+  brief = false,
   short = false,
   preview,
   children,
@@ -262,6 +264,8 @@ export function PhotoHeroFrame({
 }: {
   photo: string | null;
   card?: boolean;
+  /** The card of a lift, whose exercises are listed under it. */
+  brief?: boolean;
   /** The head of a page that is read under it (a Space), so its content
    *  starts on the first screen. */
   short?: boolean;
@@ -292,12 +296,17 @@ export function PhotoHeroFrame({
     };
   }, [card, shown]);
   usePhotoCover(ref, words, card);
+  const cut = (src: string): CSSProperties | undefined =>
+    brief && src in CARD_CUT
+      ? { objectPosition: `50% ${CARD_CUT[src]}%` }
+      : undefined;
   return (
     <div
       ref={ref}
       className={cn(
         "photo-hero",
         card && "photo-hero--card",
+        brief && "photo-hero--brief",
         short && "photo-hero--short"
       )}
       {...rest}
@@ -307,6 +316,7 @@ export function PhotoHeroFrame({
           <img
             key={`under-${under}`}
             src={under}
+            style={cut(under)}
             alt=""
             draggable={false}
             data-shown=""
@@ -321,6 +331,7 @@ export function PhotoHeroFrame({
               if (img?.complete && img.naturalWidth > 0) setShown(photo);
             }}
             src={photo}
+            style={cut(photo)}
             alt=""
             draggable={false}
             decoding="async"
