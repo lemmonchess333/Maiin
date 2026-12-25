@@ -54,12 +54,35 @@ describe("what the checkout shows", () => {
     [
       "Pro by the App Store",
       { account: apple },
-      { s: "hasApple", renews: true, until },
+      { s: "hasApple", renews: true, until, trial: false },
     ],
     [
       "Pro by the App Store, cancelled",
       { account: { ...apple, willRenew: false } },
-      { s: "hasApple", renews: false, until },
+      { s: "hasApple", renews: false, until, trial: false },
+    ],
+    [
+      "Apple's free days",
+      { account: { ...apple, trial: true } },
+      { s: "hasApple", renews: true, until, trial: true },
+    ],
+    [
+      "a renewal here refused, Pro still on",
+      { account: { ...web, willRenew: false, payment: "failed" } },
+      { s: "unpaid", by: "web", refused: true, proOn: true, due: until },
+    ],
+    [
+      "a renewal here refused, Pro off, about to pay again",
+      {
+        leaving: true,
+        account: { ...web, tier: "free", willRenew: false, payment: "failed" },
+      },
+      { s: "unpaid", by: "web", refused: true, proOn: false, due: until },
+    ],
+    [
+      "a renewal here not arrived yet",
+      { account: { ...web, tier: "free", willRenew: false, payment: "due" } },
+      { s: "unpaid", by: "web", refused: false, proOn: false, due: until },
     ],
     [
       "Pro bought here",
@@ -97,7 +120,17 @@ describe("what the checkout shows", () => {
     ],
     ["offline", { online: false }, { s: "offline" }],
     ["sales stopped", { onSale: false }, { s: "notOnSale" }],
-    ["two plans", { account: { ...web, second: true } }, { s: "twoPlans" }],
+    [
+      "two plans",
+      {
+        account: {
+          ...web,
+          second: true,
+          other: { period: "yearly", expiresAt: "2027-03-01T09:00:00.000Z" },
+        },
+      },
+      { s: "twoPlans", here: until, appStore: "2027-03-01T09:00:00.000Z" },
+    ],
   ])("%s", (_, over, state) => {
     expect(checkoutState(at(over))).toEqual(state);
   });
@@ -115,6 +148,7 @@ const account = fc.record<WebAccount>({
   source: fc.constantFrom("none", "app_store", "web"),
   willRenew: fc.option(fc.boolean(), { nil: undefined }),
   expiresAt: fc.option(fc.constant(until), { nil: undefined }),
+  payment: fc.constantFrom(undefined, "failed" as const, "due" as const),
   second: fc.boolean(),
 });
 const inputs = fc.record<CheckoutInputs>({
@@ -151,6 +185,8 @@ it("offers the price only to somebody online, on sale, set up and paying nobody"
         tier: "free",
         second: false,
       });
+      const has = i.account as WebAccount;
+      if (has.source !== "none") expect(has.payment).toBeUndefined();
     })
   );
 });

@@ -229,7 +229,9 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
         a: [
           "Apple takes the payment for Pro in the App Store, so Apple decides on refunds. Ask at reportaproblem.apple.com with the Apple Account you paid with. We can’t cancel or refund it for you.",
           ...(WEB_ACCOUNT
-            ? ["Paid by card on this website? Write to us and we’ll sort it."]
+            ? [
+                "Paid by card on this website? Email support@troposfit.com within 14 days of paying, or of a yearly renewal, and we refund all of it.",
+              ]
             : []),
         ],
         words: "money back charged payment",
@@ -261,6 +263,11 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
         a: [
           "This removes your account, workouts, runs, meals, photos and what you’ve posted, and it can’t be undone. Export anything you want to keep first.",
           "If you pay for Pro, cancel it first. Deleting your account doesn’t stop Apple’s payments.",
+          ...(WEB_ACCOUNT
+            ? [
+                "Nor does it stop a card subscription bought on this website. Cancel that at troposfit.com/account before you delete, because you sign in there with this account.",
+              ]
+            : []),
         ],
         words: "remove close leave gdpr",
       },

@@ -19,9 +19,18 @@ export interface WebAccount {
   source: "none" | "app_store" | "web";
   period?: "yearly" | "monthly";
   willRenew?: boolean;
+  /** The day it renews or ends. With `payment`, the day the renewal that
+   *  has not been paid was due. */
   expiresAt?: string;
+  /** The App Store's free days are still running. */
+  trial?: boolean;
+  /** The last renewal has not been paid: refused and being tried again, or
+   *  not here yet. The card can still be charged, Pro on or not. */
+  payment?: "failed" | "due";
   /** Two subscriptions renew at once, one of them bought here. */
   second?: boolean;
+  /** With `second`, the App Store's one. */
+  other?: { period?: "yearly" | "monthly"; expiresAt?: string };
 }
 
 export type CheckoutState =
@@ -32,12 +41,21 @@ export type CheckoutState =
   | { s: "ready" }
   /** Signed in and free on `/account`: nothing to manage. */
   | { s: "noPlan" }
-  | { s: "hasApple"; renews: boolean; until: string | null }
+  | { s: "hasApple"; renews: boolean; until: string | null; trial: boolean }
   | {
       s: "hasWeb";
       renews: boolean;
       until: string | null;
       period: WebAccount["period"];
+    }
+  /** A renewal that has not been paid. Never a price beside it: the card
+   *  may still be charged for the year they already have. */
+  | {
+      s: "unpaid";
+      by: "web" | "app_store";
+      refused: boolean;
+      proOn: boolean;
+      due: string | null;
     }
   /** Pro that neither the App Store nor this website bills for. */
   | { s: "hasOther" }
@@ -50,7 +68,7 @@ export type CheckoutState =
   | { s: "error"; returning: boolean }
   | { s: "offline" }
   | { s: "notOnSale" }
-  | { s: "twoPlans" };
+  | { s: "twoPlans"; here: string | null; appStore: string | null };
 
 export type CheckoutStateName = CheckoutState["s"];
 
@@ -106,9 +124,22 @@ const stillAsking = (i: CheckoutInputs) => i.polled < POLL_AT_SECONDS.length;
 
 function accountState(i: CheckoutInputs, account: WebAccount): CheckoutState {
   if (!account.hasProfile) return { s: "noProfile" };
-  if (account.second) return { s: "twoPlans" };
   const pro = account.tier === "pro";
   const until = account.expiresAt ?? null;
+  if (account.second)
+    return {
+      s: "twoPlans",
+      here: account.payment ? null : until,
+      appStore: account.other?.expiresAt ?? null,
+    };
+  if (account.payment && account.source !== "none")
+    return {
+      s: "unpaid",
+      by: account.source,
+      refused: account.payment === "failed",
+      proOn: pro,
+      due: until,
+    };
   const renews = account.willRenew !== false;
 
   if (pro && account.source === "web") {
@@ -122,7 +153,7 @@ function accountState(i: CheckoutInputs, account: WebAccount): CheckoutState {
     return stillAsking(i) ? { s: "confirming" } : { s: "notSeen" };
   if (pro) {
     return account.source === "app_store"
-      ? { s: "hasApple", renews, until }
+      ? { s: "hasApple", renews, until, trial: account.trial === true }
       : { s: "hasOther" };
   }
   if (i.page === "account") return { s: "noPlan" };

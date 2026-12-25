@@ -99,6 +99,7 @@ function Beside({
     case "hasApple":
     case "hasWeb":
     case "hasOther":
+    case "unpaid":
       return (
         <div className="account-more">
           <WhatProAdds title="What you have" />
@@ -232,7 +233,14 @@ export default function CheckoutPanel({
                 ["Plan", "Tropos Pro"],
                 ["Paid through", "The App Store"],
                 state.until
-                  ? [state.renews ? "Renews" : "Ends", dayOf(state.until)]
+                  ? [
+                      state.trial && state.renews
+                        ? "First payment"
+                        : state.renews
+                          ? "Renews"
+                          : "Ends",
+                      dayOf(state.until),
+                    ]
                   : null,
               ]}
             />
@@ -274,18 +282,57 @@ export default function CheckoutPanel({
                 <Problem>{problem}</Problem>
                 <p className="account-aside">
                   {state.renews
-                    ? "If you cancel, Pro stays on until the day above and you don’t pay again. "
-                    : ""}
-                  For {WEB_REFUND_DAYS} days after paying, a renewal included,
-                  you can{" "}
+                    ? "Cancelling here only stops the next payment, and Pro stays on until the day above."
+                    : "Pro stays on until the day above."}{" "}
+                  To get your money back within {WEB_REFUND_DAYS} days of
+                  paying, a renewal included, email{" "}
+                  <a
+                    href="mailto:support@troposfit.com"
+                    className="site-inline-link"
+                  >
+                    support@troposfit.com
+                  </a>
+                  .{" "}
                   <a
                     href="/pro/information#refund"
                     className="site-inline-link"
                   >
-                    cancel for a full refund
+                    How refunds work
                   </a>
                   .
                 </p>
+              </>
+            )}
+          </>
+        );
+      case "unpaid":
+        return (
+          <>
+            <PlanSummary
+              rows={[
+                ["Plan", "Tropos Pro"],
+                state.due ? ["Payment due", dayOf(state.due)] : null,
+                [
+                  "Paid through",
+                  state.by === "web"
+                    ? "Card, on this website"
+                    : "The App Store",
+                ],
+              ]}
+            />
+            {state.by === "app_store" ? (
+              apple()
+            ) : (
+              <>
+                {!state.refused && (
+                  <>
+                    {again}
+                    <div className="mt-3" />
+                  </>
+                )}
+                {portal("Change card or cancel", !state.refused)}
+                <Problem>{problem}</Problem>
+                <Support>If it doesn’t look right, write to</Support>
               </>
             )}
           </>
@@ -327,12 +374,6 @@ export default function CheckoutPanel({
         return (
           <>
             {again}
-            <a
-              href="/pro/buy"
-              className="site-button account-quiet mt-3 w-full"
-            >
-              Go back to the plan
-            </a>
             <Support>Still nothing after an hour? Write to</Support>
           </>
         );
@@ -362,14 +403,29 @@ export default function CheckoutPanel({
       case "twoPlans":
         return (
           <>
-            <div className="grid gap-3">
-              {apple("Stop the App Store one")}
-              {portal("Stop the one bought here", true)}
-            </div>
+            <PlanSummary
+              rows={[
+                state.appStore
+                  ? ["App Store, next payment", dayOf(state.appStore)]
+                  : null,
+                state.here
+                  ? ["Bought here, next payment", dayOf(state.here)]
+                  : null,
+              ]}
+            />
+            {portal("Stop the one bought here")}
             <Problem>{problem}</Problem>
             <Support>
-              We’ll refund the second payment made here. Write to
+              Then we’ll refund the second payment made here. Write to
             </Support>
+            <p className="account-aside">
+              Rather keep this one? Stop the App Store’s in{" "}
+              <a href={APPLE_SUBSCRIPTIONS} className="site-inline-link">
+                your App Store subscriptions
+              </a>{" "}
+              and don’t ask us for the refund, which would turn this one off.
+              Apple decides its own refunds.
+            </p>
           </>
         );
     }

@@ -45,6 +45,13 @@ export function checkWebSales(env) {
       `VITE_WEB_ACCOUNT is "${account}". Set it to on, or to off, or remove it.`
     );
   }
+  // The information page and the way to a refund name the seller's address
+  // with sales off too, for the people who bought before.
+  if (account === "on" && !value("VITE_WEB_SELLER_ADDRESS")) {
+    problems.push(
+      "VITE_WEB_ACCOUNT is on and WEB_SELLER_ADDRESS is not set. A seller has to show a business address to its buyers. Set the repository variable WEB_SELLER_ADDRESS, one line with commas."
+    );
+  }
   const token = value("VITE_REVENUECAT_WEB_PURCHASE_TOKEN");
   if (!token) return problems;
   // As src/lib/webPurchaseLink.ts reads it: with any other shape the site
@@ -57,11 +64,6 @@ export function checkWebSales(env) {
   if (account !== "on") {
     problems.push(
       "REVENUECAT_WEB_PURCHASE_TOKEN is set and VITE_WEB_ACCOUNT is not on, so the site would sell Pro with no page to cancel it on. Set the repository variable VITE_WEB_ACCOUNT to on."
-    );
-  }
-  if (!value("VITE_WEB_SELLER_ADDRESS")) {
-    problems.push(
-      "REVENUECAT_WEB_PURCHASE_TOKEN is set and WEB_SELLER_ADDRESS is not. A seller has to show a business address to its buyers. Set the repository variable WEB_SELLER_ADDRESS, one line with commas."
     );
   }
   return problems;

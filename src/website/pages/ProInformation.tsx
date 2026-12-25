@@ -6,6 +6,7 @@ import {
   type PlanInformationSection,
 } from "@/lib/webPlanInformation";
 import { sitePage } from "@/website/sitePages";
+import { WEB_SELLING } from "@/website/switches";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import "./ProInformation.css";
 
@@ -69,21 +70,33 @@ export default function ProInformation() {
     () => true,
     () => false
   );
+  const buy = WEB_SELLING && (
+    <a href="/pro/buy" className="site-button site-button--small">
+      Back to buying Pro
+    </a>
+  );
   return (
-    <SiteLayout>
+    <SiteLayout variant={WEB_SELLING ? "buying" : "site"}>
       <div className="info">
         <PageOpening
           title="Buying Tropos Pro on this website"
-          lede="What you pay, when it renews, how to cancel and who sells it, before you pay by card."
+          lede={
+            WEB_SELLING
+              ? "What you pay, when it renews, how to cancel and who sells it, before you pay by card."
+              : "Pro isn’t on sale here right now. For a year already bought here by card, this is what was agreed: the price, when it renews, how to cancel and who sold it."
+          }
         >
-          <button
-            type="button"
-            className="site-button site-button--small info-print"
-            style={{ visibility: canPrint ? undefined : "hidden" }}
-            onClick={() => window.print()}
-          >
-            Print or save this page
-          </button>
+          <div className="flex flex-wrap gap-3">
+            {buy}
+            <button
+              type="button"
+              className="site-button site-button--small info-print"
+              style={{ visibility: canPrint ? undefined : "hidden" }}
+              onClick={() => window.print()}
+            >
+              Print or save this page
+            </button>
+          </div>
         </PageOpening>
         <div className="site-container info-columns">
           <nav aria-label="On this page" className="info-contents">
@@ -99,6 +112,7 @@ export default function ProInformation() {
             {sections.map((section) => (
               <Section key={section.id} section={section} />
             ))}
+            {buy && <p className="mt-10">{buy}</p>}
           </div>
         </div>
       </div>

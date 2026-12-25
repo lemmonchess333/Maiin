@@ -1,5 +1,5 @@
 import type { Question } from "@/website/parts/Questions";
-import { WEB_ACCOUNT, WEB_SELLING } from "@/website/switches";
+import { WEB_ACCOUNT } from "@/website/switches";
 
 /** What a visitor asks before paying. The card's answers are here only
  *  with the owner's switches (`switches.ts`). */
@@ -49,8 +49,8 @@ export const QUESTIONS: readonly Question[] = [
           reportaproblem.apple.com
         </a>
         .
-        {WEB_SELLING &&
-          " If you paid here by card you have 14 days to change your mind, and again after each yearly renewal."}
+        {WEB_ACCOUNT &&
+          " If you paid here by card, email support@troposfit.com within 14 days of paying, or of a yearly renewal, for a full refund."}
       </>
     ),
   },

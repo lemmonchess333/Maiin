@@ -38,6 +38,20 @@ const APPLE_MANAGE_SUBSCRIPTIONS_URL =
  *  Billing, Paddle, a Stripe purchase sent to RevenueCat), as
  *  functions/lib/revenueCatEntitlement.js maps them to "stripe". */
 const WEB_STORES = ["rc_billing", "paddle", "stripe"];
+/** How long after a refused renewal the card is still tried (30 days, and
+ *  one for the clock: functions/lib/webSubscription.js). */
+const WEB_RETRY_MS = 31 * 86_400_000;
+
+/** Whether the server's record of a year bought on the website can still
+ *  take a payment: it renews, or its renewal is being tried again. */
+function webSubscriptionCharges(
+  record: Record<string, unknown> | null | undefined
+): boolean {
+  if (!record) return false;
+  if (record.status === "renewing") return true;
+  const due = Date.parse(String(record.endsAt));
+  return record.status === "billing" && Date.now() - due < WEB_RETRY_MS;
+}
 
 interface AccountSectionProps {
   user: User | null;
@@ -119,16 +133,20 @@ function AccountSectionContent({
   // Read from the RevenueCat record the server keeps: a website store, the
   // entitlement active and renewal on. A subscription already cancelled
   // (renewal off) renews no more, and a lifetime purchase never did, so
-  // neither is warned about.
+  // neither is warned about. The server's own record of the website's
+  // contract comes first: it is there beside an App Store subscription,
+  // and while a refused renewal is still being tried with Pro off, two
+  // cases the entitlement says nothing about.
   const revenueCat = profile?.revenueCat;
   const hasWebSubscription =
-    profile?.subscriptionTier === "pro" &&
-    !profile?.stripeSubscriptionId &&
-    revenueCat?.entitlementActive === true &&
-    typeof revenueCat.store === "string" &&
-    WEB_STORES.includes(revenueCat.store) &&
-    revenueCat.willRenew !== false &&
-    revenueCat.period !== null;
+    webSubscriptionCharges(profile?.webSubscription) ||
+    (profile?.subscriptionTier === "pro" &&
+      !profile?.stripeSubscriptionId &&
+      revenueCat?.entitlementActive === true &&
+      typeof revenueCat.store === "string" &&
+      WEB_STORES.includes(revenueCat.store) &&
+      revenueCat.willRenew !== false &&
+      revenueCat.period !== null);
   const [showWebWarning, setShowWebWarning] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [password, setPassword] = useState("");

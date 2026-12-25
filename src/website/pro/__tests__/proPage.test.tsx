@@ -135,7 +135,9 @@ describe("the page as the build writes it", () => {
       expect(html).toContain('href="/pro/buy"');
       expect(html).toContain('href="/account"');
       expect(text).toContain("No free days this way");
-      expect(text).toContain("14 days to change your mind, and again");
+      expect(text).toContain(
+        "email support@troposfit.com within 14 days of paying"
+      );
     } finally {
       vi.unstubAllEnvs();
       vi.resetModules();

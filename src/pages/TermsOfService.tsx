@@ -20,9 +20,9 @@ function WebsitePurchases() {
         Pro bought on troposfit.com
       </h3>
       <p>
-        In the UK you can also buy a yearly subscription by card on
-        troposfit.com. For that one, what this section says about Apple does not
-        apply, and this does:
+        This is for a yearly subscription bought by card on troposfit.com, by
+        people who live in the UK. What this section says about Apple does not
+        apply to it, and this does:
       </p>
       <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
         <li>

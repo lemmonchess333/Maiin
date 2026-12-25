@@ -116,9 +116,8 @@ export function startAccount(
   // RevenueCat adds the account's id to the address it returns to.
   dropFromAddress("app_user_id");
 
-  function show(): void {
-    if (stopped) return;
-    const state = checkoutState({
+  const current = (): CheckoutState =>
+    checkoutState({
       page,
       online,
       auth: known,
@@ -128,6 +127,10 @@ export function startAccount(
       leaving,
       onSale,
     });
+
+  function show(): void {
+    if (stopped) return;
+    const state = current();
     // Paid, and seen by the server: the address has nothing left to say.
     if (state.s === "paid") dropFromAddress("checkout");
     onChange({ state, email: user?.email ?? null, busy, problem, notice });
@@ -307,14 +310,10 @@ export function startAccount(
       show();
       // Read again on the press: Pro may have been bought in the app since
       // the page opened, and then no payment page opens.
-      void ask().then((current) => {
-        if (!current) return;
-        const free =
-          typeof account === "object" &&
-          account.hasProfile &&
-          account.tier === "free" &&
-          !account.second;
-        if (free && online)
+      void ask().then((newest) => {
+        if (!newest) return;
+        // Still "leaving" is somebody the page would offer the price to.
+        if (current().s === "leaving")
           parts.go(webPurchaseUrl("yearly", who.uid, who.email ?? ""));
         else {
           leaving = false;
@@ -333,8 +332,12 @@ export function startAccount(
         .then((url) => parts.go(url))
         .catch((error: unknown) => {
           busy = null;
+          // The server's own words are for somebody with nothing to manage,
+          // which a subscriber whose payment was refused is not.
           problem =
-            (error instanceof AccountApiError && error.forPerson) ||
+            (current().s !== "unpaid" &&
+              error instanceof AccountApiError &&
+              error.forPerson) ||
             "Couldn’t open your subscription. Try again, or write to support@troposfit.com and we’ll do it for you.";
           show();
         });
@@ -349,8 +352,8 @@ export function startAccount(
         polled = POLL_AT_SECONDS.length - 1;
         account = "loading";
         show();
-        void ask().then((current) => {
-          if (!current) return;
+        void ask().then((newest) => {
+          if (!newest) return;
           polled++;
           show();
         });

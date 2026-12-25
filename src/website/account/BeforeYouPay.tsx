@@ -24,8 +24,8 @@ function terms(today: Date): { id: string; title: string; body: ReactNode }[] {
     },
     {
       id: "cancel",
-      title: "Cancel online at any time.",
-      body: "Go to troposfit.com/account. No notice needed. Pro stays on until the year you paid for ends.",
+      title: "Stop the renewal online at any time.",
+      body: "Cancel at troposfit.com/account. No notice needed. Pro stays on until the year you paid for ends.",
     },
     {
       id: "reminders",
@@ -37,8 +37,8 @@ function terms(today: Date): { id: string; title: string; body: ReactNode }[] {
       title: `${WEB_REFUND_DAYS} days to change your mind.`,
       body: (
         <>
-          Cancel within {WEB_REFUND_DAYS} days of paying, or of any yearly
-          renewal, for a full refund.{" "}
+          Email support@troposfit.com within {WEB_REFUND_DAYS} days of paying,
+          or of any yearly renewal, for a full refund.{" "}
           <a href="/pro/information#refund" className="site-inline-link">
             The full information
           </a>{" "}

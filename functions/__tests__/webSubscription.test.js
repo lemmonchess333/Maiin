@@ -196,6 +196,26 @@ describe("planWebSubscription", () => {
     expect(paid(60)).toBe(iso(ENDS + 60 * DAY));
   });
 
+  it("still calls it a renewal when somebody looked between the year's end and the payment", () => {
+    // Opening /account in that minute stores what RevenueCat says: ended.
+    const between = record(sub(), {
+      stored: confirmed(),
+      nowMs: ENDS + 60_000,
+    });
+    expect(between.status).toBe("ended");
+    const next = (days) =>
+      record(
+        sub({
+          purchase_date: iso(ENDS + days * DAY),
+          expires_date: iso(ENDS + (days + 365) * DAY),
+        }),
+        { stored: between, nowMs: ENDS + days * DAY + HOUR }
+      );
+    expect(next(0).startedAt).toBe(iso(BOUGHT));
+    expect(due(next(0), ENDS + HOUR)).toBe("renewed");
+    expect(next(60).startedAt).toBe(iso(ENDS + 60 * DAY));
+  });
+
   it("says the same thing twice only when it is the same", () => {
     const r = confirmed();
     const shuffled = Object.fromEntries(Object.entries(r).reverse());
@@ -445,5 +465,70 @@ describe("webAccountAnswer", () => {
     expect(both(off, {})).not.toHaveProperty("second");
     expect(both({}, off)).toMatchObject({ source: "web", willRenew: true });
     expect(both({}, off)).not.toHaveProperty("second");
+  });
+
+  const failed = {
+    billing_issues_detected_at: iso(ENDS),
+    unsubscribe_detected_at: iso(ENDS),
+  };
+  const web1 = (o) => ({ [WEB_PRODUCT_ID]: sub(o) });
+
+  it("still describes a website year whose renewal has not been paid, with Pro on or off", () => {
+    const grace = { ...failed, grace_period_expires_date: iso(ENDS + 7 * DAY) };
+    expect(answer(web1(grace), "pro", ENDS + 2 * DAY)).toEqual({
+      hasProfile: true,
+      tier: "pro",
+      source: "web",
+      period: "yearly",
+      expiresAt: iso(ENDS),
+      willRenew: false,
+      payment: "failed",
+    });
+    expect(answer(web1(failed), "free", ENDS + 2 * DAY)).toMatchObject({
+      tier: "free",
+      source: "web",
+      payment: "failed",
+    });
+    // The minutes between a year's end and its renewal arriving.
+    expect(answer(web1(), "free", ENDS + 60_000)).toMatchObject({
+      source: "web",
+      payment: "due",
+    });
+  });
+
+  it("lets go of it once RevenueCat has stopped trying, or it was cancelled or refunded", () => {
+    const nothing = { hasProfile: true, tier: "free", source: "none" };
+    expect(answer(web1(failed), "free", ENDS + 32 * DAY)).toEqual(nothing);
+    expect(
+      answer(web1({ unsubscribe_detected_at: iso(BOUGHT) }), "free", ENDS + DAY)
+    ).toEqual(nothing);
+    expect(
+      answer(web1({ refunded_at: iso(ENDS) }), "free", ENDS + DAY)
+    ).toEqual(nothing);
+    // An App Store one that lapsed does not keep anybody from buying here.
+    expect(answer({ x: apple(failed) }, "free", ENDS + DAY)).toEqual(nothing);
+  });
+
+  it("counts an unpaid website year beside the App Store's as paying twice, with both dates", () => {
+    const both = answer(
+      {
+        [WEB_PRODUCT_ID]: sub(failed),
+        [APPLE_YEARLY]: apple({ expires_date: iso(ENDS + 90 * DAY) }),
+      },
+      "pro",
+      ENDS + DAY
+    );
+    expect(both).toMatchObject({
+      source: "web",
+      second: true,
+      expiresAt: iso(ENDS),
+      other: { period: "yearly", expiresAt: iso(ENDS + 90 * DAY) },
+    });
+  });
+
+  it("says when the App Store's free days are running", () => {
+    expect(
+      answer({ [APPLE_YEARLY]: apple({ period_type: "TRIAL" }) })
+    ).toMatchObject({ source: "app_store", trial: true });
   });
 });

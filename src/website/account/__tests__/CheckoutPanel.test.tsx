@@ -13,8 +13,13 @@ const EVERY: CheckoutState[] = [
   { s: "noProfile" },
   { s: "ready" },
   { s: "noPlan" },
-  { s: "hasApple", renews: true, until },
-  { s: "hasApple", renews: false, until: null },
+  { s: "hasApple", renews: true, until, trial: false },
+  { s: "hasApple", renews: true, until, trial: true },
+  { s: "hasApple", renews: false, until: null, trial: false },
+  { s: "unpaid", by: "web", refused: true, proOn: true, due: until },
+  { s: "unpaid", by: "web", refused: true, proOn: false, due: until },
+  { s: "unpaid", by: "web", refused: false, proOn: false, due: until },
+  { s: "unpaid", by: "app_store", refused: true, proOn: true, due: null },
   { s: "hasWeb", renews: true, until, period: "yearly" },
   { s: "hasWeb", renews: false, until, period: undefined },
   { s: "hasOther" },
@@ -26,7 +31,8 @@ const EVERY: CheckoutState[] = [
   { s: "error", returning: true },
   { s: "offline" },
   { s: "notOnSale" },
-  { s: "twoPlans" },
+  { s: "twoPlans", here: until, appStore: until },
+  { s: "twoPlans", here: null, appStore: null },
 ];
 
 function draw(state: CheckoutState, page: "buy" | "account" = "buy") {
@@ -87,13 +93,73 @@ describe("every state", () => {
   });
 });
 
+describe("a renewal that was refused", () => {
+  const refused = (proOn: boolean): CheckoutState => ({
+    s: "unpaid",
+    by: "web",
+    refused: true,
+    proOn,
+    due: until,
+  });
+
+  it("says it is tried again and never that it will not renew", () => {
+    for (const proOn of [true, false]) {
+      const { text } = draw(refused(proOn), "account");
+      expect(text).toContain("didn’t go through");
+      expect(text).toContain("tried again for up to 30 days");
+      expect(text).toContain(proOn ? "Pro is still on" : "Pro is off until");
+      expect(text).not.toMatch(/won’t renew|free plan|until 24/);
+    }
+  });
+
+  it("has the way to cancel on both pages, and none to pay", () => {
+    for (const page of ["buy", "account"] as const) {
+      const { controls } = draw(refused(false), page);
+      const buttons = screen.getAllByRole("button", {
+        name: "Change card or cancel",
+      });
+      fireEvent.click(buttons.at(-1)!);
+      expect(controls.manage).toHaveBeenCalledOnce();
+      expect(screen.queryByRole("link", { name: /See Pro/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /payment/ })).toBeNull();
+    }
+  });
+});
+
+it("keeps the App Store plan first when there are two, since this one's refund ends it", () => {
+  const { controls } = draw(
+    { s: "twoPlans", here: until, appStore: "2027-01-24T09:00:00.000Z" },
+    "account"
+  );
+  expect(screen.getByText("24 January 2027")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Stop the one bought here" })
+  );
+  expect(controls.manage).toHaveBeenCalledOnce();
+});
+
+it("does not lead somebody who may have paid back to paying", () => {
+  draw({ s: "notSeen" }, "account");
+  expect(screen.queryByRole("link", { name: /plan/i })).toBeNull();
+});
+
+it("says where a refund is asked for, beside the button that only stops the renewal", () => {
+  for (const renews of [true, false]) {
+    const { text } = draw(
+      { s: "hasWeb", renews, until, period: "yearly" },
+      "account"
+    );
+    expect(text).toMatch(/within 14 days of\s+paying.*email support@/s);
+  }
+});
+
 describe("before paying", () => {
   it("puts the terms, then the question, then the button", () => {
     const { text } = draw({ s: "ready" });
     const order = [
       "£39.99 today, then £39.99 every year.",
       "The next payment is on Friday 24 December 2027.",
-      "Cancel online at any time.",
+      "Stop the renewal online at any time.",
       "We email you twice before each renewal.",
       "14 days to change your mind.",
       "There is no free trial here.",

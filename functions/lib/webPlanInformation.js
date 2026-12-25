@@ -59,7 +59,7 @@ function webPlanInformation({ yearly, sellerAddress = "" }) {
       id: "what",
       title: "What you’re buying",
       paragraphs: [
-        "One year of Tropos Pro, a paid addition to the free Tropos app. It is sold on this website to people who live in the UK. Pro adds:",
+        "One year of Tropos Pro, a paid addition to the free Tropos app, for people who live in the UK. Pro adds:",
       ],
       list: [...WEB_PRO_INCLUDES],
     },

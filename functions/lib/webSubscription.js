@@ -97,6 +97,24 @@ function readPrice(raw) {
 }
 
 /**
+ * What is unsettled about a subscription's last renewal, or null:
+ *   failed  the payment did not go through and is still being tried again
+ *   due     the year has ended, nobody cancelled it and nothing has been
+ *           refunded, so the renewal has not reached RevenueCat yet
+ * Either one can still charge the card, whether or not Pro is on, so the
+ * website must offer the way to cancel it and must not sell another. Apple
+ * says so only while its grace period keeps Pro on: after that a person who
+ * let it lapse may buy here.
+ */
+function openPayment({ store, status, active, endsAtMs, nowMs }) {
+  if (active) return status === "billing" ? "failed" : null;
+  if (!WEB_STORES.has(store) || nowMs - endsAtMs > BILLING_RECOVERY_MS)
+    return null;
+  if (status === "billing") return "failed";
+  return status === "ended" ? "due" : null;
+}
+
+/**
  * Every subscription in a subscriber response that counts for this person,
  * newest end first. RevenueCat keys them by product, one record a product,
  * which is why the website's product has its own identifier (WEB_PRODUCT_ID,
@@ -140,6 +158,7 @@ function readSubscriptions(response, { sandboxAllowed = false } = {}) {
       active,
       willRenew: active && status === "renewing",
       status,
+      payment: openPayment({ store: raw.store, status, active, endsAtMs, nowMs }),
       cancelledAtMs,
       refundedAtMs,
       price: readPrice(raw.price),
@@ -163,7 +182,10 @@ function continues(stored, next) {
   if (before === null) return false;
   if (next.periodStartedAtMs <= before) return true;
   if (stored.status === "renewing") return true;
-  if (stored.status !== "billing") return false;
+  // Read in the minutes between a year's end and its renewal it was stored
+  // as "ended": nobody cancelled it, so the renewal carries it on, and the
+  // person is owed the renewal's notice and not a new contract's.
+  if (stored.status !== "billing" && stored.status !== "ended") return false;
   return next.periodStartedAtMs - (dateMs(stored.endsAt) ?? 0) <= BILLING_RECOVERY_MS;
 }
 
@@ -343,39 +365,58 @@ function planBillingConflict({ stored, subscriptions, planConflict, storedSource
 
 /**
  * The website's answer about the signed-in person (build spec 11.3):
- * `{ hasProfile, tier, source, period?, willRenew?, expiresAt?, second? }`.
+ * `{ hasProfile, tier, source, period?, willRenew?, expiresAt?, trial?,
+ *    payment?, second?, other? }`.
  *
  * The subscription described is the one that will go on charging them, then
  * the web's own, then the one that lasts longest. `source` is "none" beside
  * `tier: "pro"` for Pro that is neither Apple's nor the web's (a gift, a
  * lifetime purchase, Google Play): there is nothing here for it to manage,
- * and still nothing to sell. `second` is true while two of them will renew.
+ * and still nothing to sell.
+ *
+ * `payment` is a renewal that has not been paid yet (openPayment), and
+ * `expiresAt` is then the day it was due. A web one is described even when
+ * the tier is free: the card can still be charged, so that person needs the
+ * way to cancel and must not be offered a second year.
+ *
+ * `second` is true while two of them will charge, one of them the web's.
+ * `other` is then the App Store's, for its own price and date.
  */
 function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
   if (!hasProfile) return { hasProfile: false, tier: "free", source: "none" };
-  if (tier !== "pro") return { hasProfile: true, tier: "free", source: "none" };
-  const live = subscriptions.filter((s) => s.active);
-  const rank = (s) => (s.willRenew ? 2 : 0) + (WEB_STORES.has(s.store) ? 1 : 0);
-  const [main] = [...live].sort(
+  const pro = tier === "pro";
+  const charges = (s) => s.willRenew || s.payment !== null;
+  const shown = subscriptions.filter((s) =>
+    pro ? s.active || s.payment !== null : s.payment !== null && !s.active
+  );
+  const isWeb = (s) => WEB_STORES.has(s.store);
+  const isApple = (s) => APPLE_STORES.has(s.store);
+  const rank = (s) => (charges(s) ? 2 : 0) + (isWeb(s) ? 1 : 0);
+  const [main] = [...shown].sort(
     (a, b) => rank(b) - rank(a) || b.endsAtMs - a.endsAtMs
   );
   let source = "none";
-  if (main && WEB_STORES.has(main.store)) source = "web";
-  else if (main && APPLE_STORES.has(main.store)) source = "app_store";
-  if (source === "none") return { hasProfile: true, tier: "pro", source };
-  const renewing = live.filter((s) => s.willRenew);
-  const second =
-    renewing.length > 1 && renewing.some((s) => WEB_STORES.has(s.store));
-  return {
-    hasProfile: true,
-    tier: "pro",
-    source,
-    ...(main.period
-      ? { period: main.period === "year" ? "yearly" : "monthly" }
+  if (main && isWeb(main)) source = "web";
+  else if (main && isApple(main)) source = "app_store";
+  const answer = { hasProfile: true, tier: pro ? "pro" : "free", source };
+  if (source === "none") return answer;
+  const about = (s) => ({
+    ...(s.period
+      ? { period: s.period === "year" ? "yearly" : "monthly" }
       : {}),
+    expiresAt: isoOrNull(s.endsAtMs),
+  });
+  const charging = shown.filter(charges);
+  const second = charging.length > 1 && charging.some(isWeb);
+  const apple = charging.find(isApple);
+  return {
+    ...answer,
+    ...about(main),
     willRenew: main.willRenew,
-    expiresAt: isoOrNull(main.endsAtMs),
+    ...(main.periodType === "trial" ? { trial: true } : {}),
+    ...(main.payment ? { payment: main.payment } : {}),
     ...(second ? { second: true } : {}),
+    ...(second && apple ? { other: about(apple) } : {}),
   };
 }
 

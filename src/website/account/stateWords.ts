@@ -55,6 +55,11 @@ export function stateWords(
       };
     case "hasApple": {
       const until = dayOf(state.until);
+      if (state.renews && state.trial)
+        return {
+          title: "You’re in your free days of Pro",
+          lede: `They came from the App Store${until ? ` and end on ${until}. Apple takes the first payment then,` : ". Apple takes the first payment when they end,"} unless you cancel at least 24 hours before.`,
+        };
       if (state.renews)
         return {
           title: "You already have Pro",
@@ -82,6 +87,23 @@ export function stateWords(
       return {
         title: until ? `Pro is on until ${unbroken(until)}` : "Your Pro",
         lede: "It won’t renew.",
+      };
+    }
+    case "unpaid": {
+      const pro = state.proOn ? "Pro is still on" : "Pro is off until it is";
+      if (!state.refused)
+        return {
+          title: "Your renewal hasn’t arrived yet",
+          lede: "Your year has ended and the next payment is on its way. It can take a few minutes, and Pro stays yours when it lands. Don’t pay again.",
+        };
+      if (state.by === "app_store")
+        return {
+          title: "Apple couldn’t take your last payment",
+          lede: `${pro}. Apple tries again by itself, so paying here as well could charge you twice.`,
+        };
+      return {
+        title: "Your renewal payment didn’t go through",
+        lede: `${pro} paid. It is tried again for up to 30 days, so don’t pay again. Change the card, or cancel and nothing more is taken.`,
       };
     }
     case "hasOther":
@@ -126,7 +148,7 @@ export function stateWords(
     case "twoPlans":
       return {
         title: "You’re paying for Pro twice",
-        lede: "Once through the App Store and once by card here. Stop one of them, and the other carries on.",
+        lede: "Once through the App Store and once by card here. Keep the App Store one: stop the one bought here, and we’ll refund it.",
       };
   }
 }

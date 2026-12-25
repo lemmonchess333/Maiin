@@ -31,7 +31,7 @@ describe("the website's checkout settings", () => {
     expect(check({})).toEqual([]);
     expect(check({ VITE_REVENUECAT_WEB_PURCHASE_TOKEN: " " })).toEqual([]);
     expect(check({ ...TOKEN, ...ON, ...ADDRESS })).toEqual([]);
-    expect(check(ON)).toEqual([]);
+    expect(check({ ...ON, ...ADDRESS })).toEqual([]);
   });
 
   it("refuses to sell with no way to cancel, or no address", () => {
@@ -41,7 +41,9 @@ describe("the website's checkout settings", () => {
     expect(check({ ...TOKEN, ...ON }).join()).toMatch(
       /WEB_SELLER_ADDRESS is not/
     );
-    expect(check({ ...TOKEN, VITE_WEB_ACCOUNT: "off" })).toHaveLength(2);
+    expect(check({ ...TOKEN, VITE_WEB_ACCOUNT: "off" })).toHaveLength(1);
+    // With sales stopped, the people who bought still need the address.
+    expect(check(ON).join()).toMatch(/WEB_SELLER_ADDRESS is not/);
   });
 
   it("refuses the whole link where its token goes", () => {

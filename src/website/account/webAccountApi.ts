@@ -79,18 +79,27 @@ export function readWebAccount(raw: unknown): WebAccount {
   const source = oneOf(a.source, ["none", "app_store", "web"]);
   if (typeof a.hasProfile !== "boolean" || !tier || !source)
     throw new AccountApiError("getWebAccount: an answer it cannot read");
-  const expiresAt =
-    typeof a.expiresAt === "string" && !Number.isNaN(Date.parse(a.expiresAt))
-      ? a.expiresAt
-      : undefined;
+  const about = (from: Record<string, unknown>) => ({
+    period: oneOf(from.period, ["yearly", "monthly"]),
+    expiresAt:
+      typeof from.expiresAt === "string" &&
+      !Number.isNaN(Date.parse(from.expiresAt))
+        ? from.expiresAt
+        : undefined,
+  });
   return {
     hasProfile: a.hasProfile,
     tier,
     source,
-    period: oneOf(a.period, ["yearly", "monthly"]),
+    ...about(a),
     willRenew: typeof a.willRenew === "boolean" ? a.willRenew : undefined,
-    expiresAt,
+    trial: a.trial === true,
+    payment: oneOf(a.payment, ["failed", "due"]),
     second: a.second === true,
+    other:
+      a.other && typeof a.other === "object"
+        ? about(a.other as Record<string, unknown>)
+        : undefined,
   };
 }
 

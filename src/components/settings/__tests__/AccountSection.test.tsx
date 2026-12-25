@@ -202,6 +202,41 @@ describe("AccountSection: a website subscription's warning", () => {
     );
   });
 
+  it("shows beside an App Store subscription, whose entitlement hides the website's", () => {
+    openDelete({
+      subscriptionSource: "ios_iap",
+      subscriptionTier: "pro",
+      revenueCat: { ...webRecord, store: "app_store" },
+      webSubscription: { status: "renewing" },
+    });
+    expect(
+      screen.getByText(/Cancel your website subscription first/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Delete anyway/i }));
+    expect(
+      screen.getByText(/Cancel your App Store subscription first/i)
+    ).toBeInTheDocument();
+  });
+
+  it("shows while a refused renewal is still being tried, with Pro off", () => {
+    const daysAgo = (days: number) => ({
+      subscriptionTier: "free",
+      webSubscription: {
+        status: "billing",
+        endsAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+      },
+    });
+    openDelete(daysAgo(3));
+    expect(
+      screen.getByText(/Cancel your website subscription first/i)
+    ).toBeInTheDocument();
+    cleanup();
+    openDelete(daysAgo(60));
+    expect(
+      screen.queryByText(/Cancel your website subscription first/i)
+    ).not.toBeInTheDocument();
+  });
+
   it.each([
     ["a free account", { ...webPro, subscriptionTier: "free" }],
     [
