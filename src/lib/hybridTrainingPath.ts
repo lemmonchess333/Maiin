@@ -16,9 +16,13 @@ import type {
   PlanShapeOutline,
   PlanShapeWeek,
 } from "@/features/program/planShapeLayout";
-import type { ScheduledRunDay } from "@/features/program/programTypes";
+import {
+  HARD_RUN_TYPES,
+  type ScheduledRunDay,
+} from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
 import { getScheduledRunStatus, isNotThisWeek } from "@/lib/scheduledRunStatus";
+import { runTypeOnTheDay } from "@/lib/runSpacing";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type {
   WorkspaceActivity,
@@ -26,13 +30,11 @@ import type {
 } from "@/lib/trainingPlanWorkspace";
 import { formatShortWeekday } from "@/utils/formatters";
 
-const HARD_RUN_TYPES = new Set(["tempo", "intervals", "long", "race"]);
-
 /** Relative visual weight (0..1) of a planned/completed activity for the
  *  7-day choreography capsules. */
 function activityWeight(activity: WorkspaceActivity): number {
   if (activity.kind === "lift") return 0.68;
-  const t = activity.runDay?.type;
+  const t = activity.runDay && runTypeOnTheDay(activity.runDay);
   if (t === "race" || t === "long") return 1;
   if (t === "tempo" || t === "intervals") return 0.76;
   return 0.46;
@@ -40,7 +42,9 @@ function activityWeight(activity: WorkspaceActivity): number {
 
 function isHardRunActivity(activity: WorkspaceActivity): boolean {
   if (activity.kind !== "run") return false;
-  return Boolean(activity.runDay && HARD_RUN_TYPES.has(activity.runDay.type));
+  return (
+    !!activity.runDay && HARD_RUN_TYPES.has(runTypeOnTheDay(activity.runDay))
+  );
 }
 
 export interface WeekRhythmDay {

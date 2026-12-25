@@ -234,6 +234,51 @@ describe("WeekAheadEnding — the week", () => {
     ).toBe("5 sessions");
   });
 
+  it("marks a run a crowded week leaves out, in its dose's place (D1)", () => {
+    state.programState = programme({
+      runDays: [
+        {
+          ...runDay(1, "easy_30", "easy"),
+          status: "skipped",
+          skipReason: "crowded",
+        },
+        runDay(6, "long_10k", "long"),
+      ],
+    });
+    renderEnding();
+    expect(screen.getByText("3 lifts and 1 run")).toBeTruthy();
+    const rows = within(
+      screen.getByRole("list", { name: "Your week" })
+    ).getAllByRole("listitem");
+    expect(rows[1]).toHaveTextContent("Easy 30 · Not this week");
+    expect(rows[6]).toHaveTextContent("Long 10K · 10.0 km");
+  });
+
+  it("says the plan rests for an illness, not to train when it suits (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "ill", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding();
+    expect(screen.getByText("Rest until you’re better")).toBeTruthy();
+    expect(screen.queryByText(/Train when it suits you/)).toBeNull();
+    const list = screen.getByRole("list", { name: "Your week" });
+    expect(within(list).queryByText("Lift")).toBeNull();
+    expect(within(list).getAllByText("Rest")).toHaveLength(7);
+  });
+
+  it("says why there are no runs beside the lifts that stay (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "stopped", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding();
+    expect(
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("3 lifts");
+    expect(screen.getByText("Your runs are off")).toBeTruthy();
+  });
+
   it("waits for the plan rather than show a week without its runs", () => {
     state.loading = true;
     renderEnding();

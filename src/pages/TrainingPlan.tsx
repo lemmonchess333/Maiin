@@ -29,7 +29,11 @@ import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
 import RunPauseBanner from "@/components/program/RunPauseBanner";
 import LadderWeeksAhead from "@/components/program/LadderWeeksAhead";
 import { ladderAhead } from "@/features/program/ladderAhead";
-import { ADJUST_WEEK_PATH, AHEAD_WHILE_PAUSED } from "@/lib/runPause";
+import {
+  ADJUST_WEEK_PATH,
+  AHEAD_WHILE_PAUSED,
+  liftsWait,
+} from "@/lib/runPause";
 import WeekResetCard, {
   type WeekResetOutcome,
 } from "@/components/program/plan/WeekResetCard";
@@ -142,6 +146,8 @@ export default function TrainingPlan() {
   const todayKey = useLocalDateKey();
   const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   const pause = programState?.runPlan?.pause;
+  // D2: with an illness the lifts wait, so the next one is named, not offered.
+  const waits = liftsWait(pause);
   const ladder = ladderAhead(pause, profile?.raceGoal?.targetDate, todayKey);
   // The plan's weeks (owner, 29 November 2026), as Train's strip draws
   // them: laid out at once, their figures once the page has painted.
@@ -466,8 +472,13 @@ export default function TrainingPlan() {
                  taller when it turned up and pushed the week down. */
               primaryActionLabel="Start workout"
               primaryActionDisabled={readiness !== "ready"}
-              onPrimaryAction={() =>
-                navigate(`/program?tab=lift&day=${model.nextLiftIndex}&start=1`)
+              onPrimaryAction={
+                waits
+                  ? undefined
+                  : () =>
+                      navigate(
+                        `/program?tab=lift&day=${model.nextLiftIndex}&start=1`
+                      )
               }
             />
           ) : pendingFinish ? (
@@ -548,7 +559,10 @@ export default function TrainingPlan() {
                     : "none"
               }
               expressTarget={
-                canEdit && !sessionBusy && model.nextLiftIndex !== null
+                canEdit &&
+                !sessionBusy &&
+                !waits &&
+                model.nextLiftIndex !== null
                   ? `/program?day=${model.nextLiftIndex}&express=1`
                   : null
               }

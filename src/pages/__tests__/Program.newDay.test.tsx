@@ -142,8 +142,10 @@ vi.mock("@/features/program/useProgram", async () => {
   };
 });
 
-// The workout screen is not under test here: Start only has to be there.
-vi.mock("@/components/WorkoutSession", () => ({ default: () => null }));
+// The workout screen is not under test here: only whether it opened.
+vi.mock("@/components/WorkoutSession", () => ({
+  default: () => <p>Workout under way</p>,
+}));
 
 /** The week's performance read, which a test holds unanswered or answers. */
 type PerfRead = { loading: boolean; failed: boolean; weeks: unknown[] };
@@ -748,6 +750,71 @@ describe("Train — race-prep phase subtitle and post-race recovery banner", () 
     renderTrain("/program?day=0");
 
     await screen.findByText(/Recovering · \d+ days? left/i);
+  });
+});
+
+/* D2: with an illness that reaches the whole body the lifts wait with the
+   runs. Train says it once, over the lift it keeps, and nothing on the page
+   or in a link starts that lift. */
+describe("Train — ill on a lifting day", () => {
+  /** A runner's plan with lifts, `kind` said today, and the runs off. */
+  async function openIll(at: string, kind: "ill" | null = "ill") {
+    const { profile, plan } = runnerWithLifting();
+    // Today, the Wednesday, is a lifting day of the usual week.
+    h.profile = {
+      ...profile,
+      weekSchedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+        day,
+        type: [1, 3, 5].includes(day) ? "lift" : day ? "run" : "rest",
+      })),
+    };
+    h.set({
+      ...plan,
+      runDays: kind ? [] : plan.runDays,
+      runPlan: {
+        ...plan.runPlan,
+        ...(kind && {
+          pause: { kind, since: WEDNESDAY, askedWeek: "2026-11-23" },
+        }),
+      },
+    });
+    renderTrain(at);
+    await screen.findAllByRole("heading", { level: 1 });
+    await act(() => flushSnapshots());
+  }
+
+  it("says it once and calls the day no lift day, on the Run link too", async () => {
+    for (const at of ["/program?day=0", "/program?tab=run"]) {
+      await openIll(at);
+      expect(screen.getAllByText("Rest until you’re better")).toHaveLength(1);
+      expect(
+        screen.getAllByRole("button", { name: "How is it?" })
+      ).toHaveLength(1);
+      expect(screen.queryByText("Lift day")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("offers no way to start the lift: not the card, not its options", async () => {
+    await openIll("/program?day=0");
+    expect(start()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    await screen.findByText("Skip session");
+    expect(screen.queryByText("Short on time?")).toBeNull();
+    expect(screen.queryByText("Switch gym")).toBeNull();
+  });
+
+  it("a link that starts the lift only opens its day", async () => {
+    await openIll("/program?day=0&start=1");
+    expect(screen.queryByText("Workout under way")).toBeNull();
+    expect(screen.getByText("Rest until you’re better")).toBeInTheDocument();
+    cleanup();
+    await openIll("/program?day=0&express=1");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    // The same link with nothing said starts it.
+    await openIll("/program?day=0&start=1", null);
+    expect(await screen.findByText("Workout under way")).toBeInTheDocument();
   });
 });
 

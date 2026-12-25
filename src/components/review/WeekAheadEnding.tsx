@@ -49,6 +49,7 @@ import {
   type WeekOfferKind,
 } from "@/lib/reviewWeekOffers";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { NOT_THIS_WEEK } from "@/lib/scheduledRunStatus";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -122,6 +123,8 @@ function weekCount(
 function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
+  // A run taken out of a crowded week says so in its dose's place.
+  const runNote = day.run?.notThisWeek ? NOT_THIS_WEEK : day.run?.dose;
   return (
     <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
@@ -172,14 +175,22 @@ function DayRow({ day }: { day: WeekAheadDay }) {
               <p className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-2 shrink-0 rounded-full bg-running"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    day.run.notThisWeek ? "bg-muted-foreground" : "bg-running"
+                  )}
                 />
-                <span className="min-w-0">
+                <span
+                  className={cn(
+                    "min-w-0",
+                    day.run.notThisWeek && "text-muted-foreground"
+                  )}
+                >
                   {day.run.name}
-                  {day.run.dose && (
+                  {runNote && (
                     <span className="text-muted-foreground">
                       {"\u00A0· "}
-                      {day.run.dose}
+                      {runNote}
                     </span>
                   )}
                 </span>
@@ -204,11 +215,13 @@ function WeekPlan({
   loading: boolean;
   className?: string;
 }) {
-  const { days, lifts, liftOrder, planLine } = view;
+  const { days, lifts, liftOrder, planLine, runsOff } = view;
   /* A runner with no run plan has no count of runs, but the rows below
      still draw the days they run: the figure counted the lifts alone over
      a list that held both. */
-  const drawnRuns = days.filter((d) => d.run && !d.beforeStart).length;
+  const drawnRuns = days.filter(
+    (d) => d.run && !d.run.notThisWeek && !d.beforeStart
+  ).length;
   const runs = view.runs ?? (drawnRuns > 0 ? drawnRuns : null);
   const count = weekCount(lifts, runs);
   if (loading) {
@@ -240,9 +253,21 @@ function WeekPlan({
           )}
         </div>
       ) : (
-        <p className="text-base text-muted-foreground">
-          Train when it suits you. Log it and it counts.
-        </p>
+        !runsOff && (
+          <p className="text-base text-muted-foreground">
+            Train when it suits you. Log it and it counts.
+          </p>
+        )
+      )}
+      {/* D2: why the week holds no runs, or nothing at all, in the plan's
+          own words for it. */}
+      {runsOff && (
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-foreground">
+            {runsOff.title}
+          </p>
+          <p className="text-sm text-muted-foreground">{runsOff.body}</p>
+        </div>
       )}
       <ul aria-label="Your week">
         {days.map((day) => (
