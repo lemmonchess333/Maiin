@@ -89,8 +89,10 @@ interface UseClaimMapResult {
   /** The saved runs from `claimWindowStart` on, as read: the week's counts
    *  (`trainingWeek`) apply their own rule to them. */
   runs: readonly SavedRun[];
-  /** D4: Sunday's long run, as today can offer it on Monday; null while the
-   *  runs that say whether it was done are not read. */
+  /** D4: Sunday's long run, as today can offer it on Monday; null until the
+   *  server has answered with the runs that say whether it was done
+   *  (`evidenceReady`). From the phone's copy alone, a run saved on another
+   *  device was offered again. */
   longRunOffer: LongRunOffer | null;
   /** Local YYYY-MM-DD used to compute the claim map. Callers
    *  watching midnight rollover key off this. */
@@ -219,8 +221,8 @@ export function useClaimMapForProgram(
   );
 
   const offer = useMemo(
-    () => (loading || failed ? null : longRunOffer(programState, today, runs)),
-    [loading, failed, programState, today, runs]
+    () => (evidenceReady ? longRunOffer(programState, today, runs) : null),
+    [evidenceReady, programState, today, runs]
   );
 
   return {

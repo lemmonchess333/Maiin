@@ -5,7 +5,7 @@
  * What each answer makes of a week is `runPause.test.ts`'s.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
@@ -21,7 +21,13 @@ vi.mock("@/lib/firebase", () => ({
   },
 }));
 
-import { resetFirestore, readDoc, resumeReads } from "@/test/firestoreHarness";
+import {
+  failNextFirestore,
+  readDoc,
+  resetFirestore,
+  resumeReads,
+  unfiredFailures,
+} from "@/test/firestoreHarness";
 
 const USER = { uid: "userA" };
 
@@ -145,6 +151,31 @@ describe("saying something hurts, and that it is better", () => {
     });
     expect(stored()).toEqual(before);
     expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the runs again after a read that failed, so Better works on a second try", async () => {
+    const first = await loaded();
+    await act(async () => {
+      await first.current.changeRunPause({ kind: "pause", pause: "stopped" });
+    });
+    cleanup();
+    // The app is opened again, and its first read of the runs fails.
+    failNextFirestore("getDocs", {
+      path: `users/${USER.uid}/runs`,
+      code: "unavailable",
+    });
+    const { result } = renderHook(() => useProgram());
+    await waitFor(() => expect(result.current.readiness).toBe("ready"), {
+      timeout: 15_000,
+    });
+    await waitFor(() => expect(unfiredFailures()).toEqual([]));
+    await act(async () => {
+      expect(
+        await result.current.changeRunPause({ kind: "better" })
+      ).toMatchObject({ status: "applied" });
+    });
+    expect(stored().runPlan?.pause).toBeUndefined();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("says so when there is nothing to end", async () => {

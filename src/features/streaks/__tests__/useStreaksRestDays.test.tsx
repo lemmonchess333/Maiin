@@ -12,6 +12,7 @@ import {
   readDoc,
   resetFirestore,
   seedFirestore,
+  setSnapshotMetadata,
 } from "@/test/firestoreHarness";
 import { restoreRealTimers } from "@/test/fakeTimers";
 import { savedWorkoutDoc } from "@/test/sessionFixtures";
@@ -307,6 +308,75 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     } finally {
       await restoreRealTimers();
     }
+  });
+
+  it("saves no shorter streak from the phone's old copy of the plan", async () => {
+    // Ill for ten days, said on another device, and logged again today. This
+    // phone's copy of the plan doesn't hold the days off yet.
+    const PLAN = "users/lifter/programState/current";
+    h.profile = lifterOn(0, 1, 2, 3, 4, 5, 6);
+    h.workouts = workouts([0, ...Array.from({ length: 79 }, (_, n) => 11 + n)]);
+    const saved = {
+      badges: [],
+      currentStreak: 200,
+      longestStreak: 200,
+      anchorStreak: 200,
+      anchorDate: day(11),
+      lastActiveDate: day(11),
+    };
+    seedFirestore({ [STREAKS]: saved, [PLAN]: { runDays: [] } });
+    setSnapshotMetadata(PLAN, { fromCache: true });
+    const view = await settle();
+    expect(view.result.current.currentStreak).toBe(1);
+    expect(readDoc(STREAKS)).toEqual(saved);
+
+    await act(async () => {
+      setSnapshotMetadata(PLAN, { fromCache: false });
+      seedFirestore({
+        [PLAN]: {
+          runDays: [],
+          runsOff: [{ from: day(10), until: day(0), lifts: true }],
+        },
+      });
+    });
+    await waitFor(() =>
+      expect(readDoc(STREAKS)).toMatchObject({
+        currentStreak: 201,
+        anchorStreak: 201,
+        anchorDate: day(0),
+      })
+    );
+    expect(view.result.current.currentStreak).toBe(201);
+  });
+
+  it("saves a streak that did end once the server has answered with the same plan", async () => {
+    const PLAN = "users/lifter/programState/current";
+    h.profile = lifterOn(0, 1, 2, 3, 4, 5, 6);
+    h.workouts = workouts([0, 11, 12]);
+    seedFirestore({
+      [STREAKS]: {
+        badges: [],
+        currentStreak: 200,
+        longestStreak: 200,
+        anchorStreak: 200,
+        anchorDate: day(11),
+        lastActiveDate: day(11),
+      },
+      [PLAN]: { runDays: [] },
+    });
+    setSnapshotMetadata(PLAN, { fromCache: true });
+    await settle();
+    expect(readDoc(STREAKS)?.anchorStreak).toBe(200);
+    await act(async () => {
+      setSnapshotMetadata(PLAN, { fromCache: false });
+    });
+    await waitFor(() =>
+      expect(readDoc(STREAKS)).toMatchObject({
+        currentStreak: 1,
+        anchorStreak: 1,
+        longestStreak: 200,
+      })
+    );
   });
 
   it("on a rest day, the day counts and nothing is asked of it", async () => {
