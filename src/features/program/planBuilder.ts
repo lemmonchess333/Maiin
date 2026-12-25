@@ -1223,13 +1223,16 @@ function keepWeekLighter(
   const workouts = inPlace
     ? built
     : withClimbsKept(kept, built, (ex) => legsStepBack && loadsTheLegs(ex));
-  const down = inPlace
-    ? undefined
-    : new Set(
-        kept.workouts.flatMap((day) =>
-          day.exercises.filter((ex) => ex.weight > 0).map((ex) => ex.exerciseId)
-        )
-      );
+  const down =
+    inPlace || !stillBack
+      ? undefined
+      : new Set(
+          kept.workouts.flatMap((day) =>
+            day.exercises
+              .filter((ex) => ex.weight > 0)
+              .map((ex) => ex.exerciseId)
+          )
+        );
   if (kept.currentPhase === "deload") {
     const lighter = applyDeload(workouts);
     if (stillBack)
