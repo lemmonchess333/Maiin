@@ -1,6 +1,7 @@
 /**
  * The lifts of the weeks after a race (H3, `afterRace.ts`) beside what the
- * person tells the plan about their runs (D1, D2, D4). The two were built
+ * person tells the plan about their runs (D1, D2, D4), and beside a new race
+ * picked while they recover (C2). They were built
  * apart. The race's weeks change the lifts and the rest change the runs, so
  * neither may move the other's: legs stay light after a marathon whatever is
  * said about the runs, and one illness doesn't take them down twice.
@@ -20,6 +21,7 @@ import {
 } from "@/lib/dateHelpers";
 import type { RunPauseKind } from "@/lib/runPause";
 import { isLongScheduledRun } from "@/lib/runSpacing";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
 import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
 import { raceHasLegsLighter } from "../afterRace";
@@ -224,6 +226,62 @@ describe("the week after a marathon, and what is said about the runs", () => {
       expect(saved.raceRun, kind).toEqual(monday.state.raceRun);
       expect(legLoads(saved), kind).toEqual(legLoads(monday.state));
     }
+  });
+});
+
+describe("a new race picked in the recovery, from the running just done (C2)", () => {
+  it("keeps the runs easy for the recovery and the legs light for theirs", () => {
+    const { profile, state, recentRuns } = second;
+    const today = plus(AFTER, 7);
+    // They picked it the day after the marathon, and again a week on: each
+    // save starts from the running done, and neither moves a lift.
+    for (const [home, day] of [
+      [monday, AFTER],
+      [second, today],
+    ] as const) {
+      const saved = buildPlan({
+        primaryGoal: profile.primaryGoal ?? "general",
+        experience: "intermediate",
+        nutritionPhase: "recomp",
+        bodyweightKg: 74,
+        liftDays: 3,
+        equipment: "full_gym",
+        sessionMinutes: home.state.sessionMinutes,
+        runMode: "race_prep",
+        weeklyRunDays: 4,
+        raceGoal: { distance: "half", targetDate: plus(RACE, 16 * 7) },
+        injuries: [],
+        currentDate: day,
+        weekSchedule: profile.weekSchedule,
+        runningBaseline: {
+          version: 1,
+          experience: "regular",
+          weeklyMinutes: 280,
+          longestRunMinutes: 110,
+          confirmedAt: day,
+          source: "self_reported",
+        },
+        recentRuns: home.recentRuns,
+        existingState: home.state,
+        preserveHistory: true,
+      } as unknown as Parameters<typeof buildPlan>[0]).programState;
+      expect(saved.runPlan?.raceGoal?.distance).toBe("half");
+      const runs = saved.runDays ?? [];
+      expect(runs.length, day).toBeGreaterThan(0);
+      for (const run of runs)
+        expect(
+          ["tempo", "intervals"],
+          `${day} ${run.templateId}`
+        ).not.toContain(
+          RUN_TEMPLATES.find((t) => t.id === run.templateId)?.type
+        );
+      expect(saved.raceRun ?? null, day).toEqual(home.state.raceRun ?? null);
+      expect(saved.raceWeek, day).toBe(home.state.raceWeek);
+      expect(legLoads(saved), day).toEqual(legLoads(home.state));
+    }
+    // The leg lifts of the second week are the race's, not the new plan's.
+    expect(state.raceWeek).toBe("back");
+    expect(recentRuns?.some((run) => run.date === RACE)).toBe(true);
   });
 });
 

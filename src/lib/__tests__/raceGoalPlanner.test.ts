@@ -951,3 +951,25 @@ describe("getRaceGoalPlannerState — days that can't hold their week", () => {
     ).toBeNull();
   });
 });
+
+/* H3 beside C3 and B8: setup's draft week and Run plan's chart both draw
+   `wholeWeeks`, so a sore knee's Saturday has to reach them. */
+describe("getRaceGoalPlannerState: the weeks it hands the screens", () => {
+  it("run long on Sunday, and on Saturday with a sore knee or lower back", () => {
+    const longRunDay = (injuries: string[]) => {
+      const [week] = getRaceGoalPlannerState({
+        ...base,
+        distance: "10k",
+        targetDate: "2026-09-20",
+        injuries,
+      }).wholeWeeks;
+      expect(week).toHaveLength(3);
+      return week.find((run) => run.dayIndex === 0 || run.dayIndex === 6)
+        ?.dayIndex;
+    };
+    expect(longRunDay([])).toBe(0);
+    expect(longRunDay(["knee"])).toBe(6);
+    expect(longRunDay(["lower_back"])).toBe(6);
+    expect(longRunDay(["shoulder"])).toBe(0);
+  });
+});
