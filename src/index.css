@@ -291,6 +291,37 @@
   }
 }
 
+@utility fixed-type {
+  /* A drawing of the phone's own screen (the Pro page's scan demo): a
+     picture laid out in px and scaled as one, so what is inside keeps the
+     sizes of the default text setting. Its frame did, and its words and
+     padding grew with larger text and ran out of it. */
+  --spacing: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+  --text-display: 48px;
+  --text-hero: 36px;
+  --text-h1: 32px;
+  --text-h2: 25px;
+  --text-h3: 20px;
+  --text-body: 17px;
+  --text-small: 15px;
+  --text-micro: 13px;
+  --text-caption: 11px;
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 17px;
+  --text-xl: 20px;
+  --text-2xl: 25px;
+  --text-3xl: 32px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  font-size: 17px;
+}
+
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
    as shadow-color=card (a no-op without a shadow size), so cards that used
    it rendered FLAT. `card-shadow` applies the design-system card box-shadow;

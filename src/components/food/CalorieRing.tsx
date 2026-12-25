@@ -420,8 +420,8 @@ export default function CalorieRing({
                     className={cn(
                       "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground",
                       compact
-                        ? "text-[clamp(1.25rem,23cqw,var(--text-2xl))]"
-                        : "text-[clamp(1.75rem,25cqw,var(--text-display))]"
+                        ? "text-[clamp(--spacing(5),23cqw,var(--text-2xl))]"
+                        : "text-[clamp(--spacing(7),25cqw,var(--text-display))]"
                     )}
                   >
                     <AnimatedNumber
@@ -456,7 +456,7 @@ export default function CalorieRing({
                       "font-medium text-muted-foreground",
                       hero
                         ? "mt-2 max-w-[72cqw] text-center text-balance text-sm leading-tight font-mono tabular-nums"
-                        : "mt-1 max-w-[78cqw] text-center text-[clamp(0.6875rem,11.5cqw,0.875rem)] leading-tight"
+                        : "mt-1 max-w-[78cqw] text-center text-[clamp(var(--text-caption),11.5cqw,--spacing(3.5))] leading-tight"
                     )}
                   >
                     {hero ? (
