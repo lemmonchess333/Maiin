@@ -137,7 +137,7 @@
   }
   .tools-macros > div {
     flex-basis: 0;
-    min-width: 64px;
+    min-width: max-content;
     padding: 16px 12px;
     border-radius: 14px;
     background: hsl(0 0% 100%);

@@ -463,6 +463,13 @@
   .league-points b {
     font-size: 20px;
   }
+  /* Seven planned sessions and the points still fit the row. */
+  @media (max-width: 359px) {
+    .league-list li[data-name] {
+      grid-template-columns: 20px 58px 1fr auto;
+      column-gap: 6px;
+    }
+  }
   .league-line {
     display: flex;
     align-items: center;
