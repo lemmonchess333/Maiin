@@ -102,20 +102,26 @@ const slowRunner = (runShare: number): LiftPersona => ({
   },
 });
 
-/** The Sundays of season weeks 19 to 22 lost, the last long runs before the
- *  taper. It was left to a seed whose luck lost them, and each change to the
- *  weeks moved the luck. */
-const missesTheLastLongRuns = (persona: LiftPersona): LiftPersona => ({
+/** The long runs of the last build weeks lost: weeks 20 to 22 of the season,
+ *  or from `from`. It was left to a seed whose luck lost them, and each
+ *  change to the weeks moved the luck. */
+const missesTheLastLongRuns = (
+  persona: LiftPersona,
+  from = 20
+): LiftPersona => ({
   ...persona,
   actions: {
     ...persona.actions,
-    sundaysOut: { weeks: [19, 20, 21, 22], onMonday: false },
+    sundaysOut: {
+      weeks: [19, 20, 21, 22].filter((week) => week >= from),
+      onMonday: false,
+    },
   },
 });
 
 describe("the weekly race check through a marathon season", () => {
   it(
-    "opens in the owner's last build week, after a month without a long run",
+    "opens in the owner's last build week, after three weeks without a long run",
     () => {
       // Plan week 21 of 25: one build week left.
       expect(
@@ -143,11 +149,14 @@ describe("the weekly race check through a marathon season", () => {
   );
 
   it(
-    "opens once in the last build week for the same runner missing the last long runs",
+    "opens in the last two build weeks for the same runner missing the last four long runs",
     () => {
       expect(
-        openedWeeks(checkedSeason(missesTheLastLongRuns(slowRunner(0.85))))
-      ).toEqual([["2026-08-03", "build"]]);
+        openedWeeks(checkedSeason(missesTheLastLongRuns(slowRunner(0.85), 19)))
+      ).toEqual([
+        ["2026-07-27", "build"],
+        ["2026-08-03", "build"],
+      ]);
     },
     TIMEOUT
   );
