@@ -971,7 +971,7 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
     });
   });
 
-  it("tells analytics that the week changed, and never why", async () => {
+  it("tells analytics nothing: not that something hurts, nor that it is better", async () => {
     const { onClose } = openPause();
     tap(/Something hurts/);
     tap(/It hurts to run/);
@@ -981,10 +981,7 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
     const second = openPause(pauseOf("ill"));
     tap("Better");
     await waitFor(() => expect(second.onClose).toHaveBeenCalled());
-    expect(emitted.mock.calls).toEqual([
-      ["program", "adjust_week_applied", { action: "changed" }],
-      ["program", "adjust_week_applied", { action: "changed" }],
-    ]);
+    expect(emitted).not.toHaveBeenCalled();
   });
 
   it("stays open, and says nothing worked, when the writer refuses", async () => {
