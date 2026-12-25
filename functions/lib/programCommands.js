@@ -97,7 +97,7 @@ const {
 } = require("./roleTable");
 // The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
 // move the plan's weights onto the plates left (setProgramSettings).
-const { smallPlatesPutAway } = require("./loadKit");
+const { loweredTo, smallPlatesPutAway } = require("./loadKit");
 // Deload-transform mirror (pinned by a parity cross-test). Used by the
 // applyDeloadWeek reducer (PROGRAM-DELOAD-01).
 const {
@@ -927,9 +927,10 @@ const KIND_VALIDATORS = {
       command,
       "carryRunToMonday",
       ["kind", "commandId", "runDayId"],
-      ["timeZone", "runSwaps"]
+      ["timeZone", "runSwaps", "movesLifts"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    validateMovesLifts(command, out);
     if (command.runSwaps !== undefined)
       out.runSwaps = assertRunSwaps(command.runSwaps, "carryRunToMonday");
     validateTimeZone(command, out);
@@ -940,9 +941,10 @@ const KIND_VALIDATORS = {
       command,
       "undoCarriedRun",
       ["kind", "commandId", "runDayId"],
-      ["timeZone"]
+      ["timeZone", "movesLifts"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    validateMovesLifts(command, out);
     validateTimeZone(command, out);
   },
 
@@ -1116,6 +1118,16 @@ const KIND_VALIDATORS = {
     validateExpectedWeekKey(command, out);
   },
 };
+
+/** Whether the lifts may move with a carried run, there or back: only the
+ *  phone knows of a session open on it. Which move is the server's
+ *  (`carriedRun.js`). */
+function validateMovesLifts(command, out) {
+  if (command.movesLifts === undefined) return;
+  if (typeof command.movesLifts !== "boolean")
+    invalidCommand(`${command.kind}.movesLifts must be a boolean.`);
+  out.movesLifts = command.movesLifts;
+}
 
 /** The device's IANA zone when a move was asked for. The profile's is saved
  *  once a session, so it is stale for anyone who has travelled. */
@@ -1595,10 +1607,18 @@ function updateExercise(state, command) {
     failedPrecondition("That exercise is no longer in this workout.");
   }
   // patch is already bounded to { sets?, reps?, weight? } by the validator.
+  // A weight the person sets is the lift's own: the one it would have gone
+  // back to after a lighter week, or climbed back to after a race or a break,
+  // goes, or the next week put it over theirs.
+  const own = (ex) => {
+    if (command.patch.weight === undefined) return ex;
+    const { preDeloadWeight: _stash, lowered: _climb, ...rest } = ex;
+    return rest;
+  };
   return mapWorkoutDay(state, command.dayIndex, (d) => ({
     ...d,
     exercises: d.exercises.map((ex, i) =>
-      i === idx ? { ...ex, ...command.patch } : ex
+      i === idx ? { ...own(ex), ...command.patch } : ex
     ),
   }));
 }
@@ -1899,9 +1919,16 @@ function changeCarriedRun(state, profile, command, now) {
           command.runDayId,
           today,
           weekSchedule,
-          command.runSwaps
+          command.runSwaps,
+          command.movesLifts
         )
-      : carryUndone(state, command.runDayId, today, weekSchedule);
+      : carryUndone(
+          state,
+          command.runDayId,
+          today,
+          weekSchedule,
+          command.movesLifts
+        );
   if (!next) {
     failedPrecondition("Your plan changed. Review the latest week.");
   }
@@ -2432,9 +2459,8 @@ function planWeightBehind(old, command, reps) {
   return resting
     ? {
         lowered: {
-          ...lowering,
+          ...loweredTo(lowering, plan),
           exerciseId: command.replacementExerciseId,
-          from: plan,
           target: reps,
         },
       }

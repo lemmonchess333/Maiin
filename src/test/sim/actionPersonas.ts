@@ -17,7 +17,12 @@ import {
   NOVICE_WOMAN,
 } from "./liftPersonas";
 import type { LiftPersona } from "./liftSeason";
-import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM, SICK_SIX_WEEKS } from "./runPersonas";
+import {
+  HALF_ON_3_DAYS,
+  HYBRID_3_4_TRIM,
+  SICK_SIX_WEEKS,
+  TRAIL_50K,
+} from "./runPersonas";
 
 /** The light trainer, tapping "Skip this lift" on each lift day they
  *  don't train, where the light trainer leaves the session to wait. */
@@ -192,6 +197,16 @@ export const ILL_SIX_WEEKS_SILENT: LiftPersona = {
   actions: {},
 };
 
+/** The 50K runner whose foot is mending as the taper starts: on the run and
+ *  walk from week 17, still on it when race week comes, which they sit out.
+ *  The plan lets the race go, and goes on without one. */
+export const LADDER_50K: LiftPersona = {
+  ...TRAIL_50K,
+  name: "ladder-50k",
+  breaks: [20],
+  actions: { pauses: { week: 17, kind: "ladder", weeks: 9 } },
+};
+
 export const ACTION_PERSONAS: readonly {
   persona: LiftPersona;
   weeks: number;
@@ -208,4 +223,5 @@ export const ACTION_PERSONAS: readonly {
   { persona: HALF_LONG_RUN_ON_MONDAY, weeks: 20 },
   { persona: HALF_CROWDED_WEEKS, weeks: 20 },
   { persona: SORE_KNEE_HALF, weeks: 20 },
+  { persona: LADDER_50K, weeks: 26 },
 ];

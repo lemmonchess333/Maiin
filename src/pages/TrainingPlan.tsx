@@ -73,6 +73,7 @@ import { usePlanShape } from "@/features/program/usePlanShape";
 import { lighterWeeksLine, liftRulesContext } from "@/lib/liftRules";
 import { raceDistanceLabel } from "@/lib/runProgrammeViewModel";
 import { cn } from "@/lib/utils";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import { sessionDayContext } from "@/features/program/sessionDay";
 import {
   isLiftSessionOpen,
@@ -146,6 +147,7 @@ export default function TrainingPlan() {
     keepTrainingBlockFocus,
   } = useProgram();
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   const pause = programState?.runPlan?.pause;
   const ladder = ladderAhead(pause, profile?.raceGoal?.targetDate, todayKey);
   // The plan's weeks (owner, 29 November 2026), as Train's strip draws
@@ -1155,6 +1157,7 @@ export default function TrainingPlan() {
           onMove={moveRunDay}
           doneIds={doneRunIds}
           longRunOffer={claims.longRunOffer}
+          mondayLift={mondayLift}
           lastWeeks={programState.runWeekHistory}
           onCarry={carryRunToMonday}
           onResult={handleResult}

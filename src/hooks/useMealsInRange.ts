@@ -15,7 +15,7 @@
  * Meals are filtered to ACTIVE here, matching `useMeals().meals` — a
  * soft-deleted meal is not part of what you ate.
  */
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo } from "react";
 import {
   collection,
   onSnapshot,
@@ -31,7 +31,13 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import { activeMealDocs } from "@/lib/mealTotals";
-import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
+import {
+  keepStream,
+  lingerStream,
+  onceEach,
+  registerSharedStreamReset,
+} from "@/lib/sharedStreamRegistry";
+import { useSharedRead } from "@/hooks/useSharedRead";
 import { parseMealDoc, type Meal } from "@/hooks/useMeals";
 import { useLocalDateKey } from "./useLocalDateKey";
 
@@ -56,6 +62,11 @@ const SIGNED_OUT_RANGE: MealsRangeSnapshot = {
   meals: EMPTY,
   failed: false,
 };
+
+const askingAgain = onceEach<MealsRangeSnapshot>(
+  (snapshot) => snapshot.failed,
+  () => PENDING_RANGE
+);
 
 interface SharedMealsRangeStream {
   key: string;
@@ -146,20 +157,26 @@ function subscribeMealsRange(
     sharedMealsRangeStreams.set(key, stream);
   }
   const bound = stream;
+  keepStream(bound);
   bound.listeners.add(listener);
-  if (!bound.unsubscribe) {
-    attachMealsRange(bound, false);
+  // A read that failed is asked again, whoever is still on it.
+  if (!bound.unsubscribe || bound.snapshot.failed) {
+    attachMealsRange(bound, bound.snapshot.failed);
   }
   return () => {
     bound.listeners.delete(listener);
-    if (bound.listeners.size === 0) {
+    if (bound.listeners.size > 0 || sharedMealsRangeStreams.get(key) !== bound)
+      return;
+    const close = () => {
       bound.gen += 1;
       bound.unsubscribe?.();
       bound.unsubscribe = null;
       if (sharedMealsRangeStreams.get(key) === bound) {
         sharedMealsRangeStreams.delete(key);
       }
-    }
+    };
+    if (bound.snapshot.failed) close();
+    else lingerStream(bound, uid, close);
   };
 }
 
@@ -203,7 +220,7 @@ export function useMealsInRange(
   const retry = useCallback(() => {
     retryMealsRange(uid, sinceKey);
   }, [uid, sinceKey]);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSharedRead(subscribe, getSnapshot, askingAgain);
 
   if (!uid) return { meals: EMPTY, loading: false, failed: false, retry: NOOP };
   return {

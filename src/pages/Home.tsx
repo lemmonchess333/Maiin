@@ -41,6 +41,7 @@ import { starterGoalReached } from "@/features/program/starterProgress";
 import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
+import { firstScreenReady } from "@/lib/firstScreen";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import HealthRunsRow from "@/components/home/HealthRunsRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
@@ -70,6 +71,7 @@ import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
 import { weekDays } from "@/lib/trainingWeek";
 import LongRunNotice from "@/components/program/LongRunNotice";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import { movedToTomorrow } from "@/features/program/carriedRun";
 import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
@@ -276,6 +278,7 @@ export default function Home() {
   // tomorrow's session all read it, so an app resumed the next morning
   // names the new day rather than the one it was opened on.
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   // Run24 (3): a plan with no race date's weeks, for each run's reason on
   // the day peek and the day's sheet.
   const rollingContexts = useRollingSessionContexts({
@@ -337,6 +340,8 @@ export default function Home() {
       const ms = performance.now() - homeRenderStartRef.current;
       trackHomeEvent("home_initial_render_ms", { durationMs: Math.round(ms) });
       recordHomeReady();
+      // What waited for this screen starts once it has been painted.
+      requestAnimationFrame(() => setTimeout(firstScreenReady));
       homeRenderReportedRef.current = true;
     },
     [mealsLoading, programLoading]
@@ -678,8 +683,9 @@ export default function Home() {
   );
   // Readiness above the lift hero's Start (whole-app grill Q41): the
   // morning question, or a word and its fact, and the easier session on a
-  // Steady or Go easy day. Free; sleep and heart from Apple Health join it
-  // for Pro on the phone once Health is asked (Q76, as recommended).
+  // Steady or Go easy day, unless a race has the week light already. Free;
+  // sleep and heart from Apple Health join it for Pro on the phone once
+  // Health is asked (Q76, as recommended).
   const heroLift = session.lift;
   const heroRun = session.run;
   // A run that waits on Pro is not one the day has to leave legs for.
@@ -691,6 +697,7 @@ export default function Home() {
     {
       todayHardRun: heroRunHard,
       recentWorkouts: workouts,
+      raceWeek: programState?.raceWeek,
     }
   );
   const liftReadiness = useMemo(() => {
@@ -1559,6 +1566,7 @@ export default function Home() {
                           <LongRunNotice
                             offer={mondayOffer}
                             moved={longRunMoved}
+                            liftLine={mondayLift}
                             unit={resolveDistanceUnit(
                               profile?.preferredDistanceUnit
                             )}

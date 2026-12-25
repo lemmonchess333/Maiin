@@ -143,10 +143,20 @@ describe("run move review", () => {
         lighter: [],
         alreadyRun: false,
       },
+      mondayLift: "Monday’s lift stays: Full Body A, which works your legs.",
     });
+    const lift = "Monday’s lift stays: Full Body A, which works your legs.";
+    expect(screen.getByText(lift)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Tomorrow, Mon 2 Nov/ }));
     fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    expect(screen.getByText(/^Monday’s own run comes out/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Monday’s own run comes out, and next week’s other runs are lighter."
+      )
+    ).toBeInTheDocument();
+    // Named before the person agrees, in place of the line on the next lift.
+    expect(screen.getByText(lift)).toBeInTheDocument();
+    expect(screen.queryByText(/Your next lift stays/)).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
     });

@@ -89,6 +89,9 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 
+import { toast } from "sonner";
+
+import type { ProgramState } from "../programTypes";
 import { useProgram } from "../useProgram";
 
 /* ── fixtures ──────────────────────────────────────────────────────── */
@@ -485,6 +488,146 @@ describe("a layoff never crosses an account switch", () => {
     );
     expect(longestKm(persistedRunDays("userB"))).toBeGreaterThan(14);
   });
+});
+
+describe("the lifts after a race wait for the runs that say it was run", () => {
+  const path = "users/userA/programState/current";
+  const stored = () => readDoc(path) as unknown as ProgramState;
+  const runReads = () =>
+    readLog().filter((read) => read.path.includes("userA/runs")).length;
+  /** Race week, on "It hurts to run" since three weeks ago, with a run ten
+   *  days before the race the last one saved. */
+  async function inRaceWeek(raceDay: string) {
+    seedRunHistory("userA", 30);
+    const first = renderHook(() => useProgram());
+    await firstPlanWritten("userA");
+    first.unmount();
+    const weekKey = String(localWeekKey(parseLocalDate(raceDay)));
+    const raceGoal = { distance: "marathon" as const, targetDate: raceDay };
+    seedFirestore({
+      [path]: {
+        ...stored(),
+        raceWeek: "race",
+        currentPhase: "deload",
+        liftWeekKey: weekKey,
+        runDays: [
+          {
+            id: "race",
+            dayIndex: parseLocalDate(raceDay).getDay(),
+            templateId: "race_marathon",
+            type: "race",
+            completed: false,
+            status: "planned",
+            date: raceDay,
+            weekKey,
+          },
+        ],
+        runPlan: {
+          ...stored().runPlan,
+          raceGoal,
+          pause: {
+            kind: "stopped",
+            since: shift(TODAY, -21),
+            askedWeek: weekKey,
+          },
+        },
+      } as unknown as Record<string, unknown>,
+    });
+    mockProfile = { ...raceProfile(), raceGoal };
+    return weekKey;
+  }
+
+  it("and go on as usual for someone whose runs were off, with none saved", async () => {
+    const lastWeek = await inRaceWeek(shift(TODAY, -1));
+    deferReads();
+    renderHook(() => useProgram());
+    expect(await pumpHolding("users/userA/runs")).toBeGreaterThan(0);
+    expect(stored().liftWeekKey).toBe(lastWeek);
+    releaseAllReads();
+    resumeReads();
+    await waitFor(() => expect(stored().liftWeekKey).toBe(TODAY));
+    expect(stored().raceWeek).toBeUndefined();
+  });
+
+  it.each(["race_prep", "freeform"] as const)(
+    "and turn light once the race's run is saved late, on %s",
+    async (runMode) => {
+      const raceDay = shift(TODAY, -1);
+      await inRaceWeek(raceDay);
+      const monday = renderHook(() => useProgram());
+      await waitFor(() => expect(stored().liftWeekKey).toBe(TODAY));
+      const plain = stored();
+      expect(plain.raceUnrun?.targetDate).toBe(raceDay);
+      monday.unmount();
+      if (runMode === "freeform") {
+        // The race let go by the server, before its run came in.
+        const { runPlan: _plan, ...free } = plain;
+        seedFirestore({
+          [path]: { ...free, runDays: [] } as unknown as Record<
+            string,
+            unknown
+          >,
+        });
+        mockProfile = { ...raceProfile(), runMode, raceGoal: undefined };
+      }
+      // Opened again with nothing new: the week stands.
+      const before = runReads();
+      const again = renderHook(() => useProgram());
+      await waitFor(() => expect(runReads()).toBeGreaterThan(before));
+      await act(async () => {});
+      expect(stored().raceWeek).toBeUndefined();
+      again.unmount();
+
+      seedFirestore({
+        "users/userA/runs/race": savedRunDoc(raceDay, {
+          distance: 42_300,
+          duration: 14_400,
+        }),
+      });
+      renderHook(() => useProgram());
+      await waitFor(() => expect(stored().raceWeek).toBe("after"));
+      expect(stored().raceRun).toMatchObject({
+        distance: "marathon",
+        targetDate: raceDay,
+      });
+      expect(stored().raceUnrun).toBeUndefined();
+      expect(stored().currentPhase).toBe("deload");
+    }
+  );
+
+  it.each([
+    { saved: false, week: undefined },
+    { saved: true, week: "after" },
+  ])(
+    "on Start next week too, the race's run saved: $saved",
+    async ({ saved, week }) => {
+      await inRaceWeek(TODAY);
+      seedFirestore({
+        [path]: {
+          ...stored(),
+          workouts: stored().workouts.map((day, i) =>
+            i === 0 ? { ...day, completed: true } : { ...day, skipped: true }
+          ),
+        } as unknown as Record<string, unknown>,
+        ...(saved && {
+          "users/userA/runs/race": savedRunDoc(TODAY, {
+            distance: 42_300,
+            duration: 14_400,
+          }),
+        }),
+      });
+      const { result } = renderHook(() => useProgram());
+      await waitFor(() => expect(result.current.programState).toBeTruthy());
+      vi.mocked(toast.info).mockClear();
+      await act(async () => {
+        await result.current.advanceToNextWeek();
+      });
+      // Said as it starts, not put right after: a lighter week, or not.
+      expect(vi.mocked(toast.info).mock.calls.length).toBe(saved ? 1 : 0);
+      expect(stored().liftWeekKey).toBe(shift(TODAY, 7));
+      expect(stored().raceWeek).toBe(week);
+    }
+  );
 });
 
 describe("RUN-EV-03 — the layoff read is a declared regeneration dependency", () => {

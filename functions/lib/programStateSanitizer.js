@@ -103,6 +103,9 @@ const PROGRAM_STATE_KEYS = new Set([
   // The race just run, kept through the week after it by the client's
   // rollover and plan saves (`afterRace.ts`), and listed for the same reason.
   "raceRun",
+  // Its opposite: the race the plan left as not run, until the week after it
+  // is over (`raceSaidSince`).
+  "raceUnrun",
   // P6 soft delete: the single-slot stash the `restoreExercise` undo reads.
   // Unlisted, `removeExercise` would write a key the sanitiser drops — and
   // `applyProgramCommand` REJECTS on any dropped key, so every removal would

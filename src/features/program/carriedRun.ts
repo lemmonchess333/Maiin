@@ -21,7 +21,9 @@
  *
  * The week it is done in is lighter for it (`lighterAfterCarry`): its first
  * hard session is an easy run, and its own long run is a rung shorter. Two
- * full long runs in seven days put 254 minutes up to 402.
+ * full long runs in seven days put 254 minutes up to 402. Its lifts open
+ * with a session that leaves the legs alone, where the split has one
+ * (`carriedLifts.ts`).
  *
  * Not offered: a run of more than two hours at the person's own pace; into
  * the taper or race week, where the plan is already cut; while the
@@ -57,6 +59,11 @@ import {
   type ScheduledRunDay,
 } from "./programTypes";
 import { buildWeeksLeft } from "./nearRace";
+import {
+  withLiftsAroundCarried,
+  withLiftsBack,
+  type CarriedLiftsState,
+} from "./carriedLifts";
 import { runWeekKeyOf } from "./reductionWeek";
 import { easyInPlaceOf, returnWeekOf } from "./returnWeek";
 import { plannedRunMinutes } from "./runTimeLimits";
@@ -69,7 +76,8 @@ export type CarryState = Pick<
   | "runWeekHistory"
   | "manualCompletions"
   | "pendingFellBehindPrompt"
->;
+> &
+  CarriedLiftsState;
 
 /** The share of the long run a run has to cover to have been it: the claim
  *  map's own bar for a planned distance (`scheduledRunCompletion.ts`). */
@@ -318,7 +326,10 @@ export function carriedToMonday<S extends CarryState>(
   weekSchedule: Schedule,
   /** On the Monday, what the week gives up for it (`lighterAfterCarry`). On
    *  the Sunday the week isn't built, and the rollover works it out. */
-  lighter: readonly LighterRun[] = []
+  lighter: readonly LighterRun[] = [],
+  /** On the Monday, whether the lifts may move for it: not while one of them
+   *  is open on the phone, or done and not saved yet. */
+  movesLifts = false
 ): S | null {
   // D2: no long run onto a Monday while something hurts, or ill.
   if (state.runPlan?.pause) return null;
@@ -367,7 +378,9 @@ export function carriedToMonday<S extends CarryState>(
   const flag = state.pendingFellBehindPrompt;
   return withFlag(
     {
-      ...state,
+      ...(movesLifts
+        ? withLiftsAroundCarried(state, today, weekSchedule)
+        : state),
       runDays: madeLighter(
         laidOn(
           live,
@@ -406,7 +419,11 @@ export function carryUndone<S extends CarryState>(
   state: S,
   runDayId: string,
   today: string,
-  weekSchedule: Schedule
+  weekSchedule: Schedule,
+  /** Whether the lifts may go back to the plan's order, as in
+   *  `carriedToMonday`. Where they may not, the next rollover puts them
+   *  back. */
+  movesLifts = false
 ): S | null {
   const live = state.runDays ?? [];
   const run = live.find((rd) => rd.id === runDayId);
@@ -428,7 +445,7 @@ export function carryUndone<S extends CarryState>(
   const { inPlaceOf } = run.carried;
   return withFlag(
     {
-      ...state,
+      ...(movesLifts ? withLiftsBack(state) : state),
       runDays: [
         ...notLighter(
           live.filter((rd) => rd !== run),
@@ -613,6 +630,26 @@ function covers(run: CarryRun, planned: ScheduledRunDay): boolean {
   );
 }
 
+/** Whether a run was another of the week's planned ones, by its card or its
+ *  day, and that one was nearly as long as the long run by itself. A
+ *  50-minute easy day is not a 60-minute long run done early. */
+function wasAnother(
+  run: CarryRun,
+  long: ScheduledRunDay,
+  week: RunWeekSnapshot,
+  plan: NonNullable<CarryState["runPlan"]>
+): boolean {
+  const own = week.runDays.find(
+    (rd) =>
+      rd.id !== long.id &&
+      (run.scheduledRunId ? rd.id === run.scheduledRunId : rd.date === run.day)
+  );
+  return (
+    !!own &&
+    plannedMinutes(own, plan) >= plannedMinutes(long, plan) * COVERS_SHARE
+  );
+}
+
 /** Sunday's long run, offered on Monday. */
 export interface LongRunOffer {
   run: ScheduledRunDay;
@@ -712,7 +749,8 @@ export function longRunOffer(
     (r) => r.day >= week.weekKey && r.day <= run.date!
   );
   const done = (r: CarryRun) => r.scheduledRunId === run.id || covers(r, run);
-  if (itsWeek.some(done)) return null;
+  if (itsWeek.some((r) => done(r) && !wasAnother(r, run, week, plan)))
+    return null;
   // Nothing run all week: the long run would be the first run back.
   if (itsWeek.length === 0 && !week.runDays.some((rd) => rd.id && marks[rd.id]))
     return null;

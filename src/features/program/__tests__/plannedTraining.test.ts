@@ -399,6 +399,28 @@ describe("the plan's ordinary week", () => {
   });
 });
 
+describe("around a race", () => {
+  const read = (over: Partial<OnboardingDraft>, today = TODAY) => {
+    const { profile, state } = setUp(over);
+    return plannedTraining({ profile, programState: state, today });
+  };
+
+  it("reads no week from race day on, until the race is logged or cleared", () => {
+    const race = inWeeks(14);
+    const on = (days: number) =>
+      read({}, localDateString(addLocalDays(parseLocalDate(race), days)));
+    expect(on(-1)).not.toBeNull();
+    for (const days of [0, 1, 5]) expect(on(days)).toBeNull();
+  });
+
+  it("says when a plan is a race's last weeks alone", () => {
+    expect(read({ raceDistance: "10k", raceTargetDate: inWeeks(1) })).toEqual(
+      expect.objectContaining({ lastWeeksOnly: true })
+    );
+    expect(read({})).not.toHaveProperty("lastWeeksOnly");
+  });
+});
+
 describe("next week's running", () => {
   const input = (over: Partial<OnboardingDraft>) => {
     const { profile, state } = setUp(over);

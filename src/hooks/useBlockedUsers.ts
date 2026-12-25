@@ -94,7 +94,18 @@ function ensureBlockedBySubscribed(uid: string) {
     const unsubscribe = subscribeBlockedBy(
       uid,
       (ids) => {
-        blockedByCache.set(uid, new Set(ids));
+        /* Listening again on each return to Social is told the list it
+           already had: the same people keep the same Set, or the feed is
+           drawn and filtered again for nothing. */
+        const next = new Set(ids);
+        const known = blockedByCache.get(uid);
+        if (
+          blockedByReady.has(uid) &&
+          known?.size === next.size &&
+          [...next].every((id) => known.has(id))
+        )
+          return;
+        blockedByCache.set(uid, next);
         blockedByReady.add(uid);
         notify(uid);
       },

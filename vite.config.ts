@@ -367,13 +367,15 @@ function chunkFor(id: string) {
 }
 
 const CORE_RUNTIME_RE =
-  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
+  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|authLaunch|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
 
 const SAFE_EXTERNAL_LEAF_RE =
   /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;
 
+// The flight's files are shared by its two screens and by nothing the launch
+// needs, so they travel with the flight (25 December 2026).
 const EXCLUDED_LEAF_RE =
-  /\/src\/(?:lib\/(?:anatomyFigure|bodyRig|exercises|formArtCutouts|formMotion|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase)|components\/ui\/BottomSheet)\b/;
+  /\/src\/(?:lib\/(?:anatomyFigure|bodyRig|exercises|formArtCutouts|formMotion|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase|flyover|flyoverStyle|finishFlight)|hooks\/useFlightClock|components\/ui\/BottomSheet)\b/;
 
 interface MinimalModuleInfo {
   isEntry?: boolean;

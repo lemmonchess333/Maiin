@@ -35,6 +35,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth, useUid } from "@/lib/auth";
+import { useFirstScreenReady } from "@/lib/firstScreen";
 import { startDayKey } from "@/lib/startDay";
 import { subscribeProgramState } from "@/lib/programStateStore";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -919,7 +920,11 @@ function storedAnchorOf(
 
 function useStreaksInternal(planProfile: PlanProfile | null) {
   const todayKey = useLocalDateKey();
-  const uid = useUid();
+  // Its half-year of sessions and meals waits for Home's own reads at
+  // launch (`firstScreen.ts`); until then the streak is loading, as it is
+  // while they are read.
+  const account = useUid();
+  const uid = useFirstScreenReady() ? account : null;
 
   // Streaks doc state (persisted badges + longest streak)
   const [streakData, setStreakData] = useState<StreakData>(DEFAULT_STREAKS);
@@ -1715,8 +1720,15 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     if (uid && newBadge) dismissBadgeReveal(uid, newBadge.id);
   }, [uid, newBadge]);
 
-  const earnedBadges = streakData.badges.filter((b) => b.earnedAt);
-  const lockedBadges = streakData.badges.filter((b) => !b.earnedAt);
+  // Held by the record they come from: new lists each render gave every
+  // reader of the streak, all of Home among them, a new value each render.
+  const { earnedBadges, lockedBadges } = useMemo(
+    () => ({
+      earnedBadges: streakData.badges.filter((b) => b.earnedAt),
+      lockedBadges: streakData.badges.filter((b) => !b.earnedAt),
+    }),
+    [streakData.badges]
+  );
 
   // Inputs for badgeProgress(): the facts this device can see, read by the
   // client copy of the server's rules (badgeRules.cross.test.ts), so a ring

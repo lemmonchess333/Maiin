@@ -22,6 +22,19 @@ function num(v: unknown): number {
   return typeof v === "number" && Number.isFinite(v) ? v : 0;
 }
 
+function sameTargets(
+  a: ReadonlyMap<string, DayTarget>,
+  b: ReadonlyMap<string, DayTarget>
+): boolean {
+  if (a.size !== b.size) return false;
+  for (const [date, target] of a) {
+    const other = b.get(date);
+    if (other?.calories !== target.calories || other.protein !== target.protein)
+      return false;
+  }
+  return true;
+}
+
 /**
  * Each day's calorie and protein target as it stood that day, over the
  * range: the snapshots `useDailyNutritionSnapshot` writes. A day's target
@@ -76,7 +89,14 @@ export function useDailyTargetsInRange(
             protein: num(raw.targetProtein),
           });
         }
-        setSettled({ key: `${uid}:${sinceKey}`, targets });
+        const answered = `${uid}:${sinceKey}`;
+        // A page coming back asks again and is told the same: the one it
+        // shows stays, so it is not drawn again for it.
+        setSettled((shown) =>
+          shown?.key === answered && sameTargets(shown.targets, targets)
+            ? shown
+            : { key: answered, targets }
+        );
       },
       (err) => {
         if (!active) return;

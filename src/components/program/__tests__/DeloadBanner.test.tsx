@@ -392,6 +392,42 @@ describe("DeloadBanner — the race's final weeks", () => {
     ).toBeInTheDocument();
   });
 
+  it("says the legs are lighter in a taper soon after a long race", () => {
+    render(
+      <DeloadBanner
+        visible={false}
+        weekKey="w43"
+        deloadActive
+        raceWeek="taper"
+        legsBack
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("calls a run-only week the taper it is for a race two weeks off", () => {
+    const week = (nextRaceIn: number | null) => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        sport="run"
+        nextRaceIn={nextRaceIn}
+      />
+    );
+    const { rerender } = render(week(2));
+    expect(screen.getByRole("region", { name: "Taper" })).toBeInTheDocument();
+    rerender(week(null));
+    expect(
+      screen.getByRole("region", { name: "Recovery" })
+    ).toBeInTheDocument();
+  });
+
   it("says why nothing is left to lift on the race's rest days", () => {
     for (const raceWeek of ["race", "taper"] as const) {
       const { unmount } = render(
@@ -431,6 +467,31 @@ describe("DeloadBanner — the race's final weeks", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/while you recover from the race/)
+    ).toBeInTheDocument();
+  });
+
+  it("claims no more of the race than the plan knows", () => {
+    const week = (lastRace: "past" | "not-run") => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        lastRace={lastRace}
+      />
+    );
+    const { rerender } = render(week("past"));
+    expect(
+      screen.getByText(
+        "Fewer sets this week, after your race day. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
+    rerender(week("not-run"));
+    expect(
+      screen.getByRole("region", { name: "Lighter week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Fewer sets this week. The full plan is back next week.")
     ).toBeInTheDocument();
   });
 

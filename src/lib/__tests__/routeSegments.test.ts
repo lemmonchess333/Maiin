@@ -86,6 +86,29 @@ describe("privacy gaps survive the sharing pipeline", () => {
   });
 });
 
+it("shares the budget by how much of the route each piece is", () => {
+  // The first piece took every point there was and left the next its two
+  // ends, so the second half of a run with a gap was one straight line.
+  const piece = (from: number) =>
+    Array.from({ length: 300 }, (_, i) => ({
+      ...point(51.5, from + i / 1000),
+      ...(from > 0 && i === 0 ? { breakBefore: true } : {}),
+    }));
+  const halves = splitRouteSegments(
+    sampleRoute([...piece(0), ...piece(1)], 100)
+  );
+  expect(halves.map((half) => half.length)).toEqual([50, 50]);
+
+  const long = [...piece(0), ...piece(1), ...piece(2).slice(0, 3)];
+  const kept = splitRouteSegments(sampleRoute(long, 100));
+  expect(kept.flat().length).toBeLessThanOrEqual(100);
+  expect(kept[0].length).toBeGreaterThan(45);
+  expect(kept[1].length).toBeGreaterThan(45);
+  // A piece of three fixes is still a line, with both its ends.
+  expect(kept[2].length).toBeGreaterThanOrEqual(2);
+  expect(kept[2].at(-1)).toEqual(long.at(-1));
+});
+
 it("many privacy gaps stay within the public point budget", () => {
   const route = Array.from({ length: 100 }, (_, index) => ({
     ...point(51.5, index / 100),

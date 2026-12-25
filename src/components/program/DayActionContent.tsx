@@ -95,6 +95,7 @@ import {
   movedToTomorrow,
   type LongRunOffer,
 } from "@/features/program/carriedRun";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
 import LongRunNotice from "@/components/program/LongRunNotice";
 import {
   resolveTrainingDayForDate,
@@ -237,6 +238,7 @@ export default function DayActionContent({
 }: DayActionContentProps) {
   const unit = useDistanceUnit();
   const todayKey = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(programState, profile, todayKey);
   // RUN-RESCHEDULE-01: reveal the destination-day picker inline.
   const [showMovePicker, setShowMovePicker] = useState(false);
   // Mark as done, on a run-walk session, asks how it went first.
@@ -572,6 +574,7 @@ export default function DayActionContent({
         <LongRunNotice
           offer={longRunOffer}
           moved={moved}
+          liftLine={mondayLift}
           unit={unit}
           onCarry={(id) => act(() => carryRunToMonday(id))}
           onUndo={(id) => act(() => undoCarriedRun(id))}
@@ -986,8 +989,13 @@ export default function DayActionContent({
                                   {(mondayType === "run" ||
                                     mondayType === "both") && (
                                     <p className="text-xs text-muted-foreground">
-                                      Monday’s own run comes out, and the rest
-                                      of next week is lighter.
+                                      Monday’s own run comes out, and next
+                                      week’s other runs are lighter.
+                                    </p>
+                                  )}
+                                  {mondayLift && (
+                                    <p className="text-xs text-muted-foreground">
+                                      {mondayLift}
                                     </p>
                                   )}
                                 </div>

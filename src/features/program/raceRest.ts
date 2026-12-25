@@ -38,12 +38,15 @@ export function isRaceRestDay(
 }
 
 /** The sessions to skip for the race's rest days: on one of them, this
- *  week's sessions not done or skipped yet; none on any other day. */
+ *  week's sessions not done or skipped yet; none on any other day, and none
+ *  of the week after the race where it was started early. */
 export function raceRestSkips(
-  state: Pick<ProgramState, "runPlan" | "workouts">,
+  state: Pick<ProgramState, "runPlan" | "workouts"> &
+    Partial<Pick<ProgramState, "raceWeek" | "raceUnrun">>,
   today: string
 ): number[] {
   if (!isRaceRestDay(state.runPlan, today)) return [];
+  if (state.raceWeek === "after" || state.raceUnrun) return [];
   return state.workouts.flatMap((day, index) =>
     day.completed || day.skipped ? [] : [index]
   );

@@ -356,6 +356,7 @@ vi.mock("@/components/home/TrackSectionView", () => ({
 
 import Home from "../Home";
 import { addLocalDays, localDateString, localWeekKey } from "@/lib/dateHelpers";
+import { writeFeel } from "@/lib/readinessFeel";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 
 type DayType = "lift" | "run" | "both" | "rest";
@@ -570,7 +571,16 @@ describe("Home — Sunday's long run (D4)", () => {
 
   it("says on Sunday that it is tomorrow, with the way back", async () => {
     pinClock(SUNDAY);
+    h.profile = profileWith({ 1: "lift", 4: "lift" });
+    const legs = (dayName: string) => ({
+      ...workoutDay(dayName),
+      exercises: [{ exerciseId: "squat", movementCategory: "knee_dominant" }],
+    });
     h.programState = programStateWith({
+      workouts: [
+        legs("Full Body — Squat Focus"),
+        legs("Full Body — Deadlift Focus"),
+      ],
       runDays: [
         {
           ...long,
@@ -582,6 +592,11 @@ describe("Home — Sunday's long run (D4)", () => {
     });
     renderHome();
     expect(screen.getByText("Your long run is tomorrow")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Monday’s lift stays: Full Body A, which works your legs\.$/
+      )
+    ).toBeInTheDocument();
     await press("Move it back to today");
     expect(h.undoCarriedRun).toHaveBeenCalledWith("long");
   });
@@ -878,6 +893,36 @@ describe("Home — a new account's first days", () => {
     expect(weekCount()).toBe("0 of 1 session this week");
     expect(weekPart("food")).toBe("Food logged 0 of 5 days");
   });
+});
+
+describe("Home — the easier session, as Train offers it", () => {
+  afterEach(() => writeFeel("u1", localDateString(WEDNESDAY), null));
+
+  // Train offers none in the taper, race week and the week after, which are
+  // lighter already (useEasierTodayRecommendation.test.tsx).
+  it.each([
+    [undefined, true],
+    ["build", true],
+    ["back", true],
+    ["taper", false],
+    ["race", false],
+    ["after", false],
+  ] as const)(
+    "to someone who feels rough, in a %s week: %s",
+    (raceWeek, offered) => {
+      pinClock(WEDNESDAY);
+      writeFeel("u1", localDateString(WEDNESDAY), "rough");
+      h.profile = profileWith({ 3: "lift" });
+      h.programState = programStateWith({
+        workouts: [workoutDay("Pull — Lat Focus")],
+        ...(raceWeek && { raceWeek }),
+      });
+      renderHome();
+      const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+      expect(within(hero).getByText("Go easy")).toBeTruthy();
+      expect(!!within(hero).queryByText("Go easier today")).toBe(offered);
+    }
+  );
 });
 
 describe("Home — the streak flame (Mob1 call 4)", () => {

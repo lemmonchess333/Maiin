@@ -27,8 +27,10 @@
  */
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
+import { fullLoadOf, restingFrom } from "./fullLoad";
 import type { LastSet } from "./lastSets";
 import {
+  loweredTo,
   loweringOf,
   type ProgramExercise,
   type WorkoutDay,
@@ -36,7 +38,6 @@ import {
 import { loadGridFor } from "./loadSteps";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
-import { followedWeight, sameWeight } from "./sessionSets";
 import { addedExerciseWeight, type StartingLoadContext } from "./startingLoads";
 
 /** Each exercise's sets in its last session (`lastSetsByExercise`). */
@@ -47,6 +48,8 @@ export type LastSetsMap = ReadonlyMap<string, readonly LastSet[]>;
  * most of its sets were lifted at (`followedWeight`), moved from the fewest
  * reps done at it to `reps` by `scaleLoadForReps`, which never adds load,
  * onto the lift's own kit and never under the bar (`lighterOnTheKit`).
+ * A session the plan had lighter stands for the lift's own weight, behind
+ * the one lifted (`fullLoadOf`).
  * Null for a lift with no last session, a bodyweight lift (which starts
  * from last time in the session itself, `startingSetRows`) and one timed in
  * seconds.
@@ -62,14 +65,16 @@ export function lastLoadFor(
   if (isBodyweightExerciseId(exercise.exerciseId)) return null;
   const sets = lastSets.get(exercise.exerciseId);
   if (!sets?.length) return null;
-  const followed = followedWeight(sets.map((s) => ({ weight: s.weightKg })));
-  if (followed === null || followed <= 0) return null;
-  // The fewest reps done at that weight: the load it says they can lift
+  // From the fewest reps done at that weight: the load it says they can lift
   // for the plan's reps is the lighter reading.
-  const done = Math.min(
-    ...sets.filter((s) => sameWeight(s.weightKg, followed)).map((s) => s.reps)
+  const last = fullLoadOf(
+    sets.map(({ weightKg, ...set }) => ({ ...set, weight: weightKg }))
   );
-  const weight = scaleLoadForReps(followed, done, reps, unit, {
+  if (last === null || last.weight <= 0) return null;
+  // On the way back to it and short of the reps: what was lifted is what
+  // they can lift.
+  const from = last.climbing?.missed ? last.climbing : last;
+  const weight = scaleLoadForReps(from.weight, from.reps, reps, unit, {
     exerciseId: exercise.exerciseId,
   });
   return weight > 0 ? weight : null;
@@ -97,6 +102,22 @@ export function planLoadFor(
   unit: LiftUnit = "kg"
 ): number | null {
   return planSlotFor(exercise, reps, workouts, unit)?.weight ?? null;
+}
+
+/** The same for a lift still climbing back from a race or a break in the plan
+ *  it replaces, null for any other: a plan started over reads the rest from
+ *  the person's last sessions, which name the weight a climb ends at. */
+export function climbingLoadFor(
+  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
+  reps: number,
+  workouts: readonly WorkoutDay[] | undefined,
+  unit: LiftUnit = "kg"
+): number | null {
+  const climbing = workouts?.map((day) => ({
+    ...day,
+    exercises: day.exercises.filter((ex) => !!restingFrom(ex)),
+  }));
+  return planLoadFor(exercise, reps, climbing, unit);
 }
 
 /** The old plan's slot a lift built again reads its weight from, and that
@@ -150,11 +171,13 @@ export function withPlanClimb(
   exercise: ProgramExercise,
   workouts: readonly WorkoutDay[],
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  /** Only the way back from a rest (`restingFrom`), not one from misses. */
+  fromRest = false
 ): ProgramExercise {
   const reps = exercise.baseReps ?? exercise.reps;
   const held = planSlotFor(exercise, reps, workouts, unit)?.held;
-  if (!held) return exercise;
+  if (!held || (fromRest && !restingFrom(held))) return exercise;
   const known = exercise.performanceHistory?.length
     ? exercise
     : { ...exercise, performanceHistory: held.performanceHistory ?? [] };
@@ -172,7 +195,11 @@ export function withPlanClimb(
   return from > exercise.weight
     ? {
         ...known,
-        lowered: { ...climb, from, target: exercise.reps, shown: true },
+        lowered: {
+          ...loweredTo(climb, from),
+          target: exercise.reps,
+          shown: true,
+        },
       }
     : known;
 }

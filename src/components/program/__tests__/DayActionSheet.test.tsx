@@ -1050,7 +1050,9 @@ describe("DayActionSheet — planned run", () => {
       date: number,
       runDays: ScheduledRunDay[],
       over: Partial<ReturnType<typeof commonCallbacks>> &
-        Partial<Pick<DayActionSheetProps, "longRunOffer">> = {}
+        Partial<Pick<DayActionSheetProps, "longRunOffer">> = {},
+      /** The plan's lifts, Monday one of their days. */
+      workouts: ProgramState["workouts"] = []
     ) => {
       vi.setSystemTime(new Date(2026, 4, date, 12));
       const callbacks = { ...commonCallbacks(), ...over };
@@ -1062,10 +1064,13 @@ describe("DayActionSheet — planned run", () => {
           profile={
             {
               ...setup().profile,
-              weekSchedule: [{ day: 1, type: "run" }],
+              weekSchedule: [
+                { day: 1, type: workouts.length > 0 ? "both" : "run" },
+                { day: 4, type: workouts.length > 0 ? "lift" : "rest" },
+              ],
             } as UserProfile
           }
-          programState={makeProgramState(runDays)}
+          programState={{ ...makeProgramState(runDays), workouts }}
           claimMap={emptyClaimMap}
           unclaimedByDate={emptyUnclaimed}
           {...callbacks}
@@ -1121,6 +1126,91 @@ describe("DayActionSheet — planned run", () => {
       ).toBeInTheDocument();
       await press("Tomorrow");
       expect(callbacks.carryRunToMonday).toHaveBeenCalledWith("long");
+    });
+
+    const lift = (dayName: string, movementCategory: string) =>
+      ({
+        dayName,
+        dayType: "",
+        completed: false,
+        exercises: [{ movementCategory }],
+      }) as unknown as ProgramState["workouts"][number];
+    const fullBody = [
+      lift("Full Body — Squat Focus", "knee_dominant"),
+      lift("Full Body — Deadlift Focus", "hip_dominant"),
+    ];
+    const split = [
+      lift("Lower — Squat Focus", "knee_dominant"),
+      lift("Upper — Chest & Back", "horizontal_push"),
+    ];
+
+    it("names Monday's lift where it works the legs, before the person agrees", async () => {
+      const offer = {
+        longRunOffer: {
+          run: long,
+          when: "tomorrow" as const,
+          comesOut: null,
+          lighter: [],
+          alreadyRun: false,
+        },
+      };
+      open(24, [long], offer, fullBody);
+      await press("Move to another day");
+      expect(
+        screen.getByText(
+          "Monday’s own run comes out, and next week’s other runs are lighter."
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Monday’s lift stays: Full Body A, which works your legs."
+        )
+      ).toBeInTheDocument();
+      cleanup();
+      open(24, [long], offer, split);
+      await press("Move to another day");
+      expect(
+        screen.getByText(
+          "Monday’s lift becomes Upper, and Lower moves later in the week."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("says once it is on Monday that the run takes a run's place, not the lift's", () => {
+      open(
+        24,
+        [{ ...long, date: day(25), dayIndex: 1, carried: { from: day(24) } }],
+        {},
+        fullBody
+      );
+      expect(
+        screen.getByText(
+          "Long 12K takes the place of any run planned for Monday, and next week’s other runs are lighter for it. Monday’s lift stays: Full Body A, which works your legs."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("on Monday, names the lift beside the offer", () => {
+      const mon = planned("mon", 25);
+      open(
+        25,
+        [mon],
+        {
+          longRunOffer: {
+            run: long,
+            when: "today",
+            comesOut: mon,
+            lighter: [],
+            alreadyRun: false,
+          },
+        },
+        fullBody
+      );
+      expect(
+        screen.getByText(
+          "Long 12K is still to do. Monday’s easy run comes out. Monday’s lift stays: Full Body A, which works your legs."
+        )
+      ).toBeInTheDocument();
     });
 
     it("says on Sunday's page that it is tomorrow, with the way back", async () => {

@@ -246,8 +246,12 @@ export function useProgrammeScheduleEditor(
         weeklyWorkoutsTarget: workoutsTarget,
         ...runTargetWriteFields(runsTarget),
       };
-      // A plan with no race date is refreshed as a plan (Run24 (3)).
-      if (runModeWithPlan(profile, programState) !== "freeform") {
+      // A plan with no race date is refreshed as a plan (Run24 (3)), and the
+      // week after a race has its lifts laid again whatever the running is.
+      if (
+        runModeWithPlan(profile, programState) !== "freeform" ||
+        programState?.raceWeek === "after"
+      ) {
         await refreshRunSchedule({
           weekSchedule: schedule,
           weeklyRunDaysTarget: runsTarget,

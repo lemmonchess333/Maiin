@@ -189,6 +189,7 @@ export function liftPlanInput({
     // re-fits the plan the person has, sets only.
     sessionMinutes: draft.sessionMinutes,
     previousSessionMinutes: saved.sessionMinutes,
+    previousWeekSchedule: profile.weekSchedule,
     previousLimits: {
       injuries: saved.injuries,
       equipment: saved.equipment,

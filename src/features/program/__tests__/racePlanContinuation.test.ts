@@ -701,7 +701,7 @@ describe("a new plan starts from the running done", () => {
 });
 
 describe("keptInFirstWeek", () => {
-  it("keeps a continuing plan's days, and of any other a crowded week's (D1)", () => {
+  it("says whether the plan the days come from goes on", () => {
     const [planned, out, skipped] = [
       { status: "planned" },
       { status: "skipped", skipReason: "crowded" },
@@ -713,7 +713,13 @@ describe("keptInFirstWeek", () => {
       manualCompletions,
     };
     expect(keptInFirstWeek(existing, {} as RunPlan)).toEqual(existing);
-    expect(keptInFirstWeek(existing, undefined)).toEqual({ runDays: [out] });
-    expect(keptInFirstWeek(null, undefined)).toEqual({ runDays: [] });
+    expect(keptInFirstWeek(existing, undefined)).toEqual({
+      ...existing,
+      isNewPlan: true,
+    });
+    expect(keptInFirstWeek(null, undefined)).toEqual({
+      runDays: [],
+      isNewPlan: true,
+    });
   });
 });

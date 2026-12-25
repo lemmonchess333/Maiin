@@ -214,6 +214,7 @@ function week(days: number): WorkoutDay[] {
           target: 8,
           shown: true,
           rested: "race",
+          atRace: 95,
         },
       }),
       // Hinge MAIN: the pump day's +2 exempts it (undulationDeltaFor) — a

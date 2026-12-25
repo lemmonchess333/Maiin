@@ -20,6 +20,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
+import { useFirstScreenReady } from "@/lib/firstScreen";
 import { logger } from "@/lib/logger";
 import type { DayTargetSnapshot, DayWater } from "@/lib/nutritionBadgeDays";
 import { resolveConsumedMl, resolveTargetMl } from "@/lib/waterUnits";
@@ -47,7 +48,9 @@ function num(v: unknown): number {
 }
 
 export function useNutritionBadgeData(): NutritionBadgeData {
-  const uid = useUid();
+  // After Home's own reads at launch, with the streak's (`firstScreen.ts`).
+  const account = useUid();
+  const uid = useFirstScreenReady() ? account : null;
   const [macroTargetsByDay, setMacroTargets] =
     useState<Map<string, DayTargetSnapshot>>(EMPTY_MACRO_TARGETS);
   const [waterByDay, setWater] = useState<Map<string, DayWater>>(EMPTY_WATER);

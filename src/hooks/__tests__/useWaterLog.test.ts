@@ -23,6 +23,7 @@ vi.mock("@/lib/auth", () => ({
   useUid: () => ({ user: mockUser, profile: mockProfile }).user?.uid ?? null,
 }));
 
+import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import { flushWater, pendingWater } from "@/lib/waterActions";
 import { activeSharedWaterStreamCount, useWaterLog } from "../useWaterLog";
 import {
@@ -452,6 +453,9 @@ describe("a named day", () => {
     first.unmount();
     expect(activeSharedWaterStreamCount()).toBe(1);
     second.unmount();
+    // Kept a while for the next look at Home, then gone with the account.
+    expect(activeSharedWaterStreamCount()).toBe(1);
+    dropLingeringStreams(null);
     expect(activeSharedWaterStreamCount()).toBe(0);
   });
 });

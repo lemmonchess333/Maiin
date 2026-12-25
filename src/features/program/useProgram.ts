@@ -1,6 +1,7 @@
 import {
   ADDED_LIFT_REPS,
   addedLiftWeight,
+  climbingLoadFor,
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
@@ -21,6 +22,7 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
+import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
@@ -50,16 +52,11 @@ import {
 import { captureError } from "@/lib/errorReporting";
 import { doc, getDoc, getDocFromCache, onSnapshot } from "firebase/firestore";
 import {
-  hasPendingProgrammeCompletion,
   queuedWritesVersion,
   subscribeQueuedWrites,
   workoutCompletionDayIdentity,
 } from "@/lib/offlineQueue";
-import {
-  isLiftSessionOpen,
-  liftSessionVersion,
-  subscribeLiftSession,
-} from "./openLiftSession";
+import { liftSessionVersion, subscribeLiftSession } from "./openLiftSession";
 import { describeRejection, stripCallablePrefix } from "@/lib/callableErrors";
 import { auth, db } from "@/lib/firebase";
 import { useAuth, type UserProfile } from "@/lib/auth";
@@ -95,7 +92,7 @@ import {
   resolveRecoveryExit,
 } from "./runModeResolution";
 import { starterWeekFrom } from "./starterWeek";
-import { keptManualCompletions, layoutRunWeek } from "./layoutRunWeek";
+import { layoutRunWeek } from "./layoutRunWeek";
 import { fetchRecentRuns, type RecentRuns } from "./fetchRecentLayoff";
 import type { LayoffClass } from "./layoffDetection";
 import { workoutDayPrecondition } from "./programCommandPrecondition";
@@ -104,10 +101,7 @@ import {
   storedRunClears,
   subscribeStoredRunClears,
 } from "@/lib/runResumeStorage";
-import {
-  earlierWeeksRunOnPhone,
-  planWeeksLiftOnPhone,
-} from "./sessionsOnPhone";
+import { earlierWeeksRunOnPhone, liftUnderWay } from "./sessionsOnPhone";
 import {
   migrateProgramState,
   backfillWeekScheduleIfMissing,
@@ -116,9 +110,11 @@ import {
   generateProgram,
   advanceWeek,
   easeBackIn,
+  resetToBaseSets,
   shouldAdvanceWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
+import { lastRaceWas, legsComingBack } from "./afterRace";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import {
   nextRunWeek,
@@ -130,7 +126,8 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
-import { planWeightOf, replacementLoads, standInLoads } from "./standInLoads";
+import { planWeightOf } from "./fullLoad";
+import { replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -231,6 +228,7 @@ import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { withLiftsAroundTodaysCarried } from "./carriedLifts";
 import { carriedToMonday, carryUndone, lighterAfterCarry } from "./carriedRun";
 import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/crowdedWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
@@ -306,13 +304,23 @@ function declineWithReason(base: string, reason: string): ProgramOutcome {
 
 /** What "next week" says when it opens a lighter week, naming which of a
  *  race's final weeks it is (Lift4 (10)). */
-function lighterWeekStarted(raceWeek: ProgramState["raceWeek"]): string {
+function lighterWeekStarted(
+  state: Pick<
+    ProgramState,
+    "raceWeek" | "raceRun" | "runPlan" | "runDays" | "workouts"
+  >
+): string {
+  const { raceWeek } = state;
+  if (raceWeek === "taper" && state.workouts.some(legsComingBack))
+    return "A lighter week before your race: fewer sets, and lighter leg lifts after your last one";
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
   if (raceWeek === "taper")
     return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
-    return "A lighter week after your race: fewer sets while you recover";
+    return lastRaceWas(state) === "run"
+      ? "A lighter week after your race: fewer sets while you recover"
+      : "A lighter week after your race day: fewer sets";
   return "A lighter week: fewer sets, at the same weights";
 }
 
@@ -329,11 +337,8 @@ function finishOutstanding(
   programState: ProgramState
 ): boolean {
   return (
-    isLiftSessionOpen() ||
-    (!!uid &&
-      (hasPendingProgrammeCompletion(uid) ||
-        earlierWeeksRunOnPhone(uid, todayKey) ||
-        planWeeksLiftOnPhone(uid, programState)))
+    liftUnderWay(uid, programState) ||
+    (!!uid && earlierWeeksRunOnPhone(uid, todayKey))
   );
 }
 
@@ -1402,7 +1407,11 @@ export function useProgram() {
      plan for a layoff to reshape, so the read is not worth making for
      them. */
   // A plan with no race date is reshaped by a layoff too (Run24 (3)).
-  const readsLayoff = runModeWithPlan(profile, programState) !== "freeform";
+  // And a race left as not run is asked again until its week is over, on
+  // free running too (`weekAsRaceSaid`).
+  const readsLayoff =
+    runModeWithPlan(profile, programState) !== "freeform" ||
+    !!programState?.raceUnrun;
   useEffect(() => {
     if (!user?.uid) return;
     if (!readsLayoff) return;
@@ -1446,11 +1455,25 @@ export function useProgram() {
     const todayKey = localWeekKey();
     if (anchor >= todayKey) return;
 
+    // Whether a race was run is read from today's runs (`raceNotRun`), so the
+    // week after one waits for them, as the run side does. Free running reads
+    // none: the server has marked a race it let go.
+    if (
+      programState.raceWeek === "race" &&
+      readsLayoff &&
+      user &&
+      (layoffRead.uid !== user.uid ||
+        layoffRead.day !== today ||
+        layoffRead.clears !== runClears)
+    )
+      return;
+
     // As the run side: one write per MAX_ROLLOVER_WEEKS weeks at most.
     const { state: rolling, weeks } = rollLiftWeeks(
       programState,
       profile,
-      todayKey
+      todayKey,
+      recentRuns
     );
     if (weeks === 0) return;
 
@@ -1463,7 +1486,7 @@ export function useProgram() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     saveProgram(
       (stored) => {
-        const rolled = rollLiftWeeks(stored, profile, todayKey);
+        const rolled = rollLiftWeeks(stored, profile, todayKey, recentRuns);
         return rolled.weeks === 0 ? null : rolled.state;
       },
       undefined,
@@ -1476,6 +1499,51 @@ export function useProgram() {
     profile,
     saveProgram,
     mirrorReady,
+    readsLayoff,
+    layoffRead,
+    recentRuns,
+    user,
+    queuedWrites,
+    openSessions,
+    runClears,
+    today,
+  ]);
+
+  /* The week after a race whose answer changed since its lifts were laid
+     (`weekAsRaceSaid`): a run of it saved late, from a watch that hadn't
+     synced. The same waits as the rollovers above, today's runs included,
+     and after them: a week still to roll over is theirs to move first. */
+  useEffect(() => {
+    if (!programState || !profile) return;
+    if (!mirrorReady) return;
+    if (programState.programSchemaVersion !== CURRENT_PROGRAM_SCHEMA_VERSION)
+      return;
+    if (!programState.raceUnrun && !programState.raceRun) return;
+    if (
+      user &&
+      (layoffRead.uid !== user.uid ||
+        layoffRead.day !== today ||
+        layoffRead.clears !== runClears)
+    )
+      return;
+    if (finishOutstanding(user?.uid, today, programState)) return;
+    const rollover = weekRolloverAnchor(programState, profile);
+    if (rollover && rollover.weekKey < localWeekKey()) return;
+    const asSaid = (state: ProgramState) =>
+      weekAsRaceSaid(state, recentRuns, today, profile.weekSchedule ?? []);
+    if (!asSaid(programState)) return;
+    // As the rollovers' own saves: state only after the awaited write.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    saveProgram(asSaid, undefined, { quiet: true }).catch((err) => {
+      logger.warn("[late-race] save failed", err);
+    });
+  }, [
+    programState,
+    profile,
+    saveProgram,
+    mirrorReady,
+    layoffRead,
+    recentRuns,
     user,
     queuedWrites,
     openSessions,
@@ -1645,6 +1713,7 @@ export function useProgram() {
         setLogs: sessionData.setLogs,
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
+        planned: sessionData.prescription?.progressionBaseline,
         durationMinutes: sessionData.durationMinutes,
         bodyweightKg: profile?.weightKg ?? 0,
         title: day.dayName,
@@ -1842,13 +1911,14 @@ export function useProgram() {
             profile?.raceGoal
           ),
           qualityRunDays: plannedQualityRunDays(runs?.runDays),
+          recentRuns: read.runs,
         }
       );
     });
     if (!saved) return;
 
     if (saved.currentPhase === "deload") {
-      toast.info(lighterWeekStarted(saved.raceWeek));
+      toast.info(lighterWeekStarted(saved));
     } else {
       toast.success(`Week ${saved.weekNumber} started`);
     }
@@ -2340,10 +2410,22 @@ export function useProgram() {
         kind === "carryRunToMonday" && localWeekKey() === today
           ? lighterAfterCarry(programState, today)
           : [];
+      // And its lifts open with one that leaves the legs alone, or go back
+      // to the plan's order, but not under a session open on this phone or
+      // one not saved yet.
+      const movesLifts =
+        localWeekKey() === today && !liftUnderWay(user.uid, programState);
       const apply = (state: ProgramState) =>
         kind === "carryRunToMonday"
-          ? carriedToMonday(state, runDayId, today, weekSchedule, runSwaps)
-          : carryUndone(state, runDayId, today, weekSchedule);
+          ? carriedToMonday(
+              state,
+              runDayId,
+              today,
+              weekSchedule,
+              runSwaps,
+              movesLifts
+            )
+          : carryUndone(state, runDayId, today, weekSchedule, movesLifts);
       if (!apply(programState)) return declineStale("Couldn’t move that run.");
       const timeZone = getDeviceTimezone();
       return runProgramCommand(
@@ -2352,6 +2434,7 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId,
           ...(runSwaps.length > 0 ? { runSwaps } : {}),
+          ...(movesLifts ? { movesLifts } : {}),
           ...(timeZone ? { timeZone } : {}),
         },
         (state) => apply(state) ?? state,
@@ -2589,6 +2672,9 @@ export function useProgram() {
       // Each lift's last session, for the lifts the reset builds with no
       // history of their own (owner, 29 November 2026).
       const lastSets = await fetchLastSets(user?.uid);
+      // Loaded here: only a rebuild needs the plan builder it reads, and this
+      // hook is Home's too.
+      const { withKeptOnReset } = await import("./resetKeeps");
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
@@ -2614,17 +2700,15 @@ export function useProgram() {
         // the document, so neither field is written.
         if (runs.runPlan || runs.runDays.length > 0)
           ({ runDays, runPlan } = runs);
-        const manualCompletions = keptManualCompletions(
-          base?.manualCompletions,
-          runDays ?? []
-        );
 
+        const schedule = overrides?.weekSchedule ?? profile.weekSchedule;
         const { splitType, workouts } = generateProgram(
           weeklyTarget,
-          base?.workouts,
+          // From the plan's own numbers, not a lighter week's.
+          base?.workouts && resetToBaseSets(base.workouts),
           primaryGoal,
           loadContextFrom(profile),
-          overrides?.weekSchedule ?? profile.weekSchedule,
+          schedule,
           toExperience(profile.experience),
           sessionMinutesFor(profile.liftTimeBudgetMinutes),
           // Lift4 (11): a reset keeps the person's equipment and injuries.
@@ -2641,21 +2725,21 @@ export function useProgram() {
           // The rebuilt week's real quality runs (Pgm9 STATUS).
           plannedQualityRunDays(runDays),
           // A lift the reset builds with no history starts from the
-          // person's last session of it (owner, 29 November 2026).
-          lastSets
-            ? (exercise, reps) =>
-                lastLoadFor(
-                  exercise,
-                  reps,
-                  lastSets,
-                  base?.settings?.loadUnit ??
-                    loadContextFrom(profile)?.unit ??
-                    "kg"
-                )
-            : undefined
+          // person's last session of it (owner, 29 November 2026), or where
+          // it has climbed to since a race or a break.
+          (exercise, reps) => {
+            const unit =
+              base?.settings?.loadUnit ??
+              loadContextFrom(profile)?.unit ??
+              "kg";
+            return (
+              climbingLoadFor(exercise, reps, base?.workouts, unit) ??
+              (lastSets ? lastLoadFor(exercise, reps, lastSets, unit) : null)
+            );
+          }
         );
 
-        const newState: ProgramState = {
+        const rebuilt: ProgramState = {
           goal,
           // Persist primaryGoal across regenerate. Without this, the
           // engine USED primaryGoal to pick rep ranges when generating
@@ -2673,19 +2757,6 @@ export function useProgram() {
           updatedAt: Date.now(),
           settings: base?.settings ?? DEFAULT_PROGRAM_SETTINGS,
           weekHistory: [],
-          // Blk2 / H1. `saveProgram` is a no-merge full replace and this
-          // literal spreads nothing from `programState`, so an unnamed field
-          // is DELETED. Without this line a lift-day change from the weekly
-          // layout sheet — an ordinary two-tap edit, not a reset — destroys
-          // the active block while leaving its rep prescription and focus in
-          // force, with no `goalBefore` left to release to.
-          //
-          // `planBuilder.ts` carries the block through the SAME hazard and
-          // says so in a comment; the fix was never carried to this sibling
-          // path. Regenerating under a block is coherent because the engine
-          // re-authors from `primaryGoal`, which during a block IS the
-          // block's focus — so the rebuild is already in the block's terms.
-          ...(base?.trainingBlock ? { trainingBlock: base.trainingBlock } : {}),
           // PR-0b-ii: explicit schema version on regenerate so the
           // freshly-rebuilt state matches the current contract. Pre-
           // PR-0b-ii this was inherited from the prior doc (or
@@ -2700,16 +2771,21 @@ export function useProgram() {
           liftWeekKey: localWeekKey(),
           ...(runDays !== undefined && { runDays }),
           ...(runPlan !== undefined && { runPlan }),
-          // The week's days before today keep their ids, and a run marked
-          // done by hand on one stays done.
-          ...(manualCompletions && { manualCompletions }),
-          // The run days gone by that the plan gave no run on, for the streak.
-          ...(base?.restedRunDays && { restedRunDays: base.restedRunDays }),
         };
-        // And the days it held off for being ill or hurt.
-        return base
-          ? keepingOffRecord(base, newState, localDateString())
-          : newState;
+        // Blk2 / H1: `saveProgram` replaces the document, so what the reset
+        // keeps of the plan is named there: a training block, and the light
+        // legs of race week and the weeks after a long race.
+        const kept = withKeptOnReset(base, rebuilt, {
+          today: localDateString(),
+          schedule: schedule ?? [],
+          recentRuns: read.runs,
+        });
+        // D4: a long run still to do on this Monday keeps its lift.
+        return withLiftsAroundTodaysCarried(
+          kept,
+          localDateString(),
+          schedule ?? []
+        );
       };
 
       const profilePatch = {
@@ -2745,34 +2821,55 @@ export function useProgram() {
         return;
       }
       // Run24 (3): free running with a plan with no race date is refreshed
-      // as a plan; free running with none has nothing to refresh.
-      if (runModeWithPlan(profile, programState) === "freeform") return;
+      // as a plan; free running with none has only the lifts of the week
+      // after a race to lay again.
+      const noRunPlan = runModeWithPlan(profile, programState) === "freeform";
+      if (noRunPlan && programState.raceWeek !== "after") return;
 
       const weekSchedule =
         overrides?.weekSchedule ?? profile.weekSchedule ?? [];
+      // Loaded here, as the reset does: only this week needs the builder.
+      const relaidAfterRace =
+        programState.raceWeek === "after"
+          ? (await import("./planBuilder")).relaidAfterRace
+          : null;
+      const lifts = (base: ProgramState) =>
+        relaidAfterRace?.(
+          {
+            existingState: base,
+            preserveHistory: true,
+            currentDate: localDateString(),
+            previousWeekSchedule: profile.weekSchedule,
+            recentRuns: read?.runs,
+          },
+          base.workouts,
+          weekSchedule
+        ) ?? base.workouts;
       const runTarget =
         overrides?.weeklyRunDaysTarget ?? (getWeeklyRunTarget(profile) || 3);
       const weekStart = localWeekKey();
-      const read = await resolveLayoff();
+      const read = noRunPlan ? null : await resolveLayoff();
       // Built against the live document: the overrides snapshot, the
       // recovery check and the carried week position all read the state
       // the store holds at commit, not the render the tap happened on.
       await saveProgram(
         (base) => ({
           ...base,
+          workouts: lifts(base),
           // The run plan where it is, its week laid again on the layout
           // (`layoutRunWeek`, which a change of lift days builds with too).
-          ...layoutRunWeek({
-            base,
-            profile,
-            weekSchedule,
-            weeklyRunDays: runTarget,
-            today: localDateString(),
-            weekStart,
-            recentLayoff: read.layoff,
-            recentRuns: read.runs,
-            tuning: overrides?.tuning,
-          }),
+          ...(read &&
+            layoutRunWeek({
+              base,
+              profile,
+              weekSchedule,
+              weeklyRunDays: runTarget,
+              today: localDateString(),
+              weekStart,
+              recentLayoff: read.layoff,
+              recentRuns: read.runs,
+              tuning: overrides?.tuning,
+            })),
         }),
         overrides?.profileUpdates
       );

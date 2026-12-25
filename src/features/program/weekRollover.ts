@@ -30,6 +30,7 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { withLiftsAroundCarried } from "./carriedLifts";
 import { carriedWeek, notCarried, splitCarried } from "./carriedRun";
 import { recoveryRaceOf } from "./recoveryRace";
 import { recoveryHoldsWeek, waitsOnRecovery } from "./rollingAfterRecovery";
@@ -952,13 +953,35 @@ export function rollRunWeek(
     recentRuns,
     recentRunsAsOf
   );
-  const advanced = liftsAhead
-    ? { ...rolling }
-    : advanceLiftWeek(rolling, profile, next.weekStart, runs);
   // D4: Sunday's long run, put off to tomorrow, goes on the new week's
   // Monday, and the week it was planned in is kept without it.
   const { runDays: weekLeft, carried } = splitCarried(rolling.runDays ?? []);
   const withCarried = carried && carriedWeek(runs, carried, next.weekStart);
+  // Its lifts open with a session that leaves the legs alone that day, while
+  // that day is still ahead.
+  const besideCarried =
+    withCarried && (next.plannedFrom ?? next.weekStart) <= next.weekStart
+      ? withCarried
+      : undefined;
+  const advanced = !liftsAhead
+    ? advanceLiftWeek(
+        rolling,
+        profile,
+        next.weekStart,
+        runs,
+        recentRuns,
+        besideCarried
+      )
+    : {
+        ...rolling,
+        ...(besideCarried && {
+          workouts: withLiftsAroundCarried(
+            { ...rolling, runDays: besideCarried },
+            next.weekStart,
+            profile?.weekSchedule ?? []
+          ).workouts,
+        }),
+      };
   const kept = runWeeksKept({
     ...rolling,
     runDays:
@@ -1057,12 +1080,17 @@ export function runWeeksKept(
  * profile and the week's runs tell it: where a race plan's block lands
  * (`runs.raceBlock`) and the quality runs the week holds (Pgm9 STATUS).
  * `runs` is null for a plan that follows its lifts (`rollLiftWeeks`).
+ * `recentRuns` say whether the race of the week left was run (`raceNotRun`).
+ * `carriedRunDays` are the week's runs where Sunday's long one is on its
+ * Monday.
  */
 export function advanceLiftWeek(
   state: ProgramState,
   profile: UserProfile,
   nextLiftWeekKey: string,
-  runs: NextRunWeek | null
+  runs: NextRunWeek | null,
+  recentRuns: readonly DatedRun[] | null = null,
+  carriedRunDays?: readonly ScheduledRunDay[]
 ): ProgramState {
   return advanceWeek(
     state,
@@ -1074,6 +1102,8 @@ export function advanceLiftWeek(
       primaryGoal: profile.primaryGoal,
       weekSchedule: profile.weekSchedule,
       backToBacks: weekendHoldsBackToBacks(profile.runMode, profile.raceGoal),
+      recentRuns,
+      ...(carriedRunDays && { carriedRunDays }),
       // The quality runs the week rolled into holds (Pgm9 STATUS).
       ...(runs && { qualityRunDays: plannedQualityRunDays(runs.runDays) }),
     }
@@ -1162,11 +1192,17 @@ export function rollRunWeeks(
     runWeek &&
     runWeek >= todayWeekKey
   ) {
-    rolling = advanceLiftWeek(rolling, profile, todayWeekKey, {
-      runDays: rolling.runDays ?? [],
-      runPlan: rolling.runPlan,
-      raceBlock: raceBlockWeek(rolling.runPlan),
-    });
+    rolling = advanceLiftWeek(
+      rolling,
+      profile,
+      todayWeekKey,
+      {
+        runDays: rolling.runDays ?? [],
+        runPlan: rolling.runPlan,
+        raceBlock: raceBlockWeek(rolling.runPlan),
+      },
+      recentRuns
+    );
     weeks++;
   }
   return {
@@ -1403,7 +1439,9 @@ export const sameRuns = (
 export function rollLiftWeeks(
   state: ProgramState,
   profile: UserProfile,
-  todayWeekKey: string
+  todayWeekKey: string,
+  /** The recent saved runs, null when they weren't read (`raceNotRun`). */
+  recentRuns: readonly DatedRun[] | null = null
 ): RolledOver {
   if (weekRolloverAnchor(state, profile)?.side !== "lift") {
     return { state, weeks: 0 };
@@ -1417,7 +1455,7 @@ export function rollLiftWeeks(
     // An easier week on runs this plan no longer moves (a race plan
     // waiting for its ending) goes with the week too (`reductionWeek.ts`).
     rolling = withoutPassedReductions(
-      advanceLiftWeek(rolling, profile, nextKey, null),
+      advanceLiftWeek(rolling, profile, nextKey, null, recentRuns),
       nextKey
     );
     weeks++;

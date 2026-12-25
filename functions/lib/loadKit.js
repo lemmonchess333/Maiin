@@ -297,6 +297,20 @@ const isPlainObject = (value) =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const isWeight = (value) => typeof value === "number" && Number.isFinite(value);
 
+/** Mirror of programTypes.ts loweredTo: a way back moved to another weight at
+ *  its top, with the race's own part of it (`atRace`) moved as far. */
+function loweredTo(lowering, from) {
+  const { atRace, ...rest } = lowering;
+  return !isWeight(atRace) || !(lowering.from > 0)
+    ? { ...rest, from }
+    : {
+        ...rest,
+        from,
+        atRace:
+          from === lowering.from ? atRace : (atRace * from) / lowering.from,
+      };
+}
+
 /**
  * Mirror of programSettings.ts smallPlatesPutAway (engine audit, 30
  * November 2026, S13): small plates put away mid-plan, every weight a
@@ -321,10 +335,10 @@ function smallPlatesPutAway(workouts, unit = "kg") {
       ex.lowered.unit === "kg" &&
       isWeight(ex.lowered.from)
         ? {
-            lowered: {
-              ...ex.lowered,
-              from: onPlates(ex.exerciseId, ex.lowered.from),
-            },
+            lowered: loweredTo(
+              ex.lowered,
+              onPlates(ex.exerciseId, ex.lowered.from)
+            ),
           }
         : {}),
     };
@@ -358,6 +372,7 @@ module.exports = {
   lighterOnTheKit,
   loadGridFor,
   loadsOnPlates,
+  loweredTo,
   onTheKitOrLighter,
   smallPlatesPutAway,
 };

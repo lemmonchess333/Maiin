@@ -1,5 +1,11 @@
 import { describe, beforeEach, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import type { User } from "firebase/auth";
 const h = vi.hoisted(() => ({
   send: vi.fn(),
@@ -17,6 +23,20 @@ vi.mock("@/lib/toast", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("@/lib/lifecycleAnalytics", () => ({ track: vi.fn() }));
+const check = vi.hoisted(() => ({
+  uid: null as string | null,
+  over: () => {},
+}));
+vi.mock("@/lib/authLaunch", () => ({
+  uncheckedSession: () => check.uid,
+  onStoredSessionChecked: (listener: () => void) => {
+    check.over = () => {
+      check.uid = null;
+      listener();
+    };
+    return () => {};
+  },
+}));
 import SecuritySection from "../SecuritySection";
 import { track } from "@/lib/lifecycleAnalytics";
 function makeUser() {
@@ -42,6 +62,17 @@ describe("account verification", () => {
     expect(
       screen.getByText(/Verify your email to post or comment/)
     ).toHaveTextContent("delete your account while unverified");
+  });
+  it("says neither while the launch is still checking the stored account", () => {
+    check.uid = "u1";
+    render(<SecuritySection inline user={makeUser()} />);
+    expect(screen.getByText("person@example.com")).toBeVisible();
+    expect(screen.queryByText("Not verified")).toBeNull();
+    expect(screen.queryByText("Verified", { exact: true })).toBeNull();
+    expect(screen.queryByText(/Verify your email to post/)).toBeNull();
+    act(() => check.over());
+    expect(screen.getByText("Not verified")).toBeVisible();
+    expect(screen.getByText(/Verify your email to post/)).toBeVisible();
   });
   it("refreshes the security token before displaying Verified", async () => {
     const user = makeUser();

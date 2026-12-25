@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { withinRoleNumbers } from "../represcribe";
-import { planWeightOf, replacementLoads, standInLoads } from "../standInLoads";
+import { planWeightOf } from "../fullLoad";
+import { replacementLoads, standInLoads } from "../standInLoads";
 import type { ProgramExercise } from "../programTypes";
 
 /**
@@ -125,6 +126,8 @@ describe("Replace on the phone and on the server", () => {
       // The five days after a marathon, the week after, and a plain week.
       { ...squat, weight: 50, preDeloadWeight: 100 },
       { ...squat, weight: 90, lowered: resting },
+      // Down from two misses already when the race came.
+      { ...squat, weight: 80, lowered: { ...resting, atRace: 90 } },
       { ...squat, weight: 100 },
     ]) {
       const loads = standInLoads(over, to, 80, false, "kg");
@@ -137,6 +140,7 @@ describe("Replace on the phone and on the server", () => {
       expect(server.weight).toBe(loads.weight);
       expect(server.preDeloadWeight).toBe(loads.preDeloadWeight);
       expect(server.lowered).toEqual(loads.lowered);
+      if (over.weight === 80) expect(server.lowered?.atRace).toBe(72);
       expect(planWeightOf(server)).toBe(80);
     }
   });

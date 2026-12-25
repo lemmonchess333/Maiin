@@ -16,6 +16,7 @@ import {
   weekSessions,
   type HeroExercise,
 } from "../homeHero";
+import type { LighterThan } from "@/features/program/fullLoad";
 import type { LastSet } from "@/features/program/lastSets";
 import {
   liftTargets,
@@ -273,6 +274,48 @@ describe("the lift line: today's lead lift against last time", () => {
       title: "Barbell row 77.2 lb × 8",
       detail: "5.5 lb more than last time",
       mark: "up",
+    });
+  });
+
+  it("calls no gain what a race's light week gave back", () => {
+    /* Eight days after a marathon: "42.5 kg more than last time". */
+    const after = (
+      weight: number,
+      last: number,
+      own: Partial<LighterThan> = {},
+      reps = 8
+    ) =>
+      liftHeroLine(
+        [row({ weight, reps })],
+        "kg",
+        lastOf({
+          "barbell-row": sets(last, 8, 8, 8).map((set) => ({
+            ...set,
+            lighterThan: { weightKg: 105, reps: 8, ...own },
+          })),
+        })
+      );
+    expect(after(95, 52.5)).toMatchObject({
+      detail: "Climbing back to 105 kg",
+      mark: "up",
+    });
+    expect(after(105, 52.5)).toMatchObject({
+      detail: "Back at your usual weight",
+      mark: "same",
+    });
+    // At other reps, 95 kg can be as much as 105 was.
+    expect(after(95, 52.5, {}, 12)).toMatchObject({
+      detail: "Last time was a lighter session",
+      mark: "same",
+    });
+    // On the way up each step is one, and lighter is still said plainly.
+    expect(after(97.5, 95, { climbing: true })).toMatchObject({
+      detail: "2.5 kg more than last time",
+      mark: "up",
+    });
+    expect(after(52.5, 95, { climbing: true })).toMatchObject({
+      detail: "42.5 kg less than last time",
+      mark: "down",
     });
   });
 

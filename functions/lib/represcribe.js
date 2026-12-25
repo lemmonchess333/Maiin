@@ -58,7 +58,7 @@
  * `src/features/program/__tests__/represcribe.cross.test.ts`.
  */
 
-const { lighterOnTheKit } = require("./loadKit");
+const { lighterOnTheKit, loweredTo } = require("./loadKit");
 const { isBodyweightExerciseId } = require("./bodyweightExerciseIds");
 const {
   LOWERING_ONLY_ID,
@@ -276,7 +276,7 @@ function weightsAtReps(ex, reps, unit, smallPlates) {
       ? { preDeloadWeight: at(ex.preDeloadWeight) }
       : {}),
     ...(resting
-      ? { lowered: { ...lowering, from: at(lowering.from), target: reps } }
+      ? { lowered: { ...loweredTo(lowering, at(lowering.from)), target: reps } }
       : {}),
   };
 }

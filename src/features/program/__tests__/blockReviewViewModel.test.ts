@@ -12,6 +12,7 @@
 import { describe, it, expect } from "vitest";
 import { buildBlockReview } from "../blockReviewViewModel";
 import type { ReviewWorkoutDoc } from "../blockReviewViewModel";
+import type { LighterThan } from "../fullLoad";
 import type { TrainingBlock } from "../trainingBlock";
 
 const block: TrainingBlock = {
@@ -88,6 +89,42 @@ describe("buildBlockReview", () => {
       startBestKg: 62.5,
       endBestKg: 67.5,
       deltaKg: 5,
+    });
+  });
+
+  it("leaves out what the plan itself had lighter", () => {
+    // A block opened the week after a marathon: the way back to 65 kg is no
+    // gain, and a session taken easier or lifted heavier anyway still counts.
+    const under = (
+      date: string,
+      weightKg: number,
+      own: Partial<LighterThan> = {}
+    ): ReviewWorkoutDoc => ({
+      date,
+      exercises: [
+        {
+          ...lift(date, weightKg).exercises[0],
+          lighterThan: { weightKg: 65, reps: 5, ...own },
+        },
+      ],
+    });
+    const anchor = (...docs: ReviewWorkoutDoc[]) =>
+      buildBlockReview(block, docs).anchors[0];
+    const climb = [
+      under("2026-07-06", 32.5),
+      under("2026-07-14", 57.5, { climbing: true }),
+    ];
+    expect(anchor(...climb, lift("2026-08-01", 65))).toMatchObject({
+      startBestKg: null,
+      startE1rm: null,
+      endBestKg: 65,
+      deltaKg: null,
+    });
+    expect(
+      anchor(under("2026-07-06", 57.5, { easier: true }), ...climb)
+    ).toMatchObject({ startBestKg: 57.5 });
+    expect(anchor(under("2026-07-06", 70), ...climb)).toMatchObject({
+      startBestKg: 70,
     });
   });
 

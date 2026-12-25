@@ -139,6 +139,7 @@ afterEach(() => {
   }
 });
 
+import { openLiftSession } from "../openLiftSession";
 import { useProgram } from "../useProgram";
 import {
   __resetCommandOutboxForTests,
@@ -939,6 +940,116 @@ describe("every migrated writer sends a command the server accepts", () => {
         },
         { kind: "carryRunToMonday", runDayId: "long" },
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets the lifts move for a long run taken on the Monday, but not under an open one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 2, 9, 12));
+      const row = (id: string, date: string, over = {}) => ({
+        id,
+        dayIndex: new Date(`${date}T12:00:00`).getDay(),
+        date,
+        weekKey: date < "2026-03-09" ? "2026-03-02" : "2026-03-09",
+        templateId: "easy_30",
+        type: "easy",
+        status: "planned",
+        completed: false,
+        ...over,
+      });
+      seedFirestore({
+        [RUN_PROGRAM]: {
+          weekNumber: 1,
+          splitType: "upper_lower",
+          goal: "recomp",
+          workouts: [],
+          liftWeekKey: "2026-03-09",
+          runDays: [row("mon", "2026-03-09")],
+          runWeekHistory: [
+            {
+              weekKey: "2026-03-02",
+              runDays: [
+                row("long", "2026-03-08", {
+                  templateId: "long_12k",
+                  type: "long",
+                }),
+              ],
+            },
+          ],
+          runPlan: { mode: "race_prep", currentWeek: 2, totalWeeks: 12 },
+          settings: { autoProgression: true, smallPlates: false },
+        } as unknown as Record<string, unknown>,
+      });
+      const hook = renderHook(() => useProgram());
+      await waitFor(() =>
+        expect(hook.result.current.programState).toBeTruthy()
+      );
+      const sent = async () => {
+        sendProgramCommand.mockClear();
+        await act(async () => {
+          await hook.result.current.carryRunToMonday("long");
+        });
+        return sendProgramCommand.mock.calls.map(([command]) => command);
+      };
+      const close = openLiftSession();
+      const underWay = await sent();
+      close();
+      expect(underWay).toMatchObject([{ kind: "carryRunToMonday" }]);
+      expect(underWay[0]).not.toHaveProperty("movesLifts");
+      expect(await sent()).toMatchObject([{ movesLifts: true }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("puts the lifts back with an undone long run, but not under an open one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 2, 9, 12));
+      seedFirestore({
+        [RUN_PROGRAM]: {
+          weekNumber: 1,
+          splitType: "upper_lower",
+          goal: "recomp",
+          workouts: [],
+          liftWeekKey: "2026-03-09",
+          runDays: [
+            {
+              id: "long",
+              dayIndex: 1,
+              date: "2026-03-09",
+              weekKey: "2026-03-09",
+              templateId: "long_12k",
+              type: "long",
+              status: "planned",
+              completed: false,
+              carried: { from: "2026-03-08" },
+            },
+          ],
+          runPlan: { mode: "race_prep", currentWeek: 2, totalWeeks: 12 },
+          settings: { autoProgression: true, smallPlates: false },
+        } as unknown as Record<string, unknown>,
+      });
+      const hook = renderHook(() => useProgram());
+      await waitFor(() =>
+        expect(hook.result.current.programState).toBeTruthy()
+      );
+      const undone = async () => {
+        sendProgramCommand.mockClear();
+        await act(async () => {
+          await hook.result.current.undoCarriedRun("long");
+        });
+        return sendProgramCommand.mock.calls.map(([command]) => command);
+      };
+      const close = openLiftSession();
+      const underWay = await undone();
+      close();
+      expect(underWay).toMatchObject([{ kind: "undoCarriedRun" }]);
+      expect(underWay[0]).not.toHaveProperty("movesLifts");
+      expect(await undone()).toMatchObject([{ movesLifts: true }]);
     } finally {
       vi.useRealTimers();
     }

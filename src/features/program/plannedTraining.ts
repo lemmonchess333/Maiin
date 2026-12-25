@@ -63,11 +63,17 @@ export function plannedTraining(
   if (!state.runPlan || runModeWithPlan(profile, state) === "freeform")
     return { runs: 0, runKm: 0, ...lifts };
   if (state.runPlan.phase === "recovery") return null;
+  // Race day and the days until the race is logged: its plan is behind it.
+  // The food level was asked about on the evening of a marathon, and again
+  // the other way once the next race was in (25 December 2026).
+  const raceDay = state.runPlan.raceGoal?.targetDate;
+  if (raceDay !== undefined && raceDay <= input.today) return null;
 
   // The plan as it is laid out, not as the last month's runs have shaped
   // it: a missed fortnight is not a smaller plan, and neither are runs eased
   // or taken off while something hurts or someone is ill (D2), nor the way
-  // back from it, nor a first build waiting for its runs (A3). Food would have asked to take the target down for a cold.
+  // back from it, nor a first build waiting for its runs (A3). Food would
+  // have asked to take the target down for a cold.
   const { comingBack: _back, ...plan } = withoutPause(state.runPlan);
   const laidOut = buildAsPlanned(plan);
   const shape = planShape({
@@ -91,6 +97,9 @@ export function plannedTraining(
         runs: middle(weeks.map((week) => week.runs)),
         runKm: middle(weeks.map((week) => week.runKm)),
         ...lifts,
+        ...(shape.kind === "race" && building.length === 0
+          ? { lastWeeksOnly: true as const }
+          : {}),
       };
   }
   if (profile.runMode === "race_prep") return null;
