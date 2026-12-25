@@ -130,25 +130,29 @@ export function useTodayReadiness(
     todayLoadsLegs ? (uid ?? undefined) : undefined,
     runWindow
   );
+  /* A run the phone already holds is said at once. Held for the server's
+     answer, the line came in about a second after Home was drawn and pushed
+     the session's name up. Only its absence waits for the server, and
+     nothing is said of that. */
   const hardRunYesterday = useMemo(() => {
-    if (!todayLoadsLegs || !queriedRuns.evidenceReady) return false;
+    if (!todayLoadsLegs) return false;
     return queriedRuns.items.some(
       (run) =>
         isVolumeEligible(run) &&
         runEvidenceDate(run) === yesterday &&
         isHardRun(run)
     );
-  }, [todayLoadsLegs, queriedRuns.evidenceReady, queriedRuns.items, yesterday]);
+  }, [todayLoadsLegs, queriedRuns.items, yesterday]);
 
   const hardRunToday = useMemo(() => {
-    if (!todayLoadsLegs || !queriedRuns.evidenceReady) return false;
+    if (!todayLoadsLegs) return false;
     return queriedRuns.items.some(
       (run) =>
         isVolumeEligible(run) &&
         runEvidenceDate(run) === today &&
         isHardRun(run)
     );
-  }, [todayLoadsLegs, queriedRuns.evidenceReady, queriedRuns.items, today]);
+  }, [todayLoadsLegs, queriedRuns.items, today]);
 
   // Only open a minimal two-day workout listener when today has a hard
   // run AND the caller did not already supply `recentWorkouts`.

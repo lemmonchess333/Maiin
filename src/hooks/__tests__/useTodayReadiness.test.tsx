@@ -6,6 +6,7 @@ import {
   flushSnapshots,
   resetFirestore,
   seedFirestore,
+  setSnapshotMetadata,
 } from "@/test/firestoreHarness";
 import { writeFeel } from "@/lib/readinessFeel";
 import {
@@ -164,6 +165,30 @@ describe("useTodayReadiness — bidirectional leg interference and feel sync", (
     expect(result.current.readiness.reasons.map((r) => r.kind)).toEqual([
       "feel",
       "leg_day_yesterday",
+    ]);
+  });
+
+  it("says yesterday's hard run from the phone's copy, before the server answers", async () => {
+    seedFirestore({
+      "users/athlete-1/runs/r1": {
+        date: YESTERDAY,
+        completedAt: Timestamp.fromDate(new Date(2026, 8, 12, 18, 0, 0)),
+        distance: 8000,
+        duration: 2400,
+        activityType: "tempo",
+        source: "gps",
+      },
+    });
+    setSnapshotMetadata("users/athlete-1/runs", { fromCache: true });
+    const squats = {
+      exercises: [{ name: "Barbell Squat", movementCategory: "knee_dominant" }],
+    } as unknown as Parameters<typeof useTodayReadiness>[0];
+
+    const { result } = renderHook(() => useTodayReadiness(squats));
+    await flushSnapshots();
+
+    expect(result.current.lift?.reasons.map((r) => r.kind)).toEqual([
+      "hard_run_yesterday",
     ]);
   });
 
