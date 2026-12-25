@@ -9,7 +9,7 @@ import {
 } from "@/features/program/weekPrescription";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { easingWeekName } from "@/lib/easyWeeksAfterRace";
-import { racePlanWeek } from "@/lib/racePlanWeek";
+import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
 import type { PlanWeekFacts } from "@/lib/postMoments";
 
 type ProgrammeContext = Partial<
@@ -133,6 +133,25 @@ export function liftPlanFacts(
 }
 
 /**
+ * "Recovery week 1 of 4" while a race's recovery runs, as Home's date line
+ * and the run side count it (`racePlanWeek`). Null in any other week, and
+ * in one with no number to give.
+ */
+function recoveryWeekCounter(
+  { runPlan }: ProgrammeContext,
+  today: string
+): string | null {
+  const week = racePlanWeek({
+    raceGoal: runPlan?.raceGoal,
+    runPlan,
+    todayKey: today,
+  });
+  return week?.kind === "recovery" && week.week != null
+    ? racePlanWeekLabel(week, "long")
+    : null;
+}
+
+/**
  * Train's week label for a lifting plan: the counter (above, or a training
  * block's "Week 2 of 8"), then what the week is. With a race plan a week
  * takes the run plan's phase name (Base, Build, Taper, Race; Lift4 (3)),
@@ -140,7 +159,8 @@ export function liftPlanFacts(
  * plan keeps easy after a marathon (`easingWeekName`), and a lighter week outside the
  * taper and race week reads as one; otherwise the focus, in Settings'
  * names (`focusLabel`), so one setting has one name on Train whether or
- * not a block runs. Block dates never replace the engine's week counter.
+ * not a block runs. Block dates never replace the engine's week counter; a
+ * recovery's weeks do (`recoveryWeekCounter`).
  */
 export function liftWeekLabel(
   state: ProgrammeContext | null | undefined,
@@ -184,5 +204,7 @@ export function liftWeekLabel(
         : lighter && phase !== "Taper" && phase !== "Race"
           ? "Lighter week"
           : (phase ?? focusLabel(state.primaryGoal ?? "general"));
+  const recovery = state.archived ? null : recoveryWeekCounter(state, today);
+  if (recovery) return what === "Recovery" ? recovery : `${recovery} · ${what}`;
   return `${counter} · ${what}`;
 }

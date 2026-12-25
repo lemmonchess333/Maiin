@@ -54,7 +54,7 @@ export default function KeepSwapSheet({
           {
             id: "change",
             label: "Change my plan",
-            sublabel: `${one.today} takes ${one.planned}’s place from your next session, starting from today’s sets`,
+            sublabel: `${one.today} takes the place of ${one.planned} from your next session, starting from today’s sets`,
             pendingLabel: "Saving…",
             variant: "primary",
             onSelect: () => onDecide(true),
@@ -122,7 +122,7 @@ export default function KeepSwapSheet({
       </div>
       {one ? (
         <p className="text-sm text-muted-foreground">
-          {`It would take ${one.planned}’s place from your next session.`}
+          {`It would take the place of ${one.planned} from your next session.`}
         </p>
       ) : (
         <ul className="text-sm text-muted-foreground space-y-1">
