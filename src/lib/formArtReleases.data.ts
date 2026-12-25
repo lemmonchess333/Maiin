@@ -390,8 +390,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "decline-db-press": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24-hands-and-machine",
-    version: "anatomy-v3-2026-12-24-hands-and-machine-v1",
+    folder: "2026-12-25-decline-hand",
+    version: "anatomy-v3-2026-12-25-decline-hand-v1",
     width: 1188,
     height: 802,
     reference: 1,
@@ -790,8 +790,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "pendlay-row": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-one-look-v1",
+    folder: "2026-12-25-pendlay-hand",
+    version: "anatomy-v3-2026-12-25-pendlay-hand-v1",
     width: 1180,
     height: 892,
     reference: 3,
