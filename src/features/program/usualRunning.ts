@@ -80,6 +80,37 @@ function planRaces(
     : run;
 }
 
+/** The shortest race a person tags themselves that counts as a half or
+ *  longer, km: a half's 21.1 as a watch measures it. */
+const HALF_OR_LONGER_KM = 20;
+
+/** The race a saved run was, if it was one that asks for a recovery: a
+ *  plan's own of any distance, or one tagged a race of a half or longer. */
+function racedAt(run: DatedRun): { distance: RaceDistance; date: string }[] {
+  if (!run.date) return [];
+  const planned = RACE_TEMPLATES.get(run.templateId ?? "");
+  if (planned) return [{ distance: planned, date: run.date }];
+  const km = (run.distance ?? 0) / 1000;
+  return run.activityType === "race" && km >= HALF_OR_LONGER_KM
+    ? [{ distance: km >= 40 ? "marathon" : "half", date: run.date }]
+    : [];
+}
+
+/** B4, C2: the last day of the recovery from the races run by `onKey`, or
+ *  null with none still going: the weeks after a race that the plan's own
+ *  recovery takes (`recoveryWeeksForDistance`), which a new plan holds easy. */
+export function racedUntil(
+  runs: readonly DatedRun[] | null | undefined,
+  onKey: string
+): string | null {
+  const ends = (runs ?? [])
+    .filter((run) => run.date && run.date <= onKey)
+    .flatMap(racedAt)
+    .map((race) => raceSpan(race).to)
+    .sort();
+  return ends.at(-1) ?? null;
+}
+
 export interface UsualRunning {
   /** The runs of the weeks read, and how many of those weeks held one. */
   count: number;

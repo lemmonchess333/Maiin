@@ -392,10 +392,11 @@ export function isRunStepBackWeek(
  * B6: the weeks of a marathon's or a half's build whose long run holds
  * race-pace blocks, counted back from the race: the week before the peak
  * long run, then every second week before it over the whole build. A turn
- * that falls on a step-back week goes to the week before it, so two are
- * always at least two calendar weeks apart. Counted forward from the build's
- * second half, and leaving out the time trials' weeks, a marathon block held
- * one in 12, 14, 15, 17 and 18 weeks and none in 13.
+ * that falls on a week that holds none (`skips`: a step-back week, or a time
+ * trial's, whose trial is its hard run) goes to the first before it that
+ * does, so two are always at least two calendar weeks apart. Counted forward
+ * from the build's second half, a marathon block held one in 12, 14, 15, 17
+ * and 18 weeks and none in 13.
  *
  * The count (three in a 12-week marathon, five in 18) is a Tropos heuristic
  * on published plans, not a trial: a sub-3 marathon plan with several
@@ -407,12 +408,12 @@ export function racePaceLongWeeks(input: {
   /** The ramp's last week, whose long run is the block's longest. */
   lastRampWeek: number;
   isBuild: (week: number) => boolean;
-  stepsBack: (week: number) => boolean;
+  skips: (week: number) => boolean;
 }): number[] {
   const weeks: number[] = [];
   let w = input.lastRampWeek - 1;
   while (input.isBuild(w)) {
-    if (input.stepsBack(w)) w -= 1;
+    while (input.isBuild(w) && input.skips(w)) w -= 1;
     if (input.isBuild(w)) weeks.unshift(w);
     w -= 2;
   }

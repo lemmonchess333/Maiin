@@ -303,13 +303,19 @@ describe("someone building a routine keeps one faster session (B2)", () => {
     );
   const fasterWeeks = (weeks: ScheduledRunDay[][]) =>
     weeks.filter((week) => faster(week).length > 0).length;
+  /** The weeks with any faster running, the gentle first ones among them
+   *  (`buildingRunner`). */
+  const sessionWeeks = (weeks: ScheduledRunDay[][]) =>
+    weeks.filter((week) =>
+      week.some((run) => run.type === "tempo" || run.type === "intervals")
+    ).length;
 
   it("gives 90 minutes a week five faster weeks or more on 3, 4 and 5 days, none in the first four", () => {
     for (const longest of [30, 45])
       for (const days of [3, 4, 5]) {
         const weeks = race(90, longest, days);
         const said = `${days} days from ${longest}`;
-        expect(fasterWeeks(weeks), said).toBeGreaterThanOrEqual(5);
+        expect(sessionWeeks(weeks), said).toBeGreaterThanOrEqual(5);
         expect(fasterWeeks(weeks.slice(0, 4)), said).toBe(0);
         // One a week, wherever the week is held.
         for (const week of weeks)
@@ -346,7 +352,7 @@ describe("someone building a routine keeps one faster session (B2)", () => {
     const [first] = race(60, 25, 5);
     expect(first.map((run) => run.templateId)).toEqual([
       "easy_20",
-      "easy_20",
+      "easy_20_strides",
       "easy_20",
     ]);
     // The days come back as the running grows.

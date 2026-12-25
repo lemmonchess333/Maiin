@@ -114,9 +114,9 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
         { length: 9 },
         (_, i) => twinWeeks(fit("marathon", 12 + i, runDays)).length
       );
-      // 12 to 20 weeks. The step at 13 is a step-back week that falls where
-      // the third would be.
-      expect(counts, `${runDays} days`).toEqual([3, 2, 3, 3, 4, 4, 5, 5, 6]);
+      // 12 to 20 weeks. The steps down are a step-back week or a time
+      // trial's that falls where one would be.
+      expect(counts, `${runDays} days`).toEqual([2, 1, 2, 2, 3, 2, 3, 3, 4]);
     }
     // A strong half runner's long runs are 24 km and more, which had none.
     for (let weeks = 8; weeks <= 20; weeks++)
@@ -157,6 +157,30 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
     expect(eased).toBeGreaterThan(0);
   });
 
+  it("is never in a time trial's week, and leaves the other run of a two-run week easy", () => {
+    let seen = 0;
+    for (const distance of ["marathon", "half"] as const)
+      for (let weeks = 12; weeks <= 20; weeks++)
+        for (const runDays of [2, 3, 4, 5])
+          for (const easyPaceSPerKm of [330, null]) {
+            const out = plan(distance, weeks, runDays, { easyPaceSPerKm });
+            for (const w of twinWeeks(out)) {
+              const ids = out.weeks[w].map((run) => run.templateId);
+              const label = `${distance} ${weeks} ${runDays}: ${ids}`;
+              expect(
+                ids.filter((id) => id.startsWith("time_trial")),
+                label
+              ).toEqual([]);
+              if (out.weeks[w].length > 2) continue;
+              seen += 1;
+              expect(out.weeks[w].map((run) => run.type).sort(), label).toEqual(
+                ["easy", "long"]
+              );
+            }
+          }
+    expect(seen).toBeGreaterThan(0);
+  });
+
   it("comes every second week back from the peak, never a step-back or the peak", () => {
     for (const [distance, weeks, runDays] of [
       ["marathon", 20, 4],
@@ -175,7 +199,7 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
       const label = `${distance} in ${weeks} weeks on ${runDays} days`;
       expect(held.length, label).toBeGreaterThan(0);
       // The week before the peak, or the one before that where it steps
-      // back, then two or three weeks between each.
+      // back, then two to four weeks between each.
       expect(lastRamp - held[held.length - 1], label).toBeLessThanOrEqual(2);
       expect(held).not.toContain(lastRamp);
       for (const w of held) {
@@ -184,7 +208,7 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
       }
       for (let i = 1; i < held.length; i++) {
         expect(held[i] - held[i - 1], label).toBeGreaterThanOrEqual(2);
-        expect(held[i] - held[i - 1], label).toBeLessThanOrEqual(3);
+        expect(held[i] - held[i - 1], label).toBeLessThanOrEqual(4);
       }
       // Its own race's twin, never the other race's.
       for (const w of held)
@@ -207,8 +231,7 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
       14, 14, 16, 14, 18, 20, 20, 16, 22, 24, 26, 20, 28, 28, 30, 32, 24, 18,
     ]);
     expect(twinWeeks(out).map((w) => longOf(out.weeks[w]))).toEqual([
-      "long_22k_mp",
-      "long_26k_mp",
+      "long_24k_mp",
       "long_28k_mp",
       "long_30k_mp",
     ]);
@@ -254,12 +277,12 @@ describe("the long run with race-pace blocks (Run24 (5))", () => {
       )
     );
     // The climb holds this runner's later long runs short, and none of
-    // those weeks holds blocks; the plain plan holds four.
+    // those weeks holds blocks; the plain plan holds three.
     expect(held.length).toBeGreaterThan(0);
     for (const week of held)
       expect(week.some((run) => isTwin(run.templateId))).toBe(false);
-    expect(twinWeeks(plan("marathon", 20, 4))).toHaveLength(4);
-    expect(twinWeeks(out).length).toBeLessThan(4);
+    expect(twinWeeks(plan("marathon", 20, 4))).toHaveLength(3);
+    expect(twinWeeks(out).length).toBeLessThan(3);
   });
 
   /* B6: the simulator's sub-3:30 marathoner (280 minutes a week, a 14 km

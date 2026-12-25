@@ -365,6 +365,18 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
   // speed + economy at negligible load; NOT a hard session). Duration
   // equals the base tier: strides replace a few minutes of jogging.
   {
+    // B2: for a week whose runs are 20 minutes each, so it keeps some
+    // faster running.
+    id: "easy_20_strides",
+    name: "Easy 20 + strides",
+    type: "easy",
+    icon: "person-standing",
+    description:
+      "Conversational pace; finish with 4 \u00d7 20s strides \u2014 relaxed fast, walk back between",
+    estimatedDuration: 20,
+    config: { strides: { reps: 4, workSeconds: 20 } },
+  },
+  {
     id: "easy_30_strides",
     name: "Easy 30 + strides",
     type: "easy",

@@ -246,8 +246,10 @@ describe("a short run-up for a runner already there (B4)", () => {
       { date: day(-ago), duration: 2400, distance: 8000, ...more },
     ];
     const ran = (runs: DatedRun[]) => ranFasterSessionLately(runs, START);
-    for (const activityType of ["tempo", "intervals", "race"])
+    for (const activityType of ["tempo", "intervals"])
       expect(ran(run(3, { activityType })), activityType).toBe(true);
+    // A race is what someone recovers from, not a sign they are ready.
+    expect(ran(run(3, { activityType: "race" }))).toBe(false);
     expect(ran(run(3, { templateId: "time_trial_5k" }))).toBe(true);
     expect(ran(run(27, { activityType: "tempo" }))).toBe(true);
     expect(ran(run(28, { activityType: "tempo" }))).toBe(false);

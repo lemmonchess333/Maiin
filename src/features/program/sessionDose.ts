@@ -196,11 +196,7 @@ export function weekMinutesOf(
 }
 
 /** The kinds of run that count as a faster session. */
-const FASTER_TYPES: ReadonlySet<string> = new Set([
-  "tempo",
-  "intervals",
-  "race",
-]);
+const FASTER_TYPES: ReadonlySet<string> = new Set(["tempo", "intervals"]);
 
 /** A base week's light quality, by feel, which is not one. */
 const LIGHT_SESSIONS: ReadonlySet<string> = new Set([
@@ -210,10 +206,12 @@ const LIGHT_SESSIONS: ReadonlySet<string> = new Set([
 
 /**
  * Whether the saved runs of the four weeks before `onKey`, that day's
- * included, hold a faster session: a tempo, intervals, a time trial or a
- * race (B4). By the run's own type or its plan's session, as `recentPace`
- * tells them apart. Four weeks (`RECENT_RUN_DAYS`) is the window the recent
- * runs are read over, a Tropos heuristic here.
+ * included, hold a faster session: a tempo, intervals or a time trial (B4).
+ * By the run's own type or its plan's session, as `recentPace` tells them
+ * apart. A race is not one, and neither is anything up to it: someone eight
+ * days after a marathon was read as ready for 1 km repeats by the marathon.
+ * Four weeks (`RECENT_RUN_DAYS`) is the window the recent runs are read over,
+ * a Tropos heuristic here.
  */
 export function ranFasterSessionLately(
   runs: readonly DatedRun[] | null | undefined,
@@ -222,16 +220,32 @@ export function ranFasterSessionLately(
   const from = localDateString(
     addLocalDays(parseLocalDate(onKey), 1 - RECENT_RUN_DAYS)
   );
-  return (runs ?? []).some((run) => {
-    if (!run?.date || run.date < from || run.date > onKey) return false;
-    if (!isVolumeEligible(run) || LIGHT_SESSIONS.has(run.templateId ?? ""))
-      return false;
-    const planned = RUN_TEMPLATES.find((t) => t.id === run.templateId)?.type;
-    return (
-      FASTER_TYPES.has(run.activityType ?? "") ||
-      FASTER_TYPES.has(planned ?? "")
-    );
-  });
+  const lately = (runs ?? []).flatMap((run) =>
+    run?.date && run.date >= from && run.date <= onKey
+      ? [
+          {
+            run,
+            date: run.date,
+            planned: RUN_TEMPLATES.find((t) => t.id === run.templateId)?.type,
+          },
+        ]
+      : []
+  );
+  const raced = lately
+    .filter(
+      ({ run, planned }) => run.activityType === "race" || planned === "race"
+    )
+    .map(({ date }) => date)
+    .sort()
+    .at(-1);
+  return lately.some(
+    ({ run, date, planned }) =>
+      (!raced || date > raced) &&
+      isVolumeEligible(run) &&
+      !LIGHT_SESSIONS.has(run.templateId ?? "") &&
+      (FASTER_TYPES.has(run.activityType ?? "") ||
+        FASTER_TYPES.has(planned ?? ""))
+  );
 }
 
 /** Running in minutes: any one run, and a week of it. */

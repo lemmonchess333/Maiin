@@ -100,6 +100,8 @@ import {
   type RunningLoad,
   type SessionDose,
 } from "./sessionDose";
+import { buildingRunner } from "./buildingFaster";
+import { racedUntil } from "./usualRunning";
 import {
   raceBaseRolling,
   ROLLING_GOAL_DISTANCE,
@@ -2063,6 +2065,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      no runs read to climb back from. */
   const detrained = input.recentLayoff === "detrained" && !comingBack;
   const gapAlone = input.recentLayoff !== "none" && !comingBack;
+  /* B4, C2: the weeks of a new block that begin inside the recovery from the
+     race before it are easy, without so much as strides: a half set eight
+     days after a marathon had 1 km repeats at day 17 and race pace at 21. */
+  const recoveringUntil = racedUntil(returnRuns, runsReadOn);
+  const recoversIn = (blockWeek: number) =>
+    recoveringUntil !== null &&
+    localDateString(
+      addLocalDays(weekStartDate, (blockWeek - startIndex) * 7)
+    ) <= recoveringUntil;
 
   // `offset` walks the CALENDAR (weeks[0] is always this week); `w` is the
   // runner's position in the BLOCK, which drives phase and load. They
@@ -2376,6 +2387,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           ladder: kmLadder,
           newRunnerSteps: newRunnerBlock,
           holdsNoQuality: (k) => holdsNoQuality(k - preBlock),
+          holdsNoStrides: (k) => recoversIn(k - preBlock),
           gentler: tuning.difficulty === "gentler",
           holdsTrial: (k) => trialTakesSession(k - preBlock),
           newRunnerLongRung: (k) =>
@@ -2487,6 +2499,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      the block's earlier weeks too, so a ladder starts at its first rung
      when quality begins (Run20 (4)). */
   const holdsNoQuality = (blockWeek: number) =>
+    recoversIn(blockWeek) ||
     isNewRunnerWeek(blockWeek) ||
     (qualityWaits &&
       (beginnerQualityFrom === null ||
@@ -2579,9 +2592,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
        run-walk weeks and before it holds quality, has 6 x 1 minute
        pick-ups by time in place of its strides every other week. */
     const stridesRunOf = (id: string) =>
-      qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
-        ? pickUpsVariantOf(id)
-        : stridesVariantOf(id);
+      recoversIn(w)
+        ? id
+        : qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
+          ? pickUpsVariantOf(id)
+          : stridesVariantOf(id);
     const longSlot = pickLongRunSlot(runEligibleSlots, input.weekSchedule);
     /** The week's run days besides the long run. */
     const runDays = runEligibleSlots.filter((d) => d !== longSlot);
@@ -3005,18 +3020,21 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             ...rules,
             secondQuality: secondQualityIn(k),
           });
-        /** B6: which of week `k`'s two sessions its race-pace long run
-         *  makes easy (`easedBesideRacePace`), null for a week with one or
-         *  with no such long run. */
+        /** B6: which of week `k`'s sessions its race-pace long run makes
+         *  easy (`easedBesideRacePace`): one of two, or the one of a two-run
+         *  week. Null where it makes none, or has no such long run. */
         const easedIn = (k: number): "tempo" | "intervals" | null => {
           if (!racePaceWeeks.has(k)) return null;
           const known = racePaceEased.get(k);
           if (known !== undefined) return known;
-          const eased =
-            flavoursOf(k).length < 2 || holdsNoQuality(k)
-              ? null
-              : !trialWeeks.has(k) &&
-                  tempoRunsAtRacePace(k, sessionOf("tempo", true, k))
+          const flavours = flavoursOf(k);
+          const eased = holdsNoQuality(k)
+            ? null
+            : flavours.length < 2
+              ? runDays.length === 1
+                ? (flavours[0] ?? null)
+                : null
+              : tempoRunsAtRacePace(k, sessionOf("tempo", true, k))
                 ? "tempo"
                 : "intervals";
           racePaceEased.set(k, eased);
@@ -3237,7 +3255,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           !heldShort &&
           !gentlerSkips &&
           !detrainedSkipsQuality &&
-          !newRunnerWeek
+          !newRunnerWeek &&
+          !recoversIn(w)
         ) {
           // Placed like every quality session (RUN-EV-10): away from the
           // long-run slot and off a lifting day where the week allows.
@@ -3365,9 +3384,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      (`racePaceLongTemplateId`), in place of the plain long run, counted
      back from the race (B6, `racePaceLongWeeks`). It is the same distance
      and minutes, so the week runs as far and the weekly hold is the plain
-     run's. Not in a step-back week, nor the ramp's last (the peak long run
-     stays easy), nor a new runner's, a detrained, compressed or gentler
-     block. */
+     run's. Not in a step-back week, nor a time trial's, which is the
+     week's hard run, nor the ramp's last (the peak long run stays easy),
+     nor inside the recovery from a race, nor a new runner's, a detrained,
+     compressed or gentler block. */
   const racePaceRace =
     !ladder.inTime &&
     (input.raceGoal.distance === "marathon" ||
@@ -3386,9 +3406,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     for (const w of racePaceLongWeeks({
       lastRampWeek,
       isBuild: (k) => k >= 0 && phaseOf(k) === "build",
-      stepsBack,
+      skips: (k) => stepsBack(k) || trialTakesSession(k),
     }))
-      racePaceWeeks.add(w);
+      if (!recoversIn(w)) racePaceWeeks.add(w);
   }
   /** B6: the session week `w` runs easy when its long run holds race-pace
    *  blocks (`easedBesideRacePace`), by flavour, once asked. */
@@ -3700,6 +3720,26 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         .flat()
         .map(({ weekKey, templateId }) => ({ weekKey: weekKey!, templateId })),
   });
+  /** B2: the faster runs of someone building a routine, gentle first. */
+  const building =
+    baseline?.experience === "building"
+      ? buildingRunner({
+          baseline,
+          easyPaceSPerKm: climbPace,
+          firstWeek: -preBlock,
+          weekKeyOf,
+          stepsBack,
+          planned: blockWeekRuns,
+          climb: {
+            easyPaceSPerKm: climbPace,
+            atRacePace: !!input.easyPaceSPerKm,
+            timeOnFeet: ladder.inTime,
+            isStepBack: isStepBackWeek,
+          },
+          now: startIndex,
+          runs: hasSavedRuns(returnRuns) ? returnRuns : null,
+        })
+      : null;
   /** A week of the block as the plan holds it: every fit applied, and the
    *  clash flag. As `given` it is the week the person has, whose long run is
    *  by time while no pace of theirs is known (C1). As `build` it is the
@@ -3736,7 +3776,17 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
-    const limited = walked.map((row) =>
+    const atWeek = week[0]?.weekKey
+      ? wholeWeeksBetween(blockWeekZero, week[0].weekKey)
+      : null;
+    const buildingWeek = (
+      runs: ScheduledRunDay[],
+      stage: "planned" | "fitted"
+    ) =>
+      building && atWeek !== null && atWeek >= -preBlock
+        ? building.week(runs, atWeek, stage)
+        : runs;
+    const limited = buildingWeek(walked, "planned").map((row) =>
       fitRunToTimeLimit(row, input.runTimeLimits, minutesPace)
     );
     // The person's running, as it has climbed from their starting point by
@@ -3779,7 +3829,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
     const climb = climbTo(lately && lately.week);
-    const fitted = fitWeekToRunningBaseline(
+    const fittedToClimb = fitWeekToRunningBaseline(
       limited,
       baseline,
       climb,
@@ -3800,6 +3850,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           !!lately && !!weekKey && returning.sparesSessions(weekKey),
       }
     );
+    const fitted = buildingWeek(fittedToClimb, "fitted");
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
     // climb does (`holdLongRunToDone`); the weeks ahead climb by the
@@ -4352,9 +4403,10 @@ const tempoRunsAtRacePace = (w: number, templateId: string): boolean =>
  * B6: the session that is run easy in a week whose long run holds race-pace
  * blocks. Those blocks are a hard session, so a week with two others keeps
  * one of them: the tempo gives way where it would be at race pace too
- * (`tempoRunsAtRacePace`), else the repeats do, and a time trial stays. A
- * week with one other keeps it. Holding such a week to two hard runs, and
- * which one gives way, are Tropos heuristics.
+ * (`tempoRunsAtRacePace`), else the repeats do. A week with one other keeps
+ * it, where a third run is easy: on two runs a week the other is the easy
+ * one. Holding such a week to two hard runs, and which one gives way, are
+ * Tropos heuristics.
  */
 function easedBesideRacePace(
   week: readonly ScheduledRunDay[],
@@ -4363,15 +4415,12 @@ function easedBesideRacePace(
   const hard = week.filter(
     (run) => run.type === "tempo" || run.type === "intervals"
   );
-  if (hard.length < 2) return null;
   const may = hard.filter(
     (run) => !run.userOverride && !run.templateId.startsWith("time_trial")
   );
-  const trial = hard.some((run) => run.templateId.startsWith("time_trial"));
+  if (hard.length < 2) return week.length === 2 ? (may[0] ?? null) : null;
   return (
-    (trial
-      ? undefined
-      : may.find((run) => tempoRunsAtRacePace(w, run.templateId))) ??
+    may.find((run) => tempoRunsAtRacePace(w, run.templateId)) ??
     may.find((run) => run.type === "intervals") ??
     null
   );
@@ -4526,6 +4575,9 @@ function rollingRun(input: {
    *  new runner's weeks, a block begun as one until they have run 40
    *  minutes (Run24 (8)). */
   holdsNoQuality: (k: number) => boolean;
+  /** Week `k` holds no strides either: it is inside the recovery from a
+   *  race. */
+  holdsNoStrides: (k: number) => boolean;
   gentler: boolean;
   /** Week `k` holds a time trial, which takes its quality session, so that
    *  session climbs nothing and takes no family's turn (as `ladderBefore`
@@ -4829,6 +4881,7 @@ function rollingRun(input: {
       // holds no session.
       const strides =
         !input.detrained &&
+        !input.holdsNoStrides(k) &&
         (i === 1 || (easyDays.length === 1 && qualityDays.length === 0));
       const id = i === 0 ? mediumLongId : easyId;
       week.push(
@@ -5002,7 +5055,13 @@ export function generateRollingPlan(
   const beginnerQualityFrom = qualityWaits
     ? keptBeginnerQualityWeek(input.qualityFrom, input.recentRuns)
     : null;
+  const recoveringUntil = racedUntil(returnRuns, runsReadOn);
+  /** B4, C2: a week inside the recovery from a race just run is easy, as a
+   *  race block's is. */
+  const recoversIn = (k: number) =>
+    recoveringUntil !== null && weekKeyOf(k) <= recoveringUntil;
   const holdsNoQuality = (k: number) =>
+    recoversIn(k) ||
     (!!input.newRunnerUntil && weekKeyOf(k) < input.newRunnerUntil) ||
     (qualityWaits &&
       (beginnerQualityFrom === null || weekKeyOf(k) < beginnerQualityFrom));
@@ -5081,6 +5140,7 @@ export function generateRollingPlan(
     ladder: kmLadder,
     newRunnerSteps: newRunnerPlan,
     holdsNoQuality,
+    holdsNoStrides: recoversIn,
     gentler,
     // B8: a gentler week keeps its session, but for the first trial's.
     holdsTrial: (k) => holdsTrial(k) && (!gentler || (noBenchmark && k === 1)),
@@ -5162,6 +5222,26 @@ export function generateRollingPlan(
     weekRuns: (weekKey) =>
       heldWeek(Math.max(0, wholeWeeksBetween(weekKeyOf(0), weekKey))),
   });
+  /** B2: as a race block's (`buildingRunner`). */
+  const building =
+    baseline?.experience === "building"
+      ? buildingRunner({
+          baseline,
+          easyPaceSPerKm: climbPace,
+          firstWeek: 0,
+          weekKeyOf,
+          stepsBack,
+          planned: heldWeek,
+          climb: {
+            easyPaceSPerKm: climbPace,
+            atRacePace: !!input.easyPaceSPerKm,
+            isStepBack: (key: string) =>
+              stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
+          },
+          now: planWeek,
+          runs: hasSavedRuns(returnRuns) ? returnRuns : null,
+        })
+      : null;
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
@@ -5204,8 +5284,8 @@ export function generateRollingPlan(
       );
       return next ? { ...row, templateId: next.id, type: next.type } : row;
     });
-    const limited = walked.map((row) =>
-      fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
+    const limited = (building?.week(walked, k, "planned") ?? walked).map(
+      (row) => fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
     );
     const weekKey = planned[0]?.weekKey;
     const done =
@@ -5255,7 +5335,7 @@ export function generateRollingPlan(
             }
           )
         : climbed;
-    const fitted = fitWeekToRunningBaseline(
+    const fittedToClimb = fitWeekToRunningBaseline(
       limited,
       baseline,
       climb,
@@ -5274,6 +5354,7 @@ export function generateRollingPlan(
           !!lately && !!weekKey && returning.sparesSessions(weekKey),
       }
     );
+    const fitted = building?.week(fittedToClimb, k, "fitted") ?? fittedToClimb;
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
     // (`holdLongRunToDone`); the weeks ahead, and a person with no saved

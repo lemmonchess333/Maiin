@@ -36,6 +36,7 @@ const NON_RACE_RUN_TEMPLATE_IDS = Object.freeze([
   "easy_20",
   "easy_40",
   "easy_50",
+  "easy_20_strides",
   "easy_30_strides",
   "easy_40_strides",
   "easy_50_strides",

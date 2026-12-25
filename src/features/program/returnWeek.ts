@@ -367,11 +367,13 @@ const inDateOrder = (week: readonly ScheduledRunDay[]) =>
   );
 
 /** An easy run without its strides or pick-ups, and with strides where it
- *  has them (`stridesVariantOf`'s 30, 40 and 50 minutes). */
+ *  has them and is long enough on the way back (`STRIDES_RUN_MINUTES`). */
 const plainEasy = (id: string) => id.replace(/_(strides|pickups)$/, "");
 const withStrides = (id: string) => {
   const strided = `${plainEasy(id)}_strides`;
-  return templateOf(strided) ? strided : id;
+  return (templateOf(strided)?.estimatedDuration ?? 0) >= STRIDES_RUN_MINUTES
+    ? strided
+    : id;
 };
 const hasStrides = (id: string) => id !== plainEasy(id);
 
