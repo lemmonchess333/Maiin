@@ -309,11 +309,13 @@ function returnsOf(one: Case) {
 }
 
 /** The most a week may hold over the longest week back before it: the larger
- *  of two fifths and 50 minutes. A return's shares step up faster than a
+ *  of two fifths and 55 minutes. A return's shares step up faster than a
  *  build's 15%, on the way to running the person has done, and runs come in
- *  tens of minutes. Tropos heuristics. */
+ *  tens of minutes and the long run in rungs of 2 km. It was 50 until Keep
+ *  fit had room to grow (B7): 200 minutes a week, 19 days off, is 127 and
+ *  then 182 where the plan's own is 224. Tropos heuristics. */
 const STEP_SHARE = 1.4;
-const STEP_MINUTES = 50;
+const STEP_MINUTES = 55;
 /** The most a long run grows by: half an hour, or a rung of 2 km where that
  *  is longer; and a minute, as weeks are read in whole ones. */
 const longStep = (pace: number) => Math.max((2 * pace) / 60, 30) + 1;

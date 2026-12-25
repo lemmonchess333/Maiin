@@ -368,9 +368,6 @@ describe("the taper retains quality only when the fitted build held it", () => {
     for (const more of [
       {},
       { runningBaseline: startingPoint("regular") },
-      // A building runner's build holds one a week from the fifth week,
-      // while their running still climbs toward the plan's (B2).
-      { runningBaseline: startingPoint("building") },
       { ...runDays(2), runningBaseline: startingPoint("regular") },
     ]) {
       const p = built("marathon", 16, more);
@@ -381,6 +378,22 @@ describe("the taper retains quality only when the fitted build held it", () => {
           { templateId: "sharpener_marathon" },
         ]);
     }
+  });
+
+  // B2: a building runner's build holds one a week from the fifth week, while
+  // their running still climbs toward the plan's. The marathon's sharpener is
+  // 24 hard minutes, over a fifth of the last taper week (two easy 30s and
+  // the session), so that one holds a gentler one (`buildingRunner`).
+  it("keeps a gentler one in the taper of a runner building a routine", () => {
+    const p = built("marathon", 16, {
+      runningBaseline: startingPoint("building"),
+    });
+    expect(quality(p.weeks.slice(0, 12).flat()).length).toBeGreaterThan(0);
+    expect(
+      p.weeks
+        .slice(12, -1)
+        .map((week) => quality(week).map((r) => r.templateId))
+    ).toEqual([["sharpener_marathon"], ["sharpener_marathon"], ["tempo_20"]]);
   });
 });
 

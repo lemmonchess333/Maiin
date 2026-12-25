@@ -3366,7 +3366,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     (tuning.difficulty !== "gentler" || (noBenchmark && w === firstTrialWeek));
   /* Run26 (2): a trail plan speaks in effort and holds no time trial: its
      sessions take no pace for one to set. */
-  if (!belowFloor && !detrained && !trail && holdsTimeTrials(blockPace)) {
+  if (!belowFloor && !detrained && !trail) {
     const fits = (w: number) =>
       w >= -preBlock &&
       w < lastRampWeek &&
@@ -3510,8 +3510,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const blockWeekRunsWithTrial = (w: number): ScheduledRunDay[] => {
     const week = blockWeekRuns(w);
     // Eng3 call 5: too soon after a break the week keeps its own session in
-    // the trial's place; the next trial stays where it was.
-    if (!trialWeeks.has(w) || trialWaits(comingBack, breaks, weekKeyOf(w)))
+    // the trial's place; the next trial stays where it was. So does one of a
+    // runner too slow for a trial, and the sessions after it stay the sizes
+    // they were: without the trials they climbed a size sooner each.
+    if (
+      !trialWeeks.has(w) ||
+      !holdsTimeTrials(blockPace) ||
+      trialWaits(comingBack, breaks, weekKeyOf(w))
+    )
       return week;
     if (tuning.difficulty === "gentler")
       return gentlerTrialWeek(week, {
@@ -5212,11 +5218,7 @@ export function generateRollingPlan(
      earlier where that week steps back; never in a week with no quality. */
   const noBenchmark = !input.easyPaceSPerKm;
   const trialFits = (k: number) =>
-    spec.timeTrials &&
-    !detrained &&
-    k >= 0 &&
-    !holdsNoQuality(k) &&
-    holdsTimeTrials(climbPace);
+    spec.timeTrials && !detrained && k >= 0 && !holdsNoQuality(k);
   const onTrialBeat = (k: number) => k > 1 && (k - 1) % TRIAL_EVERY_WEEKS === 0;
   /* Eng3 call 5 (running 13): the breaks between the runs, for the time
      trials that wait after one. */
@@ -5364,7 +5366,9 @@ export function generateRollingPlan(
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place, as a race block's does.
     const planned =
-      !holdsTrial(k) || trialWaits(comingBack, breaks, weekKeyOf(k))
+      !holdsTrial(k) ||
+      !holdsTimeTrials(climbPace) ||
+      trialWaits(comingBack, breaks, weekKeyOf(k))
         ? heldWeek(k)
         : gentler
           ? gentlerTrialWeek(heldWeek(k), {

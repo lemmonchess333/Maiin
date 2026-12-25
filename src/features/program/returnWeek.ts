@@ -1061,8 +1061,22 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       const isFirstAfter = indexOf(weekKey) <= weeksOfReturn(comingBack);
       // After the ladder a second hard session waits as the hills do.
       const oneHard = !!alternateWeeks && weekKey < hillsFrom(comingBack);
-      if (!isFirstAfter && !oneHard)
-        return onTheFlat(held(planned.map(asNextWeekend)), weekKey);
+      // An hour's easy run is the most in the two weeks after the return: the
+      // first may be the plan's step-back week, and the next then held one
+      // of 75 minutes, half as much again as any since the break.
+      const withinAnHour = (run: ScheduledRunDay) =>
+        isPlainEasy(run) &&
+        sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
+          ? as(run, easyWithin(LONGEST_EASY_MINUTES))
+          : run;
+      if (!isFirstAfter && !oneHard) {
+        const isSecondAfter = indexOf(weekKey) <= weeksOfReturn(comingBack) + 1;
+        const own = planned.map(asNextWeekend);
+        return onTheFlat(
+          held(isSecondAfter ? own.map(withinAnHour) : own),
+          weekKey
+        );
+      }
       // One more hard session than the return's last week, which held none
       // for someone who had run none before it, or whose session came too
       // soon in it.
@@ -1078,11 +1092,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
             );
       const after = held(
         daysBack(before.backToBack ? sessions : withoutWeekend(sessions)).map(
-          (run) =>
-            isPlainEasy(run) &&
-            sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
-              ? as(run, easyWithin(LONGEST_EASY_MINUTES))
-              : run
+          withinAnHour
         )
       );
       return onTheFlat(

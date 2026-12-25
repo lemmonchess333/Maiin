@@ -225,4 +225,20 @@ describe("a runner whose 3 km takes over 20 minutes", () => {
     expect(trials(33 * 60)).toBeGreaterThan(0);
     expect(trials(38 * 60)).toBe(0);
   });
+
+  // Each trial they no longer run counted as a step of the sessions, so the
+  // slowest runners reached 40 minutes of tempo before anyone else.
+  it("meets every session size no sooner than a quicker runner does", () => {
+    const quick = weeksAt(33 * 60);
+    const slow = weeksAt(38 * 60);
+    const hard = (id: string) => /^(tempo|cruise|progression)_/.test(id);
+    const sooner = slow.flatMap((week, i) =>
+      quick[i].ids.some((id) => id.startsWith("time_trial"))
+        ? []
+        : week.ids
+            .filter((id) => hard(id) && !quick[i].ids.includes(id))
+            .map((id) => `${week.plan}: ${id}, not ${quick[i].ids.join(" ")}`)
+    );
+    expect(sooner).toEqual([]);
+  });
 });
