@@ -92,6 +92,10 @@ is one of them, and the runner has no name and no "she" on a page.
   sizes the site draws them (`scripts/website/sitePhotos.ts`). A photograph
   may carry its sport's tint over its empty side, and words over one are
   measured at their worst patch.
+- **The hero's days** open that day further down the page. The week told is
+  the 10K's, so with another race picked they open that race's plan page.
+- **The shared card** on Social is the app's own, drawn from the told Monday
+  by `scripts/website/sharedCard.ts`; a test holds its words to the week.
 - **App screens** are captures of the real app on a made-up account that is
   the example runner (`src/website/screens/README.md`), shown as screens,
   or as a window onto part of one (`AppScreen`'s `from` and `shape`).
