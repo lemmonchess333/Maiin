@@ -46,6 +46,12 @@ describe("planning preference sanitation at the deployed boundary", () => {
         runningBaseline: { ...baseline, privateExtra: "omit" },
       }).runningBaseline
     ).toEqual(baseline);
+    // C1: how far the longest run was, which the save dropped.
+    expect(
+      sanitizeProfileData({
+        runningBaseline: { ...baseline, longestRunKm: 8.2 },
+      }).runningBaseline
+    ).toEqual({ ...baseline, longestRunKm: 8.2 });
   });
   it("pins client and server report validation, including contradictory and malformed evidence", () => {
     const values: unknown[] = [
@@ -78,6 +84,24 @@ describe("planning preference sanitation at the deployed boundary", () => {
       ])
         values.push({ ...baseline, [key]: value });
     }
+    // C1: the longest run's distance, optional, at 3:00 to 15:00 a km.
+    for (const longestRunKm of [
+      undefined,
+      null,
+      0,
+      -8,
+      3.9,
+      4,
+      8.2,
+      8.25,
+      20,
+      20.1,
+      100,
+      NaN,
+      Infinity,
+      "8",
+    ])
+      values.push({ ...baseline, longestRunKm });
     for (const confirmedAt of [
       "2026-02-30",
       "0000-01-01",

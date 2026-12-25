@@ -663,3 +663,49 @@ describe("a no-equipment plan with a doorway pull-up bar", () => {
       expect(NO_EQUIPMENT_EXERCISE_IDS.has(id), id).toBe(false);
   });
 });
+
+describe("a beginner's hamstrings (H1)", () => {
+  it("never holds a Nordic curl, whatever the kit, the injuries or a kit change", () => {
+    const build = (
+      equipment: string,
+      liftDays: number,
+      injuries: string[],
+      existingState?: PlanBuilderInput["existingState"]
+    ) =>
+      buildPlan({
+        primaryGoal: "general",
+        nutritionPhase: "recomp",
+        experience: "beginner",
+        bodyweightKg: 80,
+        sex: "female",
+        liftDays,
+        sessionMinutes: 60,
+        preferredSplit: "auto",
+        runMode: "freeform",
+        weeklyRunDays: 0,
+        equipment,
+        injuries,
+        currentDate: "2026-07-28",
+        ...(existingState ? { existingState, preserveHistory: true } : {}),
+      } as PlanBuilderInput).programState;
+    for (const liftDays of DAYS)
+      for (const injuries of [[], ["knee"], ["knee", "lower_back"]]) {
+        const gym = build("full_gym", liftDays, injuries);
+        for (const equipment of ["home_gym", "minimal", "no_equipment"]) {
+          const at = `${equipment} ${liftDays}d ${injuries.join("+")}`;
+          const moved = build(equipment, liftDays, injuries, gym);
+          for (const state of [build(equipment, liftDays, injuries), moved]) {
+            const held = lifts(state.workouts);
+            expect(
+              held.map((ex) => ex.exerciseId),
+              at
+            ).not.toContain("nordic-hamstring-curl");
+            expect(
+              held.filter((ex) => ex.notes?.includes("needs equipment")),
+              at
+            ).toEqual([]);
+          }
+        }
+      }
+  });
+});

@@ -5,6 +5,7 @@
  * temperature, so its sum is 3.6 × T + 64 °F whatever Magnus's constants:
  * the boundaries below are exact.
  */
+import { easyHeartRateCeiling } from "../hrZones";
 import { describe, it, expect } from "vitest";
 import { resolveRaceEnrichment } from "../racePace";
 import {
@@ -165,7 +166,7 @@ describe("heatAdjustmentFor", () => {
         measuredMaxHr: 190,
         hrLive: true,
       })?.hrCeiling
-    ).toBe(133);
+    ).toBe(150);
     // No live source, no measured max, or short repeats: paces stay.
     expect(
       heatAdjustmentFor({
@@ -195,11 +196,11 @@ describe("heatAdjustmentFor", () => {
 });
 
 describe("heatHeartRateCeiling", () => {
-  it("is the top of the session's own zone", () => {
+  it("is the easy ceiling for an easy or a long run, and a tempo's zone top", () => {
     const at = (sessionType: string) =>
       heatHeartRateCeiling({ sessionType, measuredMaxHr: 200, hrLive: true });
-    expect(at("easy")).toBe(140); // Z2 top, 70%
-    expect(at("long")).toBe(140);
+    expect(at("easy")).toBe(easyHeartRateCeiling(200, true));
+    expect(at("long")).toBe(158); // 79%
     expect(at("tempo")).toBe(180); // Z4 top, 90%
     expect(at("intervals")).toBeNull();
     expect(at("race")).toBeNull();

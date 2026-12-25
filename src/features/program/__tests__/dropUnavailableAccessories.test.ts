@@ -1,11 +1,13 @@
 /**
- * Lift14 — a new plan drops a supporting lift the person's kit can't do when
- * its day already trains the same muscle with one it can. A main lift, or a
- * supporting lift whose muscle nothing else on the day trains, keeps the
- * equipment filter's flag.
+ * A new plan drops a supporting lift the person's kit can't do (Lift14),
+ * whatever else its day trains (H1, December 2026). A main lift stays for
+ * the stand-in that follows, and a day is never left empty.
  */
 import { describe, it, expect } from "vitest";
-import { dropUnavailableAccessories } from "../matchTemplate";
+import {
+  dropUnavailableAccessories,
+  standInForMissingKit,
+} from "../matchTemplate";
 import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import { getExerciseById } from "@/lib/exercises";
 import type {
@@ -60,9 +62,15 @@ describe("dropUnavailableAccessories", () => {
     ).toEqual([["db-row"]]);
   });
 
-  it("keeps it, flagged, when nothing else on the day trains its muscle", () => {
-    const week = [day(press, pushdown)];
-    expect(dropUnavailableAccessories(week, "home_gym")[0]).toBe(week[0]);
+  it("drops it when nothing else on the day trains its muscle too", () => {
+    expect(
+      ids(dropUnavailableAccessories([day(press, pushdown)], "home_gym"))
+    ).toEqual([["db-shoulder-press"]]);
+  });
+
+  it("never leaves a day with no lifts", () => {
+    const alone = [day(pushdown)];
+    expect(dropUnavailableAccessories(alone, "home_gym")[0]).toBe(alone[0]);
   });
 
   it("keeps a main lift the kit can't do", () => {
@@ -126,5 +134,45 @@ describe("a new plan with an injury holds no supporting lift its kit can't do", 
         equipment
       ).toEqual([]);
     }
+  });
+});
+
+describe("standInForMissingKit at home (H1)", () => {
+  const sore = ["shoulder", "wrist"];
+  const incline = ex("incline-db-press", "horizontal_push", false);
+  const landmine = ex("landmine-press", "vertical_push", false);
+  const flat = ex("db-bench", "horizontal_push");
+  const raise = ex("lateral-raise", "vertical_push");
+  const stand = (week: WorkoutDay[], building: boolean) =>
+    ids(
+      standInForMissingKit(
+        week,
+        "home_gym",
+        sore,
+        undefined,
+        false,
+        "intermediate",
+        false,
+        building
+      )
+    );
+
+  it("gives a press the kit can't do the nearest one it can", () => {
+    expect(stand([day(incline, landmine, raise)], false)).toEqual([
+      ["incline-db-press", "db-bench", "lateral-raise"],
+    ]);
+  });
+
+  it("moves that lift up in a plan being built, and holds it once", () => {
+    expect(stand([day(incline, landmine, raise, flat)], true)).toEqual([
+      ["incline-db-press", "db-bench", "lateral-raise"],
+    ]);
+  });
+
+  it("keeps every slot in a plan the person has", () => {
+    const [kept] = stand([day(incline, landmine, raise, flat)], false);
+    expect(kept).toHaveLength(4);
+    expect(kept[3]).toBe("db-bench");
+    expect(kept).not.toContain("landmine-press");
   });
 });

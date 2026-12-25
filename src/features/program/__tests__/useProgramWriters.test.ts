@@ -1369,6 +1369,7 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
       weeklyRunDaysTarget: 3,
     });
     const built = regenerateRacePlan({
+      record: null,
       profile: mockProfile as never,
       raceGoal,
       recentLayoff: "none",

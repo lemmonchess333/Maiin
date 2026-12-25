@@ -95,6 +95,9 @@ export interface PlanShapeSlot {
 
 /** A week of the plan, as the picture draws it. */
 export interface PlanShapeWeek extends PlanShapeSlot {
+  /** What the week is for a runner coming back (`returnWeekNote`), in place
+   *  of the plan's own line for it. */
+  returnNote?: string;
   /** The lift sessions the week plans, and their minutes
    *  (`estimateSessionMinutes`). Race week's one short session is one. */
   liftSessions: number;

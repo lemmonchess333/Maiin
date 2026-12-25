@@ -59,6 +59,7 @@ export function recentRunningContext(
       0,
       ...inLongWindow.map((run) => run.duration / 60)
     ),
+    longestKm: Math.max(0, ...inLongWindow.map((run) => run.distance / 1000)),
     latestDate: eligible.map(runEvidenceDate).sort().at(-1) ?? null,
   };
 }

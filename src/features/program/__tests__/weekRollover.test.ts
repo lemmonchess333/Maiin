@@ -426,6 +426,7 @@ describe("a race week built mid-week (Run19, R21)", () => {
   ) =>
     onDay(saturday, () =>
       regenerateRacePlan({
+        record: null,
         profile: plan.profile,
         raceGoal: plan.profile.raceGoal!,
         weekSchedule: plan.profile.weekSchedule ?? [],

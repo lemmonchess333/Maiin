@@ -3,11 +3,25 @@ import RecentRunningContext from "./RecentRunningContext";
 import { localDateString } from "@/lib/dateHelpers";
 import {
   isRunningBaseline,
+  longestRunKmIsOff,
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
-import { blankRunningStart } from "@/features/program/runningStartDraft";
+import {
+  blankRunningStart,
+  recordedLongestKm,
+} from "@/features/program/runningStartDraft";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { distanceUnitLabel } from "@/lib/distanceUnits";
+import { longRunDistanceLabel } from "@/lib/runLabels";
+import {
+  LONGEST_RUN_KM_HELP,
+  LONGEST_RUN_KM_OFF,
+  longestRunKmFromText,
+  longestRunKmText,
+} from "@/lib/sizingPace";
 import type { RaceGoalPlannerState } from "@/lib/raceGoalPlanner";
 import Button from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import Select from "@/components/ui/Select";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -17,7 +31,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
  * up or changed with no starting point takes one from the runs recorded in
  * the last four weeks, which the editor fills in (`fromRecent`) and this
  * says in a line with a way to change it; with none, it asks for the two
- * numbers. What it shows is what the save keeps. Someone new to running
+ * numbers, and how far the longest run was, which is optional (C1). What it shows is what the save keeps. Someone new to running
  * starts from setup's "New to running" instead (Run20 (5); the starter goal
  * Run9 reopened for them), not from here.
  */
@@ -39,20 +53,27 @@ export default function RunningBaselineSettings({
   defaultExperience?: RunningBaseline["experience"];
 }) {
   const today = localDateString();
+  const unit = useDistanceUnit();
+  /* The distance as it is being typed ("8."), which its kilometres don't
+     hold; the stored figure's own once it isn't. */
+  const [distanceText, setDistanceText] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const empty = blankRunningStart(defaultExperience, today);
   const edit = (patch: Partial<RunningBaseline>) => {
     // Typing keeps the questions open, so they don't give way to the
     // summary the moment both numbers are valid.
     setEditing(true);
+    const { longestRunKm, ...rest } = { ...(value ?? empty), ...patch };
     onChange({
-      ...(value ?? empty),
-      ...patch,
+      ...rest,
+      // Left out when it is blank: the save takes no undefined.
+      ...(longestRunKm === undefined ? {} : { longestRunKm }),
       confirmedAt: today,
       source: "self_reported",
     });
   };
   const valid = isRunningBaseline(value);
+  const distanceOff = longestRunKmIsOff(value);
   const asking = value !== null && (editing || !valid);
   return (
     <section aria-label="Running starting point" className="space-y-2">
@@ -78,7 +99,11 @@ export default function RunningBaselineSettings({
                   : "your running"
               }: about ${value.weeklyMinutes} min a week, longest run ${
                 value.longestRunMinutes
-              } min.`}
+              } min${
+                value.longestRunKm
+                  ? `, ${longRunDistanceLabel(value.longestRunKm, unit)}`
+                  : ""
+              }.`}
             </InlineNumerals>
           </p>
           {fromRecent && (
@@ -115,7 +140,11 @@ export default function RunningBaselineSettings({
             ).map(([key, label, max]) => (
               <label
                 key={key}
-                className="block space-y-2 text-xs text-muted-foreground"
+                className={cn(
+                  "block space-y-2 text-xs text-muted-foreground",
+                  // The longest run's two boxes share a row, under the week's.
+                  key === "weeklyMinutes" && "col-span-2"
+                )}
               >
                 <span>{label}</span>
                 <input
@@ -130,18 +159,52 @@ export default function RunningBaselineSettings({
                     value[key] < 10 ||
                     value[key] > max ||
                     (key === "longestRunMinutes" &&
-                      value[key] > value.weeklyMinutes)
+                      (value[key] > value.weeklyMinutes || distanceOff))
                   }
                   value={value[key] || ""}
                   onChange={(e) => edit({ [key]: Number(e.target.value) })}
                 />
               </label>
             ))}
+            <label className="block space-y-2 text-xs text-muted-foreground">
+              <span>Longest run, {distanceUnitLabel(unit)}</span>
+              <input
+                className="ds-input min-h-11 w-full font-mono tabular-nums placeholder:text-muted-foreground"
+                inputMode="decimal"
+                placeholder="Optional"
+                aria-invalid={distanceOff}
+                value={
+                  distanceText ?? longestRunKmText(value.longestRunKm, unit)
+                }
+                onChange={(e) => {
+                  const typed = e.target.value
+                    .replace(/[^\d.,]/g, "")
+                    .slice(0, 5);
+                  setDistanceText(typed);
+                  edit({ longestRunKm: longestRunKmFromText(typed, unit) });
+                }}
+                onBlur={() => setDistanceText(null)}
+              />
+            </label>
           </div>
           {!valid && (
-            <p role="status" className="text-xs text-muted-foreground">
-              Your running in a usual week, and your longest run lately. The
-              longest run is part of the week, so it can’t be more.
+            <p
+              role="status"
+              className={cn(
+                "text-xs",
+                distanceOff
+                  ? "text-destructive-strong"
+                  : "text-muted-foreground"
+              )}
+            >
+              {distanceOff
+                ? LONGEST_RUN_KM_OFF
+                : "Your running in a usual week, and your longest run lately. The longest run is part of the week, so it can’t be more."}
+            </p>
+          )}
+          {value.longestRunKm === undefined && (
+            <p className="text-xs text-muted-foreground">
+              {LONGEST_RUN_KM_HELP}
             </p>
           )}
           <label className="block space-y-2 text-xs text-muted-foreground">
@@ -190,18 +253,23 @@ export default function RunningBaselineSettings({
         </>
       )}
       <RecentRunningContext
-        onUse={(context) =>
+        onUse={(context) => {
+          const { longestRunKm: _replaced, ...rest } = value ?? empty;
           onChange({
-            ...(value ?? empty),
+            ...rest,
             weeklyMinutes: Math.max(
               Math.round(context.longestMinutes),
               Math.round(context.averageWeeklyMinutes)
             ),
             longestRunMinutes: Math.round(context.longestMinutes),
+            ...recordedLongestKm(
+              context.longestKm,
+              Math.round(context.longestMinutes)
+            ),
             source: "recorded",
             confirmedAt: today,
-          })
-        }
+          });
+        }}
       />
     </section>
   );

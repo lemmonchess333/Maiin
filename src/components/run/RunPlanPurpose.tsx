@@ -26,7 +26,12 @@ export default function RunPlanPurpose({
   const neighbours = run ? adjacentDemandingRuns(run, runDays) : [];
   const timeLimit = !run?.userOverride ? run?.timeLimit : undefined;
   const trainingBasis = !run?.userOverride ? run?.trainingBasis : undefined;
-  const about = template ? runSessionAbout(template, { racePace }) : null;
+  const about = template
+    ? runSessionAbout(template, {
+        racePace,
+        timedForNow: trainingBasis?.reason === "timed",
+      })
+    : null;
   if (!about && !purpose && !neighbours.length && !timeLimit && !trainingBasis)
     return null;
   const days = [
@@ -37,7 +42,8 @@ export default function RunPlanPurpose({
   return (
     <RunPurpose>
       <RunAbout about={about} why={purpose} />
-      {trainingBasis && (
+      {/* A long run by time gives its reason above (`returnRunWhy`). */}
+      {trainingBasis && trainingBasis.reason !== "timed" && (
         <p className="text-sm text-muted-foreground leading-relaxed mt-2">
           {trainingBasis.reason === "experience"
             ? "Easy running while your running builds towards the plan."

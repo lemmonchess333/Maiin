@@ -26,6 +26,23 @@ function makeDay(
 }
 
 describe("weekRoleNote", () => {
+  it("says what a week of a return is in place of the taper (A2)", () => {
+    const week = {
+      phase: "taper",
+      raceWeek: false,
+      lighter: true,
+      runStepBack: false,
+      returnNote: "First week back: every run is easy.",
+      liftSessions: 2,
+      runs: 4,
+      longKm: 12,
+    } as const;
+    expect(weekRoleNote({ kind: "race" }, week)).toBe(week.returnNote);
+    expect(
+      weekRoleNote({ kind: "race" }, { ...week, phase: "race", raceWeek: true })
+    ).toMatch(/Race week/);
+  });
+
   it("explains hybrid taper, race week, and combined step-back weeks", () => {
     expect(
       weekRoleNote(

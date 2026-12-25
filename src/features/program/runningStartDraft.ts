@@ -1,3 +1,4 @@
+import { isLongestRunKm } from "@/lib/sizingPace";
 import type { RunningBaseline } from "./runningBaseline";
 
 /* The run plan editor's starting points, beside the plan's own module
@@ -19,6 +20,17 @@ export function blankRunningStart(
   };
 }
 
+/** The longest recorded run's distance, to a tenth of a
+ *  kilometre (C1); left out where the recordings' longest distance and
+ *  longest time don't go together. */
+export function recordedLongestKm(
+  km: number,
+  minutes: number
+): Pick<RunningBaseline, "longestRunKm"> {
+  const longestRunKm = Math.round(km * 10) / 10;
+  return isLongestRunKm(longestRunKm, minutes) ? { longestRunKm } : {};
+}
+
 /**
  * A starting point from the runs recorded in the last four weeks, and the
  * longest of the last 30 days (`recentRunningContext`), or null with none.
@@ -32,6 +44,7 @@ export function baselineFromRecentRunning(
     count: number;
     averageWeeklyMinutes: number;
     longestMinutes: number;
+    longestKm: number;
   },
   confirmedAt: string,
   experience: RunningBaseline["experience"]
@@ -50,6 +63,7 @@ export function baselineFromRecentRunning(
     experience,
     weeklyMinutes: weekly,
     longestRunMinutes: longest,
+    ...recordedLongestKm(context.longestKm, longest),
     confirmedAt,
     source: "recorded",
   };

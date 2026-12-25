@@ -17,7 +17,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 /* The reach is `raceLongRunReach`'s suite, on the real engine; here, the
    sheet's words and order for whatever it answers. */
 const reachStub = vi.hoisted(() => ({
-  value: null as null | { longestKm: number; raceKm: number; fullKm: number },
+  value: null as RaceLongRunReach | null,
 }));
 vi.mock("@/features/program/raceWeeksAhead", async (importOriginal) => ({
   ...(await importOriginal<
@@ -28,7 +28,9 @@ vi.mock("@/features/program/raceWeeksAhead", async (importOriginal) => ({
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import FellBehindSheet from "../FellBehindSheet";
+import type { RaceLongRunReach } from "@/features/program/runPlanTiming";
 import type { UserProfile } from "@/lib/auth";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import {
   APPLIED,
   type ProgramOutcome,
@@ -146,12 +148,14 @@ describe("FellBehindSheet", () => {
   });
 
   it("disables all buttons during an in-flight action (double-tap guard)", async () => {
-    // Make the writer slow so we can observe the disabled state.
+    // Hold the writer open so we can observe the disabled state: a 50 ms
+    // timer had run out by the second tap on a busy machine.
+    let finish: (outcome: ProgramOutcome) => void = () => {};
     const dismissFellBehindPrompt = vi.fn(
       () =>
-        new Promise<ProgramOutcome>((resolve) =>
-          setTimeout(() => resolve(APPLIED), 50)
-        )
+        new Promise<ProgramOutcome>((resolve) => {
+          finish = resolve;
+        })
     );
     const realignRacePlan = vi.fn(async () => {});
     const onRaceMoved = vi.fn();
@@ -177,6 +181,8 @@ describe("FellBehindSheet", () => {
     // Other buttons are disabled — a second click on Realign shouldn't fire.
     fireEvent.click(screen.getByRole("button", { name: /Realign my plan/i }));
     expect(realignRacePlan).not.toHaveBeenCalled();
+    finish(APPLIED);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 
@@ -280,6 +286,19 @@ describe("FellBehindSheet — a race out of reach", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("says a long run by time in minutes, as no pace is known (C1)", () => {
+    reachStub.value = {
+      longestKm: 12,
+      longestMinutes: 75,
+      raceKm: 21.1,
+      fullKm: 20,
+    };
+    setup({ recentLayoff: "detrained", raceReach: half() });
+    expect(
+      screen.getByText(/gets to 1 h 15 min\. A half marathon is 21\.1 km\./)
+    ).toBeInTheDocument();
+  });
+
   it("in miles for a reader in miles", () => {
     setup({ recentLayoff: "detrained", raceReach: half("mi") });
     expect(
@@ -318,6 +337,93 @@ describe("FellBehindSheet — a race out of reach", () => {
     expect(
       screen.getByRole("button", { name: /My race moved/i })
     ).toBeInTheDocument();
+  });
+});
+
+/**
+ * A2: opening the app after a break rebuilds the week for the return
+ * before this sheet shows, so a rebuild has nothing left to change and a
+ * score of the week away says nothing.
+ */
+describe("FellBehindSheet, once the week is already eased", () => {
+  beforeEach(() => {
+    reachStub.value = null;
+  });
+  /** Back on Monday 16 November, the week's sessions `hard`. */
+  const eased = (
+    daysOff: number,
+    today = "2026-11-18",
+    hard = 0
+  ): ComponentProps<typeof FellBehindSheet>["raceReach"] => ({
+    programState: {
+      runPlan: {
+        comingBack: { back: "2026-11-16", lastRun: "2026-10-30", daysOff },
+      },
+      runDays: Array.from({ length: hard }, () => ({
+        weekKey: localWeekKey(parseLocalDate(today)),
+        templateId: "4x1k",
+        date: today,
+      })),
+    } as never,
+    profile: {} as UserProfile,
+    recentRuns: [],
+    today,
+  });
+
+  it.each([
+    [12, 0, "This week is already easier", /eases you back in and builds/],
+    [28, 0, "This week is already easier", /eases you back in/],
+    [
+      8,
+      1,
+      "This week has one harder session",
+      /starts with an easy run and holds one harder session\. Then/,
+    ],
+    [8, 0, "This week is already easier", /starts with an easy run\. Then/],
+  ] as const)(
+    "%i days off, %i hard sessions: says so, with no score and no rebuild",
+    (daysOff, hard, line, body) => {
+      setup({
+        recentLayoff: "gap",
+        raceReach: eased(daysOff, "2026-11-18", hard),
+      });
+      expect(screen.getByText(line)).toBeInTheDocument();
+      expect(screen.getByText(body)).toBeInTheDocument();
+      expect(screen.queryByText(/of 4 runs/)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Realign|Rebuild/ })
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /race/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Not now/i })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("the week after says it holds one harder session", () => {
+    setup({ recentLayoff: "gap", raceReach: eased(12, "2026-11-25", 1) });
+    expect(
+      screen.getByText("This week has one harder session")
+    ).toBeInTheDocument();
+  });
+
+  it("leads with moving a race it can't build up to, and offers no rebuild", () => {
+    reachStub.value = { longestKm: 12, raceKm: 21.1, fullKm: 20 };
+    const { onRaceMoved } = setup({
+      recentLayoff: "detrained",
+      raceReach: {
+        ...eased(28)!,
+        profile: { raceGoal: { distance: "half" } } as UserProfile,
+      },
+    });
+    expect(screen.getByText(/By race day/).textContent).not.toMatch(/rebuild/);
+    fireEvent.click(screen.getByRole("button", { name: /Move my race/i }));
+    expect(onRaceMoved).toHaveBeenCalled();
+  });
+
+  it("the weeks after are back to the plan's own register", () => {
+    setup({ recentLayoff: "gap", raceReach: eased(12, "2026-12-02") });
+    expect(screen.getByText(/1 of 4 runs/)).toBeInTheDocument();
   });
 });
 

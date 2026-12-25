@@ -16,6 +16,7 @@ import {
 } from "../runScheduler";
 import type { RunningBaseline } from "../runningBaseline";
 import type { DatedRun } from "../layoffDetection";
+import { plannedLongRunKm } from "../raceLongRunCheck";
 import { newRunnerUntil } from "../newRunner";
 import type { RaceBlockInputs, ScheduledRunDay } from "../programTypes";
 import { generateSchedule } from "@/lib/scheduleUtils";
@@ -116,6 +117,12 @@ const longKm = (runs: readonly ScheduledRunDay[]) =>
       .filter((run) => run.type === "long")
       .map((run) => template(run.templateId).config.targetDistanceKm ?? 0)
   );
+/** The long run's own rung, before the first week ran it by time (C1). */
+const plannedKm = (runs: readonly ScheduledRunDay[]) =>
+  Math.max(0, ...runs.map(plannedLongRunKm));
+const minutes = (runs: readonly ScheduledRunDay[]) =>
+  template(runs.find((run) => run.type === "long")!.templateId)
+    .estimatedDuration;
 const peakKm = (weeks: readonly ScheduledRunDay[][]) =>
   Math.max(...weeks.map(longKm));
 const hard = (run: ScheduledRunDay) =>
@@ -128,12 +135,16 @@ describe("a block set up with no benchmark and no runs read", () => {
   const first = rebuilt(made, "half", 16, 1, usualRuns(week(1), 390));
 
   it("is sized at the template minutes, and keeps no pace", () => {
-    // The template minutes read a 100-minute longest run as the 18 km rung.
-    expect(longKm(made.weeks[0])).toBe(18);
+    // The template minutes read a 100-minute longest run as the 18 km rung,
+    // which the first week runs by time until there is a pace (C1).
+    expect(plannedKm(made.weeks[0])).toBe(18);
+    expect(longKm(made.weeks[0])).toBe(0);
+    expect(minutes(made.weeks[0])).toBe(90);
     expect(made.blockInputs).toEqual({
       startingPoint: raceBlockStartingPoint(REGULAR),
       runsPaceSPerKm: null,
-      heldLongKm: 18,
+      // No distance held: a run by time isn't one (C1).
+      heldLongKm: 0,
     });
   });
 
@@ -322,7 +333,7 @@ describe("a plan kept from before the inputs were", () => {
     plan("half", 16, { planTotalWeeks: 16, recentRuns: runs });
 
   it("reads as it did: the runs' pace, the template minutes with none", () => {
-    expect(longKm(carried(null).weeks[0])).toBe(18);
+    expect(plannedKm(carried(null).weeks[0])).toBe(18);
     expect(carried(null).blockInputs).toBeUndefined();
     expect(longKm(carried(usualRuns(START, 390)).weeks[0])).toBe(14);
   });

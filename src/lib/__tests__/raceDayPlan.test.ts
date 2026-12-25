@@ -222,3 +222,19 @@ describe("buildRaceDayPlan — marathon weekly-volume durability (R1)", () => {
     expect(vm.note).not.toMatch(/guarantee|will run|safe/i);
   });
 });
+
+describe("a runner just back from a break (A2)", () => {
+  it("says the times are from before it, and the times don't change", () => {
+    const now = buildRaceDayPlan({ distance: "half", runFitness: fitness })!;
+    const back = buildRaceDayPlan({
+      distance: "half",
+      runFitness: fitness,
+      beforeBreak: true,
+    })!;
+    expect(back.note).toBe(
+      "Paced from your running before the break. Start slower if it feels hard."
+    );
+    expect(back.splits).toEqual(now.splits);
+    expect(JSON.stringify(back)).not.toMatch(/recent running/);
+  });
+});

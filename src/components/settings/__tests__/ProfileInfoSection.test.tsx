@@ -90,7 +90,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
     renderSection(makeProfile());
     expect(
       screen.getByRole("radiogroup", {
-        name: "Sex (used for calorie estimates)",
+        name: "Sex (used for calories and first weights)",
       })
     ).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Age range" })).toBeNull();
@@ -100,7 +100,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("shows the sex the calorie maths reads", () => {
     renderSection(makeProfile({ sex: "female", gender: "male" }));
     const group = screen.getByRole("radiogroup", {
-      name: "Sex (used for calorie estimates)",
+      name: "Sex (used for calories and first weights)",
     });
     const female = screen.getByRole("radio", { name: "Female" });
     expect(female.getAttribute("aria-checked")).toBe("true");
@@ -313,7 +313,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("handles an unset sex (Not set the one radio checked) without crashing", () => {
     renderSection(makeProfile({ sex: undefined, gender: "unspecified" }));
     const group = screen.getByRole("radiogroup", {
-      name: "Sex (used for calorie estimates)",
+      name: "Sex (used for calories and first weights)",
     });
     const on = group.querySelectorAll('[role="radio"][aria-checked="true"]');
     expect(on).toHaveLength(1);
@@ -600,7 +600,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
 
   it("rejects a cleared (0) weight: no write, value restored", async () => {
     const { updateProfile } = renderSection(makeProfile());
-    const input = type(/weight/i, "0");
+    const input = type(/^weight/i, "0");
     await Promise.resolve();
     expect(updateProfile).not.toHaveBeenCalled();
     expect(queueWeightEntry).not.toHaveBeenCalled();
@@ -609,7 +609,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
 
   it("rejects an implausible weight (>350), restores previous", async () => {
     const { updateProfile } = renderSection(makeProfile());
-    const input = type(/weight/i, "999");
+    const input = type(/^weight/i, "999");
     await Promise.resolve();
     expect(updateProfile).not.toHaveBeenCalled();
     expect(queueWeightEntry).not.toHaveBeenCalled();
@@ -618,7 +618,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
 
   it("logs a plausible changed weight as today's weigh-in", async () => {
     const { updateProfile } = renderSection(makeProfile());
-    type(/weight/i, "82");
+    type(/^weight/i, "82");
     await Promise.resolve();
     // Through the weigh-in queue, which writes the log row and the
     // profile's weight and macros together, as a weigh-in from Home does.
@@ -631,8 +631,8 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
     // holds, which still says 75: putting 82 back to 75 matched it and
     // saved nothing, leaving 82 stored and 75 on screen.
     renderSection(makeProfile());
-    type(/weight/i, "82");
-    type(/weight/i, "75");
+    type(/^weight/i, "82");
+    type(/^weight/i, "75");
     await Promise.resolve();
     expect(queueWeightEntry).toHaveBeenNthCalledWith(
       2,
@@ -645,7 +645,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
   it("re-reads the profile once the weight is written", async () => {
     const refreshProfile = vi.fn(async () => {});
     renderSection(makeProfile(), refreshProfile);
-    type(/weight/i, "82");
+    type(/^weight/i, "82");
     await vi.waitFor(() => expect(refreshProfile).toHaveBeenCalledTimes(1));
     expect(flushQueuedWeights).toHaveBeenCalledWith("u-1");
   });
@@ -742,7 +742,7 @@ describe("ProfileInfoSection — cleared-field guards on weight/height blur", ()
 
   it("writes nothing when a field is left as it was", async () => {
     const { updateProfile } = renderSection(makeProfile());
-    fireEvent.blur(screen.getByLabelText(/weight/i));
+    fireEvent.blur(screen.getByLabelText(/^weight/i));
     fireEvent.blur(screen.getByLabelText(/height/i));
     await Promise.resolve();
     expect(updateProfile).not.toHaveBeenCalled();

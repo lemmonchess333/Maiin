@@ -53,6 +53,22 @@ describe("eveOfLongRun", () => {
     expect(eve).toEqual({ templateName: "Long 20K", estimatedDuration: 110 });
   });
 
+  it("times the run at the pace the plan times it at", () => {
+    // 20 km at the 7:00 /km they said they run: 2 h 20, not the 110 min the
+    // library's row says.
+    const eve = eveOfLongRun(
+      "2026-07-11",
+      program([day("2026-07-12", "long_20k")]),
+      {
+        runningBaseline: {
+          longestRunMinutes: 70,
+          longestRunKm: 10,
+        },
+      } as never
+    );
+    expect(eve?.estimatedDuration).toBe(140);
+  });
+
   it("null when tomorrow is not a long run, or the long run is small", () => {
     expect(
       eveOfLongRun("2026-07-11", program([day("2026-07-12", "tempo_20")]))

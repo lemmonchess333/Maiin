@@ -146,6 +146,7 @@ const SIX_REP_FLOOR_IDS = Object.freeze([
   "decline-db-press",
   "farmers-carry",
   "front-raise",
+  "goblet-box-squat",
   "goblet-squat",
   "hammer-curl",
   "incline-db-curl",
