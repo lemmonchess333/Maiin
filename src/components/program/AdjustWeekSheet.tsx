@@ -37,6 +37,7 @@
  * which the plan has already cut. The sheet owns the A6 eased-week marker
  * itself, so a caller cannot forget it.
  */
+import { isRunWalkTemplateId } from "@/lib/workoutTemplates";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarMinus, Feather } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
@@ -106,6 +107,8 @@ interface AdjustWeekSheetProps {
   pause?: RunPause | null;
   /** D2: save what the person said. A refusal is said by the writer. */
   changeRunPause: (change: RunPauseChange) => Promise<ProgramOutcome>;
+  /** D2, D3: called once it is saved, for what follows it in race week. */
+  onRunPauseChanged?: (change: RunPauseChange) => void;
   /**
    * Apply the whole easier week as ONE command; resolves to the number of
    * runs the SERVER actually changed, or null if it failed.
@@ -244,6 +247,32 @@ function ChoiceRow({
   );
 }
 
+/** The runs from today, in one string, to tell a week that changed. */
+const runsLeftOf = (runDays: readonly ScheduledRunDay[], today: string) =>
+  runDays
+    .filter((run) => (run.date ?? "") >= today)
+    .map((run) => `${run.date} ${run.userOverride || run.templateId}`)
+    .join(",");
+
+/** What to say once a change has landed. A new runner's week can be as easy
+ *  as this already, and one taken back the same day is as it was. */
+function pauseSavedAs(
+  change: RunPauseChange,
+  pause: RunPause | null,
+  before: string,
+  after: string
+): keyof typeof PAUSE_SAVED {
+  if (change.kind === "better")
+    return pause?.undo &&
+      runsLeftOf(pause.undo.runDays, localDateString()) === after
+      ? "takenBack"
+      : "better";
+  if (change.kind === "same") return "same";
+  if (change.pause === "ladder") return "ladder";
+  if (runsAreOff({ kind: change.pause })) return "off";
+  return before === after ? "unchanged" : "eased";
+}
+
 export default function AdjustWeekSheet({
   open,
   unit,
@@ -256,6 +285,7 @@ export default function AdjustWeekSheet({
   revertCrowdedWeek,
   pause = null,
   changeRunPause,
+  onRunPauseChanged,
   applyEaseWeek,
   revertEaseWeek,
   easedThisWeek = false,
@@ -296,6 +326,10 @@ export default function AdjustWeekSheet({
     setStep((current) => applyStepInputs(current, inputs));
   }
   const canCut = crowdedWeekChoices(runDays, todayKey, crowdedWeek).length > 0;
+  // Run-walk runs have no faster ones to swap: its plan's card repeats a week.
+  const runWalks =
+    swaps.length === 0 &&
+    runDays.some((rd) => isRunWalkTemplateId(rd.userOverride || rd.templateId));
   const cutRuns = runDays.filter(isNotThisWeek).length;
   const [applying, setApplying] = useState(false);
   const [undoing, setUndoing] = useState(false);
@@ -486,11 +520,18 @@ export default function AdjustWeekSheet({
     }
   };
 
+  // The week as it stands once a change has landed, renders after the tap.
+  const runsLeftRef = useRef("");
+  useEffect(() => {
+    runsLeftRef.current = runsLeftOf(runDays, todayKey);
+  });
+
   /** D2: save what was said about something that hurts, or an illness. */
   const savePause = async (change: RunPauseChange) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
     setApplying(true);
+    const runsLeft = runsLeftOf(runDays, todayKey);
     try {
       // A refusal or a failed save has already been said by the writer.
       if (!changeStands(await changeRunPause(change))) return;
@@ -499,18 +540,13 @@ export default function AdjustWeekSheet({
         clearEasedWeekKey(uid);
         track("adjust_week_applied", { action: "changed" });
       }
-      // Yes to the bone question has more to say, on this sheet.
+      // The bone question's answer has more to say, on this sheet.
       if (change.kind === "same" && change.bone !== undefined) return;
       toast.success(
-        change.kind === "pause"
-          ? change.pause === "ladder"
-            ? PAUSE_SAVED.ladder
-            : runsAreOff({ kind: change.pause })
-              ? PAUSE_SAVED.off
-              : PAUSE_SAVED.eased
-          : PAUSE_SAVED[change.kind]
+        PAUSE_SAVED[pauseSavedAs(change, pause, runsLeft, runsLeftRef.current)]
       );
       close(false);
+      onRunPauseChanged?.(change);
     } catch (err) {
       logger.error("[adjustWeek] run change failed", err);
       toast.error("Couldn’t change your runs. Try again.");
@@ -618,7 +654,9 @@ export default function AdjustWeekSheet({
                   </span>
                 </div>
                 <p className="text-micro text-muted-foreground">
-                  More time after all? They go back on their own days.
+                  {cutRuns === 1
+                    ? "More time after all? It goes back on its own day."
+                    : "More time after all? They go back on their own days."}
                 </p>
                 <Button
                   variant="sport-tinted"
@@ -644,7 +682,7 @@ export default function AdjustWeekSheet({
               />
             ))}
             {INTENTS.filter((i) =>
-              i.id === "crowded" ? canCut : !easedThisWeek
+              i.id === "crowded" ? canCut : !easedThisWeek && !runWalks
             ).map((i) => (
               <ChoiceRow
                 key={i.id}

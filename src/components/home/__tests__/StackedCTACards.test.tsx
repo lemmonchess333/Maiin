@@ -823,6 +823,7 @@ describe("StackedCTACards — a session under way", function () {
           body: "Running comes back when you say so.",
           off: true,
           target: "/program?tab=run&adjust=1",
+          action: "How is it?",
         },
       },
       navigate

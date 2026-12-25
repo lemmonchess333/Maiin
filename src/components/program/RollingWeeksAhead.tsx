@@ -10,6 +10,7 @@
  *
  * Worked out when it is opened, as the race plan's is.
  */
+import { AHEAD_WHILE_PAUSED } from "@/lib/runPause";
 import { useMemo, useState } from "react";
 import PurposeDisclosure from "@/components/ui/PurposeDisclosure";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -101,7 +102,11 @@ export default function RollingWeeksAhead(props: RollingWeeksAheadProps) {
   return (
     <PurposeDisclosure label="The weeks ahead" onToggle={setOpen}>
       <p>
-        <InlineNumerals>{`The next ${ROLLING_WEEKS_SHOWN} weeks as the plan stands today. Each week is set when it starts, from what you’ve run.`}</InlineNumerals>
+        <InlineNumerals>
+          {props.programState?.runPlan?.pause
+            ? AHEAD_WHILE_PAUSED
+            : `The next ${ROLLING_WEEKS_SHOWN} weeks as the plan stands today. Each week is set when it starts, from what you’ve run.`}
+        </InlineNumerals>
       </p>
       {open && (
         <SectionErrorBoundary sectionName="rolling-weeks-ahead">

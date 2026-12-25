@@ -31,6 +31,8 @@ import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import { buildWeeksLeft } from "@/features/program/nearRace";
+import { runsAreOff } from "@/lib/runPause";
 import OpenDayCard from "@/components/program/OpenDayCard";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
@@ -1045,6 +1047,12 @@ function ProgramInner() {
             localWeekKey(parseLocalDate(todayKey))
           )?.hard === 0
         }
+        // With the race's taper next there is no building left to do.
+        buildsAgain={
+          profile?.runMode !== "race_prep" ||
+          !profile.raceGoal ||
+          (buildWeeksLeft(profile.raceGoal, todayKey) ?? 1) > 0
+        }
         sport={liftDayCount === 0 ? "run" : "lift"}
         onApply={handleApplyDeload}
       />
@@ -1371,6 +1379,7 @@ function ProgramInner() {
                 : null
             }
             onQuickStart={openQuickStart}
+            runsOff={runsAreOff(programState.runPlan?.pause)}
           />
           {!shouldMountRunSection && deloadBannerNode}
         </div>

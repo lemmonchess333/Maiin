@@ -34,6 +34,7 @@ import ExerciseThumb from "@/components/program/ExerciseThumb";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
+import { AHEAD_WHILE_PAUSED } from "@/lib/runPause";
 import WeekRhythmStrip from "@/components/program/plan/WeekRhythmStrip";
 import WeekResetCard, {
   type WeekResetOutcome,
@@ -497,6 +498,11 @@ export default function TrainingPlan() {
                     ]}
                   />
                 )}
+              {programState.runPlan?.pause && (
+                <p className="text-sm text-muted-foreground">
+                  {AHEAD_WHILE_PAUSED}
+                </p>
+              )}
               <Card size="compact" tone="flat">
                 <PlanShapeChart
                   outline={planShapeView.outline}

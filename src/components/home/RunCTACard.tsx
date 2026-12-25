@@ -11,7 +11,7 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import { runHeroLine, type HeroEasyPace, type HeroLine } from "@/lib/homeHero";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
@@ -121,7 +121,7 @@ export default function RunCTACard({
   startTarget: string;
   /** The confirmed easy pace, s/km (`planningEasyPaceSPerKm`), for the
    *  line of an easy or long run. */
-  easyPaceSPerKm?: number | null;
+  easyPaceSPerKm?: HeroEasyPace;
   /** The confirmed interval pace, s/km (`plannedIntervalPaceSPerKm`): the
    *  rest an interval session's line states (deep dive D15). */
   intervalPaceSPerKm?: number | null;

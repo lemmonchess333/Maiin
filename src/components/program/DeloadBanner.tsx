@@ -49,6 +49,8 @@ interface DeloadBannerProps {
   /** The week is a runner's first back from a break, which a run-only plan
    *  says in place of the taper's line. */
   returning?: boolean;
+  /** Whether a week to build in is left after it, in a race plan. */
+  buildsAgain?: boolean;
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
    *  when a session not done is skipped, so the banner says why. */
   raceRest?: boolean;
@@ -112,6 +114,7 @@ export default function DeloadBanner({
   raceWeek,
   raceRest = false,
   returning = false,
+  buildsAgain = true,
   onApply,
   dismissed: dismissedProp,
   onDismiss,
@@ -134,7 +137,9 @@ export default function DeloadBanner({
     sport === "run" && returning && !raceRest && raceWeek !== "race"
       ? {
           title: "First week back",
-          body: "Every run is easy this week, and the plan builds again from here.",
+          body: buildsAgain
+            ? "Every run is easy this week, and the plan builds again from here."
+            : "Every run is easy this week.",
         }
       : sport === "run"
         ? raceRest && (raceWeek === "taper" || raceWeek === "race")

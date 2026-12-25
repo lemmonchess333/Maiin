@@ -776,11 +776,10 @@ describe("FellBehindSheet — a race with no week left to build in", () => {
     await waitFor(() => expect(names()).toEqual(RACE_CHOICES));
   });
 
-  it("asks someone who has said they are ill the second question only", () => {
+  it("asks someone who has said they are ill neither question", () => {
     setupNear(12, "half", "ill");
-    expect(
-      screen.getByText("Any fever or chest symptoms in the last 7 days?")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Don’t race this one")).toBeInTheDocument();
+    expect(names()).toEqual(["Move my race", "Skip this race", "Not now"]);
   });
 
   it("offers no easy race to someone it hurts to run", () => {

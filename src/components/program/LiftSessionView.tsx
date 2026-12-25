@@ -30,7 +30,14 @@ const GymProfileSheet = lazyRetry(
   () => import("@/components/program/GymProfileSheet")
 );
 import { useAuth } from "@/lib/auth";
+import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
+import {
+  ADJUST_WEEK_PATH,
+  liftsWait,
+  PAUSE_CHECK,
+  PAUSE_STATUS,
+} from "@/lib/runPause";
 import {
   generatedDayType,
   liftDayNameIn,
@@ -220,6 +227,7 @@ export default function LiftSessionView({
     restoreRemovedExercise,
   } = program;
   const { user, profile, refreshProfile } = useAuth();
+  const waits = liftsWait(programState.runPlan?.pause);
   useCustomExercises(user?.uid);
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
@@ -665,6 +673,25 @@ export default function LiftSessionView({
   return (
     <>
       <div className="space-y-3" {...pagerProps}>
+        {/* D2: the lifts wait for someone ill, as the runs do. */}
+        {waits && !isViewingHistory && !secondarySession && (
+          <Banner
+            variant="info"
+            title={PAUSE_STATUS.ill.title}
+            description={PAUSE_STATUS.ill.body}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  haptic();
+                  navigate(ADJUST_WEEK_PATH);
+                }}
+              >
+                {PAUSE_CHECK.question}
+              </Button>
+            }
+          />
+        )}
         {/* Each block's key is its own: two siblings keyed `idx` both, and
             React never took the first one away, so every day tapped left
             the last day's card above the new one (the owner's recording,
@@ -732,7 +759,7 @@ export default function LiftSessionView({
                    History weeks are records, not prescriptions — the same
                    gate the row used. */
                 primaryActionLabel={
-                  status === "today" && !selectedWorkout.completed
+                  status === "today" && !selectedWorkout.completed && !waits
                     ? "Start workout"
                     : status === "upcoming" && !isViewingHistory
                       ? "Make this next"

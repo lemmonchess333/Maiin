@@ -82,7 +82,7 @@ describe("AdjustWeekSheet — intent list", () => {
         .filter((t) => t && t.length > 5)
     ).toEqual([
       "Something hurtsEasy runs only, or no runs for now",
-      "I’m illShorter runs, or no runs until you’re better",
+      "I’m illShort, easy runs, or none until you’re better",
       "I’m tiredSwap faster runs to easy pace this week",
       "My week is crowdedKeep the runs that fit",
     ]);
@@ -937,8 +937,8 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
   }
   const tap = (name: string | RegExp) =>
     fireEvent.click(screen.getByRole("button", { name }));
-  const safetyShown = () => {
-    for (const line of PAUSE_SAFETY)
+  const safetyShown = (reason: keyof typeof PAUSE_SAFETY = "hurts") => {
+    for (const line of PAUSE_SAFETY[reason])
       expect(screen.getByText(line)).toBeInTheDocument();
   };
 
@@ -950,7 +950,7 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
   ] as const)("%s, %s saves one answer", async (row, answer, kind) => {
     const { changeRunPause, onClose } = openPause();
     tap(row);
-    safetyShown();
+    safetyShown(kind === "ill" || kind === "cold" ? "ill" : "hurts");
     // Nothing is saved by looking, or by picking.
     expect(screen.queryByRole("button", { name: "Change my runs" })).toBeNull();
     tap(answer);

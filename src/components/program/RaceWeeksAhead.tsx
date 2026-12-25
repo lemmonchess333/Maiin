@@ -10,6 +10,7 @@
  * Worked out when it is opened, not on every visit to Train: each week is
  * the rollover's own build of it, which takes a moment on a long plan.
  */
+import { AHEAD_WHILE_PAUSED } from "@/lib/runPause";
 import { useMemo, useState } from "react";
 import PurposeDisclosure from "@/components/ui/PurposeDisclosure";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
@@ -62,8 +63,9 @@ export default function RaceWeeksAhead(props: RaceWeeksAheadProps) {
   return (
     <PurposeDisclosure label="The weeks ahead" onToggle={setOpen}>
       <p>
-        The plan as it stands today. Each week is set when it starts, from what
-        you’ve run.
+        {props.programState?.runPlan?.pause
+          ? AHEAD_WHILE_PAUSED
+          : "The plan as it stands today. Each week is set when it starts, from what you’ve run."}
       </p>
       {open && (
         <SectionErrorBoundary sectionName="race-weeks-ahead">

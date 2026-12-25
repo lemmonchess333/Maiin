@@ -7,7 +7,7 @@
  * It asks "Have you been ill?" first. A yes asks about a fever or chest
  * symptoms in the last seven days, and a yes to that says not to race and
  * offers only moving the race or skipping it. Someone whose runs are off
- * because they are ill (D2) has answered the first question, and someone
+ * because they are ill (D2) has answered both already, and someone
  * whose runs are off because it hurts to run is offered no easy race.
  *
  * The answers are a health detail: they choose what this sheet shows, and
@@ -27,6 +27,7 @@ import {
   type ReturnChoice,
   type ReturnSurface,
 } from "@/lib/lifecycleAnalytics";
+import { WELCOME_BACK_DAYS } from "@/features/program/liftLayoff";
 import { PAUSE_SAFETY } from "@/lib/runPause";
 
 /** Where moving the race and skipping it go: the run plan, on the race as
@@ -37,7 +38,7 @@ export const SKIP_RACE_PATH = "/settings/run-plan?goal=keep_fit";
 type Step = "ill" | "symptoms" | "unwell" | "hurts" | "choices";
 
 const firstStep = (race: NearRace): Step =>
-  race.said === "ill" ? "symptoms" : race.said === "hurts" ? "hurts" : "ill";
+  race.said === "ill" ? "unwell" : race.said === "hurts" ? "hurts" : "ill";
 
 interface NearRaceSheetProps {
   open: boolean;
@@ -128,9 +129,13 @@ export default function NearRaceSheet({
   };
 
   const line = raceIsInLine(race.daysToRace);
-  const off = race.stillAway
-    ? `It’s been ${race.daysOff} days since your last run`
-    : `You’ve just had ${race.daysOff} days without a run`;
+  // A few days are said by the person, in race week (`pausedNearRace`).
+  const off =
+    race.daysOff < WELCOME_BACK_DAYS
+      ? "You’ve just had time off your runs"
+      : race.stillAway
+        ? `It’s been ${race.daysOff} days since your last run`
+        : `You’ve just had ${race.daysOff} days without a run`;
   const words: Record<Step, { heading: string; lines: string[] }> = {
     ill: { heading: "Have you been ill?", lines: [] },
     symptoms: {
@@ -139,13 +144,16 @@ export default function NearRaceSheet({
     },
     unwell: {
       heading: "Don’t race this one",
-      lines: ["Ask your doctor before you run hard again.", PAUSE_SAFETY[1]],
+      lines: [
+        "Ask your doctor before you run hard again.",
+        PAUSE_SAFETY.ill[1],
+      ],
     },
     hurts: {
       heading: "Your runs aren’t back yet",
       lines: [
         "Moving the race gives you time to come back to it.",
-        PAUSE_SAFETY[0],
+        PAUSE_SAFETY.hurts[0],
       ],
     },
     choices: {

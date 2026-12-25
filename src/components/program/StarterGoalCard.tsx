@@ -40,6 +40,7 @@ export default function StarterGoalCard({
   progress,
   onAdjustWeek,
   repeat,
+  paused = false,
 }: {
   progress: StarterProgress;
   /** E2: do this week again, on offer after hard runs or one stopped early,
@@ -47,6 +48,8 @@ export default function StarterGoalCard({
   repeat?: ((repeat: boolean) => void) | null;
   /** Opens the Adjust this week sheet. */
   onAdjustWeek: () => void;
+  /** The runs are eased or off (D2): the card asks for no more of them. */
+  paused?: boolean;
 }) {
   const cover = resolveRunCoverPhoto({ starterActive: true });
   return (
@@ -73,12 +76,16 @@ export default function StarterGoalCard({
           {progress.weekLabel} · {progress.toGoLabel}
         </p>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {starterStageLine(progress)}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        Leave a rest day between runs. Full runs count across weeks.
-      </p>
+      {!paused && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {starterStageLine(progress)}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Leave a rest day between runs. Full runs count across weeks.
+          </p>
+        </>
+      )}
       {repeat && (
         <PlanCardRow
           icon={progress.repeating ? Undo2 : Repeat}
