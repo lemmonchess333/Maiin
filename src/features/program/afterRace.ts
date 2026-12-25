@@ -69,23 +69,31 @@ type RacedPlan = Partial<Pick<ProgramState, "raceRun" | "runPlan" | "runDays">>;
 
 /**
  * Whether the plan says a race was not run: its day was skipped, or no run
- * was found for it three days on (`race_no_show`, which the server marks).
- * One logged after that puts the run plan in its recovery, which says it was.
+ * was found for it three days on (`race_no_show`, which the server marks, and
+ * `raceRun.noShow` where the plan was built again since). One logged after
+ * that puts the run plan in its recovery, which says it was.
  */
 function markedNotRun(
   state: RacedPlan | null | undefined,
   race: { targetDate: string }
 ): boolean {
+  if (raceLogged(state, race)) return false;
+  const status = raceDayStatus(state, race);
   return (
-    !raceLogged(state, race) &&
-    (state?.runDays ?? []).some(
-      (day) =>
-        day.type === "race" &&
-        day.date === race.targetDate &&
-        (day.status === "skipped" || day.status === "race_no_show")
-    )
+    status === "skipped" ||
+    status === "race_no_show" ||
+    (state?.raceRun?.noShow === true &&
+      state.raceRun.targetDate === race.targetDate)
   );
 }
+
+const raceDayStatus = (
+  state: RacedPlan | null | undefined,
+  race: { targetDate: string }
+) =>
+  state?.runDays?.find(
+    (day) => day.type === "race" && day.date === race.targetDate
+  )?.status;
 
 /** Whether the run plan is in the recovery that logging this race starts. */
 function raceLogged(
@@ -135,6 +143,20 @@ export function raceRunStands(
 ): NonNullable<ProgramState["raceRun"]> | null {
   const { raceRun } = state;
   return raceRun && !markedNotRun(state, raceRun) ? raceRun : null;
+}
+
+/** The race just run with what a plan built again would forget of it: that
+ *  the server found no run, which its row on the week said. Null for one whose
+ *  day the person skipped. */
+export function raceRunKnown(
+  state: RacedPlan,
+  race: NonNullable<ProgramState["raceRun"]>
+): NonNullable<ProgramState["raceRun"]> | null {
+  const { distance, targetDate } = race;
+  if (!markedNotRun(state, race)) return { distance, targetDate };
+  return raceDayStatus(state, race) === "skipped"
+    ? null
+    : { distance, targetDate, noShow: true };
 }
 
 /**
@@ -197,12 +219,18 @@ export function weeksToNextRace(
   return weeks > 0 ? weeks : null;
 }
 
-/** The days after the plan's race with nothing heavy for the legs. Null with
- *  no race, or a race too short to have any. */
-export function legFreeWindow(
+/** The days after the plan's race with nothing heavy for the legs, as its
+ *  words name them. Null with no race that stands (`raceBehind`), or one too
+ *  short to have any. */
+export const legFreeWindow = (
   state: RacedPlan | null | undefined
+): LegFreeWindow | null => legFreeAfter(raceBehind(state));
+
+/** The days a week after `race` is laid around, whether or not a run of it
+ *  was found (`markedNotRun`). */
+export function legFreeAfter(
+  race: { distance: string; targetDate: string } | null | undefined
 ): LegFreeWindow | null {
-  const race = raceBehind(state);
   const days = legFreeDays(race?.distance);
   if (!race?.targetDate || days === 0) return null;
   const raceDay = parseLocalDate(race.targetDate);

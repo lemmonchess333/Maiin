@@ -102,7 +102,7 @@ import {
   raceRunStands,
   raceWeekWithoutRace,
   stepsBackIn,
-  legFreeWindow,
+  legFreeAfter,
   liftDatesOf,
   withLightLegs,
   withPlacesBack,
@@ -3830,7 +3830,7 @@ export function advanceWeek(
     workouts = layAfterRace(
       workouts,
       liftDatesOf(nextWeekKey, schedule),
-      raceRun ? legFreeWindow({ raceRun }) : null,
+      legFreeAfter(raceRun),
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );

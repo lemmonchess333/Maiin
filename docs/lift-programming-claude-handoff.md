@@ -669,8 +669,11 @@ skipped, marked `race_no_show` by the server, or moved to a later date in its
 own race week leaves nothing to recover from: the plan is back the week after
 race week, or goes on to the race's new date (`raceWeekWithoutRace`,
 `raceRunStands`). A no-show the server marks partway through the week after
-gives the weights back at the next week. Until the race is logged the words say
-only that its day has passed (`lastRaceWas`).
+gives the weights back at the next week, also where the plan is reset or its
+lift days change in that week (`raceRun.noShow`). Until the race is logged the
+words say only that its day has passed (`lastRaceWas`). A race that has gone by,
+still on the run plan, makes no later week a taper or a race week
+(`raceFinalWeekNow`).
 
 STATUS 2026-12-25: what a session says of the leg lifts is read from the lifts.
 A taper says they are lighter while one is still climbing back from the last

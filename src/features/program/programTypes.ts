@@ -1244,9 +1244,11 @@ export interface ProgramState {
    * counted from (`legFreeWindow`), and which week still has its legs a step
    * back (`legsStillBack`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
-   * saved, or the recovery is skipped.
+   * saved, or the recovery is skipped. `noShow` is one nobody said anything
+   * of and the server found no run for, kept when the plan is built again
+   * without its day.
    */
-  raceRun?: { distance: string; targetDate: string };
+  raceRun?: { distance: string; targetDate: string; noShow?: true };
 
   /**
    * The last exercise removed through the command boundary, stashed verbatim

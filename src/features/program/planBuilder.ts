@@ -120,12 +120,12 @@ import {
 } from "./rollingAfterRecovery";
 import {
   layAfterRace,
-  legFreeWindow,
+  legFreeAfter,
   legsStillBack,
   stepsBackIn,
   liftDatesOf,
   raceRunBefore,
-  raceRunStands,
+  raceRunKnown,
 } from "./afterRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
@@ -1115,8 +1115,8 @@ function raceRunKept(
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (kept && legsStillBack(kept)) return kept.raceRun;
   if (kept?.raceWeek !== "race" && kept?.raceWeek !== "after") return undefined;
-  if (kept.raceRun || !input.currentDate)
-    return raceRunStands(kept) ?? undefined;
+  if (kept.raceRun) return raceRunKnown(kept, kept.raceRun) ?? undefined;
+  if (!input.currentDate) return undefined;
   const tomorrow = addLocalDays(parseLocalDate(input.currentDate), 1);
   return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
 }
@@ -1269,7 +1269,7 @@ function keepWeekLighter(
       return layAfterRace(
         lighter,
         dates.filter((date) => date > today || (date === today && !doneToday)),
-        legFreeWindow({ raceRun: raceRunKept(input) }),
+        legFreeAfter(raceRunKept(input)),
         smallPlates,
         unit,
         inPlace
@@ -1370,6 +1370,11 @@ function raceFinalWeekNow(
 ): { workouts: WorkoutDay[]; raceWeek?: "taper" | "race" } {
   const current = raceBlockWeek(run.runPlan);
   if (current === null) return { workouts };
+  // A race gone by stays on the plan until it is logged or let go, and its
+  // plan built again has a week or two to run: with the lift days changed
+  // after a race not run, the week was a taper for it.
+  const raceDay = run.runPlan?.raceGoal?.targetDate;
+  if (raceDay && raceDay < firstLiftWeekKey(input)) return { workouts };
   const thisWeek = localWeekKey(parseLocalDate(input.currentDate));
   const leadIn = run.runPlan?.leadInWeek;
   const currentKey = leadIn
