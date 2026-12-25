@@ -459,7 +459,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       )
     ).toEqual(["ai_meals", "long_charts", "readiness", "race_plan"]);
     expect(rows[0].textContent).toContain(
-      `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
+      `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro}\u00A0a\u00A0day.`
     );
   });
 

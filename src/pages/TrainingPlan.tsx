@@ -477,7 +477,7 @@ export default function TrainingPlan() {
                     ]}
                   />
                 )}
-              <Card size="compact" tone="flat">
+              <Card tone="flat">
                 <PlanShapeChart
                   outline={planShapeView.outline}
                   shape={planShapeView.shape}
