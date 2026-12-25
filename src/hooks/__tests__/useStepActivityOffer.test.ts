@@ -66,7 +66,7 @@ vi.mock("@/lib/toast", () => ({
 import { useStepActivityOffer } from "../useStepActivityOffer";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
 import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
-import { groupText } from "@/test/localeGrouping";
+import { group } from "@/test/localeGrouping";
 
 const DAY_MS = 86_400_000;
 const SETTINGS_DOC = "users/u1/settings/stepActivityOffer";
@@ -211,7 +211,7 @@ describe("useStepActivityOffer saves", () => {
     expect(h.updateProfile).toHaveBeenCalledWith(expected);
     expect(result.current.offer).toBeNull();
     expect(toastSuccess).toHaveBeenCalledWith(
-      `Daily target set to ${groupText(expected.targetCalories)} kcal`,
+      `Daily target set to ${group(expected.targetCalories)} kcal`,
       expect.objectContaining({
         action: expect.objectContaining({ label: "Undo" }),
       })
@@ -236,7 +236,7 @@ describe("useStepActivityOffer saves", () => {
     });
     await waitFor(() => expect(setDocGuarded).toHaveBeenCalledTimes(1));
     expect(toastSuccess).toHaveBeenLastCalledWith(
-      `Daily target back to ${groupText(2210)} kcal`
+      `Daily target back to ${group(2210)} kcal`
     );
   });
 

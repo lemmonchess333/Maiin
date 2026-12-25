@@ -20,7 +20,7 @@ import {
   activityLevelForTraining,
   type TrainingBody,
 } from "../trainingActivityLevel";
-import { groupText } from "@/test/localeGrouping";
+import { group } from "@/test/localeGrouping";
 
 const TODAY = "2026-11-16";
 const RACE = "2027-02-21";
@@ -222,7 +222,7 @@ describe("the words", () => {
     );
     expect(words.line).toBe("Lose weight more slowly until the race?");
     expect(words.target).toBe(
-      `You would eat ${groupText(offer.nextTarget)} kcal a day and lose 0.25 kg a week in place of 0.5 kg.`
+      `You would eat ${group(offer.nextTarget)} kcal a day and lose 0.25 kg a week in place of 0.5 kg.`
     );
     expect([words.accept, words.keep]).toEqual(["Slow it down", "Keep it"]);
   });

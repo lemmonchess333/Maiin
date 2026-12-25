@@ -23,7 +23,7 @@ import {
   type TrainingBody,
 } from "../trainingActivityLevel";
 import { ACTIVITY_LEVEL_ORDER } from "../stepActivity";
-import { groupText } from "@/test/localeGrouping";
+import { group } from "@/test/localeGrouping";
 
 const WOMAN_62: TrainingBody = {
   weightKg: 62,
@@ -232,9 +232,9 @@ describe("the words", () => {
       planLevelOfferWords(plan({ runKm: 65 }), { now: 2054, next: 2286 }, "km")
     ).toMatchObject({
       heading: "Your plan now has about 65\u00a0km a week.",
-      line: `Eat ${groupText(2286)} kcal a day?`,
-      accept: `Use ${groupText(2286)}`,
-      keep: `Keep ${groupText(2054)}`,
+      line: `Eat ${group(2286)} kcal a day?`,
+      accept: `Use ${group(2286)}`,
+      keep: `Keep ${group(2054)}`,
     });
     expect(
       planLevelOfferWords(

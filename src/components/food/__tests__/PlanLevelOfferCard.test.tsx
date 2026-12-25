@@ -12,7 +12,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
-import { groupText } from "@/test/localeGrouping";
+import { group, groupText } from "@/test/localeGrouping";
 
 const h = vi.hoisted(() => ({
   profile: {} as Record<string, unknown> | null,
@@ -101,12 +101,10 @@ describe("the plan's offer", () => {
       screen.getByText(`Eat ${groupText(2286)} kcal a day?`)
     ).toBeInTheDocument();
     expect(screen.queryByText("the steps’ offer")).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: `Use ${groupText(2286)}` })
-    );
+    fireEvent.click(screen.getByRole("button", { name: `Use ${group(2286)}` }));
     await waitFor(() => expect(h.accept).toHaveBeenCalledTimes(1));
     fireEvent.click(
-      await screen.findByRole("button", { name: `Keep ${groupText(2054)}` })
+      await screen.findByRole("button", { name: `Keep ${group(2054)}` })
     );
     await waitFor(() => expect(h.keep).toHaveBeenCalledTimes(1));
   });
