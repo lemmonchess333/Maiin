@@ -899,15 +899,13 @@ function ActivityCard({
                     key={i}
                     className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
                   >
-                    {/* An explicit min-width with flex-1: `truncate`
-                        alone cannot shrink a flex child whose default
-                        min-width is `auto`, so a long exercise name
-                        pushed its set/rep summary out of the card
-                        instead of ellipsing. 6em rather than 0: when
-                        the name and the summary cannot share the row
-                        (large text), the summary wraps under the name
-                        instead of cutting it to one letter. */}
-                    <span className="min-w-[min(6em,100%)] flex-1 truncate text-sm font-medium text-foreground">
+                    {/* The name wraps to a second line before it is cut:
+                        beside "3 × 40 kg × 10" at larger text it read
+                        "Overhead Pr…". 6em rather than 0: when the name
+                        and the summary cannot share the row, the summary
+                        wraps under the name instead of leaving it one
+                        letter wide. */}
+                    <span className="min-w-[min(6em,100%)] flex-1 line-clamp-2 break-words text-sm font-medium text-foreground">
                       {ex.name}
                     </span>
                     {ex.superset !== undefined && (
@@ -935,7 +933,7 @@ function ActivityCard({
                       tap does, unseen (WCAG 2.5.3, Label in Name). The
                       spaces keep the words apart in its text; the flex
                       row draws nothing for them. */}
-                  <span className="min-w-[min(6em,100%)] flex-1 truncate text-sm font-medium text-foreground">
+                  <span className="min-w-[min(6em,100%)] flex-1 line-clamp-2 break-words text-sm font-medium text-foreground">
                     {ex.name}
                   </span>{" "}
                   {ex.superset !== undefined && (

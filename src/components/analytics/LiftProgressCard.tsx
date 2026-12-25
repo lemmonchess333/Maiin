@@ -83,44 +83,49 @@ export default function LiftProgressCard({
       <Link
         to={`/history/exercise/${encodeURIComponent(row.name)}`}
         onClick={() => haptic("light")}
-        className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <ExerciseThumb
-          exerciseId={row.exerciseId || row.name}
-          size="sm"
-          className="@max-[16em]:hidden"
-        />
-        <div className="min-w-[min(100%,8em)] flex-1">
-          {/* The name wraps and the chip moves under it: truncated
+        {/* The words and the figures wrap inside this group; the chevron is
+            outside it, at the row's end. As the group's last item it
+            dropped to a line of its own at larger text. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          <ExerciseThumb
+            exerciseId={row.exerciseId || row.name}
+            size="sm"
+            className="@max-[16em]:hidden"
+          />
+          <div className="min-w-[min(100%,8em)] flex-1">
+            {/* The name wraps and the chip moves under it: truncated
               beside a "New best" chip, "Romanian Deadlift" read
               "Romanian D…" on a phone. */}
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-sm font-semibold text-foreground">
-              {row.name}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="min-w-0 break-words text-sm font-semibold text-foreground">
+                {row.name}
+              </span>
+              {row.newBest && <NewRecordChip label="New best" />}
+            </p>
+            <p
+              className="mt-0.5 text-xs text-muted-foreground"
+              data-testid="lift-status"
+            >
+              {statusLine(row, liftUnit)}
+            </p>
+          </div>
+          <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+            <span className="text-sm font-bold font-mono tabular-nums text-foreground">
+              {setText(row.latest, liftUnit)}
             </span>
-            {row.newBest && <NewRecordChip label="New best" />}
-          </p>
-          <p
-            className="mt-0.5 text-xs text-muted-foreground"
-            data-testid="lift-status"
-          >
-            {statusLine(row, liftUnit)}
-          </p>
-        </div>
-        <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-          <span className="text-sm font-bold font-mono tabular-nums text-foreground">
-            {setText(row.latest, liftUnit)}
-          </span>
-          {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
-            <Sparkline
-              values={row.series}
-              color={dataColour("lifting")}
-              width={56}
-              height={16}
-              endDot
-              entranceId={`lift-progress-${row.exerciseId || row.name}`}
-            />
-          )}
+            {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
+              <Sparkline
+                values={row.series}
+                color={dataColour("lifting")}
+                width={56}
+                height={16}
+                endDot
+                entranceId={`lift-progress-${row.exerciseId || row.name}`}
+              />
+            )}
+          </div>
         </div>
         <ChevronRight
           className="size-4 shrink-0 text-muted-foreground"
