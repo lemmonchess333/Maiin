@@ -144,6 +144,7 @@ import { getFreeformCadence } from "@/lib/freeformCadence";
 import { resolveRunContextualPrompt } from "@/lib/runContextualPrompt";
 import { realignResultMessage } from "@/lib/realignCopy";
 import type {
+  PauseOutcome,
   ProgramOutcome,
   RealignOutcome,
 } from "@/features/program/programOutcome";
@@ -162,7 +163,10 @@ import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
-import type { RunPauseChange } from "@/features/program/runPauseChange";
+import {
+  takenBack,
+  type RunPauseChange,
+} from "@/features/program/runPauseChange";
 import {
   ADJUST_WEEK_PARAM,
   PAUSE_CHECK,
@@ -327,7 +331,7 @@ interface ProgrammeRunSectionProps {
   revertCrowdedWeek: () => Promise<ProgramOutcome>;
   /** D2: save that something hurts, that the person is ill, or that it is
    *  better, in one write. */
-  changeRunPause: (change: RunPauseChange) => Promise<ProgramOutcome>;
+  changeRunPause: (change: RunPauseChange) => Promise<PauseOutcome>;
   /** PR-C + Run9 ENG(j): atomic writer to exit the recovery phase
    *  early. Resolves the exit via `resolveRecoveryExit` — the race is
    *  done, so the user returns to FREEFORM (plan + raceGoal cleared),
@@ -744,6 +748,13 @@ export default function ProgrammeRunSection({
   // or has taken them off, so nothing here asks for the missed ones or
   // offers to ease the week again.
   const pause = programState?.runPlan?.pause ?? null;
+  const takesBack =
+    !!programState &&
+    takenBack(programState, {
+      today: todayKeyDerivation,
+      recentLayoff,
+      recentRuns: recentRuns ?? null,
+    }) !== null;
   // D3: only while the flag is about the week just ended.
   const pendingFellBehind = !!currentFellBehindPrompt(
     programState,
@@ -2940,6 +2951,12 @@ export default function ProgrammeRunSection({
           revertCrowdedWeek={revertCrowdedWeek}
           pause={pause}
           changeRunPause={changeRunPause}
+          takesBack={takesBack}
+          askedReason={
+            searchParams.get(ADJUST_WEEK_PARAM) === "ill" && !pause
+              ? "ill"
+              : undefined
+          }
           // D3: in race week the race is the next question, whether the runs
           // have just come off or just come back.
           onRunPauseChanged={(change) => {

@@ -127,6 +127,7 @@ export function RunPauseStatus({
   pause,
   todayKey,
   busy,
+  takesBack = false,
   onChange,
   onWorse,
 }: {
@@ -134,6 +135,8 @@ export function RunPauseStatus({
   /** Local "YYYY-MM-DD". */
   todayKey: string;
   busy: boolean;
+  /** "Better" puts the week back as it was. */
+  takesBack?: boolean;
   onChange: (change: RunPauseChange) => void;
   /** Ask the question again, with the answer that takes the runs off. */
   onWorse: () => void;
@@ -241,7 +244,9 @@ export function RunPauseStatus({
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                {PAUSE_CHECK.betterResult}
+                {takesBack
+                  ? PAUSE_CHECK.takenBackResult
+                  : PAUSE_CHECK.betterResult}
               </p>
               {row(PAUSE_CHECK.better, { kind: "better" }, true)}
             </>

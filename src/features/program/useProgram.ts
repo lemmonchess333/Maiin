@@ -137,7 +137,11 @@ import { logger } from "@/lib/logger";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { PAUSE_REFUSED } from "@/lib/runPause";
-import { changedPause, type RunPauseChange } from "./runPauseChange";
+import {
+  changedPause,
+  pauseSavedAs,
+  type RunPauseChange,
+} from "./runPauseChange";
 import { withWeekRepeated, type ReturnStage } from "./ladderChoice";
 import { withReturnStage } from "./ladderReturn";
 
@@ -259,6 +263,7 @@ import {
   QUEUED,
   changeStands,
   declined,
+  type PauseOutcome,
   type ProgramOutcome,
   type RealignOutcome,
 } from "./programOutcome";
@@ -3898,29 +3903,37 @@ export function useProgram() {
    * (docs/data-model.md). Never queued: offline, the save fails and says so.
    */
   const changeRunPause = useCallback(
-    async (change: RunPauseChange): Promise<ProgramOutcome> => {
+    async (change: RunPauseChange): Promise<PauseOutcome> => {
       const refuse = (reason: string) =>
-        declineWithReason("Couldn’t change your runs.", reason);
-      if (!programState || !profile) return FAILED;
+        declineWithReason("Couldn’t change your runs.", reason) as PauseOutcome;
+      if (!programState || !profile) return { status: "failed" };
       if (!hasCurrentHealthConsent(profile.healthDataConsent))
         return refuse(PAUSE_REFUSED.consent);
       const read = await resolveLayoff();
       if (change.kind === "better" && !read.runs)
         return refuse(PAUSE_REFUSED.noRuns);
+      const today = localDateString();
+      let before = programState;
       let saved: ProgramState | null;
       try {
-        saved = await saveProgram((base) =>
-          changedPause(base, profile, change, {
-            today: localDateString(),
+        saved = await saveProgram((base) => {
+          before = base;
+          return changedPause(base, profile, change, {
+            today,
             recentLayoff: read.layoff,
             recentRuns: read.runs,
-          })
-        );
+          });
+        });
       } catch {
         // saveProgram has already said what went wrong.
-        return FAILED;
+        return { status: "failed" };
       }
-      return saved ? APPLIED : refuse(PAUSE_REFUSED.notNow);
+      return saved
+        ? {
+            status: "applied",
+            saved: pauseSavedAs(change, before, saved, today),
+          }
+        : refuse(PAUSE_REFUSED.notNow);
     },
     [programState, profile, saveProgram, resolveLayoff]
   );

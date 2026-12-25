@@ -264,7 +264,10 @@ function commonProps() {
     revertCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
     carryRunToMonday: vi.fn(async () => APPLIED),
     undoCarriedRun: vi.fn(async () => APPLIED),
-    changeRunPause: vi.fn(async () => ({ status: "applied" as const })),
+    changeRunPause: vi.fn(async () => ({
+      status: "applied" as const,
+      saved: "eased" as const,
+    })),
     repeatRunWeek: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),

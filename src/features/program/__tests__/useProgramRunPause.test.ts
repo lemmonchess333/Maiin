@@ -120,7 +120,11 @@ describe("saying something hurts, and that it is better", () => {
     );
 
     await act(async () => {
-      await program.current.changeRunPause({ kind: "better" });
+      // Read from the plan saved, not the one on screen.
+      expect(await program.current.changeRunPause({ kind: "better" })).toEqual({
+        status: "applied",
+        saved: "takenBack",
+      });
     });
     expect(stored().runPlan?.pause).toBeUndefined();
     // Taken back the same day, the week is as it stood.

@@ -7,13 +7,16 @@
  * race. So the sheet says how far off it is and offers three ways: run it
  * easy, move it, or skip it, once it has asked whether they have been ill. In
  * race week it asks as soon as someone says they are ill or their runs are
- * off, and says not to race while they are.
+ * off, and says not to race while they are, and as soon as they say it hurts
+ * or they have a cold. Someone running easily through something that hurts
+ * for a week or more, or back from it with their longest run well short of
+ * what they had built, is asked as soon as no build week is left: easy weeks
+ * have runs in them, so no break of two weeks ever asked.
  *
  * WHERE THE RULES COME FROM. Rest while an illness reaches the whole body,
  * then back a step at a time, is the consensus D2 reads (`runPause.ts`). The
  * seven days without a fever or chest symptoms (`SYMPTOM_FREE_DAYS`) are a
- * judgement, not a figure from it, and wait on a clinician's read with D2's
- * lines (docs/qa/launch-list.md). Fourteen days off is the line the welcome
+ * judgement, not a figure from it. Fourteen days off is the line the welcome
  * back already keeps (`WELCOME_BACK_DAYS`). No build week left is the race
  * check's own count (`raceLongRunCheck`): the weeks to the race less its
  * taper.
@@ -28,14 +31,14 @@ import {
 } from "@/lib/dateHelpers";
 import { easyRaceChosen } from "@/lib/easyRace";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
-import { pausedFrom, runsAreOff } from "@/lib/runPause";
+import { pausedFrom, runsAreOff, type RunPause } from "@/lib/runPause";
 import { runSessionDays, type DatedRun } from "./layoffDetection";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
 import type { ProgramState } from "./programTypes";
 import { TAPER_WEEKS_BY_DISTANCE } from "./runPlanTiming";
 
 /** Days without a fever or chest symptoms before the race is offered at
- *  all. A judgement, for a clinician to read (module header). */
+ *  all. A judgement (module header). */
 export const SYMPTOM_FREE_DAYS = 7;
 
 /** How long after the first run back the race is still asked about. Monday's
@@ -52,8 +55,16 @@ export interface NearRace {
   stillAway: boolean;
   /** What the person has already said on Adjust this week (D2): that they
    *  are ill, or that something stops them running. */
-  said: "ill" | "hurts" | null;
+  said: "ill" | "hurts" | "sore" | "cold" | null;
+  /** Their longest run of the last month is well short of what they had
+   *  built before it hurt, or they were ill. */
+  isShort?: true;
 }
+
+/** A longest run under this share of the block's is well short of it. A
+ *  Tropos heuristic. */
+const WELL_SHORT = 0.6;
+const LAST_MONTH_DAYS = 30;
 
 type RaceProfile = Pick<UserProfile, "runMode" | "raceGoal">;
 
@@ -133,7 +144,8 @@ export function pausedNearRace(
       stillAway: true,
       said: pause!.kind === "ill" ? "ill" : "hurts",
     };
-  if (pause || !raceIsNear(profile, programState, today)) return null;
+  if (!raceIsNear(profile, programState, today)) return null;
+  if (pause) return easedNearRace(pause, daysToRace);
   const spell = programState?.runsOff?.at(-1);
   return spell && daysBetween(spell.until, today) < SYMPTOM_FREE_DAYS
     ? {
@@ -145,10 +157,42 @@ export function pausedNearRace(
     : null;
 }
 
+/** The race to ask about for someone whose runs are eased. */
+const easedNearRace = (pause: RunPause, daysToRace: number): NearRace | null =>
+  pause.kind === "sore" || pause.kind === "cold"
+    ? { daysToRace, daysOff: 0, stillAway: false, said: pause.kind }
+    : null;
+
+/** Whether the runs of the last month are well short of the longest the
+ *  block had held, on the way back from a pause. */
+function isWellShort(
+  programState: ProgramState | null | undefined,
+  recentRuns: readonly DatedRun[],
+  today: string
+): boolean {
+  const plan = programState?.runPlan;
+  if (!plan?.comingBack?.pausedFrom) return false;
+  const { heldLongKm, heldLongMinutes } = plan.blockInputs ?? {};
+  const month = recentRuns.filter(
+    (run) => run.date && daysBetween(run.date, today) <= LAST_MONTH_DAYS
+  );
+  const longest = (of: (run: DatedRun) => number) =>
+    Math.max(0, ...month.map(of));
+  if (heldLongKm)
+    return (
+      longest((run) => (run.distance ?? 0) / 1000) < WELL_SHORT * heldLongKm
+    );
+  return (
+    !!heldLongMinutes &&
+    longest((run) => (run.duration ?? 0) / 60) < WELL_SHORT * heldLongMinutes
+  );
+}
+
 /**
  * The race to ask about, for someone who has had two weeks or more without a
  * run, or whose break of that length ended in the last week, or who has said
- * why in race week (`pausedNearRace`); null otherwise, and until their runs
+ * why in race week (`pausedNearRace`), or for whom it has hurt a week or is
+ * well short of what they had built (`isWellShort`); null otherwise, and until their runs
  * are read: a break is never guessed at.
  */
 export function nearRaceAfterBreak(input: {
@@ -161,6 +205,24 @@ export function nearRaceAfterBreak(input: {
   const said = pausedNearRace(profile, programState, today);
   if (said) return said;
   if (!recentRuns || !raceIsNear(profile, programState, today)) return null;
+  const pause = programState?.runPlan?.pause;
+  const daysToRace = Math.max(
+    0,
+    daysBetween(today, profile!.raceGoal!.targetDate)
+  );
+  if (
+    pause?.kind === "sore" &&
+    daysBetween(pausedFrom(pause), today) >= JUST_BACK_DAYS
+  )
+    return easedNearRace(pause, daysToRace);
+  if (!pause && isWellShort(programState, recentRuns, today))
+    return {
+      daysToRace,
+      daysOff: 0,
+      stillAway: false,
+      said: null,
+      isShort: true,
+    };
   const days = [...new Set(runSessionDays(recentRuns))]
     .filter((day) => day <= today)
     .sort();
@@ -183,9 +245,8 @@ export function nearRaceAfterBreak(input: {
     if (daysOff === 0) return null;
   }
 
-  const pause = programState?.runPlan?.pause;
   return {
-    daysToRace: Math.max(0, daysBetween(today, profile!.raceGoal!.targetDate)),
+    daysToRace,
     daysOff,
     stillAway,
     said:
@@ -198,7 +259,13 @@ export function nearRaceAfterBreak(input: {
 }
 
 /** What the notice about it says, on Train and Home. */
-export function nearRaceNote({ said, daysOff }: NearRace): string {
+export function nearRaceNote({ said, daysOff, isShort }: NearRace): string {
+  if (said === "sore")
+    return "You’ve said it hurts to run. Decide how to take the race.";
+  if (said === "cold")
+    return "You’ve said you have a cold. Decide how to take the race.";
+  if (isShort)
+    return "Your longest run lately is well short of what you’d built. Decide how to take the race.";
   if (said === "ill")
     return "Don’t race while you’re ill. You can move it or skip it.";
   if (said === "hurts")

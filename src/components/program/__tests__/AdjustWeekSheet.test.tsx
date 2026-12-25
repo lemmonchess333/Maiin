@@ -5,6 +5,7 @@
  * then "My week is crowded" (D1). It offers no "Keep the plan as is" row:
  * dismissing the sheet already means "no change".
  */
+import type { ComponentProps } from "react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   act,
@@ -19,7 +20,10 @@ import { getEasedWeekKey, setEasedWeekKey } from "@/lib/easeWeekNudgeMarkers";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { PAUSE_SAFETY, type RunPause } from "@/lib/runPause";
-import type { ProgramOutcome } from "@/features/program/programOutcome";
+import type {
+  PauseOutcome,
+  ProgramOutcome,
+} from "@/features/program/programOutcome";
 
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -49,8 +53,9 @@ function crowdedProps() {
     revertCrowdedWeek: vi.fn(async (): Promise<ProgramOutcome> => ({
       status: "applied",
     })),
-    changeRunPause: vi.fn(async (): Promise<ProgramOutcome> => ({
+    changeRunPause: vi.fn(async (): Promise<PauseOutcome> => ({
       status: "applied",
+      saved: "eased",
     })),
   };
 }
@@ -912,10 +917,12 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
 
   function openPause(
     pause: RunPause | null = null,
-    changeRunPause = vi.fn(async (): Promise<ProgramOutcome> => ({
+    changeRunPause = vi.fn(async (): Promise<PauseOutcome> => ({
       status: "applied",
+      saved: "eased",
     })),
-    easedThisWeek = false
+    easedThisWeek = false,
+    more: Partial<ComponentProps<typeof AdjustWeekSheet>> = {}
   ) {
     const onClose = vi.fn();
     render(
@@ -931,6 +938,7 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
         revertEaseWeek={vi.fn(async () => ({ ok: true }))}
         easedThisWeek={easedThisWeek}
         uid={UID}
+        {...more}
       />
     );
     return { onClose, changeRunPause };
@@ -982,7 +990,7 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
   it("stays open, and says nothing worked, when the writer refuses", async () => {
     const { changeRunPause, onClose } = openPause(
       null,
-      vi.fn(async (): Promise<ProgramOutcome> => ({
+      vi.fn(async (): Promise<PauseOutcome> => ({
         status: "declined",
         reason: "x",
       }))
@@ -994,6 +1002,38 @@ describe("AdjustWeekSheet — something hurts, or ill", () => {
     const { toast } = await import("@/lib/toast");
     expect(toast.success).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("says the week is back as it was, on the line over Better and after it", async () => {
+    openPause(
+      pauseOf("ill"),
+      vi.fn(async (): Promise<PauseOutcome> => ({
+        status: "applied",
+        saved: "takenBack",
+      })),
+      false,
+      { takesBack: true }
+    );
+    expect(
+      screen.getByText("Better puts this week back as it was.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/starts with an easy run/)).toBeNull();
+    tap("Better");
+    const { toast } = await import("@/lib/toast");
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("This week is back as it was.")
+    );
+  });
+
+  it("opens on the illness answers when the race's sheet sends someone here", () => {
+    openPause(null, undefined, false, { askedReason: "ill" });
+    expect(
+      screen.getByRole("button", { name: /Fever, chest symptoms/ })
+    ).toBeInTheDocument();
+    tap("Back");
+    expect(
+      screen.getByRole("button", { name: /Something hurts/ })
+    ).toBeInTheDocument();
   });
 
   it("shows what the plan is doing, and only the ways on from it", () => {

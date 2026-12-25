@@ -251,6 +251,8 @@ export const pauseQuestionDue = (pause: RunPause, today: string): boolean =>
  *  question is answered. */
 export const ADJUST_WEEK_PARAM = "adjust";
 export const ADJUST_WEEK_PATH = `/program?tab=run&${ADJUST_WEEK_PARAM}=1`;
+/** The same, on "I'm ill". */
+export const ILL_WEEK_PATH = `/program?tab=run&${ADJUST_WEEK_PARAM}=ill`;
 
 /* ─── The words ─────────────────────────────────────────────────── */
 
@@ -396,6 +398,8 @@ export const PAUSE_CHECK = {
   /** What Better does, said before it is tapped. */
   betterResult:
     "Better starts with an easy run, then builds back to your plan. The longer your runs were off, the longer it takes.",
+  /** The same day it was said, with none of its runs done. */
+  takenBackResult: "Better puts this week back as it was.",
   /** The ladder ends by itself; this is the way off it. */
   ladderDone: "Back to my plan",
   ladderWorse: "It hurts to run",

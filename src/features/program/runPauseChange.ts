@@ -12,6 +12,7 @@ import { differenceInCalendarDays } from "date-fns";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import {
   liftsWait,
+  PAUSE_SAVED,
   pausedFrom,
   runsAreOff,
   runsOffFrom,
@@ -185,17 +186,25 @@ const weekBefore = (
  */
 export function takenBack(
   state: ProgramState,
-  today: string
+  reading: PauseReading
 ): ProgramState | null {
   const pause = state.runPlan?.pause;
   const undo = pause?.undo;
-  if (!pause || !undo || pause.since !== today) return null;
+  if (!pause || !undo || pause.since !== reading.today) return null;
+  const isDone = doneAlready(state, reading);
   const statusOn = (run: ScheduledRunDay | undefined) =>
     run && getScheduledRunStatus(run);
   const before = new Map(undo.runDays.map((run) => [run.date, run]));
-  const changed = (state.runDays ?? []).some(
-    (run) => statusOn(before.get(run.date)) !== statusOn(run)
-  );
+  // One run or marked done as the pause had it stays so: put back, the week
+  // had its hard session on that day again, and the mark was on no run.
+  const changed = (state.runDays ?? []).some((run) => {
+    const own = before.get(run.date);
+    return (
+      statusOn(own) !== statusOn(run) ||
+      (own?.id !== run.id && isDone(run)) ||
+      (own?.templateId !== run.templateId && isDone(run))
+    );
+  });
   if (changed) return null;
   return {
     ...state,
@@ -309,13 +318,19 @@ export function pausedPlan(
       isDone: doneAlready(state, reading),
     })
   );
-  return before || !paused.runPlan?.pause
+  // Said in place of another the same day, it goes back to the same week.
+  const undo = before
+    ? before.since === today
+      ? before.undo
+      : undefined
+    : weekBefore(state, plan);
+  return !undo || !paused.runPlan?.pause
     ? paused
     : {
         ...paused,
         runPlan: {
           ...paused.runPlan,
-          pause: { ...paused.runPlan.pause, undo: weekBefore(state, plan) },
+          pause: { ...paused.runPlan.pause, undo },
         },
       };
 }
@@ -341,7 +356,7 @@ export function betterPlan(
   const { today, recentRuns } = reading;
   if (raceAwaitsItsEnding(plan, profile, today))
     return { ...state, runPlan: withoutPause(plan) };
-  const asItStood = takenBack(state, today);
+  const asItStood = takenBack(state, reading);
   if (asItStood) return asItStood;
   if (!inItsWeek(state, today) || !recentRuns) return null;
   const comingBack = backFromPause(pause, today, recentRuns, state);
@@ -424,4 +439,39 @@ export function changedPause(
     state.runPlan?.pause,
     reading.today
   );
+}
+
+/** The runs from `today`, in one string, to tell a week that changed. */
+const runsLeft = (
+  runDays: readonly ScheduledRunDay[] | undefined,
+  today: string
+) =>
+  (runDays ?? [])
+    .filter((run) => (run.date ?? "") >= today)
+    .map((run) => `${run.date} ${run.userOverride || run.templateId}`)
+    .join(",");
+
+/** What to say once a change has landed, from the programme before it and
+ *  after. A new runner's week can be as easy as this already, and one taken
+ *  back the same day is as it was. Read here, from the two the save held:
+ *  the sheet compared the runs on screen, which the save had not reached,
+ *  and said "back, starting with an easy one" over a week put back as it
+ *  was. */
+export function pauseSavedAs(
+  change: RunPauseChange,
+  before: ProgramState,
+  after: ProgramState,
+  today: string
+): keyof typeof PAUSE_SAVED {
+  if (change.kind === "same") return "same";
+  const left = runsLeft(after.runDays, today);
+  if (change.kind === "better") {
+    const undo = before.runPlan?.pause?.undo;
+    return undo && runsLeft(undo.runDays, today) === left
+      ? "takenBack"
+      : "better";
+  }
+  if (change.pause === "ladder") return "ladder";
+  if (runsAreOff({ kind: change.pause })) return "off";
+  return runsLeft(before.runDays, today) === left ? "unchanged" : "eased";
 }

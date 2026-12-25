@@ -65,6 +65,7 @@ import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import {
   changeStands,
+  type PauseOutcome,
   type ProgramOutcome,
 } from "@/features/program/programOutcome";
 import type { RunPauseChange } from "@/features/program/runPauseChange";
@@ -72,7 +73,6 @@ import {
   PAUSE_REASONS,
   PAUSE_SAVED,
   pauseReasonOf,
-  runsAreOff,
   type PauseReason,
   type RunPause,
 } from "@/lib/runPause";
@@ -106,7 +106,10 @@ interface AdjustWeekSheetProps {
    *  until it is better; null when nothing is. */
   pause?: RunPause | null;
   /** D2: save what the person said. A refusal is said by the writer. */
-  changeRunPause: (change: RunPauseChange) => Promise<ProgramOutcome>;
+  changeRunPause: (change: RunPauseChange) => Promise<PauseOutcome>;
+  /** D2: "Better" puts the week back as it was (`takenBack`), and the line
+   *  over it says so. */
+  takesBack?: boolean;
   /** D2, D3: called once it is saved, for what follows it in race week. */
   onRunPauseChanged?: (change: RunPauseChange) => void;
   /**
@@ -141,6 +144,9 @@ interface AdjustWeekSheetProps {
    *  nudge already established the intent). Omitted for the normal
    *  "Adjust this week" entry, which still opens on the chooser. */
   initialIntent?: Intent;
+  /** D2: open on this question: someone who answered the race's own with a
+   *  fever is asked no more than what to do about their runs. */
+  askedReason?: PauseReason;
   /**
    * Whose week this is. Required, and used ONLY for the A6 eased-week
    * marker the sheet maintains itself.
@@ -190,6 +196,7 @@ interface StepInputs {
   open: boolean;
   noEase: boolean;
   initialIntent: Intent | undefined;
+  askedReason?: PauseReason;
   swaps: EasySwap[];
 }
 
@@ -202,9 +209,14 @@ interface StepInputs {
  * left to preview, so an open preview falls back to the chooser, where the
  * Undo row is.
  */
-function applyStepInputs(current: Step, inputs: StepInputs): Step {
-  const { open, noEase, initialIntent, swaps } = inputs;
+function applyStepInputs(
+  current: Step,
+  inputs: StepInputs,
+  isOpening: boolean
+): Step {
+  const { open, noEase, initialIntent, askedReason, swaps } = inputs;
   if (!open) return current;
+  if (askedReason && isOpening) return { kind: "pause", reason: askedReason };
   if (noEase) {
     return current.kind === "preview-easier" ? { kind: "intent" } : current;
   }
@@ -247,32 +259,6 @@ function ChoiceRow({
   );
 }
 
-/** The runs from today, in one string, to tell a week that changed. */
-const runsLeftOf = (runDays: readonly ScheduledRunDay[], today: string) =>
-  runDays
-    .filter((run) => (run.date ?? "") >= today)
-    .map((run) => `${run.date} ${run.userOverride || run.templateId}`)
-    .join(",");
-
-/** What to say once a change has landed. A new runner's week can be as easy
- *  as this already, and one taken back the same day is as it was. */
-function pauseSavedAs(
-  change: RunPauseChange,
-  pause: RunPause | null,
-  before: string,
-  after: string
-): keyof typeof PAUSE_SAVED {
-  if (change.kind === "better")
-    return pause?.undo &&
-      runsLeftOf(pause.undo.runDays, localDateString()) === after
-      ? "takenBack"
-      : "better";
-  if (change.kind === "same") return "same";
-  if (change.pause === "ladder") return "ladder";
-  if (runsAreOff({ kind: change.pause })) return "off";
-  return before === after ? "unchanged" : "eased";
-}
-
 export default function AdjustWeekSheet({
   open,
   unit,
@@ -285,6 +271,8 @@ export default function AdjustWeekSheet({
   revertCrowdedWeek,
   pause = null,
   changeRunPause,
+  takesBack = false,
+  askedReason,
   onRunPauseChanged,
   applyEaseWeek,
   revertEaseWeek,
@@ -307,23 +295,31 @@ export default function AdjustWeekSheet({
   // (see applyStepInputs). Adjusted during render, not in an effect, so the
   // step is right on the frame that opens the sheet.
   const [step, setStep] = useState<Step>(() =>
-    applyStepInputs({ kind: "intent" }, { open, noEase, initialIntent, swaps })
+    applyStepInputs(
+      { kind: "intent" },
+      { open, noEase, initialIntent, askedReason, swaps },
+      true
+    )
   );
   const [stepInputs, setStepInputs] = useState<StepInputs>({
     open,
     noEase,
     initialIntent,
+    askedReason,
     swaps,
   });
   if (
     stepInputs.open !== open ||
+    stepInputs.askedReason !== askedReason ||
     stepInputs.noEase !== noEase ||
     stepInputs.initialIntent !== initialIntent ||
     stepInputs.swaps !== swaps
   ) {
-    const inputs = { open, noEase, initialIntent, swaps };
+    const inputs = { open, noEase, initialIntent, askedReason, swaps };
+    const isOpening =
+      stepInputs.open !== open || stepInputs.askedReason !== askedReason;
     setStepInputs(inputs);
-    setStep((current) => applyStepInputs(current, inputs));
+    setStep((current) => applyStepInputs(current, inputs, isOpening));
   }
   const canCut = crowdedWeekChoices(runDays, todayKey, crowdedWeek).length > 0;
   // Run-walk runs have no faster ones to swap: its plan's card repeats a week.
@@ -520,21 +516,15 @@ export default function AdjustWeekSheet({
     }
   };
 
-  // The week as it stands once a change has landed, renders after the tap.
-  const runsLeftRef = useRef("");
-  useEffect(() => {
-    runsLeftRef.current = runsLeftOf(runDays, todayKey);
-  });
-
   /** D2: save what was said about something that hurts, or an illness. */
   const savePause = async (change: RunPauseChange) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
     setApplying(true);
-    const runsLeft = runsLeftOf(runDays, todayKey);
     try {
+      const outcome = await changeRunPause(change);
       // A refusal or a failed save has already been said by the writer.
-      if (!changeStands(await changeRunPause(change))) return;
+      if (outcome.status !== "applied") return;
       if (change.kind !== "same") {
         // An easier week's marker goes with the week it was made for.
         clearEasedWeekKey(uid);
@@ -542,9 +532,7 @@ export default function AdjustWeekSheet({
       }
       // The bone question's answer has more to say, on this sheet.
       if (change.kind === "same" && change.bone !== undefined) return;
-      toast.success(
-        PAUSE_SAVED[pauseSavedAs(change, pause, runsLeft, runsLeftRef.current)]
-      );
+      toast.success(PAUSE_SAVED[outcome.saved]);
       close(false);
       onRunPauseChanged?.(change);
     } catch (err) {
@@ -595,6 +583,7 @@ export default function AdjustWeekSheet({
             pause={pause}
             todayKey={todayKey}
             busy={busy}
+            takesBack={takesBack}
             onChange={(change) => void savePause(change)}
             onWorse={() =>
               setStep({ kind: "pause", reason: pauseReasonOf(pause) })

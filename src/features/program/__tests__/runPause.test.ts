@@ -39,6 +39,7 @@ import { raceWeeksAhead } from "../raceWeeksAhead";
 import { returnWeekOf } from "../returnWeek";
 import {
   betterPlan,
+  pauseSavedAs,
   changedPause,
   pausedPlan,
   stillPaused,
@@ -883,6 +884,52 @@ describe("the plan around a pause", () => {
     expect([...types(easy)].sort()).toEqual(["easy", "long"]);
     const again = pausedPlan(easy, race.profile, "stopped", readingOf(race))!;
     expect(again.runDays).toEqual([]);
+  });
+});
+
+describe("taken back the same day", () => {
+  const better = (state: ProgramState, over: object = {}) =>
+    betterPlan(state, race.profile, { ...readingOf(race), ...over })!;
+
+  it("goes back to the week as it was, whatever else was said that day", () => {
+    const cold = pausedPlan(
+      say(race, "ill"),
+      race.profile,
+      "cold",
+      readingOf(race)
+    )!;
+    expect(sessions(cold)).not.toEqual([]);
+    const back = better(cold);
+    expect(back.runDays).toEqual(race.state.runDays);
+    expect(back.runPlan).toEqual(race.state.runPlan);
+    expect(pauseSavedAs({ kind: "better" }, cold, back, race.date)).toBe(
+      "takenBack"
+    );
+  });
+
+  it("keeps a run done as it was eased, and its mark", () => {
+    const sore = say(race, "sore");
+    const eased = sore.runDays!.find(
+      (run) =>
+        run.templateId !==
+        race.state.runDays!.find((own) => own.date === run.date)!.templateId
+    )!;
+    const today = eased.date!;
+    // Said that morning, and the easy run marked done.
+    const said = {
+      ...sore,
+      runPlan: {
+        ...sore.runPlan!,
+        pause: { ...sore.runPlan!.pause!, since: today },
+      },
+      manualCompletions: {
+        [eased.id!]: { completedAt: 1 },
+      } as unknown as ProgramState["manualCompletions"],
+    };
+    const back = better(said, { today });
+    const run = back.runDays!.find((day) => day.date === today)!;
+    expect(run.templateId).toBe(eased.templateId);
+    expect(back.manualCompletions?.[run.id!]).toBeDefined();
   });
 });
 

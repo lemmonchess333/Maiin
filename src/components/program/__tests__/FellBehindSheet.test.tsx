@@ -34,7 +34,13 @@ vi.mock("@/features/program/rebuildPreview", async (importOriginal) => ({
   >()),
   rebuildChangesWeek: () => rebuildStub.changes,
 }));
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import type { ComponentProps } from "react";
 import FellBehindSheet from "../FellBehindSheet";
 import type { RaceLongRunReach } from "@/features/program/runPlanTiming";
@@ -677,7 +683,7 @@ describe("FellBehindSheet — a race with no week left to build in", () => {
   function setupNear(
     inDays: number,
     distance = "half",
-    pause?: "ill" | "stopped"
+    pause?: "ill" | "stopped" | "sore" | "cold"
   ) {
     const raceGoal = { distance, targetDate: day(inDays) };
     const props = {
@@ -754,7 +760,7 @@ describe("FellBehindSheet — a race with no week left to build in", () => {
   });
 
   it("says not to race after a fever or chest symptoms in the last 7 days", async () => {
-    const { onRunEasy } = setupNear(12);
+    const { onRunEasy, onRaceMoved } = setupNear(12);
     await tap("Yes");
     expect(
       await screen.findByText("Any fever or chest symptoms in the last 7 days?")
@@ -764,8 +770,36 @@ describe("FellBehindSheet — a race with no week left to build in", () => {
     expect(
       screen.getByText("Ask your doctor before you run hard again.")
     ).toBeInTheDocument();
-    expect(names()).toEqual(["Move my race", "Skip this race", "Not now"]);
+    // The plan's runs are still on: the way to say so to the plan is here.
+    expect(names()).toEqual([
+      "Move my race",
+      "Skip this race",
+      "Take my runs off",
+      "Not now",
+    ]);
     expect(onRunEasy).not.toHaveBeenCalled();
+    await tap("Take my runs off");
+    await waitFor(() =>
+      expect(onRaceMoved).toHaveBeenCalledWith("/program?tab=run&adjust=ill")
+    );
+  });
+
+  it("puts moving the race first for someone it still hurts, and asks a cold about the fever", async () => {
+    setupNear(12, "half", "sore");
+    expect(screen.getByText(/It still hurts to run/)).toBeInTheDocument();
+    expect(names()).toEqual([
+      "Move my race",
+      "Run it easy",
+      "Skip this race",
+      "Not now",
+    ]);
+    cleanup();
+    setupNear(5, "10k", "cold");
+    expect(screen.getByText(/Any fever or chest symptoms/)).toBeInTheDocument();
+    await tap("No");
+    expect(
+      await screen.findByText("You’ve said you have a cold.")
+    ).toBeInTheDocument();
   });
 
   it("offers the three ways to someone who was ill without either", async () => {

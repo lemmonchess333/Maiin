@@ -1,5 +1,7 @@
 import type { RaceTiming } from "./runPlanTiming";
 
+import type { PAUSE_SAVED } from "@/lib/runPause";
+
 /**
  * What a programme writer did with a change, so the screen that asked can
  * say so honestly. A refusal is never announced as a success: a screen
@@ -22,6 +24,11 @@ export type ProgramOutcome =
   | { status: "queued" }
   | { status: "declined"; reason: string | null }
   | { status: "failed" };
+
+/** A change to eased or absent runs (D2), and what to say once it lands. */
+export type PauseOutcome =
+  | { status: "applied"; saved: keyof typeof PAUSE_SAVED }
+  | Exclude<ProgramOutcome, { status: "applied" }>;
 
 export const APPLIED: ProgramOutcome = { status: "applied" };
 export const QUEUED: ProgramOutcome = { status: "queued" };

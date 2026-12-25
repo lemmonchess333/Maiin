@@ -102,8 +102,57 @@ describe("nearRaceAfterBreak", () => {
     expect(ask({ pause: "ill" })?.said).toBe("ill");
     expect(ask({ pause: "stopped" })?.said).toBe("hurts");
     expect(ask({ pause: "ladder" })?.said).toBe("hurts");
-    // Easy running is fine, so an easy race may be.
-    expect(ask({ pause: "sore" })?.said).toBeNull();
+  });
+
+  it("asks someone running easily through it, as soon as no build week is left", () => {
+    // Sore for sixteen days with runs all along: no break ever asked.
+    const running = ran(0, 2, 4, 7);
+    expect(ask({ pause: "sore", runs: running })).toMatchObject({
+      said: "sore",
+      daysToRace: 12,
+    });
+    expect(ask({ pause: "sore", runs: running, inDays: 34 })).toBeNull();
+    expect(
+      ask({ pause: "sore", runs: running, easyRaceOn: day(12) })
+    ).toBeNull();
+    // A cold is gone in days: it is asked about in race week.
+    expect(ask({ pause: "cold", runs: running })).toBeNull();
+    for (const pause of ["sore", "cold"] as const)
+      expect(ask({ pause, runs: null, distance: "10k", inDays: 5 })?.said).toBe(
+        pause
+      );
+  });
+
+  it("asks someone back from it whose longest run is well short of the block's", () => {
+    const back = (km: number, more: object = {}) =>
+      nearRaceAfterBreak({
+        profile: {
+          runMode: "race_prep",
+          raceGoal: { distance: "half", targetDate: day(12) },
+        } as unknown as UserProfile,
+        programState: {
+          runPlan: {
+            mode: "race_prep",
+            blockInputs: { heldLongKm: 18 },
+            comingBack: { pausedFrom: day(-40) },
+            ...more,
+          },
+        } as unknown as ProgramState,
+        recentRuns: [
+          { date: day(-2), distance: km * 1000, duration: 3000 },
+          ...[4, 14, 24, 34].map((n) => ({
+            date: day(-n),
+            distance: 5000,
+            duration: 1800,
+          })),
+          // Before it hurt.
+          { date: day(-41), distance: 18_000, duration: 6500 },
+        ],
+        today: TODAY,
+      });
+    expect(back(10)).toMatchObject({ said: null, isShort: true });
+    expect(back(11)).toBeNull();
+    expect(back(10, { comingBack: undefined })).toBeNull();
   });
 
   it("says when the race is", () => {
