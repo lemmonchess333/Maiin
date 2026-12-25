@@ -17,7 +17,7 @@ export const FOUR_LIFTS: readonly HybridDay[] = [
   {
     key: "mon",
     sessions: [
-      { kind: "lift", name: "Upper A", short: "Upper A", minutes: 58 },
+      { kind: "lift", name: "Upper A", short: "Upper A", minutes: 57 },
     ],
   },
   {
@@ -46,7 +46,7 @@ export const FOUR_LIFTS: readonly HybridDay[] = [
   {
     key: "fri",
     sessions: [
-      { kind: "lift", name: "Upper B", short: "Upper B", minutes: 59 },
+      { kind: "lift", name: "Upper B", short: "Upper B", minutes: 60 },
     ],
   },
   {
@@ -99,13 +99,13 @@ export const MISSED: Readonly<Record<"mon" | "thu", MissedLift>> = {
       {
         key: "thu",
         sessions: [
-          { kind: "lift", name: "Upper A", short: "Upper A", minutes: 58 },
+          { kind: "lift", name: "Upper A", short: "Upper A", minutes: 57 },
         ],
       },
       {
         key: "fri",
         sessions: [
-          { kind: "lift", name: "Upper B", short: "Upper B", minutes: 59 },
+          { kind: "lift", name: "Upper B", short: "Upper B", minutes: 60 },
         ],
       },
       {
@@ -133,7 +133,7 @@ export const MISSED: Readonly<Record<"mon" | "thu", MissedLift>> = {
       {
         key: "mon",
         sessions: [
-          { kind: "lift", name: "Upper A", short: "Upper A", minutes: 58 },
+          { kind: "lift", name: "Upper A", short: "Upper A", minutes: 57 },
         ],
       },
       {
@@ -162,7 +162,7 @@ export const MISSED: Readonly<Record<"mon" | "thu", MissedLift>> = {
       {
         key: "fri",
         sessions: [
-          { kind: "lift", name: "Upper B", short: "Upper B", minutes: 59 },
+          { kind: "lift", name: "Upper B", short: "Upper B", minutes: 60 },
         ],
       },
       {

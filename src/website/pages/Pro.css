@@ -265,29 +265,36 @@
   }
 
   /* The race plan: a column a week, a block a session. */
+  /* A row a week and a column a day, in PlanGrid's own colours: one
+     picture for a plan wherever the site draws one. */
   .pro-race-grid {
     display: grid;
-    grid-template-columns: 14px repeat(12, minmax(0, 1fr));
     gap: 4px;
   }
   .pro-race-grid ul {
     display: grid;
-    grid-template-rows: repeat(7, 26px) 22px;
+    grid-template-columns: 20px repeat(7, minmax(0, 1fr));
     gap: 4px;
+  }
+  .pro-race-grid li {
+    height: 22px;
+  }
+  .pro-race-days li:first-child {
+    grid-column: 2;
   }
   .pro-race-days li,
   .pro-race-week {
-    align-self: center;
     font-size: 13px;
-    line-height: 20px;
+    line-height: 22px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
     color: hsl(var(--muted-foreground));
   }
   .pro-race-week {
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+    order: -1;
   }
   .pro-race [data-kind] {
-    --block: hsl(var(--track-fill));
+    --block: hsl(var(--foreground) / 0.07);
     border-radius: 6px;
     background: var(--block);
     box-shadow: inset 0 0 0 1.5px var(--block);
@@ -295,13 +302,16 @@
       calc(var(--i, 0) * 20ms);
   }
   .pro-race [data-kind="lift"] {
-    --block: hsl(var(--lifting-fill));
+    --block: hsl(var(--site-lift-stage));
   }
   .pro-race [data-kind="easy"] {
-    --block: color-mix(in srgb, hsl(var(--running-fill)) 42%, hsl(var(--card)));
+    --block: color-mix(in srgb, hsl(var(--running)) 24%, hsl(var(--card)));
   }
-  .pro-race :is([data-kind="hard"], [data-kind="long"]) {
+  .pro-race [data-kind="hard"] {
     --block: hsl(var(--running-fill));
+  }
+  .pro-race [data-kind="long"] {
+    --block: hsl(var(--running-strong));
   }
   .pro-race [data-kind="race"] {
     --block: hsl(var(--foreground));

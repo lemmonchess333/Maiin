@@ -6,11 +6,12 @@ import { HALF_PLAN, TOLD_WEEK } from "@/website/pro/planShapes";
 const KEY: readonly { kind: SessionKind; name: string }[] = [
   { kind: "lift", name: "Lift" },
   { kind: "easy", name: "Easy run" },
-  { kind: "hard", name: "Hard or long run" },
+  { kind: "hard", name: "Faster run" },
+  { kind: "long", name: "Long run" },
   { kind: "race", name: "Race day" },
 ];
 
-/** The half marathon plan whole, a column a week. On Free the weeks after
+/** The half marathon plan whole, a row a week. On Free the weeks after
  *  the first are outlines, but for race day, which stays free
  *  (`racePlanAccess.ts`). */
 export default function RacePlanTile() {

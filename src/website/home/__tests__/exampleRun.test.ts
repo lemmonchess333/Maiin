@@ -73,6 +73,11 @@ function run(): { points: GPSPoint[]; km: number; seconds: number } {
   };
 }
 
+/** The app's shades run from deep to pale, for a light map. On the site's
+ *  dark one the deepest would be 2.8:1, so each step is drawn in a coral
+ *  that stands out there: brighter for faster, 3:1 or more for all three. */
+const ON_DARK = ["#FF8FA6", "#E0607C", "#9A5C6C"] as const;
+
 /** The points a line needs to stay within 3 m of the route. */
 function thinned(points: readonly number[][]): number[][] {
   const kept = [points[0]];
@@ -128,7 +133,7 @@ it("prints the run the app would show", async () => {
       .join("L")}`;
   const picture = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FRAME.join(" ")}" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path d="${line(at)}" stroke="#15151A" stroke-width="58"/>
-${stretches.map((s) => `<path d="${line(s.at)}" stroke="${ROUTE_PACE_STEPS[s.shade].color}" stroke-width="32"/>`).join("\n")}
+${stretches.map((s) => `<path d="${line(s.at)}" stroke="${ON_DARK[s.shade]}" stroke-width="32"/>`).join("\n")}
 </svg>
 `;
 
@@ -136,14 +141,14 @@ ${stretches.map((s) => `<path d="${line(s.at)}" stroke="${ROUTE_PACE_STEPS[s.sha
     km: split.km,
     paceS: Math.round(split.paceSeconds),
     climb: split.elevationGain - split.elevationLoss,
-    shade: ROUTE_PACE_STEPS[shadeOf(split.paceSeconds / (seconds / km))].color,
+    shade: ON_DARK[shadeOf(split.paceSeconds / (seconds / km))],
   }));
   const data = {
     km,
     seconds,
     paceS: Math.round(seconds / km),
     climbM: Math.round(totalElevationGain(points)),
-    shades: ROUTE_PACE_STEPS.map((step) => step.color),
+    shades: ON_DARK,
     splits,
     // Where the run starts and ends, in shares of the picture.
     start: onThePicture(at[0]),
@@ -154,7 +159,7 @@ ${stretches.map((s) => `<path d="${line(s.at)}" stroke="${ROUTE_PACE_STEPS[s.sha
   const text = await format(
     `// Written by \`PRINT_RUN=1 npx vitest run src/website/home/__tests__/exampleRun.test.ts\`. Do not edit.
 
-/** A made-up run of the told week’s long run, through the app’s own splits, climb and route shades: the shades are the route’s, fastest first. Say Example beside it. */
+/** A made-up run of the told week’s long run, through the app’s own splits, climb and pace steps. The shades are the steps’ on a dark ground, fastest first. Say Example beside it. */
 export const EXAMPLE_RUN = ${JSON.stringify(data)} as const;
 `,
     { parser: "typescript" }

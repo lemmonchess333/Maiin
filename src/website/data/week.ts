@@ -45,9 +45,9 @@ export const WEEK6: SiteWeek = {
               name: "Bench Press",
               sets: 4,
               reps: 8,
-              kg: 37.5,
+              kg: 30,
               last: [12, 12, 12, 12],
-              lastKg: 35,
+              lastKg: 27.5,
             },
             {
               id: "pull-ups",
@@ -191,9 +191,9 @@ export const WEEK6: SiteWeek = {
               name: "Overhead Press",
               sets: 3,
               reps: 8,
-              kg: 25,
+              kg: 22.5,
               last: [12, 12, 12],
-              lastKg: 22.5,
+              lastKg: 20,
             },
             {
               id: "barbell-row",
@@ -285,7 +285,7 @@ export const WEEK7: SiteWeek = {
               name: "Bench Press",
               sets: 4,
               reps: 9,
-              kg: 37.5,
+              kg: 30,
             },
             { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
             {
@@ -359,7 +359,7 @@ export const WEEK7: SiteWeek = {
               name: "Overhead Press",
               sets: 3,
               reps: 9,
-              kg: 25,
+              kg: 22.5,
             },
             {
               id: "barbell-row",

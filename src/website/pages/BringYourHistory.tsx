@@ -1,6 +1,6 @@
 import "./BringYourHistory.css";
 import AppScreen from "@/website/parts/AppScreen";
-import { FREE_TO_DOWNLOAD } from "@/website/AppStoreBadge";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import PageOpening from "@/website/blocks/PageOpening";
 import SiteLayout from "@/website/chrome/SiteLayout";

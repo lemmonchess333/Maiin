@@ -1,20 +1,21 @@
 import "./RacePlan.css";
 // The parts below come with their scripts later; their styles come now.
 import "@/website/parts/PlanGrid.css";
-import "@/website/running/PaceLadder.css";
 import "@/website/running/PlanView.css";
 import "@/website/running/RaceChapter.css";
 import "@/website/running/RaceDayLine.css";
+import "@/website/running/TheTest.css";
 import "@/website/running/WeekByWeek.css";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import { EXAMPLE_LINE } from "@/website/copy";
+import { EXAMPLE_LINE, PRICES } from "@/website/copy";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import type { PlanKey, SitePlan } from "@/website/data/types";
-import PlanSkyline from "@/website/parts/PlanSkyline";
+import PlanSkyline, { SkylineKey } from "@/website/parts/PlanSkyline";
 import { RACE_PLAN_COPY } from "@/website/racePlanCopy";
 import later from "@/website/parts/later";
 import PlansCrumb from "@/website/running/PlansCrumb";
@@ -56,10 +57,22 @@ export default function racePlanPage(
         <section className="pt-6 pb-10 md:pt-10 md:pb-14">
           <div className="site-container">
             <PlansCrumb />
+            <p className="site-session plan-distance" aria-hidden="true">
+              {facts.race}
+            </p>
             <SiteHeadline className="plan-title">{copy.title}</SiteHeadline>
             <div className="plan-open">
               <p className="site-lede max-w-[31em] text-muted-foreground">
                 {copy.lede}
+                {facts.free === "first-week" && (
+                  <span className="mt-4 block">
+                    <b className="font-semibold text-foreground">
+                      The first week of your first longer plan is free.
+                    </b>{" "}
+                    The rest is part of Pro, {PRICES.yearly} a year or{" "}
+                    {PRICES.monthly} a month.
+                  </span>
+                )}
               </p>
               <figure>
                 <PlanSkyline facts={facts} className="plan-open-weeks" />
@@ -70,6 +83,7 @@ export default function racePlanPage(
                     {formatWeekdayDayMonth(parseLocalDate(facts.raceDate))}
                   </span>
                 </figcaption>
+                <SkylineKey className="mt-3" />
               </figure>
             </div>
           </div>
@@ -91,7 +105,13 @@ export default function racePlanPage(
         </section>
 
         <TheRest />
-        <GetTheApp badge next={copy.next} />
+        <GetTheApp
+          art={<PlanSkyline facts={facts} />}
+          title="Start your own week 1"
+          line={`Setup asks for your race, its date and the days you can train, and builds the plan back from there. ${FREE_TO_DOWNLOAD}`}
+          badge
+          next={copy.next}
+        />
       </SiteLayout>
     );
   };

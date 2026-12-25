@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { ROUTE_PACE_STEPS } from "@/components/run/routePace";
+import { EXAMPLE_RUN } from "@/website/home/exampleRun";
 import {
   FASTER_BELOW,
   SLOWER_FROM,
@@ -41,14 +42,14 @@ it("keeps the tenth kilometre of a run a few metres short, and no part of one", 
   expect(flightSplits(film(PACES, 0.05, 9.6))).toHaveLength(9);
 });
 
-it("shades a kilometre as the app shades it", () => {
+it("shades a kilometre at the app's own steps, in the site's light corals", () => {
   expect(ROUTE_PACE_STEPS.map((step) => step.below)).toEqual([
     FASTER_BELOW,
     SLOWER_FROM,
     Infinity,
   ]);
   const shades = flightSplits(film(PACES, 0.01)).map((s) => s.shade);
-  const [fast, usual, slow] = ROUTE_PACE_STEPS.map((step) => step.color);
+  const [fast, usual, slow] = EXAMPLE_RUN.shades;
   expect(shades[6]).toBe(fast);
   expect(shades[3]).toBe(slow);
   expect(shades[0]).toBe(usual);

@@ -1,14 +1,13 @@
 /* Social's own layout. Shared parts carry their own (`parts/`). */
 @layer components {
+  /* The part under it is on white, so the gap is the opening's own. */
   .social-opening {
-    display: grid;
-    gap: 28px;
-    padding-block: 12px 0;
+    padding-bottom: 72px;
   }
-  .social-photo {
-    height: 116vw;
-    max-height: 560px;
-    margin-inline: calc(var(--site-side) * -1);
+  @media (min-width: 768px) {
+    .social-opening {
+      padding-bottom: 96px;
+    }
   }
   .social-head {
     display: grid;
@@ -618,23 +617,6 @@
   }
 
   @media (min-width: 768px) {
-    .social-opening {
-      grid-template-columns: 1fr 1fr;
-      gap: 40px;
-      padding-block: 28px 72px;
-    }
-    .social-word {
-      grid-column: 1 / -1;
-    }
-    .social-words {
-      align-self: end;
-    }
-    .social-photo {
-      height: 520px;
-      max-height: none;
-      margin: 0;
-      border-radius: 28px;
-    }
     .social-head {
       grid-template-columns: 1fr 1fr;
       align-items: end;
@@ -733,18 +715,6 @@
   }
 
   @media (min-width: 1200px) {
-    .social-opening {
-      grid-template-columns: 5fr 7fr;
-      gap: 40px 56px;
-      padding-block: 24px 96px;
-    }
-    .social-words {
-      align-self: start;
-      padding-top: 8px;
-    }
-    .social-photo {
-      height: 640px;
-    }
     .social-head {
       grid-template-columns: 7fr 5fr;
     }

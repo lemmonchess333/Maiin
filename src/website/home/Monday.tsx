@@ -4,13 +4,11 @@ import { HOME_MUSCLES, MUSCLES } from "@/website/data/muscles";
 import DayChapter, { DayName } from "@/website/home/DayChapter";
 import { NEXT_MONDAY, PLATES, listed, sessionOn } from "@/website/home/facts";
 import LiftFigure from "@/website/parts/LiftFigure";
+import MuscleBars from "@/website/parts/MuscleBars";
 import PlateBar from "@/website/parts/PlateBar";
 import SetLogger from "@/website/parts/SetLogger";
 import TwoTone from "@/website/parts/TwoTone";
 import { useSetLog } from "@/website/parts/useSetLog";
-
-const AXIS = Math.max(...HOME_MUSCLES.map((m) => m.to)) * 1.12;
-const share = (sets: number) => `${((sets / AXIS) * 100).toFixed(1)}%`;
 
 const named = (of: typeof MUSCLES) =>
   listed(of.map((muscle) => muscle.name.toLowerCase()));
@@ -69,31 +67,7 @@ export default function Monday() {
               The map marks main work and helping work, and sets every muscle
               against its own weekly range.
             </TwoTone>
-            <ul className="muscle-bars">
-              {HOME_MUSCLES.map((muscle) => (
-                <li key={muscle.id}>
-                  <b>{muscle.name}</b>
-                  <span>
-                    {muscle.sets} sets{" "}
-                    <span className="text-muted-foreground">
-                      of {muscle.from} to {muscle.to}
-                    </span>
-                  </span>
-                  <span className="muscle-bar" aria-hidden="true">
-                    <i
-                      style={{
-                        left: share(muscle.from),
-                        width: share(muscle.to - muscle.from),
-                      }}
-                    />
-                    <u
-                      style={{ left: share(muscle.sets) }}
-                      data-low={muscle.reads === "low" ? "" : undefined}
-                    />
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <MuscleBars ids={HOME_MUSCLES.map((muscle) => muscle.id)} />
           </div>
         </div>
       </div>

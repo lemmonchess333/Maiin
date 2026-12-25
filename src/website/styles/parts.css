@@ -323,6 +323,10 @@
   }
 
   /* ─── GetTheApp ────────────────────────────────────────────── */
+  .site-end-art {
+    max-width: 560px;
+    margin-bottom: 32px;
+  }
   .site-qr {
     display: none;
   }

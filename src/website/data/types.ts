@@ -241,6 +241,9 @@ export interface SitePlanFacts {
   /** Each week's running, in km, and its long run: the skyline. */
   km: readonly number[];
   longKm: readonly number[];
+  /** Each week's minutes: lifting, easy running, faster and long running,
+   *  and the race. */
+  minutes: readonly (readonly [number, number, number, number])[];
 }
 
 /** One stage of the first 5K plan. */

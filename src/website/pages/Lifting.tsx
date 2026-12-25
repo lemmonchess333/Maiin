@@ -1,7 +1,9 @@
 import "./Lifting.css";
 // The parts below come with their scripts later; their styles come now.
 import "@/website/parts/LiftFigure.css";
+import "@/website/parts/MuscleBars.css";
 import "@/website/parts/SetLogger.css";
+import PlateBar from "@/website/parts/PlateBar";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { FACTS } from "@/website/data/facts";
@@ -30,7 +32,9 @@ export default function Lifting() {
         word="Lifting"
         tone="lift"
         title="A lifting plan that remembers your last set"
-        lede={`Two to six days a week, over ${String(FACTS.drawnOver)} drawn exercises, and your next weights worked out from what you did last time.`}
+        lede={`Two to six days a week, over ${String(FACTS.drawnOver)} drawn exercises, and your next weights worked out from what you did last time. Choose lifting only in setup, and the week is lifts and rest.`}
+        screen={{ name: "set-log", from: 0 }}
+        note="The app, two sets into a session."
         picture={
           <SportPhoto
             name="home-legs-back-squat"
@@ -44,6 +48,8 @@ export default function Lifting() {
       <TheSession />
       <Rest />
       <GetTheApp
+        art={<PlateBar perSide={[20, 5]} bar={20} />}
+        title="Load the first bar"
         next={{ to: sitePage("running").path, label: "Next: running" }}
         badge
       />

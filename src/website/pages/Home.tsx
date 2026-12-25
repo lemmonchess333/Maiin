@@ -7,9 +7,13 @@ import { Suspense, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Mail, MapPin } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
-import AppStoreBadge, { DOWNLOAD_LINE } from "@/website/AppStoreBadge";
+import AppStoreBadge from "@/website/AppStoreBadge";
+import { DOWNLOAD_LINE } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
+import CoverWord from "@/website/parts/CoverWord";
+import AppScreen from "@/website/parts/AppScreen";
+import { SCREENS } from "@/website/screens";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { EXAMPLE_LINE } from "@/website/copy";
@@ -189,24 +193,31 @@ export default function Home() {
         aria-label="The answers it was planned from"
       >
         <div className="site-container">
-          <p className="site-h2 max-w-[17em]">
-            A{" "}
-            <span className="text-running-strong">
-              {EXAMPLE.race} race in {inWords(EXAMPLE.weeks)} weeks
-            </span>
-            . The last one took {EXAMPLE.tenK}.{" "}
-            <span className="text-lifting-strong">
-              {capital(inWords(WEEK6.lifts))} lifts
-            </span>
-            , {inWords(WEEK6.runs)} runs, about an hour a day, and Thursdays are
-            always busy.
-          </p>
-          <p className="site-lede mt-6 max-w-[36em] text-muted-foreground">
-            Those are the answers we gave the app. What follows is week{" "}
-            {EXAMPLE.week} of the {inWords(EXAMPLE.weeks)} it planned from them,
-            with the sessions, weights, paces and calories as Tropos worked them
-            out.
-          </p>
+          {" "}
+          <div>
+            <p className="site-h2 max-w-[17em]">
+              A{" "}
+              <span className="text-running-strong">
+                {EXAMPLE.race} race in {inWords(EXAMPLE.weeks)} weeks
+              </span>
+              . The last one took {EXAMPLE.tenK}.{" "}
+              <span className="text-lifting-strong">
+                {capital(inWords(WEEK6.lifts))} lifts
+              </span>
+              , {inWords(WEEK6.runs)} runs, about an hour a day, and Thursdays
+              are always busy.
+            </p>
+            <p className="site-lede mt-6 max-w-[36em] text-muted-foreground">
+              Those are the answers we gave the app. What follows is week{" "}
+              {EXAMPLE.week} of the {inWords(EXAMPLE.weeks)} it planned from
+              them, with the sessions, weights, paces and calories as Tropos
+              worked them out.
+            </p>
+          </div>
+          <div className="answers-app">
+            <AppScreen {...SCREENS["home-today"]} from={0} shape="4 / 5" />
+            <p className="site-small">The app that Monday morning.</p>
+          </div>
         </div>
       </section>
 
@@ -221,7 +232,17 @@ export default function Home() {
       <AfterTheWeek />
 
       <GetTheApp
-        title="See you Monday"
+        title={
+          <>
+            See you
+            <CoverWord
+              as="span"
+              word="Monday"
+              tone="white"
+              className="see-you"
+            />
+          </>
+        }
         line="Or start today. Setup takes a few questions, and your first week is ready at the end of them."
       />
     </SiteLayout>

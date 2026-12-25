@@ -57,7 +57,7 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
         q: "I’m ill this week. What do I do?",
         a: [
           "Skip what you can’t do. Your plan doesn’t fall apart over a few missed days.",
-          "On a race plan, the race’s card on **Train** has **Adjust this week**. Choose **I’m not feeling 100%** to swap the harder runs for easy ones. If you come back behind, Tropos offers to rebuild the weeks you have left around the same race date.",
+          "On a race plan, the race’s card on **Train** has **Adjust this week**. Choose **I’m not feeling 100%** to swap the harder runs for easy ones. After a longer break, your first run back is an easy one and the weeks after it build up again. If you come back behind, Tropos offers to rebuild the weeks you have left around the same race date.",
           "Tropos can’t tell whether you’re well enough to train. If you’re not sure, ask a doctor.",
         ],
         words: "sick unwell cold injury injured holiday pause break",

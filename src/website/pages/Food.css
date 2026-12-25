@@ -1,5 +1,12 @@
 /* Food's own layout. Shared parts carry their own (`parts/`). */
 @layer components {
+  .food-end {
+    width: min(60vw, 280px);
+    aspect-ratio: 1;
+    border-radius: 28px;
+    object-fit: cover;
+    object-position: 50% 70%;
+  }
   .food-head {
     display: grid;
     gap: 16px 64px;
@@ -10,70 +17,7 @@
 
   /* ─── The opening ──────────────────────────────────────────── */
   .food-opening-photo {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     object-position: 50% 74%;
-  }
-  .daily-target {
-    position: absolute;
-    left: 16px;
-    bottom: 16px;
-    width: min(340px, calc(100% - 32px));
-    padding: 18px 20px 16px;
-  }
-  .daily-target-kcal {
-    margin-top: 2px;
-    font-weight: 600;
-  }
-  .daily-target-kcal b {
-    font-size: 44px;
-    line-height: 48px;
-  }
-  .daily-target-bar {
-    display: flex;
-    gap: 3px;
-    height: 12px;
-    margin-block: 14px 12px;
-  }
-  .daily-target-bar i {
-    flex: var(--share) 1 0;
-    background: hsl(var(--macro));
-  }
-  .daily-target-bar i:first-child {
-    border-radius: 6px 0 0 6px;
-  }
-  .daily-target-bar i:last-child {
-    border-radius: 0 6px 6px 0;
-  }
-  .daily-target ul {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 16px;
-    line-height: 22px;
-  }
-  .daily-target li::before {
-    content: "";
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-right: 6px;
-    border-radius: 3px;
-    background: hsl(var(--macro));
-  }
-  .daily-target li b {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .daily-target [data-macro="protein"] {
-    --macro: 23 100% 31%;
-  }
-  .daily-target [data-macro="carbs"] {
-    --macro: 23 100% 45%;
-  }
-  .daily-target [data-macro="fat"] {
-    --macro: 30 95% 68%;
   }
 
   /* ─── Say it ───────────────────────────────────────────────── */

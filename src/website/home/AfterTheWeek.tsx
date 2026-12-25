@@ -3,9 +3,7 @@ import SiteLink from "@/website/chrome/SiteLink";
 import { PHOTO_WORDS, PRICES } from "@/website/copy";
 import { FACTS } from "@/website/data/facts";
 import Closer from "@/website/home/Closer";
-import ComesUp from "@/website/home/ComesUp";
 import FreeAndPro from "@/website/home/FreeAndPro";
-import YourHistory from "@/website/home/YourHistory";
 import Questions from "@/website/parts/Questions";
 import { sitePage } from "@/website/sitePages";
 
@@ -43,15 +41,24 @@ const QUESTIONS = [
   },
 ];
 
-/** Home past Sunday: what moves when life does, what is free, a week closer
- *  to the visitor's own, what they have already logged, and the questions. */
+/** Home past Sunday: a week closer to the visitor's own, what is free, what
+ *  they have already logged, and the questions. */
 export default function AfterTheWeek() {
   return (
     <>
-      <ComesUp />
-      <FreeAndPro />
       <Closer />
-      <YourHistory />
+      <FreeAndPro />
+
+      <div className="site-container already">
+        <p className="site-lede text-muted-foreground">
+          <b>Already logging somewhere else?</b> Bring your runs, lifts, meals
+          and weight with you.{" "}
+          <SiteLink to={sitePage("history").path} className="site-link">
+            Which apps it reads
+            <ArrowRight className="size-[18px]" aria-hidden="true" />
+          </SiteLink>
+        </p>
+      </div>
 
       <Questions
         title="Before you download"

@@ -7,7 +7,7 @@ import { STARTER } from "@/website/data/starter";
 import PlansCrumb from "@/website/running/PlansCrumb";
 import Questions from "@/website/parts/Questions";
 import TwoTone from "@/website/parts/TwoTone";
-import StarterStages from "@/website/running/StarterStages";
+import StarterStages, { StageBar } from "@/website/running/StarterStages";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
@@ -74,6 +74,12 @@ export default function RacePlanFirst5k() {
         className="site-white"
       />
       <GetTheApp
+        art={
+          <div aria-hidden="true">
+            <StageBar stage={STARTER.stages[0]} />
+          </div>
+        }
+        title="Start with one minute"
         badge
         next={{ to: "/race-plans/5k", label: "Next: the 5K plan" }}
       />

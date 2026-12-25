@@ -125,6 +125,17 @@ const longKm = (week: SiteWeek) =>
       .map((s) => s.km ?? 0)
   );
 
+/** A week's minutes by what they are: lifting, easy running, faster and long
+ *  running, and the race. */
+function weekMinutes(week: SiteWeek): [number, number, number, number] {
+  const sum = (...kinds: SiteSession["kind"][]) =>
+    week.days
+      .flatMap((d) => d.sessions)
+      .filter((s) => kinds.includes(s.kind))
+      .reduce((all, s) => all + s.minutes, 0);
+  return [sum("lift"), sum("easy"), sum("hard", "long"), sum("race")];
+}
+
 function planFacts(key: PlanKey, season: PrintedSeason): SitePlanFacts {
   const { race, weeks, runs } = PLANS[key];
   const long = season.weeks.map(longKm);
@@ -140,6 +151,7 @@ function planFacts(key: PlanKey, season: PrintedSeason): SitePlanFacts {
     free: isProRaceDistance(key) ? "first-week" : "whole",
     km: season.weeks.map((w) => w.km),
     longKm: long,
+    minutes: season.weeks.map((w) => weekMinutes(w)),
   };
 }
 
@@ -575,7 +587,12 @@ const PLAN_FILE: Record<PlanKey, [string, string]> = {
 export function planFiles(seasons: Record<PlanKey, PrintedSeason>): Files {
   const files: Files = {};
   for (const key of KEYS) {
-    const { km: _km, longKm: _long, ...about } = planFacts(key, seasons[key]);
+    const {
+      km: _km,
+      longKm: _long,
+      minutes: _minutes,
+      ...about
+    } = planFacts(key, seasons[key]);
     const value: SitePlan = {
       ...about,
       plan: seasons[key].weeks.map(planWeek),
@@ -611,7 +628,8 @@ export function planFiles(seasons: Record<PlanKey, PrintedSeason>): Files {
   return files;
 }
 
-/** Sixteen weeks: each race with no lifts, two, three and four. */
+/** Nineteen weeks: each race with no lifts, two, three and four, and
+ *  lifting on its own. */
 export function plannerFile(seasons: Record<PlanKey, PrintedSeason>): Files {
   const weeks = Object.fromEntries(
     KEYS.map((key) => [
@@ -640,6 +658,20 @@ export function plannerFile(seasons: Record<PlanKey, PrintedSeason>): Files {
         type: "Readonly<Record<PlanKey, Readonly<Record<0 | 2 | 3 | 4, PlannerWeek>>>>",
         about: `Week ${String(TOLD_WEEK)} for each race and number of lifts.`,
         value: weeks,
+      },
+      {
+        name: "LIFTING_ONLY",
+        type: "Readonly<Record<2 | 3 | 4, PlannerWeek>>",
+        about: `Week ${String(TOLD_WEEK)} for the same runner with no race and no running.`,
+        value: Object.fromEntries(
+          ([2, 3, 4] as const).map((lifts) => [
+            String(lifts),
+            plannerWeek(
+              printSeason({ race: null, weeks: TOLD_WEEK, runs: 0, lifts })
+                .weeks[TOLD_WEEK - 1]
+            ),
+          ])
+        ),
       },
     ]),
   };

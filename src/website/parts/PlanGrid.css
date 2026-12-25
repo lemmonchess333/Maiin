@@ -110,6 +110,20 @@
   .plan-detail > td {
     padding: 8px 0 12px;
   }
+  .plan-pro span {
+    display: block;
+    margin: 6px 4px;
+    padding-top: 10px;
+    border-top: 2px solid hsl(var(--foreground));
+    font-size: 15px;
+    line-height: 20px;
+    text-align: left;
+    color: hsl(var(--muted-foreground));
+  }
+  .plan-pro b {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
   /* Said once a keyboard is in the table, in a place kept for it. */
   .plan-hint {
     visibility: hidden;

@@ -70,7 +70,8 @@ html:root body {
   --site-word-rest: 240 4% 52%;
 }
 .dark {
-  --site-word-run: var(--running-strong);
+  /* #FF7B96: as bright on the dark as the light page's coral is on it. */
+  --site-word-run: 348 100% 74%;
   --site-word-rest: 240 4% 48%;
 
   /* A dark chapter on a light page. The `--color-*` names the utility

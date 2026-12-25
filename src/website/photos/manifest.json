@@ -108,6 +108,33 @@
       "photographer": "Getty Images",
       "sourceUrl": "https://unsplash.com/photos/muscular-man-in-gym-doing-heavy-weight-exercises-young-man-doing-weight-lifting-at-health-club-wJkvAVdAQbg",
       "licence": "Unsplash+ License"
+    },
+    "plan-half": {
+      "source": "src/assets/plan/plan-half-cover.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "Runners with numbers on, coming down a city street into the sun.",
+      "photographer": "Getty Images",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-people-running-in-a-marathon-o1bUGj5Gg6Y",
+      "licence": "Unsplash+ License"
+    },
+    "plan-marathon": {
+      "source": "src/assets/plan/plan-marathon-cover.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A crowd of runners crossing a city street.",
+      "photographer": "Getty Images",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-people-that-are-running-in-a-race-0viwkF9LG0I",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-intervals": {
+      "source": "src/assets/home/home-run-intervals.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A woman in the starting blocks on a running track.",
+      "photographer": "Getty Images",
+      "sourceUrl": "https://unsplash.com/photos/a-woman-kneeling-down-on-a-running-track-LvAmkjtYbtk",
+      "licence": "Unsplash+ License"
     }
   }
 }

@@ -113,7 +113,7 @@ describe("each page drawn at build time", () => {
     const plan = await renderPage("/race-plans/marathon");
     // Every week a fold, the first of them open, and every day a cell.
     expect(plan.match(/<details/g)?.length).toBeGreaterThanOrEqual(16);
-    expect(textOf(plan)).toContain("Why is the longest run 24 km?");
+    expect(textOf(plan)).toContain("Why the longest run is 24 km");
     expect(textOf(plan)).toContain("Long 24 km with marathon pace");
     const running = await renderPage("/running");
     expect(textOf(running)).toContain("Every run, measured");

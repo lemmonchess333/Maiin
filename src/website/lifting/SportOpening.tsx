@@ -2,13 +2,16 @@ import "./SportOpening.css";
 import type { ReactNode } from "react";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import type { CoverWordName } from "@/website/art/coverWords";
+import AppScreen from "@/website/parts/AppScreen";
 import CoverWord, { type CoverTone } from "@/website/parts/CoverWord";
+import { SCREENS } from "@/website/screens";
+import type { ScreenName } from "@/website/screens/names";
 
-/**
- * How Lifting and Food open: the sport's name across the column, then the
- * page's promise beside its picture, so a visitor has read what it is
- * before the photograph has arrived. On a phone the picture follows the
- * words, edge to edge.
+/** * How Lifting, Food and Social open, and Running over its photograph
+ * (`RunHero`): the name across the column, then the page's promise with the
+ * app's own screen under it, beside the picture. A visitor has read what it
+ * is before the photograph has arrived. On a phone the picture follows the
+ * words, edge to edge, and the screen stands over its foot.
  */
 export default function SportOpening({
   word,
@@ -16,15 +19,17 @@ export default function SportOpening({
   title,
   lede,
   picture,
-  children,
+  screen,
+  note,
 }: {
   word: CoverWordName;
   tone: CoverTone;
   title: string;
   lede: ReactNode;
-  picture: ReactNode;
-  /** Under the lede. */
-  children?: ReactNode;
+  picture: ReactNode; /** The app's screen for this, and how far down it to start. */
+  screen: { name: ScreenName; from: number; shape?: string };
+  /** Under the screen: whose it is. */
+  note: string;
 }) {
   return (
     <section className="sport-opening site-container" data-word={word}>
@@ -38,10 +43,17 @@ export default function SportOpening({
         <SiteHeadline className="site-h1--named">{title}</SiteHeadline>
         <p className="site-lede mt-4 max-w-[32em] text-muted-foreground md:mt-5">
           {lede}
-        </p>
-        {children}
+        </p>{" "}
       </div>
       <div className="sport-opening-picture">{picture}</div>
+      <div className="sport-opening-app">
+        <AppScreen
+          {...SCREENS[screen.name]}
+          from={screen.from}
+          shape={screen.shape ?? "1"}
+        />
+        <p className="site-small">{note}</p>
+      </div>
     </section>
   );
 }

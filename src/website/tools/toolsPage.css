@@ -104,29 +104,33 @@
 
   .tools-paces {
     display: grid;
-    gap: 6px;
+    gap: 12px;
     margin-top: auto;
     padding-top: 20px;
     font-variant-numeric: tabular-nums;
   }
   .tools-paces > div {
-    display: grid;
-    grid-template-columns: 88px minmax(0, 1fr);
-    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 12px;
+    line-height: 24px;
   }
   .tools-paces dt {
     font-weight: 600;
   }
-  .tools-paces dd {
-    width: calc(var(--share) * 1%);
-    min-width: max-content;
-    padding: 10px 14px;
-    border-radius: 12px;
-    background: hsl(var(--running-fill));
-    font-weight: 600;
-    line-height: 24px;
-    white-space: nowrap;
-    color: hsl(0 0% 100%);
+  .tools-paces > div::after {
+    content: "";
+    width: 100%;
+    height: 18px;
+    margin-top: 4px;
+    border-radius: 6px;
+    background: linear-gradient(
+      90deg,
+      hsl(var(--track-fill)) var(--from),
+      hsl(var(--running-fill)) var(--from) calc(var(--from) + var(--wide)),
+      hsl(var(--track-fill)) calc(var(--from) + var(--wide))
+    );
   }
 
   .tools-macros {
@@ -181,9 +185,6 @@
     }
     .tools-tile .tool-fan {
       height: 260px;
-    }
-    .tools-paces > div {
-      grid-template-columns: 120px minmax(0, 1fr);
     }
     .tools-macros > div {
       padding: 20px;

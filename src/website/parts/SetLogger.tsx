@@ -9,7 +9,7 @@ import type { SetLog } from "@/website/parts/useSetLog";
 /** The app's own order: a rep at a time to the top of the range, then more
  *  weight. Which of the two came next is read from the printed week. */
 function whatNext(now: SiteExercise, next: SiteExercise, when: string) {
-  const target = `${when}, ${String(next.sets)} × ${String(next.reps)} at ${String(next.kg)} kg.`;
+  const target = `${when}, ${String(next.sets)}\u00a0×\u00a0${String(next.reps)} at ${String(next.kg)}\u00a0kg.`;
   if (next.kg > now.kg)
     return `${target} The reps are there, so the bar goes up.`;
   return next.reps > now.reps
@@ -35,6 +35,7 @@ export default function SetLogger({
   when = "Next time",
   log,
   picture,
+  heading: Heading = "h4",
   children,
   className,
 }: {
@@ -45,8 +46,9 @@ export default function SetLogger({
   /** When that is: "Next Monday". */
   when?: string;
   log: SetLog;
-  /** The lift's drawing, from `public/form-art`. */
-  picture?: string;
+  /** The lift's drawing, from `public/form-art`. */ picture?: string;
+  /** Its level under the page's own headings. */
+  heading?: "h3" | "h4";
   children?: ReactNode;
   className?: string;
 }) {
@@ -67,7 +69,9 @@ export default function SetLogger({
             className="size-[48px] rounded-[14px] bg-muted object-contain"
           />
         )}
-        <h4 className="min-w-0 flex-1 text-xl font-bold">{exercise.name}</h4>
+        <Heading className="min-w-0 flex-1 text-xl font-bold">
+          {exercise.name}
+        </Heading>
         <p className="text-lg text-muted-foreground">
           {exercise.sets} × {exercise.reps}
         </p>

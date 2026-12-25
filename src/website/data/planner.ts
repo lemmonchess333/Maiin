@@ -110,7 +110,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 24.2,
       runMinutes: 159,
-      liftMinutes: 81,
+      liftMinutes: 80,
       runs: 3,
       lifts: 2,
       days: [
@@ -172,8 +172,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "46 min",
-              minutes: 46,
+              line: "45 min",
+              minutes: 45,
               sets: 10,
             },
           ],
@@ -210,7 +210,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 24.2,
       runMinutes: 159,
-      liftMinutes: 128,
+      liftMinutes: 127,
       runs: 3,
       lifts: 3,
       days: [
@@ -221,8 +221,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "46 min",
-              minutes: 46,
+              line: "45 min",
+              minutes: 45,
               sets: 10,
             },
           ],
@@ -322,8 +322,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper A",
               short: "Upper A",
-              line: "39 min",
-              minutes: 39,
+              line: "38 min",
+              minutes: 38,
               sets: 10,
             },
           ],
@@ -374,8 +374,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper B",
               short: "Upper B",
-              line: "37 min",
-              minutes: 37,
+              line: "38 min",
+              minutes: 38,
               sets: 10,
             },
           ],
@@ -613,7 +613,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 25,
       runMinutes: 164,
-      liftMinutes: 155,
+      liftMinutes: 154,
       runs: 3,
       lifts: 3,
       days: [
@@ -624,8 +624,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "54 min",
-              minutes: 54,
+              line: "53 min",
+              minutes: 53,
               sets: 13,
             },
           ],
@@ -725,8 +725,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper A",
               short: "Upper A",
-              line: "58 min",
-              minutes: 58,
+              line: "57 min",
+              minutes: 57,
               sets: 17,
             },
           ],
@@ -777,8 +777,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper B",
               short: "Upper B",
-              line: "59 min",
-              minutes: 59,
+              line: "60 min",
+              minutes: 60,
               sets: 18,
             },
           ],
@@ -1018,7 +1018,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 33.8,
       runMinutes: 226,
-      liftMinutes: 155,
+      liftMinutes: 154,
       runs: 4,
       lifts: 3,
       days: [
@@ -1029,8 +1029,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "54 min",
-              minutes: 54,
+              line: "53 min",
+              minutes: 53,
               sets: 13,
             },
           ],
@@ -1131,8 +1131,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper B",
               short: "Upper B",
-              line: "59 min",
-              minutes: 59,
+              line: "60 min",
+              minutes: 60,
               sets: 18,
             },
             {
@@ -1165,8 +1165,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper A",
               short: "Upper A",
-              line: "58 min",
-              minutes: 58,
+              line: "57 min",
+              minutes: 57,
               sets: 17,
             },
           ],
@@ -1432,7 +1432,7 @@ export const PLANNER: Readonly<
       start: "2027-02-08",
       km: 31.7,
       runMinutes: 216,
-      liftMinutes: 155,
+      liftMinutes: 154,
       runs: 4,
       lifts: 3,
       days: [
@@ -1443,8 +1443,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "54 min",
-              minutes: 54,
+              line: "53 min",
+              minutes: 53,
               sets: 13,
             },
           ],
@@ -1545,8 +1545,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper B",
               short: "Upper B",
-              line: "59 min",
-              minutes: 59,
+              line: "60 min",
+              minutes: 60,
               sets: 18,
             },
             {
@@ -1579,8 +1579,8 @@ export const PLANNER: Readonly<
               kind: "lift",
               name: "Upper A",
               short: "Upper A",
-              line: "58 min",
-              minutes: 58,
+              line: "57 min",
+              minutes: 57,
               sets: 17,
             },
           ],
@@ -1639,5 +1639,303 @@ export const PLANNER: Readonly<
         },
       ],
     },
+  },
+};
+
+/** Week 6 for the same runner with no race and no running. */
+export const LIFTING_ONLY: Readonly<Record<2 | 3 | 4, PlannerWeek>> = {
+  "2": {
+    week: 6,
+    start: "2027-02-08",
+    km: 0,
+    runMinutes: 0,
+    liftMinutes: 115,
+    runs: 0,
+    lifts: 2,
+    days: [
+      {
+        key: "mon",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Full Body A",
+            short: "Full A",
+            line: "55 min",
+            minutes: 55,
+            sets: 14,
+          },
+        ],
+      },
+      {
+        key: "tue",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "wed",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Full Body B",
+            short: "Full B",
+            line: "60 min",
+            minutes: 60,
+            sets: 15,
+          },
+        ],
+      },
+      {
+        key: "thu",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "fri",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "sat",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "sun",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+    ],
+  },
+  "3": {
+    week: 6,
+    start: "2027-02-08",
+    km: 0,
+    runMinutes: 0,
+    liftMinutes: 174,
+    runs: 0,
+    lifts: 3,
+    days: [
+      {
+        key: "mon",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Full Body A",
+            short: "Full A",
+            line: "59 min",
+            minutes: 59,
+            sets: 16,
+          },
+        ],
+      },
+      {
+        key: "tue",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "wed",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Full Body B",
+            short: "Full B",
+            line: "59 min",
+            minutes: 59,
+            sets: 15,
+          },
+        ],
+      },
+      {
+        key: "thu",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "fri",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Full Body C",
+            short: "Full C",
+            line: "56 min",
+            minutes: 56,
+            sets: 16,
+          },
+        ],
+      },
+      {
+        key: "sat",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "sun",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+    ],
+  },
+  "4": {
+    week: 6,
+    start: "2027-02-08",
+    km: 0,
+    runMinutes: 0,
+    liftMinutes: 235,
+    runs: 0,
+    lifts: 4,
+    days: [
+      {
+        key: "mon",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Upper B",
+            short: "Upper B",
+            line: "60 min",
+            minutes: 60,
+            sets: 18,
+          },
+        ],
+      },
+      {
+        key: "tue",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Lower B",
+            short: "Lower B",
+            line: "60 min",
+            minutes: 60,
+            sets: 16,
+          },
+        ],
+      },
+      {
+        key: "wed",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Upper A",
+            short: "Upper A",
+            line: "57 min",
+            minutes: 57,
+            sets: 17,
+          },
+        ],
+      },
+      {
+        key: "thu",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "fri",
+        sessions: [
+          {
+            kind: "lift",
+            name: "Lower A",
+            short: "Lower A",
+            line: "58 min",
+            minutes: 58,
+            sets: 17,
+          },
+        ],
+      },
+      {
+        key: "sat",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+      {
+        key: "sun",
+        sessions: [
+          {
+            kind: "rest",
+            name: "Rest day",
+            short: "Rest",
+            line: "Keeps your streak",
+            minutes: 0,
+          },
+        ],
+      },
+    ],
   },
 };

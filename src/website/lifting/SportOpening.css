@@ -1,4 +1,4 @@
-/* The first screen of Lifting and Food. */
+/* The first screen of Lifting, Food and Social. */
 @layer components {
   .sport-opening {
     display: grid;
@@ -6,47 +6,74 @@
     padding-top: 12px;
   }
   .sport-opening-picture {
-    position: relative;
     height: 116vw;
     max-height: 560px;
     margin-inline: calc(var(--site-side) * -1);
   }
-  .sport-opening-picture > .site-photo {
+  .sport-opening-picture > * {
+    display: block;
+    width: 100%;
     height: 100%;
+    object-fit: cover;
+  }
+  /* A phone's screen stands over the foot of the picture. */
+  .sport-opening-app {
+    position: relative;
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+    margin-top: min(-38vw, -148px);
+    color: hsl(var(--muted-foreground));
+  }
+  .sport-opening-app .app-screen {
+    max-width: min(78vw, 320px);
   }
   @media (min-width: 768px) {
     .sport-opening {
       grid-template-columns: 1fr 1fr;
-      gap: 40px;
+      grid-template-rows: auto auto 1fr;
+      gap: 32px 40px;
       padding-top: 28px;
     }
     .sport-opening-word {
       grid-column: 1 / -1;
     }
-    .sport-opening-words {
-      align-self: end;
-    }
     .sport-opening-picture {
-      height: 520px;
+      grid-area: 2 / 2 / 4 / 3;
+      height: 100%;
+      min-height: 620px;
       max-height: none;
       margin: 0;
     }
-    .sport-opening-picture > .site-photo {
+    .sport-opening-picture > * {
+      position: absolute;
+      inset: 0;
       border-radius: 28px;
+    }
+    .sport-opening-picture {
+      position: relative;
+    }
+    .sport-opening-app {
+      align-self: end;
+      justify-items: start;
+      margin: 0;
+    }
+    .sport-opening-app .app-screen {
+      margin: 0;
+      max-width: 300px;
     }
   }
   @media (min-width: 1200px) {
     .sport-opening {
       grid-template-columns: 5fr 7fr;
-      gap: 40px 56px;
+      gap: 32px 56px;
       padding-top: 24px;
     }
     .sport-opening-words {
-      align-self: start;
       padding-top: 8px;
     }
-    .sport-opening-picture {
-      height: 640px;
+    .sport-opening-app .app-screen {
+      max-width: 340px;
     }
   }
 }

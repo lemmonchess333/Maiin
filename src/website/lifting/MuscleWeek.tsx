@@ -1,13 +1,10 @@
-import type { CSSProperties } from "react";
 import { MUSCLES, MUSCLE_READING } from "@/website/data/muscles";
 import muscles from "@/website/home/art/muscles.svg?no-inline";
 import { listed } from "@/website/home/facts";
+import MuscleBars from "@/website/parts/MuscleBars";
 
 /** The big ones, top of the body to the bottom. */
 const SHOWN = ["Chest", "Lats", "Triceps", "Quads", "Hamstrings", "Glutes"];
-const ROWS = SHOWN.map((id) => MUSCLES.find((muscle) => muscle.id === id)!);
-const AXIS = Math.max(...ROWS.map((muscle) => muscle.to));
-const share = (sets: number) => `${((sets / AXIS) * 100).toFixed(1)}%`;
 
 const named = (of: typeof MUSCLES) =>
   listed(of.map((muscle) => muscle.name.toLowerCase()));
@@ -41,36 +38,7 @@ export default function MuscleWeek() {
             <li data-part="helping">Helping work</li>
             <li data-part="range">Weekly range</li>
           </ul>
-          <ul className="muscle-rows">
-            {ROWS.map((muscle) => (
-              <li key={muscle.id}>
-                <b>{muscle.name}</b>
-                <span>
-                  {muscle.sets} sets{" "}
-                  <span className="text-muted-foreground">
-                    of {muscle.from} to {muscle.to}
-                  </span>
-                </span>
-                <span
-                  className="muscle-sets"
-                  aria-hidden="true"
-                  style={
-                    {
-                      "--from": share(muscle.from),
-                      "--span": share(muscle.to - muscle.from),
-                    } as CSSProperties
-                  }
-                >
-                  {muscle.main > 0 && (
-                    <i style={{ width: share(muscle.main) }} />
-                  )}
-                  {muscle.helping > 0 && (
-                    <u style={{ width: share(muscle.helping) }} />
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <MuscleBars ids={SHOWN} />
           <p className="mt-6 text-muted-foreground">
             The app’s own reading of it: {MUSCLE_READING}
           </p>

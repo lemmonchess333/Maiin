@@ -48,6 +48,24 @@ describe("the website's code", () => {
     }
   });
 
+  it("gives whatever plays past five seconds a way to stop it", () => {
+    // A duration that isn't written out is taken as a long one, but for the
+    // set log's, which fits its sets into five seconds (`useSetLog`).
+    const long = files.filter(
+      ({ name, code }) =>
+        !/^parts\/use(PlayOnce|SetLog)\.ts$/.test(name) &&
+        [...code.matchAll(/usePlayOnce\([^,]+,\s*\{([^}]*)/g)].some(
+          ([, options]) => {
+            const ms = /duration:\s*([\d_]+)\s*[,}]?/.exec(options)?.[1];
+            return !(Number(ms?.replaceAll("_", "")) <= 5000);
+          }
+        )
+    );
+    expect(long.map(({ name }) => name)).toContain("home/Tuesday.tsx");
+    for (const { name, code } of long)
+      expect(code, name).toContain("<PlayAgain");
+  });
+
   it("fades nothing in as the page scrolls", () => {
     for (const { name, code } of files)
       expect(code, name).not.toMatch(/animation-timeline|whileInView/);
@@ -131,6 +149,8 @@ describe("usePlayOnce", () => {
     expect(state()).toBe("playing 0");
     act(() => vi.advanceTimersByTime(600));
     expect(state()).toBe("playing 1");
+    expect(screen.queryByRole("button", { name: "Play again" })).toBeNull();
+    screen.getByRole("button", { name: "Stop" });
     act(() => vi.advanceTimersByTime(2400));
     expect(state()).toBe("done 2");
     // Once: it has stopped watching.

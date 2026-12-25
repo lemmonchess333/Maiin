@@ -6,26 +6,15 @@
  */
 import { useRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Closer from "@/website/home/Closer";
-import ComesUp from "@/website/home/ComesUp";
 import { listed, NEXT_MONDAY, sessionOn } from "@/website/home/facts";
 import Home from "@/website/pages/Home";
 import SetLogger from "@/website/parts/SetLogger";
 import { useSetLog } from "@/website/parts/useSetLog";
 
 afterEach(cleanup);
-
-/** What a day's place in a week row says. */
-const dayOf = (list: HTMLElement, i: number) =>
-  within(list).getAllByRole("listitem")[i].textContent;
 
 describe("the set log", () => {
   const squat = sessionOn("mon").exercises![0];
@@ -102,23 +91,22 @@ describe("a week nearer yours", () => {
       })
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Week 1 is free, then it’s part of Pro.")
+      screen.getByText(
+        "The first week of your first longer plan is free. The rest is part of Pro."
+      )
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /See the whole half/ })
     ).toHaveAttribute("href", "/race-plans/half-marathon");
-  });
-});
-
-describe("a week that goes wrong", () => {
-  it("moves the missed lift, or makes it lighter where it stands", () => {
-    render(<ComesUp />);
-    const row = screen.getByRole("list", { name: "Thursday to Monday" });
-    expect(dayOf(row, 1)).toContain("Missed");
-    expect(dayOf(row, 4)).toContain("Full Body B");
-    fireEvent.click(screen.getByRole("radio", { name: /feeling/ }));
-    expect(dayOf(row, 1)).toMatch(/Full Body B\s*41 min/);
-    expect(dayOf(row, 4)).toContain("Full Body A");
+    // No race, and so no lifts either, would be an empty week: it has two.
+    fireEvent.click(screen.getByRole("radio", { name: "No race" }));
+    expect(await screen.findByText(/^Two lifts, about/)).toBeInTheDocument();
+    expect(screen.getByText("Free, every week of it.")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "None" })).toBeNull();
+    expect(screen.getByRole("link", { name: /See lifting/ })).toHaveAttribute(
+      "href",
+      "/lifting"
+    );
   });
 });
 

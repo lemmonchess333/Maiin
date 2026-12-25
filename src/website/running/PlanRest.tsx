@@ -2,12 +2,12 @@ import type { SitePlan } from "@/website/data/types";
 import Questions from "@/website/parts/Questions";
 import TwoTone from "@/website/parts/TwoTone";
 import { PLAN_QUESTIONS, costOf } from "@/website/running/planAnswers";
-import PlanPaces from "@/website/running/PlanPaces";
 import PlanRaceDay from "@/website/running/PlanRaceDay";
+import TheTest from "@/website/running/TheTest";
 import WeekByWeek from "@/website/running/WeekByWeek";
 
-/** A plan's page under the plan itself: the weeks as words, the paces, what
- *  moves, the race, the cost and the questions. */
+/** A plan's page under the plan itself: the weeks as words, what this
+ *  distance is about, what moves, the race, the cost and the questions. */
 export default function PlanRest({
   plan,
   name,
@@ -21,7 +21,7 @@ export default function PlanRest({
     <>
       <WeekByWeek plan={plan} />
 
-      <PlanPaces />
+      <TheTest plan={plan} />
 
       <section className="site-section">
         <div className="site-container">

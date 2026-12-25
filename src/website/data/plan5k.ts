@@ -19,7 +19,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-01-04",
       km: 16.9,
       runMinutes: 115,
-      liftMinutes: 114,
+      liftMinutes: 113,
       runs: 3,
       lifts: 2,
       days: [
@@ -47,7 +47,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 8,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 8, kg: 0 },
                 {
@@ -111,8 +111,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "60 min",
-              minutes: 60,
+              line: "59 min",
+              minutes: 59,
               sets: 15,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 3, reps: 5, kg: 60 },
@@ -121,7 +121,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 8,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -183,7 +183,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-01-11",
       km: 18.3,
       runMinutes: 125,
-      liftMinutes: 114,
+      liftMinutes: 113,
       runs: 3,
       lifts: 2,
       days: [
@@ -211,7 +211,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 9,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 9, kg: 0 },
                 {
@@ -275,8 +275,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "60 min",
-              minutes: 60,
+              line: "59 min",
+              minutes: 59,
               sets: 15,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 3, reps: 6, kg: 60 },
@@ -285,7 +285,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 9,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -347,7 +347,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-01-18",
       km: 18.8,
       runMinutes: 125,
-      liftMinutes: 100,
+      liftMinutes: 99,
       runs: 3,
       lifts: 2,
       days: [
@@ -375,7 +375,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 10,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -440,8 +440,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "52 min",
-              minutes: 52,
+              line: "51 min",
+              minutes: 51,
               sets: 13,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 2, reps: 7, kg: 60 },
@@ -450,7 +450,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 10,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -512,7 +512,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-01-25",
       km: 18,
       runMinutes: 117,
-      liftMinutes: 100,
+      liftMinutes: 99,
       runs: 3,
       lifts: 2,
       days: [
@@ -540,7 +540,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 11,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -605,8 +605,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "52 min",
-              minutes: 52,
+              line: "51 min",
+              minutes: 51,
               sets: 13,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 2, reps: 8, kg: 60 },
@@ -615,7 +615,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 11,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -677,7 +677,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-01",
       km: 19.9,
       runMinutes: 135,
-      liftMinutes: 102,
+      liftMinutes: 101,
       runs: 3,
       lifts: 2,
       days: [
@@ -705,7 +705,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 12,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -770,8 +770,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "54 min",
-              minutes: 54,
+              line: "53 min",
+              minutes: 53,
               sets: 13,
               exercises: [
                 {
@@ -786,7 +786,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 12,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -848,7 +848,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-08",
       km: 24.2,
       runMinutes: 159,
-      liftMinutes: 81,
+      liftMinutes: 80,
       runs: 3,
       lifts: 2,
       days: [
@@ -876,7 +876,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 2,
                   reps: 8,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 2, reps: 10, kg: 0 },
                 {
@@ -941,8 +941,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "46 min",
-              minutes: 46,
+              line: "45 min",
+              minutes: 45,
               sets: 10,
               exercises: [
                 {
@@ -957,7 +957,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 2,
                   reps: 8,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -1019,7 +1019,7 @@ export const PLAN_5K: SitePlan = {
       start: "2027-02-15",
       km: 13.9,
       runMinutes: 95,
-      liftMinutes: 81,
+      liftMinutes: 80,
       runs: 3,
       lifts: 2,
       days: [
@@ -1047,7 +1047,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 2,
                   reps: 8,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 2, reps: 10, kg: 0 },
                 {
@@ -1112,8 +1112,8 @@ export const PLAN_5K: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "46 min",
-              minutes: 46,
+              line: "45 min",
+              minutes: 45,
               sets: 10,
               exercises: [
                 {
@@ -1128,7 +1128,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Overhead Press",
                   sets: 2,
                   reps: 8,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -1218,7 +1218,7 @@ export const PLAN_5K: SitePlan = {
                   name: "Bench Press",
                   sets: 2,
                   reps: 8,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 2, reps: 10, kg: 0 },
                 {

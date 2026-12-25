@@ -17,7 +17,7 @@ export default function PlanRaceDay({
       aria-labelledby="race-day-title"
       className="dark site-dark race-chapter"
     >
-      <RacePhoto />
+      <RacePhoto race={race} />
       <div className="site-container race-chapter-words">
         <h2 id="race-day-title" className="site-h2">
           Race day

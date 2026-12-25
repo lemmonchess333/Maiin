@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { APP_STORE_URL } from "@/lib/publicLinks";
-import AppStoreBadge, { FREE_TO_DOWNLOAD } from "@/website/AppStoreBadge";
+import AppStoreBadge from "@/website/AppStoreBadge";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import qr from "@/website/art/app-store-qr.svg?no-inline";
 import SiteLink from "@/website/chrome/SiteLink";
 import { BEFORE_RELEASE } from "@/website/switches";
@@ -15,12 +16,17 @@ import { BEFORE_RELEASE } from "@/website/switches";
  * (`badge`). `next` names the page after this one.
  */
 export default function GetTheApp({
-  title = "Plan your first week",
+  title,
+  art,
   line = `Setup takes a few questions, and your first week is ready at the end of them. ${FREE_TO_DOWNLOAD}`,
   next,
   badge = false,
 }: {
-  title?: string;
+  /** The page's own ending. */
+  title: ReactNode;
+  /** One drawn thing of the page's, over the title: the bar, the plan's
+   *  weeks, a plate. */
+  art?: ReactNode;
   line?: ReactNode;
   next?: { to: string; label: string };
   badge?: boolean;
@@ -28,7 +34,9 @@ export default function GetTheApp({
   return (
     <section className="dark site-dark site-section">
       <div className="site-container flex items-end justify-between gap-16">
-        <div className="min-w-0">
+        {" "}
+        <div className="min-w-0 flex-1">
+          {art && <div className="site-end-art">{art}</div>}
           <h2 className="site-h1 max-w-[12em]">{title}</h2>
           <p className="site-lede mt-6 max-w-[34em] text-muted-foreground">
             {line}

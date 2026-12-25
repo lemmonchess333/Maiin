@@ -1,8 +1,10 @@
 import "./About.css";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import SiteLink from "@/website/chrome/SiteLink";
+import PlatePhoto from "@/website/parts/PlatePhoto";
 import SportPhoto from "@/website/parts/SportPhoto";
 import TwoTone from "@/website/parts/TwoTone";
 import { sitePage } from "@/website/sitePages";
@@ -48,12 +50,6 @@ const THREE = [
     alt: "A man running past tall pines.",
     focus: "50% 24%",
   },
-  {
-    name: "home-rest-coffee",
-    label: "Food",
-    alt: "Two women in running kit with iced drinks, laughing.",
-    focus: "82% 24%",
-  },
 ] as const;
 
 /**
@@ -83,6 +79,15 @@ export default function About() {
               <span className="about-label">{one.label}</span>
             </li>
           ))}
+          <li>
+            <PlatePhoto
+              alt="Two plates of pasta on a wooden table by a candle."
+              sizes="(min-width: 1440px) 460px, 33vw"
+              priority
+              className="about-plate"
+            />
+            <span className="about-label">Food</span>
+          </li>
         </ul>
       </div>
       <section className="site-section" aria-label="Why one plan">
@@ -158,7 +163,11 @@ export default function About() {
         </div>
       </section>
 
-      <GetTheApp badge />
+      <GetTheApp
+        title="Give it one week"
+        line={`Lift, run and eat to one plan for seven days, then look at the week it writes next. ${FREE_TO_DOWNLOAD}`}
+        badge
+      />
     </SiteLayout>
   );
 }

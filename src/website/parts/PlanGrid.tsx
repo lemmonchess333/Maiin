@@ -159,10 +159,19 @@ export default function PlanGrid({
                   />
                   {week.km} km
                 </td>
-              </tr>
+              </tr>{" "}
               {detail && selected.week === week.week && (
                 <tr className="plan-detail">
                   <td colSpan={8}>{detail}</td>
+                </tr>
+              )}
+              {plan.free === "first-week" && week.week === 1 && (
+                <tr className="plan-pro">
+                  <td colSpan={8}>
+                    <span>
+                      <b>Part of Pro from here.</b> Race day stays free.
+                    </span>
+                  </td>
                 </tr>
               )}
             </Fragment>

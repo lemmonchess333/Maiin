@@ -1,9 +1,11 @@
 import type { CSSProperties } from "react";
-import AppStoreBadge, { DOWNLOAD_LINE } from "@/website/AppStoreBadge";
+import AppStoreBadge from "@/website/AppStoreBadge";
+import { DOWNLOAD_LINE } from "@/website/downloadLines";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLink from "@/website/chrome/SiteLink";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import type { PlanKey } from "@/website/data/types";
+import CoverWord from "@/website/parts/CoverWord";
 import SportPhoto from "@/website/parts/SportPhoto";
 import { RACE_KM } from "@/website/running/raceKm";
 import { sitePage, type SitePageKey } from "@/website/sitePages";
@@ -20,6 +22,9 @@ const RACES: readonly { key: PlanKey; name: string; page: SitePageKey }[] = [
 export default function RunHero() {
   return (
     <section className="dark site-dark run-hero">
+      <div className="site-container run-hero-word">
+        <CoverWord word="Running" tone="run" as="p" />
+      </div>
       <SportPhoto
         name="home-run-city-night"
         alt="A woman running through a city at night."
@@ -29,7 +34,7 @@ export default function RunHero() {
         className="run-hero-photo"
       />
       <div className="site-container run-hero-words">
-        <SiteHeadline className="max-w-[8.2em]">
+        <SiteHeadline className="site-h1--named max-w-[11em]">
           From your first 5K to your next marathon
         </SiteHeadline>
         <p className="site-lede mt-4 max-w-[28em] text-muted-foreground md:mt-6">

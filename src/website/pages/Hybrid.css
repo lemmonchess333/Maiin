@@ -45,6 +45,14 @@
     gap: 16px 64px;
     margin-top: 20px;
   }
+  .hybrid-app {
+    display: grid;
+    gap: 14px;
+    justify-items: start;
+  }
+  .hybrid-app .app-screen {
+    margin: 0;
+  }
   .what-moves {
     display: grid;
     gap: 20px;
@@ -73,7 +81,7 @@
     line-height: 26px;
   }
   .research-figure[data-sport="run"] {
-    --sport: hsl(var(--running-strong));
+    --sport: hsl(var(--site-word-run));
   }
   .research-figure b {
     white-space: nowrap;

@@ -3,7 +3,6 @@ import "./Food.css";
 import "@/website/parts/FoodRing.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import DailyTarget from "@/website/food/DailyTarget";
 import PlatePhoto from "@/website/parts/PlatePhoto";
 import SportOpening from "@/website/lifting/SportOpening";
 import later from "@/website/parts/later";
@@ -27,21 +26,28 @@ export default function Food() {
         tone="food"
         title="Eat for the plan you’re on"
         lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how active you are."
+        screen={{ name: "food-day", from: 0, shape: "1.06" }}
+        note="The app on a Friday, one meal to go."
         picture={
-          <>
-            <PlatePhoto
-              alt="Two plates of pasta on a wooden table by a candle."
-              sizes="(min-width: 768px) 700px, 100vw"
-              priority
-              className="food-opening-photo"
-            />
-            <DailyTarget />
-          </>
+          <PlatePhoto
+            alt="Two plates of pasta on a wooden table by a candle."
+            sizes="(min-width: 768px) 700px, 100vw"
+            priority
+            className="food-opening-photo"
+          />
         }
       />
       <SayIt />
       <Rest />
       <GetTheApp
+        art={
+          <PlatePhoto
+            alt=""
+            sizes="(min-width: 768px) 280px, 60vw"
+            className="food-end"
+          />
+        }
+        title="Log the next thing you eat"
         next={{ to: sitePage("hybrid").path, label: "Next: lift and run" }}
         badge
       />

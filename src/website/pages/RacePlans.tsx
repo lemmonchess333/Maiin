@@ -1,6 +1,7 @@
 import "./RacePlans.css";
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -10,7 +11,8 @@ import { RACES } from "@/website/data/races";
 import { STARTER } from "@/website/data/starter";
 import type { PlanKey } from "@/website/data/types";
 import { capital, inWords } from "@/website/home/facts";
-import PlanSkyline from "@/website/parts/PlanSkyline";
+import { longestWeek } from "@/website/parts/longestWeek";
+import PlanSkyline, { SkylineKey } from "@/website/parts/PlanSkyline";
 import TwoTone from "@/website/parts/TwoTone";
 import { StageBar } from "@/website/running/StarterStages";
 import WhatIsFree from "@/website/running/WhatIsFree";
@@ -25,7 +27,9 @@ const PLANS: readonly { key: PlanKey; page: SitePageKey }[] = [
 ];
 
 /** Every plan's weeks are drawn against the longest week of them all. */
-const MAX_KM = Math.max(...PLANS.flatMap(({ key }) => PLAN_FACTS[key].km));
+const LONGEST = Math.max(
+  ...PLANS.map(({ key }) => longestWeek(PLAN_FACTS[key]))
+);
 
 const DISTANCES = [
   ["5k", "5K"],
@@ -51,7 +55,6 @@ export default function RacePlans() {
             These are the plans Tropos makes, week by week, for one runner.
             Yours starts from your own race date, days and pace.
           </p>
-
           <ul className="plan-cards">
             <li className="plan-card-wide">
               <SiteLink
@@ -88,7 +91,7 @@ export default function RacePlans() {
                         {facts.free === "whole" ? "Free" : "First week free"}
                       </p>
                     </div>
-                    <PlanSkyline facts={facts} max={MAX_KM} />
+                    <PlanSkyline facts={facts} max={LONGEST} />
                     <p className="plan-card-facts">
                       <b>{facts.weeks} weeks.</b>{" "}
                       {capital(inWords(facts.runsAWeek))} runs and{" "}
@@ -100,11 +103,13 @@ export default function RacePlans() {
                 </li>
               );
             })}
-          </ul>
-          <p className="site-small mt-5 text-muted-foreground">
-            Each column is a week of running, and all four plans share one
-            scale. The long run is the darker part, and race day is black.
-          </p>
+          </ul>{" "}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
+            <SkylineKey />
+            <p className="site-small text-muted-foreground">
+              A column is a week, by its minutes, on one scale for all four.
+            </p>
+          </div>
           <TwoTone
             size="big"
             lead="Further than a marathon?"
@@ -158,7 +163,11 @@ export default function RacePlans() {
           <WhatIsFree />
         </div>
       </section>
-      <GetTheApp badge />
+      <GetTheApp
+        title="Pick a race and its date"
+        line={`The plan is built back from the day. ${FREE_TO_DOWNLOAD}`}
+        badge
+      />
     </SiteLayout>
   );
 }

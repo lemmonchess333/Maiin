@@ -19,6 +19,9 @@ export interface SetLog {
 const REP_MS = 1100;
 const FIRST_MS = 500;
 const SET_MS = 2400;
+const REST_MS = 300;
+/** What is left of five seconds for the sets between the first and last. */
+const ROOM_MS = 5000 - FIRST_MS - REP_MS - REST_MS;
 
 /**
  * A workout's log that starts itself (`SetLogger`). Once half in view it
@@ -29,17 +32,18 @@ export function useSetLog(
   ref: RefObject<Element | null>,
   sets: number
 ): SetLog {
-  const beats = useMemo(
-    () =>
-      Array.from({ length: Math.max(0, sets - 1) }, (_, i) => [
-        FIRST_MS + i * SET_MS,
-        FIRST_MS + i * SET_MS + REP_MS,
-      ]).flat(),
-    [sets]
-  );
+  const beats = useMemo(() => {
+    // Under five seconds however many sets there are, so it needs no way
+    // to be stopped (WCAG 2.2.2).
+    const each = Math.min(SET_MS, ROOM_MS / Math.max(1, sets - 2));
+    return Array.from({ length: Math.max(0, sets - 1) }, (_, i) => [
+      FIRST_MS + i * each,
+      FIRST_MS + i * each + REP_MS,
+    ]).flat();
+  }, [sets]);
   const { phase, beat, played, stop } = usePlayOnce(ref, {
     beats,
-    duration: (beats.at(-1) ?? 0) + 300,
+    duration: (beats.at(-1) ?? 0) + REST_MS,
   });
   const [own, setOwn] = useState<number | null>(null);
   const [presses, setPresses] = useState(0);

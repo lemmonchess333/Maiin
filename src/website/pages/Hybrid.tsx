@@ -1,5 +1,6 @@
 import "./Hybrid.css";
 // The parts below come with their scripts later; their styles come now.
+import "@/website/parts/AppScreen.css";
 import "@/website/parts/WeekRow.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -22,6 +23,7 @@ export default function Hybrid() {
       <BothSports />
       <Rest />
       <GetTheApp
+        title="Put both in one week"
         badge
         next={{ to: sitePage("plan10k").path, label: "See the 10K plan" }}
       />

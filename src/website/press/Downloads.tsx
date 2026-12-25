@@ -1,11 +1,11 @@
 import { Download } from "lucide-react";
 import appIconSvg from "@/assets/brand/app-icon.svg";
-import { THEME } from "@/lib/theme";
 import { shows } from "@/website/claims";
 import { EXAMPLE_LINE } from "@/website/copy";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import { flight } from "@/website/home/flight";
 import appIconPng from "@/website/press/tropos-app-icon-1024.png";
+import { COLOURS } from "@/website/press/colours";
 import lockupInk from "@/website/press/tropos-lockup-ink.png";
 import lockupWhite from "@/website/press/tropos-lockup-white.png";
 import markSvg from "@/website/press/tropos-mark.svg";
@@ -67,20 +67,6 @@ const SMALL = import.meta.glob<string>("./small/*.webp", {
   eager: true,
   import: "default",
 });
-
-const COLOURS = [
-  {
-    name: "Purple",
-    use: "Lifting and the brand",
-    hex: THEME.lifting,
-  },
-  { name: "Coral", use: "Running", hex: THEME.running },
-  {
-    name: "Orange",
-    use: "Food",
-    hex: THEME.semantic.nutrition,
-  },
-] as const;
 
 /** The press kit below its facts: the plans in figures, the app’s screens,
  *  the flight once it is filmed, the logo files and the colours. */
@@ -203,18 +189,30 @@ export default function Downloads() {
               </li>
             ))}
           </ul>
-          <ul className="press-colours" aria-label="Brand colours">
-            {COLOURS.map((colour) => (
-              <li key={colour.name}>
-                <span style={{ background: colour.hex }} aria-hidden="true" />
-                <p>
-                  <b>{colour.name}</b> {colour.hex}
-                  <br />
-                  <span className="text-muted-foreground">{colour.use}</span>
-                </p>
-              </li>
-            ))}
-          </ul>
+          {(["light", "dark"] as const).map((ground) => (
+            <div key={ground} className="press-colours">
+              <h3 id={`colours-${ground}`}>
+                {ground === "light" ? "Brand colours" : "On a dark ground"}
+              </h3>
+              <ul aria-labelledby={`colours-${ground}`}>
+                {COLOURS.map((colour) => (
+                  <li key={colour.name}>
+                    <span
+                      style={{ background: colour[ground] }}
+                      aria-hidden="true"
+                    />
+                    <p>
+                      <b>{colour.name}</b> {colour[ground]}
+                      <br />
+                      <span className="text-muted-foreground">
+                        {colour.use}
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
     </>

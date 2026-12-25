@@ -21,7 +21,7 @@ export default function CoverWord({
 }: {
   word: CoverWordName;
   tone: CoverTone;
-  as?: "h2" | "p";
+  as?: "h2" | "p" | "span";
   id?: string;
   className?: string;
 }) {

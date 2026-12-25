@@ -1,6 +1,6 @@
 import "./Press.css";
 import { PRO_PLANS, TRIAL_DAYS, getInlinePriceSummary } from "@/lib/proPlans";
-import { DOWNLOAD_LINE } from "@/website/AppStoreBadge";
+import { DOWNLOAD_LINE } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import CopyText from "@/website/press/CopyText";
@@ -81,7 +81,7 @@ export default function Press() {
 
       <Downloads />
 
-      <GetTheApp badge />
+      <GetTheApp title="Try it before you write" badge />
     </SiteLayout>
   );
 }

@@ -92,6 +92,7 @@ export default function TheSession() {
             next={next}
             when="Next Monday"
             log={log}
+            heading="h3"
             className="lift-stage-log"
           >
             <p className="site-small px-1 text-muted-foreground">

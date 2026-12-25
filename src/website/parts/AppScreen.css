@@ -1,7 +1,3 @@
-/* The blocks the product pages were first built from (Feature, AppScreen),
-   kept until each page is rebuilt on the shared parts: a page that no
-   longer uses them no longer loads this. */
-
 /* ─── An app screen ───────────────────────────────────────────
    A capture of the app as it runs, with its corners rounded as a phone's
    screen is and a lit edge, and no drawn phone around it: Apple allows
@@ -27,4 +23,12 @@
   display: block;
   width: 100%;
   height: auto;
+}
+/* A window onto a part of one: the rest is cut off at its edges. */
+.app-screen[data-part] {
+  aspect-ratio: var(--shape);
+  border-radius: 28px;
+}
+.app-screen[data-part] img {
+  translate: 0 var(--up);
 }

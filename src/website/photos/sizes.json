@@ -27,6 +27,10 @@
     "ratio": 0.7143,
     "widths": [400, 800, 1200]
   },
+  "home-run-intervals": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
   "home-run-long-forest": {
     "ratio": 0.7143,
     "widths": [400, 800, 1200]
@@ -45,6 +49,14 @@
   },
   "home-run-tempo": {
     "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "plan-half": {
+    "ratio": 1.7991,
+    "widths": [400, 800, 1200]
+  },
+  "plan-marathon": {
+    "ratio": 1.7991,
     "widths": [400, 800, 1200]
   }
 }

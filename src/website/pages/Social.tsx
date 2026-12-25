@@ -1,9 +1,8 @@
 import "./Social.css";
-import { FREE_TO_DOWNLOAD } from "@/website/AppStoreBadge";
+import { FREE_TO_DOWNLOAD } from "@/website/downloadLines";
 import GetTheApp from "@/website/blocks/GetTheApp";
-import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import CoverWord from "@/website/parts/CoverWord";
+import SportOpening from "@/website/lifting/SportOpening";
 import SportPhoto from "@/website/parts/SportPhoto";
 import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
@@ -22,26 +21,25 @@ export default function Social() {
   usePageHead(sitePageHead(sitePage("social")));
   return (
     <SiteLayout>
-      <section className="social-opening site-container">
-        <CoverWord word="Social" tone="ink" as="p" className="social-word" />
-        <div className="social-words">
-          <SiteHeadline className="site-h1--named">
-            Train with the people you know
-          </SiteHeadline>
-          <p className="site-lede mt-4 max-w-[30em] text-muted-foreground md:mt-5">
-            Plan Saturday’s run together, race a stretch you both know, and keep
-            the week in front of the few people who’ll ask about it.
-          </p>
-        </div>
-        <SportPhoto
-          name="home-run-street-crew"
-          alt="Three women running down a stone street."
-          sizes="(min-width: 1200px) 700px, (min-width: 768px) 50vw, 100vw"
-          focus="50% 46%"
-          priority
-          className="social-photo"
+      <div className="social-opening">
+        <SportOpening
+          word="Social"
+          tone="ink"
+          title="Train with the people you know"
+          lede="Plan Saturday’s run together, race a stretch you both know, and keep the week in front of the few people who’ll ask about it."
+          screen={{ name: "circle", from: 0.165 }}
+          note="A Circle in the app. Example names."
+          picture={
+            <SportPhoto
+              name="home-run-street-crew"
+              alt="Three women running down a stone street."
+              sizes="(min-width: 1200px) 700px, (min-width: 768px) 50vw, 100vw"
+              focus="50% 46%"
+              priority
+            />
+          }
         />
-      </section>
+      </div>
       <Rest />
       <GetTheApp
         title="Bring someone with you"

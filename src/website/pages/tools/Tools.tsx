@@ -17,6 +17,11 @@ import LoadedBar from "@/website/tools/LoadedBar";
 import { TOOLS, type ToolKey } from "@/website/tools/toolList";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
+/** The pace calculator's own line, slow to fast (`PaceLadder.tsx`), cut to
+ *  the paces this example has. */
+const SLOW = 460;
+const FAST = 280;
+
 /** 55:00 for 10K, as the paces it sets: the slower, the longer the bar. */
 function Paces() {
   const { time, runs } = EXAMPLES.pace;
@@ -31,7 +36,8 @@ function Paces() {
             key={name}
             style={
               {
-                "--share": ((slow / runs[0].band[1]) * 100).toFixed(1),
+                "--from": `${(((SLOW - slow) / (SLOW - FAST)) * 100).toFixed(2)}%`,
+                "--wide": `${(((slow - fast) / (SLOW - FAST)) * 100).toFixed(2)}%`,
               } as CSSProperties
             }
           >

@@ -77,7 +77,7 @@ describe("the race plan pages", () => {
     await screen.findByText("What it costs");
     const text = container.textContent;
     expect(text).toContain(
-      `Why is the longest run ${String(PLAN_MARATHON.longestKm)}\u00a0km?`
+      `Why the longest run is ${String(PLAN_MARATHON.longestKm)} km`
     );
     expect(text).toContain("about three hours at your easy pace");
     // No splits are printed for a marathon: its predicted time stands alone.
@@ -88,7 +88,7 @@ describe("the race plan pages", () => {
     const { container } = show(<RacePlanFirst5k />);
     const text = container.textContent.replaceAll("\u00a0", " ");
     for (const stage of STARTER.stages) expect(text).toContain(stage.about);
-    expect(container.querySelectorAll(".stage-bar")).toHaveLength(
+    expect(container.querySelectorAll("li .stage-bar")).toHaveLength(
       STARTER.stages.length
     );
     expect(text).toContain("two of a stage’s three runs");

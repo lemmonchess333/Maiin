@@ -330,10 +330,13 @@ try {
       ).catch((error) => ({ problems: orThrown(error), line: "not measured" }));
       report(`budget ${width} ${path}: ${line}`, problems);
     }
-    report(
-      `axe ${path}`,
-      await inWindow(393, {}, (page) => axeProblems(page, url)).catch(orThrown)
-    );
+    for (const width of [393, 1440])
+      report(
+        `axe ${width} ${path}`,
+        await inWindow(width, {}, (page) => axeProblems(page, url)).catch(
+          orThrown
+        )
+      );
     report(
       `reduced motion ${path}`,
       await inWindow(393, { reducedMotion: "reduce" }, (page) =>

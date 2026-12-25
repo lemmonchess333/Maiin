@@ -1,6 +1,15 @@
 @layer components {
+  .plan-distance {
+    margin: 8px 0 12px -0.02em;
+    font-size: clamp(44px, 15vw, 200px);
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    color: hsl(var(--site-word-run));
+  }
   .plan-title {
-    max-width: 13em;
+    max-width: 24em;
+    font-size: clamp(28px, 3.4vw, 44px);
+    line-height: 1.14;
   }
   .plan-open {
     display: grid;

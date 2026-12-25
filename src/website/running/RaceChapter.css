@@ -51,8 +51,9 @@
         linear-gradient(
           hsl(var(--background)),
           transparent 22%,
-          transparent 52%,
-          hsl(var(--background)) 98%
+          transparent 48%,
+          hsl(var(--background) / 0.86) 74%,
+          hsl(var(--background)) 92%
         );
     }
     .race-chapter-words {

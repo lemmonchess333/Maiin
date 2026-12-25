@@ -10,6 +10,8 @@ import "@/website/running/PlanView.css";
 import "@/website/running/RaceChapter.css";
 import "@/website/running/RaceDayLine.css";
 import "@/website/running/WhatIsFree.css";
+import { PLAN_FACTS } from "@/website/data/planFacts";
+import PlanSkyline from "@/website/parts/PlanSkyline";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { shows } from "@/website/claims";
@@ -67,6 +69,8 @@ export default function Running() {
 
       <BeforeYouRun />
       <GetTheApp
+        art={<PlanSkyline facts={PLAN_FACTS["10k"]} />}
+        title="Pick the day of your first run"
         next={{ to: sitePage("racePlans").path, label: "See the race plans" }}
       />
     </SiteLayout>

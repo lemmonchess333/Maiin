@@ -19,7 +19,7 @@ export const PLAN_MARATHON: SitePlan = {
       start: "2027-01-04",
       km: 19.8,
       runMinutes: 135,
-      liftMinutes: 114,
+      liftMinutes: 113,
       runs: 4,
       lifts: 2,
       days: [
@@ -47,7 +47,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 8,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 8, kg: 0 },
                 {
@@ -113,8 +113,8 @@ export const PLAN_MARATHON: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "60 min",
-              minutes: 60,
+              line: "59 min",
+              minutes: 59,
               sets: 15,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 3, reps: 5, kg: 60 },
@@ -123,7 +123,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 8,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -185,7 +185,7 @@ export const PLAN_MARATHON: SitePlan = {
       start: "2027-01-11",
       km: 23.1,
       runMinutes: 159,
-      liftMinutes: 114,
+      liftMinutes: 113,
       runs: 4,
       lifts: 2,
       days: [
@@ -213,7 +213,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 9,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 9, kg: 0 },
                 {
@@ -279,8 +279,8 @@ export const PLAN_MARATHON: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "60 min",
-              minutes: 60,
+              line: "59 min",
+              minutes: 59,
               sets: 15,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 3, reps: 6, kg: 60 },
@@ -289,7 +289,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 9,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -351,7 +351,7 @@ export const PLAN_MARATHON: SitePlan = {
       start: "2027-01-18",
       km: 25.2,
       runMinutes: 173,
-      liftMinutes: 112,
+      liftMinutes: 111,
       runs: 4,
       lifts: 2,
       days: [
@@ -379,7 +379,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 10,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -445,8 +445,8 @@ export const PLAN_MARATHON: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "58 min",
-              minutes: 58,
+              line: "57 min",
+              minutes: 57,
               sets: 15,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 3, reps: 7, kg: 60 },
@@ -455,7 +455,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 10,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -517,7 +517,7 @@ export const PLAN_MARATHON: SitePlan = {
       start: "2027-01-25",
       km: 23.1,
       runMinutes: 159,
-      liftMinutes: 112,
+      liftMinutes: 111,
       runs: 4,
       lifts: 2,
       days: [
@@ -545,7 +545,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 11,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -611,8 +611,8 @@ export const PLAN_MARATHON: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "58 min",
-              minutes: 58,
+              line: "57 min",
+              minutes: 57,
               sets: 15,
               exercises: [
                 { id: "deadlift", name: "Deadlift", sets: 3, reps: 8, kg: 60 },
@@ -621,7 +621,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 11,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -683,7 +683,7 @@ export const PLAN_MARATHON: SitePlan = {
       start: "2027-02-01",
       km: 28.7,
       runMinutes: 197,
-      liftMinutes: 114,
+      liftMinutes: 113,
       runs: 4,
       lifts: 2,
       days: [
@@ -711,7 +711,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 12,
-                  kg: 35,
+                  kg: 27.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -777,8 +777,8 @@ export const PLAN_MARATHON: SitePlan = {
               kind: "lift",
               name: "Full Body B",
               short: "Full B",
-              line: "60 min",
-              minutes: 60,
+              line: "59 min",
+              minutes: 59,
               sets: 15,
               exercises: [
                 {
@@ -793,7 +793,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 12,
-                  kg: 22.5,
+                  kg: 20,
                 },
                 {
                   id: "barbell-row",
@@ -883,7 +883,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 8,
-                  kg: 37.5,
+                  kg: 30,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -966,7 +966,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 8,
-                  kg: 25,
+                  kg: 22.5,
                 },
                 {
                   id: "barbell-row",
@@ -1056,7 +1056,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 9,
-                  kg: 37.5,
+                  kg: 30,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -1138,7 +1138,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 9,
-                  kg: 25,
+                  kg: 22.5,
                 },
                 {
                   id: "barbell-row",
@@ -1228,7 +1228,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 10,
-                  kg: 37.5,
+                  kg: 30,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -1311,7 +1311,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 10,
-                  kg: 25,
+                  kg: 22.5,
                 },
                 {
                   id: "barbell-row",
@@ -1401,7 +1401,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 11,
-                  kg: 37.5,
+                  kg: 30,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -1478,7 +1478,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 11,
-                  kg: 25,
+                  kg: 22.5,
                 },
                 {
                   id: "barbell-row",
@@ -1568,7 +1568,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 12,
-                  kg: 37.5,
+                  kg: 30,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -1644,7 +1644,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 12,
-                  kg: 25,
+                  kg: 22.5,
                 },
                 {
                   id: "barbell-row",
@@ -1734,7 +1734,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 8,
-                  kg: 40,
+                  kg: 32.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -1811,14 +1811,14 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 8,
-                  kg: 27.5,
+                  kg: 25,
                 },
                 {
                   id: "barbell-row",
                   name: "Barbell Row",
                   sets: 3,
-                  reps: 12,
-                  kg: 35,
+                  reps: 8,
+                  kg: 37.5,
                 },
                 {
                   id: "squat",
@@ -1901,7 +1901,7 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Bench Press",
                   sets: 4,
                   reps: 9,
-                  kg: 40,
+                  kg: 32.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -1978,14 +1978,14 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 9,
-                  kg: 27.5,
+                  kg: 25,
                 },
                 {
                   id: "barbell-row",
                   name: "Barbell Row",
                   sets: 3,
-                  reps: 12,
-                  kg: 35,
+                  reps: 8,
+                  kg: 37.5,
                 },
                 {
                   id: "squat",
@@ -2067,8 +2067,8 @@ export const PLAN_MARATHON: SitePlan = {
                   id: "bench-press",
                   name: "Bench Press",
                   sets: 4,
-                  reps: 9,
-                  kg: 40,
+                  reps: 10,
+                  kg: 32.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 3, reps: 10, kg: 0 },
                 {
@@ -2151,14 +2151,14 @@ export const PLAN_MARATHON: SitePlan = {
                   name: "Overhead Press",
                   sets: 3,
                   reps: 10,
-                  kg: 27.5,
+                  kg: 25,
                 },
                 {
                   id: "barbell-row",
                   name: "Barbell Row",
                   sets: 3,
-                  reps: 12,
-                  kg: 35,
+                  reps: 9,
+                  kg: 37.5,
                 },
                 {
                   id: "squat",
@@ -2240,8 +2240,8 @@ export const PLAN_MARATHON: SitePlan = {
                   id: "bench-press",
                   name: "Bench Press",
                   sets: 2,
-                  reps: 10,
-                  kg: 40,
+                  reps: 11,
+                  kg: 32.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 2, reps: 10, kg: 0 },
                 {
@@ -2323,15 +2323,15 @@ export const PLAN_MARATHON: SitePlan = {
                   id: "overhead-press",
                   name: "Overhead Press",
                   sets: 2,
-                  reps: 10,
-                  kg: 27.5,
+                  reps: 11,
+                  kg: 25,
                 },
                 {
                   id: "barbell-row",
                   name: "Barbell Row",
                   sets: 2,
-                  reps: 12,
-                  kg: 35,
+                  reps: 9,
+                  kg: 37.5,
                 },
                 {
                   id: "squat",
@@ -2413,8 +2413,8 @@ export const PLAN_MARATHON: SitePlan = {
                   id: "bench-press",
                   name: "Bench Press",
                   sets: 2,
-                  reps: 10,
-                  kg: 40,
+                  reps: 11,
+                  kg: 32.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 2, reps: 10, kg: 0 },
                 {
@@ -2496,15 +2496,15 @@ export const PLAN_MARATHON: SitePlan = {
                   id: "overhead-press",
                   name: "Overhead Press",
                   sets: 2,
-                  reps: 10,
-                  kg: 27.5,
+                  reps: 11,
+                  kg: 25,
                 },
                 {
                   id: "barbell-row",
                   name: "Barbell Row",
                   sets: 2,
-                  reps: 12,
-                  kg: 35,
+                  reps: 9,
+                  kg: 37.5,
                 },
                 {
                   id: "squat",
@@ -2586,8 +2586,8 @@ export const PLAN_MARATHON: SitePlan = {
                   id: "bench-press",
                   name: "Bench Press",
                   sets: 2,
-                  reps: 10,
-                  kg: 40,
+                  reps: 11,
+                  kg: 32.5,
                 },
                 { id: "pull-ups", name: "Pull-Ups", sets: 2, reps: 10, kg: 0 },
                 {

@@ -4,6 +4,8 @@ import { EXAMPLE_LINE } from "@/website/copy";
 import type { PlannerWeek } from "@/website/data/types";
 import { WEEK6, capital, inWords } from "@/website/home/facts";
 import { BEFORE_LONG_RUN } from "@/website/hybrid/figures";
+import AppScreen from "@/website/parts/AppScreen";
+import { SCREENS } from "@/website/screens";
 import Segmented from "@/website/parts/Segmented";
 import TwoTone from "@/website/parts/TwoTone";
 import WeekRow from "@/website/parts/WeekRow";
@@ -88,10 +90,14 @@ export default function RealWeek() {
             >
               {before(drawn.lifts)}
             </TwoTone>
+          </div>{" "}
+          <div className="hybrid-app">
+            <AppScreen {...SCREENS["train-week"]} from={0.03} shape="2.15" />
+            <p className="site-small text-muted-foreground">
+              Week {week.week} of a 10K plan, and its Monday in the app with two
+              lifts. {EXAMPLE_LINE}
+            </p>
           </div>
-          <p className="site-small text-muted-foreground">
-            Week {week.week} of a 10K plan. {EXAMPLE_LINE}
-          </p>
         </div>
       </div>
     </section>

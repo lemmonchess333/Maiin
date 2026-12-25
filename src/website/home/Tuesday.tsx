@@ -40,7 +40,7 @@ function LiveRun() {
           <dd className="site-figure">{formatClock(LIVE.seconds - back)}</dd>
           <dt>time</dt>
         </div>
-        <div className="text-running-strong">
+        <div className="live-pace">
           <dd className="site-figure">{formatClock(pace)}</dd>
           <dt>/km now</dt>
         </div>

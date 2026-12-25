@@ -6,9 +6,13 @@
     isolation: isolate;
     overflow: hidden;
   }
+  .run-hero-word {
+    padding-top: 84px;
+    margin-bottom: -7vw;
+  }
   .run-hero-photo {
     z-index: -1;
-    height: 132vw;
+    height: 122vw;
     max-height: 640px;
     margin-bottom: -148px;
   }
@@ -18,7 +22,8 @@
     inset: 0;
     z-index: 1;
     background: linear-gradient(
-      transparent 52%,
+      hsl(var(--background)),
+      transparent 14% 52%,
       hsl(var(--background) / 0.8) 78%,
       hsl(var(--background)) 96%
     );
@@ -383,9 +388,13 @@
       flex-direction: column;
       min-height: min(900px, 100svh);
     }
+    .run-hero-word {
+      margin-bottom: 0;
+      padding-top: 96px;
+    }
     .run-hero-photo {
       position: absolute;
-      inset: 0 0 0 auto;
+      inset: clamp(150px, 17vw, 300px) 0 0 auto;
       width: min(58vw, 920px);
       height: auto;
       margin: 0;
@@ -398,10 +407,14 @@
           hsl(var(--background) / 0.4) 16%,
           transparent 34%
         ),
-        linear-gradient(transparent 58%, hsl(var(--background) / 0.94) 92%);
+        linear-gradient(
+          hsl(var(--background)),
+          transparent 24% 58%,
+          hsl(var(--background) / 0.94) 92%
+        );
     }
     .run-hero-words {
-      padding-top: clamp(104px, 14vh, 136px);
+      padding-top: 36px;
     }
     .run-road {
       width: 100%;
