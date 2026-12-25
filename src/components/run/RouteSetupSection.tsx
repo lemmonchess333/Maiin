@@ -209,7 +209,7 @@ export default function RouteSetupSection({
             }
           />
         </div>
-        <p className="px-1 text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Build on the map or import a GPX file from another app or friend
         </p>
       </div>
