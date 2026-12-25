@@ -12,7 +12,8 @@
  * the daily snapshot) stay on a stream all session
  * (`sharedReadsForEveryReader.test.tsx`):
  *  - a read that failed is asked again by the next reader to join, whoever
- *    has been on it since; it never waits for the last one to leave;
+ *    has been on it since; it never waits for the last one to leave, and it
+ *    is loading from then on, not failed (`useSharedRead`);
  *  - a refresh one reader asks for is loading for that reader alone.
  */
 const resetters = new Set<() => void>();
@@ -93,6 +94,24 @@ export function dropLingeringStreams(exceptUid: string | null) {
   owner = exceptUid;
   for (const [stream, held] of [...lingering])
     if (held.uid !== exceptUid) closeNow(stream, true);
+}
+
+/**
+ * A failed snapshot as one still loading, for a read being asked again: one
+ * object for each, so nothing is drawn twice for it. Any other snapshot is
+ * handed back as it is.
+ */
+export function onceEach<S extends object>(
+  failed: (snapshot: S) => boolean,
+  asLoading: (snapshot: S) => S
+): (snapshot: S) => S {
+  const made = new WeakMap<S, S>();
+  return (snapshot) => {
+    if (!failed(snapshot)) return snapshot;
+    let loading = made.get(snapshot);
+    if (!loading) made.set(snapshot, (loading = asLoading(snapshot)));
+    return loading;
+  };
 }
 
 export function registerSharedStreamReset(reset: () => void): void {

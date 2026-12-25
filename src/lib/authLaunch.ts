@@ -60,14 +60,21 @@ export function openOnStoredSession(auth: Auth): void {
  * app was last used the stored token has expired, and the check, Firestore,
  * the verified-email gate and the callables all ask for one at once; the SDK
  * starts a refresh for each, and Firestore opens its connection again for
- * each new token. A forced refresh is asked for its own sake and is not
- * shared. Returns the way back to the SDK's own method.
+ * each new token. The SDK forces one itself as Firestore starts to listen; a
+ * forced refresh of an expired token is the one everyone is waiting for, and
+ * joins it. Forced on a token still good, it is asked for a new claim (a
+ * verified address) and is not shared. Returns the way back to the SDK's own
+ * method.
  */
 function shareTokenRefresh(user: User): () => void {
+  const { stsTokenManager } = user as User & {
+    stsTokenManager?: { isExpired?: boolean };
+  };
   let onItsWay: Promise<string> | undefined;
   const shared: User["getIdToken"] = (forceRefresh) => {
     const own = Object.getPrototypeOf(user) as User;
-    if (forceRefresh) return own.getIdToken.call(user, true);
+    if (forceRefresh && !stsTokenManager?.isExpired)
+      return own.getIdToken.call(user, true);
     onItsWay ??= own.getIdToken.call(user, false).finally(() => {
       onItsWay = undefined;
     });

@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo } from "react";
 import { useUid } from "@/lib/auth";
 import { fetchBodyweightLogs, type BodyweightLog } from "@/lib/api";
 import {
   keepStream,
   lingerStream,
+  onceEach,
   registerSharedStreamReset,
 } from "@/lib/sharedStreamRegistry";
+import { useSharedRead } from "@/hooks/useSharedRead";
 import { calculateEMA } from "@/utils/weightTrend";
 
 export type WeightTrendPoint = { date: string; actual: number; trend: number };
@@ -15,19 +17,26 @@ const EMPTY_LOGS: BodyweightLog[] = [];
 interface WeightStoreSnapshot {
   loaded: boolean;
   entries: BodyweightLog[];
+  /** The last read threw: what is shown is older, or nothing. */
+  failed: boolean;
 }
 
 const PENDING_WEIGHT: WeightStoreSnapshot = {
   loaded: false,
   entries: EMPTY_LOGS,
+  failed: false,
 };
+
+const askingAgain = onceEach<WeightStoreSnapshot>(
+  (snapshot) => snapshot.failed,
+  // Older weigh-ins stay up; none at all is not "no weigh-ins".
+  ({ entries }) => ({ loaded: entries.length > 0, entries, failed: false })
+);
 
 interface SharedWeightStore {
   uid: string;
   gen: number;
   inFlight: boolean;
-  /** The last read threw: what is shown is older, or nothing. */
-  failed: boolean;
   snapshot: WeightStoreSnapshot;
   listeners: Set<() => void>;
   onWeightChanged: () => void;
@@ -61,15 +70,17 @@ function loadWeightStore(store: SharedWeightStore, force: boolean) {
     .then((entries) => {
       if (store.gen !== myGen) return;
       store.inFlight = false;
-      store.failed = false;
-      store.snapshot = { loaded: true, entries };
+      store.snapshot = { loaded: true, entries, failed: false };
       emitWeightStore(store);
     })
     .catch(() => {
       if (store.gen !== myGen) return;
       store.inFlight = false;
-      store.failed = true;
-      store.snapshot = { loaded: true, entries: store.snapshot.entries };
+      store.snapshot = {
+        loaded: true,
+        entries: store.snapshot.entries,
+        failed: true,
+      };
       emitWeightStore(store);
     });
 }
@@ -86,7 +97,6 @@ function subscribeWeightStore(
       uid,
       gen: 0,
       inFlight: false,
-      failed: false,
       snapshot: PENDING_WEIGHT,
       listeners: new Set(),
       onWeightChanged: () => loadWeightStore(created, true),
@@ -103,9 +113,13 @@ function subscribeWeightStore(
   bound.listeners.add(listener);
   if (
     returning ||
-    bound.failed ||
+    bound.snapshot.failed ||
     (!bound.snapshot.loaded && !bound.inFlight)
   ) {
+    if (bound.snapshot.failed) {
+      bound.snapshot = askingAgain(bound.snapshot);
+      emitWeightStore(bound);
+    }
     loadWeightStore(bound, false);
   }
   return () => {
@@ -122,7 +136,7 @@ function subscribeWeightStore(
         sharedWeightStores.delete(uid);
       }
     };
-    if (bound.failed) close();
+    if (bound.snapshot.failed) close();
     else lingerStream(bound, uid, close);
   };
 }
@@ -163,7 +177,7 @@ export function useBodyweightTrend(enabled = true) {
     () => getWeightStoreSnapshot(uid, enabled),
     [uid, enabled]
   );
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSharedRead(subscribe, getSnapshot, askingAgain);
 
   const entries = enabled && uid ? snapshot.entries : EMPTY_LOGS;
   const points = useMemo(() => weightTrendPoints(entries), [entries]);

@@ -191,7 +191,36 @@ it("refreshes an expired token once for everyone who asks, and says so once", as
   expect(Object.hasOwn(user, "getIdToken")).toBe(false);
 });
 
-it("lets a forced refresh through while the check runs", async () => {
+it("shares the refresh the SDK forces by itself for an expired token", async () => {
+  const auth = launch({ expired: true });
+  const tokens: (string | undefined)[] = [];
+  onIdTokenChanged(auth, (user) =>
+    tokens.push((user as unknown as { accessToken?: string })?.accessToken)
+  );
+  const user = (await nextState(auth))!;
+  // What Firestore's token listener starts (`addAuthTokenListener`): with an
+  // expired token it asks at once, and forces it.
+  (
+    auth as unknown as { _startProactiveRefresh: () => void }
+  )._startProactiveRefresh();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(lookups).toEqual([expect.stringContaining("/v1/token")]);
+  answer(
+    json({ access_token: "a.b.c", expires_in: "3600", refresh_token: "r" })
+  );
+  await vi.waitFor(() => expect(lookups).toHaveLength(2));
+  expect(lookups[1]).toContain("accounts:lookup");
+  answer(account());
+  await vi.waitFor(() => expect(user.email).toBe("new@tropos.test"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(tokens.filter((token) => token === "a.b.c")).toHaveLength(1);
+  (
+    auth as unknown as { _stopProactiveRefresh: () => void }
+  )._stopProactiveRefresh();
+});
+
+// A verified address needs a token that says so, however fresh this one is.
+it("lets a forced refresh of a live token through while the check runs", async () => {
   const auth = launch();
   const user = (await nextState(auth))!;
   await vi.waitFor(() => expect(lookups).toHaveLength(1));

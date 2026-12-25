@@ -9400,3 +9400,5 @@ Measured in Chromium on the emulator; only a phone can say how it feels.
       opened from another tab, with the old figure on the tile until then.
 - [ ] **Verified while the app was closed.** Use the link in the email with the
       app closed, then open it. Passing: Home never asks to verify the address.
+      With an address still unverified, nothing on Home moves after it is
+      drawn, and the ask is there the next time Home is opened from a tab.

@@ -7,6 +7,7 @@ import {
   waitFor,
   cleanup,
 } from "@testing-library/react";
+import { Activity } from "react";
 import { MemoryRouter } from "react-router-dom";
 
 const h = vi.hoisted(() => ({
@@ -92,12 +93,29 @@ describe("VerifyEmailBanner", () => {
 
   // The two absences below are anchored on the same render showing the
   // notice first, so "nothing rendered" can't pass by rendering nothing.
-  it("asks nothing until the launch has checked the stored account", () => {
+  it("never arrives above what Home already shows: it waits for the next visit", () => {
     h.user = emailUser();
     check.uid = "u1";
-    show();
+    const home = (mode: "visible" | "hidden") => (
+      <MemoryRouter>
+        <Activity mode={mode}>
+          <VerifyEmailBanner />
+        </Activity>
+      </MemoryRouter>
+    );
+    const view = render(home("visible"));
     expect(screen.queryByRole("status")).toBeNull();
     act(() => check.over());
+    expect(screen.queryByRole("status")).toBeNull();
+
+    view.rerender(home("hidden"));
+    view.rerender(home("visible"));
+    expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
+  });
+
+  it("asks at once when the check was over before Home was drawn", () => {
+    h.user = emailUser();
+    show();
     expect(screen.getByRole("status")).toHaveTextContent("Verify your email");
   });
 

@@ -20,8 +20,10 @@ import {
   isDepartedAccount,
   keepStream,
   lingerStream,
+  onceEach,
   registerSharedStreamReset,
 } from "@/lib/sharedStreamRegistry";
+import { useSharedRead } from "@/hooks/useSharedRead";
 
 interface StreamSnapshot<T> {
   items: T[];
@@ -36,6 +38,11 @@ const PENDING_SNAPSHOT: StreamSnapshot<never> = {
   failed: false,
   authoritative: false,
 };
+
+const askingAgain = onceEach<StreamSnapshot<unknown>>(
+  (snapshot) => snapshot.failed,
+  (snapshot) => ({ ...PENDING_SNAPSHOT, items: snapshot.items })
+);
 
 interface GenericWindow {
   all?: true;
@@ -175,6 +182,9 @@ function attachStream<T, W>(stream: SharedStream<T, W>, refreshedBy?: object) {
       by: new Set(stream.refreshing?.by).add(refreshedBy),
       snapshot: { ...PENDING_SNAPSHOT, items: stream.snapshot.items },
     };
+    emitStream(stream as SharedStream);
+  } else if (stream.snapshot.failed) {
+    stream.snapshot = askingAgain(stream.snapshot) as StreamSnapshot<T>;
     emitStream(stream as SharedStream);
   }
 
@@ -579,7 +589,12 @@ export function useSavedSessions<T, W>(
     [source, account, windowKey, reader]
   );
 
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSharedRead(
+    subscribe,
+    getSnapshot,
+    askingAgain as (snapshot: StreamSnapshot<T>) => StreamSnapshot<T>,
+    reader
+  );
 
   // Notify optional onLoaded callback whenever a fresh non-error snapshot lands.
   const onLoadedRef = useRef(options.onLoaded);

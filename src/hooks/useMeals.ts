@@ -15,6 +15,7 @@ import {
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
+import { useSharedRead } from "@/hooks/useSharedRead";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { activeMealDocs, sumMealTotals } from "@/lib/mealTotals";
@@ -37,6 +38,7 @@ import { ATHLETE_MICRO_KEYS, type AthleteMicroKey } from "@/lib/microTargets";
 import {
   keepStream,
   lingerStream,
+  onceEach,
   registerSharedStreamReset,
 } from "@/lib/sharedStreamRegistry";
 
@@ -247,6 +249,11 @@ const EMPTY_MEALS_SNAPSHOT: MealsStreamSnapshot = {
   error: null,
   serverConfirmed: false,
 };
+
+const askingAgain = onceEach<MealsStreamSnapshot>(
+  (snapshot) => snapshot.error !== null,
+  (snapshot) => ({ ...snapshot, answered: false, error: null })
+);
 
 interface SharedMealsStream {
   scope: string;
@@ -473,6 +480,10 @@ function subscribeMealsStream(
   // A failed read has ended, whoever is still on it: a screen that joins, or
   // comes back, asks again rather than being handed the failure.
   if (!bound.unsubscribe || bound.snapshot.error) {
+    if (bound.snapshot.error) {
+      bound.snapshot = askingAgain(bound.snapshot);
+      emitMealsStream(bound);
+    }
     attachMealsStream(bound);
   }
   return () => {
@@ -526,7 +537,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     () => getMealsStreamSnapshot(uid, from, to, reader),
     [uid, from, to, reader]
   );
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSharedRead(subscribe, getSnapshot, askingAgain, reader);
 
   const refresh = useCallback(
     () =>

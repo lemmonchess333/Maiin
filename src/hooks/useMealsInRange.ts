@@ -15,7 +15,7 @@
  * Meals are filtered to ACTIVE here, matching `useMeals().meals` — a
  * soft-deleted meal is not part of what you ate.
  */
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo } from "react";
 import {
   collection,
   onSnapshot,
@@ -34,8 +34,10 @@ import { activeMealDocs } from "@/lib/mealTotals";
 import {
   keepStream,
   lingerStream,
+  onceEach,
   registerSharedStreamReset,
 } from "@/lib/sharedStreamRegistry";
+import { useSharedRead } from "@/hooks/useSharedRead";
 import { parseMealDoc, type Meal } from "@/hooks/useMeals";
 import { useLocalDateKey } from "./useLocalDateKey";
 
@@ -60,6 +62,11 @@ const SIGNED_OUT_RANGE: MealsRangeSnapshot = {
   meals: EMPTY,
   failed: false,
 };
+
+const askingAgain = onceEach<MealsRangeSnapshot>(
+  (snapshot) => snapshot.failed,
+  () => PENDING_RANGE
+);
 
 interface SharedMealsRangeStream {
   key: string;
@@ -154,7 +161,7 @@ function subscribeMealsRange(
   bound.listeners.add(listener);
   // A read that failed is asked again, whoever is still on it.
   if (!bound.unsubscribe || bound.snapshot.failed) {
-    attachMealsRange(bound, false);
+    attachMealsRange(bound, bound.snapshot.failed);
   }
   return () => {
     bound.listeners.delete(listener);
@@ -213,7 +220,7 @@ export function useMealsInRange(
   const retry = useCallback(() => {
     retryMealsRange(uid, sinceKey);
   }, [uid, sinceKey]);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSharedRead(subscribe, getSnapshot, askingAgain);
 
   if (!uid) return { meals: EMPTY, loading: false, failed: false, retry: NOOP };
   return {

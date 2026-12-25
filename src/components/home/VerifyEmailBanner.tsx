@@ -12,19 +12,21 @@
  * the app, so tapping the link in Mail and coming back is enough. "Not now"
  * hides it for this account on this device; the compose sheets still ask.
  *
- * It waits for the launch's check of the stored account: someone who used the
- * link while the app was closed was asked again, and Home moved up as the
- * answer took the line away.
+ * Whether to ask is settled before Home is drawn, once for each visit. While
+ * the launch's check of the stored account is still on its way the answer may
+ * be out of date, so that visit does not ask: a banner that arrived with the
+ * check would push the cards under it down as a finger reached for them, and
+ * one drawn before it asked people who had verified with the app closed.
  */
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MailWarning } from "lucide-react";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
+import { uncheckedSession } from "@/lib/authLaunch";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
-import { useSessionUnchecked } from "@/hooks/useSessionUnchecked";
 import {
   resendVerificationErrorMessage,
   sendVerificationEmail,
@@ -38,7 +40,14 @@ const VERIFY_EMAIL_DISMISS_KEY = "home-verify-email-v1";
 export default function VerifyEmailBanner() {
   const { user } = useAuth();
   const gate = useEmailVerificationGate(user);
-  const unchecked = useSessionUnchecked(user?.uid);
+  const uid = user?.uid ?? null;
+  const mayBeOutOfDate = () => uid !== null && uncheckedSession() === uid;
+  const [nextVisit, setNextVisit] = useState(mayBeOutOfDate);
+  // Again each time Home comes back from behind another tab, before it paints.
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- settled before the paint, or the cards under it would move
+    setNextVisit(uid !== null && uncheckedSession() === uid);
+  }, [uid]);
   const { dismissed, dismiss } = useDismissOnce(VERIFY_EMAIL_DISMISS_KEY);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -47,7 +56,7 @@ export default function VerifyEmailBanner() {
     user ? verificationSendFailed(user.uid) : false
   );
 
-  if (!gate.needsVerification || unchecked || dismissed || !user?.email)
+  if (!gate.needsVerification || nextVisit || dismissed || !user?.email)
     return null;
 
   const resend = async () => {

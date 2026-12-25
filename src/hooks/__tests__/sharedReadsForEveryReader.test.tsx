@@ -217,6 +217,60 @@ describe("a read that failed once", () => {
     }
   );
 
+  it.each([
+    [
+      "Food's diary",
+      "users/u1/meals",
+      () => {
+        const { loading, error } = useMeals(recentMealsWindow(TODAY));
+        return { loading, failed: error !== null };
+      },
+    ],
+    [
+      "the newest workouts",
+      WORKOUTS,
+      () => {
+        const { loading, readFailed } = useNewest();
+        return { loading, failed: readFailed };
+      },
+    ],
+    [
+      "Progress's days",
+      "users/u1/meals",
+      () => {
+        const { loading, failed } = useMealsInRange("u1", 30);
+        return { loading, failed };
+      },
+    ],
+    [
+      "the water",
+      `users/u1/waterLog/${TODAY}`,
+      () => {
+        const { loading, syncStatus } = useWaterLog();
+        return { loading, failed: syncStatus !== "" };
+      },
+    ],
+  ])(
+    "is loading, never failed, for a screen that opens on %s",
+    async (_name, path, read) => {
+      failNextFirestore("onSnapshot", { path });
+      const stays = renderHook(read);
+      await waitFor(() => expect(stays.result.current.failed).toBe(true));
+      delayListeners();
+      const drawn: unknown[] = [];
+      const screen = renderHook(() => {
+        const now = read();
+        drawn.push(now);
+        return now;
+      });
+      expect(screen.result.current).toEqual({ loading: true, failed: false });
+      await waitFor(() => expect(screen.result.current.loading).toBe(false));
+      expect(drawn).not.toContainEqual(
+        expect.objectContaining({ failed: true })
+      );
+    }
+  );
+
   it("on a refresh does not leave the old rows for good", async () => {
     lift("a");
     renderHook(() => useTrainingFuelData("u1", TODAY));

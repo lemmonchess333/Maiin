@@ -10,6 +10,10 @@
  * `reload()` mutates the User in place and fires no auth-state event, so
  * the confirmed snapshot is what re-renders the surface that asked.
  *
+ * Until the launch's check of the stored account is over (`authLaunch.ts`, a
+ * few seconds at most) nothing needs verifying: the phone's copy may be older
+ * than the tap on the link. The server still refuses what it should.
+ *
  * A failed reload or token refresh rejects the check. Never announce success
  * or enable a public write while the server may still see an unverified token.
  */
@@ -18,6 +22,7 @@ import type { User } from "firebase/auth";
 import { needsEmailVerification } from "@/lib/emailVerificationGate";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { onAppResume } from "@/lib/appResume";
+import { useSessionUnchecked } from "@/hooks/useSessionUnchecked";
 
 /* The account this session has seen needing verification, shared by every
    gate: whichever one then confirms the address reports `email_verified`,
@@ -45,9 +50,12 @@ export function useEmailVerificationGate(
   // refresh fails. Keep that mutation from prematurely opening the gate.
   const emailVerified =
     !!user?.emailVerified && (check?.user !== user || check.verified);
-  const needsVerification = needsEmailVerification(
-    user ? { providerData: user.providerData, emailVerified } : user
-  );
+  const unchecked = useSessionUnchecked(user?.uid);
+  const needsVerification =
+    !unchecked &&
+    needsEmailVerification(
+      user ? { providerData: user.providerData, emailVerified } : user
+    );
 
   const recheck = useCallback(async (): Promise<boolean> => {
     if (!user || currentUser.current !== user) return false;
