@@ -13,13 +13,26 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { eligibleRuns, isWeekDone, type DatedRun } from "./layoffDetection";
-import type { RollingGoal } from "./rollingPlan";
+import { ROLLING_GOAL_LINES, type RollingGoal } from "./rollingPlan";
 import {
   isRunningBaseline,
   type RunningBaseline,
   type RunningClimbWeek,
 } from "./runningBaseline";
 import { recordedStart } from "./runningStartDraft";
+
+/** A goal's line (`ROLLING_GOAL_LINES`) for the plan they are on. Someone who runs already may skip
+ *  how much they run now at setup, and Keep fit is then on its own first
+ *  weeks (`ROLLING_SPECS`),
+ *  so it says what those hold instead. */
+export function rollingPlanLine(
+  goal: RollingGoal,
+  runningBaseline: RunningBaseline | null | undefined
+): string {
+  return goal === "keep_fit" && !isRunningBaseline(runningBaseline)
+    ? "Easy weeks up to a long run of 10 km, with one faster run a week."
+    : ROLLING_GOAL_LINES[goal];
+}
 
 /** How far over their start a regular runner's Keep fit goes. A Tropos
  *  heuristic: room for a long run and a faster session, and no more. */

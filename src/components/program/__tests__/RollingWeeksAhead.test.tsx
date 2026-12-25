@@ -255,6 +255,41 @@ describe("RollingPlanCard", () => {
     expect(screen.queryByRole("button", { name: "Build up" })).toBeNull();
   });
 
+  /* Setup takes someone who runs already onto Keep fit, and how much they
+     run now is theirs to skip. */
+  it("says Keep fit starts from the running they do only where they gave it", () => {
+    const { profile, programState } = rollingPlan("keep_fit");
+    const card = (weeklyMinutes: number | null) => (
+      <RollingPlanCard
+        goal="keep_fit"
+        profile={{
+          ...profile,
+          runningBaseline: weeklyMinutes
+            ? {
+                version: 1,
+                experience: "regular",
+                weeklyMinutes,
+                longestRunMinutes: 40,
+                confirmedAt: TODAY,
+                source: "self_reported",
+              }
+            : null,
+        }}
+        programState={programState}
+        recentLayoff="none"
+        today={TODAY}
+        onAdjustWeek={vi.fn()}
+      />
+    );
+    const { rerender } = render(card(105));
+    expect(
+      screen.getByText(/^Starts from the running you do now/)
+    ).toBeInTheDocument();
+    rerender(card(null));
+    expect(screen.queryByText(/the running you do now/)).toBeNull();
+    expect(screen.getByText(/long run of 10 km/)).toBeInTheDocument();
+  });
+
   it("names the goal and what its weeks hold, with the weeks ahead under them", () => {
     const plan = rollingPlan("build_10k");
     const onAdjustWeek = vi.fn();

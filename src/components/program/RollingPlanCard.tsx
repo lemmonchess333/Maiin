@@ -5,14 +5,16 @@ import type { UserProfile } from "@/lib/auth";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
 import {
-  ROLLING_GOAL_LINES,
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import PlanCardRow from "./PlanCardRow";
 import { planRunDaysLine } from "@/lib/runDaysForNow";
-import { keepFitHeldMinutes } from "@/features/program/keepFitHold";
+import {
+  keepFitHeldMinutes,
+  rollingPlanLine,
+} from "@/features/program/keepFitHold";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import KeepFitHeld from "./KeepFitHeld";
 import RollingWeeksAhead from "./RollingWeeksAhead";
@@ -91,7 +93,7 @@ export default function RollingPlanCard({
         </h3>
       </div>
       <p className="text-sm text-muted-foreground">
-        {ROLLING_GOAL_LINES[goal]}
+        {rollingPlanLine(goal, profile.runningBaseline)}
       </p>
       {runDaysLine && (
         <p className="text-sm text-muted-foreground">{runDaysLine}</p>
