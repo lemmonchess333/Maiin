@@ -100,7 +100,7 @@ export default function EmptySessionScreen({
               {offered.map((exercise) => (
                 <li
                   key={exercise.id}
-                  className="row-divider [--row-start:calc(28px+3rem)]"
+                  className="row-divider [--row-start:calc(16px+3.75rem)] @max-[12rem]:[--row-start:16px]"
                 >
                   <button
                     type="button"
