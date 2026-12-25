@@ -199,7 +199,7 @@ const cases: {
     weeksBehind: 2,
     expected: [
       // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
-      "run  moved 2 | week 2 progression | lifts 2026-09-21 | history 1 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
+      "run  moved 2 | week 2 progression | lifts 2026-09-21 | history 1 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
   {
@@ -208,7 +208,7 @@ const cases: {
     weeksBehind: 2,
     layoff: "detrained",
     expected: [
-      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 easy_30,long_6k | plan race_prep 2/13",
+      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 easy_30,long_6k | plan race_prep 2/13",
     ],
   },
   {
@@ -223,7 +223,7 @@ const cases: {
     edit: allDone,
     weeksBehind: 5,
     expected: [
-      "run  moved 5 | week 2 progression | lifts 2026-10-12 | history 1 | sets 41 load 2262.5 | runs 2026-10-12 hills_6x30s,easy_30_strides,long_20k | plan race_prep 5/17",
+      "run  moved 5 | week 2 progression | lifts 2026-10-12 | history 1 | sets 42 load 2227.5 | runs 2026-10-12 hills_6x30s,easy_30_strides,long_20k | plan race_prep 5/17",
     ],
   },
   {
@@ -258,7 +258,7 @@ const cases: {
     weeksBehind: 2,
     expected: [
       // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
-      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 1/13",
+      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 1/13",
     ],
   },
   {
@@ -268,7 +268,7 @@ const cases: {
     weeksBehind: 2,
     expected: [
       // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
-      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
+      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
 ];

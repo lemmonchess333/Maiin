@@ -885,7 +885,9 @@ export interface RunPlan {
    *  recovery, the race that recovery follows, which grades its weeks
    *  (`scheduleRecoveryWeekV2`). Kept apart from `raceGoal`, which every
    *  reader takes for the plan's own race goal. Present until the goal's
-   *  first week is built, at its opening (`rollingAfterRecovery.ts`). */
+   *  first week is built, at its opening (`rollingAfterRecovery.ts`). On a
+   *  race plan, the marathon or ultra run before it, whose next two weeks
+   *  stay easy (`raceBehindPlan`), for as long as the plan lasts. */
   recoveryRace?: { distance: string; targetDate: string };
   /** PR-J Q2 P28: race-day runDay IDs that have already triggered
    *  the recovery-entry effect. Prevents the effect from re-firing

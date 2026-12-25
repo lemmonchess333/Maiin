@@ -52,7 +52,12 @@ import {
   weekPosition,
   wholeWeeksBetween,
 } from "@/lib/dateHelpers";
-import type { ComingBack, DoneRun, RunningBefore } from "./programTypes";
+import type {
+  ComingBack,
+  DoneRun,
+  RunPlan,
+  RunningBefore,
+} from "./programTypes";
 
 /* Declared beside the plan that stores it: this module reads the run
    templates, which programTypes must not reach. */
@@ -378,11 +383,15 @@ export interface PlannedRunsRecord {
     runDays: readonly PlannedRunDay[];
     manualCompletions?: Readonly<Record<string, unknown>>;
   }[];
-  runPlan?: {
-    comingBack?: ComingBack;
-    doneByHand?: readonly DoneRun[];
-    runsPaceSPerKm?: number;
-  } | null;
+  runPlan?:
+    | ({
+        comingBack?: ComingBack;
+        doneByHand?: readonly DoneRun[];
+        runsPaceSPerKm?: number;
+      } & Partial<
+        Pick<RunPlan, "mode" | "phase" | "raceGoal" | "recoveryRace">
+      >)
+    | null;
 }
 interface PlannedRunDay {
   id?: string;

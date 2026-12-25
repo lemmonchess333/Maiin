@@ -114,6 +114,13 @@ export const LIGHTER_WEEK =
 export const RACE_TAPER =
   "Fewer sets this week, at the same weights, so you start the race fresh.";
 
+/* The same week with the race close behind it (`layBeforeRace`): a session
+   whose leg lifts are light, and one that has none on those days. */
+export const RACE_TAPER_LIGHT_LEGS =
+  "Fewer sets this week so you start the race fresh, and this session’s leg lifts are at about half weight because the race is close.";
+export const RACE_TAPER_OTHER_DAY =
+  "Fewer sets this week, so you start the race fresh.";
+
 export const RACE_WEEK =
   "This is race week: one short session, with nothing heavy for your legs.";
 
@@ -177,6 +184,18 @@ function legsTrimmed(day: Partial<Pick<WorkoutDay, "exercises">>): boolean {
     (ex) =>
       loadsTheLegs(ex) && ex.baseSets !== undefined && ex.sets < ex.baseSets
   );
+}
+
+/** The weeks before race week: every weight is the plan's, unless a race
+ *  early in the next week has the leg lifts of its last days light. */
+function raceTaperLine(
+  programme: LiftPurposeProgramme,
+  day: Partial<Pick<WorkoutDay, "exercises">>
+): string {
+  if (legsAtHalf(programme, day)) return RACE_TAPER_LIGHT_LEGS;
+  return programme.workouts?.some((d) => legsAtHalf(programme, d))
+    ? RACE_TAPER_OTHER_DAY
+    : RACE_TAPER;
 }
 
 /** Race week's last day to lift: three days before the race. */
@@ -267,7 +286,7 @@ export function liftSessionPurpose(
     } else {
       sentences.push(
         raceWeek === "taper"
-          ? RACE_TAPER
+          ? raceTaperLine(programme, day)
           : raceWeek === "after"
             ? RACE_AFTER
             : LIGHTER_WEEK
@@ -297,11 +316,14 @@ export function liftSessionPurpose(
   }
   // Heavy legs the day before a long run or a key session stay the
   // person's choice: said once, here, and nothing moves (Lift4 (10)). Not in
-  // race week, nor where the days after a race have the leg lifts at half
-  // weight: neither has anything heavy for the legs.
+  // race week, nor where the days before or after a race have the leg lifts
+  // at half weight: neither has anything heavy for the legs.
   if (
     programme.raceWeek !== "race" &&
-    !(programme.raceWeek === "after" && legsAtHalf(programme, day)) &&
+    !(
+      (programme.raceWeek === "after" || programme.raceWeek === "taper") &&
+      legsAtHalf(programme, day)
+    ) &&
     (day.exercises ?? []).some(loadsTheLegs)
   ) {
     const run = demandingRunNextDay(programme, date);

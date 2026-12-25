@@ -1718,6 +1718,37 @@ describe("ProgrammeRunSection — Q10 banner system", () => {
     expect(banner).not.toHaveTextContent(/easy_30|Templates/);
   });
 
+  // Booking the next race ends the recovery's own banner, and the two weeks
+  // after a marathon stay easy all the same.
+  it("says the weeks after a marathon stay easy once the next race is booked", () => {
+    const today = localDateString(new Date());
+    renderWith(
+      <ProgrammeRunSection
+        {...commonProps()}
+        profile={makeProfile({ runMode: "race_prep" })}
+        programState={makeProgramState([], {
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: {
+              distance: "10k",
+              targetDate: localDateString(addLocalDays(new Date(), 70)),
+            },
+            recoveryRace: { distance: "marathon", targetDate: today },
+            totalWeeks: 11,
+            currentWeek: 0,
+          },
+        })}
+      />
+    );
+    expect(
+      screen
+        .getByText("Recovering from your marathon")
+        .closest("[role='status']")
+    ).toHaveTextContent(
+      /Easy runs only until Monday \d+ \w+, while your legs recover\. The plan for your next race carries on from there\./
+    );
+  });
+
   /* Owner, 1 Nov 2026: the plan's counter waits on race week through the
      recovery, so a recovery run's "Why this run" read "A short,
      conversational shakeout for race week." */

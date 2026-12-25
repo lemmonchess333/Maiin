@@ -28,6 +28,7 @@ import { loadsTheLegs } from "./easierToday";
 import { easedBack, legBackIn } from "./easedBack";
 import { effortCueFor } from "./effortCue";
 import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
+import { withCalfRaise } from "./calfRaise";
 import {
   pickExercise,
   pickAccessory,
@@ -99,6 +100,7 @@ import {
   withLightLegs,
   withPlacesBack,
 } from "./afterRace";
+import { layBeforeRace } from "./beforeRace";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay, type PullUps } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
@@ -2170,7 +2172,14 @@ export function generateProgram(
    * (`seedStartingLoads`). Built by the caller from the saved workouts
    * (`lastLoadFor` over `lastSetsByExercise`). Absent: the profile's guess.
    */
-  fromSets?: (exercise: ProgramExercise, reps: number) => number | null
+  fromSets?: (exercise: ProgramExercise, reps: number) => number | null,
+  /**
+   * What a runner's calf raise has to respect in a plan built again
+   * (`withCalfRaise`): that the person took it out, and which of the week's
+   * lift days come while the legs are off after a race, as places in the
+   * week. Absent: neither.
+   */
+  calfRaise?: { tookOut?: boolean; legsOff?: ReadonlySet<number> }
 ): { splitType: SplitType; workouts: WorkoutDay[] } {
   // 0 lift days → run-only athlete, return empty workouts
   if (weeklyTarget <= 0) {
@@ -2526,6 +2535,7 @@ export function generateProgram(
   // end of the day's order (each slot's `rank`) while it runs over, and sets back
   // on the lifts it keeps while there is time left. No weekly ceiling takes
   // a set or a lift from a built plan; the Weekly volume card reports them.
+  const drafted = workouts;
   workouts = sizeSessionsToTime(
     workouts,
     sessionMinutes ?? Number.POSITIVE_INFINITY,
@@ -2550,6 +2560,36 @@ export function generateProgram(
     qualityRunDays,
     rotationsOnly: true,
   });
+  // A runner's week keeps a calf raise (`calfRaise.ts`): once the days are in
+  // their order, so it can pass over those the legs are off.
+  if (
+    weekSchedule?.some((day) => day.type === "run" || day.type === "both") &&
+    calfRaise?.tookOut !== true
+  )
+    workouts = withCalfRaise(workouts, drafted, {
+      minutes: sessionMinutes ?? Number.POSITIVE_INFINITY,
+      experience,
+      unit: loadCtx?.unit ?? "kg",
+      legsOff: calfRaise?.legsOff,
+      unloaded: (ex) =>
+        applyRoleTable(
+          [
+            {
+              ...drafted[0],
+              exercises: [
+                swapExerciseIdentity(
+                  ex,
+                  { id: "single-leg-calf-raise" },
+                  loadCtx
+                ),
+              ],
+            },
+          ],
+          primaryGoal,
+          experience,
+          limits?.injuries
+        )[0].exercises[0],
+    });
 
   // Backlog #5: stamp the steady-state volume anchor AFTER balancing and
   // seeding — advanceWeek derives each week's sets from baseSets.
@@ -3722,6 +3762,17 @@ export function advanceWeek(
   if (raceWeek === "race") {
     workouts = raceWeekSession(
       workouts,
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg"
+    );
+  }
+  // The week before race week, where the race falls early in it: light legs
+  // in the sessions within five days of the race.
+  if (raceWeek === "taper" && nextWeekKey) {
+    workouts = layBeforeRace(
+      workouts,
+      liftDatesOf(nextWeekKey, schedule),
+      state.runPlan,
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );

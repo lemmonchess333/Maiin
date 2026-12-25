@@ -375,6 +375,28 @@ marathon read whole derives a benchmark over 6 VDOT under them, no longer has
 its recovery runs called too fast (`easy-nag`). The pace grid,
 predictions and the race-goal feasibility read keep the full table.
 
+STATUS 2026-12-25 (batch 5, proposed: it waits for the owner's yes on its
+printed weeks): the two whole weeks after a marathon or longer stay easy
+when the next race is booked inside them. Booking took the plan from the
+recovery to the new race's block (Run9 R3), which put a fartlek three days
+after a marathon and a 3 km time trial ten days after one. The race just run
+is now kept on the new plan (`runPlan.recoveryRace`, `raceBehindPlan`), and
+`generateRacePlanV2` lays the recovery's own runs in the weeks up to
+`easyUntil`: the Monday past two whole weeks, so 15 to 21 days after the
+race. Those weeks are not weeks to build in, so a race close behind is told
+as one with less time, and a benchmark run waits for the week after them. A
+5K, 10K or half keeps its recovery until the next race is booked, as before.
+It lives in the race block and not beside it, so the save, the rollover, a
+changed layout and the preview all read one rule; dates stay the runs' own
+(ADR-0002). The weeks after are the plan's, unchanged: the first of them can
+hold an interval session and the long run the block had reached. Two weeks is
+a Tropos heuristic. What was read, all as abstracts: a marker of muscle
+damage still raised five days after a marathon in 20 trained runners, in some
+past seven (James 2024, doi 10.14814/phy2.70155); muscle fuel a third down at
+two days and back at seven (Asp 1997, doi 10.1152/jappl.1997.83.5.1482); jump
+power 12% down at five days (Petersen 2007, doi 10.1007/s00421-007-0504-x).
+None tested when to run hard again.
+
 > **Two run-relevant issues are ledgered on the LIFT side.** The Performance
 > Index is hybrid — run load is half its `loadScore` — and the deload it
 > recommends now has a run half (#1930), but neither appears anywhere in this

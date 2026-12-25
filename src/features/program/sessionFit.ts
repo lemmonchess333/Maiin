@@ -48,7 +48,7 @@ export const SESSION_MINUTES_OPTIONS = [30, 45, 60, 75] as const;
 const DEFAULT_SESSION_MINUTES = 60;
 
 /** The fewest sets a fitted lift keeps. */
-const MIN_FITTED_SETS = 2;
+export const MIN_FITTED_SETS = 2;
 
 /** The session length a plan is built for: the person's answer
  *  (`profile.liftTimeBudgetMinutes`), or an hour. */

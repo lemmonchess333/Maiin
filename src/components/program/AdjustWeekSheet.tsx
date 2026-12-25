@@ -75,6 +75,9 @@ interface AdjustWeekSheetProps {
     distance: RaceDistance;
     targetDate: string;
   } | null;
+  /** How many of the weeks left the plan keeps easy after a marathon or
+   *  longer (`easyWeeksIn`). */
+  easyWeeksLeft?: number;
   /**
    * Apply the whole easier week as ONE command; resolves to the number of
    * runs the SERVER actually changed, or null if it failed.
@@ -189,6 +192,7 @@ export default function AdjustWeekSheet({
   onClose,
   runDays,
   raceGoal,
+  easyWeeksLeft = 0,
   applyEaseWeek,
   revertEaseWeek,
   easedThisWeek = false,
@@ -257,10 +261,12 @@ export default function AdjustWeekSheet({
       // sheet previewed one timing and the realign landed on another.
       const timing = classifyRaceTiming({
         distance: raceGoal.distance,
-        weeksRemaining: raceTrainingWeeks({
-          currentDate: todayKey,
-          targetDate: raceGoal.targetDate,
-        }),
+        // Less the weeks kept easy after a marathon, which build nothing.
+        weeksRemaining:
+          raceTrainingWeeks({
+            currentDate: todayKey,
+            targetDate: raceGoal.targetDate,
+          }) - easyWeeksLeft,
       });
       setStep({ kind: "preview-realign", intent, timing });
       return;

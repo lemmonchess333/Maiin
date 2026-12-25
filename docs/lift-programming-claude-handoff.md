@@ -660,6 +660,25 @@ the pull-up's time, so "none" takes no calf raise or pull out of a gym week
 (`sizeSessionsToTime`). A beginner's floor push is the push-up and the knee
 push-up, never the pike, which is harder than a full push-up.
 
+STATUS 2026-12-25 (batch 5, waiting for the owner's yes to its weeks): a new
+or rebuilt plan with runs in its week keeps a calf raise
+(`src/features/program/calfRaise.ts`). Every build drafted one and sizing the
+days to their time took it out again: 832 of 1,920 new runner plans held none,
+and 216 do now, most of them 30-minute sessions with nothing left to give. It
+goes back at two sets, last on a day that already works the legs, inside the
+day's time; a full day gives up supporting sets, down to two a lift, and never
+a lift or a main lift's set. Where the loaded raise and its warm-up do not
+fit, or the kit has no machine, it is the single-leg bodyweight raise. A day
+the legs are off after a race is passed over while another can take it. Days
+built again leave it out for someone who removed or swapped it
+(`tookOutCalfRaise`), and a plan somebody has does not change. What the
+evidence says and does not is in the file's header: heavy ankle presses made
+running about 4% cheaper in one laboratory's two trials and did nothing in a
+third (Albracht 2013, Bohm 2021, Fletcher 2010, abstracts read), a standing
+raise grows the calf more than a seated one (Kinoshita 2023, abstract), and no
+trial was found of a weekly calf raise in runners, or of one preventing an
+injury on its own. The app claims neither.
+
 STATUS 2026-11-15 (Run27 call 19): an ultra's back-to-back run counts as a
 long run for both of the rules above. A new ultra plan's lift order weighs
 the day before the back-to-back as Lift13 weighs the day before the long
@@ -725,6 +744,20 @@ it), so no new writer bypasses the command boundary (ADR-0011), and each
 session is tried once, so a refusal can't loop. Train's banner says why
 ("No lifting in the two days before your race, or on the day, so your legs
 are fresh for it."), and the rules sheet's race rule says so.
+
+STATUS 2026-12-25 (batch 5, waiting for the owner's yes to its weeks): the
+days with light legs are counted to the race, not read from its calendar week
+(`src/features/program/beforeRace.ts`). A race on a Monday had squats at full
+weight three days before it, in the week before race week. A session within
+five days of the race now has its leg lifts at half weight, as race week's
+are; the week keeps its sessions, order, sets and upper-body weights, and the
+plan's own weights come back after the race. Five days is a Tropos heuristic:
+as far as a Saturday race's own week reaches back, so a race on a Saturday or
+Sunday changes nothing, and one from Monday to Friday gets what a Saturday one
+had. The days are where the sessions are laid out on the Monday, or on the day
+a race is added or moved; a session left until a later day keeps the weight it
+was laid out with. "Why this session", Train's Taper card and the week's
+message say half weight where it is, and no longer "at the same weights".
 
 STATUS 2026-10-08 (Lift4 (7), "after a return"): the miss counts start
 again with the first session back after two weeks or more away, however
