@@ -123,7 +123,9 @@ function linesOf(ctx: Ctx, text: string, width: number, most = Infinity) {
  *  and a canvas has no way to ask for them: the room is between the two.
  *  `counting` is how much of that each keeps, 0 to 1. The first stands at the
  *  very edge, whatever it is: a 1 in the middle of its room was a margin of
- *  its own. Returns where it ends. */
+ *  its own. Beside another digit it has half its room after it, as they do:
+ *  with all of it, "10.08" read as "1 0.08".
+ *  Returns where it ends. */
 function drawFigure(
   ctx: Ctx,
   text: string,
@@ -134,6 +136,7 @@ function drawFigure(
   const wide = (s: string) => ctx.measureText(s).width;
   const widths = [..."0123456789"].map(wide).sort((a, b) => a - b);
   const digit = (widths[5] + widths[9]) / 2;
+  const beside = /^\d\d/.test(text);
   [...text].forEach((letter, i) => {
     const own = wide(letter);
     const cell = /\d/.test(letter) ? mix(own, digit, counting) : own;
@@ -144,7 +147,7 @@ function drawFigure(
         : x + (cell - own) / 2,
       y
     );
-    x += cell + tight;
+    x += (i === 0 && beside ? (cell + own) / 2 : cell) + tight;
   });
   return x - tight;
 }

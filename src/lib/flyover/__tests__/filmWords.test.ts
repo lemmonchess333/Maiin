@@ -224,13 +224,15 @@ describe("the film's own words", () => {
   });
 
   it("close the count up once it is over, as the face is cut", () => {
-    const gaps = (counting: number) => {
-      const { said } = draw({ distanceValue: "11.38", counting });
+    const gaps = (counting: number, distanceValue = "11.38") => {
+      const { said } = draw({ distanceValue, counting });
       const digits = said.filter((s) => s.y === 502 && /[\d.]/.test(s.text));
       return digits.slice(1).map(({ x }, i) => x - digits[i].x);
     };
     // A 1 has the room of the other digits while it runs, and its own after.
     expect(gaps(1)[1]).toBeGreaterThan(gaps(0)[1] + 5);
+    // And no more of it after the first than between any two.
+    expect(gaps(1, "11.11")[0]).toBeCloseTo(gaps(1, "0.111")[2], 6);
     // Its first letter is at the edge all the same.
     for (const counting of [0, 1])
       expect(draw({ distanceValue: "11.38", counting }).said).toContainEqual(
