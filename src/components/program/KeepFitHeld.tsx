@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import type { KeepFitQuestion } from "@/features/program/keepFitQuestion";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
@@ -9,6 +8,7 @@ import { useAuth, type UserProfile } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
 import { scopedKey } from "@/lib/localStore";
 import { logger } from "@/lib/logger";
+import { toast } from "@/lib/toast";
 
 /**
  * Keep fit's question (B7): a regular runner who has held the plan's top
