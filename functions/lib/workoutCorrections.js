@@ -12,8 +12,8 @@ const { isBodyweightExerciseId } = require("./bodyweightExerciseIds");
 const { FieldValue } = require("firebase-admin/firestore");
 
 /** Mirror of src/lib/exerciseSummary.ts `formatExerciseSummary(..., "kg")` so a
- *  corrected workout's feed post formats bodyweight (`3×10 BW` / `3×10`) and
- *  weighted holds (`3×30 s × 20 kg`) identically to initial post creation. */
+ *  corrected workout's feed post formats bodyweight (`3 × 10 BW` / `3 × 10`) and
+ *  weighted holds (`3 × 20 kg × 30 s`) identically to initial post creation. */
 function formatCorrectedExerciseSummary(ex) {
   const sets = Math.max(0, Math.round(ex.sets?.length || 0));
   const reps = Math.max(0, Math.round(ex.sets?.[0]?.reps || 0));
@@ -21,15 +21,15 @@ function formatCorrectedExerciseSummary(ex) {
   if (sets === 0 && reps === 0) return "—";
   if (reps === 0) return `${sets} set${sets === 1 ? "" : "s"}`;
   const timed = ex.repUnit === "seconds" || isTimedExerciseId(ex.exerciseId);
-  const count = `${sets}×${reps}${timed ? " s" : ""}`;
+  const done = `${reps}${timed ? " s" : ""}`;
   if (weight === 0) {
-    if (timed) return count;
+    if (timed) return `${sets} × ${done}`;
     return isBodyweightExerciseId(ex.exerciseId)
-      ? `${sets}×${reps} BW`
-      : `${sets}×${reps}`;
+      ? `${sets} × ${done} BW`
+      : `${sets} × ${done}`;
   }
   const weightStr = Number.isInteger(weight) ? String(weight) : weight.toFixed(1);
-  return `${count}${timed ? " × " : "×"}${weightStr} kg`;
+  return `${sets} × ${weightStr} kg × ${done}`;
 }
 
 /**

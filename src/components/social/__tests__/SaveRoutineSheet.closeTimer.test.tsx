@@ -33,7 +33,7 @@ function renderSheet(onClose: () => void) {
           {
             exerciseId: "plank",
             name: "Plank",
-            summary: "3×60 BW",
+            summary: "3 × 60 BW",
             setCount: 3,
             targetReps: 60,
             targetWeightKg: 0,

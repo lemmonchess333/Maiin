@@ -65,7 +65,7 @@ async function account(label: string) {
         {
           name: "Push-Ups",
           exerciseId: "push-ups",
-          summary: "3×8",
+          summary: "3 × 8",
           setCount: 3,
           targetReps: 8,
           targetWeightKg: 0,

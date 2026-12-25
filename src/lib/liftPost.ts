@@ -143,7 +143,7 @@ export function liftPost(
 /** One row of a lift post, as the feed card draws it. */
 export interface LiftPostRow {
   name: string;
-  /** The row's figures: "3×8×60 kg", "3×8 BW", "3×60 s". */
+  /** The row's figures: "3 × 60 kg × 8", "3 × 8 BW", "3 × 60 s". */
   summary: string;
   /** The figures as numbers, for comparing a lift. Null on the oldest
    *  posts, which wrote a summary only. */
@@ -291,7 +291,7 @@ export function liftPostExerciseCount(post: {
  * - `set`: the session's lead lift as the post lists it: the exercise
  *   its drawing is of (`liftPostLeadExerciseId`), else the first row with
  *   a weight, else the first with reps. A post stores each exercise's
- *   first set, which its row draws ("4×5×100 kg"), so the lead gives
+ *   first set, which its row draws ("4 × 100 kg × 5"), so the lead gives
  *   that set and never calls it a best.
  *
  * Null for a post with nothing to lead with: no best, and no row with

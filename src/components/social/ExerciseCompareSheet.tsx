@@ -144,7 +144,7 @@ export default function ExerciseCompareSheet({
               {authorSummary ||
                 (isBodyweight
                   ? `${authorSetCount} × ${authorTargetReps} reps`
-                  : `${authorSetCount} sets, ${formatLoad(authorTargetWeightKg, liftUnit)} × ${authorTargetReps}`)}
+                  : `${authorSetCount} × ${formatLoad(authorTargetWeightKg, liftUnit)} × ${authorTargetReps}`)}
             </p>
           </div>
 

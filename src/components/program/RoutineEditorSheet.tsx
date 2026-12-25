@@ -12,6 +12,7 @@ import {
   type SavedRoutineExercise,
 } from "@/lib/savedRoutines";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { formatExerciseSummary } from "@/lib/exerciseSummary";
 import { loadIn, loadToKg, liftUnitLabel } from "@/lib/liftLoad";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
@@ -62,18 +63,6 @@ function parseClampedInt(
   const n = Number.parseInt(raw.trim(), 10);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
-}
-
-function summaryForRow(
-  setCount: number,
-  targetReps: number,
-  weightKg: number,
-  unit: "kg" | "lbs"
-): string {
-  const base = `${setCount}×${targetReps}`;
-  return weightKg > 0
-    ? `${base}×${loadIn(weightKg, unit)} ${liftUnitLabel(unit)}`
-    : base;
 }
 
 export default function RoutineEditorSheet({
@@ -156,7 +145,15 @@ export default function RoutineEditorSheet({
         return {
           name: row.name,
           ...(row.exerciseId ? { exerciseId: row.exerciseId } : {}),
-          summary: summaryForRow(setCount, targetReps, weightKg, liftUnit),
+          summary: formatExerciseSummary(
+            {
+              setCount,
+              targetReps,
+              targetWeightKg: weightKg,
+              exerciseId: row.exerciseId,
+            },
+            liftUnit
+          ),
           setCount,
           targetReps,
           targetWeightKg: weightKg,

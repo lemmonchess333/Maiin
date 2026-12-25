@@ -173,7 +173,7 @@ describe("a lift's post beside it", () => {
           {
             name: "Bench Press",
             exerciseId: "bench-press",
-            summary: "3×8×60 kg",
+            summary: "3 × 60 kg × 8",
             setCount: 3,
             targetReps: 8,
             targetWeightKg: 60,
@@ -181,7 +181,7 @@ describe("a lift's post beside it", () => {
         ],
       })
     );
-    expect(screen.getByText("3×8×60 kg")).toBeInTheDocument();
+    expect(screen.getByText("3 × 60 kg × 8")).toBeInTheDocument();
     expect(screen.getByText("kg volume")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {

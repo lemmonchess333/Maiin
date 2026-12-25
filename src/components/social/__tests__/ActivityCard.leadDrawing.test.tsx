@@ -64,13 +64,13 @@ describe("a lift post's hero", () => {
   it("is the drawing of the first lift done that has one", () => {
     const card = renderCard(
       liftPost([
-        { name: "My Own Lift", summary: "3×10" },
+        { name: "My Own Lift", summary: "3 × 10" },
         {
           name: "Bench Press",
           exerciseId: "bench-press",
-          summary: "3×8×60 kg",
+          summary: "3 × 60 kg × 8",
         },
-        { name: "Barbell Squat", exerciseId: "squat", summary: "3×5×80 kg" },
+        { name: "Barbell Squat", exerciseId: "squat", summary: "3 × 80 kg × 5" },
       ])
     );
     const drawing = card.querySelector("img[data-lead-drawing]");
@@ -85,7 +85,7 @@ describe("a lift post's hero", () => {
 
   it("finds an older post's lift by its name", () => {
     const card = renderCard(
-      liftPost([{ name: "Barbell Squat", summary: "3×5×80 kg" }])
+      liftPost([{ name: "Barbell Squat", summary: "3 × 80 kg × 5" }])
     );
     expect(
       card.querySelector("img[data-lead-drawing]")?.getAttribute("src")
@@ -94,7 +94,7 @@ describe("a lift post's hero", () => {
 
   it("keeps the muscle figure for a post with no drawn lift", () => {
     const card = renderCard(
-      liftPost([{ name: "My Own Lift", summary: "3×10" }])
+      liftPost([{ name: "My Own Lift", summary: "3 × 10" }])
     );
     expect(card.querySelector("img[data-lead-drawing]")).toBeNull();
     expect(
@@ -109,7 +109,7 @@ describe("a lift post's hero", () => {
           {
             name: "Barbell Squat",
             exerciseId: "squat",
-            summary: "3×8×60 kg",
+            summary: "3 × 60 kg × 8",
           },
         ],
         { prCount: 2 }
@@ -128,7 +128,7 @@ describe("a lift post's hero", () => {
 const SQUAT = {
   name: "Barbell Squat",
   exerciseId: "squat",
-  summary: "4×5×100 kg",
+  summary: "4 × 100 kg × 5",
   setCount: 4,
   targetReps: 5,
   targetWeightKg: 100,
@@ -136,7 +136,7 @@ const SQUAT = {
 const CURL = {
   name: "Cable Curl",
   exerciseId: "cable-curl",
-  summary: "3×12×20 kg",
+  summary: "3 × 20 kg × 12",
   setCount: 3,
   targetReps: 12,
   targetWeightKg: 20,
@@ -210,7 +210,7 @@ describe("what a lift post leads with (owner, 2026-11-28)", () => {
     const pullUps = {
       name: "Pull-Ups",
       exerciseId: "pull-ups",
-      summary: "4×8 BW",
+      summary: "4 × 8 BW",
       setCount: 4,
       targetReps: 8,
       targetWeightKg: 0,
