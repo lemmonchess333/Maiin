@@ -9308,6 +9308,25 @@ barbell curl and the front squat among them. No phone has played one:
       muscles with no gap or fringe, and the light and dark purples can be
       told apart in both themes.
 
+## The new light mode (24 December 2026)
+
+Affects: `src/index.css`, `src/styles/tokens.css`,
+`src/lib/themePreference.ts`, `src/lib/haptic.ts`. The contrast of every
+colour is measured by tests; daylight and a real screen are not.
+
+- [ ] **Outdoors in daylight.** With the phone in light, open Home, Food, a
+      workout and a saved run in direct sun. Passing: the grey words read at
+      arm's length, the empty part of Food's wheel can be made out, and a
+      card can be told from the page.
+- [ ] **The theme turns while the app is open.** With Settings → Units &
+      appearance → System, leave the app on Home and change the phone's
+      theme from Control Centre. Passing: the page, the tab bar and the
+      status bar turn together, with no reload.
+- [ ] **Taps you feel, and the switch.** Open five pages, change a segment,
+      then log a set. Passing: nothing is felt when a page opens, a light
+      tap is on the segment and a firmer one on the set. With Haptics off in
+      Units & appearance, none of them is felt.
+
 ## The workout in progress (24 December 2026)
 
 - [ ] **It rises and goes back down.** Start a planned lift, a routine and an
