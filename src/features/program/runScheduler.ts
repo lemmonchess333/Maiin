@@ -95,6 +95,7 @@ import {
 } from "./runTimeLimits";
 import {
   holdsTimeTrials,
+  trialWithin,
   ranFasterSessionLately,
   readyForShortRunway,
   sessionDoseFor,
@@ -5358,15 +5359,22 @@ export function generateRollingPlan(
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
-    const trialId =
-      noBenchmark && k === 1 ? "time_trial_3k" : dose.sized("time_trial_5k");
     // B7: Keep fit's trials after the one that sets the paces are easy runs
-    // that offer the trial, on the day (`RunPlanPurpose`).
+    // that offer the trial, on the day (`RunPlanPurpose`), one no longer than
+    // the longest run they gave.
     const offersTrial = input.goal === "keep_fit" && !(noBenchmark && k === 1);
+    const sizedTrial = dose.sized("time_trial_5k");
+    const trialId =
+      noBenchmark && k === 1
+        ? "time_trial_3k"
+        : offersTrial
+          ? trialWithin(sizedTrial, baseline?.longestRunMinutes, climbPace)
+          : sizedTrial;
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place, as a race block's does.
     const planned =
       !holdsTrial(k) ||
+      !trialId ||
       !holdsTimeTrials(climbPace) ||
       trialWaits(comingBack, breaks, weekKeyOf(k))
         ? heldWeek(k)

@@ -121,6 +121,33 @@ export function holdsTimeTrials(
   );
 }
 
+/**
+ * B7: the time trial a Keep fit week offers someone whose longest run is
+ * `longestMinutes`: the plan's own where they have run that long, the 3 km
+ * where they have not, and none where that is longer too. A runner whose
+ * longest is 15 minutes was offered 26 all out. With no pace, or no longest
+ * run, known it is the plan's own. A Tropos heuristic.
+ */
+export function trialWithin(
+  trialId: string,
+  longestMinutes: number | null | undefined,
+  easyPaceSPerKm: number | null | undefined
+): string | null {
+  const pace = intervalPaceFromEasyPace(easyPaceSPerKm);
+  const vdot = pace ? vdotFromIntervalPace(pace) : 0;
+  if (!longestMinutes || !(vdot > 0)) return trialId;
+  const fits = (id: string) => {
+    const km = RUN_TEMPLATES.find((t) => t.id === id)?.config.timeTrial
+      ?.distanceKm;
+    return !km || raceTimeAtVdot(vdot, km * 1000) <= longestMinutes * 60;
+  };
+  return fits(trialId)
+    ? trialId
+    : fits("time_trial_3k")
+      ? "time_trial_3k"
+      : null;
+}
+
 /** What the last easy pace asked reads as. A plan weighs the same few
  *  sessions thousands of times at one pace, and each reading solves the
  *  runner's paces again. */

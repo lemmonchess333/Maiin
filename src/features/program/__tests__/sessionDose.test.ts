@@ -15,6 +15,7 @@ import {
   holdsTimeTrials,
   rungForPace,
   sessionDoseFor,
+  trialWithin,
   weekMinutesOf,
 } from "../sessionDose";
 import { limitMinutes, plannedRunMinutes } from "../runTimeLimits";
@@ -240,5 +241,19 @@ describe("a runner whose 3 km takes over 20 minutes", () => {
             .map((id) => `${week.plan}: ${id}, not ${quick[i].ids.join(" ")}`)
     );
     expect(sooner).toEqual([]);
+  });
+});
+
+describe("the time trial Keep fit offers", () => {
+  // B7: a runner on two runs a week, 15 minutes at the longest, was offered
+  // an all-out 5K of 26 in place of an easy 20.
+  it("is no longer than the longest run they gave", () => {
+    const pace = easyAt(26 * 60);
+    expect(trialWithin("time_trial_5k", 45, pace)).toBe("time_trial_5k");
+    expect(trialWithin("time_trial_5k", 20, pace)).toBe("time_trial_3k");
+    expect(trialWithin("time_trial_5k", 10, pace)).toBeNull();
+    expect(trialWithin("time_trial_3k", 10, pace)).toBeNull();
+    expect(trialWithin("time_trial_5k", null, pace)).toBe("time_trial_5k");
+    expect(trialWithin("time_trial_5k", 10, null)).toBe("time_trial_5k");
   });
 });
