@@ -630,6 +630,26 @@ function covers(run: CarryRun, planned: ScheduledRunDay): boolean {
   );
 }
 
+/** Whether a run was another of the week's planned ones, by its card or its
+ *  day, and that one was nearly as long as the long run by itself. A
+ *  50-minute easy day is not a 60-minute long run done early. */
+function wasAnother(
+  run: CarryRun,
+  long: ScheduledRunDay,
+  week: RunWeekSnapshot,
+  plan: NonNullable<CarryState["runPlan"]>
+): boolean {
+  const own = week.runDays.find(
+    (rd) =>
+      rd.id !== long.id &&
+      (run.scheduledRunId ? rd.id === run.scheduledRunId : rd.date === run.day)
+  );
+  return (
+    !!own &&
+    plannedMinutes(own, plan) >= plannedMinutes(long, plan) * COVERS_SHARE
+  );
+}
+
 /** Sunday's long run, offered on Monday. */
 export interface LongRunOffer {
   run: ScheduledRunDay;
@@ -729,7 +749,8 @@ export function longRunOffer(
     (r) => r.day >= week.weekKey && r.day <= run.date!
   );
   const done = (r: CarryRun) => r.scheduledRunId === run.id || covers(r, run);
-  if (itsWeek.some(done)) return null;
+  if (itsWeek.some((r) => done(r) && !wasAnother(r, run, week, plan)))
+    return null;
   // Nothing run all week: the long run would be the first run back.
   if (itsWeek.length === 0 && !week.runDays.some((rd) => rd.id && marks[rd.id]))
     return null;

@@ -138,6 +138,23 @@ describe("when the long run is offered", () => {
     ).toBeNull();
   });
 
+  it("still, when another planned run that week was nearly as long", () => {
+    const week = [
+      row("tue", "2026-05-19", "easy_50_strides"),
+      row("long", SUNDAY, "long_time_60"),
+    ];
+    const tuesday = { duration: 50 * 60 };
+    const offered = (run: CarryRun) =>
+      longRunOffer(onSunday({ runDays: week }), SUNDAY, [run]);
+    // Tuesday's own 50 minutes, from its card or from a watch.
+    expect(
+      offered(ran("2026-05-19", 9, { ...tuesday, scheduledRunId: "tue" }))
+    ).toMatchObject({ when: "tomorrow", run: { id: "long" } });
+    expect(offered(ran("2026-05-19", 9, tuesday))).not.toBeNull();
+    // The long run done a day early, where nothing that size was planned.
+    expect(offered(ran("2026-05-23", 9, tuesday))).toBeNull();
+  });
+
   it("not to someone who ran nothing that week", () => {
     expect(longRunOffer(onMonday(), MONDAY, [])).toBeNull();
     expect(
