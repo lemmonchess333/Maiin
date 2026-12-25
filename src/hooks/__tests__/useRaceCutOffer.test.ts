@@ -98,6 +98,22 @@ beforeEach(() => {
 });
 
 describe("useRaceCutOffer", () => {
+  it("owns the question while next week is unknown, asked or answered, and not on a quiet week", async () => {
+    h.next = null;
+    const { result, rerender } = renderHook(() => useRaceCutOffer(TARGETS));
+    expect(result.current.owns).toBe(true);
+    h.next = { runKm: 65, phase: "build" };
+    rerender();
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    expect(result.current.owns).toBe(true);
+    await act(async () => void (await result.current.keep()));
+    expect(result.current.offer).toBeNull();
+    expect(result.current.owns).toBe(true);
+    h.next = { runKm: 12, phase: "build" };
+    rerender();
+    expect(result.current.owns).toBe(false);
+  });
+
   it("asks, and moves nothing until it is answered", async () => {
     const { result } = renderHook(() => useRaceCutOffer(TARGETS));
     await waitFor(() => expect(result.current.offer).not.toBeNull());

@@ -23,6 +23,7 @@ import type { ActivityLevel } from "@/lib/tdee";
 import {
   buildActivityLevelPersistPayload,
   type GoalWeightPlan,
+  resolveGoalWeightPlan,
 } from "@/lib/goalWeightPlan";
 import { calculateTDEE } from "@/lib/tdee";
 import {
@@ -1138,5 +1139,88 @@ describe("NutritionSection — BMI 18.5 calorie-deficit guard (legal audit 6.4)"
     expect(
       screen.getByRole("link", { name: /Support from Beat/i })
     ).toHaveAttribute("href", "https://www.beateatingdisorders.org.uk/");
+  });
+});
+
+describe("NutritionSection: a target under what the body uses at rest", () => {
+  /** Losing half a kilo a week with little training: 1,272 against 1,325. */
+  const LOW = {
+    uid: "u-1",
+    displayName: "T",
+    weightKg: 62,
+    heightCm: 165,
+    age: 33,
+    sex: "female",
+    activityLevel: "light",
+    goalWeightKg: 56,
+    weeklyRateKg: -0.5,
+    program: { goal: "cut", currentPhase: "base" },
+    targetCalories: 1272,
+  };
+  const FACT = /less than your body uses at rest, by our estimate/;
+
+  function renderLow(over: Partial<UserProfile> = {}, rate = 0.5) {
+    const setWeeklyRateKg = vi.fn();
+    const targetCalories = over.targetCalories ?? LOW.targetCalories;
+    render(
+      <NutritionSection
+        profile={{ ...LOW, ...over } as UserProfile}
+        age={33}
+        setAge={vi.fn()}
+        activityLevel={(over.activityLevel ?? "light") as ActivityLevel}
+        setActivityLevel={vi.fn()}
+        currentKg={62}
+        goalWeightKg={56}
+        setGoalWeightKg={vi.fn()}
+        weeklyRateKg={rate}
+        setWeeklyRateKg={setWeeklyRateKg}
+        goalPlan={resolveGoalWeightPlan({
+          currentKg: 62,
+          targetKg: 56,
+          rateKgPerWeek: rate,
+          heightCm: 165,
+        })}
+        tdee={{ ...DEFAULT_TDEE, tdee: 1822, targetCalories, deficit: -550 }}
+        updateProfile={vi.fn(async () => ({ ok: true }) as UpdateProfileResult)}
+        inline
+      />
+    );
+    return setWeeklyRateKg;
+  }
+
+  it("says it, and one tap picks the slower pace", () => {
+    const setWeeklyRateKg = renderLow();
+    expect(screen.getByText(FACT)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lose 0.25 kg a week" })
+    );
+    expect(setWeeklyRateKg).toHaveBeenCalledWith(0.25);
+  });
+
+  it("is not a warning: no alert, and not in the warning colour", () => {
+    renderLow();
+    const line = screen.getByText(FACT);
+    expect(line.closest("[role=alert]")).toBeNull();
+    expect(line.className).not.toMatch(/warning|danger|error|destructive/);
+  });
+
+  it("says nothing where the target is over it", () => {
+    renderLow({ targetCalories: 1547, weeklyRateKg: -0.25 }, 0.25);
+    expect(screen.queryByText(FACT)).toBeNull();
+  });
+
+  it("says the fact alone where no slower pace is left", () => {
+    renderLow(
+      {
+        activityLevel: "sedentary",
+        weeklyRateKg: -0.25,
+        targetCalories: 1315,
+      },
+      0.25
+    );
+    expect(screen.getByText(FACT)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Lose .* a week$/ })
+    ).toBeNull();
   });
 });
