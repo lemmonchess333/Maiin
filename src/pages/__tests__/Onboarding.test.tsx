@@ -1867,6 +1867,33 @@ describe("a runner's starting plan", () => {
   });
 });
 
+/* B2: setup drew five runs, and said five, over a first week of two. */
+describe("a small week on more run days than it fills", () => {
+  it("has one count: the header's, the week shape's and the plan's", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      primaryGoal: "general",
+      trainingActivity: "running",
+      daysPerWeek: 0,
+      runFrequency: "occasional",
+      runMode: "race_prep",
+      weeklyRunDays: 5,
+      raceTargetDate: localDateString(addLocalDays(new Date(), 12 * 7 + 6)),
+      raceEntry: "own",
+      runningWeekMinutes: "60",
+      runningLongestMinutes: "30",
+    });
+    open();
+    const shape = screen.getByRole("region", { name: "Your week shape" });
+    const [, held] = /(\d) runs/.exec(shape.textContent ?? "")!;
+    expect(Number(held)).toBeLessThan(5);
+    expect(
+      screen.getByText(new RegExp(`· ${held} runs a week(, building to \\d)?$`))
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/5 runs a week/)).toBeNull();
+  });
+});
+
 describe("a recent race at setup", () => {
   const recentRace = () =>
     screen.queryByRole("region", { name: "Recent race" });

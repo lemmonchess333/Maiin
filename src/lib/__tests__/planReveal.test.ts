@@ -48,6 +48,28 @@ describe("the reveal's hero (DS12 call 3)", () => {
     expect(hero.detail).toBe("10K · 22 Mar 2027 · 3 runs a week");
   });
 
+  // B2: a 60-minute week on five days runs two of them at first, and the
+  // line said five over a week of two.
+  it("says the runs the first weeks hold, and what they build to", () => {
+    const detail = (lifts: number, runs: number, runsLater: number) =>
+      revealHero({
+        race: { weeksOut: 12, distance: "10k", date: "2027-03-22" },
+        lifts,
+        runs,
+        runsLater,
+        freeRunning: false,
+      }).detail;
+    expect(detail(0, 2, 4)).toBe(
+      "10K · 22 Mar 2027 · 2 runs a week, building to 4"
+    );
+    expect(detail(3, 2, 4)).toBe(
+      "10K · 22 Mar 2027 · 3 lifts and 2 runs a week, building to 4 runs"
+    );
+    expect(detail(3, 3, 3)).toBe(
+      "10K · 22 Mar 2027 · 3 lifts and 3 runs a week"
+    );
+  });
+
   it("calls an ultra the race", () => {
     expect(raceWord("50k")).toBe("race");
     expect(raceWord("marathon")).toBe("marathon");

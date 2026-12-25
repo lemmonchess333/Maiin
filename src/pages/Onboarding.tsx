@@ -1954,8 +1954,8 @@ export default function Onboarding() {
     runs:
       freeRunning || runFrequency === "none"
         ? 0
-        : plan.weekSchedule.filter((d) => d.type === "run" || d.type === "both")
-            .length,
+        : shownWeek.filter((d) => d.type === "run" || d.type === "both").length,
+    runsLater: Math.min(effectiveRunDays, Math.max(0, ...runsInWeeks)),
     freeRunning,
   });
   const revealPredicted =

@@ -67,13 +67,15 @@ function weekCounts(lifts: number, runs: number): string {
  */
 export function revealHero(input: {
   race: RevealRace | null;
-  /** Lift days and planned runs in the plan's week. */
+  /** Lift days, and the runs the plan's first whole week holds (B2). */
   lifts: number;
   runs: number;
+  /** The most runs a week the plan comes to; `runs` where not given. */
+  runsLater?: number;
   /** Running with no planned runs: free running. */
   freeRunning: boolean;
 }): RevealHero {
-  const { race, lifts, runs, freeRunning } = input;
+  const { race, lifts, runs, runsLater = runs, freeRunning } = input;
   if (race && race.weeksOut > 0) {
     const counts = weekCounts(lifts, runs);
     return {
@@ -82,7 +84,9 @@ export function revealHero(input: {
       detail: [
         race.name || raceDistanceLabel(race.distance),
         formatDayMonthYear(parseLocalDate(race.date)),
-        counts ? `${counts} a week` : null,
+        counts
+          ? `${counts} a week${runs > 0 && runsLater > runs ? `, building to ${runsLater}${lifts > 0 ? " runs" : ""}` : ""}`
+          : null,
       ]
         .filter(Boolean)
         .join(" · "),
