@@ -25,8 +25,14 @@ import type { LiftUnit } from "@/lib/liftLoad";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { offOn } from "@/lib/runPause";
+import {
+  getScheduledRunStatus,
+  isScheduledRunCompleted,
+} from "@/lib/scheduledRunStatus";
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { legBackIn } from "./easedBack";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
@@ -83,6 +89,71 @@ export function raceRunBefore(
   return race && race.targetDate < before
     ? { distance: race.distance, targetDate: race.targetDate }
     : null;
+}
+
+/** What says whether the race of the week a plan is in was run. */
+type RaceWeekPlan = Partial<
+  Pick<
+    ProgramState,
+    | "raceWeek"
+    | "liftWeekKey"
+    | "runPlan"
+    | "runDays"
+    | "runsOff"
+    | "manualCompletions"
+  >
+>;
+
+/** The race day of the race week a plan is in, and its row in the week's
+ *  runs. The row says it where the server has let the race go and taken its
+ *  goal off the plan (`raceReconciliation.js`), or put the next one there. */
+function raceDayOfWeek(state: RaceWeekPlan) {
+  const isThisWeeks = (day: string | undefined): day is string =>
+    !!day &&
+    (!state.liftWeekKey ||
+      localWeekKey(parseLocalDate(day)) === state.liftWeekKey);
+  const row = state.runDays?.find(
+    (run) => run.type === "race" && isThisWeeks(run.date)
+  );
+  const goal = recoveryRaceOf(state.runPlan)?.targetDate;
+  return { date: isThisWeeks(goal) ? goal : row?.date, row };
+}
+
+/**
+ * Whether the race of the week a plan is in was not run (decided on
+ * 25 December 2026): on race day the plan had the person's runs off, or on
+ * the run and walk steps (D2), and no run was saved on that date. Their
+ * lifts then go on as in any other week. Someone hurt for two weeks was told
+ * "Your lifts don't change", and then given half weights for their legs while
+ * they "recover from the race".
+ *
+ * Any run saved that day says it was run, whatever was said before it. So
+ * does silence: someone who said nothing and saved nothing may have run it
+ * without the app. And runs that couldn't be read (`runs` null) are never
+ * taken for none, unless the server read them and marked the race not run.
+ */
+export function raceNotRun(
+  state: RaceWeekPlan,
+  runs: readonly { date?: string }[] | null | undefined
+): boolean {
+  if (state.raceWeek !== "race" || state.runPlan?.phase === "recovery")
+    return false;
+  const { date, row } = raceDayOfWeek(state);
+  if (!date) return false;
+  const pause = state.runPlan?.pause;
+  const wasOff =
+    offOn(state, date).runs ||
+    (pause?.kind === "ladder" && pause.since <= date);
+  if (!wasOff) return false;
+  if (
+    row &&
+    (isScheduledRunCompleted(getScheduledRunStatus(row)) ||
+      (row.id && state.manualCompletions?.[row.id]))
+  )
+    return false;
+  return runs
+    ? !runs.some((run) => run.date === date)
+    : row?.status === "race_no_show";
 }
 
 /** The days after the plan's race with nothing heavy for the legs. Null with

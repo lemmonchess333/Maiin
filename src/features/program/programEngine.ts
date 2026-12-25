@@ -92,6 +92,7 @@ import {
 import { nextUpIndex } from "./nextUpCursor";
 import {
   layAfterRace,
+  raceNotRun,
   raceRunBefore,
   stepsBackIn,
   legFreeWindow,
@@ -3481,6 +3482,9 @@ export function advanceWeek(
      *  (`plannedQualityRunDays` on the run days the rollover just built),
      *  so the reorder weighs the quality runs that week holds. */
     qualityRunDays?: readonly number[];
+    /** The saved runs, null or absent when they weren't read: whether the
+     *  race of the week left was run (`raceNotRun`). */
+    recentRuns?: readonly { date?: string }[] | null;
   } = {}
 ): ProgramState {
   /* Did the week being rolled OUT of actually happen?
@@ -3511,12 +3515,18 @@ export function advanceWeek(
      weeks later (Lift4 (9), and the lifting handoff's lighter-week
      precedence table). An untrained one holds the number, as any week
      does. Without a calendar cycle, or with a race plan placing the
-     lighter weeks, the number carries on. */
-  const raceWeek = raceLiftWeek(nextRaceWeek, state.raceWeek);
+     lighter weeks, the number carries on. The final weeks of a race that
+     was not run (`raceNotRun`) have no week after it, and count the same
+     way: they were lighter too. */
+  const isRaceNotRun = raceNotRun(state, options.recentRuns);
+  const raceWeek = raceLiftWeek(
+    nextRaceWeek,
+    isRaceNotRun ? undefined : state.raceWeek
+  );
   const takenLighter =
     weekWasTrained &&
     state.currentPhase === "deload" &&
-    deloadIsThisWeeks(state) &&
+    (isRaceNotRun || deloadIsThisWeeks(state)) &&
     !nextRaceWeek &&
     lighterWeeksScheduled(experience, state.workouts.length);
   const cycleEnd =

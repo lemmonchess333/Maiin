@@ -1446,11 +1446,25 @@ export function useProgram() {
     const todayKey = localWeekKey();
     if (anchor >= todayKey) return;
 
+    // Whether a race was run is read from today's runs (`raceNotRun`), so the
+    // week after one waits for them, as the run side does. Free running reads
+    // none: the server has marked a race it let go.
+    if (
+      programState.raceWeek === "race" &&
+      readsLayoff &&
+      user &&
+      (layoffRead.uid !== user.uid ||
+        layoffRead.day !== today ||
+        layoffRead.clears !== runClears)
+    )
+      return;
+
     // As the run side: one write per MAX_ROLLOVER_WEEKS weeks at most.
     const { state: rolling, weeks } = rollLiftWeeks(
       programState,
       profile,
-      todayKey
+      todayKey,
+      recentRuns
     );
     if (weeks === 0) return;
 
@@ -1463,7 +1477,7 @@ export function useProgram() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     saveProgram(
       (stored) => {
-        const rolled = rollLiftWeeks(stored, profile, todayKey);
+        const rolled = rollLiftWeeks(stored, profile, todayKey, recentRuns);
         return rolled.weeks === 0 ? null : rolled.state;
       },
       undefined,
@@ -1476,6 +1490,9 @@ export function useProgram() {
     profile,
     saveProgram,
     mirrorReady,
+    readsLayoff,
+    layoffRead,
+    recentRuns,
     user,
     queuedWrites,
     openSessions,
@@ -1842,6 +1859,7 @@ export function useProgram() {
             profile?.raceGoal
           ),
           qualityRunDays: plannedQualityRunDays(runs?.runDays),
+          recentRuns: read.runs,
         }
       );
     });

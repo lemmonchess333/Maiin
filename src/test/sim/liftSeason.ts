@@ -645,7 +645,7 @@ function rollOver(
       state = { ...returned, updatedAt: Date.now() };
       continue;
     }
-    const lift = rollLiftWeeks(state, profile, todayKey);
+    const lift = rollLiftWeeks(state, profile, todayKey, recentRuns);
     if (lift.weeks > 0) {
       const trained = state.workouts.some((d) => d.completed);
       // A lighter week taken from Train: the command's snapshot of this

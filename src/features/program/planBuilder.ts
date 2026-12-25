@@ -126,6 +126,7 @@ import {
   legFreeWindow,
   stepsBackIn,
   liftDatesOf,
+  raceNotRun,
   raceRunBefore,
 } from "./afterRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
@@ -1096,14 +1097,15 @@ export function freshLiftWeek(answers: FreshLiftAnswers): WorkoutDay[] {
 
 /** The race just run, for a plan saved on race day or in the week after: the
  *  next race can take its place on the run plan before the days it is
- *  counted for are over. */
+ *  counted for are over. None for a race that wasn't run (`raceNotRun`). */
 function raceRunKept(
   input: Pick<PlanBuilderInput, "existingState" | "preserveHistory"> &
-    Partial<Pick<PlanBuilderInput, "currentDate">>
+    Partial<Pick<PlanBuilderInput, "currentDate" | "recentRuns">>
 ): ProgramState["raceRun"] {
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (kept?.raceWeek !== "race" && kept?.raceWeek !== "after") return undefined;
   if (kept.raceRun || !input.currentDate) return kept.raceRun;
+  if (raceNotRun(kept, input.recentRuns)) return undefined;
   const tomorrow = addLocalDays(parseLocalDate(input.currentDate), 1);
   return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
 }

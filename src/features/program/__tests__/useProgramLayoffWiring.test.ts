@@ -485,6 +485,62 @@ describe("a layoff never crosses an account switch", () => {
   });
 });
 
+describe("the lifts after a race wait for the runs that say it was run", () => {
+  it("and go on as usual for someone whose runs were off, with none saved", async () => {
+    const path = "users/userA/programState/current";
+    const raceDay = shift(TODAY, -1);
+    const lastWeek = shift(String(localWeekKey()), -7);
+    seedRunHistory("userA", 30);
+    const first = renderHook(() => useProgram());
+    await firstPlanWritten("userA");
+    first.unmount();
+    // Race week, on "It hurts to run" since three weeks ago.
+    const doc = readDoc(path) as Record<string, unknown>;
+    const raceGoal = { distance: "marathon" as const, targetDate: raceDay };
+    seedFirestore({
+      [path]: {
+        ...doc,
+        raceWeek: "race",
+        currentPhase: "deload",
+        liftWeekKey: lastWeek,
+        runDays: [
+          {
+            id: "race",
+            dayIndex: 0,
+            templateId: "race_marathon",
+            type: "race",
+            completed: false,
+            status: "planned",
+            date: raceDay,
+            weekKey: lastWeek,
+          },
+        ],
+        runPlan: {
+          ...(doc.runPlan as object),
+          raceGoal,
+          pause: {
+            kind: "stopped",
+            since: shift(TODAY, -21),
+            askedWeek: lastWeek,
+          },
+        },
+      },
+    });
+    mockProfile = { ...raceProfile(), raceGoal };
+
+    const stored = () =>
+      readDoc(path) as { raceWeek?: string; liftWeekKey?: string };
+    deferReads();
+    renderHook(() => useProgram());
+    expect(await pumpHolding("users/userA/runs")).toBeGreaterThan(0);
+    expect(stored().liftWeekKey).toBe(lastWeek);
+    releaseAllReads();
+    resumeReads();
+    await waitFor(() => expect(stored().liftWeekKey).toBe(TODAY));
+    expect(stored().raceWeek).toBeUndefined();
+  });
+});
+
 describe("RUN-EV-03 — the layoff read is a declared regeneration dependency", () => {
   it("a returning runner's rollover WAITS for the read, then converges to re-entry", async () => {
     // The production sequence the old suite never constructed: an EXISTING

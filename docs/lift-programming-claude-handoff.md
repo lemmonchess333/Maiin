@@ -634,6 +634,14 @@ lifting side; the running starts as it does for any new race. The lighter week's
 "fewer sets", because `applyDeload` rounds up: three become two. In the taper,
 race week and the week after, Home and Train recommend no easier session.
 
+STATUS 2026-12-25 (H3 with D2): a race that was not run has no week after it.
+When the plan had the runs off on race day, or the person was on the run and
+walk steps, and no run is saved on that date, the lifts go on in the plan's
+own week: no `raceRun`, no legs at half weight, no `back` week
+(`raceNotRun`, `src/features/program/afterRace.ts`). Any run saved that day
+says the race was run. Someone who said nothing and saved nothing keeps the
+light week, since they may have run it without the app.
+
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
 sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls

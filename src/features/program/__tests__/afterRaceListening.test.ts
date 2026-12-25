@@ -3,8 +3,10 @@
  * person tells the plan about their runs (D1, D2, D4). The two were built
  * apart. The race's weeks change the lifts and the rest change the runs, so
  * neither may move the other's: legs stay light after a marathon whatever is
- * said about the runs, and one illness doesn't take them down twice.
+ * said about the runs, and one illness doesn't take them down twice. A race
+ * that went by with the runs off was not run, and has no week after it.
  */
+import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("firebase/firestore");
@@ -27,6 +29,7 @@ import { carriedToMonday } from "../carriedRun";
 import { loadsTheLegs } from "../easierToday";
 import type { DatedRun, LayoffClass } from "../layoffDetection";
 import { buildPlan } from "../planBuilder";
+import { resetToBaseSets } from "../programEngine";
 import type { ProgramState } from "../programTypes";
 import { changedPause } from "../runPauseChange";
 import { rollLiftWeeks, rollRunWeeks } from "../weekRollover";
@@ -126,7 +129,8 @@ const nextWeek = (home: Home, state: ProgramState, day: string) =>
   rollLiftWeeks(
     rollRunWeeks(state, home.profile, day, "none", home.recentRuns).state,
     home.profile,
-    localWeekKey(parseLocalDate(day))
+    localWeekKey(parseLocalDate(day)),
+    home.recentRuns
   ).state;
 
 const KINDS = ["sore", "cold", "stopped", "ill", "ladder"] as const;
@@ -224,6 +228,143 @@ describe("the week after a marathon, and what is said about the runs", () => {
       expect(saved.raceRun, kind).toEqual(monday.state.raceRun);
       expect(legLoads(saved), kind).toEqual(legLoads(monday.state));
     }
+  });
+});
+
+describe("a marathon that went by with the runs off", () => {
+  const LAST_WEEK = plus(AFTER, -7);
+  const [saidOn, raceWeek] = homesOn(MARATHON, [plus(AFTER, -21), LAST_WEEK]);
+  /** The app opened on the Mondays from the one something was said on to
+   *  `day`, with no run since. */
+  const openedTo = (state: ProgramState, day: string, runs = saidOn) => {
+    let now = state;
+    for (let monday = plus(AFTER, -14); monday <= day; monday = plus(monday, 7))
+      now = nextWeek(runs, now, monday);
+    return now;
+  };
+  const ownLegs = legs({
+    ...saidOn.state,
+    workouts: resetToBaseSets(saidOn.state.workouts),
+  }).map((ex) => `${ex.exerciseId} ${ex.weight} x ${ex.sets}`);
+
+  it.each(["stopped", "ill", "ladder"] as const)(
+    "goes on with the plan's own lifts: %s",
+    (kind) => {
+      const paused = said(saidOn, saidOn.state, kind, plus(AFTER, -21));
+      const inRaceWeek = openedTo(paused, LAST_WEEK);
+      expect(inRaceWeek.raceWeek).toBe("race");
+      const after = openedTo(paused, AFTER);
+      expect(after.raceWeek).toBeUndefined();
+      expect(after.raceRun).toBeUndefined();
+      expect(after.currentPhase).toBe("progression");
+      expect(raceHasLegsLighter(after)).toBe(false);
+      expect(legLoads(after).sort()).toEqual([...ownLegs].sort());
+      expect(after.workouts.every((day) => !day.skipped)).toBe(true);
+      expect(nextWeek(saidOn, after, plus(AFTER, 7)).raceWeek).toBeUndefined();
+    }
+  );
+
+  it("still counts as run with any run saved that day", () => {
+    const paused = said(saidOn, saidOn.state, "stopped", plus(AFTER, -21));
+    const ran = {
+      ...saidOn,
+      recentRuns: [
+        ...(saidOn.recentRuns ?? []),
+        { date: RACE, distance: 5000, duration: 2400 },
+      ],
+    };
+    const after = openedTo(paused, AFTER, ran);
+    expect(after.raceWeek).toBe("after");
+    expect(after.raceRun).toEqual({ distance: "marathon", targetDate: RACE });
+  });
+
+  it("and for someone who said nothing, or was running easily", () => {
+    const noRun = { ...raceWeek, recentRuns: [] };
+    expect(nextWeek(noRun, raceWeek.state, AFTER).raceWeek).toBe("after");
+    for (const kind of ["sore", "cold"] as const) {
+      const eased = said(raceWeek, raceWeek.state, kind, LAST_WEEK);
+      expect(nextWeek(noRun, eased, AFTER).raceWeek, kind).toBe("after");
+    }
+    // Better on the morning of the race: they may have run it.
+    const back = {
+      ...raceWeek.state,
+      runsOff: [{ from: LAST_WEEK, until: RACE }],
+    };
+    expect(nextWeek(noRun, back, AFTER).raceWeek).toBe("after");
+  });
+
+  it("never takes runs that couldn't be read for none", () => {
+    const paused = said(saidOn, saidOn.state, "stopped", plus(AFTER, -21));
+    const inRaceWeek = openedTo(paused, LAST_WEEK);
+    const unread = { ...saidOn, recentRuns: null };
+    expect(nextWeek(unread, inRaceWeek, AFTER).raceWeek).toBe("after");
+  });
+
+  it("says the same once the server has let the race go", () => {
+    const { decideReconciliationActions } = createRequire(import.meta.url)(
+      "../../../../functions/lib/raceReconciliation"
+    ) as {
+      decideReconciliationActions: (
+        profile: unknown,
+        state: unknown,
+        runs: unknown[],
+        nowMs: number
+      ) => {
+        payload: Partial<ProgramState> | null;
+        profilePayload: Partial<UserProfile> | null;
+      };
+    };
+    const paused = said(saidOn, saidOn.state, "stopped", plus(AFTER, -21));
+    const inRaceWeek = openedTo(paused, LAST_WEEK);
+    const day = plus(RACE, 16);
+    const { payload, profilePayload } = decideReconciliationActions(
+      saidOn.profile,
+      inRaceWeek,
+      [],
+      Date.parse(`${day}T04:00:00Z`)
+    );
+    expect(payload?.runPlan?.raceGoal).toBeNull();
+    expect(payload?.runPlan?.pause).toBeNull();
+    // The app, not opened since race week, in free running: it reads no runs.
+    const later = rollLiftWeeks(
+      { ...inRaceWeek, ...payload },
+      { ...saidOn.profile, ...profilePayload },
+      AFTER
+    ).state;
+    expect(later.raceWeek).toBeUndefined();
+    expect(legLoads(later).sort()).toEqual([...ownLegs].sort());
+  });
+
+  it("keeps no race behind it when the next one is saved on race day", () => {
+    const paused = said(saidOn, saidOn.state, "stopped", plus(AFTER, -21));
+    const inRaceWeek = openedTo(paused, LAST_WEEK);
+    const save = (runs: readonly DatedRun[]) => {
+      const { profile } = saidOn;
+      return buildPlan({
+        primaryGoal: profile.primaryGoal ?? "general",
+        experience: "intermediate",
+        nutritionPhase: "recomp",
+        bodyweightKg: 74,
+        liftDays: 3,
+        equipment: "full_gym",
+        sessionMinutes: inRaceWeek.sessionMinutes,
+        runMode: "race_prep",
+        weeklyRunDays: 4,
+        raceGoal: { distance: "half", targetDate: plus(RACE, 20 * 7) },
+        injuries: [],
+        currentDate: RACE,
+        weekSchedule: profile.weekSchedule,
+        existingState: inRaceWeek,
+        preserveHistory: true,
+        recentRuns: runs,
+      } as unknown as Parameters<typeof buildPlan>[0]).programState;
+    };
+    const saved = save([]);
+    expect(saved.raceRun).toBeUndefined();
+    expect(save([{ date: RACE, distance: 42_300 }]).raceRun).toEqual({
+      distance: "marathon",
+      targetDate: RACE,
+    });
   });
 });
 

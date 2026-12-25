@@ -1382,7 +1382,8 @@ export interface ProgramState {
    * The race just run, from race day until the week after it is over: what
    * the leg-free days are counted from (`legFreeWindow`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
-   * saved, or the recovery is skipped.
+   * saved, or the recovery is skipped. Never a race that went by unrun with
+   * the runs off (`raceNotRun`).
    */
   raceRun?: { distance: string; targetDate: string };
 
