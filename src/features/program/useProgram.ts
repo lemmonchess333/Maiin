@@ -4,6 +4,7 @@ import {
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
+import { tookOutCalfRaise } from "./calfRaise";
 import { fetchLastSets } from "./savedLastSets";
 import { addedLiftReps } from "./sessionAdd";
 import { repairRunPrescriptions } from "./runPrescriptionRepair";
@@ -2597,7 +2598,8 @@ export function useProgram() {
                     loadContextFrom(profile)?.unit ??
                     "kg"
                 )
-            : undefined
+            : undefined,
+          { tookOut: tookOutCalfRaise(base) }
         );
 
         const newState: ProgramState = {

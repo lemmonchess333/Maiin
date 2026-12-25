@@ -152,6 +152,7 @@ import {
   keepHeldSteps,
   UNASSISTED_PULL_IDS,
 } from "./bodyweightSteps";
+import { tookOutCalfRaise } from "./calfRaise";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -619,7 +620,11 @@ function buildLiftProgram(
           // The run plan's own quality days, so the day before one is
           // weighed as the long run's eve is, at half (Pgm9 STATUS).
           qualityRunDays,
-          fromSets
+          fromSets,
+          {
+            tookOut: tookOutCalfRaise(input.existingState),
+            legsOff: placesWithLegsOff(input),
+          }
         );
 
   // Experience gate (2026-07-28). `generateProgram` gates internally, but that
@@ -1103,6 +1108,26 @@ function raceRunKept(
   if (kept.raceRun || !input.currentDate) return kept.raceRun;
   const tomorrow = addLocalDays(parseLocalDate(input.currentDate), 1);
   return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
+}
+
+/** Which of the week's lift days, as places in it, come in the days after a
+ *  race with nothing heavy for the legs, this week or the next. */
+function placesWithLegsOff(input: LiftProgramInput): ReadonlySet<number> {
+  const window = legFreeWindow({ raceRun: raceRunKept(input) });
+  if (!window || !input.currentDate) return new Set();
+  const monday = parseLocalDate(
+    localWeekKey(parseLocalDate(input.currentDate))
+  );
+  return new Set(
+    [0, 7].flatMap((days) =>
+      liftDatesOf(
+        localDateString(addLocalDays(monday, days)),
+        buildWeekSchedule(input)
+      ).flatMap((date, place) =>
+        date >= window.from && date <= window.to ? [place] : []
+      )
+    )
+  );
 }
 
 /** Whether a save takes away the race whose final weeks the plan is in:
