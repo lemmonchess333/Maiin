@@ -231,19 +231,6 @@ export const PLANNER: Readonly<
           key: "tue",
           sessions: [
             {
-              kind: "hard",
-              name: "5 × 800 m at 5K pace",
-              short: "5 × 800 m",
-              line: "5:18 /km",
-              minutes: 40,
-              km: 7,
-            },
-          ],
-        },
-        {
-          key: "wed",
-          sessions: [
-            {
               kind: "easy",
               name: "Easy 50 min",
               short: "Easy 50",
@@ -254,7 +241,7 @@ export const PLANNER: Readonly<
           ],
         },
         {
-          key: "thu",
+          key: "wed",
           sessions: [
             {
               kind: "lift",
@@ -263,6 +250,19 @@ export const PLANNER: Readonly<
               line: "40 min",
               minutes: 40,
               sets: 10,
+            },
+          ],
+        },
+        {
+          key: "thu",
+          sessions: [
+            {
+              kind: "hard",
+              name: "5 × 800 m at 5K pace",
+              short: "5 × 800 m",
+              line: "5:18 /km",
+              minutes: 40,
+              km: 7,
             },
           ],
         },
@@ -283,12 +283,11 @@ export const PLANNER: Readonly<
           key: "sat",
           sessions: [
             {
-              kind: "long",
-              name: "Long 10 km",
-              short: "Long 10",
-              line: "69 min",
-              minutes: 69,
-              km: 10,
+              kind: "rest",
+              name: "Rest day",
+              short: "Rest",
+              line: "Keeps your streak",
+              minutes: 0,
             },
           ],
         },
@@ -296,11 +295,12 @@ export const PLANNER: Readonly<
           key: "sun",
           sessions: [
             {
-              kind: "rest",
-              name: "Rest day",
-              short: "Rest",
-              line: "Keeps your streak",
-              minutes: 0,
+              kind: "long",
+              name: "Long 10 km",
+              short: "Long 10",
+              line: "69 min",
+              minutes: 69,
+              km: 10,
             },
           ],
         },
@@ -634,19 +634,6 @@ export const PLANNER: Readonly<
           key: "tue",
           sessions: [
             {
-              kind: "hard",
-              name: "3 × 2K at 10K pace",
-              short: "3 × 2K",
-              line: "5:30 /km",
-              minutes: 55,
-              km: 9.2,
-            },
-          ],
-        },
-        {
-          key: "wed",
-          sessions: [
-            {
               kind: "easy",
               name: "Easy 40 min",
               short: "Easy 40",
@@ -657,7 +644,7 @@ export const PLANNER: Readonly<
           ],
         },
         {
-          key: "thu",
+          key: "wed",
           sessions: [
             {
               kind: "lift",
@@ -666,6 +653,19 @@ export const PLANNER: Readonly<
               line: "48 min",
               minutes: 48,
               sets: 13,
+            },
+          ],
+        },
+        {
+          key: "thu",
+          sessions: [
+            {
+              kind: "hard",
+              name: "3 × 2K at 10K pace",
+              short: "3 × 2K",
+              line: "5:30 /km",
+              minutes: 55,
+              km: 9.2,
             },
           ],
         },
@@ -686,12 +686,11 @@ export const PLANNER: Readonly<
           key: "sat",
           sessions: [
             {
-              kind: "long",
-              name: "Long 10 km",
-              short: "Long 10",
-              line: "69 min",
-              minutes: 69,
-              km: 10,
+              kind: "rest",
+              name: "Rest day",
+              short: "Rest",
+              line: "Keeps your streak",
+              minutes: 0,
             },
           ],
         },
@@ -699,11 +698,12 @@ export const PLANNER: Readonly<
           key: "sun",
           sessions: [
             {
-              kind: "rest",
-              name: "Rest day",
-              short: "Rest",
-              line: "Keeps your streak",
-              minutes: 0,
+              kind: "long",
+              name: "Long 10 km",
+              short: "Long 10",
+              line: "69 min",
+              minutes: 69,
+              km: 10,
             },
           ],
         },
@@ -1052,12 +1052,12 @@ export const PLANNER: Readonly<
           key: "wed",
           sessions: [
             {
-              kind: "hard",
-              name: "4 × 1K",
-              short: "4 × 1K",
-              line: "5:01 to 5:09 /km",
-              minutes: 45,
-              km: 7.7,
+              kind: "lift",
+              name: "Full Body C",
+              short: "Full C",
+              line: "48 min",
+              minutes: 48,
+              sets: 13,
             },
           ],
         },
@@ -1065,12 +1065,12 @@ export const PLANNER: Readonly<
           key: "thu",
           sessions: [
             {
-              kind: "lift",
-              name: "Full Body C",
-              short: "Full C",
-              line: "48 min",
-              minutes: 48,
-              sets: 13,
+              kind: "hard",
+              name: "4 × 1K",
+              short: "4 × 1K",
+              line: "5:01 to 5:09 /km",
+              minutes: 45,
+              km: 7.7,
             },
           ],
         },
@@ -1466,12 +1466,12 @@ export const PLANNER: Readonly<
           key: "wed",
           sessions: [
             {
-              kind: "hard",
-              name: "6 × 2 min",
-              short: "6 × 2 min",
-              line: "5:01 to 5:09 /km",
-              minutes: 35,
-              km: 5.6,
+              kind: "lift",
+              name: "Full Body C",
+              short: "Full C",
+              line: "48 min",
+              minutes: 48,
+              sets: 13,
             },
           ],
         },
@@ -1479,12 +1479,12 @@ export const PLANNER: Readonly<
           key: "thu",
           sessions: [
             {
-              kind: "lift",
-              name: "Full Body C",
-              short: "Full C",
-              line: "48 min",
-              minutes: 48,
-              sets: 13,
+              kind: "hard",
+              name: "6 × 2 min",
+              short: "6 × 2 min",
+              line: "5:01 to 5:09 /km",
+              minutes: 35,
+              km: 5.6,
             },
           ],
         },
