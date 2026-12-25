@@ -265,7 +265,7 @@ function computeSpacingInsight(
     if (days[i].hasHardRun && days[i + 1].hasHardRun) {
       return {
         tone: "warn",
-        text: `Demanding runs sit back-to-back (${days[i].shortLabel} and ${days[i + 1].shortLabel}) — moving one leaves fresher legs.`,
+        text: `Demanding runs are on days in a row (${days[i].shortLabel} and ${days[i + 1].shortLabel}). Moving one leaves fresher legs.`,
       };
     }
   }
@@ -284,7 +284,7 @@ function computeSpacingInsight(
       }
       return {
         tone: "hybrid",
-        text: `${stackedHard.shortLabel} shares a demanding run and a lift — keep effort steady and refuel between sessions.`,
+        text: `${stackedHard.shortLabel} shares a demanding run and a lift. Keep effort steady and refuel between sessions.`,
       };
     }
 

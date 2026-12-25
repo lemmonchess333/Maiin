@@ -226,7 +226,7 @@ import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
-import { carriedToMonday, carryUndone } from "./carriedRun";
+import { carriedToMonday, carryUndone, lighterAfterCarry } from "./carriedRun";
 import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/crowdedWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "./programTypes";
@@ -2317,15 +2317,18 @@ export function useProgram() {
           "Finish or discard the active run before moving it."
         );
       }
-      const change =
-        kind === "carryRunToMonday" ? carriedToMonday : carryUndone;
+      const today = localDateString(new Date());
+      const weekSchedule = profile?.weekSchedule ?? [];
+      // On the Monday, what the week gives up for it. On the Sunday the week
+      // isn't built, and the rollover works it out.
+      const runSwaps =
+        kind === "carryRunToMonday" && localWeekKey() === today
+          ? lighterAfterCarry(programState, today)
+          : [];
       const apply = (state: ProgramState) =>
-        change(
-          state,
-          runDayId,
-          localDateString(new Date()),
-          profile?.weekSchedule ?? []
-        );
+        kind === "carryRunToMonday"
+          ? carriedToMonday(state, runDayId, today, weekSchedule, runSwaps)
+          : carryUndone(state, runDayId, today, weekSchedule);
       if (!apply(programState)) return declineStale("Couldn’t move that run.");
       const timeZone = getDeviceTimezone();
       return runProgramCommand(
@@ -2333,6 +2336,7 @@ export function useProgram() {
           kind,
           commandId: generateInstanceId(),
           runDayId,
+          ...(runSwaps.length > 0 ? { runSwaps } : {}),
           ...(timeZone ? { timeZone } : {}),
         },
         (state) => apply(state) ?? state,

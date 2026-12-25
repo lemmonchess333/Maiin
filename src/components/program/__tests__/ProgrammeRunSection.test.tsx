@@ -864,7 +864,7 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       run: makeRunDay({ id: "long", templateId: "long_12k", type: "long" }),
       when: "today",
       comesOut: makeRunDay(),
-      hardNext: null,
+      lighter: [],
       alreadyRun: false,
     };
     const name = "Do Sunday’s long run today";
@@ -3281,7 +3281,12 @@ describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
         raceGoal: { distance: "10k", targetDate: "2099-04-18" },
         totalWeeks: 12,
         currentWeek: 0,
-        pause: { kind, since: "2026-05-10", askedWeek: "2026-05-10" },
+        // Said this week: three weeks in, the sheet asks more than how it is.
+        pause: {
+          kind,
+          since: localWeekKey(new Date()),
+          askedWeek: localWeekKey(new Date()),
+        },
       },
       pendingFellBehindPrompt: {
         weekKey: localWeekKey(addLocalDays(new Date(), -7)),

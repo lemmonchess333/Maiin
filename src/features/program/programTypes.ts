@@ -687,6 +687,9 @@ export interface ScheduledRunDay {
     /** Last week's fell-behind flag as it stood before the run left that
      *  week, for Undo. */
     flag?: ProgramState["pendingFellBehindPrompt"];
+    /** The runs of Monday's week made lighter for it, as they were, for
+     *  Undo (`lighterAfterCarry`). */
+    lighter?: ScheduledRunDay[];
   };
 
   /** Run9 phase-3 (Slice C): true when a HARD run (long / tempo / intervals /

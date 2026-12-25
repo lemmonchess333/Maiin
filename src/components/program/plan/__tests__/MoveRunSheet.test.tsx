@@ -140,13 +140,13 @@ describe("run move review", () => {
         run: long,
         when: "tomorrow",
         comesOut: null,
-        hardNext: null,
+        lighter: [],
         alreadyRun: false,
       },
     });
     fireEvent.click(screen.getByRole("radio", { name: /Tomorrow, Mon 2 Nov/ }));
     fireEvent.click(screen.getByRole("button", { name: "Review change" }));
-    expect(screen.getByText("Monday’s own run comes out.")).toBeInTheDocument();
+    expect(screen.getByText(/^Monday’s own run comes out/)).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm change" }));
     });

@@ -1142,6 +1142,7 @@ export default function TrainingPlan() {
           onMove={moveRunDay}
           doneIds={doneRunIds}
           longRunOffer={claims.longRunOffer}
+          lastWeeks={programState.runWeekHistory}
           onCarry={carryRunToMonday}
           onResult={handleResult}
         />

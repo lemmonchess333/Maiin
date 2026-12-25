@@ -51,7 +51,7 @@ import { buildOnboardingPlan } from "@/lib/onboardingPlan";
 import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
 import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
-import { longRunOffer } from "@/features/program/carriedRun";
+import { lighterAfterCarry, longRunOffer } from "@/features/program/carriedRun";
 import type { SavedRun } from "@/lib/savedRuns";
 import {
   isRunDayComplete,
@@ -1587,7 +1587,13 @@ export function simulateLiftSeason(
       if (offer?.run.id)
         send(
           date,
-          { kind: "carryRunToMonday", runDayId: offer.run.id },
+          {
+            kind: "carryRunToMonday",
+            runDayId: offer.run.id,
+            ...(today === 1
+              ? { runSwaps: lighterAfterCarry(state, date) }
+              : {}),
+          },
           today === 0
             ? "put the long run on tomorrow"
             : "did Sunday’s long run on Monday"

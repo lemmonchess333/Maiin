@@ -16,7 +16,10 @@
  */
 
 const { DATE_KEY_RE, parseUtcDate, utcDateString } = require("./dateUtils");
-const { isRaceTemplateId } = require("./raceTemplateIds");
+const {
+  isRaceTemplateId,
+  isSwappableRunTemplateId,
+} = require("./raceTemplateIds");
 const { runWeekKeyOf } = require("./reductionWeek");
 const { HARD_RUN_TYPES } = require("./runReschedule");
 const { FELL_BEHIND_THRESHOLD } = require("./fellBehindWeek");
@@ -47,6 +50,64 @@ function byDate(a, b) {
 /** Whether a row is still in the week it came from, before the rollover. */
 function awaitsRollover(rd) {
   return isPlainObject(rd.carried) && rd.weekKey === weekOf(rd.carried.from);
+}
+
+/** Whether a carried run has the Monday a run of `today` would go on. */
+const takesTheMonday = (rd, today) =>
+  isPlainObject(rd) &&
+  !!rd.carried &&
+  (awaitsRollover(rd) || rd.date === today);
+
+const isPlannedAfter = (rd, monday) =>
+  isPlainObject(rd) &&
+  !!rd.id &&
+  !rd.carried &&
+  (rd.date || "") > monday &&
+  !isRace(rd) &&
+  statusOf(rd) === "planned";
+
+/** The week with the runs the app made lighter for it, and how each was on
+ *  the carried run for Undo. Which, and what they become, is the app's
+ *  (`lighterAfterCarry`): it needs the templates. */
+function madeLighter(runDays, monday, runs) {
+  const to = new Map(
+    rows(runs)
+      .filter((run) => isSwappableRunTemplateId(run.templateId))
+      .map((run) => [run.runDayId, run.templateId])
+  );
+  const changed = runDays.filter(
+    (rd) => isPlannedAfter(rd, monday) && to.has(rd.id)
+  );
+  if (changed.length === 0) return runDays;
+  return runDays.map((rd) => {
+    if (rd.carried)
+      return { ...rd, carried: { ...rd.carried, lighter: changed } };
+    if (!changed.includes(rd)) return rd;
+    const templateId = to.get(rd.id);
+    return { ...rd, templateId, userOverride: templateId };
+  });
+}
+
+/** The week with the runs made lighter as they were, but one done, moved on
+ *  or changed since. */
+function notLighter(runDays, lighter) {
+  return runDays.map((rd) => {
+    const was = rows(lighter).find((run) => run.id === rd.id);
+    if (
+      !was ||
+      statusOf(rd) !== "planned" ||
+      rd.userOverride !== rd.templateId
+    )
+      return rd;
+    const { userOverride: _eased, ...rest } = rd;
+    return {
+      ...rest,
+      templateId: was.templateId,
+      ...(was.userOverride !== undefined
+        ? { userOverride: was.userOverride }
+        : {}),
+    };
+  });
 }
 
 /** Whether a run is a hard one on a lift day (`computeRunMove`). */
@@ -129,7 +190,7 @@ function flagWithRun(now, carried) {
 
 /** The plan with a run of Sunday's on the Monday after, or null when it
  *  can't be. */
-function carriedToMonday(state, runDayId, today, weekSchedule) {
+function carriedToMonday(state, runDayId, today, weekSchedule, lighter) {
   // D2: no long run onto a Monday while something hurts, or ill.
   if (state.runPlan && state.runPlan.pause) return null;
   const marks = isPlainObject(state.manualCompletions)
@@ -149,7 +210,7 @@ function carriedToMonday(state, runDayId, today, weekSchedule) {
     !(isDay(race) && weekOf(race) === dayAfter(run.date));
 
   const live = rows(state.runDays);
-  if (live.some((rd) => isPlainObject(rd) && rd.carried)) return null;
+  if (live.some((rd) => takesTheMonday(rd, today))) return null;
   const waiting = live.find((rd) => isPlainObject(rd) && rd.id === runDayId);
   if (waiting) {
     return movable(waiting)
@@ -190,20 +251,24 @@ function carriedToMonday(state, runDayId, today, weekSchedule) {
   return withFlag(
     {
       ...state,
-      runDays: [
-        ...live.filter((rd) => rd !== monday),
-        {
-          ...placed,
-          weekKey,
-          carried: {
-            from: run.date,
-            ...(monday ? { inPlaceOf: monday } : {}),
-            ...(isPlainObject(flag) && flag.weekKey === ended.weekKey
-              ? { flag }
-              : {}),
+      runDays: madeLighter(
+        [
+          ...live.filter((rd) => rd !== monday),
+          {
+            ...placed,
+            weekKey,
+            carried: {
+              from: run.date,
+              ...(monday ? { inPlaceOf: monday } : {}),
+              ...(isPlainObject(flag) && flag.weekKey === ended.weekKey
+                ? { flag }
+                : {}),
+            },
           },
-        },
-      ].sort(byDate),
+        ].sort(byDate),
+        today,
+        lighter
+      ),
       runWeekHistory: weeks.map((week) =>
         week === ended
           ? { ...week, runDays: week.runDays.filter((rd) => rd !== run) }
@@ -238,7 +303,10 @@ function carryUndone(state, runDayId, today, weekSchedule) {
     {
       ...state,
       runDays: [
-        ...live.filter((rd) => rd !== run),
+        ...notLighter(
+          live.filter((rd) => rd !== run),
+          run.carried.lighter
+        ),
         ...(inPlaceOf ? [inPlaceOf] : []),
       ].sort(byDate),
       runWeekHistory: weeks.some(

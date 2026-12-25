@@ -7,7 +7,9 @@ import { describe, expect, it } from "vitest";
 import {
   carriedToMonday,
   carryUndone,
+  carriedWeek,
   lateLongRunSince,
+  lighterAfterCarry,
   longRunOffer,
   movedToTomorrow,
   type CarryRun,
@@ -95,7 +97,6 @@ describe("when the long run is offered", () => {
       when: "today",
       run: { id: "long" },
       comesOut: { id: "mon" },
-      hardNext: null,
       alreadyRun: false,
     });
   });
@@ -174,11 +175,31 @@ describe("when the long run is offered", () => {
     expect(today(ran(MONDAY, 12, { scheduledRunId: "mon" }))).toBeNull();
   });
 
-  it("names a hard run the day after", () => {
-    const state = onMonday({
-      runDays: [thisWeek[0], row("tue2", "2026-05-26", "tempo_20")],
-    });
-    expect(longRunOffer(state, MONDAY, WEEK)?.hardNext?.id).toBe("tue2");
+  it("names what the week gives up for it", () => {
+    expect(
+      longRunOffer(onMonday(), MONDAY, WEEK)?.lighter.map((change) => [
+        change.run.id,
+        change.templateId,
+      ])
+    ).toEqual([
+      ["wed", "easy_30"],
+      ["sun", "long_12k"],
+    ]);
+  });
+
+  it("not in the taper, nor for more than two hours at their own pace", () => {
+    const with_ = (over: Partial<RunPlan>) =>
+      longRunOffer(onMonday({ runPlan: plan(over) }), MONDAY, WEEK);
+    // Three weeks to a half: this week is the taper's first.
+    expect(
+      with_({ raceGoal: { distance: "half", targetDate: "2026-06-14" } })
+    ).toBeNull();
+    expect(
+      with_({ raceGoal: { distance: "half", targetDate: "2026-06-21" } })
+    ).not.toBeNull();
+    // 12 km: 2 hours at 10:00 /km, and more at 10:30.
+    expect(with_({ runsPaceSPerKm: 600 })).not.toBeNull();
+    expect(with_({ runsPaceSPerKm: 630 })).toBeNull();
   });
 
   it("only a long run, and not an ultra's second", () => {
@@ -255,6 +276,54 @@ describe("Sunday's Tomorrow", () => {
       SUNDAY
     );
     expect(isRunDayComplete("long", claims)).toBe(true);
+  });
+});
+
+describe("the week it is done in", () => {
+  const lighter = lighterAfterCarry(onMonday(), MONDAY);
+  const done = carriedToMonday(onMonday(), "long", MONDAY, SCHEDULE, lighter)!;
+  const sessions = (state: Pick<CarryState, "runDays">) =>
+    state.runDays!.map((rd) => [rd.id, rd.userOverride || rd.templateId]);
+
+  it("has an easy run for its first hard one, and a shorter long run", () => {
+    expect(sessions(done)).toEqual([
+      ["long", "long_12k"],
+      ["wed", "easy_30"],
+      ["sun", "long_12k"],
+    ]);
+  });
+
+  it("is the same when the run was put off on Sunday", () => {
+    const waiting = carriedToMonday(onSunday(), "long", SUNDAY, SCHEDULE)!;
+    const run = waiting.runDays!.find((rd) => rd.id === "long")!;
+    const built = carriedWeek(
+      { runDays: thisWeek, runPlan: plan() },
+      run,
+      MONDAY
+    )!;
+    expect(sessions({ runDays: built })).toEqual(sessions(done));
+  });
+
+  it("goes back to what it was with Undo, but for a run done since", () => {
+    expect(carryUndone(done, "long", MONDAY, SCHEDULE)!.runDays).toEqual(
+      thisWeek
+    );
+    const swapped = {
+      ...done,
+      runDays: done.runDays!.map((rd) =>
+        rd.id === "wed" ? { ...rd, status: "skipped" as const } : rd
+      ),
+    };
+    const back = carryUndone(swapped, "long", MONDAY, SCHEDULE)!;
+    expect(sessions(back)).toEqual([
+      ["mon", "easy_30"],
+      ["wed", "easy_30"],
+      ["sun", "long_14k"],
+    ]);
+  });
+
+  it("can be put off again the Sunday after", () => {
+    expect(carriedToMonday(done, "sun", "2026-05-31", SCHEDULE)).not.toBeNull();
   });
 });
 

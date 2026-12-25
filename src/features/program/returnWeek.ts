@@ -478,7 +478,7 @@ const FLAT_SESSION = "tempo_20";
 
 /** The longest easy run that takes a hard session's place. */
 const EVERYDAY_EASY_MINUTES = 50;
-const easyInPlaceOf = (templateId: string) =>
+export const easyInPlaceOf = (templateId: string) =>
   easyWithin(
     Math.min(
       EVERYDAY_EASY_MINUTES,

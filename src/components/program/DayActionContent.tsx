@@ -311,6 +311,7 @@ export default function DayActionContent({
     ? resolveRunMoveOptions({
         source: run.runDay,
         runDays: programState?.runDays ?? [],
+        lastWeeks: programState?.runWeekHistory,
         weekSchedule: profile?.weekSchedule ?? [],
         todayKey,
         doneIds: new Set(
@@ -973,7 +974,8 @@ export default function DayActionContent({
                                   {(mondayType === "run" ||
                                     mondayType === "both") && (
                                     <p className="text-xs text-muted-foreground">
-                                      Monday’s own run comes out.
+                                      Monday’s own run comes out, and the rest
+                                      of next week is lighter.
                                     </p>
                                   )}
                                 </div>

@@ -1410,6 +1410,42 @@ describe("carryRunToMonday and undoCarriedRun (D4)", () => {
     expect(back.runWeekHistory[0].runDays[0].date).toBe("2026-03-08");
   });
 
+  it("makes the week lighter with the runs the app names, and gives them back", () => {
+    const hard = {
+      ...monday,
+      id: "thu",
+      dayIndex: 4,
+      date: "2026-03-12",
+      templateId: "tempo_30",
+      type: "tempo",
+    };
+    const state = { ...rolled(), runDays: [monday, hard] };
+    const carry = (runSwaps) =>
+      apply(
+        {
+          kind: "carryRunToMonday",
+          commandId: CMD,
+          runDayId: "long",
+          timeZone: "Europe/London",
+          runSwaps,
+        },
+        state,
+        {},
+        Date.parse("2026-03-09T08:00:00Z")
+      ).state;
+    const today = carry([{ runDayId: "thu", templateId: "easy_30" }]);
+    expect(today.runDays[1]).toMatchObject({
+      id: "thu",
+      templateId: "easy_30",
+      userOverride: "easy_30",
+    });
+    const back = send("undoCarriedRun", today, "2026-03-09T09:00:00Z");
+    expect(back.runDays).toEqual([monday, hard]);
+    // Never into a race.
+    const raced = carry([{ runDayId: "thu", templateId: "race_10k" }]);
+    expect(raced.runDays[1]).toEqual(hard);
+  });
+
   it("is Monday only: refused from Tuesday, and the run can't move on", () => {
     expectHttps(
       () => send("carryRunToMonday", rolled(), "2026-03-10T08:00:00Z"),

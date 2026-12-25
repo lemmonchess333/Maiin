@@ -19,7 +19,12 @@
  * run comes out, so the two are never stacked. Monday only: from Tuesday the
  * run would crowd the new week's own sessions. A Tropos heuristic.
  *
- * Not offered: into race week, where the plan is already cut; while the
+ * The week it is done in is lighter for it (`lighterAfterCarry`): its first
+ * hard session is an easy run, and its own long run is a rung shorter. Two
+ * full long runs in seven days put 254 minutes up to 402.
+ *
+ * Not offered: a run of more than two hours at the person's own pace; into
+ * the taper or race week, where the plan is already cut; while the
  * runs are eased or off (D2) or the week is one back from a break (A2),
  * which a full long run would undo; in recovery from a race; or to someone
  * who ran nothing in the long run's own week, for whom it is a jump.
@@ -35,11 +40,8 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import {
-  adjacentDemandingRuns,
-  isLongScheduledRun,
-  runOccupiesDate,
-} from "@/lib/runSpacing";
+import { easierLongRunId } from "@/lib/adjustWeek";
+import { isLongScheduledRun, runOccupiesDate } from "@/lib/runSpacing";
 import { isVolumeEligible, type RunRecord } from "@/lib/runStatsEligibility";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import {
@@ -54,8 +56,10 @@ import {
   type RunWeekSnapshot,
   type ScheduledRunDay,
 } from "./programTypes";
+import { buildWeeksLeft } from "./nearRace";
 import { runWeekKeyOf } from "./reductionWeek";
-import { returnWeekOf } from "./returnWeek";
+import { easyInPlaceOf, returnWeekOf } from "./returnWeek";
+import { plannedRunMinutes } from "./runTimeLimits";
 
 /** What a carry reads of the plan, and changes. */
 export type CarryState = Pick<
@@ -71,6 +75,11 @@ export type CarryState = Pick<
  *  map's own bar for a planned distance (`scheduledRunCompletion.ts`). */
 const COVERS_SHARE = 0.7;
 
+/** The longest long run offered on the Monday, at the person's own pace: a
+ *  longer one leaves no week to recover in before the next. A Tropos
+ *  heuristic. */
+const LONGEST_CARRIED_MINUTES = 120;
+
 /** Behind is under half the week's runs done (`FELL_BEHIND_THRESHOLD`,
  *  functions/lib/fellBehindWeek.js). */
 const FELL_BEHIND_BELOW = 0.5;
@@ -85,6 +94,12 @@ const dayOfWeek = (day: string) => parseLocalDate(day).getDay();
 export function awaitsRollover(run: ScheduledRunDay): boolean {
   return !!run.carried && run.weekKey === weekOf(run.carried.from);
 }
+
+/** Whether a carried run has the Monday a run of `today`, its Sunday or that
+ *  Monday, would go on. Last Sunday's, on this week's Monday, has not: two
+ *  Sundays running were refused the second. */
+const takesTheMonday = (run: ScheduledRunDay, today: string): boolean =>
+  !!run.carried && (awaitsRollover(run) || run.date === today);
 
 type Schedule = readonly Pick<ScheduleDay, "day" | "type">[];
 
@@ -163,6 +178,108 @@ function laidOn(
   ].sort(byDate);
 }
 
+/** A run changed for a carried one, as an easier week changes one
+ *  (`applyEaseWeek`): its id, and the session it becomes. */
+export interface LighterRun {
+  runDayId: string;
+  templateId: string;
+}
+
+const isPlannedAfter = (run: ScheduledRunDay, monday: string) =>
+  !!run.id &&
+  !run.carried &&
+  (run.date ?? "") > monday &&
+  !isScheduledRaceRunDay(run) &&
+  getScheduledRunStatus(run) === "planned";
+
+/** What the week of `monday` gives up for the long run on its Monday: its
+ *  first hard session, a time trial among them, is an easy run, and its own
+ *  long run is a rung under the highest the block has held, as an easier
+ *  week's is. A Tropos heuristic. */
+export function lighterAfterCarry(
+  week: Pick<CarryState, "runDays" | "runPlan">,
+  monday: string
+): LighterRun[] {
+  const ahead = [...(week.runDays ?? [])]
+    .filter((rd) => isPlannedAfter(rd, monday))
+    .sort(byDate);
+  const typeOf = (rd: ScheduledRunDay) => templateOf(rd)?.type;
+  const hard = ahead.find((rd) =>
+    ["tempo", "intervals"].includes(typeOf(rd) ?? "")
+  );
+  const long = ahead.find(
+    (rd) => typeOf(rd) === "long" && !templateOf(rd)?.config.backToBack
+  );
+  const inputs = week.runPlan?.blockInputs;
+  const shorter =
+    long &&
+    easierLongRunId(templateOf(long)!.id, {
+      km: inputs?.heldLongKm,
+      minutes: inputs?.heldLongMinutes,
+    });
+  return [
+    ...(hard
+      ? [
+          {
+            runDayId: hard.id!,
+            templateId: easyInPlaceOf(templateOf(hard)!.id),
+          },
+        ]
+      : []),
+    ...(long && shorter ? [{ runDayId: long.id!, templateId: shorter }] : []),
+  ];
+}
+
+/** The week with `runs` made lighter, and how each was on the carried run
+ *  for Undo. */
+function madeLighter(
+  runDays: ScheduledRunDay[],
+  monday: string,
+  runs: readonly LighterRun[]
+): ScheduledRunDay[] {
+  const to = new Map(runs.map((run) => [run.runDayId, run.templateId]));
+  const changed = runDays.filter(
+    (rd) => isPlannedAfter(rd, monday) && to.has(rd.id!)
+  );
+  if (changed.length === 0) return runDays;
+  return runDays.map((rd) => {
+    if (rd.carried)
+      return { ...rd, carried: { ...rd.carried, lighter: changed } };
+    if (!changed.includes(rd)) return rd;
+    const templateId = to.get(rd.id!)!;
+    return { ...rd, templateId, userOverride: templateId };
+  });
+}
+
+/** A run with the session `was` had, and no key where it had none: Firestore
+ *  refuses an undefined. */
+function asItWas(run: ScheduledRunDay, was: ScheduledRunDay) {
+  const { userOverride: _eased, ...rest } = run;
+  return {
+    ...rest,
+    templateId: was.templateId,
+    ...(was.userOverride !== undefined
+      ? { userOverride: was.userOverride }
+      : {}),
+  };
+}
+
+/** The week with the runs made lighter as they were, but one done, moved on
+ *  or changed since. */
+function notLighter(
+  runDays: readonly ScheduledRunDay[],
+  lighter: readonly ScheduledRunDay[] = []
+): ScheduledRunDay[] {
+  return runDays.map((rd) => {
+    const was = lighter.find((run) => run.id === rd.id);
+    return was &&
+      getScheduledRunStatus(rd) === "planned" &&
+      rd.userOverride === rd.templateId
+      ? asItWas(rd, was)
+      : rd;
+  });
+}
+
 /** Last week as the weekly check would grade it without the run that moved
  *  out of it: the flag it set before the run was carried goes, or says the
  *  runs left. */
@@ -198,7 +315,10 @@ export function carriedToMonday<S extends CarryState>(
   state: S,
   runDayId: string,
   today: string,
-  weekSchedule: Schedule
+  weekSchedule: Schedule,
+  /** On the Monday, what the week gives up for it (`lighterAfterCarry`). On
+   *  the Sunday the week isn't built, and the rollover works it out. */
+  lighter: readonly LighterRun[] = []
 ): S | null {
   // D2: no long run onto a Monday while something hurts, or ill.
   if (state.runPlan?.pause) return null;
@@ -213,7 +333,7 @@ export function carriedToMonday<S extends CarryState>(
     !raceInWeekOf(state, dayAfter(run.date));
 
   const live = state.runDays ?? [];
-  if (live.some((rd) => rd.carried)) return null;
+  if (live.some((rd) => takesTheMonday(rd, today))) return null;
   const waiting = live.find((rd) => rd.id === runDayId);
   if (waiting)
     return movable(waiting)
@@ -248,11 +368,15 @@ export function carriedToMonday<S extends CarryState>(
   return withFlag(
     {
       ...state,
-      runDays: laidOn(
-        live,
-        onMonday(run, weekSchedule),
-        weekKey,
-        flag?.weekKey === ended.weekKey ? flag : undefined
+      runDays: madeLighter(
+        laidOn(
+          live,
+          onMonday(run, weekSchedule),
+          weekKey,
+          flag?.weekKey === ended.weekKey ? flag : undefined
+        ),
+        today,
+        lighter
       ),
       runWeekHistory: weeks.map((week) =>
         week === ended
@@ -306,7 +430,10 @@ export function carryUndone<S extends CarryState>(
     {
       ...state,
       runDays: [
-        ...live.filter((rd) => rd !== run),
+        ...notLighter(
+          live.filter((rd) => rd !== run),
+          run.carried.lighter
+        ),
         ...(inPlaceOf ? [inPlaceOf] : []),
       ].sort(byDate),
       runWeekHistory: keptInWeek(state.runWeekHistory ?? [], back),
@@ -361,7 +488,8 @@ export function splitCarried(runDays: readonly ScheduledRunDay[]): {
 }
 
 /**
- * The week the rollover built with Sunday's run on its Monday, or null when
+ * The week the rollover built with Sunday's run on its Monday, lighter for it
+ * (`lighterAfterCarry`), or null when
  * it can't take one: the runs are eased or off (D2), the plan has moved past
  * that week, or its Monday is the race. The run then stays where it was
  * planned.
@@ -383,7 +511,11 @@ export function carriedWeek(
     )
   )
     return null;
-  return laidOn(runDays, carried, weekStart);
+  return madeLighter(
+    laidOn(runDays, carried, weekStart),
+    weekStart,
+    lighterAfterCarry(week, weekStart)
+  );
 }
 
 /** The week the plan lays again on a changed layout (`layoutRunWeek.ts`), with
@@ -391,7 +523,7 @@ export function carriedWeek(
  *  Monday, or on the Sunday before it, dropped the long run. `lay` builds the
  *  week from the days as they stood without it. */
 export function layAroundCarried<
-  T extends { runDays: ScheduledRunDay[]; runPlan?: unknown },
+  T extends { runDays: ScheduledRunDay[]; runPlan?: ProgramState["runPlan"] },
 >(
   runDays: readonly ScheduledRunDay[],
   today: string,
@@ -402,9 +534,12 @@ export function layAroundCarried<
       rd.carried && rd.date! >= today && getScheduledRunStatus(rd) === "planned"
   );
   if (!carried) return lay([...runDays]);
-  const { inPlaceOf } = carried.carried!;
+  const { inPlaceOf, lighter, flag } = carried.carried!;
   const laid = lay([
-    ...runDays.filter((rd) => rd !== carried),
+    ...notLighter(
+      runDays.filter((rd) => rd !== carried),
+      lighter
+    ),
     ...(inPlaceOf ? [inPlaceOf] : []),
   ]);
   if (!laid.runPlan) return laid;
@@ -412,7 +547,11 @@ export function layAroundCarried<
     ...laid,
     runDays: awaitsRollover(carried)
       ? [...laid.runDays, carried].sort(byDate)
-      : laidOn(laid.runDays, carried, carried.weekKey!, carried.carried!.flag),
+      : madeLighter(
+          laidOn(laid.runDays, carried, carried.weekKey!, flag),
+          carried.date!,
+          lighterAfterCarry(laid, carried.date!)
+        ),
   };
 }
 
@@ -439,6 +578,29 @@ function templateOf(run: ScheduledRunDay) {
   );
 }
 
+/** A planned run's minutes at the person's own pace, or the template's. */
+function plannedMinutes(
+  run: ScheduledRunDay,
+  plan: NonNullable<CarryState["runPlan"]>
+): number {
+  const template = templateOf(run);
+  return template
+    ? plannedRunMinutes(
+        template,
+        plan.blockInputs?.runsPaceSPerKm ?? plan.runsPaceSPerKm
+      )
+    : 0;
+}
+
+/** Whether the week of `monday` is in the race's taper. */
+function isTapering(
+  goal: NonNullable<CarryState["runPlan"]>["raceGoal"],
+  monday: string
+): boolean {
+  const left = goal ? buildWeeksLeft(goal, monday) : null;
+  return left !== null && left <= 0;
+}
+
 /** Whether a run covered enough of a planned one to have been it. */
 function covers(run: CarryRun, planned: ScheduledRunDay): boolean {
   const { targetDistanceKm, targetDurationMinutes } =
@@ -459,8 +621,9 @@ export interface LongRunOffer {
   /** Monday's own run, which comes out. Null when it has none, and on
    *  Sunday, when the week isn't built. */
   comesOut: ScheduledRunDay | null;
-  /** The run on the day after, when it is a hard one: said, not refused. */
-  hardNext: ScheduledRunDay | null;
+  /** The runs the week gives up for it, as they are, and what each becomes.
+   *  None on Sunday. */
+  lighter: { run: ScheduledRunDay; templateId: string }[];
   /** They have run it already today, from another card: taking the offer
    *  counts it. */
   alreadyRun: boolean;
@@ -532,6 +695,8 @@ export function longRunOffer(
   if (
     plan.pause ||
     plan.phase === "recovery" ||
+    plannedMinutes(run, plan) > LONGEST_CARRIED_MINUTES ||
+    isTapering(plan.raceGoal, monday) ||
     returnWeekOf(plan.comingBack, weekOf(today)) !== null ||
     raceInWeekOf(state, monday)
   )
@@ -556,12 +721,12 @@ export function longRunOffer(
       run,
       when: "tomorrow",
       comesOut: null,
-      hardNext: null,
+      lighter: [],
       alreadyRun: false,
     };
 
   const live = state.runDays ?? [];
-  if (live.some((rd) => rd.carried)) return null;
+  if (live.some((rd) => takesTheMonday(rd, today))) return null;
   const comesOut =
     live.find((rd) => runOccupiesDate(rd, today, 1, weekOf(today))) ?? null;
   if (
@@ -584,7 +749,10 @@ export function longRunOffer(
       comesOut && getScheduledRunStatus(comesOut) === "planned"
         ? comesOut
         : null,
-    hardNext: adjacentDemandingRuns({ ...run, date: today }, live)[0] ?? null,
+    lighter: lighterAfterCarry(state, today).map((change) => ({
+      run: live.find((rd) => rd.id === change.runDayId)!,
+      templateId: change.templateId,
+    })),
     alreadyRun,
   };
 }

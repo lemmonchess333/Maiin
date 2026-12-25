@@ -65,10 +65,12 @@ const daysBetween = (from: string, to: string): number =>
 /** The weeks from this one to the race, less its taper, or null for a race
  *  whose taper isn't known: 0 or less leaves no week to build in. */
 export function buildWeeksLeft(
-  goal: Pick<NonNullable<UserProfile["raceGoal"]>, "distance" | "targetDate">,
+  goal: { distance: string; targetDate: string },
   today: string
 ): number | null {
-  const taperWeeks = TAPER_WEEKS_BY_DISTANCE[goal.distance];
+  const taperWeeks: number | undefined = (
+    TAPER_WEEKS_BY_DISTANCE as Record<string, number>
+  )[goal.distance];
   if (taperWeeks === undefined) return null;
   const weeksToRace = wholeWeeksBetween(
     localWeekKey(parseLocalDate(today)),

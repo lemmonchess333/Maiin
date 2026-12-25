@@ -907,15 +907,18 @@ const KIND_VALIDATORS = {
   },
 
   // D4 — Sunday's long run on the Monday after, and back. The two days are
-  // the server's to work out, so only the run's id crosses.
+  // the server's to work out, so only the run's id crosses, with what the
+  // week gives up for it (`runSwaps`, as an easier week's).
   carryRunToMonday(command, out) {
     assertKeys(
       command,
       "carryRunToMonday",
       ["kind", "commandId", "runDayId"],
-      ["timeZone"]
+      ["timeZone", "runSwaps"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
+    if (command.runSwaps !== undefined)
+      out.runSwaps = assertRunSwaps(command.runSwaps, "carryRunToMonday");
     validateTimeZone(command, out);
   },
 
@@ -1871,9 +1874,17 @@ function moveRunDay(state, profile, command, now) {
 /** D4 — Sunday's long run on the Monday after, or back on its Sunday. */
 function changeCarriedRun(state, profile, command, now) {
   const today = runMoveToday(command, profile, now);
-  const next = (
-    command.kind === "carryRunToMonday" ? carriedToMonday : carryUndone
-  )(state, command.runDayId, today, (profile && profile.weekSchedule) || []);
+  const weekSchedule = (profile && profile.weekSchedule) || [];
+  const next =
+    command.kind === "carryRunToMonday"
+      ? carriedToMonday(
+          state,
+          command.runDayId,
+          today,
+          weekSchedule,
+          command.runSwaps
+        )
+      : carryUndone(state, command.runDayId, today, weekSchedule);
   if (!next) {
     failedPrecondition("Your plan changed. Review the latest week.");
   }
