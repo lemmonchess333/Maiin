@@ -37,15 +37,15 @@ w7 2026-04-20  build, plan week 6 of 10  counted 3/3  plan 90 min, long 0.0 km, 
   week    90 min · 9.9 km · easy 100% · longest ×1.00 the month's
   runner  VDOT 25.99 · fitness 60 min · easy own 8:23–9:23, prescribed none
 w8 2026-04-27  build, plan week 7 of 10  counted 3/3  plan 60 min, long 0.0 km, quality 0
-  planned Wed:easy_20 · Fri:easy_20_strides · Sun:easy_20
-  ran     Wed easy_20 2.2 km/20 min 8:55 · Fri easy_20_strides 2.3 km/20 min 8:41 · Sun easy_20 2.2 km/20 min 8:59
-  week    60 min · 6.8 km · easy 98% · longest ×0.70 the month's
+  planned Wed:easy_20 · Fri:easy_20 · Sun:easy_20
+  ran     Wed easy_20 2.2 km/20 min 8:55 · Fri easy_20 2.2 km/20 min 8:56 · Sun easy_20 2.2 km/20 min 8:59
+  week    60 min · 6.7 km · easy 100% · longest ×0.68 the month's
   runner  VDOT 26.00 · fitness 61 min · easy own 8:22–9:21, prescribed none
 w9 2026-05-04  build, plan week 8 of 10  counted 2/3  plan 90 min, long 0.0 km, quality 0
   planned Wed:easy_30 · Fri:easy_30_pickups · Sun:easy_30
   ran     Wed easy_30 3.3 km/30 min 8:59 · Fri easy_30_pickups 3.5 km/30 min 8:38
   week    60 min · 6.8 km · easy 90% · longest ×1.04 the month's
-  runner  VDOT 26.01 · fitness 61 min · easy own 8:21–9:20, prescribed none
+  runner  VDOT 26.01 · fitness 61 min · easy own 8:21–9:21, prescribed none
 w10 2026-05-11  taper, plan week 9 of 10  counted 3/3  plan 80 min, long 0.0 km, quality 0
   planned Wed:easy_20 · Fri:easy_30 · Sun:easy_30
   ran     Wed easy_20 2.3 km/20 min 8:50 · Fri easy_30 3.4 km/30 min 8:55 · Sun easy_30 3.4 km/30 min 8:52
