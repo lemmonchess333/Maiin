@@ -154,6 +154,7 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
       </div>
       <SegmentedControl
         ariaLabel="Followers or following"
+        size="sm"
         options={[
           { value: "followers", label: "Followers" },
           { value: "following", label: "Following" },

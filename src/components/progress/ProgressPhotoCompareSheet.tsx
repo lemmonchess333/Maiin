@@ -155,6 +155,7 @@ export default function ProgressPhotoCompareSheet({
 
         <SegmentedControl
           ariaLabel="Pose"
+          size="sm"
           options={POSES.map((p) => ({
             value: p,
             label: POSE_LABELS[p],

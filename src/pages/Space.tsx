@@ -829,6 +829,7 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
               </div>
               <SegmentedControl
                 ariaLabel="Members’ posts or sessions"
+                size="sm"
                 options={MEMBERS_VIEWS}
                 value={membersView}
                 onChange={(view) => {

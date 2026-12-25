@@ -62,7 +62,7 @@ import {
   type RewardLineContext,
 } from "@/lib/finishMoment";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
-import { formatClock } from "@/utils/formatters";
+import { formatClock, joinFacts } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
 import SegmentedControl from "../components/ui/SegmentedControl";
@@ -181,6 +181,7 @@ import { toast } from "@/lib/toast";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import {
   WifiOff,
+  Check,
   CheckCircle,
   Trophy,
   ChevronLeft,
@@ -261,6 +262,10 @@ function RetryBanner({
 const WeekPulseView = lazyRetry(() => import("@/components/WeekPulseView"), {
   reloadOnChunkError: false,
 });
+const RunFinishWeek = lazyRetry(
+  () => import("@/components/run/RunFinishWeek"),
+  { reloadOnChunkError: false }
+);
 /* A finished plan's weeks and the starter goal's next goals come with a
    plan's reward only, a few times in a runner's life: loaded then. */
 const PlanWeeksBar = lazyRetry(() => import("@/components/run/PlanWeeksBar"), {
@@ -2072,6 +2077,34 @@ export default function RunSummary() {
     </>
   );
 
+  /* What comes next, after the run's own day, as the kicker reads it: a run
+     begun on Sunday night and saved after midnight leaves Monday's run next,
+     not Tuesday's. */
+  const nextRunLine = (() => {
+    const next = programState?.runDays
+      ?.filter(
+        (day) =>
+          day.date &&
+          day.date > summaryDay &&
+          !day.completed &&
+          day.status !== "skipped" &&
+          day.status !== "race_no_show"
+      )
+      .sort((a, b) => a.date!.localeCompare(b.date!))[0];
+    const template =
+      next?.date &&
+      RUN_TEMPLATES.find(
+        (template) => template.id === (next.userOverride ?? next.templateId)
+      );
+    if (!next?.date || !template) return null;
+    return joinFacts([
+      `Next: ${runTemplateName(template.name, unit)}`,
+      new Date(`${next.date}T12:00:00`).toLocaleDateString("en-GB", {
+        weekday: "long",
+      }),
+    ]);
+  })();
+
   return (
     <div
       className="min-h-screen bg-background text-foreground"
@@ -2214,6 +2247,20 @@ export default function RunSummary() {
                 lineIcon={
                   finishReward?.tone === "achievement" ? "trophy" : null
                 }
+                week={
+                  /* As on a lift's finish: the week, with what comes next as
+                     its caption. A finished plan shows its own weeks. */
+                  doneShown && !finishPlan ? (
+                    <OptionalSummaryBoundary>
+                      <Suspense fallback={<div className="h-[76px]" />}>
+                        <RunFinishWeek
+                          sessionDay={summaryDay}
+                          next={nextRunLine}
+                        />
+                      </Suspense>
+                    </OptionalSummaryBoundary>
+                  ) : null
+                }
               />
               {planReward && (
                 <div className="mt-5 min-h-8 w-full">
@@ -2236,7 +2283,7 @@ export default function RunSummary() {
                   aria-labelledby={nextId}
                   className="mt-6 w-full space-y-2 text-left"
                 >
-                  <SectionHeading id={nextId} size="compact" className="px-1">
+                  <SectionHeading id={nextId} size="compact">
                     What’s next
                   </SectionHeading>
                   <OptionalSummaryBoundary>
@@ -2580,14 +2627,17 @@ export default function RunSummary() {
           {/* Rev1 PR2 — what this run did to your week. The card reads the
               week when this screen opens, which is before Save, so it is
               handed this run to count; once saved, the id keeps it from
-              being counted twice. Null while loading; no jank. */}
-          <div className="px-4 mb-4">
-            <OptionalSummaryBoundary>
-              <Suspense fallback={null}>
-                <WeekPulseView pulse={weekPulse} />
-              </Suspense>
-            </OptionalSummaryBoundary>
-          </div>
+              being counted twice. Null while loading; no jank. Saved, the
+              first screen draws the week instead (`RunFinishWeek`). */}
+          {(!doneShown || finishPlan) && (
+            <div className="px-4 mb-4">
+              <OptionalSummaryBoundary>
+                <Suspense fallback={null}>
+                  <WeekPulseView pulse={weekPulse} />
+                </Suspense>
+              </OptionalSummaryBoundary>
+            </div>
+          )}
 
           {/* Pace Trend Badge + Run8-Vocab Adherence chip.
               Adherence chip surfaces "Planned" / "Custom" / "Extra"
@@ -2739,7 +2789,7 @@ export default function RunSummary() {
               receipt?.name && (
                 <p
                   dir="auto"
-                  className="px-1 text-base font-bold text-foreground break-words"
+                  className="text-base font-bold text-foreground break-words"
                 >
                   {receipt.name}
                 </p>
@@ -2752,9 +2802,7 @@ export default function RunSummary() {
                 below keeps free text but no longer owns "how did it feel". */}
             {!isInvalid && (
               <div className="space-y-2">
-                <SectionHeading size="compact" className="px-1">
-                  How did it feel?
-                </SectionHeading>
+                <SectionHeading size="compact">How did it feel?</SectionHeading>
                 <SegmentedControl
                   options={[
                     { value: "easier", label: "Easier" },
@@ -2809,37 +2857,11 @@ export default function RunSummary() {
               />
             )}
 
-            {saved &&
-              (() => {
-                /* After the run's own day, as the kicker reads it: a run
-                   begun on Sunday night and saved after midnight leaves
-                   Monday's run next, not Tuesday's. */
-                const next = programState?.runDays
-                  ?.filter(
-                    (day) =>
-                      day.date &&
-                      day.date > summaryDay &&
-                      !day.completed &&
-                      day.status !== "skipped" &&
-                      day.status !== "race_no_show"
-                  )
-                  .sort((a, b) => a.date!.localeCompare(b.date!))[0];
-                if (!next?.date) return null;
-                const template = RUN_TEMPLATES.find(
-                  (template) =>
-                    template.id === (next.userOverride ?? next.templateId)
-                );
-                if (!template) return null;
-                return (
-                  <p className="text-sm text-muted-foreground">
-                    Next run: {runTemplateName(template.name, unit)} ·{" "}
-                    {new Date(`${next.date}T12:00:00`).toLocaleDateString(
-                      "en-GB",
-                      { weekday: "long" }
-                    )}
-                  </p>
-                );
-              })()}
+            {/* A finished plan's first screen holds its plan's weeks, so what
+                comes next is said here. */}
+            {saved && finishPlan && nextRunLine && (
+              <p className="text-sm text-muted-foreground">{nextRunLine}</p>
+            )}
             {saved && (
               <CompletionExtras share={shareAction} badge={false} kind="run" />
             )}
@@ -2896,7 +2918,13 @@ export default function RunSummary() {
             doneShown) && (
             <div
               data-testid="summary-footer"
-              className="sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              className={cn(
+                "sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background px-4",
+                // Saved, the lift finish's footer to the pixel.
+                doneShown
+                  ? "pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]"
+                  : "pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              )}
             >
               {canShowRetrySave({ saveStatus }) ? (
                 /* A failed save keeps its answer where Save run was: the
@@ -2913,6 +2941,7 @@ export default function RunSummary() {
                     {canShowShare({ isInvalid: false, saveStatus }) && (
                       <Button
                         variant="outline"
+                        size="lg"
                         className="flex-1"
                         onClick={handleShare}
                         leftIcon={
@@ -2925,6 +2954,7 @@ export default function RunSummary() {
                     <Button
                       ref={doneRef}
                       variant="neutral"
+                      size="lg"
                       className="flex-[1.4]"
                       loading={updating}
                       onClick={async () => {
@@ -2943,17 +2973,16 @@ export default function RunSummary() {
                   </div>
                   <p
                     role="status"
-                    className="mt-2 flex items-center justify-center gap-1.5 text-sm text-muted-foreground"
+                    className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
                   >
-                    <CheckCircle
-                      className="size-4 text-success-strong"
-                      aria-hidden="true"
-                    />
+                    {!pendingSync && (
+                      <Check className="size-3.5" aria-hidden="true" />
+                    )}
                     {pendingSync
                       ? isOnline
                         ? "Saved on this phone · waiting to sync"
                         : "Saved on this phone. Syncs when you’re back online"
-                      : "Run saved"}
+                      : "Saved"}
                   </p>
                 </>
               ) : (

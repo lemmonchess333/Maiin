@@ -498,6 +498,7 @@ export default function PRsTab({
       {both && (
         <SegmentedControl
           ariaLabel="Sport"
+          size="sm"
           options={SPORTS}
           value={sport}
           onChange={setChosen}
