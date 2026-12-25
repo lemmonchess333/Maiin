@@ -398,6 +398,7 @@ export default function NutritionSection({
               </p>
               <SegmentedControl
                 ariaLabel="Weekly pace"
+                layout="fill-wrap"
                 value={weeklyRateKg}
                 onChange={(value) => {
                   setWeeklyRateKg(value);
