@@ -3,7 +3,7 @@
   "screens": {
     "src/pages/Food.tsx": {
       "draws": "the Food page: its order, wheel to food log",
-      "look": "d626695b5405f6ad"
+      "look": "206b29306e023320"
     },
     "src/components/food/FoodDateBar.tsx": {
       "draws": "the Food page's header row",

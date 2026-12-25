@@ -20,9 +20,13 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const code = readFileSync(resolve(repoRoot, "src/App.tsx"), "utf8")
-  .replace(/\/\*[\s\S]*?\*\//g, " ")
-  .replace(/\/\/[^\n]*/g, " ");
+const read = (path: string) =>
+  readFileSync(resolve(repoRoot, path), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/[^\n]*/g, " ");
+const code = read("src/App.tsx");
+/* The pages' own loaders: one table, which the tabs' early fetch uses too. */
+const pages = read("src/lib/preloadTab.ts");
 
 const LAYERS = [
   {
@@ -46,7 +50,7 @@ const LAYERS = [
     lazy: "DailyLogsProvider",
   },
   { loader: "loadLayout", module: "@/components/Layout", lazy: "Layout" },
-  { loader: "loadHome", module: "@/pages/Home", lazy: "Home" },
+  { loader: "pageCode.Home", module: "@/pages/Home", lazy: "Home" },
 ];
 
 describe("the signed-in shell's prefetch", () => {
@@ -57,7 +61,15 @@ describe("the signed-in shell's prefetch", () => {
 
   for (const { loader, module, lazy } of LAYERS) {
     it(`prefetches ${lazy}, through the loader its lazy() uses`, () => {
-      expect(code).toContain(`const ${loader} = () => import("${module}");`);
+      const [page, holder] = loader.startsWith("pageCode.")
+        ? [loader.slice("pageCode.".length), pages]
+        : [null, code];
+      const from = page ? `${page}: ()` : `const ${loader} = ()`;
+      const at = holder.indexOf(from);
+      expect(at, `${loader} is a loader`).toBeGreaterThan(-1);
+      expect(holder.slice(at + from.length).replace(/^\s*=>\s*/, "")).toMatch(
+        new RegExp(`^import\\("${module}"\\)`)
+      );
       expect(prefetch).toContain(loader);
       const lazyAt = code.indexOf(`const ${lazy} = lazyRetry(`);
       expect(lazyAt, `${lazy} is lazy`).toBeGreaterThan(-1);
@@ -65,7 +77,7 @@ describe("the signed-in shell's prefetch", () => {
       expect(decl).toContain(loader);
       // A second, inline import of the module would be a second request
       // path the prefetch does not warm.
-      expect(code.split(`import("${module}")`).length - 1).toBe(1);
+      expect((code + pages).split(`import("${module}")`).length - 1).toBe(1);
     });
   }
 
@@ -74,7 +86,7 @@ describe("the signed-in shell's prefetch", () => {
     // first visit loads none of it (returningDevicePrefetch.test.ts runs
     // both cases).
     expect(code).toMatch(
-      /^if \(hasSignedInOnThisDevice\(\)\) prefetchSignedInShell\(\);$/m
+      /^if \(hasSignedInOnThisDevice\(\)\) \{\s*prefetchSignedInShell\(\);/m
     );
     // The first sign-in on a device: once a session is known.
     expect(code).toMatch(

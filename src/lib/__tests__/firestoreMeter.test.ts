@@ -119,7 +119,7 @@ describe("firestoreMeter", () => {
     expect(docObserved).toHaveBeenCalledTimes(1);
 
     expect(getPerfSnapshot().firestore).toMatchObject({
-      serverDocs: 6, // 2 initial + 3 update + 1 doc snap
+      serverDocs: 4, // 2 initial + the 1 the write added + 1 doc snap
       activeListeners: 2,
       listenerPeak: 2,
       listenerMounts: 2,
