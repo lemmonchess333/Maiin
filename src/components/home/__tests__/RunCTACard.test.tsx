@@ -308,6 +308,7 @@ describe("RunCTACard — an interval session's rest", () => {
       ...runDay("easy_40", "easy"),
       trainingBasis: {
         originalTemplateId: "time_trial_5k",
+        confirmedAt: "2026-12-01",
         reason: "trialOffer" as const,
       },
     };
