@@ -362,6 +362,18 @@ describe("useReviewEligibility", () => {
     await waitFor(() => expect(result.current.eligibility).toBe("eligible"));
   });
 
+  it("asks again when the app is left open past Sunday night", async () => {
+    vi.setSystemTime(new Date(2026, 6, 19, 21, 0, 0)); // a first week's Sunday
+    seedFirestore({ "users/u1/workouts/w1": lift("2026-07-15", 60, 5) });
+    const { result, rerender } = renderHook(() => useReviewEligibility());
+    await waitFor(() => expect(result.current.eligibility).toBe("none"));
+
+    vi.setSystemTime(new Date(2026, 6, 20, 8, 0, 0));
+    rerender();
+    await waitFor(() => expect(result.current.eligibility).toBe("eligible"));
+    expect(result.current.weekKey).toBe("2026-07-13");
+  });
+
   it("is 'none' for a brand-new user with no history at all", async () => {
     const { result } = renderHook(() => useReviewEligibility());
     await waitFor(() => expect(result.current.eligibility).toBe("none"));
