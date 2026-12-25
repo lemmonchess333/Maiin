@@ -9,6 +9,7 @@ import {
   useRef,
   useCallback,
   useMemo,
+  type CSSProperties,
 } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
@@ -653,6 +654,10 @@ function RunDetailContent() {
         <div
           ref={mapContainerRef}
           className="relative -mx-[16px] -mt-6 h-[352px] overflow-hidden sm:-mt-7 md:mx-0 md:mt-0 md:rounded-2xl"
+          /* What the map says of itself starts 8px under the row of discs
+             (16 + 44 px): with no signal, "Map tiles unavailable" ran under
+             Share. */
+          style={{ "--map-overlay-top": "68px" } as CSSProperties}
         >
           <RunMap
             points={run.points}
