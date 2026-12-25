@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
+import { groupTextRe } from "@/test/localeGrouping";
 
 const h = vi.hoisted(() => ({
   workouts: [] as unknown[],
@@ -257,7 +258,7 @@ describe("exercise chart metric records", () => {
     await open();
     select("Max weight");
     expect(screen.getByTestId("exercise-figure")).toHaveTextContent(
-      /^82\.5 kg$/
+      new RegExp(`^${groupTextRe(82.5)} kg$`)
     );
     // 100 kg, 120 days ago: outside the range, and still the heaviest.
     expect(

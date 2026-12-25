@@ -9,7 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import SettingsWidgets from "@/pages/settings/SettingsWidgets";
 import type { HomeWidgetInput } from "@/lib/homeWidgetSnapshot";
 import { localDateString } from "@/lib/dateHelpers";
-import { group } from "@/test/localeGrouping";
+import { groupText } from "@/test/localeGrouping";
 import { rememberWidgetInput } from "@/lib/widgetPreview";
 
 vi.mock("@/lib/auth", async (importOriginal) => ({
@@ -58,7 +58,7 @@ describe("Settings > Widgets", () => {
     open();
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("day streak")).toBeInTheDocument();
-    expect(screen.getByText(group(1700))).toBeInTheDocument();
+    expect(screen.getByText(groupText(1700))).toBeInTheDocument();
     expect(screen.getByText("Rest day")).toBeInTheDocument();
   });
 
@@ -70,6 +70,9 @@ describe("Settings > Widgets", () => {
   });
 
   it("names each as the phone's widget gallery does", () => {
+    // No figures of this account's: the drawn day says "Today" as well,
+    // and the figures outlive a test, whichever ran before.
+    rememberWidgetInput(homeFigures("someone-else"));
     open();
     const names = ["Today", "Streak", "Food"].map((file) => {
       const swift = readFileSync(
