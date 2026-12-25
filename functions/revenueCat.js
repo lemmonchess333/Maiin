@@ -208,7 +208,12 @@ async function syncUser({
       stores: outcome.doublePayment,
     });
   }
-  return { uid, ...outcome, subscriptions };
+  return {
+    uid,
+    ...outcome,
+    subscriptions,
+    portal: opensWebPortal(readManagementUrl(response)),
+  };
 }
 
 /** Email the confirmation of a new website purchase before it is granted.
@@ -553,6 +558,7 @@ async function handleWebAccount(context, deps) {
       subscriptionExpiresAt: synced.expiresAt,
     }),
     subscriptions: synced.subscriptions,
+    portal: synced.portal,
   });
 }
 

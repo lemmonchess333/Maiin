@@ -95,6 +95,7 @@ export function readWebAccount(raw: unknown): WebAccount {
     willRenew: typeof a.willRenew === "boolean" ? a.willRenew : undefined,
     trial: a.trial === true,
     payment: oneOf(a.payment, ["failed", "due"]),
+    portal: a.portal === true,
     second: a.second === true,
     other:
       a.other && typeof a.other === "object"

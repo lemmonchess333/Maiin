@@ -18,8 +18,9 @@ const web: WebAccount = {
   period: "yearly",
   willRenew: true,
   expiresAt: until,
+  portal: true,
 };
-const apple: WebAccount = { ...web, source: "app_store" };
+const apple: WebAccount = { ...web, source: "app_store", portal: undefined };
 const at = (over: Partial<CheckoutInputs>): CheckoutInputs => ({
   page: "buy",
   online: true,
@@ -69,25 +70,79 @@ describe("what the checkout shows", () => {
     [
       "a renewal here refused, Pro still on",
       { account: { ...web, willRenew: false, payment: "failed" } },
-      { s: "unpaid", by: "web", refused: true, proOn: true, due: until },
+      {
+        s: "unpaid",
+        by: "web",
+        refused: true,
+        proOn: true,
+        portal: true,
+        due: until,
+      },
+    ],
+    [
+      "a renewal here refused, Pro on from somewhere else",
+      {
+        account: {
+          ...web,
+          willRenew: false,
+          payment: "failed",
+          portal: undefined,
+        },
+      },
+      {
+        s: "unpaid",
+        by: "web",
+        refused: true,
+        proOn: true,
+        portal: false,
+        due: until,
+      },
     ],
     [
       "a renewal here refused, Pro off, about to pay again",
       {
         leaving: true,
-        account: { ...web, tier: "free", willRenew: false, payment: "failed" },
+        account: {
+          ...web,
+          tier: "free",
+          willRenew: false,
+          payment: "failed",
+          portal: undefined,
+        },
       },
-      { s: "unpaid", by: "web", refused: true, proOn: false, due: until },
+      {
+        s: "unpaid",
+        by: "web",
+        refused: true,
+        proOn: false,
+        portal: false,
+        due: until,
+      },
     ],
     [
       "a renewal here not arrived yet",
-      { account: { ...web, tier: "free", willRenew: false, payment: "due" } },
-      { s: "unpaid", by: "web", refused: false, proOn: false, due: until },
+      {
+        account: {
+          ...web,
+          tier: "free",
+          willRenew: false,
+          payment: "due",
+          portal: undefined,
+        },
+      },
+      {
+        s: "unpaid",
+        by: "web",
+        refused: false,
+        proOn: false,
+        portal: false,
+        due: until,
+      },
     ],
     [
       "Pro bought here",
       { account: web },
-      { s: "hasWeb", renews: true, until, period: "yearly" },
+      { s: "hasWeb", renews: true, until, period: "yearly", portal: true },
     ],
     [
       "Pro nobody here bills",
@@ -129,7 +184,33 @@ describe("what the checkout shows", () => {
           other: { period: "yearly", expiresAt: "2027-03-01T09:00:00.000Z" },
         },
       },
-      { s: "twoPlans", here: until, appStore: "2027-03-01T09:00:00.000Z" },
+      {
+        s: "twoPlans",
+        here: until,
+        appStore: "2027-03-01T09:00:00.000Z",
+        payment: null,
+        portal: true,
+      },
+    ],
+    [
+      "two plans, the one here refused",
+      {
+        account: {
+          ...web,
+          willRenew: false,
+          payment: "failed",
+          portal: undefined,
+          second: true,
+          other: { period: "yearly", expiresAt: "2027-03-01T09:00:00.000Z" },
+        },
+      },
+      {
+        s: "twoPlans",
+        here: null,
+        appStore: "2027-03-01T09:00:00.000Z",
+        payment: "failed",
+        portal: false,
+      },
     ],
   ])("%s", (_, over, state) => {
     expect(checkoutState(at(over))).toEqual(state);

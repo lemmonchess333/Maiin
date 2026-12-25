@@ -38,6 +38,23 @@ function Support({ children }: { children: ReactNode }) {
   );
 }
 
+/** The ways to a subscription bought here that RevenueCat gives no link to,
+ *  so no button promises one. Its payment emails carry their own. */
+function ByEmail() {
+  return (
+    <>
+      <p className="account-aside">
+        To change your card or cancel, use the link in the payment emails sent
+        to the address you paid with.
+      </p>
+      <Support>
+        Can’t find it, or it doesn’t work? Tell us and we’ll cancel it for you.
+        Write to
+      </Support>
+    </>
+  );
+}
+
 function Problem({ children }: { children: string | null }) {
   return (
     <div role="status" className="account-said">
@@ -280,15 +297,21 @@ export default function CheckoutPanel({
               </a>
             ) : (
               <>
-                {portal(
-                  state.renews
-                    ? "Cancel, change card or get invoices"
-                    : "Turn renewal back on"
+                {state.portal ? (
+                  <>
+                    {portal(
+                      state.renews
+                        ? "Cancel, change card or get invoices"
+                        : "Turn renewal back on"
+                    )}
+                    <Problem>{problem}</Problem>
+                  </>
+                ) : (
+                  state.renews && <ByEmail />
                 )}
-                <Problem>{problem}</Problem>
                 <p className="account-aside">
                   {state.renews
-                    ? "Cancelling here only stops the next payment, and Pro stays on until the day above."
+                    ? "Cancelling only stops the next payment, and Pro stays on until the day above."
                     : "Pro stays on until the day above."}{" "}
                   To get your money back within {WEB_REFUND_DAYS} days of
                   paying, a renewal included, email{" "}
@@ -331,26 +354,14 @@ export default function CheckoutPanel({
             ) : (
               <>
                 {!state.refused && again}
-                {state.refused && state.proOn ? (
+                {state.refused && state.portal ? (
                   <>
                     {portal("Change card or cancel")}
                     <Problem>{problem}</Problem>
                     <Support>If it doesn’t look right, write to</Support>
                   </>
                 ) : (
-                  // RevenueCat gives no link once nothing is active
-                  // (`management_url` is null), so no button promises one.
-                  // Its payment emails carry their own.
-                  <>
-                    <p className="account-aside">
-                      To change your card or cancel, use the link in the payment
-                      emails sent to the address you paid with.
-                    </p>
-                    <Support>
-                      Can’t find it, or it doesn’t work? Tell us and we’ll
-                      cancel it for you. Write to
-                    </Support>
-                  </>
+                  <ByEmail />
                 )}
               </>
             )}
@@ -432,18 +443,31 @@ export default function CheckoutPanel({
                   : null,
               ]}
             />
-            {portal("Stop the one bought here")}
-            <Problem>{problem}</Problem>
-            <Support>
-              Then we’ll refund the second payment made here. Write to
-            </Support>
+            {state.portal && (
+              <>
+                {portal("Stop the one bought here")}
+                <Problem>{problem}</Problem>
+              </>
+            )}
+            {!state.payment ? (
+              <Support>
+                {state.portal
+                  ? "Then we’ll refund the second payment made here. Write to"
+                  : "We’ll stop the one bought here and refund the second payment made here. Write to"}
+              </Support>
+            ) : state.portal ? (
+              <Support>If it doesn’t look right, write to</Support>
+            ) : (
+              <ByEmail />
+            )}
             <p className="account-aside">
-              Rather keep this one? Stop the App Store’s in{" "}
+              Rather keep the one bought here? Stop the App Store’s in{" "}
               <a href={APPLE_SUBSCRIPTIONS} className="site-inline-link">
                 your App Store subscriptions
-              </a>{" "}
-              and don’t ask us for the refund, which would turn this one off.
-              Apple decides its own refunds.
+              </a>
+              {!state.payment &&
+                " and don’t ask us for the refund, which would turn it off"}
+              . Apple decides its own refunds.
             </p>
           </>
         );

@@ -27,6 +27,9 @@ export interface WebAccount {
   /** The last renewal has not been paid: refused and being tried again, or
    *  not here yet. The card can still be charged, Pro on or not. */
   payment?: "failed" | "due";
+  /** RevenueCat has a link that opens the subscription bought here. There
+   *  can be none, with Pro on or off. */
+  portal?: boolean;
   /** Two subscriptions renew at once, one of them bought here. */
   second?: boolean;
   /** With `second`, the App Store's one. */
@@ -47,6 +50,7 @@ export type CheckoutState =
       renews: boolean;
       until: string | null;
       period: WebAccount["period"];
+      portal: boolean;
     }
   /** A renewal that has not been paid. Never a price beside it: the card
    *  may still be charged for the year they already have. */
@@ -54,7 +58,9 @@ export type CheckoutState =
       s: "unpaid";
       by: "web" | "app_store";
       refused: boolean;
+      /** From anywhere: an App Store subscription or a gift counts. */
       proOn: boolean;
+      portal: boolean;
       due: string | null;
     }
   /** Pro that neither the App Store nor this website bills for. */
@@ -68,7 +74,15 @@ export type CheckoutState =
   | { s: "error"; returning: boolean }
   | { s: "offline" }
   | { s: "notOnSale" }
-  | { s: "twoPlans"; here: string | null; appStore: string | null };
+  /** `payment` is set while the one bought here has a renewal unpaid, and
+   *  then there is nothing to refund yet. */
+  | {
+      s: "twoPlans";
+      here: string | null;
+      appStore: string | null;
+      payment: "failed" | "due" | null;
+      portal: boolean;
+    };
 
 export type CheckoutStateName = CheckoutState["s"];
 
@@ -126,11 +140,14 @@ function accountState(i: CheckoutInputs, account: WebAccount): CheckoutState {
   if (!account.hasProfile) return { s: "noProfile" };
   const pro = account.tier === "pro";
   const until = account.expiresAt ?? null;
+  const portal = account.portal === true;
   if (account.second)
     return {
       s: "twoPlans",
       here: account.payment ? null : until,
       appStore: account.other?.expiresAt ?? null,
+      payment: account.payment ?? null,
+      portal,
     };
   if (account.payment && account.source !== "none")
     return {
@@ -138,6 +155,7 @@ function accountState(i: CheckoutInputs, account: WebAccount): CheckoutState {
       by: account.source,
       refused: account.payment === "failed",
       proOn: pro,
+      portal,
       due: until,
     };
   const renews = account.willRenew !== false;
@@ -145,7 +163,7 @@ function accountState(i: CheckoutInputs, account: WebAccount): CheckoutState {
   if (pro && account.source === "web") {
     return i.returned && renews
       ? { s: "paid", until }
-      : { s: "hasWeb", renews, until, period: account.period };
+      : { s: "hasWeb", renews, until, period: account.period, portal };
   }
   // Back from paying, and the server does not see it yet. An App Store
   // subscription on the same account is not the payment they made here.

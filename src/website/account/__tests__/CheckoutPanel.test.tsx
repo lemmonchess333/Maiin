@@ -6,6 +6,26 @@ import type { CheckoutState } from "@/website/account/webCheckoutState";
 
 const until = "2027-12-24T09:00:00.000Z";
 const today = new Date(2026, 11, 24, 12);
+type State<S> = Extract<CheckoutState, { s: S }>;
+/** A renewal of the website's that was refused, with Pro on from somewhere
+ *  and no link of RevenueCat's to it. */
+const unpaid = (over: Partial<State<"unpaid">>): State<"unpaid"> => ({
+  s: "unpaid",
+  by: "web",
+  refused: true,
+  proOn: true,
+  portal: false,
+  due: until,
+  ...over,
+});
+const two = (over: Partial<State<"twoPlans">> = {}): State<"twoPlans"> => ({
+  s: "twoPlans",
+  here: until,
+  appStore: "2027-01-24T09:00:00.000Z",
+  payment: null,
+  portal: true,
+  ...over,
+});
 const EVERY: CheckoutState[] = [
   { s: "checking" },
   { s: "signedOut", returning: false },
@@ -16,12 +36,14 @@ const EVERY: CheckoutState[] = [
   { s: "hasApple", renews: true, until, trial: false },
   { s: "hasApple", renews: true, until, trial: true },
   { s: "hasApple", renews: false, until: null, trial: false },
-  { s: "unpaid", by: "web", refused: true, proOn: true, due: until },
-  { s: "unpaid", by: "web", refused: true, proOn: false, due: until },
-  { s: "unpaid", by: "web", refused: false, proOn: false, due: until },
-  { s: "unpaid", by: "app_store", refused: true, proOn: true, due: null },
-  { s: "hasWeb", renews: true, until, period: "yearly" },
-  { s: "hasWeb", renews: false, until, period: undefined },
+  unpaid({ portal: true }),
+  unpaid({}),
+  unpaid({ proOn: false }),
+  unpaid({ refused: false, proOn: false }),
+  unpaid({ by: "app_store", due: null }),
+  { s: "hasWeb", renews: true, until, period: "yearly", portal: true },
+  { s: "hasWeb", renews: true, until, period: "yearly", portal: false },
+  { s: "hasWeb", renews: false, until, period: undefined, portal: true },
   { s: "hasOther" },
   { s: "leaving" },
   { s: "confirming" },
@@ -31,8 +53,10 @@ const EVERY: CheckoutState[] = [
   { s: "error", returning: true },
   { s: "offline" },
   { s: "notOnSale" },
-  { s: "twoPlans", here: until, appStore: until },
-  { s: "twoPlans", here: null, appStore: null },
+  two(),
+  two({ portal: false }),
+  two({ here: null, payment: "failed", portal: false }),
+  two({ here: null, payment: "due", appStore: null, portal: false }),
 ];
 
 function draw(state: CheckoutState, page: "buy" | "account" = "buy") {
@@ -94,17 +118,12 @@ describe("every state", () => {
 });
 
 describe("a renewal that was refused", () => {
-  const refused = (proOn: boolean): CheckoutState => ({
-    s: "unpaid",
-    by: "web",
-    refused: true,
-    proOn,
-    due: until,
-  });
+  const BY_EMAIL =
+    "To change your card or cancel, use the link in the payment emails sent to the address you paid with.";
 
   it("says it is tried again and never that it will not renew", () => {
     for (const proOn of [true, false]) {
-      const { text } = draw(refused(proOn), "account");
+      const { text } = draw(unpaid({ proOn }), "account");
       expect(text).toContain("didn’t go through");
       expect(text).toContain("tried again for up to 30 days");
       expect(text).toContain(proOn ? "Pro is still on" : "Pro is off until");
@@ -114,9 +133,9 @@ describe("a renewal that was refused", () => {
     }
   });
 
-  it("opens the subscription while Pro is on, on both pages, with none to pay", () => {
+  it("opens the subscription where RevenueCat has a link to it, on both pages, with none to pay", () => {
     for (const page of ["buy", "account"] as const) {
-      const { controls } = draw(refused(true), page);
+      const { controls } = draw(unpaid({ portal: true }), page);
       const buttons = screen.getAllByRole("button", {
         name: "Change card or cancel",
       });
@@ -127,16 +146,24 @@ describe("a renewal that was refused", () => {
     }
   });
 
-  it("once Pro is off, names the ways that work and offers no button with no link behind it", () => {
-    for (const isRefused of [true, false]) {
-      const { text } = draw({
-        ...refused(false),
-        refused: isRefused,
-      } as CheckoutState);
-      expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
-      expect(text).toContain(
-        "To change your card or cancel, use the link in the payment emails sent to the address you paid with."
-      );
+  it("names the ways that work where there is no link, even with Pro on from somewhere else", () => {
+    for (const state of [
+      unpaid({}),
+      unpaid({ proOn: false }),
+      unpaid({ proOn: false, refused: false }),
+      two({ here: null, payment: "failed", portal: false }),
+      {
+        s: "hasWeb",
+        renews: true,
+        until,
+        period: "yearly",
+        portal: false,
+      } as const,
+    ]) {
+      const { text } = draw(state, "account");
+      expect(screen.queryByRole("button", { name: /cancel|stop/i })).toBeNull();
+      expect(text).not.toContain("Change the card, or cancel");
+      expect(text).toContain(BY_EMAIL);
       expect(text).toContain("we’ll cancel it for you. Write to support@");
       cleanup();
     }
@@ -144,15 +171,30 @@ describe("a renewal that was refused", () => {
 });
 
 it("keeps the App Store plan first when there are two, since this one's refund ends it", () => {
-  const { controls } = draw(
-    { s: "twoPlans", here: until, appStore: "2027-01-24T09:00:00.000Z" },
-    "account"
-  );
+  const { controls } = draw(two(), "account");
   expect(screen.getByText("24 January 2027")).toBeInTheDocument();
   fireEvent.click(
     screen.getByRole("button", { name: "Stop the one bought here" })
   );
   expect(controls.manage).toHaveBeenCalledOnce();
+});
+
+it("stops the one bought here by hand when there is no link to it", () => {
+  const { text } = draw(two({ portal: false }), "account");
+  expect(screen.queryByRole("button", { name: /Stop/ })).toBeNull();
+  expect(text).toContain("We’ll stop the one bought here and refund");
+});
+
+it("promises no refund of a payment that was not taken", () => {
+  for (const payment of ["failed", "due"] as const)
+    for (const portal of [true, false]) {
+      const { text } = draw(two({ here: null, payment, portal }), "account");
+      expect(text).not.toMatch(/we’ll refund|paying for Pro twice/i);
+      expect(text).toContain(
+        payment === "failed" ? "didn’t go through" : "hasn’t arrived yet"
+      );
+      cleanup();
+    }
 });
 
 it("does not lead somebody who may have paid back to paying", () => {
@@ -163,7 +205,7 @@ it("does not lead somebody who may have paid back to paying", () => {
 it("says where a refund is asked for, beside the button that only stops the renewal", () => {
   for (const renews of [true, false]) {
     const { text } = draw(
-      { s: "hasWeb", renews, until, period: "yearly" },
+      { s: "hasWeb", renews, until, period: "yearly", portal: true },
       "account"
     );
     expect(text).toMatch(/within 14 days of\s+paying.*email support@/s);

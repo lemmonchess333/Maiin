@@ -411,7 +411,7 @@ function planBillingConflict({ stored, subscriptions, planConflict, storedSource
 /**
  * The website's answer about the signed-in person (build spec 11.3):
  * `{ hasProfile, tier, source, period?, willRenew?, expiresAt?, trial?,
- *    payment?, second?, other? }`.
+ *    payment?, portal?, second?, other? }`.
  *
  * The subscription described is the one that will go on charging them, then
  * the web's own, then the one that lasts longest. `source` is "none" beside
@@ -424,10 +424,21 @@ function planBillingConflict({ stored, subscriptions, planConflict, storedSource
  * the tier is free: the card can still be charged, so that person needs the
  * way to cancel and must not be offered a second year.
  *
+ * `portal` is true when the subscription described is the web's and
+ * RevenueCat's link opens it. It gives one link for the whole customer, so
+ * Pro being on does not mean there is one: with the App Store's running
+ * longer it is Apple's, a refused renewal has none, and the page then names
+ * another way to cancel instead of a button that would be refused.
+ *
  * `second` is true while two of them will charge, one of them the web's.
  * `other` is then the App Store's, for its own price and date.
  */
-function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
+function webAccountAnswer({
+  hasProfile,
+  tier,
+  subscriptions = [],
+  portal = false,
+}) {
   if (!hasProfile) return { hasProfile: false, tier: "free", source: "none" };
   const pro = tier === "pro";
   const shown = subscriptions.filter((s) =>
@@ -459,6 +470,7 @@ function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
     willRenew: main.willRenew,
     ...(main.periodType === "trial" ? { trial: true } : {}),
     ...(main.payment ? { payment: main.payment } : {}),
+    ...(portal && isWeb(main) ? { portal: true } : {}),
     ...(second ? { second: true } : {}),
     ...(second && apple ? { other: about(apple) } : {}),
   };

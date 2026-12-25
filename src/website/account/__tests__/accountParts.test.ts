@@ -84,7 +84,14 @@ describe("the server's answers", () => {
         willRenew: true,
         expiresAt: "2027-12-24T00:00:00Z",
       })
-    ).toMatchObject({ tier: "pro", source: "web", second: false });
+    ).toMatchObject({
+      tier: "pro",
+      source: "web",
+      second: false,
+      portal: false,
+    });
+    const account = { hasProfile: true, tier: "pro", source: "web" };
+    expect(readWebAccount({ ...account, portal: true }).portal).toBe(true);
   });
 
   it.each([null, {}, { hasProfile: true, tier: "free" }, "pro"])(

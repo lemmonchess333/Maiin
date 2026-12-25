@@ -191,6 +191,43 @@ describe("getWebAccount", () => {
     ).toHaveLength(1);
   });
 
+  it("says whether RevenueCat's own link can stop the website's payment", async () => {
+    const PORTAL =
+      "https://api.revenuecat.com/rcbilling/v1/customerportal/tx_1/portal";
+    const APPLE = "https://apps.apple.com/account/subscriptions";
+    const refused = purchase("rc_billing", {
+      expires_date: iso(NOW - 4 * DAY),
+      billing_issues_detected_at: iso(NOW - 4 * DAY),
+      unsubscribe_detected_at: iso(NOW - 4 * DAY),
+    });
+    const stopped = { unsubscribe_detected_at: iso(NOW - DAY) };
+    const told = async (link, subscriptions) => {
+      answer = subscriber(subscriptions);
+      answer.subscriber.management_url = link;
+      return ask();
+    };
+    const here = { [WEB_PRODUCT_ID]: purchase("rc_billing") };
+    expect(await told(PORTAL, here)).toMatchObject({ portal: true });
+    // Pro is on from an App Store year that was cancelled and still runs, so
+    // the one link there is goes to Apple.
+    const beside = await told(APPLE, {
+      [APPLE_YEARLY]: purchase("app_store", stopped),
+      [WEB_PRODUCT_ID]: refused,
+    });
+    expect(beside).toMatchObject({
+      tier: "pro",
+      source: "web",
+      payment: "failed",
+    });
+    for (const [link, subscriptions] of [
+      [APPLE, { ...here, [APPLE_YEARLY]: purchase("app_store", stopped) }],
+      [null, { [WEB_PRODUCT_ID]: refused }],
+      [APPLE, { [APPLE_YEARLY]: purchase("app_store") }],
+    ])
+      expect(await told(link, subscriptions)).not.toHaveProperty("portal");
+    expect(beside).not.toHaveProperty("portal");
+  });
+
   it("does not turn Pro on for a sandbox purchase, except for a listed uid", async () => {
     const before = process.env.REVENUECAT_SANDBOX_UIDS;
     answer = subscriber({

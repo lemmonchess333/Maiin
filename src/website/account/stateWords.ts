@@ -105,7 +105,7 @@ export function stateWords(
         };
       return {
         title: "Your renewal payment didn’t go through",
-        lede: `${pro} It is tried again for up to 30 days, so don’t pay again.${state.proOn ? " Change the card, or cancel and nothing more is taken." : ""}`,
+        lede: `${pro} The payment is tried again for up to 30 days, so don’t pay again.${state.portal ? " Change the card, or cancel and nothing more is taken." : ""}`,
       };
     }
     case "hasOther":
@@ -148,9 +148,14 @@ export function stateWords(
         lede: "You can get it in the iPhone app.",
       };
     case "twoPlans":
+      if (state.payment)
+        return {
+          title: "You have two subscriptions to Pro",
+          lede: `One is from the App Store. The renewal payment for the one bought here ${state.payment === "failed" ? "didn’t go through, and it is tried again for up to 30 days" : "hasn’t arrived yet and can still be taken"}. Cancel that one, so you don’t pay twice.`,
+        };
       return {
         title: "You’re paying for Pro twice",
-        lede: "Once through the App Store and once by card here. Keep the App Store one: stop the one bought here, and we’ll refund it.",
+        lede: `Once through the App Store and once by card here. Keep the App Store one${state.portal ? ": stop the one bought here, and we’ll refund it" : ""}.`,
       };
   }
 }
