@@ -1,4 +1,5 @@
 import { liftDayNameIn } from "@/lib/liftDayLabel";
+import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
@@ -53,13 +54,13 @@ import { sessionFuelingLine } from "@/lib/fueling";
 import { runTemplateName, sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
-  planningEasyPaceSPerKm,
   prescriptivePaceTableFromFitness,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
-import { runDoseLine } from "@/lib/runDose";
-import { targetZoneForRun, zoneMetaItems } from "@/lib/hrZones";
+import { plannedMinutesAt, runDoseLine } from "@/lib/runDose";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
+import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
 import {
   formatShortWeekday,
@@ -307,24 +308,30 @@ export default function DayActionContent({
         // Run21 (5): a long run's minutes at the runner's own pace.
         runDoseLine(
           selectedRunTemplate,
-          planningEasyPaceSPerKm(profile?.runFitness),
+          longRunPaceSPerKm(profile, programState?.runPlan),
           plannedIntervalPaceSPerKm(profile?.runFitness)
         ),
         ...(selectedRunPace ? [selectedRunPace] : []),
       ].join(" · ")
     : null;
-  // Target HR zone — the HR analogue of the pace target ("run easy in Zone 2").
+  // Its fuelling, from the minutes that line gives it.
+  const selectedRunFueling = selectedRunTemplate
+    ? sessionFuelingLine(
+        plannedMinutesAt(
+          selectedRunTemplate,
+          longRunPaceSPerKm(profile, programState?.runPlan)
+        )
+      )
+    : null;
+  // Target heart rate, the companion to the pace target.
   // Uses the measured max HR, else the age estimate; null when neither exists
   // (then we just don't show the pill — the pace pill still stands alone).
   const selectedRunHr: string[] = (() => {
     if (!selectedRunTemplate) return [];
     const { maxHr } = profileMaxHr(profile);
-    const band = targetZoneForRun(
-      selectedRunTemplate.type,
-      maxHr,
-      selectedRunTemplate.config.targetDistanceKm
-    );
-    return band ? zoneMetaItems(band) : [];
+    return targetHeartRateItems(selectedRunTemplate.type, maxHr, {
+      raceDistanceKm: selectedRunTemplate.config.targetDistanceKm,
+    });
   })();
   // WAVE1-EXPLAIN (roadmap A5): one honest "why this session" sentence,
   // derived from the plan's REAL phase — null for freeform/extras, and the
@@ -348,6 +355,12 @@ export default function DayActionContent({
       rolling: run.runDay.weekKey
         ? rollingContexts?.get(run.runDay.weekKey)
         : null,
+      returning: returnRunWhy(
+        run.runDay,
+        programState?.runDays,
+        rp?.comingBack,
+        unit
+      ),
     }).purpose;
   })();
   // Race-day detection by TEMPLATE TYPE, not by `templateId === "race"`.
@@ -452,6 +465,7 @@ export default function DayActionContent({
                   {
                     runSessionAbout(selectedRunTemplate, {
                       racePace: selectedRacePace,
+                      timedForNow: isTimedLongRun(run.runDay),
                     }).feel
                   }
                 </p>
@@ -471,12 +485,11 @@ export default function DayActionContent({
               />
               {/* A8: consensus fueling guidance for 75-min+ sessions —
                   one line, same register as the explainer above. */}
-              {selectedRunTemplate &&
-                sessionFuelingLine(selectedRunTemplate.estimatedDuration) && (
-                  <p className="text-xs text-muted-foreground mt-1.5 leading-snug">
-                    {sessionFuelingLine(selectedRunTemplate.estimatedDuration)}
-                  </p>
-                )}
+              {selectedRunFueling && (
+                <p className="text-xs text-muted-foreground mt-1.5 leading-snug">
+                  {selectedRunFueling}
+                </p>
+              )}
               {(selectedRunMeta || selectedRunHr.length > 0) && (
                 /* Distance/duration and the HR zone are facts about the
                    session, so they read as one line — the same MetaLine

@@ -61,6 +61,9 @@ interface RaceCockpitCardProps {
   /** The plan's phases and the weeks each holds (`RaceCockpitViewModel`). */
   phaseWeeks?: readonly { label: string; weeks: number }[];
   inTaper: boolean;
+  /** This week is a runner's first back from a break, whatever the plan's
+   *  phase (`returnWeekOf`). */
+  returning?: boolean;
   compressed: boolean;
   /** Finish-safely plan — implies `compressed` but gets its own copy, since
    *  a below-floor plan has no long-run progression to shorten. */
@@ -96,6 +99,7 @@ export default function RaceCockpitCard({
   totalWeeks,
   phaseWeeks = [],
   inTaper,
+  returning = false,
   compressed,
   belowFloor = false,
   noBuild = false,
@@ -293,8 +297,10 @@ export default function RaceCockpitCard({
         </div>
       )}
 
-      {inTaper && (
-        <SectionLabel className="text-running-strong">Taper week</SectionLabel>
+      {(inTaper || returning) && (
+        <SectionLabel className="text-running-strong">
+          {returning ? "First week back" : "Taper week"}
+        </SectionLabel>
       )}
 
       {/* belowFloor is checked FIRST: it implies `compressed`, but the two

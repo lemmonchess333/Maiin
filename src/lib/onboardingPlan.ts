@@ -1,4 +1,5 @@
 import type { RunTimeLimits } from "@/features/program/runTimeLimits";
+import { parseBirthYear, profileAge } from "@/lib/age";
 import { weekScheduleOnDays } from "@/lib/scheduleUtils";
 import type { RunFitnessInput } from "./runPaces";
 import { buildPlan } from "@/features/program/planBuilder";
@@ -31,6 +32,7 @@ export function buildOnboardingPlan(
     | "daysPerWeek"
     | "equipment"
     | "gender"
+    | "birthYearText"
     | "experience"
     | "runFrequency"
     | "runMode"
@@ -97,6 +99,10 @@ export function buildOnboardingPlan(
     bodyweightKg: draft.weightKg,
     // Prefer not to say gives no sex: the first weights take the midpoint.
     sex: sexFromAnswer(draft.gender),
+    age: profileAge(
+      { birthYear: parseBirthYear(draft.birthYearText ?? "") },
+      currentDate
+    ),
     liftDays: draft.daysPerWeek,
     sessionMinutes: draft.sessionMinutes,
     barbellAtHome: draft.barbellAtHome,

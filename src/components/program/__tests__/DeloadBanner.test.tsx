@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { ComponentProps } from "react";
 import { act, render, screen, fireEvent } from "@testing-library/react";
 
 // framer-motion → render the actual element synchronously so tests
@@ -416,5 +417,38 @@ describe("DeloadBanner — the race's final weeks", () => {
     render(<DeloadBanner visible weekKey="w43" raceWeek="taper" />);
     expect(screen.getByText(/Consider a lighter week/i)).toBeInTheDocument();
     expect(screen.queryByText(/race/i)).toBeNull();
+  });
+});
+
+describe("DeloadBanner, a run plan's first week back (A2)", () => {
+  const banner = (props: Partial<ComponentProps<typeof DeloadBanner>>) =>
+    render(
+      <DeloadBanner
+        visible={false}
+        weekKey="w50"
+        deloadActive
+        sport="run"
+        returning
+        {...props}
+      />
+    );
+
+  it("says the week is easy because of the break, not a taper", () => {
+    banner({ raceWeek: "taper" });
+    expect(
+      screen.getByRole("region", { name: "First week back" })
+    ).toHaveTextContent(
+      "Every run is easy this week, and the plan builds again from here."
+    );
+  });
+
+  it("gives way to race week and to the days before the race", () => {
+    const { unmount } = banner({ raceWeek: "race" });
+    expect(
+      screen.getByRole("region", { name: "Race week" })
+    ).toBeInTheDocument();
+    unmount();
+    banner({ raceWeek: "taper", raceRest: true });
+    expect(screen.getByRole("region", { name: "Taper" })).toBeInTheDocument();
   });
 });

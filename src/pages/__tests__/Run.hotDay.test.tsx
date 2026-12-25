@@ -201,7 +201,11 @@ vi.mock("@/lib/heartRateSource", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/hooks/useHeartRate", () => ({
-  useHeartRate: () => ({ bpm: h.bpm, maxHr: h.hrMax }),
+  useHeartRate: () => ({
+    bpm: h.bpm,
+    maxHr: h.hrMax,
+    maxHrSource: h.maxHeartRate ? "measured" : "estimate",
+  }),
 }));
 vi.mock("@/hooks/useAudioCues", () => ({
   useAudioCues: () => ({
@@ -765,7 +769,7 @@ describe("a heart-rate ceiling, from a live source and a measured max", () => {
 describe("an easy run on heart rate, on a hot day", () => {
   beforeEach(() => {
     h.runFitness = FITNESS;
-    h.bpm = 150;
+    h.bpm = 165;
     h.hrMax = 190;
     // Ten minutes into the easy 30, in its easy running.
     h.elapsed = 600;
@@ -778,15 +782,15 @@ describe("an easy run on heart rate, on a hot day", () => {
     h.weather = async () => HOT;
     await open(HOME_EASY);
     await tap("Adjust for heat");
-    // The top of the easy run's zone, Z2, at a measured 190.
+    // The top of easy running, 79% of a measured 190.
     expect(
-      screen.getByText("Adjusted for heat: keep your heart rate under 133 bpm.")
+      screen.getByText("Adjusted for heat: keep your heart rate under 150 bpm.")
     ).toBeInTheDocument();
     await tap("The run's card");
     await skipCountdown();
     fireEvent.click(screen.getByRole("button", { name: RUN.gpsTreadmill }));
     await vi.waitFor(() =>
-      expect(h.spoken).toContain("Heart rate over 133. Ease off.")
+      expect(h.spoken).toContain("Heart rate over 150. Ease off.")
     );
     expect(h.easyHeartRate).not.toHaveBeenCalled();
   });
@@ -803,7 +807,8 @@ describe("an easy run on heart rate, on a hot day", () => {
     expect(h.easyHeartRate).not.toHaveBeenCalled();
   });
 
-  it("holds an easy run not adjusted for heat to Zone 2 on heart rate", async () => {
+  it("holds an easy run not adjusted for heat to the same ceiling", async () => {
+    h.maxHeartRate = 190;
     planToday("easy_30");
     h.weather = async () => HOT;
     await open(HOME_EASY);
@@ -811,6 +816,6 @@ describe("an easy run on heart rate, on a hot day", () => {
     await skipCountdown();
     fireEvent.click(screen.getByRole("button", { name: RUN.gpsTreadmill }));
     await vi.waitFor(() => expect(h.easyHeartRate).toHaveBeenCalled());
-    expect(h.easyHeartRate.mock.calls[0].slice(0, 2)).toEqual([150, 133]);
+    expect(h.easyHeartRate.mock.calls[0].slice(0, 2)).toEqual([165, 150]);
   });
 });

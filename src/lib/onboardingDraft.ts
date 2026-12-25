@@ -147,7 +147,12 @@ export const DRAFT_RUN_FREQUENCIES = [
   "new",
 ] as const;
 export const DRAFT_RUN_MODES = ["freeform", "race_prep", "starter"] as const;
-export const DRAFT_RECENT_RACE_DISTANCES = ["5k", "10k"] as const;
+export const DRAFT_RECENT_RACE_DISTANCES = [
+  "5k",
+  "10k",
+  "half",
+  "marathon",
+] as const;
 export const DRAFT_UNITS_HEIGHT = ["cm", "ft"] as const;
 export const DRAFT_UNITS_WEIGHT = ["kg", "lbs"] as const;
 
@@ -223,17 +228,20 @@ export interface OnboardingDraft {
    *  a race. Unanswered, the plan takes yes for Support my running and no
    *  otherwise. */
   raceLegTrim?: boolean;
-  /** Adaptive paces §10.2: setup's optional recent race, a 5K or a 10K,
-   *  and its time as typed, in minutes and seconds. Blank, no benchmark is
-   *  set. */
+  /** Adaptive paces §10.2: setup's optional recent race, from a 5K to a
+   *  marathon, and its time as typed: minutes and seconds, and the hours of
+   *  a half or a marathon (C1). Blank, no benchmark is set. */
   recentRaceDistance?: (typeof DRAFT_RECENT_RACE_DISTANCES)[number];
+  recentRaceHours?: string;
   recentRaceMinutes?: string;
   recentRaceSeconds?: string;
   /** R5: the running a race plan starts from, asked of someone who runs
    *  already: their minutes in a usual week and their longest run lately,
-   *  as typed. */
+   *  as typed. How far that run was is optional (C1), in the unit they
+   *  read distances in. */
   runningWeekMinutes?: string;
   runningLongestMinutes?: string;
+  runningLongestDistance?: string;
   /** Raw optional goal input, including a partial answer that needs correction. */
   goalWeightText?: string;
   /** Unsigned weekly pace; the target weight supplies its direction. */
@@ -349,6 +357,8 @@ export function isValidDraft(
         ))) &&
     (d.recentRaceDistance === undefined ||
       oneOf(DRAFT_RECENT_RACE_DISTANCES, d.recentRaceDistance)) &&
+    (d.recentRaceHours === undefined ||
+      typeof d.recentRaceHours === "string") &&
     (d.recentRaceMinutes === undefined ||
       typeof d.recentRaceMinutes === "string") &&
     (d.recentRaceSeconds === undefined ||
@@ -357,6 +367,8 @@ export function isValidDraft(
       typeof d.runningWeekMinutes === "string") &&
     (d.runningLongestMinutes === undefined ||
       typeof d.runningLongestMinutes === "string") &&
+    (d.runningLongestDistance === undefined ||
+      typeof d.runningLongestDistance === "string") &&
     (d.goalWeightText === undefined || typeof d.goalWeightText === "string") &&
     (d.paceKgPerWeek === undefined ||
       oneOf([0.25, 0.5, 0.75], d.paceKgPerWeek)) &&

@@ -103,6 +103,7 @@ export function layoutRunWeek(input: {
     today <= profile.raceGoal.targetDate
   ) {
     ({ runDays, runPlan } = regenerateRacePlan({
+      record: base ?? null,
       recentLayoff: input.recentLayoff,
       recentRuns: input.recentRuns,
       profile,
@@ -138,6 +139,7 @@ export function layoutRunWeek(input: {
   } else if (rollingGoal) {
     const from = plan?.rollingWeekKey ?? weekStart;
     ({ runDays, runPlan } = regenerateRollingPlan({
+      record: base ?? null,
       runner: rollingRunnerOf(profile, input.tuning),
       goal: rollingGoal,
       runWalk: plan?.runWalk,
