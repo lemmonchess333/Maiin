@@ -18,7 +18,7 @@ export interface KeptRead {
   at: number;
 }
 
-export function sameQuestion(
+function sameQuestion(
   kept: KeptRead | null,
   asked: readonly unknown[]
 ): boolean {

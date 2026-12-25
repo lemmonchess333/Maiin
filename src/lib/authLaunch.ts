@@ -42,9 +42,76 @@ export function openOnStoredSession(auth: Auth): void {
   )
     return;
   startUp.reloadAndSetCurrentUserOrClear = async (user) => {
+    const ownRefreshes = shareTokenRefresh(user);
+    const checked = beginCheck(user.uid);
     await startUp.directlySetCurrentUser?.(user);
     // Not awaited: signing out waits for the start-up this is part of.
-    void checkStoredSession(auth, user);
+    void checkStoredSession(auth, user).finally(() => {
+      ownRefreshes();
+      // Refused, the account is on its way out: it stays unchecked until the
+      // wait is over, so nothing is drawn for it in between.
+      if (auth.currentUser?.uid === user.uid) checked();
+    });
+  };
+}
+
+/**
+ * One refresh for everyone who asks while it is on its way. An hour after the
+ * app was last used the stored token has expired, and the check, Firestore,
+ * the verified-email gate and the callables all ask for one at once; the SDK
+ * starts a refresh for each, and Firestore opens its connection again for
+ * each new token. A forced refresh is asked for its own sake and is not
+ * shared. Returns the way back to the SDK's own method.
+ */
+function shareTokenRefresh(user: User): () => void {
+  let onItsWay: Promise<string> | undefined;
+  const shared: User["getIdToken"] = (forceRefresh) => {
+    const own = Object.getPrototypeOf(user) as User;
+    if (forceRefresh) return own.getIdToken.call(user, true);
+    onItsWay ??= own.getIdToken.call(user, false).finally(() => {
+      onItsWay = undefined;
+    });
+    return onItsWay;
+  };
+  user.getIdToken = shared;
+  return () => {
+    if (user.getIdToken === shared)
+      delete (user as Partial<Pick<User, "getIdToken">>).getIdToken;
+  };
+}
+
+/** The longest anything waits for the check to be over. */
+export const SESSION_CHECK_WAIT_MS = 4_000;
+
+let unchecked: { uid: string } | null = null;
+const checkedListeners = new Set<() => void>();
+
+/** Until the returned call, or the wait is over, `uid` is an account opened
+ *  from the phone's store that the server has not spoken for. */
+function beginCheck(uid: string): () => void {
+  const check = { uid };
+  unchecked = check;
+  const over = () => {
+    clearTimeout(timer);
+    if (unchecked !== check) return;
+    unchecked = null;
+    for (const listener of [...checkedListeners]) listener();
+  };
+  const timer = setTimeout(over, SESSION_CHECK_WAIT_MS);
+  return over;
+}
+
+/** The account opened from the phone's store whose check is still on its way,
+ *  if there is one. What it is missing (a verified address, a profile) may
+ *  only be out of date: wait before saying so. */
+export function uncheckedSession(): string | null {
+  return unchecked?.uid ?? null;
+}
+
+export function onStoredSessionChecked(listener: () => void): () => void {
+  checkedListeners.add(listener);
+  return () => {
+    checkedListeners.delete(listener);
   };
 }
 

@@ -101,7 +101,11 @@ function subscribeWeightStore(
      added on another phone still arrives. */
   const returning = keepStream(bound);
   bound.listeners.add(listener);
-  if (returning || (!bound.snapshot.loaded && !bound.inFlight)) {
+  if (
+    returning ||
+    bound.failed ||
+    (!bound.snapshot.loaded && !bound.inFlight)
+  ) {
     loadWeightStore(bound, false);
   }
   return () => {

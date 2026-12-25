@@ -141,10 +141,10 @@ function subscribeWaterStream(
     sharedWaterStreams.set(key, stream);
   }
   const bound = stream;
-  const returning = keepStream(bound);
+  keepStream(bound);
   bound.listeners.add(listener);
-  // One that failed while no screen was on it is asked again.
-  if (!bound.unsubscribe || (returning && bound.snapshot.readError)) {
+  // A read that failed is asked again, whoever is still on it.
+  if (!bound.unsubscribe || bound.snapshot.readError) {
     attachWaterStream(bound);
   }
   return () => {

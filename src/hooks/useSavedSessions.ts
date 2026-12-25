@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { onSnapshot } from "firebase/firestore";
@@ -109,8 +110,10 @@ interface BorrowedSubscriber {
   notify: () => void;
   /** Whether `stream`, as it now stands, still holds this reader's window. */
   coveredBy: (stream: SharedStream) => boolean;
-  /** Read for itself, starting from what the lost stream last held. */
-  rebind: (held: StreamSnapshot<unknown>) => void;
+  /** Read for itself, starting from what the lost stream last held:
+   *  `complete` when that was all of this reader's window, so it is still an
+   *  answer while the new read is on its way. */
+  rebind: (held: StreamSnapshot<unknown>, complete: boolean) => void;
 }
 
 interface SharedStream<T = unknown, W = unknown> {
@@ -124,6 +127,9 @@ interface SharedStream<T = unknown, W = unknown> {
    *  may be older ones it left out. */
   full: boolean;
   snapshot: StreamSnapshot<T>;
+  /** Readers whose refresh has not been answered, and what they see until it
+   *  is: the same rows, loading. Everyone else keeps `snapshot`. */
+  refreshing: { by: Set<object>; snapshot: StreamSnapshot<T> } | null;
   directListeners: Set<DirectSubscriber>;
   borrowedListeners: Set<BorrowedSubscriber>;
   unsubscribes: (() => void)[];
@@ -160,18 +166,14 @@ function detachStream(stream: SharedStream) {
   stream.unsubscribes = [];
 }
 
-function attachStream<T, W>(
-  stream: SharedStream<T, W>,
-  preserveItems: boolean
-) {
+/** `refreshedBy` is the reader that asked for a read already answered. */
+function attachStream<T, W>(stream: SharedStream<T, W>, refreshedBy?: object) {
   detachStream(stream);
   const myGen = stream.gen;
-  if (preserveItems) {
-    stream.snapshot = {
-      items: stream.snapshot.items,
-      answered: false,
-      failed: false,
-      authoritative: false,
+  if (refreshedBy) {
+    stream.refreshing = {
+      by: new Set(stream.refreshing?.by).add(refreshedBy),
+      snapshot: { ...PENDING_SNAPSHOT, items: stream.snapshot.items },
     };
     emitStream(stream as SharedStream);
   }
@@ -224,6 +226,7 @@ function attachStream<T, W>(
           failed: false,
           authoritative: complete.every((answer) => answer.authoritative),
         };
+        stream.refreshing = null;
         if (stream.full) releaseUncovered(stream as SharedStream);
         emitStream(stream as SharedStream);
       },
@@ -236,6 +239,9 @@ function attachStream<T, W>(
         if (stream.gen !== myGen) return;
         readFailed = true;
         const held = stream.snapshot;
+        // Closed, so the next reader to join asks again (`bind`).
+        detachStream(stream as SharedStream);
+        stream.refreshing = null;
         stream.snapshot = {
           items: held.items,
           answered: true,
@@ -253,6 +259,8 @@ function attachStream<T, W>(
       }
     )
   );
+  // Refused before there was anything to close.
+  if (readFailed) detachStream(stream as SharedStream);
 }
 
 function findCoveringStream<T, W>(
@@ -306,7 +314,7 @@ function releaseBorrowers(stream: SharedStream, held: StreamSnapshot<unknown>) {
   // rows would only be refused.
   if (isDepartedAccount(stream.uid)) return;
   for (const borrower of borrowers) {
-    borrower.rebind(held);
+    borrower.rebind(held, held.answered && !held.failed);
     borrower.notify();
   }
 }
@@ -317,7 +325,7 @@ function releaseUncovered(stream: SharedStream) {
   for (const borrower of [...stream.borrowedListeners]) {
     if (borrower.coveredBy(stream)) continue;
     stream.borrowedListeners.delete(borrower);
-    borrower.rebind(stream.snapshot);
+    borrower.rebind(stream.snapshot, false);
     borrower.notify();
   }
 }
@@ -347,15 +355,15 @@ function subscribeSessionStream<T, W>(
   const borrowedSub: BorrowedSubscriber = {
     notify,
     coveredBy: (stream) => windowCovers(stream.window, window, !stream.full),
-    rebind: (held) => {
+    rebind: (held, complete) => {
       if (disposed) return;
       boundStream = null;
       boundMode = null;
-      bind(held as StreamSnapshot<T>);
+      bind(held as StreamSnapshot<T>, complete);
     },
   };
 
-  function bind(held?: StreamSnapshot<T>) {
+  function bind(held?: StreamSnapshot<T>, complete = false) {
     const existing = findCoveringStream(source, uid, window, exactKey);
     if (existing && existing.key !== exactKey) {
       boundStream = existing;
@@ -376,9 +384,11 @@ function subscribeSessionStream<T, W>(
         snapshot: held
           ? {
               ...PENDING_SNAPSHOT,
+              answered: complete,
               items: projectWindow(source, held.items, window),
             }
           : (PENDING_SNAPSHOT as StreamSnapshot<T>),
+        refreshing: null,
         directListeners: new Set(),
         borrowedListeners: new Set(),
         unsubscribes: [],
@@ -387,15 +397,10 @@ function subscribeSessionStream<T, W>(
     }
     boundStream = stream;
     boundMode = "direct";
-    const returning = keepStream(stream);
+    keepStream(stream);
     stream.directListeners.add(directSub);
-    // One that failed while no screen was on it is asked again.
-    if (
-      stream.unsubscribes.length === 0 ||
-      (returning && stream.snapshot.failed)
-    ) {
-      attachStream(stream, false);
-    }
+    // New, or closed by a read that failed, whoever is still on it.
+    if (stream.unsubscribes.length === 0) attachStream(stream);
   }
 
   bind();
@@ -418,28 +423,50 @@ function getSessionSnapshot<T, W>(
   source: SavedSessionSource<T, W>,
   uid: string | null,
   window: W | null,
-  windowKey: string
+  windowKey: string,
+  reader?: object
 ): StreamSnapshot<T> {
   if (uid === null || window === null) {
     return PENDING_SNAPSHOT as StreamSnapshot<T>;
   }
   const exactKey = streamKey(source.collection, uid, windowKey);
   const stream = findCoveringStream(source, uid, window, exactKey);
-  return stream ? stream.snapshot : (PENDING_SNAPSHOT as StreamSnapshot<T>);
+  if (!stream) return PENDING_SNAPSHOT as StreamSnapshot<T>;
+  return reader && stream.refreshing?.by.has(reader)
+    ? stream.refreshing.snapshot
+    : stream.snapshot;
 }
 
 function refreshSessionStream<T, W>(
   source: SavedSessionSource<T, W>,
   uid: string | null,
   window: W | null,
-  windowKey: string
+  windowKey: string,
+  reader: object
 ) {
   if (uid === null || window === null) return;
   const exactKey = streamKey(source.collection, uid, windowKey);
   const stream = findCoveringStream(source, uid, window, exactKey);
   if (stream) {
-    attachStream(stream, true);
+    attachStream(stream, reader);
   }
+}
+
+/**
+ * Asks again for a window whose read failed, for a reader that stays on it
+ * (`subscribeSavedSessions`) and has just been joined by a screen. Nothing
+ * happens to one that has not failed.
+ */
+export function retryFailedSessions<T, W>(
+  source: SavedSessionSource<T, W>,
+  uid: string,
+  window: W
+): void {
+  const stream = sharedStreams.get(
+    streamKey(source.collection, uid, source.windowKey(window))
+  );
+  if (stream?.snapshot.failed && stream.unsubscribes.length === 0)
+    attachStream(stream);
 }
 
 /**
@@ -544,10 +571,12 @@ export function useSavedSessions<T, W>(
     [source, account, windowKey]
   );
 
+  // Who is asking, so that a refresh is loading for this reader alone.
+  const [reader] = useState(() => ({}));
   const getSnapshot = useCallback(
-    () => getSessionSnapshot(source, account, window, windowKey),
+    () => getSessionSnapshot(source, account, window, windowKey, reader),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [source, account, windowKey]
+    [source, account, windowKey, reader]
   );
 
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -596,8 +625,8 @@ export function useSavedSessions<T, W>(
   }, [source, active, account, projectedLoaded, windowKey, queueVersion]);
 
   const refresh = useCallback(() => {
-    refreshSessionStream(source, account, windowRef.current, windowKey);
-  }, [source, account, windowKey]);
+    refreshSessionStream(source, account, windowRef.current, windowKey, reader);
+  }, [source, account, windowKey, reader]);
 
   const answered = active && snapshot.answered;
   const failed = active && snapshot.failed;

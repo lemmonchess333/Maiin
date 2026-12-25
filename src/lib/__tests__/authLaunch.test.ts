@@ -12,8 +12,22 @@ import {
   type Auth,
   type User,
 } from "firebase/auth";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { onStoredSessionChanged, openOnStoredSession } from "../authLaunch";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import {
+  SESSION_CHECK_WAIT_MS,
+  onStoredSessionChanged,
+  onStoredSessionChecked,
+  openOnStoredSession,
+  uncheckedSession,
+} from "../authLaunch";
 
 /* The SDK's Node build keeps the `fetch` it finds as it is imported. */
 const server = vi.hoisted(() => {
@@ -147,6 +161,100 @@ it("does not wait for an expired token either", async () => {
   const auth = launch({ expired: true });
   expect((await nextState(auth))?.uid).toBe("u1");
   await vi.waitFor(() => expect(lookups[0]).toContain("/v1/token"));
+});
+
+it("refreshes an expired token once for everyone who asks, and says so once", async () => {
+  const auth = launch({ expired: true });
+  const tokens: (string | undefined)[] = [];
+  onIdTokenChanged(auth, (user) =>
+    tokens.push((user as unknown as { accessToken?: string })?.accessToken)
+  );
+  const user = (await nextState(auth))!;
+  // Firestore, the verified-email gate and a callable, beside the check.
+  const readers = [user.getIdToken(), user.getIdToken(), user.getIdToken()];
+  await vi.waitFor(() => expect(lookups.length).toBeGreaterThan(0));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(lookups).toEqual([expect.stringContaining("/v1/token")]);
+  answer(
+    json({ access_token: "a.b.c", expires_in: "3600", refresh_token: "r" })
+  );
+  expect(await Promise.all(readers)).toEqual(["a.b.c", "a.b.c", "a.b.c"]);
+  await vi.waitFor(() => expect(lookups).toHaveLength(2));
+  expect(lookups[1]).toContain("accounts:lookup");
+  answer(account());
+  await vi.waitFor(() => expect(user.email).toBe("new@tropos.test"));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(tokens.filter((token) => token === "a.b.c")).toHaveLength(1);
+  expect(lookups).toHaveLength(2);
+
+  // The check over, the SDK's own method is back.
+  expect(Object.hasOwn(user, "getIdToken")).toBe(false);
+});
+
+it("lets a forced refresh through while the check runs", async () => {
+  const auth = launch();
+  const user = (await nextState(auth))!;
+  await vi.waitFor(() => expect(lookups).toHaveLength(1));
+  const forced = user.getIdToken(true);
+  await vi.waitFor(() => expect(lookups).toHaveLength(2));
+  expect(lookups[1]).toContain("/v1/token");
+  answer(
+    json({ access_token: "d.e.f", expires_in: "3600", refresh_token: "r" })
+  );
+  expect(await forced).toBe("d.e.f");
+});
+
+describe("whether the stored session has been checked", () => {
+  // A test before this may have left its check unanswered.
+  beforeEach(
+    () => vi.waitFor(() => expect(uncheckedSession()).toBeNull(), 5_000),
+    6_000
+  );
+
+  it("is not until the server answers, and nothing is waiting signed out", async () => {
+    const auth = launch();
+    const settled = vi.fn();
+    const stop = onStoredSessionChecked(settled);
+    await nextState(auth);
+    expect(uncheckedSession()).toBe("u1");
+    await vi.waitFor(() => expect(lookups).toHaveLength(1));
+    answer(account());
+    await vi.waitFor(() => expect(uncheckedSession()).toBeNull());
+    expect(settled).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("settles when the server cannot be reached", async () => {
+    server.fetch = () => Promise.reject(new TypeError("offline"));
+    const auth = launch();
+    await nextState(auth);
+    await vi.waitFor(() => expect(uncheckedSession()).toBeNull());
+    expect(auth.currentUser?.uid).toBe("u1");
+  });
+
+  it("waits a few seconds at most", async () => {
+    const auth = launch();
+    await nextState(auth);
+    expect(uncheckedSession()).toBe("u1");
+    await vi.waitFor(() => expect(uncheckedSession()).toBeNull(), {
+      timeout: SESSION_CHECK_WAIT_MS + 1_000,
+      interval: 100,
+    });
+  }, 10_000);
+
+  it("never says a refused account was checked while it is still signed in", async () => {
+    const auth = launch();
+    let signedInAtSettle: boolean | null = null;
+    const stop = onStoredSessionChecked(() => {
+      signedInAtSettle = auth.currentUser !== null;
+    });
+    await nextState(auth);
+    await vi.waitFor(() => expect(lookups).toHaveLength(1));
+    answer(refused("USER_NOT_FOUND"));
+    await vi.waitFor(() => expect(auth.currentUser).toBeNull());
+    expect(signedInAtSettle).not.toBe(true);
+    stop();
+  });
 });
 
 it("says so when the check finds the address verified since", async () => {

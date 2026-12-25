@@ -7,6 +7,13 @@
  * itself in, Progress showed its placeholders, and the numbers a person had
  * just been looking at were gone and back. Now it stays open for a few
  * minutes, live, and the next screen that asks is answered at once.
+ *
+ * Two rules every pool keeps, since some readers (the launch's warm reads,
+ * the daily snapshot) stay on a stream all session
+ * (`sharedReadsForEveryReader.test.tsx`):
+ *  - a read that failed is asked again by the next reader to join, whoever
+ *    has been on it since; it never waits for the last one to leave;
+ *  - a refresh one reader asks for is loading for that reader alone.
  */
 const resetters = new Set<() => void>();
 

@@ -300,6 +300,7 @@ export class FirestoreFake {
     // fail with a usable message.
     this.releaseAllReads();
     this.deferring = false;
+    this.listenerDelayMs = 0;
     autoId = 0;
   }
 
@@ -804,12 +805,27 @@ export class FirestoreFake {
     // billing. Logging here means the check fails instead, which is the
     // whole point of asserting it.
     this.reads.push({ op: "onSnapshot", path: l.ref.path });
+    if (this.listenerDelayMs > 0) {
+      const timer = setTimeout(() => {
+        this.listeners.add(l);
+        l.fire();
+      }, this.listenerDelayMs);
+      return () => {
+        clearTimeout(timer);
+        this.listeners.delete(l);
+      };
+    }
     this.listeners.add(l);
     l.fire();
     return () => {
       this.listeners.delete(l);
     };
   }
+
+  /** How long a listener opened from now on waits for its first answer. The
+   *  fake otherwise answers as it is opened, so what a screen shows between
+   *  asking and the answer is never drawn. */
+  listenerDelayMs = 0;
 
   private notifyScheduled = false;
   private dataChanged = false;

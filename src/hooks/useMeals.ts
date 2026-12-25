@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   collection,
   query,
@@ -255,6 +255,9 @@ interface SharedMealsStream {
   to: string | undefined;
   gen: number;
   snapshot: MealsStreamSnapshot;
+  /** Readers whose refresh has not been answered, and what they see until it
+   *  is. Everyone else keeps `snapshot`. */
+  refreshing: { by: Set<object>; snapshot: MealsStreamSnapshot } | null;
   listeners: Set<() => void>;
   waiters: Array<() => void>;
   unsubscribe: (() => void) | null;
@@ -287,12 +290,16 @@ function resolveMealsWaiters(stream: SharedMealsStream) {
   for (const resolve of waiters) resolve();
 }
 
-function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
+/** `refreshedBy` is the reader that asked for a read already answered. */
+function attachMealsStream(stream: SharedMealsStream, refreshedBy?: object) {
   stream.unsubscribe?.();
   stream.unsubscribe = null;
   const myGen = ++stream.gen;
-  if (resetAnswered) {
-    stream.snapshot = { ...stream.snapshot, answered: false };
+  if (refreshedBy) {
+    stream.refreshing = {
+      by: new Set(stream.refreshing?.by).add(refreshedBy),
+      snapshot: { ...stream.snapshot, answered: false },
+    };
     emitMealsStream(stream);
   }
   let firstSnapshot = true;
@@ -315,6 +322,7 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
       if (stream.gen !== myGen) return;
       // The server agreeing with the cache changes no meal: keep the list as
       // it is, so nothing drawn from it is worked out again.
+      stream.refreshing = null;
       const unchanged = wasAnswered && result.docChanges?.().length === 0;
       wasAnswered = true;
       stream.snapshot = {
@@ -355,6 +363,7 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
     (err) => {
       if (stream.gen !== myGen) return;
       logger.error("[useMeals] snapshot subscription failed", err);
+      stream.refreshing = null;
       stream.snapshot = {
         answered: true,
         meals: stream.snapshot.meals,
@@ -451,6 +460,7 @@ function subscribeMealsStream(
       to,
       gen: 0,
       snapshot: EMPTY_MEALS_SNAPSHOT,
+      refreshing: null,
       listeners: new Set(),
       waiters: [],
       unsubscribe: null,
@@ -463,7 +473,7 @@ function subscribeMealsStream(
   // A failed read has ended, whoever is still on it: a screen that joins, or
   // comes back, asks again rather than being handed the failure.
   if (!bound.unsubscribe || bound.snapshot.error) {
-    attachMealsStream(bound, false);
+    attachMealsStream(bound);
   }
   return () => {
     bound.listeners.delete(listener);
@@ -487,10 +497,14 @@ function subscribeMealsStream(
 function getMealsStreamSnapshot(
   uid: string | null,
   from: string | undefined,
-  to: string | undefined
+  to: string | undefined,
+  reader?: object
 ): MealsStreamSnapshot {
-  if (!uid) return EMPTY_MEALS_SNAPSHOT;
-  return mealsStreamFor(uid, from, to)?.snapshot ?? EMPTY_MEALS_SNAPSHOT;
+  const stream = uid ? mealsStreamFor(uid, from, to) : undefined;
+  if (!stream) return EMPTY_MEALS_SNAPSHOT;
+  return reader && stream.refreshing?.by.has(reader)
+    ? stream.refreshing.snapshot
+    : stream.snapshot;
 }
 
 /** Food supplies the window needed by the selected day, its week and
@@ -506,9 +520,11 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     (listener: () => void) => subscribeMealsStream(uid, from, to, listener),
     [uid, from, to]
   );
+  // Who is asking, so that a refresh is loading for this reader alone.
+  const [reader] = useState(() => ({}));
   const getSnapshot = useCallback(
-    () => getMealsStreamSnapshot(uid, from, to),
-    [uid, from, to]
+    () => getMealsStreamSnapshot(uid, from, to, reader),
+    [uid, from, to, reader]
   );
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
@@ -525,9 +541,9 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
           return;
         }
         stream.waiters.push(resolve);
-        attachMealsStream(stream, true);
+        attachMealsStream(stream, reader);
       }),
-    [uid, from, to]
+    [uid, from, to, reader]
   );
 
   const queueVersion = useSyncExternalStore(

@@ -1,19 +1,21 @@
 /**
  * A tab stays mounted behind the others, and its effects run again each time
- * it comes back. The answers on it are kept for a few minutes, unless this
- * phone has changed what they are about.
+ * it comes back. What was on it stays while that happens. Social's Space
+ * memberships are kept for a few minutes, unless this phone has changed one;
+ * Home's weigh-ins are read again behind the ones shown, every time.
  */
 import { Activity, type ReactElement } from "react";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  deferReads,
   failNextFirestore,
   readsAt,
   resetFirestore,
+  resumeReads,
   seedFirestore,
 } from "@/test/firestoreHarness";
 import { KEPT_READ_MS } from "@/lib/keptRead";
-import { noteWeightsChanged } from "@/lib/weightQueue";
 import type { UserProfile } from "@/lib/auth";
 import {
   invalidateSpacesDirectory,
@@ -38,12 +40,12 @@ const NO_WORKOUTS: never[] = [];
 
 let home: ReturnType<typeof useHomeData>;
 const homeLoading: boolean[] = [];
-function Home() {
+function Home({ unit = "kg" }: { unit?: "kg" | "lbs" }) {
   const data = useHomeData(
     USER,
     PROFILE,
     NO_WORKOUTS,
-    "kg",
+    unit,
     null,
     TODAY,
     NO_RUNS
@@ -63,13 +65,17 @@ const joined = () =>
   spaces.entries.find((entry) => entry.def.id === "runners")?.joined;
 
 function openTab(tab: ReactElement) {
+  let shown = tab;
   const at = (mode: "visible" | "hidden") => (
-    <Activity mode={mode}>{tab}</Activity>
+    <Activity mode={mode}>{shown}</Activity>
   );
   const view = render(at("visible"));
   return {
     leave: () => view.rerender(at("hidden")),
-    comeBack: () => view.rerender(at("visible")),
+    comeBack: (as = tab) => {
+      shown = as;
+      view.rerender(at("visible"));
+    },
   };
 }
 
@@ -103,29 +109,32 @@ describe("Home's weigh-ins", () => {
     return tab;
   }
 
-  it("are not read again on the way back a moment later", async () => {
+  it("stay on the tile, with no placeholder, while they are read again", async () => {
     const tab = await openHome();
     await act(async () => tab.comeBack());
     expect(home.lastWeightInfo?.kg).toBe(80);
-    expect(readsAt(WEIGHTS)).toHaveLength(1);
     expect(homeLoading).not.toContain(true);
   });
 
-  it("are read again behind the ones shown once they are old", async () => {
+  it("show one made on another device at the next look", async () => {
     const tab = await openHome();
     weighIn("2026-09-14", 79);
-    now += KEPT_READ_MS;
     tab.comeBack();
     await waitFor(() => expect(home.lastWeightInfo?.kg).toBe(79));
     expect(homeLoading).not.toContain(true);
   });
 
-  it("are read again when this phone changed one meanwhile", async () => {
+  it("are asked for again after another question was left unanswered", async () => {
     const tab = await openHome();
-    weighIn("2026-09-14", 79);
-    noteWeightsChanged();
+    // Pounds, left before the read answers, then kilograms again.
+    deferReads();
+    tab.comeBack(<Home unit="lbs" />);
+    expect(home.loading).toBe(true);
+    tab.leave();
+    resumeReads();
     tab.comeBack();
-    await waitFor(() => expect(home.lastWeightInfo?.kg).toBe(79));
+    await waitFor(() => expect(home.loading).toBe(false));
+    expect(home.lastWeightInfo?.weight).toBe("80.0");
   });
 
   it("are read again after a read that failed", async () => {

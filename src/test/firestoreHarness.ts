@@ -194,6 +194,15 @@ export function resumeReads(): void {
   firestoreFake.resumeReads();
 }
 
+/**
+ * Make each `onSnapshot` opened from now on wait for its first answer, as one
+ * does on a phone, until `resetFirestore`. Without it the answer comes as the
+ * listener is opened, and a loading state shown in between never is.
+ */
+export function delayListeners(ms = 10): void {
+  firestoreFake.listenerDelayMs = ms;
+}
+
 /** Paths of the reads currently held, in the order they were issued. */
 export function pendingReads(): readonly string[] {
   return firestoreFake.pendingReads;

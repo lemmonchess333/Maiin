@@ -22,7 +22,10 @@ import {
   workoutToTimelineSession,
   type TrainingTimelineSession,
 } from "@/lib/foodTimelineSessions";
-import { subscribeSavedSessions } from "./useSavedSessions";
+import {
+  retryFailedSessions,
+  subscribeSavedSessions,
+} from "./useSavedSessions";
 import type { ProgramState } from "@/features/program/programTypes";
 
 // ── Subscription window ──────────────────────────────────────────────────
@@ -123,9 +126,13 @@ interface Entry {
   allSessions: TrainingTimelineSession[];
   listeners: Set<() => void>;
   stop: () => void;
+  /** Asks again for whatever failed to be read. */
+  retry: () => void;
 }
 // All target consumers share these subscriptions and row projections.
 // Entries belong to one account/day and disappear with their last consumer.
+// Some consumers stay all session, so what failed is asked again when
+// another joins.
 const entries = new Map<string, Entry>();
 
 export function subscribeTrainingFuel(
@@ -143,6 +150,7 @@ export function subscribeTrainingFuel(
       allSessions: [],
       listeners: new Set(),
       stop: () => {},
+      retry: () => {},
     };
     entries.set(key, entry);
     const owner = entry;
@@ -169,11 +177,17 @@ export function subscribeTrainingFuel(
     };
     // Read-only: migrations and automatic programme transitions remain owned
     // by useProgram, never by nutrition screens or the daily snapshot writer.
-    const unsubProgram = subscribeProgramState(
-      uid,
-      (snap) => publish({ program: snap.data }),
-      () => publish({ program: null })
-    );
+    let programFailed = false;
+    const readProgram = () =>
+      subscribeProgramState(
+        uid,
+        (snap) => publish({ program: snap.data }),
+        () => {
+          programFailed = true;
+          publish({ program: null });
+        }
+      );
+    let unsubProgram = readProgram();
     const runWindow = runWindowFor(today);
     const workoutWindow: WorkoutWindow = {
       since: (runWindow as { since: string }).since,
@@ -236,6 +250,16 @@ export function subscribeTrainingFuel(
       )
     );
 
+    owner.retry = () => {
+      if (programFailed) {
+        programFailed = false;
+        unsubProgram();
+        unsubProgram = readProgram();
+      }
+      retryFailedSessions(SAVED_WORKOUTS, uid, RECENT_WORKOUTS);
+      retryFailedSessions(SAVED_WORKOUTS, uid, workoutWindow);
+      retryFailedSessions(SAVED_RUNS, uid, runWindow);
+    };
     owner.stop = () => {
       active = false;
       unsubProgram();
@@ -244,7 +268,7 @@ export function subscribeTrainingFuel(
       unsubRuns();
       unsubQueue();
     };
-  }
+  } else entry.retry();
   entry.listeners.add(notify);
   const owner = entry;
   return () => {
