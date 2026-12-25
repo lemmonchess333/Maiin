@@ -363,6 +363,30 @@ describe("a race moved from its final weeks", () => {
     expect(saveOn(shift(RACE, -1)).raceWeek).toBeUndefined();
   });
 
+  it("leaves a session done in race week as it was done when the race moves", () => {
+    const from = onMonday(0);
+    const isToDo = (day: WorkoutDay) => !day.completed && !day.skipped;
+    const at = from.state.workouts.findIndex(isToDo);
+    const done = {
+      ...from.state,
+      workouts: from.state.workouts.map((day, i) =>
+        i === at ? { ...day, completed: true } : day
+      ),
+    };
+    for (const days of [3, 42]) {
+      const { workouts } = moved({ ...from, state: done }, days);
+      expect(workouts[at]).toEqual(done.workouts[at]);
+      expect(workouts.filter(isToDo)).toHaveLength(workouts.length - 1);
+    }
+    // The Monday after, its sets are the plan's own again.
+    const next = roll(
+      moved({ ...from, state: done }, 42),
+      shift(RACE, 42),
+      shift(RACE_WEEK, 7)
+    );
+    for (const day of next.workouts) expect(setsOf(day)).toEqual(baseOf(day));
+  });
+
   it("keeps a session the person skipped in the taper, wherever the race moves", () => {
     const from = onMonday(1);
     const skipped = {

@@ -1172,7 +1172,8 @@ function finalWeekKept(input: PlanBuilderInput): "taper" | "race" | null {
 
 /** A race's final week given back: each lift at its own sets and weight, and
  *  the days the race rested to do again (`raceWeekSession`, `raceRestSkips`).
- *  Any other skip in the taper is the person's own, and stays. */
+ *  Any other skip in the taper is the person's own, and stays. So does a
+ *  session done, as it was done; the next week has its own sets back. */
 function backFromFinalWeek(
   workouts: WorkoutDay[],
   input: PlanBuilderInput
@@ -1181,11 +1182,13 @@ function backFromFinalWeek(
   const raceRested =
     kept?.raceWeek === "race" ||
     isRaceRestDay(kept?.runPlan, input.currentDate);
-  return resetToBaseSets(workouts).map((day) =>
-    raceRested && day.skipped === true && !day.completed
-      ? { ...day, skipped: false }
-      : day
-  );
+  return workouts.map((day) => {
+    if (day.completed) return day;
+    const [own] = resetToBaseSets([day]);
+    return raceRested && day.skipped === true
+      ? { ...own, skipped: false }
+      : own;
+  });
 }
 
 /**
