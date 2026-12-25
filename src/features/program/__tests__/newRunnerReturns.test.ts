@@ -42,6 +42,7 @@ import {
   raceIn,
   seasonDay,
   seasonMornings,
+  startSeason,
   typeOf,
   type ReturnRunner,
   type SeasonAt,
@@ -121,6 +122,47 @@ describe("a new runner back from a break", () => {
         }
     }
     expect(checked).toBeGreaterThanOrEqual(120);
+  }, 120_000);
+
+  /* Someone who ran two of their three days a week and took week 9 off had
+     never run more than 30 minutes, and week 12 asked for 50. */
+  it("goes no more than a rung past their longest run when runs are missed", () => {
+    let checked = 0;
+    const slow = (answers: ReturnRunner["answers"], weeks: number) =>
+      [
+        `${String(weeks)} weeks at 630`,
+        newRunner(answers, 630),
+        weeks,
+      ] as const;
+    for (const [name, who, weeks] of [
+      ...seasons,
+      slow(raceIn(14, "5k", 3), 14),
+      slow(raceIn(18, "10k", 3), 18),
+    ]) {
+      // A rung is about ten minutes, or the plans' own 2 km (13 minutes at
+      // 6:30 /km), which a marathon's long run goes up from the start. A
+      // rung run to within 5% is done.
+      if (name.startsWith("marathon")) continue;
+      for (const missed of [0, 1, 2])
+        for (const off of [9, 11]) {
+          let at = startSeason(who);
+          for (let week = 1; week <= Math.min(weeks - 1, 16); week++) {
+            const monday = seasonDay(week);
+            at = openOn(at, monday);
+            const dates = plannedFrom(at, monday).map((run) => run.date!);
+            if (week > 6)
+              expect(
+                Math.max(0, ...minutesPlanned(at, monday)),
+                `${name}, missing run ${String(missed)}, week ${String(off)} off: week ${String(week)}`
+              ).toBeLessThanOrEqual(longestDone(at) / 0.95 + 13.01);
+            for (const [i, date] of dates.entries())
+              if (week !== off && i !== missed)
+                at = follow(at, date, addDays(date, 1));
+            checked += 1;
+          }
+        }
+    }
+    expect(checked).toBeGreaterThan(500);
   }, 120_000);
 
   it("says the run the week starts from, once", () => {

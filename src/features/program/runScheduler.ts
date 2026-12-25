@@ -2352,7 +2352,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const ownMinutes: OwnWeekMinutes | null = baselineOwnWeek
     ? ownWeekMinutes(
         input.runningBaseline,
-        Math.min(input.weeklyRunDays, availableRunSlots.length)
+        Math.min(input.weeklyRunDays, availableRunSlots.length),
+        input.recentRuns ? { runs: input.recentRuns, asOf: runsReadOn } : null
       )
     : null;
   /* Run24 (3), deep dive D9: the weeks before a capped block are a rolling
@@ -3594,6 +3595,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       stage: stepsBack(w) ? "stepBack" : w > 0 ? phase : "base",
       keep: [backToBackWeeks.has(w) ? backToBackSlot : null],
       easyPaceSPerKm: minutesPace,
+      weeksAhead: w - startIndex,
     });
   };
   /** A3: the day of a new runner's long run; null in anyone else's plan. */
@@ -3874,6 +3876,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             done: lately.longRun,
             paceSPerKm: climbPace,
             readOn: runsReadOn,
+            easyLongDay: newRunnerLongDay,
           })
         : fitted;
     const sized =
@@ -4483,6 +4486,10 @@ function holdLongRunToDone(
     paceSPerKm: number | null | undefined;
     /** The day the runs were read, "YYYY-MM-DD". */
     readOn: string;
+    /** A3: the day of a new runner's long run past their window, an easy run
+     *  by time on their ladder's first rungs. Unheld, it asked for 50
+     *  minutes of someone whose longest run ever was 30. */
+    easyLongDay?: number | null;
   }
 ): ScheduledRunDay[] {
   if (input.floorRung < 0) return week;
@@ -4503,9 +4510,10 @@ function holdLongRunToDone(
     input.done.longestMinutes ?? 0,
     input.done.longestKm ?? 0
   );
-  return week.map((row, index) => {
+  const heldWeek = week.map((row, index) => {
     if (
-      row.type !== "long" ||
+      (row.type !== "long" &&
+        (row.type !== "easy" || row.dayIndex !== input.easyLongDay)) ||
       row.completed ||
       row.userOverride ||
       row.trainingBasis ||
@@ -4530,6 +4538,43 @@ function holdLongRunToDone(
         reason: "runs" as const,
       },
     };
+  });
+  const long = heldWeek.find((row) => row.dayIndex === input.easyLongDay);
+  return long ? withEasyRunsUnder(heldWeek, long, input.paceSPerKm) : heldWeek;
+}
+
+/**
+ * A3: a new runner's week with no other easy run longer than its long run.
+ * The runs done hold the long run, and the easy runs beside it went on up the
+ * plan's own calendar: 60 minutes the day before a long run held to 50.
+ */
+function withEasyRunsUnder(
+  week: ScheduledRunDay[],
+  long: ScheduledRunDay,
+  paceSPerKm: number | null | undefined
+): ScheduledRunDay[] {
+  const templateFor = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
+  const minutesOf = (id: string) => {
+    const template = templateFor(id);
+    return template ? plannedRunMinutes(template, paceSPerKm) : 0;
+  };
+  const most = minutesOf(long.templateId);
+  return week.map((row) => {
+    if (
+      row === long ||
+      row.type !== "easy" ||
+      row.completed ||
+      row.userOverride ||
+      (row.status && row.status !== "planned") ||
+      minutesOf(row.templateId) <= most
+    )
+      return row;
+    const tier = EASY_RUN_TIERS.filter((t) => t.minutes <= most).at(-1);
+    if (!tier)
+      return long.type === "easy" ? withRun(row, long.templateId) : row;
+    const variant = /_[a-z]+$/.exec(row.templateId)?.[0] ?? "";
+    const same = `${tier.id}${variant}`;
+    return withRun(row, templateFor(same) ? same : tier.id);
   });
 }
 
@@ -5187,7 +5232,8 @@ export function generateRollingPlan(
   const ownMinutes = own
     ? ownWeekMinutes(
         baseline,
-        Math.min(input.weeklyRunDays, availableRunSlots.length)
+        Math.min(input.weeklyRunDays, availableRunSlots.length),
+        input.recentRuns ? { runs: input.recentRuns, asOf: runsReadOn } : null
       )
     : null;
   const rolling = rollingRun({
@@ -5250,6 +5296,7 @@ export function generateRollingPlan(
             stage: stepsBack(k) ? "stepBack" : "base",
             keep: [],
             easyPaceSPerKm: climbPace,
+            weeksAhead: k - planWeek,
           })
         : laid;
     let previous = k - 1;
@@ -5447,6 +5494,7 @@ export function generateRollingPlan(
             done: lately.longRun,
             paceSPerKm: climbPace,
             readOn: runsReadOn,
+            easyLongDay: newRunnerLongDay,
           })
         : fitted;
     const sized = returning.week(

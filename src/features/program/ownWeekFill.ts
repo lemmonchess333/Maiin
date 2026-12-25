@@ -15,10 +15,25 @@
  * from the starting point (`runningClimb`) and the time limits all still
  * hold what it gives.
  */
-import { generateScheduledRunId, weekPosition } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  generateScheduledRunId,
+  localDateString,
+  parseLocalDate,
+  weekPosition,
+} from "@/lib/dateHelpers";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import {
+  eligibleRuns,
+  RECENT_RUN_DAYS,
+  type DatedRun,
+} from "./layoffDetection";
 import type { ScheduledRunDay } from "./programTypes";
-import { isRunningBaseline, type RunningBaseline } from "./runningBaseline";
+import {
+  DONE_RUNG_SHARE,
+  isRunningBaseline,
+  type RunningBaseline,
+} from "./runningBaseline";
 import { weekMinutesOf } from "./sessionDose";
 
 /** How long a runner's runs besides the long one must average before one of
@@ -42,6 +57,11 @@ const STEP_BACK_SHARE = 0.75;
  *  last step may pass them by this much. A Tropos heuristic. */
 const BUILD_OVERSHOOT = 1.05;
 
+/** The weeks of saved runs that say how many days a person runs on, and how
+ *  long their midweek runs are: those a usual week is read from
+ *  (`RECENT_RUN_DAYS`). */
+const RECENT_WEEKS = RECENT_RUN_DAYS / 7;
+
 /** The easy runs' lengths, as the plan's ladder has them. */
 const EASY_LENGTHS = [30, 40, 50, 60, 75, 90] as const;
 
@@ -53,6 +73,44 @@ export interface OwnWeekMinutes {
   longerRuns: boolean;
   /** Whether an hour is about their ordinary run. */
   hourRuns: boolean;
+  /** The longest of their recent runs besides each week's longest, in
+   *  minutes; null with none saved. */
+  longestMidweek: number | null;
+}
+
+/** What the four weeks before `asOf` say of the runs besides each week's
+ *  longest: how long the longest of them was, and how many days a week the
+ *  person ran on, over the weeks they ran more than once. */
+function recentMidweek(
+  recent: { runs: readonly DatedRun[]; asOf: string } | null
+): { longest: number; runDays: number } | null {
+  if (!recent) return null;
+  const { runs, asOf } = recent;
+  const weeks = Array.from({ length: RECENT_WEEKS }, (_, i) => {
+    const day = (back: number) =>
+      localDateString(addLocalDays(parseLocalDate(asOf), -back));
+    const from = day(7 * (i + 1) - 1);
+    const to = day(7 * i);
+    return eligibleRuns(runs).filter(
+      (run) => run.date! >= from && run.date! <= to
+    );
+  });
+  const others = weeks.flatMap((week) =>
+    week
+      .map((run) => (run.duration ?? 0) / 60)
+      .sort((a, b) => b - a)
+      .slice(1)
+  );
+  if (others.length === 0) return null;
+  const days = weeks
+    .map((week) => new Set(week.map((run) => run.date)).size)
+    .filter((count) => count > 1);
+  return {
+    longest: Math.max(...others),
+    runDays: days.length
+      ? Math.round(days.reduce((sum, count) => sum + count, 0) / days.length)
+      : 0,
+  };
 }
 
 /**
@@ -60,18 +118,27 @@ export interface OwnWeekMinutes {
  * anyone else. A person building a routine or coming back is given less than
  * they say on purpose, and their week drops its faster running while their
  * climb holds it (`fitWeekToRunningBaseline`).
+ *
+ * Someone who drops to fewer run days than they have lately run on keeps
+ * runs of the length they do, not the old week's minutes on fewer days: a
+ * runner of 50-minute easy runs over five days who went to two was given a
+ * 90-minute one beside their long run.
  */
 export function ownWeekMinutes(
   baseline: RunningBaseline | null | undefined,
-  runDays: number
+  runDays: number,
+  recent: { runs: readonly DatedRun[]; asOf: string } | null = null
 ): OwnWeekMinutes | null {
   if (!isRunningBaseline(baseline) || baseline.experience !== "regular")
     return null;
+  const lately = recentMidweek(recent);
+  const days = Math.max(1, runDays - 1);
   const others =
     (baseline.weeklyMinutes - baseline.longestRunMinutes) /
-    Math.max(1, runDays - 1);
+    Math.max(days, (lately?.runDays ?? 0) - 1);
   return {
-    week: baseline.weeklyMinutes,
+    week: baseline.longestRunMinutes + others * days,
+    longestMidweek: lately?.longest ?? null,
     longerRuns: others >= LONGER_MIDWEEK_FROM_MINUTES,
     hourRuns: others >= HOUR_RUNS_FROM_MINUTES,
   };
@@ -162,6 +229,8 @@ export function fillToOwnWeek(
      *  back-to-back run, a hard day beside its long run. */
     keep: readonly (number | null)[];
     easyPaceSPerKm: number | null | undefined;
+    /** How many weeks after this one the week is: 0 for this week. */
+    weeksAhead: number;
   }
 ): ScheduledRunDay[] {
   const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
@@ -199,9 +268,18 @@ export function fillToOwnWeek(
         );
   /** The week's midweek long run grows first. */
   const midweekFirst = own.longerRuns && at.stage !== "stepBack";
+  /** A run no more than a step past the longest midweek run they have done,
+   *  and a step more each week ahead, as if each was run. */
+  const done = (own.longestMidweek ?? 0) / DONE_RUNG_SHARE;
+  const step = EASY_LENGTHS.filter((length) => length <= done).length - 1;
+  const reach =
+    own.longestMidweek === null
+      ? Infinity
+      : (EASY_LENGTHS[step + 1 + Math.max(0, at.weeksAhead)] ?? Infinity);
   const capOf = (day: number) =>
     Math.min(
       longest,
+      reach,
       midweekFirst && day === midweekLong ? MIDWEEK_LONG_MINUTES : EASY_MINUTES
     );
   const filled = [...week];

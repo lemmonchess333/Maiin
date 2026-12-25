@@ -496,10 +496,10 @@ describe("a new runner's runs after the run-walk weeks", () => {
 
   it("are no one else's", () => {
     expect(newRunnerBuildMinutes("2026-10-26", null)).toBeNull();
-    // Week 7 holds a time trial in place of its tempo (Run24 (4)), and a
-    // long run with race-pace blocks (B6).
+    // Week 7 holds a time trial in place of its tempo (Run24 (4)), and so a
+    // plain long run (B6).
     expect(plan("half", 16, null).weeks[6].map((r) => r.templateId)).toEqual([
-      "long_14k_hmp",
+      "long_14k",
       "easy_50",
       "time_trial_5k",
     ]);

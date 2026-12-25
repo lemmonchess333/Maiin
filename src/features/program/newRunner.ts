@@ -353,9 +353,11 @@ const DONE_MINUTES = 1 / 0.95;
 /**
  * A3: the most minutes the runs done say a new runner's run may take in the
  * week starting `weekKey`: the longest run in one go of the 30 days before
- * it (`LONGEST_RECENT_RUN_DAYS`) and `NEW_RUNNER_BUILD_MINUTES` more. Each
- * done week since a run adds its five minutes, which is the calendar's own
- * climb for someone who follows the plan: 20 minutes twice, then 30. One
+ * it (`LONGEST_RECENT_RUN_DAYS`) and `NEW_RUNNER_BUILD_MINUTES` more. A
+ * second done week that ran it as long adds five again, which is the
+ * calendar's own climb for someone who follows the plan: 20 minutes twice,
+ * then 30. No more than that: weeks whose long run was missed took the
+ * minutes ten past anything they had run, and more each week. One
  * week missed adds nothing, so its minutes come again, as a missed week of
  * the ladder does; after two or more the five are all. Never under the
  * run-walk ladder's last 20 minutes and five.
@@ -374,23 +376,41 @@ function minutesTheRunsAllow(
   const runningOn = [lastWeek, weekBefore(lastWeek)].some((key) =>
     isWeekDone(runs, key, runDays)
   );
-  /** The done weeks from `week` to the one before this. */
-  const doneSince = (week: string) => {
+  const goneFor = (run: DatedRun) => (secondsInOneGo(run) / 60) * DONE_MINUTES;
+  /** The done weeks from `week` to the one before this whose longest run was
+   *  as long as `minutes`. */
+  const doneSince = (week: string, minutes: number) => {
     let count = 0;
-    for (let key = lastWeek; key >= week; key = weekBefore(key))
-      if (isWeekDone(runs, key, runDays)) count += 1;
+    for (let key = lastWeek; key >= week; key = weekBefore(key)) {
+      const end = weekKeyAfter(key, 1);
+      if (
+        isWeekDone(runs, key, runDays) &&
+        runs.some(
+          (run) =>
+            run.date &&
+            run.date >= key &&
+            run.date < end &&
+            isVolumeEligible(run) &&
+            goneFor(run) >= minutes / DONE_MINUTES
+        )
+      )
+        count += 1;
+    }
     return count;
   };
   let most = FINAL_RUN_WALK_MINUTES + NEW_RUNNER_BUILD_MINUTES;
   for (const run of runs) {
     if (!run?.date || !isVolumeEligible(run)) continue;
     if (run.date < from || run.date >= weekKey) continue;
-    const minutes = Math.max(
-      FINAL_RUN_WALK_MINUTES,
-      (secondsInOneGo(run) / 60) * DONE_MINUTES
-    );
+    const minutes = Math.max(FINAL_RUN_WALK_MINUTES, goneFor(run));
     const weeks = runningOn
-      ? Math.max(1, doneSince(localWeekKey(parseLocalDate(run.date))))
+      ? Math.min(
+          2,
+          Math.max(
+            1,
+            doneSince(localWeekKey(parseLocalDate(run.date)), goneFor(run))
+          )
+        )
       : 1;
     most = Math.max(most, minutes + NEW_RUNNER_BUILD_MINUTES * weeks);
   }

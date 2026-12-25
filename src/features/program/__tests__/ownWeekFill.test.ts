@@ -206,6 +206,47 @@ describe("every regular runner's build", () => {
   });
 });
 
+/* Someone eleven weeks into a marathon on five days, midweek runs of 50
+   minutes at most, went to two days a week, and was given 90 minutes on one
+   of them. */
+describe("fewer run days than they have run on", () => {
+  const runs = [0, 1, 2, 3].flatMap((back) =>
+    [
+      [1, 40],
+      [2, 50],
+      [4, 40],
+      [5, 40],
+      [6, 100],
+    ].map(([day, minutes]) => {
+      const date = localDateString(
+        addLocalDays(parseLocalDate(START), day - 7 * (back + 1))
+      );
+      return {
+        id: date,
+        date,
+        distance: minutes * 180,
+        duration: minutes * 60,
+        source: "gps" as const,
+      };
+    })
+  );
+  const recent = { runs, asOf: START };
+  it("keeps the length of their runs, not the old week on fewer days", () => {
+    expect(ownWeekMinutes(start(270, 100), 5, recent)?.week).toBe(270);
+    expect(ownWeekMinutes(start(270, 100), 2, recent)).toEqual({
+      week: 142.5,
+      longerRuns: false,
+      hourRuns: false,
+      longestMidweek: 50,
+    });
+    // With no runs saved, the days and minutes they gave are their week.
+    expect(ownWeekMinutes(start(270, 100), 2)).toMatchObject({
+      week: 270,
+      longerRuns: true,
+    });
+  });
+});
+
 describe("who and when it does not top up", () => {
   it("someone building a routine or coming back keeps the plan's own size", () => {
     expect(ownWeekMinutes(start(300, 90, "building"), 5)).toBeNull();
@@ -214,12 +255,14 @@ describe("who and when it does not top up", () => {
       week: 300,
       longerRuns: false,
       hourRuns: false,
+      longestMidweek: null,
     });
     // 57 minutes a run: an hour is their ordinary run.
     expect(ownWeekMinutes(start(393, 108), 6)).toEqual({
       week: 393,
       longerRuns: false,
       hourRuns: true,
+      longestMidweek: null,
     });
   });
 
@@ -285,11 +328,17 @@ describe("fillToOwnWeek", () => {
     row(4, "easy_40", "easy"),
     row(0, "long_16k", "long"),
   ];
-  const ids = (longerRuns: boolean, own: number, hourRuns = true) =>
+  const ids = (
+    longerRuns: boolean,
+    own: number,
+    hourRuns = true,
+    longestMidweek: number | null = null,
+    weeksAhead = 0
+  ) =>
     fillToOwnWeek(
       week,
-      { week: own, longerRuns, hourRuns },
-      { stage: "base", keep: [], easyPaceSPerKm: 300 }
+      { week: own, longerRuns, hourRuns, longestMidweek },
+      { stage: "base", keep: [], easyPaceSPerKm: 300, weeksAhead }
     ).map((run) => run.templateId);
 
   it("leaves a week at or over their minutes alone", () => {
@@ -314,16 +363,24 @@ describe("fillToOwnWeek", () => {
     ]);
     const crowded = fillToOwnWeek(
       week.map((run) => (run.dayIndex === 4 ? { ...run, dayIndex: 3 } : run)),
-      { week: 300, longerRuns: false, hourRuns: false },
-      { stage: "base", keep: [], easyPaceSPerKm: 300 }
+      { week: 300, longerRuns: false, hourRuns: false, longestMidweek: null },
+      { stage: "base", keep: [], easyPaceSPerKm: 300, weeksAhead: 0 }
     );
     expect(crowded[2].templateId).toBe("easy_50");
+  });
+  it("goes a step past the longest midweek run done, and a step more each week", () => {
+    const thursday = (done: number, ahead: number) =>
+      ids(true, 600, true, done, ahead)[2];
+    expect(thursday(50, 0)).toBe("easy_60");
+    expect(thursday(49, 0)).toBe("easy_60");
+    expect(thursday(50, 1)).toBe("easy_75");
+    expect(thursday(20, 0)).toBe("easy_40");
   });
   it("gives a new length a new run id", () => {
     const [, , midweek] = fillToOwnWeek(
       week,
-      { week: 300, longerRuns: false, hourRuns: true },
-      { stage: "base", keep: [], easyPaceSPerKm: 300 }
+      { week: 300, longerRuns: false, hourRuns: true, longestMidweek: null },
+      { stage: "base", keep: [], easyPaceSPerKm: 300, weeksAhead: 0 }
     );
     expect(midweek.id).not.toBe(week[2].id);
   });
