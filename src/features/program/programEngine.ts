@@ -2361,6 +2361,12 @@ export function generateProgram(
     const namesLineUp = reference.every(
       (c) => (byName.get(c.dayName) ?? []).length > 0
     );
+    // A shorter week takes each day from the one it is named for, or as it
+    // always did where the names are another split's. Three days in the order
+    // Deadlift, Posterior, Squat brought down to two gave the deadlift day the
+    // Posterior day's Romanian deadlift, and the plan had no deadlift from the
+    // floor until the days changed again.
+    if (saved.length > reference.length && !namesLineUp) return saved;
     const dayAligned: WorkoutDay[] = [];
     if (namesLineUp) {
       const pool = new Map([...byName].map(([k, v]) => [k, [...v]]));
@@ -3214,6 +3220,30 @@ function withStepOffer(
   return top !== undefined && weakest >= top
     ? { ...next, stepOffer: { exerciseId, way: "harder" } }
     : next;
+}
+
+/**
+ * An easier step whose offer of the next one up was shown and not taken goes
+ * on climbing a rep a session, to `NO_LOAD_MAX_REPS`. The next step can be one
+ * the person can't be offered: already on the day, kit they don't have, or
+ * hard on a sore area. A beginner training on the floor stayed at 12 knee
+ * push-ups for good, with no line to say why (25 December 2026).
+ */
+export function pastOfferedStep(
+  next: ProgramExercise,
+  done: Pick<ProgramExercise, "exerciseId" | "stepOffer" | "reps">,
+  read: SessionRead
+): ProgramExercise {
+  // Shown last time, or gone with a session short of a rep on the way up.
+  const climbing = stepOfferOf(done)?.way === "harder" || done.reps > next.reps;
+  if (
+    !climbing ||
+    stepOfferOf(next)?.way !== "harder" ||
+    !isEasierStep(next.exerciseId)
+  )
+    return next;
+  const weakest = Math.min(...read.counted.map((set) => set.reps));
+  return { ...next, reps: Math.min(NO_LOAD_MAX_REPS, weakest + 1) };
 }
 
 /**

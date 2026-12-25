@@ -69,7 +69,7 @@ import {
   DEFAULT_PROGRAM_SETTINGS,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
-import { loadsTheLegs } from "./easierToday";
+import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import {
   lastLoadFor,
   planLoadFor,
@@ -1025,13 +1025,17 @@ export function keepWeekProgress(
     );
     if (named >= 0) target.set(index, claim(named));
   }
-  for (const { index } of marked) {
+  for (const { day, index } of marked) {
     if (target.has(index)) continue;
-    const placed =
-      index < days.length && !taken.has(index)
-        ? index
-        : days.findIndex((_, i) => !taken.has(i));
-    if (placed >= 0) target.set(index, claim(placed));
+    const legs = isLowerBodyDay(day);
+    const main = mainLegLift(day);
+    const sameMain = (i: number) => !!main && mainLegLift(days[i]) === main;
+    const alike = (i: number) => isLowerBodyDay(days[i]) === legs;
+    const left = [index, ...days.keys()].filter(
+      (i) => i < days.length && !taken.has(i)
+    );
+    const placed = left.find(sameMain) ?? left.find(alike) ?? left[0];
+    if (placed !== undefined) target.set(index, claim(placed));
   }
   for (const { day, index } of marked) {
     const i = target.get(index);
@@ -1046,6 +1050,11 @@ export function keepWeekProgress(
     ...(completedWorkoutId !== undefined ? { completedWorkoutId } : {}),
   }));
 }
+
+/** The leg lift a day leads with, among its main lifts. */
+const mainLegLift = (day: Pick<WorkoutDay, "exercises">): string | undefined =>
+  day.exercises.find((ex) => ex.isAccessory !== true && loadsTheLegs(ex))
+    ?.exerciseId;
 
 /** A week built again with as many days still to do as `before` had at
  *  most, the first of them; the rest are skipped. */
