@@ -46,7 +46,7 @@ export function SettingsGroup({
       {title && (
         <SectionHeading
           size={compact ? "compact" : "section"}
-          className={compact ? "px-1" : undefined}
+          className={compact ? "px-1 leading-snug" : undefined}
         >
           {title}
         </SectionHeading>

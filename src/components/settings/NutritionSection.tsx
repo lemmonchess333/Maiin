@@ -304,7 +304,7 @@ export default function NutritionSection({
                     "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     activityLevel === key
                       ? "bg-primary/10 text-foreground font-medium"
-                      : "bg-muted chip-edge text-muted-foreground hover:text-foreground"
+                      : "bg-muted/40 dark:bg-muted chip-edge text-muted-foreground hover:text-foreground"
                   )}
                 >
                   {label}
@@ -315,7 +315,7 @@ export default function NutritionSection({
 
           {/* TDEE Results */}
           <div className="grid grid-cols-2 gap-2">
-            <div className="bg-muted rounded-lg p-3 text-center chip-edge">
+            <div className="bg-muted/40 dark:bg-muted rounded-lg p-3 text-center chip-edge">
               <p className="text-lg font-bold text-foreground font-figure tabular-nums">
                 {formatCalories(tdee.bmr)}
               </p>
@@ -323,7 +323,7 @@ export default function NutritionSection({
                 Resting burn (BMR)
               </p>
             </div>
-            <div className="bg-muted rounded-lg p-3 text-center chip-edge">
+            <div className="bg-muted/40 dark:bg-muted rounded-lg p-3 text-center chip-edge">
               <p className="text-lg font-bold text-foreground font-figure tabular-nums">
                 {formatCalories(tdee.tdee)}
               </p>
@@ -357,7 +357,7 @@ export default function NutritionSection({
           </div>
 
           {/* Target weight stepper: 0.5 kg or 1 lb per tap. */}
-          <div className="flex items-center justify-between rounded-xl bg-muted/30 p-2">
+          <div className="flex items-center justify-between rounded-xl bg-muted/12 dark:bg-muted/30 p-2">
             <IconButton
               variant="outline"
               aria-label="Lower goal weight"
@@ -366,7 +366,7 @@ export default function NutritionSection({
                 haptic("light");
                 adjustGoalWeight(-1);
               }}
-              className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
+              className="rounded-lg bg-card border-border/50 dark:bg-card dark:border-transparent dark:shadow-[var(--ds-shadow-chip)]"
             />
             <div className="text-center">
               <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
@@ -386,7 +386,7 @@ export default function NutritionSection({
                 haptic("light");
                 adjustGoalWeight(1);
               }}
-              className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
+              className="rounded-lg bg-card border-border/50 dark:bg-card dark:border-transparent dark:shadow-[var(--ds-shadow-chip)]"
             />
           </div>
 
@@ -428,7 +428,7 @@ export default function NutritionSection({
           {/* Derived: direction → phase + the daily offset it produces */}
           {/* The figure goes under the phase, at the right, when the two no
             longer fit on one line (double text on a 320px phone). */}
-          <div className="rounded-xl bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <div className="rounded-xl bg-muted/12 dark:bg-muted/30 p-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <span className="text-xs text-muted-foreground">
               {goalPlan.direction === "lose"
                 ? "Losing"
@@ -464,7 +464,7 @@ export default function NutritionSection({
           {/* Calorie calculation chain. */}
           <div
             id="calorie-targets"
-            className="rounded-xl bg-muted/50 px-[12px] py-3 space-y-2"
+            className="rounded-xl bg-muted/20 dark:bg-muted/50 px-[12px] py-3 space-y-2"
           >
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs text-muted-foreground">

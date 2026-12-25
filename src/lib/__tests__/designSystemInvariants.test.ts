@@ -918,12 +918,21 @@ describe("DS ratchets — surface-level drift", () => {
     ).toEqual([]);
   });
 
-  it("text-lg does not appear (17 is text-base, 20 is text-h3)", () => {
+  it("text-lg does not appear (17 is text-base, 20 is text-h3) but in Nutrition's two burn figures", () => {
+    /* The calculator's BMR and TDEE keep the 18px they had: the owner chose
+       Settings, Nutrition's earlier layout and sizes on 25 December 2026
+       (DESIGN_DECISIONS §14av). */
     expect(
       offenders((src) =>
-        classNameChunks(src).filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+        classNameChunks(src)
+          .filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+          .map(() => "text-lg")
       )
-    ).toEqual([]);
+    ).toEqual(
+      Array<string>(2).fill(
+        "src/components/settings/NutritionSection.tsx: text-lg"
+      )
+    );
   });
 
   it("a heading size carries its own tracking and line height", () => {

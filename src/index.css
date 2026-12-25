@@ -291,28 +291,6 @@
   }
 }
 
-@utility compact-type {
-  /* The text steps from before 24 December 2026: 12, 14 and 16 where the
-     app's are 13, 15 and 17. For a screen the owner kept as it was, whose
-     first screen the larger steps push down (Settings, Nutrition; 25
-     December 2026). Still in rem, so it grows with the phone's text. */
-  --text-h1: calc(1rem + 15.25px);
-  --text-h1--line-height: 1.25;
-  --text-h1--letter-spacing: -0.025em;
-  --text-2xl: calc(1rem + 8px);
-  --text-2xl--letter-spacing: 0em;
-  --text-base: 1rem;
-  --text-base--line-height: 1.5;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: 1.4286;
-  --text-xs: 0.75rem;
-  --text-xs--line-height: 1.3333;
-  --text-micro: 0.75rem;
-  --text-micro--line-height: 1.35;
-  font-size: 1rem;
-  line-height: 1.5;
-}
-
 @utility fixed-type {
   /* A drawing of the phone's own screen (the Pro page's scan demo): a
      picture laid out in px and scaled as one, so what is inside keeps the
@@ -341,7 +319,48 @@
   --text-3xl: 32px;
   --text-4xl: 36px;
   --text-5xl: 48px;
+  /* The scale's own line heights, for a drawing inside `compact-type`. */
+  --text-h1--line-height: 1.125;
+  --text-h1--letter-spacing: -0.02em;
+  --text-body--line-height: 1.4;
+  --text-small--line-height: 1.4;
+  --text-micro--line-height: 1.385;
+  --text-xs--line-height: 1.385;
+  --text-sm--line-height: 1.4;
+  --text-base--line-height: 1.4;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl--line-height: 1.125;
+  --text-3xl--letter-spacing: -0.02em;
   font-size: 17px;
+}
+
+@utility compact-type {
+  /* The text steps from before 24 December 2026: 12, 14 and 16 where the
+     app's are 13, 15 and 17. For a screen the owner preferred as it was (25
+     December 2026), whose words the larger steps wrap and push off the
+     first screen. Still in rem, so it grows with the phone's text. */
+  --text-h1: calc(1rem + 15.25px);
+  --text-h1--line-height: 1.25;
+  --text-h1--letter-spacing: -0.025em;
+  --text-3xl: calc(1rem + 14px);
+  --text-3xl--line-height: 1.15;
+  --text-3xl--letter-spacing: 0em;
+  --text-2xl: calc(1rem + 8px);
+  --text-2xl--letter-spacing: 0em;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it

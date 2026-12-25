@@ -1216,3 +1216,12 @@ The league's card was taken off Together to keep the page calm, and nothing took
 The league page opens on what a league is (`LeagueIntro`) in place of three grey paragraphs: the five badges on the flat page with the person's own the largest, a heading, how points work in one line, what the league is waiting for, what joining shows and to whom, and Join, the page's one filled button. How a week moves you is two lines under it.
 
 Last week's result is revealed on the league page, not on Social, so its See your league closes it. The finish screens have no league line. The card, its loading shape and the finish's line are deleted.
+
+### 14av. Settings, Nutrition keeps its earlier layout (owner, 25 December 2026)
+
+Shown fifteen screens before and after the light pass, the owner preferred Nutrition as it was. The pass had led with the target in use at 48 px and split the page into three groups, which put the goal weight at the foot of the first screen.
+
+- **The order is the earlier one**: the daily burn calculator in its own card; then one card with the goal weight and its stepper, the weekly pace, the phase and its offset, the base and target lines, the three macros and the override; then Your foods. The stepper's buttons are white with their outline, the inner panels are a shade off the card, and a macro's mark is its dot.
+- **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), with 16 px between cards. `SettingsSection`, `SettingsGroup` and `SettingsRow` take `compact` for it. The other Settings pages keep the app's steps.
+- **The target in use is said in the status line** when it is not the sum's last line: "In use now: 2,200 kcal." ends it, where the line had room, so nothing moves.
+- **What it took from the light pass**: the shared colours, Barlow, the back button and the pantry row's name, "steady weight" in place of "0.00 kg/wk", and a target that is no longer saved over by opening the page.

@@ -212,11 +212,16 @@ describe.each(["light", "dark"] as const)(
 
 describe("no macro's colour is drawn as words", () => {
   it.each([
-    ["src/components/settings/NutritionSection.tsx", 3],
+    // The dot it had: the owner wanted that page back as it was (25 December
+    // 2026, DESIGN_DECISIONS §14av).
+    ["src/components/settings/NutritionSection.tsx", 3, "MacroDot"],
     // Its three are drawn from one list.
-    ["src/components/nutrition/PortionFigures.tsx", 1],
-  ] as const)("%s puts the swatch beside each macro's name", (f, count) => {
-    const src = readFileSync(resolve(process.cwd(), f), "utf8");
-    expect(src.match(/<MacroSwatch /g)?.length).toBe(count);
-  });
+    ["src/components/nutrition/PortionFigures.tsx", 1, "MacroSwatch"],
+  ] as const)(
+    "%s puts the swatch beside each macro's name",
+    (f, count, mark) => {
+      const src = readFileSync(resolve(process.cwd(), f), "utf8");
+      expect(src.match(new RegExp(`<${mark} `, "g"))?.length).toBe(count);
+    }
+  );
 });
