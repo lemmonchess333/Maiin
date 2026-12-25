@@ -302,12 +302,14 @@ describe("set completion through row controls", () => {
     await vi.waitFor(() =>
       expect(activeRow()).toHaveAttribute("data-set-active", "true")
     );
-    // The whole row, its plates and effort with it, once: the tint is
-    // see-through, so a part tinted again would draw darker.
-    expect(activeRow()?.className).toContain("bg-lifting/10");
-    expect(activeRow()?.innerHTML).not.toMatch(/"[^"]*(?<!:)bg-lifting\/10/);
+    // Once: the tint is see-through, so a part tinted again would draw
+    // darker.
+    expect(activeRow()?.firstElementChild?.className).toContain(
+      "bg-lifting/10"
+    );
+    expect(activeRow()?.innerHTML.match(/bg-lifting\/10/g)).toHaveLength(1);
     expect(doneRow()).not.toHaveAttribute("data-set-active");
-    expect(doneRow()?.className).not.toContain("bg-lifting/10");
+    expect(doneRow()?.innerHTML).not.toContain("bg-lifting/10");
     expect(
       screen.getByRole("button", { name: "Edit completed set 1" })
     ).toBeInTheDocument();

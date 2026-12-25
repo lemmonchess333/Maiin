@@ -3203,8 +3203,8 @@ export default function WorkoutSession({
               />
             </div>
           </div>
-          {/* As tall as the best's pill, which ran 3px under Finish, in the
-            line's own place. */}
+          {/* As tall as the best's pill, in the line's own place. The pill
+            stands 4px lower: it ran 3px under Finish. */}
           <div className="relative -my-1 flex min-h-7 items-center">
             <div
               className={cn(
@@ -3220,7 +3220,7 @@ export default function WorkoutSession({
                 work={sessionWorkFigure}
               />
             </div>
-            <div className="pointer-events-none absolute inset-0 flex items-center">
+            <div className="pointer-events-none absolute inset-0 flex translate-y-1 items-center">
               <NewBestMoment
                 variant="pill"
                 moment={newBest}
@@ -3667,224 +3667,232 @@ export default function WorkoutSession({
                               key={setIdx}
                               data-set-row={setIdx}
                               data-set-active={isActive ? "true" : undefined}
-                              className={cn(
-                                "transition-colors",
+                              className={
                                 setIdx === 0
                                   ? "scroll-mt-12 scroll-mb-4"
-                                  : "scroll-my-4",
-                                // On the whole row, once: the tint is see-
-                                // through, so two parts of it that met by a
-                                // pixel drew a line between them.
-                                isActive && "bg-lifting/10"
-                              )}
+                                  : "scroll-my-4"
+                              }
                             >
+                              {/* The set and the best it would be, tinted
+                                once: the tint is see-through, so two parts
+                                of it that met by a pixel drew a line between
+                                them. Its effort stands under it, plain. */}
                               <div
                                 className={cn(
-                                  columns,
-                                  "px-3 py-1 short:py-0.5"
+                                  "transition-colors",
+                                  isActive && "bg-lifting/10"
                                 )}
                               >
-                                <button
-                                  type="button"
-                                  aria-label={`${name}${
-                                    type === "dropset" || type === "failure"
-                                      ? `, ${lowerFirst(SET_TYPE_COPY[type].name)}`
-                                      : ""
-                                  }. Change set type`}
-                                  aria-haspopup="dialog"
-                                  onClick={() => {
-                                    haptic("light");
-                                    setTypeSheet(setIdx);
-                                  }}
-                                  className="mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+                                <div
+                                  className={cn(
+                                    columns,
+                                    "px-3 py-1 short:py-0.5"
+                                  )}
                                 >
-                                  <SetTypeChip
-                                    type={type}
-                                    label={setBadge(currentSets, setIdx)}
-                                    className="h-[32px] w-auto min-w-[32px] bg-transparent px-1 text-base"
-                                  />
-                                </button>
-                                {priorLabel === null ? (
-                                  <span
-                                    className="block text-center text-small text-muted-foreground @max-[19em]:hidden"
-                                    aria-hidden="true"
-                                  >
-                                    —
-                                  </span>
-                                ) : set.completed || !canFill ? (
-                                  <span
-                                    className={cn(
-                                      "flex min-h-[44px] w-full items-center justify-center truncate text-center text-small font-mono tabular-nums text-muted-foreground",
-                                      "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:justify-start @max-[19em]:text-left"
-                                    )}
-                                  >
-                                    <span className="mr-1 hidden @max-[19em]:inline font-sans">
-                                      Last
-                                    </span>
-                                    {priorLabel}
-                                  </span>
-                                ) : (
                                   <button
                                     type="button"
-                                    aria-label={`Last time ${priorLabel}. Use it for ${lowerFirst(name)}`}
+                                    aria-label={`${name}${
+                                      type === "dropset" || type === "failure"
+                                        ? `, ${lowerFirst(SET_TYPE_COPY[type].name)}`
+                                        : ""
+                                    }. Change set type`}
+                                    aria-haspopup="dialog"
                                     onClick={() => {
-                                      if (!prior) return;
-                                      haptic("select");
-                                      if (currentSetIndex !== setIdx) {
-                                        setCurrentSetIndex(setIdx);
-                                      }
-                                      if (
-                                        !isTimedExercise &&
-                                        (prior.weight > 0 ||
-                                          (prior.weight === 0 &&
-                                            currentExercise &&
-                                            isBodyweightExerciseId(
-                                              currentExercise.exerciseId
-                                            )))
-                                      ) {
+                                      haptic("light");
+                                      setTypeSheet(setIdx);
+                                    }}
+                                    className="mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+                                  >
+                                    <SetTypeChip
+                                      type={type}
+                                      label={setBadge(currentSets, setIdx)}
+                                      className="h-[32px] w-auto min-w-[32px] bg-transparent px-1 text-base"
+                                    />
+                                  </button>
+                                  {priorLabel === null ? (
+                                    <span
+                                      className="block text-center text-small text-muted-foreground @max-[19em]:hidden"
+                                      aria-hidden="true"
+                                    >
+                                      —
+                                    </span>
+                                  ) : set.completed || !canFill ? (
+                                    <span
+                                      className={cn(
+                                        "flex min-h-[44px] w-full items-center justify-center truncate text-center text-small font-mono tabular-nums text-muted-foreground",
+                                        "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:justify-start @max-[19em]:text-left"
+                                      )}
+                                    >
+                                      <span className="mr-1 hidden @max-[19em]:inline font-sans">
+                                        Last
+                                      </span>
+                                      {priorLabel}
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`Last time ${priorLabel}. Use it for ${lowerFirst(name)}`}
+                                      onClick={() => {
+                                        if (!prior) return;
+                                        haptic("select");
+                                        if (currentSetIndex !== setIdx) {
+                                          setCurrentSetIndex(setIdx);
+                                        }
+                                        if (
+                                          !isTimedExercise &&
+                                          (prior.weight > 0 ||
+                                            (prior.weight === 0 &&
+                                              currentExercise &&
+                                              isBodyweightExerciseId(
+                                                currentExercise.exerciseId
+                                              )))
+                                        ) {
+                                          updateSetLog(
+                                            currentExIndex,
+                                            setIdx,
+                                            "weight",
+                                            prior.weight
+                                          );
+                                        }
                                         updateSetLog(
                                           currentExIndex,
                                           setIdx,
-                                          "weight",
-                                          prior.weight
+                                          "reps",
+                                          prior.reps
                                         );
-                                      }
+                                      }}
+                                      className={cn(
+                                        "min-h-[44px] w-full truncate rounded-lg text-center text-small font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-70",
+                                        "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:text-left",
+                                        "text-muted-foreground"
+                                      )}
+                                    >
+                                      <span className="mr-1 hidden @max-[19em]:inline font-sans">
+                                        Last
+                                      </span>
+                                      {priorLabel}
+                                    </button>
+                                  )}
+                                  <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    value={
+                                      kitLoadIn(
+                                        set.weight,
+                                        liftUnit,
+                                        currentExercise.exerciseId
+                                      ) || ""
+                                    }
+                                    placeholder={
+                                      set.weight === 0 ? emptyWeight : ""
+                                    }
+                                    aria-label={`${name} weight`}
+                                    onFocus={() => {
+                                      if (
+                                        !set.completed &&
+                                        currentSetIndex !== setIdx
+                                      )
+                                        setCurrentSetIndex(setIdx);
+                                    }}
+                                    onChange={(e) => {
+                                      if (
+                                        !set.completed &&
+                                        currentSetIndex !== setIdx
+                                      )
+                                        setCurrentSetIndex(setIdx);
+                                      updateSetLog(
+                                        currentExIndex,
+                                        setIdx,
+                                        "weight",
+                                        kitLoadToKg(
+                                          Number(e.target.value) || 0,
+                                          liftUnit,
+                                          currentExercise.exerciseId
+                                        )
+                                      );
+                                    }}
+                                    disabled={set.completed}
+                                    className={cn(
+                                      isActive
+                                        ? cn(FIELD_EDGE, "bg-muted")
+                                        : "border border-transparent bg-transparent",
+                                      "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    )}
+                                  />
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    value={set.reps || ""}
+                                    aria-label={`${name} ${
+                                      isTimedExercise ? "seconds" : "reps"
+                                    }`}
+                                    onFocus={() => {
+                                      if (
+                                        !set.completed &&
+                                        currentSetIndex !== setIdx
+                                      )
+                                        setCurrentSetIndex(setIdx);
+                                    }}
+                                    onChange={(e) => {
+                                      if (
+                                        !set.completed &&
+                                        currentSetIndex !== setIdx
+                                      )
+                                        setCurrentSetIndex(setIdx);
                                       updateSetLog(
                                         currentExIndex,
                                         setIdx,
                                         "reps",
-                                        prior.reps
+                                        Number(e.target.value) || 0
                                       );
                                     }}
+                                    disabled={set.completed}
                                     className={cn(
-                                      "min-h-[44px] w-full truncate rounded-lg text-center text-small font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-70",
-                                      "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:text-left",
-                                      "text-muted-foreground"
+                                      isActive
+                                        ? cn(FIELD_EDGE, "bg-muted")
+                                        : "border border-transparent bg-transparent",
+                                      "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                     )}
-                                  >
-                                    <span className="mr-1 hidden @max-[19em]:inline font-sans">
-                                      Last
-                                    </span>
-                                    {priorLabel}
-                                  </button>
-                                )}
-                                <input
-                                  type="number"
-                                  inputMode="decimal"
-                                  value={
-                                    kitLoadIn(
-                                      set.weight,
-                                      liftUnit,
-                                      currentExercise.exerciseId
-                                    ) || ""
-                                  }
-                                  placeholder={
-                                    set.weight === 0 ? emptyWeight : ""
-                                  }
-                                  aria-label={`${name} weight`}
-                                  onFocus={() => {
-                                    if (
-                                      !set.completed &&
-                                      currentSetIndex !== setIdx
-                                    )
-                                      setCurrentSetIndex(setIdx);
-                                  }}
-                                  onChange={(e) => {
-                                    if (
-                                      !set.completed &&
-                                      currentSetIndex !== setIdx
-                                    )
-                                      setCurrentSetIndex(setIdx);
-                                    updateSetLog(
-                                      currentExIndex,
-                                      setIdx,
-                                      "weight",
-                                      kitLoadToKg(
-                                        Number(e.target.value) || 0,
-                                        liftUnit,
-                                        currentExercise.exerciseId
-                                      )
-                                    );
-                                  }}
-                                  disabled={set.completed}
-                                  className={cn(
-                                    isActive
-                                      ? cn(FIELD_EDGE, "bg-muted")
-                                      : "border border-transparent bg-transparent",
-                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                  )}
-                                />
-                                <input
-                                  type="number"
-                                  inputMode="numeric"
-                                  value={set.reps || ""}
-                                  aria-label={`${name} ${
-                                    isTimedExercise ? "seconds" : "reps"
-                                  }`}
-                                  onFocus={() => {
-                                    if (
-                                      !set.completed &&
-                                      currentSetIndex !== setIdx
-                                    )
-                                      setCurrentSetIndex(setIdx);
-                                  }}
-                                  onChange={(e) => {
-                                    if (
-                                      !set.completed &&
-                                      currentSetIndex !== setIdx
-                                    )
-                                      setCurrentSetIndex(setIdx);
-                                    updateSetLog(
-                                      currentExIndex,
-                                      setIdx,
-                                      "reps",
-                                      Number(e.target.value) || 0
-                                    );
-                                  }}
-                                  disabled={set.completed}
-                                  className={cn(
-                                    isActive
-                                      ? cn(FIELD_EDGE, "bg-muted")
-                                      : "border border-transparent bg-transparent",
-                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                  )}
-                                />
-                                <SetCheck
-                                  key={`${currentExIndex}:${setIdx}`}
-                                  completed={set.completed}
-                                  completeLabel={`Mark ${lowerFirst(name)} complete`}
-                                  editLabel={`Edit completed ${lowerFirst(name)}`}
-                                  best={isBest}
-                                  guideAnchor={
-                                    setHelpRequest === 0 &&
-                                    firstWorkout &&
-                                    currentExIndex === 0 &&
-                                    setIdx === currentSetIndex
-                                      ? "first-set"
-                                      : undefined
-                                  }
-                                  onComplete={() => {
-                                    stopRest();
-                                    void completeSet(setIdx);
-                                  }}
-                                  onEdit={() => {
-                                    haptic("light");
-                                    setEditingSet({
-                                      exIdx: currentExIndex,
-                                      setIdx,
-                                    });
-                                  }}
-                                />
-                              </div>
-                              {isActive && currentExercise && (
-                                <div className={cn(rowPreview && "px-3 pb-2")}>
-                                  <LivePRPreviewPill
-                                    setKey={`${currentExIndex}:${setIdx}`}
-                                    exerciseId={currentExercise.exerciseId}
-                                    preview={rowPreview}
+                                  />
+                                  <SetCheck
+                                    key={`${currentExIndex}:${setIdx}`}
+                                    completed={set.completed}
+                                    completeLabel={`Mark ${lowerFirst(name)} complete`}
+                                    editLabel={`Edit completed ${lowerFirst(name)}`}
+                                    best={isBest}
+                                    guideAnchor={
+                                      setHelpRequest === 0 &&
+                                      firstWorkout &&
+                                      currentExIndex === 0 &&
+                                      setIdx === currentSetIndex
+                                        ? "first-set"
+                                        : undefined
+                                    }
+                                    onComplete={() => {
+                                      stopRest();
+                                      void completeSet(setIdx);
+                                    }}
+                                    onEdit={() => {
+                                      haptic("light");
+                                      setEditingSet({
+                                        exIdx: currentExIndex,
+                                        setIdx,
+                                      });
+                                    }}
                                   />
                                 </div>
-                              )}
+                                {isActive && currentExercise && (
+                                  <div
+                                    className={cn(rowPreview && "px-3 pb-2")}
+                                  >
+                                    <LivePRPreviewPill
+                                      setKey={`${currentExIndex}:${setIdx}`}
+                                      exerciseId={currentExercise.exerciseId}
+                                      preview={rowPreview}
+                                    />
+                                  </div>
+                                )}
+                              </div>
                               {showRPE &&
                                 !set.completed &&
                                 set.type !== "warmup" && (
@@ -4310,7 +4318,7 @@ export default function WorkoutSession({
               return (
                 <Button
                   variant="neutral"
-                  className="h-auto min-w-0 flex-1 py-2 text-base @max-[14em]:px-3 @max-[14em]:[&>span:has(>svg)]:hidden"
+                  className="h-auto min-w-0 flex-1 py-2 text-base @max-[19em]:px-2 @max-[14em]:px-3 @max-[14em]:[&>span:has(>svg)]:hidden"
                   fullWidth
                   onClick={() => {
                     stopRest();
