@@ -58,10 +58,10 @@ import { cancelNotification } from "@/lib/notifications";
 import { STREAK_NOTIFICATION_ID } from "@/hooks/streakNotificationId";
 import { earlyDaysOf, keptEarlyDays, storedEarlyDays } from "./earlyLogDays";
 import {
-  isPlannedRestDay,
   keptThroughAfter,
   planHoldsSessions,
-  plannedRestDays,
+  quietDay,
+  quietDays,
   withoutPause,
   type StreakPlan,
 } from "./restDays";
@@ -309,8 +309,14 @@ export interface StreakSpan {
    */
   restDates: string[];
   /**
-   * The day the streak ends on: today when today is logged or a rest day,
-   * else yesterday. Null when the streak is 0.
+   * The days in the span with no log that the plan held because the person
+   * was ill or hurt (D2, `restDays.ts`), newest-first. The streak stands
+   * still over each: `streak` does not count it.
+   */
+  heldDates: string[];
+  /**
+   * The day the streak ends on: today when today is logged, a rest day or a
+   * held one, else yesterday. Null when the streak is 0.
    */
   endDate: string | null;
   /**
@@ -321,13 +327,14 @@ export interface StreakSpan {
   lastActiveDate: string | null;
 }
 
-/** No rest days: a person with no plan, and every walk before App1 Q32. */
+/** No rest days, and none held: a person with no plan. */
 const NO_REST_DAYS: ReadonlySet<string> = new Set();
 
 const ZERO_SPAN: StreakSpan = {
   streak: 0,
   bridgedDates: [],
   restDates: [],
+  heldDates: [],
   endDate: null,
   lastActiveDate: null,
 };
@@ -358,7 +365,9 @@ export interface StreakAnchor {
  * grace and is still a calendar day, so the grace's spacing counts it; a
  * second forgiven day also needs a logged day since the first. Like
  * a bridged day, a rest day waits for an older active day to confirm it: a
- * streak never starts on rest.
+ * streak never starts on rest. A held day (`heldDays`, D2) is passed over: it
+ * neither breaks the streak nor adds to it, so an illness of any length
+ * leaves the count where it was.
  *
  * `now` is injectable for deterministic tests; production callers omit it.
  *
@@ -383,13 +392,15 @@ export function computeStreakSpan(
   activeDates: Set<string>,
   now: Date = new Date(),
   anchor?: StreakAnchor,
-  restDays: ReadonlySet<string> = NO_REST_DAYS
+  restDays: ReadonlySet<string> = NO_REST_DAYS,
+  heldDays: ReadonlySet<string> = NO_REST_DAYS
 ): StreakSpan {
   if (activeDates.size === 0) return ZERO_SPAN;
 
   const today = format(now, "yyyy-MM-dd");
   const yesterday = yesterdayKey(now);
-  const kept = (key: string) => activeDates.has(key) || restDays.has(key);
+  const kept = (key: string) =>
+    activeDates.has(key) || restDays.has(key) || heldDays.has(key);
 
   let endKey: string;
   if (kept(today)) {
@@ -417,6 +428,8 @@ export function computeStreakSpan(
   let pendingBridged: string[] = [];
   const rested: string[] = [];
   let pendingRested: string[] = [];
+  const held: string[] = [];
+  let pendingHeld: string[] = [];
   let lastActive: string | null = null;
 
   const confirmPending = () => {
@@ -426,6 +439,8 @@ export function computeStreakSpan(
     pendingBridged = [];
     rested.push(...pendingRested);
     pendingRested = [];
+    held.push(...pendingHeld);
+    pendingHeld = [];
   };
   const span = (count: number): StreakSpan =>
     count > 0
@@ -433,6 +448,7 @@ export function computeStreakSpan(
           streak: count,
           bridgedDates: bridged,
           restDates: rested,
+          heldDates: held,
           endDate: endKey,
           lastActiveDate: lastActive,
         }
@@ -492,6 +508,9 @@ export function computeStreakSpan(
       pendingRested.push(cursorKey);
       const credited = creditAnchoredRest();
       if (credited) return credited;
+    } else if (heldDays.has(cursorKey)) {
+      // Held: not counted here, nor in an anchored span it sits inside.
+      pendingHeld.push(cursorKey);
     } else {
       // Non-active day — bridge it only if far enough from the last grace,
       // with a logged day between.
@@ -514,20 +533,23 @@ export function computeStreakSpan(
  * every calendar day through its last one, so when that day is no longer
  * active (its only log deleted) the same span still certifies the streak
  * through the latest active day inside it, that many days shorter: 200
- * ending today is 199 ending yesterday. Without this the walk fell back to
+ * ending today is 199 ending yesterday. A held day is not one of the count,
+ * so it is stepped over. Without this the walk fell back to
  * what the window can see, and the save then stored that over the
  * certificate. Null when no active day inside the span is left.
  */
 function attestedAnchor(
   activeDates: Set<string>,
-  anchor: StreakAnchor
+  anchor: StreakAnchor,
+  heldDays: ReadonlySet<string>
 ): StreakAnchor | null {
   if (activeDates.has(anchor.lastActiveDate)) return anchor;
   const end = parseLocalDate(anchor.lastActiveDate);
-  for (let back = 1; back < anchor.streak; back++) {
+  let left = anchor.streak - 1;
+  for (let back = 1; left > 0; back++) {
     const day = localDateString(addLocalDays(end, -back));
-    if (activeDates.has(day))
-      return { streak: anchor.streak - back, lastActiveDate: day };
+    if (activeDates.has(day)) return { streak: left, lastActiveDate: day };
+    if (!heldDays.has(day)) left--;
   }
   return null;
 }
@@ -560,19 +582,32 @@ export function computeStreakSpanAnchored(
   activeDates: Set<string>,
   anchor: StreakAnchor | null | undefined,
   now: Date = new Date(),
-  restDays: ReadonlySet<string> = NO_REST_DAYS
+  restDays: ReadonlySet<string> = NO_REST_DAYS,
+  heldDays: ReadonlySet<string> = NO_REST_DAYS
 ): StreakSpan {
-  const pure = computeStreakSpan(activeDates, now, undefined, restDays);
+  const pure = computeStreakSpan(
+    activeDates,
+    now,
+    undefined,
+    restDays,
+    heldDays
+  );
   if (!anchor) return pure;
   if (!Number.isFinite(anchor.streak) || anchor.streak <= 0) return pure;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor.lastActiveDate)) return pure;
-  const attested = attestedAnchor(activeDates, anchor);
+  const attested = attestedAnchor(activeDates, anchor, heldDays);
   // Early-out, not a guard: the walk credits the anchor only on a day the
   // active set already attests (the branch lives inside the has() check),
   // so an unattested anchor can never alter the result — skipping the
   // second walk here just saves the work of proving that.
   if (!attested) return pure;
-  const anchored = computeStreakSpan(activeDates, now, attested, restDays);
+  const anchored = computeStreakSpan(
+    activeDates,
+    now,
+    attested,
+    restDays,
+    heldDays
+  );
   if (anchored.streak < pure.streak) return pure;
   // The anchored walk stops at the stored pair, which once saved is today
   // or yesterday, so on its own it names no covered day. The plain walk
@@ -583,6 +618,7 @@ export function computeStreakSpanAnchored(
     ...anchored,
     bridgedDates: newestFirst(anchored.bridgedDates, pure.bridgedDates),
     restDates: newestFirst(anchored.restDates, pure.restDates),
+    heldDates: newestFirst(anchored.heldDates, pure.heldDates),
   };
 }
 
@@ -607,7 +643,9 @@ export interface StreakState {
    * The pair to persist: the streak through its last logged day, with that
    * day. Null leaves the stored pair as it is (a streak already broken).
    * Rest days after the last logged day are not in it: they are walked again
-   * from the plan, so the pair always ends on a day with a log.
+   * from the plan, so the pair always ends on a day with a log. Nor does it
+   * count a held day anywhere in the span, so the streak badges the server
+   * awards from it (functions/lib/badgeAwards.js) cannot grow through one.
    */
   anchor: StreakAnchor | null;
   /**
@@ -618,7 +656,8 @@ export interface StreakState {
 }
 
 /** The pair a span stores: its count through its last logged day. Every
- *  day after that one is a rest day or a forgiven one the span counts. */
+ *  day after that one is a rest day or a forgiven one the span counts, or a
+ *  held one it does not. */
 function anchorOf(span: StreakSpan): StreakAnchor | null {
   if (span.streak <= 0 || !span.lastActiveDate) return null;
   const last = span.lastActiveDate;
@@ -640,16 +679,24 @@ function anchorOf(span: StreakSpan): StreakAnchor | null {
  * against the day before, so the next day read 103 for 102.
  *
  * `restDays` are the plan's rest days over the days read (App1 Q32,
- * `restDays.ts`); none for a person with no plan.
+ * `restDays.ts`), and `heldDays` those it held for being ill or hurt; none
+ * for a person with no plan.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function computeStreakState(
   activeDates: Set<string>,
   stored: StreakAnchor | null | undefined,
   now: Date = new Date(),
-  restDays: ReadonlySet<string> = NO_REST_DAYS
+  restDays: ReadonlySet<string> = NO_REST_DAYS,
+  heldDays: ReadonlySet<string> = NO_REST_DAYS
 ): StreakState {
-  const live = computeStreakSpanAnchored(activeDates, stored, now, restDays);
+  const live = computeStreakSpanAnchored(
+    activeDates,
+    stored,
+    now,
+    restDays,
+    heldDays
+  );
   const liveAnchor = anchorOf(live);
   if (liveAnchor) {
     return {
@@ -667,7 +714,8 @@ export function computeStreakState(
     activeDates,
     stored,
     yesterday,
-    restDays
+    restDays,
+    heldDays
   );
   const heldAnchor = anchorOf(held);
   return heldAnchor
@@ -742,7 +790,7 @@ export function computePublicStreak(
     parseLocalDate(todayKey),
     unsaid === plan
       ? rest
-      : plannedRestDays(unsaid, streakWindowStart(todayKey), todayKey, todayKey)
+      : quietDays(unsaid, streakWindowStart(todayKey), todayKey, todayKey).rest
   );
   const anchor = state.anchor ?? from;
   const current = state.live.streak;
@@ -779,20 +827,22 @@ export function streakAcross(
   stored: StreakAnchor | null | undefined,
   day: string,
   now: Date = new Date(),
-  restDays: ReadonlySet<string> = NO_REST_DAYS
+  restDays: ReadonlySet<string> = NO_REST_DAYS,
+  heldDays: ReadonlySet<string> = NO_REST_DAYS
 ): { before: number; after: number } {
   const before = computeStreakState(
     new Set(activeDates),
     stored,
     now,
-    restDays
+    restDays,
+    heldDays
   ).savable;
   if (activeDates.has(day)) return { before, after: before };
   const withDay = new Set(activeDates);
   withDay.add(day);
   return {
     before,
-    after: computeStreakState(withDay, stored, now, restDays).savable,
+    after: computeStreakState(withDay, stored, now, restDays, heldDays).savable,
   };
 }
 
@@ -1145,8 +1195,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     }),
     [planProfile, program]
   );
-  const restDays = useMemo(
-    () => plannedRestDays(plan, windowStart, todayKey, todayKey),
+  const { rest: restDays, held: heldDays } = useMemo(
+    () => quietDays(plan, windowStart, todayKey, todayKey),
     [plan, windowStart, todayKey]
   );
 
@@ -1186,6 +1236,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     totalActiveDays,
     bridgedDates,
     restDates,
+    heldDates,
   } = useMemo(() => {
     if (!allLoaded) {
       return {
@@ -1198,6 +1249,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
         totalActiveDays: 0,
         bridgedDates: [] as string[],
         restDates: [] as string[],
+        heldDates: [] as string[],
       };
     }
     const set = computeActiveDateSet(workouts, runs, meals);
@@ -1214,7 +1266,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       set,
       storedAnchor,
       parseLocalDate(todayKey),
-      restDays
+      restDays,
+      heldDays
     );
     return {
       activeDateSet: set,
@@ -1236,6 +1289,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       totalActiveDays: set.size,
       bridgedDates: state.live.bridgedDates,
       restDates: state.live.restDates,
+      heldDates: state.live.heldDates,
     };
   }, [
     todayKey,
@@ -1247,6 +1301,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     storedLongest,
     storedPublic,
     restDays,
+    heldDays,
     plan,
   ]);
 
@@ -1263,10 +1318,19 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
             storedAnchor,
             day,
             parseLocalDate(todayKey),
-            restDays
+            restDays,
+            heldDays
           )
         : null,
-    [allLoaded, readFailed, activeDateSet, storedAnchor, todayKey, restDays]
+    [
+      allLoaded,
+      readFailed,
+      activeDateSet,
+      storedAnchor,
+      todayKey,
+      restDays,
+      heldDays,
+    ]
   );
 
   // The food days (`foodDay.ts`): dates whose logged meals reach 800 kcal,
@@ -1362,18 +1426,20 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     return activeDateSet.has(todayKey);
   }, [allLoaded, activeDateSet, todayKey]);
 
-  // Today is one of the plan's rest days (App1 Q32): the streak asks for
-  // nothing today, so nothing reminds the person to keep it. Tomorrow too,
-  // for the reminder armed today for tomorrow evening.
-  const restToday = allLoaded && restDays.has(todayKey);
+  // Today is one of the plan's rest days (App1 Q32), or held for being ill or
+  // hurt (D2): the streak asks for nothing today, so nothing reminds the
+  // person to keep it. Tomorrow too, for the reminder armed today for
+  // tomorrow evening.
+  const restToday =
+    allLoaded && (restDays.has(todayKey) || heldDays.has(todayKey));
   const restTomorrow = useMemo(
     () =>
       allLoaded &&
-      isPlannedRestDay(
+      quietDay(
         localDateString(addLocalDays(parseLocalDate(todayKey), 1)),
         plan,
         todayKey
-      ),
+      ) !== null,
     [allLoaded, plan, todayKey]
   );
 
@@ -1408,10 +1474,18 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       augmented,
       storedAnchor,
       new Date(),
-      restDays
+      restDays,
+      heldDays
     ).streak;
     return restored >= 3 ? restored : 0;
-  }, [allLoaded, currentStreak, activeDateSet, storedAnchor, restDays]);
+  }, [
+    allLoaded,
+    currentStreak,
+    activeDateSet,
+    storedAnchor,
+    restDays,
+    heldDays,
+  ]);
 
   // Merge streakData.badges with BADGE_DEFINITIONS order (streakData.badges
   // is already in definition order from the merge above, so this is a
@@ -1649,7 +1723,10 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       bridgedDates,
       /** The plan's rest days the current streak counts, newest first. */
       restDates,
-      /** Today is one of the plan's rest days, which keep the streak. */
+      /** The days it stood still over, ill or hurt, newest first. */
+      heldDates,
+      /** Today is one of the plan's rest days, or held for being ill or
+       *  hurt: the streak asks for no log. */
       restToday,
       /** Tomorrow is one of them. */
       restTomorrow,
@@ -1683,6 +1760,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       activeDateSet,
       bridgedDates,
       restDates,
+      heldDates,
       restToday,
       restTomorrow,
       coversRestDays,

@@ -234,6 +234,7 @@ vi.mock("@/features/streaks/useStreaks", () => ({
     activeDates: new Set<string>(),
     bridgedDates: [],
     restDates: [],
+    heldDates: [],
     coversRestDays: false,
     newBadge: null,
     dismissNewBadge: vi.fn(),

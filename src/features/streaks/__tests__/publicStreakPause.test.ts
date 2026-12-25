@@ -17,7 +17,7 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { plannedRestDays, type StreakPlan } from "../restDays";
+import { quietDays, type StreakPlan } from "../restDays";
 import {
   computePublicStreak,
   computeStreakState,
@@ -59,7 +59,7 @@ function publicDays(
       programState: stateOn(n),
     };
     const now = parseLocalDate(today);
-    const rest = plannedRestDays(plan, START, today, today);
+    const { rest, held } = quietDays(plan, START, today, today);
     const shown = computePublicStreak(
       logged,
       { anchor, longest, shown: stored },
@@ -68,7 +68,7 @@ function publicDays(
       rest
     );
     stored = shown.store;
-    const own = computeStreakState(logged, anchor, now, rest);
+    const own = computeStreakState(logged, anchor, now, rest, held);
     anchor = own.anchor ?? anchor;
     longest = Math.max(longest, own.live.streak, anchor?.streak ?? 0);
     const { current, longest: best, through } = shown;

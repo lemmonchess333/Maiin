@@ -1261,7 +1261,7 @@ export interface ProgramState {
   easyRaceOn?: string;
   /**
    * D2: the stretches the plan itself held no runs, oldest first, so their
-   * weeks read as rest once the runs are back (`runsOffInWeek`). `until` is
+   * weeks are not read as missed once the runs are back (`runsOffInWeek`). `until` is
    * the day they came back, or the day something else was said. `lifts` says the
    * lifts waited with them, which only an illness makes them do. Written by
    * `runPauseChange.ts`.

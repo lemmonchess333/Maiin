@@ -138,6 +138,34 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
     expect(readDoc("users/lifter/public/profile")).toBeUndefined();
   });
 
+  it("ill, it stands still: nothing is added, stored or asked for", async () => {
+    h.profile = lifterOn(0, 4);
+    h.workouts = workouts([4, 7, 11, 14]);
+    seedFirestore({
+      "users/lifter/programState/current": {
+        runDays: [],
+        runPlan: { pause: { kind: "ill", since: day(3), askedWeek: day(3) } },
+      },
+    });
+    const view = await settle();
+    // Eleven days to the last lift, then three ill days and today.
+    expect(view.result.current.currentStreak).toBe(11);
+    expect(view.result.current.heldDates).toEqual([0, 1, 2, 3].map(day));
+    // No evening reminder, today or tomorrow.
+    expect(view.result.current.restToday).toBe(true);
+    expect(view.result.current.restTomorrow).toBe(true);
+    // What the server's badges and its evening nudge read.
+    await waitFor(() =>
+      expect(readDoc(STREAKS)).toMatchObject({
+        currentStreak: 11,
+        longestStreak: 11,
+        anchorStreak: 11,
+        anchorDate: day(4),
+      })
+    );
+    expect(String(readDoc(STREAKS)?.keptThrough) >= day(-60)).toBe(true);
+  });
+
   it("other people read the same streak, whether or not the person said they were ill or hurt", async () => {
     const PUBLIC = "users/lifter/public/profile";
     const readBy = async (kind: "ill" | "stopped" | null, profile: object) => {
