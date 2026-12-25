@@ -44,6 +44,27 @@ describe("an easy run that offers a time trial", () => {
     );
   });
 
+  /* "Run easy instead" was one way: the trial's button and its name both left
+     the day. */
+  it("offers the trial again once they go back to the easy run", () => {
+    const swapped = (templateId: string) => ({
+      ...easy,
+      templateId,
+      userOverride: templateId,
+    });
+    const toTrial = offeredTrial(easy)!.swapTo;
+    const toEasy = offeredTrial(swapped(toTrial))!.swapTo;
+    const back = offeredTrial(swapped(toEasy));
+    expect(back).toMatchObject({
+      taken: false,
+      swapTo: "time_trial_5k",
+      label: "Run the trial instead",
+    });
+    expect(nameWithOffer("Easy 40", swapped(toEasy))).toBe(
+      "Easy 40 or 5K time trial"
+    );
+  });
+
   it("is nothing on a run done, skipped, swapped for another or of the plan's own", () => {
     for (const run of [
       { ...easy, completed: true },

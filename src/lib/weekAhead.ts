@@ -17,6 +17,7 @@ import { nextUpIndex } from "@/features/program/nextUpCursor";
 import type { UserProfile } from "./auth";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
 import type { DistanceUnit } from "./distanceUnits";
+import { nameWithOffer } from "./offeredTrial";
 import { runHeaderLine } from "./runHeaderLine";
 import { runTemplateName, runTypeTitle } from "./runLabels";
 import { plannedRunDose } from "./runDose";
@@ -170,9 +171,12 @@ export function weekAheadView({
         : !runDay
           ? { name: "Run", dose: null }
           : {
-              name: template
-                ? runTemplateName(template.name, unit)
-                : runTypeTitle(runDay.type),
+              name: nameWithOffer(
+                template
+                  ? runTemplateName(template.name, unit)
+                  : runTypeTitle(runDay.type),
+                day.run.isCompleted ? null : runDay
+              ),
               dose: template
                 ? plannedRunDose(
                     template,
