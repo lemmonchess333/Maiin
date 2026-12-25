@@ -360,8 +360,21 @@ describe("RaceCockpitCard", () => {
 
 describe("the first week back from a break (A2)", () => {
   it("says so in place of the taper's week", () => {
-    renderCard({ inTaper: true, returning: true, daysToRace: 12 });
+    renderCard({
+      inTaper: true,
+      returning: true,
+      daysToRace: 12,
+      onAdjustWeek: vi.fn(),
+    });
     expect(screen.getByText("First week back")).toBeInTheDocument();
+    // With the week's place in the plan, not alone under the card's actions.
+    expect(
+      screen
+        .getByText("First week back")
+        .compareDocumentPosition(
+          screen.getByRole("button", { name: "Adjust this week" })
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     // How long is left stands at the card's head, taper or not.
     expect(screen.getByText("days to go").previousSibling).toHaveTextContent(
       /^12$/

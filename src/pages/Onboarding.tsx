@@ -3466,11 +3466,9 @@ export default function Onboarding() {
                     ) {
                       missing.push("race elevation");
                     }
-                    if (!runningStartValid) {
+                    if (!runningStartValid && !runningLongestKmOff) {
                       missing.push(
-                        runningLongestKmOff
-                          ? "your longest run’s time and distance"
-                          : "your current weekly and longest run minutes"
+                        "your current weekly and longest run minutes"
                       );
                     }
                     if (recentRace && "error" in recentRace) {
@@ -3481,7 +3479,16 @@ export default function Onboarding() {
                         `at least ${fewestDays} training ${fewestDays === 1 ? "day" : "days"}`
                       );
                     }
-                    if (missing.length === 0) return null;
+                    if (missing.length === 0) {
+                      // Both boxes are filled and do not agree: nothing is
+                      // missing, so the foot asks what the field asks.
+                      return runningLongestKmOff ? (
+                        <p className="text-xs text-muted-foreground">
+                          Check your longest run’s time and distance to
+                          continue.
+                        </p>
+                      ) : null;
+                    }
                     return (
                       <p className="text-xs text-muted-foreground">
                         Complete {andList(missing)} to continue.

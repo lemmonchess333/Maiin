@@ -150,7 +150,7 @@ export default function HeartRateZonesSection({
             description={
               maxHrSource === "measured"
                 ? "Your measured max"
-                : "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."
+                : "An estimate from your age"
             }
             trailing={
               <span className="flex flex-wrap items-center justify-end gap-3">
@@ -177,6 +177,14 @@ export default function HeartRateZonesSection({
           />
           {form}
           <SettingsItem className="space-y-3">
+            {/* The width of the card: beside the figure and its button this
+                ran to five short lines. */}
+            {maxHrSource !== "measured" && (
+              <p className="text-xs text-muted-foreground">
+                The ranges on your runs use it. With a measured max, a run can
+                also tell you when an easy run is too hard.
+              </p>
+            )}
             {/* One bar, each zone as long as its range, warmer as it gets
                   harder: five grey boxes of small print said the same five
                   ranges and drew none of them. The rows under it say it in

@@ -1041,8 +1041,13 @@ describe("a race with or without its date", () => {
         "Check the time and distance, or leave the distance empty. That pace isn’t one we can use."
       )
     ).toBeInTheDocument();
+    // The foot asks for the same thing: both boxes are filled, so "Complete
+    // your longest run's time and distance" named nothing left to fill.
+    const foot = /^Check your longest run’s time and distance to continue\.$/;
+    expect(screen.getByText(foot)).toBeInTheDocument();
     expect(next()).toBeDisabled();
     fireEvent.change(distance, { target: { value: "10,8" } });
+    expect(screen.queryByText(foot)).toBeNull();
     expect(next()).toBeEnabled();
     expect(screen.queryByText(/Add the distance/)).toBeNull();
   });
