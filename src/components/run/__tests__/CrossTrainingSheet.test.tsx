@@ -48,4 +48,20 @@ describe("CrossTrainingSheet", () => {
     );
     expect(screen.queryByText(/Swimming ·/i)).toBeNull();
   });
+
+  it("shows the time it will save when more than 600 minutes is typed", () => {
+    render(
+      <CrossTrainingSheet
+        open
+        onClose={vi.fn()}
+        uid="u1"
+        weightKg={75}
+        defaultDateKey="2026-12-08"
+      />
+    );
+    const time = screen.getByRole("textbox", { name: "Duration in minutes" });
+    fireEvent.change(time, { target: { value: "900" } });
+    fireEvent.blur(time);
+    expect(time).toHaveValue("600");
+  });
 });
