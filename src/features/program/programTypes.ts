@@ -265,8 +265,8 @@ export interface LoweredBy {
   /** The exercise it lowered. A swap to another leaves this behind, and
    *  nothing reads it there (`loweringOf`). */
   exerciseId: string;
-  /** The weight it came down from, which the lift climbs back to a step a
-   *  session; or a bodyweight lift's reps or hold, which climb back by the
+  /** The weight it came down from, which the lift climbs back to
+   *  (`nextOnTheWayBack`); or a bodyweight lift's reps or hold, which climb back by the
    *  usual rules. */
   from: number;
   unit: "kg" | "reps" | "s";

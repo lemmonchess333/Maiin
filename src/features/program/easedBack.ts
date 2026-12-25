@@ -4,17 +4,23 @@
  * (`legBackIn`). Its own file because the week after a race (`afterRace.ts`)
  * and the engine, which reads that week, both need it.
  */
+import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { loadsTheLegs } from "./easierToday";
 import { EASE_BACK_SHARE } from "./liftLayoff";
 import {
+  AUTOMATIC_STEP_SHARE,
   climbsInReps,
   lighterBy,
   loadGridFor,
   lowerWithinKit,
 } from "./loadSteps";
 import { restingFrom, restingSince } from "./fullLoad";
-import { loweringOf, type ProgramExercise } from "./programTypes";
+import {
+  loweringOf,
+  type LoweredBy,
+  type ProgramExercise,
+} from "./programTypes";
 import { HOLD_STEP_SECONDS, MIN_HOLD_SECONDS } from "./repUnits";
 
 /**
@@ -96,4 +102,40 @@ export function legBackIn(
   return loadsTheLegs(ex) && ex.weight > 0
     ? easedBack(ex, EASE_BACK_SHARE, smallPlates, unit, "race")
     : ex;
+}
+
+/**
+ * The next weight on a lowered lift's way back, after a session lifted at
+ * `at`. A break's and two misses' go a step a session. A race's closes half
+ * of what is left where the session made every rep, by at least a step: a
+ * week of light legs is not weeks off, and a step a session, on a lift done
+ * once a week, had a marathon runner's squat back in six weeks and their
+ * deadlift in nearly eight (25 December 2026). Halving is a Tropos heuristic.
+ *
+ * No race's own step back needs more than the largest step the plan takes on
+ * its own (`AUTOMATIC_STEP_SHARE`), so a bigger gap is one the person made by
+ * lifting much less than the plan asked, and is closed no faster than that.
+ */
+export function nextOnTheWayBack(
+  way: Pick<LoweredBy, "from" | "rested">,
+  at: number,
+  everyRep: boolean,
+  exerciseId: string,
+  smallPlates: boolean,
+  unit: LiftUnit
+): number {
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  const step = grid.above(at);
+  if (way.rested !== "race" || !everyRep) return Math.min(way.from, step);
+  const half = (at + way.from) / 2;
+  const under = grid.nearest(half);
+  const over = grid.above(under);
+  // Halfway between two weights goes to the heavier, so 110 kg on its way to
+  // 122.5 goes to 117.5 and is there in three sessions.
+  let to = over - half <= half - under + 1e-3 ? over : under;
+  // What is left on a belt is a share of the belt, not of what is moved.
+  if (at > 0 && !isBodyweightExerciseId(exerciseId))
+    while (to > step && to > at * (1 + AUTOMATIC_STEP_SHARE) + 1e-3)
+      to = grid.below(to);
+  return Math.min(way.from, Math.max(step, to));
 }

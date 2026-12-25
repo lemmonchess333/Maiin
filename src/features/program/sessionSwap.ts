@@ -24,7 +24,7 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { fullLoadOf, planWeightOf, restingFrom } from "./fullLoad";
-import { loadGridFor } from "./loadSteps";
+import { nextOnTheWayBack } from "./easedBack";
 import { standInLoads } from "./standInLoads";
 import {
   weightAfterExerciseSwap,
@@ -152,15 +152,21 @@ export function swappedForToday(
   const back = last?.climbing;
   const full =
     lastWeight > 0 ? (last ? atSlotReps(last) : lastWeight) : seeded.weight;
-  // On its way back up it goes on a step from the last session, or holds
-  // what was lifted where that fell short. In a slot lifted since its rest,
+  // On its way back up it goes on from the last session as the slot's own
+  // lift would (`nextOnTheWayBack`), or holds what was lifted where that fell
+  // short. In a slot lifted since its rest,
   // one last done at its own weight is back at it already.
   const climb = back
     ? {
         weight: back.missed
           ? atSlotReps(back)
-          : loadGridFor(replacementId, from.smallPlates === true, unit).above(
-              atSlotReps(back)
+          : nextOnTheWayBack(
+              { from: full, rested: restingFrom(planned)?.rested },
+              atSlotReps(back),
+              true,
+              replacementId,
+              from.smallPlates === true,
+              unit
             ),
         missed: back.missed,
       }

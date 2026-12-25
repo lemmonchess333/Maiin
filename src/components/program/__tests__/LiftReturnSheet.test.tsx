@@ -74,6 +74,10 @@ describe("LiftReturnSheet — what it offers", () => {
     expect(dialog).toHaveTextContent(
       "Your leg lifts are already lighter after your race. Easing back takes 10% off your other lifts"
     );
+    // The legs climb back from the race faster than that.
+    expect(dialog).toHaveTextContent(
+      "then those lifts climb back a step a session to where they were."
+    );
     expect(dialog).toHaveTextContent("Only your leg lifts are lighter");
     expect(dialog).not.toHaveTextContent("Your plan is unchanged");
   });

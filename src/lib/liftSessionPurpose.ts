@@ -147,12 +147,12 @@ const AFTER_LINE = {
 
 /* The second week after a marathon or an ultra (`legsBackIn`). */
 export const RACE_LEGS_BACK =
-  "Your leg lifts start lighter after your race, with one set fewer this week, and climb back a step a session.";
+  "Your leg lifts start lighter after your race, with one set fewer this week, and climb back from there.";
 
 /** The weeks after that, until each is back where it was: leg lifts at 65 kg
  *  that had been 100 had no word of why (25 December 2026). */
 export const RACE_LEGS_CLIMBING =
-  "Your leg lifts are still climbing back after your race, a step a session.";
+  "Your leg lifts are still climbing back after your race.";
 
 /** Lift4 (10): a leg session the day before a long run or a key session,
  *  and (Run27 (19)) an ultra's back-to-back run. */

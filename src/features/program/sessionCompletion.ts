@@ -9,7 +9,7 @@ import {
   afterLoweredLine,
   afterStretchedLine,
   applySessionSets,
-  backUpAStep,
+  backUpTheWay,
   liftedLoad,
   pastOfferedStep,
   withoutAddLoadPrompt,
@@ -355,7 +355,7 @@ export function applySessionProgression(
                 // 10% down after a marathon.
                 return state.currentPhase === "deload"
                   ? afterItsLine(stored)
-                  : backUpAStep(
+                  : backUpTheWay(
                       liftedSinceRest(afterItsLine(stored)),
                       read,
                       settings.smallPlates,
@@ -393,14 +393,15 @@ export function applySessionProgression(
                 // weight the lift had, which a plan that never adds load
                 // would otherwise leave 10% down for good.
                 next = {
-                  ...backUpAStep(
+                  ...backUpTheWay(
                     {
                       ...liftedSinceRest(start),
                       ...(lifted === null ? {} : { weight: lifted }),
                     },
                     read,
                     settings.smallPlates,
-                    settings.loadUnit ?? "kg"
+                    settings.loadUnit ?? "kg",
+                    lifted === null || lifted > start.weight - 0.01
                   ),
                   lastAttemptedWeight: read.weight,
                   lastPerformance: {

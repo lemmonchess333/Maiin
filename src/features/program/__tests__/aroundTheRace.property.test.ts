@@ -567,8 +567,8 @@ function check(life: Life) {
     }
   });
 
-  // The weeks promised: at once with no race run and after a half, and a
-  // step a session from the second week on after a marathon.
+  // The weeks promised: at once with no race run and after a half, and half
+  // of what is left a session from the second week on after a marathon.
   // Where nobody said anything and the server found no run, the second week is
   // the plan's own.
   const isBackSlowly = life.distance === "marathon" && wasRun(life) && isLight;
@@ -578,9 +578,9 @@ function check(life: Life) {
       isBackSlowly ? "back" : undefined
     )
   );
-  // Five steps of 2.5 kg on the heaviest here, one lighter week among them, or
-  // more where a reset has started the count of weeks again.
-  const weeks = isBackSlowly ? (life.change === "reset" ? 9 : 7) : 1;
+  // Three sessions for the heaviest here, one lighter week among them, or two
+  // where a reset has started the count of weeks again.
+  const weeks = isBackSlowly ? (life.change === "reset" ? 6 : 5) : 1;
   if (weeks > 1) lived.days(plus(second, 7), plus(second, weeks * 7 - 1));
   const end = legsOf(lived.state());
   for (const { ex } of end)

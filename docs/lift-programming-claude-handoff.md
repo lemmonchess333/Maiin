@@ -611,8 +611,8 @@ a race week. After a marathon with five lift days the two leg sessions are the
 last two of the week's five. No session is dropped, and the plan's own order
 (`placeBeforeRace`) is back the week after. After a half marathon its weights
 are too. After a marathon or longer that second week is marked `back`: each
-loaded leg lift starts 10% down, as after a break (`legsBackIn`), climbs a
-step a session, and has one set fewer that week. The step is off the weight
+loaded leg lift starts 10% down, as after a break (`legsBackIn`), climbs back
+from there, and has one set fewer that week. The step is off the weight
 the lift was at before the race, so a lift already climbing back after two
 misses comes down too, and still climbs to where it was going. A leg lift in
 the first week past the five days starts at that same weight (`legBackIn`,
@@ -650,19 +650,43 @@ STATUS 2026-12-25: a lift swapped for the day starts from the weight it is
 lifted at in an ordinary week, not from its last session's where that one was
 lighter (a lighter week, a race's weeks, the way back up, an easier session).
 The saved exercise carries it (`lighterThan`, read by `fullLoadOf`), so a
-stand-in used every session is as light as its slot, once, and climbs back a
-step a session.
+stand-in used every session is as light as its slot, once, and climbs back as
+the slot's own lift would.
 
 STATUS 2026-12-25: the way back from a race or a break ends at the weight the
 lift came down from, whatever changes on the way (`restingFrom`): lift days
 built again, a new focus, a block, Replace, Reset programme, and another race,
 whose cuts are taken from that weight too. An easier session that gets every
-rep, or any session with automatic progression off, still climbs a step
-(`backUpAStep`); neither adds load past it. Reset programme, or a new number
+rep, or any session with automatic progression off, still climbs
+(`backUpTheWay`); neither adds load past it. Reset programme, or a new number
 of lift days, in race week or the weeks after keeps the week as it was
 (`weekStartedOver`). A lift swapped in is no heavier than the weeks after a
 marathon start it only where its slot is that light; in a taper it is as much
 lighter as the slot.
+
+STATUS 2026-12-25: a leg lift a race brought down closes half of what is left
+to its own weight with each session that makes every rep, rounded to its own
+steps with a tie to the heavier, by at least one step and never past its own
+weight (`nextOnTheWayBack`): 77.5 kg goes to 82.5, 85 and 87.5, and 110 to
+117.5, 120 and 122.5. A step a session, on a lift done once a week, took six and
+nearly eight weeks after one week of light legs. A miss holds. A set under the
+range's bottom, or a weight the person took under the plan's, earns one step.
+No jump is over the 15% the plan ever takes on its own, which only a lift taken
+much lighter by hand would meet. A tenth is closed in at most four sessions, or
+five on small plates above about 175 kg; a lighter week on the way repeats the
+last weight done, as for every lift. It is one rule for the session's own
+lift, an easier session, automatic progression off and a lift swapped in, and
+it reads `rested: "race"`, which every rebuild keeps. Lifts coming back from a
+break, or from two misses, still climb a step a session. Halving is a Tropos
+heuristic. The app writes it; no server code moves a weight on its way back.
+
+STATUS 2026-12-25: days to lift moved in the week after a race, by the weekly
+layout or by a Run plan save, have the sessions still to do laid again on the
+new days from the plan's own weights (`relaidAfterRace`). They kept the weights
+laid for the old days: full-weight deadlifts two days after a half marathon. A
+week whose lift days stay put keeps its weights to the letter. A session
+skipped lays nothing again: the next one, done the same day, has the weight of
+its own later day.
 
 STATUS 2026-12-25: the weeks after a race follow one that was run. A race
 skipped, marked `race_no_show` by the server, or moved to a later date in its

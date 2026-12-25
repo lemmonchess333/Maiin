@@ -176,7 +176,7 @@ describe("Swap for today, after a session the plan had lighter", () => {
     expect(swapped.weight).toBe(scaleLoadForReps(100, 8, 12));
   });
 
-  it("starts the climb back once, then goes on a step a session", () => {
+  it("starts the climb back once, then closes half of what is left a session", () => {
     const first = swappedForToday(
       back(62.5, "resting"),
       "deadlift",
@@ -187,7 +187,8 @@ describe("Swap for today, after a session the plan had lighter", () => {
     const on = { climbing: true as const };
     const at = (weight: number, reps?: number[]) =>
       swappedForToday(back(62.5, "lifted"), "deadlift", rows(weight, on, reps));
-    expect(at(90)).toMatchObject({ weight: 92.5, lowered: { from: 100 } });
+    expect(at(90)).toMatchObject({ weight: 95, lowered: { from: 100 } });
+    expect(at(95)).toMatchObject({ weight: 97.5, lowered: { from: 100 } });
     expect(at(97.5)).toMatchObject({ weight: 100 });
     expect(at(97.5).lowered).toBeUndefined();
     // Short of its reps, it holds what was lifted, as any last session does.
