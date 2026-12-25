@@ -270,9 +270,6 @@ export default function Social() {
         <SegmentedControl
           ariaLabel="Social section"
           size="sm"
-          /* The two share the row equally until larger text leaves "Together"
-             short; then it takes what it needs. */
-          className="[&>button]:min-w-fit"
           value={tab}
           onChange={setTab}
           options={[

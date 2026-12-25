@@ -1202,7 +1202,7 @@ Benchmarked against Runna, Hevy, and Strava:
 
 Every new account opened dark whatever the phone was set to, so nobody met light mode without finding Settings. With light redrawn (§14al), an account that has picked nothing follows its phone, and turns with it at sunset.
 
-- **The account holds the pick.** `darkMode` is true or false once a theme is picked, and absent while the account follows the phone. Settings' System takes the field off, so a second phone follows itself too. Anyone who picked a theme keeps it (`lib/themePreference.ts`).
+- **The account holds the pick.** `darkMode` is true or false once a theme is picked, and absent while the account follows the phone. Settings' System takes the field off, so a second phone follows itself too. Dark or Light already picked is kept (`lib/themePreference.ts`). Someone who had picked System picks it once more: until this release the account held only the look of that moment, so it reads as a pick of Dark or Light.
 - **No flash.** The first frame, the launch overlay, the browser's bar and the iPhone's launch image each have a light and a dark version. iOS draws its launch image before any app runs, so it can only follow the phone: for someone who picked the other theme it fades into theirs over 200 ms, where a cut would flash.
 - **Signed out**, the screens follow the phone. The welcome keeps its photographs and their light words in both, and the phone's clock is light over them.
 
