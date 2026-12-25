@@ -809,7 +809,8 @@ function sessionsAhead(
   };
 }
 
-/** A planned run's dose at the pace its plan sizes it at (Run21 (5), C1). */
+/** A planned run's dose at the pace its plan sizes it at (Run21 (5), C1),
+ *  in the person's unit, as its name is. */
 function runDose(
   runDay: ScheduledRunDay | null,
   profile: UserProfile | null,
@@ -824,7 +825,8 @@ function runDose(
     ? runDoseLine(
         template,
         longRunPaceSPerKm(profile, programState?.runPlan),
-        plannedIntervalPaceSPerKm(profile?.runFitness)
+        plannedIntervalPaceSPerKm(profile?.runFitness),
+        resolveDistanceUnit(profile?.preferredDistanceUnit)
       )
     : null;
 }

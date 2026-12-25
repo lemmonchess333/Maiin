@@ -1,5 +1,10 @@
-/** More repeats than this and a bar is thinner than the gap beside it. */
+import { cn } from "@/lib/utils";
+
+/** The most repeats drawn. */
 const MOST_BARS = 12;
+/** More repeats than this take a 1 px gap: at 2 px a bar was thinner than
+ *  the gap beside it, and twelve repeats read as a barcode. */
+const WIDE_GAP_BARS = 8;
 
 /**
  * An interval run's shape at the end of its name's line: a tall bar for a
@@ -9,12 +14,16 @@ const MOST_BARS = 12;
  * counts as a narrower phone.
  */
 export default function RunShapeBars({ repeats }: { repeats: number }) {
-  const bars = Math.min(repeats, MOST_BARS) * 2 - 1;
+  const drawn = Math.min(repeats, MOST_BARS);
+  const bars = drawn * 2 - 1;
   return (
     <span
       aria-hidden="true"
       data-run-shape={repeats}
-      className="mb-[5px] flex h-[32px] w-[62px] min-w-0 items-end gap-[2px] overflow-hidden @max-[20.3rem]:hidden"
+      className={cn(
+        "mb-[5px] flex h-[32px] w-[62px] min-w-0 items-end overflow-hidden @max-[20.3rem]:hidden",
+        drawn > WIDE_GAP_BARS ? "gap-[1px]" : "gap-[2px]"
+      )}
     >
       {Array.from({ length: bars }, (_, i) => (
         <span

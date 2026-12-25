@@ -253,6 +253,93 @@ describe("RunCTACard — an interval session's rest", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["hills_8x60s", "gap-[2px]"],
+    ["hills_10x60s", "gap-[1px]"],
+    ["12x200", "gap-[1px]"],
+  ])("draws %s with bars wider than the gaps between them", (id, gap) => {
+    const { container } = render(
+      <RunCTACard
+        unit="km"
+        todayRun={runDay(id, "intervals")}
+        startTarget={runStartTarget(runDay(id, "intervals"))}
+        navigate={vi.fn()}
+      />
+    );
+    const shape = container.querySelector("[data-run-shape]")!;
+    expect(shape).toHaveClass(gap, "w-[62px]");
+    const bars = shape.children.length;
+    const px = Number(/\d/.exec(gap)![0]);
+    expect((62 - (bars - 1) * px) / bars).toBeGreaterThan(px);
+  });
+
+  it("names the run being recorded when it is not the planned one", () => {
+    const under = (name: string) => {
+      cleanup();
+      return render(
+        <RunCTACard
+          unit="km"
+          dose="about 55 min"
+          todayRun={runDay("4x1k", "intervals")}
+          startTarget={runStartTarget(runDay("4x1k", "intervals"))}
+          navigate={vi.fn()}
+          inProgress={{
+            sport: "run",
+            name,
+            sets: null,
+            elapsedSeconds: 9,
+            resumeTarget: "/run?resume=1",
+          }}
+        />
+      ).container;
+    };
+    const planned = under("4×1K Intervals");
+    expect(screen.getByRole("heading", { name: "Intervals" })).toBeVisible();
+    expect(planned.querySelector("[data-run-shape]")).not.toBeNull();
+
+    const easier = under("Easy 60 min");
+    expect(screen.getByRole("heading", { name: "Easy 60 min" })).toBeVisible();
+    expect(easier.querySelector("[data-run-shape]")).toBeNull();
+    expect(easier).not.toHaveTextContent(/easy between|about 55 min/);
+  });
+
+  it("drops the trial an easy run offers once that run is being recorded", () => {
+    const offers = {
+      ...runDay("easy_40", "easy"),
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        reason: "trialOffer" as const,
+      },
+    };
+    const card = (recording: boolean) => (
+      <RunCTACard
+        unit="km"
+        dose="40 min"
+        todayRun={offers}
+        startTarget={runStartTarget(offers)}
+        navigate={vi.fn()}
+        inProgress={
+          recording
+            ? {
+                sport: "run",
+                name: "Easy 40",
+                sets: null,
+                elapsedSeconds: 9,
+                resumeTarget: "/run?resume=1",
+              }
+            : undefined
+        }
+      />
+    );
+    const { container, rerender } = render(card(false));
+    expect(
+      screen.getByRole("heading", { name: "Easy 40 or 5K time trial" })
+    ).toBeVisible();
+    rerender(card(true));
+    expect(screen.getByRole("heading", { name: "Easy 40" })).toBeVisible();
+    expect(container).toHaveTextContent("40 min");
+  });
+
   it("keeps its full name where the line says something else", () => {
     render(
       <RunCTACard
@@ -282,9 +369,10 @@ describe("RunCTACard — the button beside Start", () => {
       />
     );
     // By role there is one: the photograph's own tap target is hidden.
-    fireEvent.click(
-      screen.getByRole("button", { name: "Open Easy 30 in Train" })
-    );
+    const open = screen.getByRole("button", { name: "Open Easy 30 in Train" });
+    // Its disc is 44 px at every text size, so its icon is px too.
+    expect(open.querySelector("svg")).toHaveClass("size-[20px]");
+    fireEvent.click(open);
     expect(navigate).toHaveBeenCalledWith("/program?tab=run&rday=2026-12-25");
   });
 });
