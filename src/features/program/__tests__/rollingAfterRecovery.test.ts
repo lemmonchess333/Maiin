@@ -30,6 +30,7 @@ const recoveryWeek = (weekStart: string) =>
   scheduleRecoveryWeekV2({ weekSchedule: SCHEDULE, weekStart, race: RACE });
 
 const recovering: ProgramState = {
+  workouts: [],
   runDays: recoveryWeek("2026-09-14"),
   runPlan: {
     mode: "race_prep",

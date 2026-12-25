@@ -255,6 +255,8 @@ The last lifting before the race is Sunday's deadlift session at full weight, th
 - **Fix:** one scored layout for the whole week, replacing the three: day types, which run where and which lift where in one search (small: the lift-order search already tries 720 orders). Costs in order: a rest day; long and quality runs two days apart; no leg main lift the day before or after a long or quality run unless it shares the quality day; no leg days back to back; long run at the weekend. Plans people have keep their days, with "Re-lay my week" offered in the layout sheet.
 - **Size:** L.
 - **In the way:** Lift13 (this extends it). Run20 (2) and (3) keep. Lift4 (10) "nothing moves" holds for plans people already have. ADR-0002 is untouched: this sets a starting order.
+- **STATUS 2026-12-24:** the day types only, where every session has a day of its own (`withLiftsSpaced` in `src/lib/scheduleUtils.ts`): lifts sit no further in a row than they must, so three and three is lift, run, lift, run, lift, rest, long run. It moves 3+1, 3+2, 3+3, 3+4, 4+2 and 5+2. Which run and which lift go on which day still come from the two other pickers, and the one scored week waits until after launch (Ship2).
+- **STATUS 2026-12-25:** two and four rests on Saturday too, with the long run on Sunday (`longRunMovesTo`). With a sore knee or lower back the long run moves to Saturday at three and three, and stays there at two and four, so Friday's full-body lift comes the day before it and Monday's a rest day after it.
 
 ### 3. The spacing lasts until the first missed lift
 
@@ -344,6 +346,7 @@ The last lifting before the race is Sunday's deadlift session at full weight, th
 - **Evidence:** persona F: run days Tue, Wed, Sat; runs on Tue and Sat; Wednesday is an empty run day. A done week needs two runs, so there is no slack.
 - **Root cause:** the default week puts two run days side by side (defect 2), and the starter will not run on adjacent days (`src/features/program/starterPlan.ts:199`).
 - **Fix:** falls out of defect 2. Alone: space the run days when the goal is the starter's. **Size:** S.
+- **STATUS 2026-12-24:** three lifts and three runs no longer put two run days together (defect 2's note).
 
 ### 12. Fuel follows the planned calendar, not the combined day
 

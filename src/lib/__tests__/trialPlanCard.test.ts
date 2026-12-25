@@ -98,7 +98,7 @@ describe("trialPlanCard", () => {
     const { which, card } = cardOn(setUpOn(weekdayKey(5), HYBRID));
     expect(which).toBe("this");
     expect(card?.title).toBe("1 run this week");
-    // Three and three run long on Sunday and rest on Saturday (H3).
+    // Sunday's long run: Saturday is the rest day before it.
     expect(card?.first).toMatch(/ first, tomorrow$/);
   });
 });

@@ -684,10 +684,27 @@ from the saved day of its name (`alignExistingTo`), and a day already done is
 counted as the new day with the same main leg lift (`keepWeekProgress`). By
 place alone, days changed twice around a race lost the deadlift from the floor.
 
-STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
-four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
-sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls
-before Monday's lift.
+STATUS 2026-12-25 (H3): a new plan of three lifts and three runs, or two and
+four, rests on Saturday and runs long on Sunday. Three and three is lift, run,
+lift, run, lift, rest, run (`withLiftsSpaced`), and two and four lift, run,
+run, run, lift, rest, run (`longRunMovesTo`). With a sore knee or lower back
+the long run is Saturday's, so Sunday's rest falls before Monday's lift; the
+lifts stay on the same days. The cost is that Friday's lift, full body, comes
+the day before it. Days a person picked, and running added in Settings, don't
+ask about a sore area, and a sore area added later moves no days of a plan
+already made: someone on two and four keeps a lift the morning after the long
+run until they change the days or the counts.
+
+STATUS 2026-12-25 (H3): on the spaced week two leg sessions can't always stay
+a day apart in the week after a race. With four lifts and two runs, after a
+half marathon or longer on a Sunday, they are Thursday and Friday: two sets a
+lift, at the plan's weights after a half and at about half of them after a
+marathon. With five and two, or six lifts, after a marathon or longer on a
+Saturday they are Friday and Saturday, a step back; with five lifts and three
+or more runs, after one on a Sunday, Thursday and Friday at half weight. No
+leg day on the race's days comes first in `afterRaceOrder`, then a day
+between the two. The owner signs it with the printed weeks (Pgm9), and
+`afterRace.test.ts` lists every count that has it.
 
 STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
 (`src/features/program/bodyweightSteps.ts`): wall, hands raised, knees, full,
