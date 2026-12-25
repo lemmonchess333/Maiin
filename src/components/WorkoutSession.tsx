@@ -3197,12 +3197,16 @@ export default function WorkoutSession({
                 aria-level={1}
                 className={cn(
                   "min-w-0 truncate text-base font-bold text-foreground",
-                  // Beside Finish at the largest text on a small phone one
-                  // letter of it was left; it is still read out.
-                  // Just above that it takes two lines: cut to "Full …",
-                  // sessions A, B and C looked the same.
-                  finishEarlyOffered &&
-                    "@max-[10em]:sr-only @min-[11em]:@max-[15em]:line-clamp-2 @min-[11em]:@max-[15em]:whitespace-normal @min-[11em]:@max-[15em]:leading-tight"
+                  // Beside Finish at larger text it takes two lines: cut to
+                  // "Full …", sessions A, B and C looked the same. Where two
+                  // lines would break its words it is one again, and at the
+                  // largest text on a small phone, with one letter of it
+                  // left, it is only read out.
+                  finishEarlyOffered && [
+                    "@max-[15em]:line-clamp-2 @max-[15em]:whitespace-normal @max-[15em]:leading-tight",
+                    "@max-[11em]:block @max-[11em]:whitespace-nowrap",
+                    "@max-[10em]:sr-only",
+                  ]
                 )}
               >
                 {dayLabel ?? liftDayLine(sessionName)}
