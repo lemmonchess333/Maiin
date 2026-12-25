@@ -99,6 +99,7 @@ import { withMarkedRuns } from "./ranAllOfIt";
 import {
   backFromPause,
   keepPause,
+  ladderHeld,
   pauseAfterWeek,
   unpaused,
   withoutPause,
@@ -515,7 +516,8 @@ function nextStarterWeek(
               step.stage,
               current.runPlan?.leftOff,
               weekLeft,
-              recentRuns
+              recentRuns,
+              startedWeek ?? undefined
             )
           : undefined,
       };
@@ -591,17 +593,24 @@ export function nextRunWeek(
   // the pause laid on it; the plan's place in its block moves on with the
   // calendar, as the race does.
   if (plan?.pause) {
+    const weekLeft =
+      runWeekKeyOf(current) ??
+      localWeekKey(addLocalDays(parseLocalDate(next.weekStart), -7));
     const paused = pauseAfterWeek(
       plan.pause,
-      runWeekKeyOf(current) ??
-        localWeekKey(addLocalDays(parseLocalDate(next.weekStart), -7)),
+      weekLeft,
       savedRuns && withMarkedRuns(savedRuns, current)
     );
     const week = plannedRunWeek(
       {
         ...current,
         runPlan: paused
-          ? withoutPause(plan)
+          ? // A new runner's run-walk weeks stand still while their runs are
+            // eased: they went on from 5 minutes at a time to 20 for someone
+            // who said each Monday that it still hurt.
+            runsAreOff(plan.pause)
+            ? withoutPause(plan)
+            : ladderHeld(withoutPause(plan), weekLeft)
           : {
               // A run and walk ladder just finished: back to the plan, by
               // the same weeks as any other return.
@@ -610,7 +619,8 @@ export function nextRunWeek(
                 plan.pause,
                 next.plannedFrom ?? next.date,
                 savedRuns,
-                current
+                current,
+                { ladderDone: true }
               ),
             },
       },

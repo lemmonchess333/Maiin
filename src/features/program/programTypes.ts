@@ -684,6 +684,9 @@ export interface ScheduledRunDay {
     /** Monday's own run, which came out for it and goes back with Undo.
      *  Absent when Monday had none, or the week isn't built yet. */
     inPlaceOf?: ScheduledRunDay;
+    /** Last week's fell-behind flag as it stood before the run left that
+     *  week, for Undo. */
+    flag?: ProgramState["pendingFellBehindPrompt"];
   };
 
   /** Run9 phase-3 (Slice C): true when a HARD run (long / tempo / intervals /
@@ -787,12 +790,19 @@ export interface ComingBack {
    *  shows no gap, and holds no harder session. */
   pausedFrom?: string;
   /** D2: the longest run of a pause that ended on the run and walk ladder,
-   *  or was easy running on the way back from an earlier break. The long run
-   *  climbs from it: `before` is from before the runs came off. */
+   *  or was a week or more of easy running. The long run climbs from it:
+   *  `before` is from before the pause. */
   climbsFrom?: { km: number; minutes: number };
-  /** D2: the day the runs came off, where the pause took them off: the
-   *  weeks from then until `back` planned none (`runsOffInWeek`). */
-  offFrom?: string;
+  /** D2: the day of the longest run before the pause. The climb from
+   *  `climbsFrom` may take the longer step within a month of it. */
+  longestOn?: string;
+  /** D2: the runs were off right up to `back`, or a week or more of short
+   *  ones: the first seven days are easy, and the first long run is a share
+   *  of the last (`returnWeek.ts`). */
+  startsLow?: true;
+  /** D2: off the run and walk ladder before its end: easy runs keep a day
+   *  between them for the first weeks. */
+  alternateDays?: true;
   /** D2: the weeks ahead of a paused plan, laid as if it were better on
    *  `back`, a day still to come. A preview's, never stored. */
   expected?: true;
@@ -932,7 +942,7 @@ export interface RunPlan {
    *  who hasn't been away. */
   comingBack?: ComingBack;
   /** The runs of the last weeks marked done by hand (`doneByHand`), which a
-   *  return from a break counts as run: `runWeekHistory` keeps two weeks,
+   *  return from a break counts as run: `runWeekHistory` keeps four weeks,
    *  and a break is read over more. Absent for anyone who saves every run. */
   doneByHand?: DoneRun[];
   /** D2: running is eased or off because the person said something hurts or
@@ -1158,6 +1168,13 @@ export interface ProgramState {
    * nothing has to clear it. The owner's app alone writes it.
    */
   easyRaceOn?: string;
+  /**
+   * D2: the stretches the plan itself held no runs, oldest first, so their
+   * weeks read as rest once the runs are back (`runsOffInWeek`). `until` is
+   * the day they came back, or the day something else was said. It says when
+   * and never why. Written by `runPauseChange.ts`.
+   */
+  runsOff?: { from: string; until: string }[];
   /**
    * Lifting goal declared at onboarding. Added in W1a so the procedural
    * engine can scale rep ranges to the user's actual request on regen,

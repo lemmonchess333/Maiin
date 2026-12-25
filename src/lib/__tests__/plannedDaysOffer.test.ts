@@ -131,7 +131,6 @@ describe("plannedDaysOffer", () => {
               backToBack: false,
             },
             pausedFrom: day(-19),
-            offFrom: day(-19),
           },
         },
       })
@@ -151,7 +150,8 @@ describe("plannedDaysOffer", () => {
 
   it("never offers fewer than a plan needs, or what it already has", () => {
     expect(ask({ done: [1, 1, 1, 1], planned: 4 })).toMatchObject({
-      offered: 2,
+      // A half's plan is not offered as two runs a week.
+      offered: 3,
     });
     expect(ask({ done: [1, 1, 1, 1], planned: 2 })).toBeNull();
     // Already moved to three since.

@@ -3,6 +3,7 @@ import { wholeWeeksBetween } from "@/lib/dateHelpers";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
+import { layAroundCarried } from "./carriedRun";
 import { planNewRunnerUntil } from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
@@ -62,7 +63,11 @@ export function layoutRunWeek(
 ): Pick<ProgramState, "runPlan"> & { runDays: ScheduledRunDay[] } {
   // D2: a layout changed while something hurts, or ill, keeps the pause.
   const pause = input.base?.runPlan?.pause;
-  if (!pause) return laidRunWeek(input);
+  // D4: Sunday's long run waits for no layout.
+  if (!pause)
+    return layAroundCarried(input.base?.runDays ?? [], input.today, (runDays) =>
+      laidRunWeek({ ...input, base: input.base && { ...input.base, runDays } })
+    );
   return keepPause(
     laidRunWeek({ ...input, base: input.base && unpaused(input.base) }),
     pause,

@@ -119,10 +119,11 @@ export interface LongRunSize {
 
 /**
  * D2: the most a long run may be while something hurts, two rungs under the
- * highest the block has held or plans this week, on the long run's own
- * ladder and never under its first rung. A Tropos heuristic: a rung is what
- * an easier week takes off (`easierLongRunId`), and this is a second. Null
- * for a run that is not a long one.
+ * highest the block has held, and one under this week's own where that is
+ * lower: in a lighter week two under the highest was no shorter at all. On
+ * the long run's own ladder and never under its first rung. A Tropos
+ * heuristic: a rung is what an easier week takes off (`easierLongRunId`),
+ * and this is a second. Null for a run that is not a long one.
  */
 export function longRunCeiling(
   templateId: string,
@@ -130,19 +131,24 @@ export function longRunCeiling(
 ): LongRunSize | null {
   const tpl = RUN_TEMPLATES.find((t) => t.id === templateId);
   if (!tpl || tpl.type !== "long") return null;
-  const twoUnder = (rungs: readonly number[], highest: number) =>
-    rungs.filter((size) => size < highest).at(-2) ?? rungs[0];
+  const most = (rungs: readonly number[], own: number, highest: number) => {
+    const under = (size: number, by: number) =>
+      rungs.filter((rung) => rung < size).at(-by) ?? rungs[0];
+    return Math.min(under(Math.max(own, highest), 2), under(own, 1));
+  };
   return tpl.config.timeOnFeet
     ? {
-        minutes: twoUnder(
+        minutes: most(
           TIME_ON_FEET_LONG_MINUTES,
-          Math.max(tpl.config.targetDurationMinutes ?? 0, held?.minutes ?? 0)
+          tpl.config.targetDurationMinutes ?? 0,
+          held?.minutes ?? 0
         ),
       }
     : {
-        km: twoUnder(
+        km: most(
           KM_RUNGS.map((t) => t.config.targetDistanceKm!),
-          Math.max(tpl.config.targetDistanceKm ?? 0, held?.km ?? 0)
+          tpl.config.targetDistanceKm ?? 0,
+          held?.km ?? 0
         ),
       };
 }

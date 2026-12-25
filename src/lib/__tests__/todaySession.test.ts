@@ -1785,6 +1785,7 @@ describe("while something hurts, or the person is ill (D2)", () => {
       body: "Running comes back when you say so.",
       off: true,
       target: "/program?tab=run&adjust=1",
+      action: "How is it?",
     });
   });
 

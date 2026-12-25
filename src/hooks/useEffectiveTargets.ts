@@ -8,7 +8,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { layoutWithRunsOff, runsOffInWeek } from "@/lib/runPause";
+import { layoutWithRunsOff, liftsWait, runsOffInWeek } from "@/lib/runPause";
 import { useAuth } from "@/lib/auth";
 import {
   getAdjustedTargets,
@@ -199,6 +199,13 @@ function getDayTypeForDate(date: Date, schedule: ScheduleDay[]): DayType {
   return (entry?.type || "rest") as DayType;
 }
 
+/** Whether the lifts wait on an illness on `date` (`liftsWait`): a rest
+ *  day's food, whatever the layout has on it. */
+function liftsWaitOn(program: ProgramState | undefined, date: Date): boolean {
+  const pause = program?.runPlan?.pause;
+  return liftsWait(pause) && localDateString(date) >= pause!.since;
+}
+
 /**
  * Compose the (flat-calorie) daily target for `date` from the planned day
  * type. Private to this module.
@@ -219,7 +226,8 @@ function computePlannedTargets(
           profile?.weeklyWorkoutsTarget || 3,
           getWeeklyRunTarget(profile) || 2
         ),
-    runsOffInWeek(program?.runPlan, localWeekKey(date))
+    runsOffInWeek(program, localWeekKey(date)),
+    liftsWaitOn(program, date)
   );
 
   const dayType = getDayTypeForDate(date, schedule);
@@ -317,10 +325,8 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       profile?.weekSchedule && profile.weekSchedule.length === 7
         ? layoutWithRunsOff(
             profile.weekSchedule,
-            runsOffInWeek(
-              programForNutrition?.runPlan,
-              localWeekKey(targetDate)
-            )
+            runsOffInWeek(programForNutrition, localWeekKey(targetDate)),
+            liftsWaitOn(programForNutrition, targetDate)
           )
         : undefined;
     const intensity = classifyDayIntensity({

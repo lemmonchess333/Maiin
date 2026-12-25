@@ -187,7 +187,8 @@ describe.each([
     for (let week = 1; week <= 3; week++) {
       state = intoWeek(home, state, plus(home.date, 7 * week));
       expect(state.runPlan?.pause?.kind).toBe("sore");
-      expect([...types(state)].sort()).toEqual(["easy", "long"]);
+      // At the ladder's foot the long run is an easy one, shorter still.
+      for (const type of types(state)) expect(["easy", "long"]).toContain(type);
       expect(longKm(state)).toBeLessThanOrEqual(longKm(paused));
     }
   });
@@ -217,7 +218,11 @@ describe.each([
     expect([...types(paused)]).toEqual(["easy"]);
     paused.runDays!.forEach((run, i) =>
       expect(template(run.templateId).estimatedDuration).toBeLessThanOrEqual(
-        template(home.state.runDays![i].templateId).estimatedDuration / 2
+        // 20 minutes at the least.
+        Math.max(
+          20,
+          template(home.state.runDays![i].templateId).estimatedDuration / 2
+        )
       )
     );
   });
@@ -378,8 +383,10 @@ describe.each([
       home.recentLayoff,
       home.recentRuns
     )!;
-    expect(again.runPlan?.pause).toEqual(paused.runPlan?.pause);
-    expect([...types(again)].sort()).toEqual(["easy", "long"]);
+    // The week as it stood is only good until it is built again.
+    const { undo: _undo, ...pause } = paused.runPlan!.pause!;
+    expect(again.runPlan?.pause).toEqual(pause);
+    for (const type of types(again)) expect(["easy", "long"]).toContain(type);
     const laid = layoutRunWeek({
       base: paused,
       profile: home.profile,
@@ -390,7 +397,7 @@ describe.each([
       recentLayoff: home.recentLayoff,
       recentRuns: home.recentRuns,
     });
-    expect(laid.runPlan?.pause).toEqual(paused.runPlan?.pause);
+    expect(laid.runPlan?.pause).toEqual(pause);
     for (const run of laid.runDays)
       expect(["easy", "long"]).toContain(run.type);
     expect(
@@ -486,7 +493,8 @@ describe("the long run after a pause", () => {
     expect(state.runPlan?.comingBack?.left).toBeGreaterThan(0);
     for (let i = 1; i <= 3; i++) {
       const held = Math.max(...longest);
-      expect(longKm(state)).toBeLessThanOrEqual(held + 2);
+      // 6 km is the ladder's lowest rung, over the easy run of one held low.
+      expect(longKm(state)).toBeLessThanOrEqual(Math.max(6, held + 2));
       longest.push(week());
       state = rolledTo(early, state, plus(better, 7 * i), latest());
     }
@@ -512,9 +520,9 @@ describe("a starter goal", () => {
     recentRuns: [],
   };
 
-  it("holds its stage while something is sore", () => {
+  it("runs the stage before while something is sore, and holds its own", () => {
     const paused = pausedPlan(starter, profile, "sore", reading)!;
-    expect(sessions(paused)).toEqual(sessions(starter));
+    expect(new Set(sessions(paused))).toEqual(new Set(["run_walk_4"]));
     const next = rollRunWeeks(
       paused,
       profile,
@@ -610,8 +618,8 @@ describe("the plan around a pause", () => {
     const paused = say(race, "ill");
     expect(paused.runDays).toEqual([]);
     expect(raceWeekNeedsBuilding(paused, race.profile, race.date)).toBe(false);
-    expect(runsOffInWeek(paused.runPlan, race.date)).toBe(true);
-    expect(runsOffInWeek(paused.runPlan, plus(race.date, -7))).toBe(false);
+    expect(runsOffInWeek(paused, race.date)).toBe(true);
+    expect(runsOffInWeek(paused, plus(race.date, -7))).toBe(false);
   });
 
   it("keeps race day", () => {
@@ -720,10 +728,22 @@ describe("what the plan remembers of the runs it took off", () => {
       ...readingOf(race),
       today: plus(WEEK_10, 5),
     })!;
-    expect(back.runPlan!.comingBack!.offFrom).toBe(WEEK_10);
+    expect(back.runPlan!.comingBack!.startsLow).toBeUndefined();
+    // The stretch itself goes on the programme's record, where a week reads
+    // it (`runsOffInWeek`).
+    const said = (state: ProgramState, c: RunPauseChange, today: string) =>
+      changedPause(state, race.profile, c, { ...readingOf(race), today })!;
+    const eased = said(
+      off,
+      { kind: "pause", pause: "cold" },
+      plus(WEEK_10, 3)
+    );
+    expect(eased.runsOff).toEqual([
+      { from: WEEK_10, until: plus(WEEK_10, 3) },
+    ]);
     // Runs that were only eased were never off.
-    const sore = betterPlan(say(race, "sore"), race.profile, readingOf(race))!;
-    expect(sore.runPlan!.comingBack!.offFrom).toBeUndefined();
+    const better = said(eased, { kind: "better" }, plus(WEEK_10, 5));
+    expect(better.runsOff).toEqual(eased.runsOff);
   });
 
   it("doesn't ask about a bone injury again when the ladder hurts", () => {
@@ -763,7 +783,7 @@ describe("what the plan remembers of the runs it took off", () => {
         race.profile,
         { kind: "better" },
         {
-          ...readingOf(race),
+          ...readingOf(race, plus(WEEK_10, 1)),
           recentRuns: null,
         }
       )
@@ -809,10 +829,18 @@ describe("the words", () => {
   );
 
   it("points at who can help, word for word", () => {
-    expect(PAUSE_SAFETY).toEqual([
-      "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
-      "Chest pain, fainting or trouble breathing: stop, and get medical help now.",
-    ]);
+    const now =
+      "Chest pain, fainting or trouble breathing: stop, and get medical help now.";
+    expect(PAUSE_SAFETY).toEqual({
+      hurts: [
+        "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
+        now,
+      ],
+      ill: [
+        "See a doctor if you’re getting worse, or it lasts more than two weeks.",
+        now,
+      ],
+    });
   });
 
   it("has no exclamation mark or em dash", () => {

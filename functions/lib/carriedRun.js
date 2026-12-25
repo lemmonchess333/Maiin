@@ -115,9 +115,23 @@ function flagWithoutRun(flag, weekKey) {
     : undefined;
 }
 
+/** The flag once the run is back in its week: the one `flagWithoutRun` took
+ *  away or changed, unless it has been answered since. */
+function flagWithRun(now, carried) {
+  const { flag, from } = carried;
+  if (!isPlainObject(flag)) return now;
+  const left = flagWithoutRun(flag, weekOf(from));
+  const isAsLeft = left
+    ? isPlainObject(now) && now.weekKey === left.weekKey
+    : !now;
+  return isAsLeft ? flag : now;
+}
+
 /** The plan with a run of Sunday's on the Monday after, or null when it
  *  can't be. */
 function carriedToMonday(state, runDayId, today, weekSchedule) {
+  // D2: no long run onto a Monday while something hurts, or ill.
+  if (state.runPlan && state.runPlan.pause) return null;
   const marks = isPlainObject(state.manualCompletions)
     ? state.manualCompletions
     : {};
@@ -172,6 +186,7 @@ function carriedToMonday(state, runDayId, today, weekSchedule) {
   )
     return null;
   const placed = onMonday(run, weekSchedule);
+  const flag = state.pendingFellBehindPrompt;
   return withFlag(
     {
       ...state,
@@ -183,6 +198,9 @@ function carriedToMonday(state, runDayId, today, weekSchedule) {
           carried: {
             from: run.date,
             ...(monday ? { inPlaceOf: monday } : {}),
+            ...(isPlainObject(flag) && flag.weekKey === ended.weekKey
+              ? { flag }
+              : {}),
           },
         },
       ].sort(byDate),
@@ -192,7 +210,7 @@ function carriedToMonday(state, runDayId, today, weekSchedule) {
           : week
       ),
     },
-    flagWithoutRun(state.pendingFellBehindPrompt, ended.weekKey)
+    flagWithoutRun(flag, ended.weekKey)
   );
 }
 
@@ -206,7 +224,9 @@ function carryUndone(state, runDayId, today, weekSchedule) {
     !isPlainObject(run.carried) ||
     statusOf(run) !== "planned" ||
     (state.manualCompletions && state.manualCompletions[runDayId]) ||
-    today > run.date
+    today > run.date ||
+    // Monday's own run would come back as the plan had it (D2).
+    (state.runPlan && state.runPlan.pause)
   )
     return null;
   const back = backOnSunday(run, weekSchedule);
@@ -214,22 +234,27 @@ function carryUndone(state, runDayId, today, weekSchedule) {
     return { ...state, runDays: live.map((rd) => (rd === run ? back : rd)) };
   const { inPlaceOf } = run.carried;
   const weeks = rows(state.runWeekHistory);
-  return {
-    ...state,
-    runDays: [
-      ...live.filter((rd) => rd !== run),
-      ...(inPlaceOf ? [inPlaceOf] : []),
-    ].sort(byDate),
-    runWeekHistory: weeks.some((week) => week && week.weekKey === back.weekKey)
-      ? weeks.map((week) =>
-          week && week.weekKey === back.weekKey
-            ? { ...week, runDays: [...rows(week.runDays), back].sort(byDate) }
-            : week
-        )
-      : [...weeks, { weekKey: back.weekKey, runDays: [back] }].sort((a, b) =>
-          a.weekKey < b.weekKey ? -1 : 1
-        ),
-  };
+  return withFlag(
+    {
+      ...state,
+      runDays: [
+        ...live.filter((rd) => rd !== run),
+        ...(inPlaceOf ? [inPlaceOf] : []),
+      ].sort(byDate),
+      runWeekHistory: weeks.some(
+        (week) => week && week.weekKey === back.weekKey
+      )
+        ? weeks.map((week) =>
+            week && week.weekKey === back.weekKey
+              ? { ...week, runDays: [...rows(week.runDays), back].sort(byDate) }
+              : week
+          )
+        : [...weeks, { weekKey: back.weekKey, runDays: [back] }].sort((a, b) =>
+            a.weekKey < b.weekKey ? -1 : 1
+          ),
+    },
+    flagWithRun(state.pendingFellBehindPrompt, run.carried)
+  );
 }
 
 module.exports = { carriedToMonday, carryUndone };

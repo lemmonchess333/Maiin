@@ -11,7 +11,9 @@
  * WHERE THE NUMBERS COME FROM. The 60% and the three weeks of four are
  * Tropos heuristics: one short week is a week, and three in a month is how
  * someone runs. The number offered is the most they ran in the short weeks,
- * never under the two a week a plan needs (`MIN_RACE_RUN_DAYS`).
+ * never under the two a week a plan needs (`MIN_RACE_RUN_DAYS`), nor under
+ * three with a half or longer ahead, where a two-run week is mostly its long
+ * run. The three is a Tropos heuristic too.
  *
  * Not a word of it to someone who was away or unwell: a week with no run is
  * the welcome back's to speak to, a week the runs were eased or off (D2) was
@@ -21,7 +23,10 @@
  */
 import type { DatedRun } from "@/features/program/layoffDetection";
 import { buildWeeksLeft } from "@/features/program/nearRace";
-import type { ProgramState } from "@/features/program/programTypes";
+import type {
+  ProgramState,
+  RaceDistance,
+} from "@/features/program/programTypes";
 import type { UserProfile } from "./auth";
 import {
   addLocalDays,
@@ -40,6 +45,10 @@ export const SHORT_WEEK_SHARE = 0.6;
 /** Tropos heuristics: how many weeks are read, and how many must be short. */
 export const WEEKS_READ = 4;
 export const SHORT_WEEKS_NEEDED = 3;
+/** A Tropos heuristic: the fewest run days offered for a half or longer. */
+export const FEWEST_DAYS_FOR_A_HALF = 3;
+const isHalfOrLonger = (distance: RaceDistance) =>
+  distance !== "5k" && distance !== "10k";
 
 /** Where the run plan opens with a number of run days chosen. */
 export const RUN_DAYS_PARAM = "runDays";
@@ -98,7 +107,7 @@ export function plannedDaysOffer(input: {
       (week) => week.weekKey === weekKey
     );
     if (!kept || kept.runDays.length === 0) return null;
-    if (runsOffInWeek(runPlan, weekKey)) return null;
+    if (runsOffInWeek(programState, weekKey)) return null;
     const end = localDateString(addLocalDays(parseLocalDate(weekKey), 6));
     const ran = recentRuns.flatMap((run) =>
       run.date &&
@@ -118,7 +127,9 @@ export function plannedDaysOffer(input: {
       const mark = day.id ? marks[day.id] : undefined;
       return mark && !mark.savedRunId && !ran.includes(day.date ?? "");
     });
-    const done = ran.length + byHand.length;
+    // Days run on, as the plan counts them: a warm-up saved on its own and
+    // two runs in a day are one.
+    const done = new Set(ran).size + byHand.length;
     // A week with no run at all is a week away, not how they run.
     if (done === 0) return null;
     // Runs skipped, or taken out of a crowded week, are ones the plan asked
@@ -133,7 +144,11 @@ export function plannedDaysOffer(input: {
   const planned = getWeeklyRunTarget(profile);
   const low = Math.min(...short.map((week) => week.done));
   const high = Math.max(...short.map((week) => week.done));
-  const offered = Math.max(high, MIN_RACE_RUN_DAYS);
+  const fewest =
+    raceDate && isHalfOrLonger(profile.raceGoal!.distance)
+      ? FEWEST_DAYS_FOR_A_HALF
+      : MIN_RACE_RUN_DAYS;
+  const offered = Math.max(high, fewest);
   // A plan already on that many since: nothing to offer.
   if (offered >= planned) return null;
   return {

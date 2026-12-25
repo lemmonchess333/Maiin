@@ -8,11 +8,14 @@
  * (`RunPlan.blockInputs`) are never written here, so Better is back to the
  * same plan.
  */
+import { differenceInCalendarDays } from "date-fns";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import {
+  liftsWait,
   pausedFrom,
   runsAreOff,
   runsOffFrom,
+  withOffRecorded,
   type RunPause,
   type RunPauseKind,
 } from "@/lib/runPause";
@@ -25,8 +28,17 @@ import {
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
+import { awaitsRollover, notCarried } from "./carriedRun";
 import { keptManualCompletions, layoutRunWeek } from "./layoutRunWeek";
-import { backFromPause, keepPause, withoutPause } from "./pausedRunWeek";
+import { WELCOME_BACK_DAYS } from "./liftLayoff";
+import {
+  backFromPause,
+  keepPause,
+  ladderAfterOff,
+  withoutPause,
+} from "./pausedRunWeek";
+import { easeBackIn } from "./programEngine";
+import { raceAwaitsItsEnding } from "./programMaintenance";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import { runWeekKeyOf } from "./reductionWeek";
 import { rebuiltFromToday } from "./weekRollover";
@@ -117,6 +129,87 @@ const inItsWeek = (state: ProgramState, today: string): boolean => {
   return !week || week >= localWeekKey(parseLocalDate(today));
 };
 
+/** What an illness takes off the lifts once it is over: the share "Ease back
+ *  in" takes after two weeks away (`liftLayoff.ts`), with a set fewer that
+ *  week, and the weights climb back a step a session (`easeBackIn`). A
+ *  Tropos heuristic. */
+const LIFTS_EASED_SHARE = 0.1;
+
+/** The programme once an illness that had the lifts waiting is over: they
+ *  come back lighter. Not from two weeks on, when the welcome back asks
+ *  (`WELCOME_BACK_DAYS`), nor where they are easing back already. */
+function liftsBack(
+  next: ProgramState,
+  pause: RunPause | undefined,
+  today: string
+): ProgramState {
+  if (
+    !pause ||
+    !liftsWait(pause) ||
+    liftsWait(next.runPlan?.pause) ||
+    pause.since >= today ||
+    next.workouts.length === 0 ||
+    (next.easingBack?.weeksLeft ?? 0) > 0 ||
+    differenceInCalendarDays(
+      parseLocalDate(today),
+      parseLocalDate(pause.since)
+    ) >= WELCOME_BACK_DAYS
+  )
+    return next;
+  return easeBackIn(next, LIFTS_EASED_SHARE);
+}
+
+/** The week as it stood before the first thing said, for `RunPause.undo`. */
+const weekBefore = (
+  state: ProgramState,
+  plan: NonNullable<ProgramState["runPlan"]>
+): RunPause["undo"] => ({
+  runDays: state.runDays ?? [],
+  runPlan: plan,
+  ...(state.easeSnapshot ? { easeSnapshot: state.easeSnapshot } : {}),
+  ...(state.deloadSnapshot?.runDays
+    ? { deloadRunDays: state.deloadSnapshot.runDays }
+    : {}),
+});
+
+/**
+ * The programme with something said by mistake taken back: the week as it
+ * stood, where it is better the same day, before a run was missed. Null once
+ * the day has gone, the week has been built again, or a run in it has been
+ * done, moved or skipped since. A tap on "I'm ill" and one on "Better" the
+ * same minute moved a run back to its old day and gave a runner who had run
+ * the day before a first week back.
+ */
+export function takenBack(
+  state: ProgramState,
+  today: string
+): ProgramState | null {
+  const pause = state.runPlan?.pause;
+  const undo = pause?.undo;
+  if (!pause || !undo || pause.since !== today) return null;
+  const statusOn = (run: ScheduledRunDay | undefined) =>
+    run && getScheduledRunStatus(run);
+  const before = new Map(undo.runDays.map((run) => [run.date, run]));
+  const changed = (state.runDays ?? []).some(
+    (run) => statusOn(before.get(run.date)) !== statusOn(run)
+  );
+  if (changed) return null;
+  return {
+    ...state,
+    runDays: undo.runDays,
+    runPlan: undo.runPlan,
+    ...(undo.easeSnapshot ? { easeSnapshot: undo.easeSnapshot } : {}),
+    ...(state.deloadSnapshot && undo.deloadRunDays
+      ? {
+          deloadSnapshot: {
+            ...state.deloadSnapshot,
+            runDays: undo.deloadRunDays,
+          },
+        }
+      : {}),
+  };
+}
+
 /**
  * The plan with what the person said on it, from today: the runs eased, or
  * off. Null with no plan to pause, or one still in a week gone by.
@@ -128,9 +221,10 @@ export function pausedPlan(
   reading: PauseReading
 ): ProgramState | null {
   const plan = state.runPlan;
-  if (!plan || !inItsWeek(state, reading.today)) return null;
   const { today } = reading;
-  const before = plan.pause;
+  const isRaceOver = raceAwaitsItsEnding(plan, profile, today);
+  if (!plan || (!isRaceOver && !inItsWeek(state, today))) return null;
+  const before = plan.pause ?? undefined;
   const thisWeek = localWeekKey(parseLocalDate(today));
   const offFrom = before && runsOffFrom(before);
   // The runs were off until today, and start again eased: a return like any
@@ -156,6 +250,9 @@ export function pausedPlan(
     // after it, so the way back is through them, not asked over.
     ...(kind === "stopped" && before?.kind === "ladder" ? { bone: true } : {}),
   };
+  // A race already run or missed: nothing is planned until its ending, so
+  // there is no week to change.
+  if (isRaceOver) return { ...state, runPlan: { ...plan, pause } };
   const open: ProgramState = {
     ...state,
     runPlan: { ...withoutPause(plan), ...(back ? { comingBack: back } : {}) },
@@ -184,37 +281,65 @@ export function pausedPlan(
     );
     return restarted && withoutRunUndo(restarted);
   }
-  return withoutRunUndo(
-    keepPause(base, pause, {
+  // Sunday's long run waiting for tomorrow (D4) goes back to its Sunday now:
+  // the week it waited for takes none while the runs are eased or off, and
+  // it was gone on Monday with Sunday's screen still promising it.
+  const weekSchedule = profile.weekSchedule ?? [];
+  const settled = {
+    ...base,
+    runDays: (base.runDays ?? []).map((run) =>
+      awaitsRollover(run) ? notCarried(run, weekSchedule) : run
+    ),
+  };
+  const paused = withoutRunUndo(
+    keepPause(settled, pause, {
       from: today,
-      weekSchedule: profile.weekSchedule ?? [],
+      weekSchedule,
       isDone: doneAlready(state, reading),
     })
   );
+  return before || !paused.runPlan?.pause
+    ? paused
+    : {
+        ...paused,
+        runPlan: {
+          ...paused.runPlan,
+          pause: { ...paused.runPlan.pause, undo: weekBefore(state, plan) },
+        },
+      };
 }
 
 /**
  * The plan once it is better: back to its own week from today, by the weeks
- * the same days off give anyone (`comingBackFromPause`). Null with no pause
- * to end, one still in a week gone by, or the runs unread, which those weeks
- * are sized from.
+ * the same days off give anyone (`comingBackFromPause`), and a new runner's
+ * run-walk ladder a stage or two back (`ladderAfterOff`). Said the same day,
+ * the week as it stood (`takenBack`). With the race behind, and nothing
+ * planned until its ending, only the pause goes. Null with no pause to end,
+ * one still in a week gone by, or the runs unread, which those weeks are
+ * sized from.
  */
 export function betterPlan(
   state: ProgramState,
   profile: UserProfile,
   reading: PauseReading
 ): ProgramState | null {
-  const pause = state.runPlan?.pause;
-  if (!pause || !inItsWeek(state, reading.today) || !reading.recentRuns)
-    return null;
+  const plan = state.runPlan;
+  const pause = plan?.pause;
+  if (!plan || !pause) return null;
   const { today, recentRuns } = reading;
+  if (raceAwaitsItsEnding(plan, profile, today))
+    return { ...state, runPlan: withoutPause(plan) };
+  const asItStood = takenBack(state, today);
+  if (asItStood) return asItStood;
+  if (!inItsWeek(state, today) || !recentRuns) return null;
+  const comingBack = backFromPause(pause, today, recentRuns, state);
+  const back = { ...withoutPause(plan), comingBack };
   return rebuiltPlan(
     {
       ...state,
-      runPlan: {
-        ...withoutPause(state.runPlan!),
-        comingBack: backFromPause(pause, today, recentRuns, state),
-      },
+      runPlan: runsAreOff(pause)
+        ? ladderAfterOff(back, profile, comingBack, today)
+        : back,
     },
     profile,
     reading
@@ -244,8 +369,9 @@ export function stillPaused(
 }
 
 /** The programme after what the person said, or null where it can't be
- *  made. The fell-behind prompt goes with it: the runs missed were missed
- *  for this. */
+ *  made. The days the runs were off go on its record, and lifts that waited
+ *  on an illness come back lighter. The fell-behind prompt goes with it: the
+ *  runs missed were missed for this. */
 export function changedPause(
   state: ProgramState,
   profile: UserProfile,
@@ -264,5 +390,11 @@ export function changedPause(
           );
   if (!next) return null;
   const { pendingFellBehindPrompt: _prompt, ...rest } = next;
-  return rest;
+  if (change.kind === "same") return rest;
+  const { runsOff } = withOffRecorded(state, reading.today);
+  return liftsBack(
+    { ...rest, ...(runsOff ? { runsOff } : {}) },
+    state.runPlan?.pause,
+    reading.today
+  );
 }

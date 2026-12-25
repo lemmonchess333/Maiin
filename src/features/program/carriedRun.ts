@@ -142,7 +142,8 @@ const byDate = (a: ScheduledRunDay, b: ScheduledRunDay) =>
 function laidOn(
   runDays: readonly ScheduledRunDay[],
   carried: ScheduledRunDay,
-  weekKey: string
+  weekKey: string,
+  flag?: ProgramState["pendingFellBehindPrompt"]
 ): ScheduledRunDay[] {
   const monday = carried.date!;
   const inPlaceOf = runDays.find((rd) =>
@@ -156,6 +157,7 @@ function laidOn(
       carried: {
         from: carried.carried!.from,
         ...(inPlaceOf ? { inPlaceOf } : {}),
+        ...(flag ? { flag } : {}),
       },
     },
   ].sort(byDate);
@@ -177,6 +179,19 @@ function flagWithoutRun(
     : undefined;
 }
 
+/** The flag once the run is back in its week: the one `flagWithoutRun` took
+ *  away or changed, unless it has been answered since. */
+function flagWithRun(
+  now: ProgramState["pendingFellBehindPrompt"],
+  carried: NonNullable<ScheduledRunDay["carried"]>
+): ProgramState["pendingFellBehindPrompt"] {
+  const { flag, from } = carried;
+  if (!flag) return now;
+  const left = flagWithoutRun(flag, weekOf(from));
+  const isAsLeft = left ? now?.weekKey === left.weekKey : !now;
+  return isAsLeft ? flag : now;
+}
+
 /** The plan with a run of Sunday's on the Monday after, or null when it
  *  can't be: `today` is that Sunday or that Monday. */
 export function carriedToMonday<S extends CarryState>(
@@ -185,6 +200,8 @@ export function carriedToMonday<S extends CarryState>(
   today: string,
   weekSchedule: Schedule
 ): S | null {
+  // D2: no long run onto a Monday while something hurts, or ill.
+  if (state.runPlan?.pause) return null;
   const movable = (run: ScheduledRunDay | undefined): run is ScheduledRunDay =>
     !!run?.date &&
     !run.carried &&
@@ -227,17 +244,23 @@ export function carriedToMonday<S extends CarryState>(
       (monday.id && state.manualCompletions?.[monday.id]))
   )
     return null;
+  const flag = state.pendingFellBehindPrompt;
   return withFlag(
     {
       ...state,
-      runDays: laidOn(live, onMonday(run, weekSchedule), weekKey),
+      runDays: laidOn(
+        live,
+        onMonday(run, weekSchedule),
+        weekKey,
+        flag?.weekKey === ended.weekKey ? flag : undefined
+      ),
       runWeekHistory: weeks.map((week) =>
         week === ended
           ? { ...week, runDays: week.runDays.filter((rd) => rd !== run) }
           : week
       ),
     },
-    flagWithoutRun(state.pendingFellBehindPrompt, ended.weekKey)
+    flagWithoutRun(flag, ended.weekKey)
   );
 }
 
@@ -267,7 +290,9 @@ export function carryUndone<S extends CarryState>(
     !run?.carried ||
     getScheduledRunStatus(run) !== "planned" ||
     state.manualCompletions?.[runDayId] ||
-    today > run.date!
+    today > run.date! ||
+    // Monday's own run would come back as the plan had it (D2).
+    state.runPlan?.pause
   )
     return null;
   const back = backOnSunday(run, weekSchedule);
@@ -277,14 +302,17 @@ export function carryUndone<S extends CarryState>(
       runDays: live.map((rd) => (rd === run ? back : rd)),
     };
   const { inPlaceOf } = run.carried;
-  return {
-    ...state,
-    runDays: [
-      ...live.filter((rd) => rd !== run),
-      ...(inPlaceOf ? [inPlaceOf] : []),
-    ].sort(byDate),
-    runWeekHistory: keptInWeek(state.runWeekHistory ?? [], back),
-  };
+  return withFlag(
+    {
+      ...state,
+      runDays: [
+        ...live.filter((rd) => rd !== run),
+        ...(inPlaceOf ? [inPlaceOf] : []),
+      ].sort(byDate),
+      runWeekHistory: keptInWeek(state.runWeekHistory ?? [], back),
+    },
+    flagWithRun(state.pendingFellBehindPrompt, run.carried)
+  );
 }
 
 /** The weeks kept, with a run back in the one it was planned in. */
@@ -356,6 +384,36 @@ export function carriedWeek(
   )
     return null;
   return laidOn(runDays, carried, weekStart);
+}
+
+/** The week the plan lays again on a changed layout (`layoutRunWeek.ts`), with
+ *  a run still to do on Monday kept in it: a change of lift days on that
+ *  Monday, or on the Sunday before it, dropped the long run. `lay` builds the
+ *  week from the days as they stood without it. */
+export function layAroundCarried<
+  T extends { runDays: ScheduledRunDay[]; runPlan?: unknown },
+>(
+  runDays: readonly ScheduledRunDay[],
+  today: string,
+  lay: (runDays: ScheduledRunDay[]) => T
+): T {
+  const carried = runDays.find(
+    (rd) =>
+      rd.carried && rd.date! >= today && getScheduledRunStatus(rd) === "planned"
+  );
+  if (!carried) return lay([...runDays]);
+  const { inPlaceOf } = carried.carried!;
+  const laid = lay([
+    ...runDays.filter((rd) => rd !== carried),
+    ...(inPlaceOf ? [inPlaceOf] : []),
+  ]);
+  if (!laid.runPlan) return laid;
+  return {
+    ...laid,
+    runDays: awaitsRollover(carried)
+      ? [...laid.runDays, carried].sort(byDate)
+      : laidOn(laid.runDays, carried, carried.weekKey!, carried.carried!.flag),
+  };
 }
 
 /** A run that couldn't be carried, back on its Sunday. */

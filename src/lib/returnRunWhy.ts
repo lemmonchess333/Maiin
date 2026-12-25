@@ -12,7 +12,7 @@
  * fitness lost.
  */
 import type { ComingBack } from "@/features/program/layoffDetection";
-import type { ScheduledRunDay } from "@/features/program/programTypes";
+import type { RunPlan, ScheduledRunDay } from "@/features/program/programTypes";
 import { returnWeekOf, type ReturnWeek } from "@/features/program/returnWeek";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
@@ -30,6 +30,14 @@ export const TIMED_LONG_RUN_WHY =
  *  day's session is shown. */
 export const FIRST_HARD_BACK_WHY =
   "Your first harder run since your break. Go by feel, with no pace to hit.";
+/** The same, in the card's one line. */
+export const FIRST_HARD_BACK_LINE = "First harder run back. Go by feel.";
+
+/** The return a plan's runs speak of: none while something hurts or they are
+ *  ill (D2). Someone sore was told their runs were building back up. */
+export const returnSpokenOf = (
+  runPlan: Pick<RunPlan, "comingBack" | "pause"> | null | undefined
+): ComingBack | null => (runPlan?.pause ? null : (runPlan?.comingBack ?? null));
 
 /** Whether a day holds that run by time, as the plan gave it. */
 export const isTimedLongRun = (

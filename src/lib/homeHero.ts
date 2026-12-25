@@ -309,6 +309,12 @@ function span(sec: number): string {
   return sec % 60 === 30 ? `${minutes}½ min` : `${Math.round(sec / 60)} min`;
 }
 
+/** What an easy run is given: the confirmed easy pace
+ *  (`planningEasyPaceSPerKm`), s/km, or no pace at all for a runner whose
+ *  easy band could only be walked (`easyRunAdvice`). Home said "About 12:15
+ *  /km" where Train said to go by feel. */
+export type HeroEasyPace = number | "by_feel" | null;
+
 /** A run's shape and how much of it there is, as much of a template as the
  *  run line reads. */
 export type HeroRunTemplate = Pick<RunTemplate, "type" | "config">;
@@ -321,8 +327,7 @@ export type HeroRunTemplate = Pick<RunTemplate, "type" | "config">;
  */
 export function runHeroLine(
   template: HeroRunTemplate | null | undefined,
-  /** The confirmed easy pace (`planningEasyPaceSPerKm`), s/km. */
-  easyPaceSPerKm: number | null | undefined,
+  easyPaceSPerKm: HeroEasyPace | undefined,
   unit: DistanceUnit
 ): HeroLine | null {
   if (!template) return null;
@@ -364,11 +369,14 @@ export function runHeroLine(
       mark: "run",
     };
   }
-  if (
-    (template.type === "easy" || template.type === "long") &&
-    finite(easyPaceSPerKm) &&
-    easyPaceSPerKm > 0
-  ) {
+  const isEasy = template.type === "easy" || template.type === "long";
+  if (isEasy && easyPaceSPerKm === "by_feel")
+    return {
+      title: "By feel",
+      detail: "You should be able to talk the whole way",
+      mark: "run",
+    };
+  if (isEasy && finite(easyPaceSPerKm) && easyPaceSPerKm > 0) {
     return {
       title: `About ${paceLabel(easyPaceSPerKm, unit)}`,
       detail: "Your confirmed easy pace",

@@ -61,13 +61,14 @@ const TAPERING_RUNNER: StreakPlan = {
  *  last (D2), and back on Wednesday 11 November. */
 const STOPPED_RUNNER = (
   runPlan: Record<string, unknown>,
-  runDays: unknown[] = []
+  runDays: unknown[] = [],
+  runsOff?: ProgramState["runsOff"]
 ): StreakPlan => ({
   profile: {
     weekSchedule: week("rest", "rest", "run", "rest", "run", "rest", "rest"),
   },
   startKey: "2026-09-01",
-  programState: { runDays, runPlan } as unknown as ProgramState,
+  programState: { runDays, runPlan, runsOff } as unknown as ProgramState,
 });
 
 describe("the plan's rest days", () => {
@@ -97,10 +98,10 @@ describe("the plan's rest days", () => {
             backToBack: false,
           },
           pausedFrom: "2026-10-27",
-          offFrom: "2026-10-27",
         },
       },
-      [runDay("2026-11-12", 4)]
+      [runDay("2026-11-12", 4)],
+      [{ from: "2026-10-27", until: TODAY }]
     );
     // The streak those days kept does not break on the day it is better.
     expect(isPlannedRestDay("2026-10-29", back, TODAY)).toBe(true);

@@ -135,6 +135,24 @@ async function inBatches(items, size, fn) {
 }
 
 /**
+ * Whether the plan has taken runs out of the week: an illness or something
+ * that hurts (D2), said this week or over in it, or Sunday's long run put on
+ * Monday (D4). The league counts done against planned, so "I'm ill" on a
+ * Thursday turned 2 of 5 into 2 of 2 and the week's best score, shown to a
+ * group. Such a week plans no fewer sessions than it did (leaguePlanned.js
+ * keeps a crowded week's runs for the same reason).
+ */
+function weekLostRuns(programState, weekKey) {
+  const { runPlan, runsOff, runDays } = programState || {};
+  const spell = Array.isArray(runsOff) ? runsOff[runsOff.length - 1] : null;
+  return (
+    !!(runPlan && runPlan.pause) ||
+    !!(spell && spell.until >= weekKey) ||
+    (Array.isArray(runDays) && runDays.some((rd) => rd && rd.carried))
+  );
+}
+
+/**
  * A standing's figures: `{ done, planned, points, reachedAt }`. Pure.
  * `weekIsCurrent` says whether the plan may be read for the week (see the
  * header); `stored` is the standing as it is, or null.
@@ -154,7 +172,7 @@ function standingFigures({
     !weekIsCurrent && stored && Number.isInteger(stored.planned) && stored.planned > 0;
   // Read on the member's own day, so race week leaves out the lifts the
   // app rested (leaguePlanned.js, as the app counts them).
-  const planned = keepPlanned
+  const counted = keepPlanned
     ? stored.planned
     : leaguePlanned(
         profile,
@@ -163,6 +181,10 @@ function standingFigures({
         weekKey,
         currentWeek(profile && profile.timezone, now).today
       ).planned;
+  const planned =
+    !keepPlanned && weekLostRuns(programState, weekKey) && stored
+      ? Math.max(counted, stored.planned || 0)
+      : counted;
   const points = rules.leaguePoints(done, planned);
   const reachedAt =
     stored && stored.points === points && stored.reachedAt

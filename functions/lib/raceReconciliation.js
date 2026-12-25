@@ -182,6 +182,7 @@ function _decideReconciliationActions(
         // gate on raceGoal/runMode, both now falsified) and isn't safely
         // expressible via a recursive merge write.
         clearedRunPlan.raceGoal = null;
+        clearedRunPlan.pause = null;
         profilePayload = { runMode: "freeform", raceGoal: null };
       } else {
         // Newer race set during recovery → stay race_prep with the SUCCESSOR.
@@ -244,6 +245,10 @@ function _decideReconciliationActions(
         // No successor → freeform. Clear raceGoal on the runPlan (deciders read
         // it) and co-write the profile (materialization invariant).
         clearedRunPlan.raceGoal = null;
+        // D2: something hurting, or an illness, was said of this plan's runs
+        // and ends with it. `null` for the merge write, as `phase` above;
+        // kept, it emptied the first week of the next plan, months later.
+        clearedRunPlan.pause = null;
         profilePayload = { runMode: "freeform", raceGoal: null };
       } else {
         // A newer race was declared during the no-show window → keep it.

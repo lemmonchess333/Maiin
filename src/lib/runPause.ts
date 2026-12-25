@@ -32,6 +32,11 @@
  * Pure: the week these make is `pausedWeek` (`returnWeek.ts`), and the
  * writes are `runPauseChange.ts`.
  */
+import type {
+  ProgramState,
+  RunPlan,
+  ScheduledRunDay,
+} from "@/features/program/programTypes";
 import type { RunningBefore } from "@/types/run";
 import {
   addLocalDays,
@@ -51,6 +56,14 @@ import {
  */
 export type RunPauseKind = "sore" | "stopped" | "ill" | "cold" | "ladder";
 
+interface WeekBeforePause {
+  runDays: ScheduledRunDay[];
+  runPlan: RunPlan;
+  easeSnapshot?: ProgramState["easeSnapshot"];
+  /** The runs of a lighter week's own undo. */
+  deloadRunDays?: ScheduledRunDay[];
+}
+
 export interface RunPause {
   kind: RunPauseKind;
   /** The day it was said, "YYYY-MM-DD". */
@@ -60,8 +73,8 @@ export interface RunPause {
   from?: string;
   /** The Monday of the week it was last asked about. */
   askedWeek: string;
-  /** `sore`: the most the long run may be, two rungs under the highest when
-   *  it was said, held until it is better. */
+  /** `sore`: the long run the plan gave last, its minutes at the person's
+   *  own pace: none is longer than it until it is better. */
   long?: { km?: number; minutes?: number };
   /** `stopped`: whether someone is looking after a bone injury, once
    *  asked. */
@@ -72,6 +85,10 @@ export interface RunPause {
   /** `ladder`: the stage, and the week it began. */
   stage?: number;
   stageStartedWeek?: string;
+  /** The week as it stood when the first was said, until that week is built
+   *  again: said by mistake and taken back the same day, it is put back
+   *  (`takenBack`, `runPauseChange.ts`). */
+  undo?: WeekBeforePause;
   /** `ladder`: what they were running before the runs came off, which the
    *  plan climbs back to after the last stage. The runs read by then are the
    *  ladder's own. */
@@ -92,34 +109,72 @@ export const pausedFrom = (pause: RunPause): string =>
 export const runsOffFrom = (pause: RunPause): string | null =>
   pause.offFrom ?? (runsAreOff(pause) ? pause.since : null);
 
+/** What says when the plan held no runs: the pause, and the stretches it
+ *  has ended (`ProgramState.runsOff`). A programme is one. */
+export interface OffRecord {
+  runPlan?: { pause?: RunPause } | null;
+  runsOff?: readonly { from: string; until: string }[];
+}
+
+/** The most stretches kept: a streak reads back no further than the ones
+ *  that matter to it. */
+const SPELLS_KEPT = 12;
+
+/**
+ * The programme with the runs off until `today` on its record, where its
+ * pause had them off (`ProgramState.runsOff`). Kept on the programme and not
+ * on the return: a starter goal's plan holds no return, and one who felt
+ * worse the day after "Better" lost the first two weeks of it, and their
+ * streak with them.
+ */
+export function withOffRecorded<T extends OffRecord>(
+  state: T,
+  today: string
+): T {
+  const pause = state.runPlan?.pause;
+  if (!pause || !runsAreOff(pause) || pause.since >= today) return state;
+  return {
+    ...state,
+    runsOff: [
+      ...(state.runsOff ?? []),
+      { from: pause.since, until: today },
+    ].slice(-SPELLS_KEPT),
+  };
+}
+
 /**
  * Whether the runs of the week starting `weekKey` are off, or were: a week
  * with no run days in it is one the plan emptied, not one not written yet.
- * Said of the weeks gone too, once the runs are back
- * (`ComingBack.offFrom`), so a streak is not broken for the runs the plan
- * itself took off.
+ * Said of the weeks gone too, so a streak is not broken for the runs the
+ * plan itself took off.
  */
 export function runsOffInWeek(
-  runPlan:
-    | { pause?: RunPause; comingBack?: { back: string; offFrom?: string } }
-    | null
-    | undefined,
+  state: OffRecord | null | undefined,
   weekKey: string
 ): boolean {
   const weekOf = (day: string) => localWeekKey(parseLocalDate(day));
-  const pause = runPlan?.pause;
-  const from = pause ? runsOffFrom(pause) : runPlan?.comingBack?.offFrom;
-  if (!from || weekKey < weekOf(from)) return false;
-  if (pause) return runsAreOff(pause) || weekKey < weekOf(pause.since);
-  return weekKey < weekOf(runPlan!.comingBack!.back);
+  const pause = state?.runPlan?.pause;
+  if (pause && runsAreOff(pause) && weekKey >= weekOf(pause.since)) return true;
+  return (state?.runsOff ?? []).some(
+    ({ from, until }) => weekKey >= weekOf(from) && weekKey < weekOf(until)
+  );
 }
 
-/** The usual layout with its run days taken out while the runs are off, for
- *  what reads the layout and not the plan's dates (a day's food, the
+/** Whether the lifts wait too: with an illness that reaches the whole body.
+ *  The consensus the module cites is about training while ill, not running
+ *  alone. They keep their order and are not offered until it is better. */
+export const liftsWait = (
+  pause: Pick<RunPause, "kind"> | null | undefined
+): boolean => pause?.kind === "ill";
+
+/** The usual layout with its run days taken out while the runs are off, and
+ *  its lifting days with them where those wait too (`liftsWait`), for what
+ *  reads the layout and not the plan's dates (a day's food, the
  *  training-day reminders). The same array otherwise. */
 export function layoutWithRunsOff<
   T extends { type: "lift" | "run" | "both" | "rest" },
->(schedule: T[], off: boolean): T[] {
+>(schedule: T[], off: boolean, liftsOff = false): T[] {
+  if (liftsOff) return schedule.map((day) => ({ ...day, type: "rest" }));
   if (!off) return schedule;
   return schedule.map((day) =>
     day.type === "run"
@@ -158,18 +213,29 @@ export const ADJUST_WEEK_PATH = `/program?tab=run&${ADJUST_WEEK_PARAM}=1`;
 
 /* ─── The words ─────────────────────────────────────────────────── */
 
-/** Shown wherever these are asked or answered. The two weeks are a Tropos
- *  heuristic. */
-export const PAUSE_SAFETY = [
-  "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
-  "Chest pain, fainting or trouble breathing: stop, and get medical help now.",
-] as const;
+/** Said with either reason. */
+const GET_HELP_NOW =
+  "Chest pain, fainting or trouble breathing: stop, and get medical help now.";
+
+/** Shown wherever these are asked or answered, by what was said. The two
+ *  weeks are a Tropos heuristic. */
+export const PAUSE_SAFETY = {
+  hurts: [
+    "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
+    GET_HELP_NOW,
+  ],
+  ill: [
+    "See a doctor if you’re getting worse, or it lasts more than two weeks.",
+    GET_HELP_NOW,
+  ],
+} as const;
 
 /** The two things a person can say, and the answers each takes. */
 export const PAUSE_REASONS = {
   hurts: {
     label: "Something hurts",
     hint: "Easy runs only, or no runs for now",
+    note: "Your lifts don’t change. To plan them around what’s sore, use Injuries in your lift plan.",
     question: "Does it hurt to run?",
     answers: [
       {
@@ -181,25 +247,26 @@ export const PAUSE_REASONS = {
       {
         kind: "stopped",
         label: "It hurts to run",
-        result:
-          "Your runs come off from today. Running comes back when you say so.",
+        result: "Your runs come off from today, and come back when you say so.",
       },
     ],
   },
   ill: {
     label: "I’m ill",
-    hint: "Shorter runs, or no runs until you’re better",
+    hint: "Short, easy runs, or none until you’re better",
+    note: null,
     question: "How is it?",
     answers: [
       {
         kind: "cold",
         label: "A cold, nothing more",
-        result: "Easy runs at half the length, and no faster runs.",
+        result: "Short, easy runs, and no faster ones.",
       },
       {
         kind: "ill",
         label: "Fever, chest symptoms, aches or a stomach bug",
-        result: "Your runs come off until you say you’re better.",
+        result:
+          "Your runs come off and your lifts wait, until you say you’re better.",
       },
     ],
   },
@@ -208,6 +275,8 @@ export const PAUSE_REASONS = {
   {
     label: string;
     hint: string;
+    /** What it leaves alone, where that is not plain. */
+    note: string | null;
     question: string;
     answers: readonly { kind: RunPauseKind; label: string; result: string }[];
   }
@@ -219,6 +288,11 @@ export const pauseReasonOf = (pause: RunPause): PauseReason =>
   pause.kind === "ill" || pause.kind === "cold" ? "ill" : "hurts";
 
 /** What the plan is doing about it, on Home and at the top of the sheet. */
+/** Over the weeks ahead while the runs are eased or off, which are worked out
+ *  as if it were over by Monday (`asIfBetter`). */
+export const AHEAD_WHILE_PAUSED =
+  "This is the plan if you’re better by Monday. It changes with how long it takes.";
+
 export const PAUSE_STATUS: Record<
   RunPauseKind,
   { title: string; body: string }
@@ -232,12 +306,12 @@ export const PAUSE_STATUS: Record<
     body: "Running comes back when you say so.",
   },
   ill: {
-    title: "Your runs are off",
-    body: "They come back when you say you’re better.",
+    title: "Rest until you’re better",
+    body: "Your runs are off, and your lifts are kept for when you’re back.",
   },
   cold: {
     title: "Short, easy runs for now",
-    body: "Half the length, and no faster runs, until you say you’re better.",
+    body: "No faster runs until you say you’re better.",
   },
   ladder: {
     title: "Back to running, a step at a time",
@@ -253,6 +327,8 @@ export const BONE_QUESTION = {
   /** Shown after a yes, with the way on once they have agreed. */
   wait: "Start running again when they say so.",
   start: "They say I can run",
+  /** Takes a yes back. */
+  undo: "That’s not right",
 } as const;
 
 /** The weekly question, and what each answer does. */
@@ -269,14 +345,22 @@ export const PAUSE_CHECK = {
   /** The ladder ends by itself; this is the way off it. */
   ladderDone: "Back to my plan",
   ladderWorse: "It hurts to run",
+  /** Asked before it: the plan's own runs have no walk breaks. */
+  ladderAsk: "Have they said you can run without walk breaks?",
+  ladderYes: "Yes, back to my plan",
+  ladderNo: "Not yet",
 } as const;
 
 /** Said once a change has landed. */
 export const PAUSE_SAVED = {
   eased: "Your runs are easier until you say it’s better.",
+  /** Where the week was as easy as this already. */
+  unchanged: "Your runs were easy already. They stay that way.",
   off: "Your runs are off until you say they’re back.",
   ladder: "Your runs start again with running and walking.",
   better: "Your runs are back, starting with an easy one.",
+  /** Taken back the same day. */
+  takenBack: "This week is back as it was.",
   same: "Nothing changes. Tropos asks again on Monday.",
 } as const;
 
