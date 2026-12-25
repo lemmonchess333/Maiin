@@ -342,6 +342,34 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
     expect(tapers).toBeGreaterThan(20);
   });
 
+  it("taper the long run from the week stepping up, not the plan's own", () => {
+    // A half forty days after a marathon: the week stepping up is all the
+    // build there is, with a long run of 8 km. From the plan's own 10 km the
+    // first taper week ran 8 km again.
+    const { next, booked, profile, race } = book({
+      distance: "marathon",
+      next: "half",
+      apart: 40,
+      raceDay: 6,
+      bookedAfter: 1,
+      liftDays: 2,
+      runDays: 3,
+      experience: "advanced",
+      baseline: null,
+    } as Person);
+    const longs = weeksOf(booked.programState, profile, next.targetDate).map(
+      (w) => w.runs.find((r) => typeOf(r) === "long")?.templateId ?? null
+    );
+    expect(
+      isStepUpWeek(
+        { distance: "marathon", targetDate: race },
+        next,
+        plus(race, 15)
+      )
+    ).toBe(true);
+    expect(longs.filter(Boolean)).toEqual(["long_8k", "long_6k"]);
+  });
+
   it("say so on Train and before the save, and never where it is not so", () => {
     assertProperty(
       fc.property(people, (p) => {
