@@ -193,11 +193,6 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     box: { left: 0.1644, top: -0.029, width: 0.6661, height: 0.9718 },
     beats: [15, 17, 25, 32, 1, 8],
   },
-  "pendlay-row": {
-    box: { left: 0.021, top: 0.1447, width: 0.9535, height: 0.7046 },
-    beats: [38, 41, 67, 4, 31, 34],
-    video: { src: "form-art/clips/pendlay-row.mp4", frames: 71, fps: 20 },
-  },
   "preacher-curl": {
     box: { left: 0.1164, top: 0.0244, width: 0.7622, height: 0.9543 },
     beats: [35, 55, 65, 70, 6, 26],

@@ -4,7 +4,7 @@
   "existingSets": 0,
   "newlyApproved": 0,
   "ownerReleasedWithFindings": 152,
-  "releasedBytes": 338653718,
+  "releasedBytes": 338654714,
   "errors": [],
   "inventory": [
     {
@@ -185,7 +185,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2351816
+      "bytes": 2352812
     },
     {
       "id": "db-row",

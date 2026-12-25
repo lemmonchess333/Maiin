@@ -790,8 +790,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "pendlay-row": {
     status: "owner-released-with-findings",
-    folder: "2026-12-25-row-arm",
-    version: "anatomy-v3-2026-12-25-row-arm-v1",
+    folder: "2026-12-25-pendlay-hand",
+    version: "anatomy-v3-2026-12-25-pendlay-hand-v1",
     width: 1180,
     height: 892,
     reference: 3,
