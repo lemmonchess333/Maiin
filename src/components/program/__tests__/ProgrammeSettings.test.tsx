@@ -99,6 +99,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
 }
 
 const programState = {
+  workouts: [] as ProgramState["workouts"],
   settings: { autoProgression: true, smallPlates: false },
 } as ProgramState;
 
