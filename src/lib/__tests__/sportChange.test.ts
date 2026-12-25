@@ -16,7 +16,11 @@ import {
 } from "../sportChange";
 import { trainingKind } from "../trainingKind";
 import { layOutWeek } from "../layOutWeek";
-import { generateSchedule, type ScheduleDay } from "../scheduleUtils";
+import {
+  defaultWeekSchedule,
+  generateSchedule,
+  type ScheduleDay,
+} from "../scheduleUtils";
 import type { UserProfile } from "../auth";
 import {
   addLocalDays,
@@ -770,6 +774,23 @@ describe("the layout", () => {
     ).toHaveLength(3);
   });
 
+  it("lays runs round Monday, Wednesday and Friday lifts as setup lays that week", () => {
+    const week = layoutOf(
+      "rest",
+      "lift",
+      "rest",
+      "lift",
+      "rest",
+      "lift",
+      "rest"
+    );
+    // Sunday's long run, with Saturday's rest between it and Friday's lift.
+    for (const runs of [1, 2, 3, 4])
+      expect(layoutWithSport(week, "running", runs), `${runs} runs`).toEqual(
+        defaultWeekSchedule(3, runs)
+      );
+  });
+
   it("leaves a layout alone that already has the sport, or adds nothing", () => {
     const week = layoutOf(
       "rest",
@@ -786,17 +807,17 @@ describe("the layout", () => {
 });
 
 describe("runLevelStart", () => {
-  it("starts New to running on the starter goal, as setup does", () => {
+  it("starts each level on the plan setup starts it on", () => {
     expect(runLevelStart("new")).toEqual({
       runMode: "starter",
       weeklyRunDays: 2,
     });
     expect(runLevelStart("occasional")).toEqual({
-      runMode: "freeform",
+      runMode: "rolling",
       weeklyRunDays: 2,
     });
     expect(runLevelStart("regular")).toEqual({
-      runMode: "freeform",
+      runMode: "rolling",
       weeklyRunDays: 3,
     });
   });
