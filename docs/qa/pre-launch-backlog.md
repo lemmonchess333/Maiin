@@ -9330,13 +9330,13 @@ colour is measured by tests; daylight and a real screen are not.
 ## The workout in progress (24 December 2026)
 
 - [ ] **It rises and goes back down.** Start a planned lift, a routine and an
-      empty workout, and close each with the arrow. Passing: the workout comes
+      empty workout, and close each at the top right. Passing: the workout comes
       up over the page and goes back down over it without a stutter or a flash
       of an empty page, and nothing on the page behind takes a tap meant for
       it. With Reduce Motion on it fades.
-- [ ] **A hold from the bar.** Add a plank and press Start 30 s hold with the
-      phone on the floor. Passing: Stop is where Start was, the seconds land
-      on the row, and the same button then logs them.
+- [ ] **A hold in its own card.** Add a plank and press Start hold with the
+      phone on the floor. Passing: Pause is where Start hold was, Use puts the
+      seconds on the row, and Log set then saves them.
 - [ ] **No signal.** Start a lift, wait ten seconds, turn on aeroplane mode,
       then open an exercise's menu, the plate line and Add exercise. Passing:
       each opens at once.

@@ -1356,7 +1356,10 @@ export default function CirclesSection({
                             <div className="flex gap-2">
                               <Button
                                 variant="secondary"
-                                className={cn("flex-1", SECONDARY_ON_CARD_WHITE)}
+                                className={cn(
+                                  "flex-1",
+                                  SECONDARY_ON_CARD_WHITE
+                                )}
                                 loading={targetBusy}
                                 disabled={!newTargetDate}
                                 onClick={() =>

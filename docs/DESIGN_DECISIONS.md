@@ -1150,11 +1150,11 @@ Benchmarked against Runna, Hevy, and Strava:
 - **White cards on a cool page.** The page is a cool near-white, a card is white with a hairline and a soft neutral shadow, and a grey plate inside one is see-through grey, so it is as visible on the page as on a card. Increase Contrast gives a card a solid line instead.
 - **Sport colours are a pair.** Light has its own purple, coral, orange and teal, brighter than dark's and still 3:1 on a card, on the page and on a track. The hues and what they mean are §2's. This is what §14i's single set of values becomes; share cards, maps, videos and the Lock Screen keep the one set.
 - **The picked segment is a white plate** with a bold label, on a grey track, as iOS draws it. It was the filled grey of §14w, which stays for what has no track: a chip, a day, a wrapped choice. In dark it is as §14w left it.
-- **An outline means "type here".** Fields and number boxes have the only one. §14o's outline on a labelled button on a card is gone in light: a grey plate on a card, a white one on the page. A button that cannot be pressed is a grey plate with grey words; at half strength it looked like a picked chip.
+- **An outline means "type here".** Fields and number boxes have the only one. §14o's outline on a labelled button on a card is gone in light: a grey plate on a card, a white one on the page. A button that cannot be pressed is a grey plate with grey words; at half strength it looked like a picked chip. (A workout's buttons and Together's Join challenge have their outline back since 25 December, §14as and §14au.)
 - **The bars are quiet in light.** The tab bar is a plain frost with a flat grey lens, and a collapsed header is the page's colour with a hairline. The glass's dome, rim and refraction (§14o) are light on something dark, and over white they were smudges. They stay in dark. The iPhone's own tab bar (§14z) is not touched.
 - **Toasts are dark in both themes,** so one is never a white card on white cards. The scrim behind a sheet dims without blurring the page.
 - **Home's photograph goes under the page.** In light the page rises over its foot with two round shoulders, where the photograph used to end in round corners of its own above a page it never met. Dark still fades into the page.
-- **Text is 13, 15 and 17 px,** from 12, 14 and 16: iOS's own footnote, subheadline and body. A size has one step whichever name asks for it, and the large ones carry their tracking. Digits keep their own widths unless they move or stand in a column.
+- **Text is 13, 15 and 17 px,** from 12, 14 and 16: iOS's own footnote, subheadline and body. A size has one step whichever name asks for it, and the large ones carry their tracking. Digits keep their own widths unless they move or stand in a column. (Four screens keep 12, 14 and 16: `compact-type`, §14as to §14av.)
 - **An icon's line keeps its weight** at every size: a 12 px icon is drawn with a thicker stroke in its own units than a 24 px one, so both come out near the weight of the words beside them.
 - **One of each part.** One mark and one tile for an option in a list, one line between rows, one switch (48 × 28 with a 44 px target), one press per size of thing.
 - **A tab opened again is there at once.** What a screen reads stays open for five minutes after it is left and closes when the account changes, so Food's wheel no longer empties and fills on every visit.
@@ -1169,7 +1169,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The plan reveal opens on a photograph** behind the header, with the plan's name on it, and the page rises over its foot as Home's does. The week is seven bars that rise once, in Home's week's shape. The first lift or run is not listed twice: a card under the week shows it only where the week does not open on it.
 - **Runs per week is six numbers to tap,** 2 to 7, where it was a slider.
 - **A race or an ongoing plan has a screen of its own,** "Your race" or "Your running plan", straight after how running fits in. One screen asked thirteen things. The race's climb, lighter leg sessions, a recent race and the usual days wait behind one row, Fine-tune, which opens by itself when something in it holds Continue.
-- **The offer.** What Pro adds, then the two plans whole, then the free trial's days and the small print. The yearly plan is first, with the app's own radio.
+- **The offer.** What Pro adds, then the two plans whole, then the free trial's days and the small print. The yearly plan is first, with the app's own radio. (Its layout was turned down on 25 December, §14at; the yearly plan is still first.)
 - **The legal pages have a bar** that stays, with the way back and the page's name once its title has gone, and the two long ones list their sections under the title. Settings › Support & legal opens the help page, says the address once, and shows a chevron only on a row that opens a page.
 
 ### 14an. Social leads with what was done (owner's design pass, 24 December 2026)
@@ -1195,7 +1195,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Your routes is on Progress › Running,** as the latest four shapes over the page's name, so the row is a picture of what it opens. It is not drawn before there is a route to draw.
 - **The run you are about to start is the title.** The launch sheet and More options are headed by the type picked ("Easy run") with its pace and how it feels under it, where one said "Start a run" and the other "Ready to run?". On More options the type's own mark stands beside it with Change, and a route, which few runs have, comes after what every run has, in the page's quiet buttons.
 - **Placeholders are the page they become.** A Space, a profile and Social have their own; a feed card's has the person first and the figure beside its picture.
-- **What the pass took out stays out.** `designSystemInvariants.test.ts` refuses the footprints, the branching share mark and the back arrow, `text-lg`, a tighter line or tracking beside a heading size, and a picked option drawn as a primary wash with a primary edge.
+- **What the pass took out stays out.** `designSystemInvariants.test.ts` refuses the footprints, the branching share mark and the back arrow, `text-lg` outside the screens of §14as to §14av, a tighter line or tracking beside a heading size, and a picked option drawn as a primary wash with a primary edge.
 
 ### 14ap. A new account follows the phone (owner, 24 December 2026)
 
@@ -1219,7 +1219,9 @@ Last week's result is revealed on the league page, not on Social, so its See you
 
 ### 14as. Together keeps its earlier layout (owner, 25 December 2026)
 
-Shown fifteen screens before and after the light pass, the owner preferred Together as it was: the weekly challenge had lost its card.
+On 25 December the owner compared fifteen screens before and after the light pass (§14al to §14ar). Eleven are fine as redrawn. Four were better before, and go back to the layout they had, in the pass's colours, icons and Barlow files: Together, the Pro offer (§14at), a workout (§14au) and Settings, Nutrition (§14av).
+
+On Together the weekly challenge had lost its card.
 
 - **The weekly challenge is one white card**: the medal at 72 px with the time left, the name on one line at 18 px and who is in it beside it, a line, the week's count, then Join challenge, outlined while Start a circle is the page's filled button (`SECONDARY_ON_CARD_WHITE`). The segments, the medal at 126 px and the name at a page title's size are gone (§14ao).
 - **Its small type is 12, 14 and 16 px** (`compact-type` in `index.css`). At 13, 15 and 17 the lines wrapped and Discover left the first screen. The sheets it opens keep the app's own steps.
@@ -1229,7 +1231,7 @@ Shown fifteen screens before and after the light pass, the owner preferred Toget
 
 ### 14at. The Pro offer goes back to three reasons (owner, 25 December 2026)
 
-Shown fifteen screens before and after the light pass, the owner preferred the trial offer as it was: a photograph beside three reasons. The price change of 24 December had cut the reasons to one, and the light pass moved the small print under the plans and set the page a step larger.
+The owner preferred the trial offer as it was (§14as): a photograph beside three reasons. The price change of 24 December had cut the reasons to one, and the light pass moved the small print under the plans and set the page a step larger.
 
 - **The order is the earlier one**: the plan just built, the heading, the lead, the photograph beside three reasons, the small print, the plans, what stays free, the trial's days, the links. At 393 px every box above the reasons, and the footer, stands where the live app of 25 December has it, and the yearly plan is whole on the first screen.
 - **Three reasons, each true of the person** (`trialOfferReasons`): the meals Pro reads, then higher carbs on training days where theirs would move, the target that adapts, and charts past 3 months. A long race plan that waits on Pro leads; a target set by hand is never sold as one that adapts, and readiness takes its place.
@@ -1240,7 +1242,7 @@ Shown fifteen screens before and after the light pass, the owner preferred the t
 
 ### 14au. A workout keeps its earlier layout (owner, 25 December 2026)
 
-The owner compared fifteen screens before and after the light pass. Eleven are fine as redrawn; a workout, Together, the Pro offer and Settings › Nutrition were better before. This is the workout.
+The third of the four screens that were better before (§14as).
 
 - **What was worse.** The empty boxes had become grey ticks, the plates had a row of their own inside the table, and larger type pushed the note under the Log button.
 - **What came back.** An empty outlined box per set, filled when it is tapped; "Best" under a best's tick; the plates as one quiet line under the table and the calculator in the kg heading; the outline on Add set, Rest, Effort, Undo and the rest's buttons; the cross at the top right; the rest's clock at 25 px and the Log button at 44; a hold timed by the button in its own card; effort in RPE under each set to do. The type is 12, 14 and 16 px (`compact-type`), with weight and reps at 18, and grows with the phone's text as before.
@@ -1250,7 +1252,7 @@ The owner compared fifteen screens before and after the light pass. Eleven are f
 
 ### 14av. Settings, Nutrition keeps its earlier layout (owner, 25 December 2026)
 
-Shown fifteen screens before and after the light pass, the owner preferred Nutrition as it was. The pass had led with the target in use at 48 px and split the page into three groups, which put the goal weight at the foot of the first screen.
+The owner preferred Nutrition as it was (§14as). The pass had led with the target in use at 48 px and split the page into three groups, which put the goal weight at the foot of the first screen.
 
 - **The order is the earlier one**: the daily burn calculator in its own card; then one card with the goal weight and its stepper, the weekly pace, the phase and its offset, the base and target lines, the three macros and the override; then Your foods. The stepper's buttons are white with their outline, the inner panels are a shade off the card, and a macro's mark is its dot.
 - **Its type is the earlier steps**, 12, 14, 16 and a 31 px title (`compact-type`), with 16 px between cards. `SettingsSection`, `SettingsGroup` and `SettingsRow` take `compact` for it. The other Settings pages keep the app's steps.
