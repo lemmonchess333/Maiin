@@ -28,7 +28,7 @@ import { loadsTheLegs } from "./easierToday";
 import { easedBack, legBackIn } from "./easedBack";
 import { effortCueFor } from "./effortCue";
 import { isEasierStep, stepsFrom, TOO_HARD_REPS } from "./bodyweightSteps";
-import { withCalfRaise } from "./calfRaise";
+import { withCalfRaise, withoutCalfRaise } from "./calfRaise";
 import {
   pickExercise,
   pickAccessory,
@@ -2535,6 +2535,9 @@ export function generateProgram(
   // end of the day's order (each slot's `rank`) while it runs over, and sets back
   // on the lifts it keeps while there is time left. No weekly ceiling takes
   // a set or a lift from a built plan; the Weekly volume card reports them.
+  // One the person took out stays out, before the days are sized, so the
+  // time it would have had goes to the lifts they kept.
+  if (calfRaise?.tookOut) workouts = withoutCalfRaise(workouts);
   const drafted = workouts;
   workouts = sizeSessionsToTime(
     workouts,

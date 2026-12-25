@@ -5,10 +5,9 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { assertProperty } from "@/test/property";
-import { isCalfRaise, withCalfRaise } from "../calfRaise";
+import { isCalfRaise, withCalfRaise, withCalfRaiseChoice } from "../calfRaise";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { sessionFits } from "../sessionFit";
-import { resetToBaseSets } from "../programEngine";
 import { isLowerBodyDay } from "../easierToday";
 import type { ProgramState, WorkoutDay } from "../programTypes";
 
@@ -189,10 +188,6 @@ describe("a runner's week keeps a calf raise", () => {
     } as unknown as Person;
     const has = build(p);
     expect(calves(has.workouts)).toHaveLength(1);
-    const [lift] = calves(has.workouts);
-    const dayIndex = has.workouts.findIndex((d) =>
-      d.exercises.some(isCalfRaise)
-    );
     const without = {
       ...has,
       workouts: has.workouts.map((day) => ({
@@ -210,25 +205,51 @@ describe("a runner's week keeps a calf raise", () => {
       ).length;
     // A plan that never had one gets one when it is built again.
     expect(again(without)).toBe(1);
-    expect(
-      again({
-        ...without,
-        lastRemovedExercise: {
-          dayIndex,
-          index: 0,
-          exercise: lift,
-          removedAt: 1,
-        },
-      })
-    ).toBe(0);
-    expect(
-      again({
-        ...without,
-        weekHistory: [
-          { weekNumber: 1, workouts: resetToBaseSets(has.workouts) },
-        ] as unknown as ProgramState["weekHistory"],
-      })
-    ).toBe(0);
+    // Taken out by the person, it stays out, whatever the weeks since hold.
+    const out = withCalfRaiseChoice(has, without);
+    expect(out.calfRaiseOut).toBe(true);
+    expect(again(out)).toBe(0);
+    // And the next plan built after that one still knows.
+    const next = build(p, {
+      existingState: out,
+      preserveHistory: true,
+      rebuildLiftDays: true,
+      liftDays: 3,
+    } as Partial<PlanBuilderInput>);
+    expect(calves(next.workouts)).toEqual([]);
+    expect(next.calfRaiseOut).toBe(true);
+    // Put back, it is theirs again.
+    const back = withCalfRaiseChoice(out, {
+      ...out,
+      workouts: has.workouts,
+    });
+    expect(back).not.toHaveProperty("calfRaiseOut");
+    expect(again(back)).toBe(1);
+  });
+
+  it("leaves one out that the builders' own week had time for", () => {
+    // 90 minutes: sizing keeps the drafted calf raise, so nothing had to put
+    // one back, and leaving it out has to happen before the sizing.
+    assertProperty(
+      fc.property(person, (p) => {
+        const has = build(p);
+        const out: ProgramState = { ...has, calfRaiseOut: true };
+        out.workouts = out.workouts.map((day) => ({
+          ...day,
+          exercises: day.exercises.filter((ex) => !isCalfRaise(ex)),
+        }));
+        const again = build(p, {
+          existingState: out,
+          preserveHistory: true,
+          rebuildLiftDays: true,
+        } as Partial<PlanBuilderInput>);
+        expect(calves(again.workouts)).toEqual([]);
+        expect(again.calfRaiseOut).toBe(true);
+        for (const day of again.workouts)
+          expect(day.exercises.length).toBeGreaterThan(0);
+      }),
+      { numRuns: 80 }
+    );
   });
 
   it("goes on another day than one the legs are off after a race", () => {

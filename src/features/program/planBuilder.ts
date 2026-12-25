@@ -156,7 +156,7 @@ import {
   keepHeldSteps,
   UNASSISTED_PULL_IDS,
 } from "./bodyweightSteps";
-import { tookOutCalfRaise } from "./calfRaise";
+import { isCalfRaise, tookOutCalfRaise } from "./calfRaise";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -2072,6 +2072,11 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // keeps the week's phase.
     ...(raceWeek ? { raceWeek } : {}),
     ...(raceRun ? { raceRun } : {}),
+    // The calf raise the person took out, until a plan holds one again.
+    ...(input.existingState?.calfRaiseOut &&
+    !weekWorkouts.some((day) => day.exercises.some(isCalfRaise))
+      ? { calfRaiseOut: true as const }
+      : {}),
     ...(recoveringFrom ? { recoveringFrom } : {}),
     ...(manualCompletions ? { manualCompletions } : {}),
     ...(deloadSnapshot ? { deloadSnapshot } : {}),

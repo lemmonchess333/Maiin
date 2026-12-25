@@ -1235,6 +1235,13 @@ export interface ProgramState {
   raceWeek?: "build" | "taper" | "race" | "after" | "back";
 
   /**
+   * The person took the plan's last calf raise out, by Remove, Replace or a
+   * swap kept at Finish, so days built again leave it out
+   * (`calfRaise.ts`). Cleared when they put one back.
+   */
+  calfRaiseOut?: true;
+
+  /**
    * The race just run, from race day until the week after it is over: what
    * the leg-free days are counted from (`legFreeWindow`). On the plan
    * itself because the run plan stops naming it as soon as the next race is

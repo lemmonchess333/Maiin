@@ -45,24 +45,42 @@ const holdsCalfRaise = (days: readonly Pick<WorkoutDay, "exercises">[]) =>
   days.some((day) => day.exercises.some(isCalfRaise));
 
 /**
- * Whether the person has taken the calf raise out of the plan they have:
- * none in it now, though one was in a week they trained, or was the last
- * lift they removed. Swapped or removed, days built again leave it out. One
- * swapped in the plan's first week leaves no trace to read.
+ * Whether the person has taken the calf raise out of the plan they have, for
+ * good: days built again leave it out, however long ago that was.
  */
-export function tookOutCalfRaise(
-  state:
-    | Pick<ProgramState, "workouts" | "weekHistory" | "lastRemovedExercise">
-    | null
-    | undefined
-): boolean {
-  if (!state || holdsCalfRaise(state.workouts ?? [])) return false;
-  const removed = state.lastRemovedExercise?.exercise;
-  return (
-    (removed !== undefined && isCalfRaise(removed)) ||
-    (state.weekHistory ?? []).some((week) => holdsCalfRaise(week.workouts))
-  );
+export const tookOutCalfRaise = (
+  state: Pick<ProgramState, "workouts" | "calfRaiseOut"> | null | undefined
+): boolean =>
+  state?.calfRaiseOut === true && !holdsCalfRaise(state.workouts ?? []);
+
+/**
+ * A change the person made to the plan's lifts, with what it says about its
+ * calf raise written on it: the last one removed or swapped out for good is
+ * remembered, and one put back clears that. MIRROR of `withCalfRaiseChoice`
+ * in functions/lib/programCommands.js, pinned by programCommands.cross.test.
+ */
+export function withCalfRaiseChoice(
+  before: ProgramState,
+  after: ProgramState
+): ProgramState {
+  if (holdsCalfRaise(after.workouts)) {
+    if (after.calfRaiseOut === undefined) return after;
+    const { calfRaiseOut: _back, ...rest } = after;
+    return rest;
+  }
+  return holdsCalfRaise(before.workouts)
+    ? { ...after, calfRaiseOut: true }
+    : after;
 }
+
+/** Days about to be sized, without the calf raise the person took out. */
+export const withoutCalfRaise = (week: WorkoutDay[]): WorkoutDay[] =>
+  holdsCalfRaise(week)
+    ? week.map((day) => ({
+        ...day,
+        exercises: day.exercises.filter((ex) => !isCalfRaise(ex)),
+      }))
+    : week;
 
 /**
  * A runner's sized week with its calf raise back, or the week as it was

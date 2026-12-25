@@ -17,6 +17,7 @@ import { afterStepOffer } from "./bodyweightSteps";
 import { keptSwap, type SessionSwap } from "./sessionSwap";
 import type { SessionSuperset } from "./superset";
 
+import { withCalfRaiseChoice } from "./calfRaise";
 import { loadsTheLegs } from "./easierToday";
 import { plannedSupersets } from "./planSupersets";
 import { WELCOME_BACK_DAYS } from "./liftLayoff";
@@ -265,7 +266,8 @@ export function applySessionProgression(
     ex: T
   ): T => (returning ? withoutMisses(ex) : ex);
   const settings = state.settings ?? DEFAULT_PROGRAM_SETTINGS;
-  return {
+  // A swap kept in the plan can be the calf raise's.
+  return withCalfRaiseChoice(state, {
     ...state,
     workouts: state.workouts.map((day, index) =>
       index !== dayIndex
@@ -383,5 +385,5 @@ export function applySessionProgression(
             }),
           }
     ),
-  };
+  });
 }

@@ -690,8 +690,9 @@ day's time; a full day gives up supporting sets, down to two a lift, and never
 a lift or a main lift's set. Where the loaded raise and its warm-up do not
 fit, or the kit has no machine, it is the single-leg bodyweight raise. A day
 the legs are off after a race is passed over while another can take it. Days
-built again leave it out for someone who removed or swapped it
-(`tookOutCalfRaise`), and a plan somebody has does not change. What the
+built again leave it out for someone who removed it or swapped it out for
+good, however long ago: the plan remembers (`calfRaiseOut`), until they put
+one back. And a plan somebody has does not change. What the
 evidence says and does not is in the file's header: heavy ankle presses made
 running about 4% cheaper in one laboratory's two trials and did nothing in a
 third (Albracht 2013, Bohm 2021, Fletcher 2010, abstracts read), a standing

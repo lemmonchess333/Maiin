@@ -1380,6 +1380,28 @@ function setNextWorkout(state, command) {
   return { ...state, nextWorkoutOverride: command.dayIndex };
 }
 
+const holdsCalfRaise = (state) =>
+  (state.workouts || []).some((day) =>
+    (day.exercises || []).some(
+      (ex) => ex && String(ex.exerciseId).endsWith("calf-raise")
+    )
+  );
+
+/**
+ * A change the person made to the plan's lifts, with what it says about its
+ * calf raise written on it: the last one removed or swapped out for good is
+ * remembered, so days built again leave it out, and one put back clears that.
+ * MIRROR of `withCalfRaiseChoice` in src/features/program/calfRaise.ts,
+ * pinned by programCommands.cross.test.
+ */
+function withCalfRaiseChoice(before, after) {
+  if (holdsCalfRaise(after)) {
+    const { calfRaiseOut: _back, ...rest } = after;
+    return rest;
+  }
+  return holdsCalfRaise(before) ? { ...after, calfRaiseOut: true } : after;
+}
+
 function removeExercise(state, command, now) {
   const day = requireWorkoutDay(state, command);
   const idx = day.exercises.findIndex(
@@ -2605,10 +2627,16 @@ function applyProgramCommand({ state, profile, command, now }) {
       next = setNextWorkout(current, validated);
       break;
     case "removeExercise":
-      next = removeExercise(current, validated, now);
+      next = withCalfRaiseChoice(
+        current,
+        removeExercise(current, validated, now)
+      );
       break;
     case "restoreExercise":
-      next = restoreExercise(current, validated, now);
+      next = withCalfRaiseChoice(
+        current,
+        restoreExercise(current, validated, now)
+      );
       break;
     case "updateExercise":
       next = updateExercise(current, validated);
@@ -2617,10 +2645,16 @@ function applyProgramCommand({ state, profile, command, now }) {
       next = reorderExercises(current, validated);
       break;
     case "addExercises":
-      next = addExercises(current, validated, profile);
+      next = withCalfRaiseChoice(
+        current,
+        addExercises(current, validated, profile)
+      );
       break;
     case "replaceExercise":
-      next = replaceExercise(current, validated, profile);
+      next = withCalfRaiseChoice(
+        current,
+        replaceExercise(current, validated, profile)
+      );
       break;
     case "restoreWorkoutDay":
       next = restoreWorkoutDay(current, validated);

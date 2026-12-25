@@ -188,6 +188,15 @@ describe("a swap at Finish", () => {
     expect(kept.performanceHistory).toHaveLength(1);
   });
 
+  it("remembers a calf raise swapped out for good, and only for good", () => {
+    const state = plan();
+    bench(state).exerciseId = "calf-raise";
+    const after = (keep: boolean) =>
+      applySessionProgression(state, 0, session(state, [{ index: 0, keep }]));
+    expect(after(true).calfRaiseOut).toBe(true);
+    expect(after(false)).not.toHaveProperty("calfRaiseOut");
+  });
+
   it("keeps a kept swap in an easier session too", () => {
     const state = plan();
     const next = applySessionProgression(state, 0, {

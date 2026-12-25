@@ -4,7 +4,7 @@ import {
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
-import { tookOutCalfRaise } from "./calfRaise";
+import { tookOutCalfRaise, withCalfRaiseChoice } from "./calfRaise";
 import { fetchLastSets } from "./savedLastSets";
 import { addedLiftReps } from "./sessionAdd";
 import { repairRunPrescriptions } from "./runPrescriptionRepair";
@@ -1062,7 +1062,7 @@ export function useProgram() {
     ): Promise<ProgramOutcome> => {
       if (!user || !programState) return FAILED;
       const before = programState;
-      setProgramState(optimistic(before));
+      setProgramState(withCalfRaiseChoice(before, optimistic(before)));
       try {
         await sendProgramCommand(command, user.uid);
       } catch (err) {
@@ -2692,6 +2692,7 @@ export function useProgram() {
           // The week's days before today keep their ids, and a run marked
           // done by hand on one stays done.
           ...(manualCompletions && { manualCompletions }),
+          ...(tookOutCalfRaise(base) && { calfRaiseOut: true as const }),
         };
         return newState;
       };
