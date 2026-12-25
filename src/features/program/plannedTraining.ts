@@ -4,7 +4,7 @@
  *
  * An ordinary week, not the biggest and not the last ones: the middle
  * (median) of the plan's weeks by distance, leaving out the lighter weeks,
- * the taper and race week. A race plan is read whole, from its first week
+ * the ones kept easy after a marathon, the taper and race week. A race plan is read whole, from its first week
  * to its last, so the answer stays the same as the weeks go by and changes
  * only when the plan does. The weeks are the ones the plan's picture draws
  * (`planShape`), so there is no second reading of the plan.
@@ -16,6 +16,7 @@
 import type { PlannedTraining } from "@/lib/trainingActivityLevel";
 import { planEasyPace, planShape, runKmAtPace } from "./planShape";
 import { runModeWithPlan } from "./programMaintenance";
+import { easingBackFrom } from "./recoveryRace";
 import type { PlanShapeInput } from "./planShapeLayout";
 
 /** The middle of the values, the lower one of an even count. */
@@ -51,7 +52,9 @@ export function plannedTraining(
   // it: a missed fortnight is not a smaller plan.
   const shape = planShape({ ...input, recentLayoff: "none", recentRuns: null });
   if (shape && shape.kind !== "cycle") {
-    const running = shape.weeks.filter((week) => week.runs > 0);
+    const running = shape.weeks.filter(
+      (week) => week.runs > 0 && !easingBackFrom(state.runPlan, week.weekKey)
+    );
     const building = running.filter(
       (week) =>
         !week.runStepBack &&
