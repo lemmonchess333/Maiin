@@ -770,7 +770,7 @@ export const FEATURES: Feature[] = [
       { see: { role: "button", name: "Run this route again" } },
       /* Under Reduce Motion the flyover opens on the whole route at rest,
          with no Pause and no speed. */
-      { click: { role: "button", name: "3D Flyover", exact: true } },
+      { click: { role: "button", name: "3D flyover", exact: true } },
       { see: { role: "slider", name: "Flyover timeline" } },
       { see: { testId: "flight-distance" } },
       { see: { role: "button", name: "Overview", exact: true } },
