@@ -2059,6 +2059,11 @@ function applyDeloadWeekCommand(state, profile, command, now) {
   ) {
     failedPrecondition("This is your first week back.");
   }
+  // Ill, the lifts wait and the runs are off (client `liftsWait`).
+  const { pause } = isPlainObject(state.runPlan) ? state.runPlan : {};
+  if (isPlainObject(pause) && pause.kind === "ill") {
+    failedPrecondition("Your training is waiting until you're better.");
+  }
   const hasRunDays = Array.isArray(state.runDays);
   return {
     ...state,

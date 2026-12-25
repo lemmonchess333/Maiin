@@ -804,6 +804,19 @@ describe("Train — ill on a lifting day", () => {
     expect(screen.queryByText("Switch gym")).toBeNull();
   });
 
+  it("offers no lighter week of the training it holds off", async () => {
+    const lighter = async (kind: "ill" | null) => {
+      await openIll("/program?day=0", kind);
+      fireEvent.click(screen.getByRole("button", { name: "More options" }));
+      // The menu is open: its other row is there.
+      await screen.findByRole("dialog", { name: "This week" });
+      return screen.queryByText("Take a lighter week");
+    };
+    expect(await lighter(null)).toBeInTheDocument();
+    cleanup();
+    expect(await lighter("ill")).toBeNull();
+  });
+
   it("a link that starts the lift only opens its day", async () => {
     await openIll("/program?day=0&start=1");
     expect(screen.queryByText("Workout under way")).toBeNull();

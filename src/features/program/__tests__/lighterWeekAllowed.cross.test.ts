@@ -8,7 +8,7 @@
  */
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import type { ProgramState } from "../programTypes";
+import type { ProgramState, RunPauseKind } from "../programTypes";
 import { lighterWeekAllowed } from "../weekPrescription";
 import { localWeekKey } from "@/lib/dateHelpers";
 import { deloadWeekKey } from "../reductionWeek";
@@ -30,6 +30,11 @@ const WEEK: ProgramState = {
   weekHistory: [],
 } as unknown as ProgramState;
 
+const paused = (kind: RunPauseKind): ProgramState => ({
+  ...WEEK,
+  runPlan: { mode: "freeform", pause: { kind, since: "2026-12-14" } },
+});
+
 const STATES: [string, ProgramState][] = [
   ["an ordinary week", WEEK],
   ["a lighter week", { ...WEEK, currentPhase: "deload" }],
@@ -42,6 +47,8 @@ const STATES: [string, ProgramState][] = [
   ],
   ["a first week back", { ...WEEK, easingBack: { weeksLeft: 2 } }],
   ["the second week back", { ...WEEK, easingBack: { weeksLeft: 1 } }],
+  ["ill, with the lifts waiting", paused("ill")],
+  ["something sore, with the lifts going on", paused("sore")],
 ];
 
 function serverTakes(state: ProgramState): boolean {
@@ -66,6 +73,11 @@ function serverTakes(state: ProgramState): boolean {
 describe("a lighter week is offered exactly where the server takes one", () => {
   it.each(STATES)("%s", (_, state) => {
     expect(lighterWeekAllowed(state)).toBe(serverTakes(state));
+  });
+
+  it("not to someone ill, whose lifts wait until they are better", () => {
+    expect(lighterWeekAllowed(paused("ill"))).toBe(false);
+    expect(lighterWeekAllowed(paused("sore"))).toBe(true);
   });
 
   it("holds both answers, so it can't pass by agreeing on one", () => {
