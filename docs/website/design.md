@@ -75,14 +75,26 @@ is one of them, and the runner has no name and no "she" on a page.
 - **Type** at 1440 and 393 px: headline 88 and 48 px, section 56 and 36,
   small heading 28 and 24, lede 20 and 18, body 17, small print 14.
 - **A sport's colour marks that sport.** Purple lifting, coral running,
-  orange food. Words in a colour use its `-strong` step. Buttons are ink on
-  light and white on dark.
+  orange food. Words in a colour use its `-strong` step. In a dark chapter
+  the big coral words and figures take `--site-word-run`, a brighter coral
+  than the app's dark one, which reads as dusty at that size. Buttons are
+  ink on light and white on dark.
+- **One drawing for one figure.** A plan is `PlanGrid` (or its rows alone, on
+  Pro), a plan's weeks are `PlanSkyline`, a muscle's week is `MuscleBars` and
+  a pace is a band on `PaceLadder`'s line, wherever they are drawn and always
+  in the same colours. A plan's weeks hold its lifting as well as its runs.
+- **A page ends in its own way.** `GetTheApp` has no default title: each page
+  gives one, and most give it one drawn thing of the page's own.
+- **Each race distance has one section nobody else has** (`TheTest.tsx`):
+  the repeats beside the race for 5K and 10K, every long run for the half,
+  and the hours for the marathon.
 - **Photographs** are the app's own covers, re-cut from the originals at the
   sizes the site draws them (`scripts/website/sitePhotos.ts`). A photograph
   may carry its sport's tint over its empty side, and words over one are
   measured at their worst patch.
 - **App screens** are captures of the real app on a made-up account that is
-  the example runner (`src/website/screens/README.md`), shown as screens.
+  the example runner (`src/website/screens/README.md`), shown as screens,
+  or as a window onto part of one (`AppScreen`'s `from` and `shape`).
   **No phone is drawn**: Apple allows only the device images it supplies.
 - **Space:** a 1248 px column; sections 128 px apart on a computer, 96 on a
   tablet, 72 on a phone. Grounds part the sections, so no line does.
@@ -100,6 +112,8 @@ them in a browser on every page.
 - A press or a choice answers in 150 to 240 ms.
 - A live part (the set logger, the food log, a pace) plays **once**, when
   half of it is on screen, for at most 8 s, and then offers "Play again".
+  One that lasts more than five seconds has a "Stop" in the same place
+  while it plays (WCAG 2.2.2); `siteMotion.test.tsx` fails one without it.
   `usePlayOnce` holds the rule: the finished state is the page's HTML, so it
   reads complete with no script, with Reduce Motion and before the script
   runs, and it is reset only while it is off screen below.
@@ -127,6 +141,9 @@ recorded person coaches a run (the two voices are made by AI).
 | The lift with the least leg work goes the day before the long run                                                                                  | `src/features/program/overlapModel.ts` (Lift13)                                                                                  |
 | A shorter session today; an easier one today                                                                                                       | `src/features/program/expressSession.ts`, `easierToday.ts` (`EASIER_LOAD_SHARE`)                                                 |
 | Circuits of 10, 20 or 30 minutes; a second gym; your own exercises; saved routines                                                                 | App Store listing, Lifting; the circuits are printed by the app's own builder                                                    |
+| Lifting only, or running only                                                                                                                      | `src/pages/Onboarding.tsx`; the lifting weeks on Home are `data/planner.ts`, printed by the app's planner                        |
+| The first weeks back after a break are shorter and start with an easy run                                                                          | `src/features/program/returnWeek.ts`                                                                                             |
+| A marathon plan's long run is kept to about three hours, up to 32 km                                                                               | `runScheduler.ts`; printed in `data/facts.ts`                                                                                    |
 | Paces and predicted times from one race time                                                                                                       | `src/lib/runPaces.ts`                                                                                                            |
 | New paces are offered after a faster run, not taken                                                                                                | `src/components/run/PaceInsightCard.tsx`                                                                                         |
 | Race day: splits, gels, even or a faster finish                                                                                                    | `src/lib/raceStrategy.ts`, `RaceStrategySheet.tsx`                                                                               |

@@ -14,19 +14,19 @@ simulated season the site's words are printed from
 Hale" and everyone else named on them are made up, and none is a real
 person's data.
 
-| File                | Day        | Shows                                                    | Used by                         |
-| ------------------- | ---------- | -------------------------------------------------------- | ------------------------------- |
-| `home-today.webp`   | Mon 8 Feb  | Home on a lift day: Full Body A and the week             | Press                           |
-| `train-week.webp`   | Mon 8 Feb  | Train: the week's days and today's exercises             | Lift and run                    |
-| `set-log.webp`      | Mon 8 Feb  | A workout in progress, two squat sets done               | Lifting, Press                  |
-| `muscle-map.webp`   | Fri 12 Feb | Progress: the muscles trained each week                  | Lifting                         |
-| `food-day.webp`     | Fri 12 Feb | A day with three of its four meals logged                | Food                            |
-| `run-detail.webp`   | Sat 13 Feb | The long run, 10 km along the Thames                     | Running, Home behind the flight |
-| `race-day.webp`     | Fri 12 Feb | The plan for race day at 55:00                           | Running                         |
-| `circle.webp`       | Fri 12 Feb | A Circle and its Saturday meet-up                        | Social                          |
-| `challenge.webp`    | Fri 12 Feb | The month's distance challenge                           | Social                          |
-| `league.webp`       | Fri 12 Feb | The week's league, scored against each person's own plan | Social                          |
-| `import-count.webp` | Sat 13 Feb | Settings after a lifting file has been brought in        | Bring your history              |
+| File                | Day        | Shows                                                    | Used by                       |
+| ------------------- | ---------- | -------------------------------------------------------- | ----------------------------- |
+| `home-today.webp`   | Mon 8 Feb  | Home on a lift day: Full Body A and the week             | Home, Press                   |
+| `train-week.webp`   | Mon 8 Feb  | Train: the week's days and today's exercises             | Lift and run                  |
+| `set-log.webp`      | Mon 8 Feb  | A workout in progress, two squat sets done               | Lifting, Press                |
+| `muscle-map.webp`   | Fri 12 Feb | Progress: the muscles trained each week                  | Press                         |
+| `food-day.webp`     | Fri 12 Feb | A day with three of its four meals logged                | Food, Press                   |
+| `run-detail.webp`   | Sat 13 Feb | The long run, 10 km along the Thames                     | Press, Home behind the flight |
+| `race-day.webp`     | Fri 12 Feb | The plan for race day at 55:00                           | Nowhere yet                   |
+| `circle.webp`       | Fri 12 Feb | A Circle and its Saturday meet-up                        | Social                        |
+| `challenge.webp`    | Fri 12 Feb | The month's distance challenge                           | Nowhere yet                   |
+| `league.webp`       | Fri 12 Feb | The week's league, scored against each person's own plan | Nowhere yet                   |
+| `import-count.webp` | Sat 13 Feb | Settings after a lifting file has been brought in        | Bring your history            |
 
 The run's map is OpenStreetMap's data drawn by OpenFreeMap; its credit is
 the "i" at the map's corner, and a page that shows this screen large also
