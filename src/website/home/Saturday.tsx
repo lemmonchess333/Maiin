@@ -107,9 +107,9 @@ export default function Saturday() {
             <div className="saturday-words">
               <h3 className="site-h3">Watch your run back in 3D</h3>
               <p className="site-lede">
-                Every run you record outdoors can be flown over the real map
-                afterwards, free. Save it as a video, or drag the line to go
-                anywhere on the route.
+                Any run you record outdoors can be flown over the real map
+                afterwards, free, in the light of the hour you ran it. Share it
+                as a video, or drag along the route to any part of it.
               </p>
             </div>
           </div>

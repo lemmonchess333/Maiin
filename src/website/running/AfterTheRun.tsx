@@ -80,8 +80,9 @@ export default function AfterTheRun() {
             Fly over it when you finish
           </h2>
           <p className="site-lede mt-5 max-w-[28em] text-muted-foreground">
-            Every run you record outdoors has a flight, free. Save it as an
-            upright video and send it to someone.
+            Any run you record outdoors can be flown over its own streets and
+            hills, in the light of the hour you ran it, free. It slows for your
+            fastest kilometre, and you can share it as an upright video.
           </p>
         </div>
         <RouteFlight

@@ -9426,15 +9426,18 @@ colour is measured by tests; daylight and a real screen are not.
 
 The website may say "Watch your run back in 3D" only once these pass
 (`PROVEN.flight` in `src/website/claims.ts`, which reads the ticks here). On
-an iPhone, a saved outdoor run of 5 km or more, its page, 3D Flyover:
+an iPhone, a saved outdoor run of 5 km or more, its page, the play button on
+its map ("3D flyover"):
 
 - [ ] **It flies.** Passing: the camera follows the route from start to
       finish over a tilted map with no stall, no blank tiles for more than a
       moment and no jump of the camera, on an iPhone three years old or newer.
 - [ ] **The line goes anywhere.** Drag the timeline back and forth. Passing:
       the runner's dot, the distance and the pace keep up with the finger.
-- [ ] **It saves as a video.** Export it, then open it in Photos. Passing: it
-      plays from start to finish, sharp, with the run's figures and the map's
-      credit on it.
+- [ ] **It is in its own light.** A morning run and an evening one. Passing:
+      each is lit for its hour, and the film slows at the fastest kilometre.
+- [ ] **It is a video to share.** Tap Share video, save it, then open it in
+      Photos. Passing: it plays from start to finish, sharp, with the run's
+      figures and the map's credit on it.
 - [ ] **It is free.** The same on an account without Pro. Passing: no offer
       stands in the way.

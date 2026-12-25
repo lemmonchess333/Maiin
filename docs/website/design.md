@@ -189,6 +189,13 @@ the pull request that ticks its rows in `docs/qa/pre-launch-backlog.md`, and
 `VITE_SITE_SHOW_ALL=on` draws them all in a build for the owner to look at;
 the workflow that publishes never sets it.
 
+The flight is in the app (#3938, 25 December 2026) with the light of the
+run's own hour, a planned camera that slows for the fastest kilometre and a
+video to share. No iPhone has shown it yet, so its flag stays off and the
+site does not mention it. It also needs its film in `src/website/film/`
+(`home/flight.ts`): with the flag on and no film, the finished run still
+stands there.
+
 Readiness from sleep and heart rate has no flag: the app's own Pro page
 sells it today, so the site says the same. No phone has proven it yet, so the
 backlog's row "Sleep and heart (Pro)" passes before anything is sold here.
