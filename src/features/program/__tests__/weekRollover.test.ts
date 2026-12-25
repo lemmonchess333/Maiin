@@ -779,9 +779,17 @@ describe("after race day, the race plan waits for the race's own ending", () => 
       pause: { kind: "ladder" },
     });
     expect(after.runPlan?.raceGoal).toBeUndefined();
-    expect(after.runDays!.map((run) => run.templateId)).toEqual([
-      "run_walk_4",
-      "run_walk_4",
+    // On Tuesday, Thursday and Sunday, all three of the plan’s run days: none
+    // is the day after another.
+    expect(
+      after.runDays!.map((run) => [
+        parseLocalDate(run.date!).getDay(),
+        run.templateId,
+      ])
+    ).toEqual([
+      [2, "run_walk_4"],
+      [4, "run_walk_4"],
+      [0, "run_walk_4"],
     ]);
     // On the run and walk on race day with no run saved: the race wasn't run,
     // and the week after it is the plan's own.
