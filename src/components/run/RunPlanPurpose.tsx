@@ -62,9 +62,9 @@ export default function RunPlanPurpose({
       {fittedTo && (
         <p className="text-sm text-muted-foreground leading-relaxed mt-2">
           {fittedTo === "trialOffer"
-            ? `A ${offeredTrial ?? "time trial"}, or this easy run: you choose on the day. The trial shows what pace you’re in now. To run it, pick it under Template on this day.`
+            ? `A ${offeredTrial ?? "time trial"}, or this easy run: you choose on the day. The trial shows what pace you’re in now.`
             : fittedTo === "trial"
-              ? "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces: choose it under Template on this day."
+              ? "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces."
               : fittedTo === "experience"
                 ? "Easy running while your running builds towards the plan."
                 : fittedTo === "review"

@@ -94,7 +94,7 @@ describe("current run planning explanation", () => {
     fireEvent.click(screen.getByText("Why this run"));
     expect(
       screen.getByText(
-        "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces: choose it under Template on this day."
+        "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces."
       )
     ).toBeVisible();
     expect(screen.queryByText(/review this in your run plan/)).toBeNull();

@@ -1,3 +1,5 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
+import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
 import { firstHardBack, returnWeekOf } from "@/features/program/returnWeek";
 import {
@@ -159,7 +161,7 @@ import {
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
-import { planRunDaysLine } from "@/lib/runDaysForNow";
+import { planRunDaysLine } from "@/lib/planRunDaysLine";
 import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
@@ -325,6 +327,7 @@ interface ProgrammeRunSectionProps {
   applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
   /** D4: Sunday's long run on the Monday after, and back. */
   carryRunToMonday: (runDayId: string) => Promise<ProgramOutcome>;
+  overrideRunDay: (runDayId: string, templateId: string) => Promise<boolean>;
   undoCarriedRun: (runDayId: string) => Promise<ProgramOutcome>;
   revertCrowdedWeek: () => Promise<ProgramOutcome>;
   /** D2: save that something hurts, that the person is ill, or that it is
@@ -405,6 +408,7 @@ export default function ProgrammeRunSection({
   revertEaseWeek,
   applyCrowdedWeek,
   carryRunToMonday,
+  overrideRunDay,
   undoCarriedRun,
   revertCrowdedWeek,
   changeRunPause,
@@ -1332,7 +1336,10 @@ export default function ProgrammeRunSection({
   const selectedByFeel =
     selectedRacePace?.kind !== "tempo" &&
     firstHardBack(programState, selectedRun.runDay);
-  const selectedName = runSessionName(selectedTemplate, selectedRacePace, unit);
+  const selectedName = nameWithOffer(
+    runSessionName(selectedTemplate, selectedRacePace, unit),
+    selectedRun.runDay
+  );
   const selectedPurpose =
     selectedTemplate && selectedRun.runDay
       ? runSessionPresentation({
@@ -1577,6 +1584,7 @@ export default function ProgrammeRunSection({
     ? planRunDaysLine({
         profile,
         programState,
+        recentLayoff,
         recentRuns,
         today: todayKeyDerivation,
       })
@@ -2485,6 +2493,12 @@ export default function ProgrammeRunSection({
                           openRunPage(selectedDateKey);
                         }}
                       />
+                      {!selectedLocked && (
+                        <OfferedTrialButton
+                          run={selectedRun.runDay}
+                          onSwap={overrideRunDay}
+                        />
+                      )}
                       {selectedLocked && (
                         <div className="flex flex-wrap gap-2">
                           <Button

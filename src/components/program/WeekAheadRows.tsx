@@ -3,11 +3,12 @@ import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth } from "@/utils/formatters";
 import type { WeekHolds } from "@/features/program/raceWeeksAhead";
 
-/** A week's line: the race, else its long run and quality sessions, else
+/** A week's line: the race, else its long run, its quality sessions and a
+ *  time trial it offers, else
  *  what kind of running it holds. */
 function weekLine(holds: WeekHolds): string {
   if (holds.race) return holds.race.name;
-  const named = [holds.long, ...holds.quality].flatMap((run) =>
+  const named = [holds.long, ...holds.quality, holds.offered].flatMap((run) =>
     run ? [run.name] : []
   );
   if (named.length > 0) return named.join(" · ");
