@@ -32,21 +32,6 @@
   --ds-orange-500: #e87316;
   --ds-orange-600: #d6580c;
 
-  /* Semantic Colors — Sprint 0 bridges these to the canonical HSL
-     status variables defined in src/index.css :root / .dark. The
-     single source of truth is the new --destructive / --success /
-     --warning trio (plus *-bg surfaces). This prevents the previous
-     drift where ToastProvider, bg-destructive Tailwind classes, and
-     these --ds-* references each ran a slightly different red.
-     CSS custom properties resolve at computed-value time so the
-     load order between tokens.css and index.css is safe. */
-  --ds-success: hsl(var(--success));
-  --ds-success-bg: hsl(var(--success-bg));
-  --ds-warning: hsl(var(--warning));
-  --ds-warning-bg: hsl(var(--warning-bg));
-  --ds-error: hsl(var(--destructive));
-  --ds-error-bg: hsl(var(--destructive-bg));
-
   /* Typography: 13, 15 and 17px for reading, 20 to 48px for titles.
      The reading sizes are iOS's own footnote, subheadline and body. They
      were 12, 14 and 16, a step smaller than every app beside this one.

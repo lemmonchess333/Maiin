@@ -137,8 +137,7 @@
      bg-destructive, text-destructive, bg-destructive/10,
      text-destructive-foreground, text-success, bg-warning-bg
      resolve through the design system rather than falling through.
-     Variable definitions live in :root + .dark below; bridged to
-     legacy --ds-success / --ds-warning / --ds-error in tokens.css. */
+     Variable definitions live in :root + .dark below. */
   --color-destructive: hsl(var(--destructive));
   --color-destructive-strong: hsl(var(--destructive-strong));
   --color-destructive-foreground: hsl(var(--destructive-foreground));

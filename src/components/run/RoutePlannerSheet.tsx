@@ -278,7 +278,9 @@ export default function RoutePlannerSheet({
           {mapUnavailable && (
             <div
               role="status"
-              className="absolute inset-0 flex items-center justify-center bg-muted p-6 text-center text-foreground"
+              /* Opaque in light too, where `bg-muted` is a 12% fill: a map that
+                 half loaded showed through the words. */
+              className="absolute inset-0 flex items-center justify-center bg-[hsl(var(--muted))] p-6 text-center text-foreground"
             >
               Map unavailable
             </div>

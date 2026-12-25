@@ -496,7 +496,9 @@ export function TrendWeight({
             <Scatter
               dataKey="actual"
               fill="hsl(var(--muted-foreground))"
-              opacity={0.45}
+              /* Each is a weigh-in, so in light it holds 3:1 on the page's
+                 grey as well as on a card; at 45% it was 1.9:1. */
+              className="opacity-80 dark:opacity-45"
               r={3}
               isAnimationActive={false}
             />
