@@ -160,7 +160,7 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
     // text).
     // This is what makes routing through it the fix for the ratchet above.
     expect(
-      /size-11|size-\[44px\]|min-h-\[44|h-11|h-12|h-14|min-h-11|min-h-12/.test(
+      /size-11|size-\[44px\]|\bh-\[44px\]|min-h-\[44|h-11|h-12|h-14|min-h-11|min-h-12/.test(
         toggle
       )
     ).toBe(true);
@@ -199,31 +199,31 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
 
 describe("D15 · DS invariant — numbers take one of the two number tiers", () => {
   /* Two tiers (DESIGN_GUIDE §0 rule 3, §4). A number inside a line of
-     text is `font-mono`: the text face, Barlow, with tabular
-     figures, at the weight of the words beside it. A figure that stands
-     on its own at display size is `font-figure`: the same face since the
-     everyday figures left Archivo, and the clocks and finishes after them.
+     text is `font-mono`: the text face, Barlow, at the weight of the words
+     beside it. A figure that stands on its own at display size is
+     `font-figure`: the same face since the everyday figures left Archivo,
+     and the clocks and finishes after them.
 
-     `font-mono` or `font-figure` WITHOUT `tabular-nums` is not a defect:
-     `index.css` applies `font-variant-numeric: tabular-nums` (and `tnum`)
-     to every element of either class, because both faces are
-     proportional. That rests entirely on the stylesheet rule, so the
-     rule is pinned below rather than trusted.
+     Neither class makes the digits equal widths (DESIGN_GUIDE §4). They
+     both did, through one rule in `index.css`, and a number at rest had a
+     gap either side of every 1. A number that moves or stands in a column
+     asks for it with `tabular-nums`.
 
-     The direction after that IS real: `tabular-nums` with neither class
-     is a number that has not said which tier it is, the week-strip bug's
-     exact shape. */
+     A `tabular-nums` with neither class is still a number that has not
+     said which tier it is, the week-strip bug's exact shape. */
 
   const css = readFileSync(resolve(repoRoot, "src/index.css"), "utf8");
 
-  it("`.font-mono` and `.font-figure` force tabular figures, so either class alone is enough", () => {
-    const rule =
-      /\.font-mono,\s*\.font-figure\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-    expect(rule, "no `.font-mono, .font-figure` rule in index.css").not.toBe(
-      ""
-    );
-    expect(rule).toMatch(/font-variant-numeric:\s*tabular-nums/);
-    expect(rule).toMatch(/font-feature-settings:\s*"tnum" 1/);
+  it("no stylesheet rule sets every number in equal widths", () => {
+    for (const file of ["src/index.css", "src/styles/components.css"]) {
+      const code = readFileSync(resolve(repoRoot, file), "utf8").replace(
+        /\/\*[\s\S]*?\*\//g,
+        ""
+      );
+      expect(code, file).not.toMatch(
+        /\.font-(?:mono|figure)[^{}]*\{[^}]*(?:tabular-nums|tnum)/
+      );
+    }
   });
 
   /** The first family a `@theme` font token names. */
@@ -252,11 +252,8 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     // The average day's calories inside Analytics' macro donut.
     ["src/components/analytics/MacroDistribution.tsx", 1],
   ]);
-  const LARGE_INLINE = new Map([
-    // "Easy run 5 km": the dose sits on the session name's line, beside
-    // the heading, so it takes the heading's face.
-    ["src/components/run/RunLaunchCard.tsx", 2],
-  ]);
+  // Empty: the last one, the run start card's dose, takes its heading's face.
+  const LARGE_INLINE = new Map<string, number>();
 
   function tierOutliers(cls: "font-mono" | "font-figure", size: RegExp) {
     const found = new Map<string, number>();
@@ -514,7 +511,7 @@ describe("DS ratchets — surface-level drift", () => {
     );
   });
 
-  // The page-title scale is the H1 TOKEN (`text-h1`, ~31px), not `text-xl`.
+  // The page-title scale is the H1 TOKEN (`text-h1`, 32px), not `text-xl`.
   //
   // This block previously defined on-scale as `text-xl font-extrabold` — i.e.
   // it pinned 20px, the H3 *card-title* tier, as the page-title standard, and
@@ -541,7 +538,7 @@ describe("DS ratchets — surface-level drift", () => {
   const H1_PRIMITIVE = "src/components/ui/PageShell.tsx";
   // The website's own headline (troposfit.com, App1 Q52): a hero at the
   // website's scale, 36 px on a phone and 56 px at 1440, where the app's
-  // 31 px page title reads as small print. Every website page draws its h1
+  // 32 px page title reads as small print. Every website page draws its h1
   // through it, so it is one sanctioned file, as PageShell is.
   const WEBSITE_H1 = "src/website/blocks/SiteHeadline.tsx";
   it("<h1> elements off the H1 token do not increase", () => {
@@ -565,9 +562,7 @@ describe("DS ratchets — surface-level drift", () => {
   it("the PageShell primitive sizes its title at the H1 token (positive pin)", () => {
     // The exemption above is only safe because this holds.
     const shell = readFileSync(resolve(repoRoot, H1_PRIMITIVE), "utf8");
-    expect(shell).toMatch(
-      /text-h1 leading-tight tracking-tight font-extrabold/
-    );
+    expect(shell).toMatch(/text-h1 font-extrabold/);
     // And nothing takes the title off it: the tracked-uppercase brand
     // variant, the one way off the token, is gone (DS3). Checked on the
     // code alone, because the header comment still tells its history.
@@ -682,8 +677,8 @@ describe("DS ratchets — surface-level drift", () => {
       why: "Progress: the Performance card's own skeleton",
     },
     "src/pages/League.tsx": {
-      uses: 3,
-      why: "League: your standing, and its slot before you have one (join, locked, waiting)",
+      uses: 1,
+      why: "League: your standing; before you have one the badges stand on the flat page (§14ar)",
     },
     "src/features/spaces/RaceHero.tsx": {
       uses: 1,
@@ -872,6 +867,147 @@ describe("DS ratchets — surface-level drift", () => {
       UNDEFINED_RING_BASELINE,
       byFile
     );
+  });
+
+  /* The light design pass's bans (24 December 2026, DESIGN_DECISIONS §14ao).
+     Each was swept to nothing before it was turned on, so the floor is 0
+     and the message says what to use. The marketing site draws its own
+     page, so it is outside them. */
+  const APP_FILES = FILES.filter(
+    (file) => !relative(srcRoot, file).startsWith("website")
+  );
+  const offenders = (find: (src: string) => string[]) =>
+    APP_FILES.flatMap((file) =>
+      find(readFileSync(file, "utf8")).map(
+        (hit) => `${relative(repoRoot, file)}: ${hit}`
+      )
+    );
+
+  it("a run is RunIcon, a share is Share and the way back is BackButton", () => {
+    /* Footprints meant a run, a walk and a shoe; Share2 is Android's
+       share; an arrow and a chevron both went back. */
+    const BANNED = ["Footprints", "Share2", "ArrowLeft"];
+    expect(
+      offenders((src) => {
+        const lucide = [
+          ...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/g),
+        ]
+          .map((m) => m[1])
+          .join(",");
+        const names = lucide
+          .split(",")
+          .map((n) => n.trim().split(/\s+as\s+/)[0]);
+        return BANNED.filter((name) => names.includes(name));
+      })
+    ).toEqual([]);
+  });
+
+  it("the flame is the streak's, and props are a raised hand", () => {
+    /* The flame meant both, so a post with props looked like a streak
+       (owner, 24 December 2026). `StreakIcon` and `StreakFlame` draw it;
+       no component draws lucide's (the streak badges
+       name it in `badges.ts`). */
+    expect(
+      offenders((src) =>
+        [
+          ...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/g),
+        ].flatMap((m) =>
+          m[1]
+            .split(",")
+            .map((n) => n.trim().split(/\s+as\s+/)[0])
+            .filter((n) => n === "Flame")
+        )
+      )
+    ).toEqual([]);
+  });
+
+  it("text-lg does not appear (17 is text-base, 20 is text-h3) but in a workout's two set fields and Nutrition's two burn figures", () => {
+    /* Weight and reps, and the calculator's BMR and TDEE, keep the 18 px
+       they had: the owner chose both screens' earlier layout and sizes on
+       25 December 2026 (DESIGN_DECISIONS §14au, §14av). */
+    expect(
+      offenders((src) =>
+        classNameChunks(src)
+          .filter((chunk) => /(^|[\s:])text-lg\b/.test(chunk))
+          .map(() => "text-lg")
+      ).sort()
+    ).toEqual([
+      ...Array<string>(2).fill("src/components/WorkoutSession.tsx: text-lg"),
+      ...Array<string>(2).fill(
+        "src/components/settings/NutritionSection.tsx: text-lg"
+      ),
+    ]);
+  });
+
+  it("the earlier text sizes are on the four screens the owner kept, and on no other", () => {
+    /* `compact-type` (index.css): a fifth screen at its sizes would be a
+       second type scale (DESIGN_GUIDE §5, 25 December 2026). */
+    expect(
+      offenders((src) => (/\bcompact-type\b/.test(src) ? ["compact-type"] : []))
+        .map((line) => line.split(": ")[0])
+        .sort()
+    ).toEqual([
+      "src/components/ProModal.tsx",
+      "src/components/WorkoutSession.tsx",
+      "src/components/settings/SettingsSection.tsx",
+      "src/components/social/views/CommunityView.tsx",
+      "src/pages/TrialOffer.tsx",
+      "src/pages/Upgrade.tsx",
+    ]);
+    /* `SettingsSection`'s own switch for them is Nutrition's alone. */
+    expect(
+      offenders((src) =>
+        /<SettingsSection\b[^>]*?\bcompact\b/.test(src) ? ["compact"] : []
+      )
+    ).toEqual(["src/pages/settings/SettingsNutrition.tsx: compact"]);
+  });
+
+  it("text-lg is in one shared class string: the weekly challenge's name", () => {
+    /* The owner wanted Together's card back at its earlier size and layout
+       (25 December 2026, DESIGN_DECISIONS §14as). Class strings kept in a
+       `.ts` file are outside the scan above. */
+    const shared = readdirSync(srcRoot, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".ts") && !file.includes("__tests__"))
+      .filter((file) =>
+        /["'`\s]text-lg["'`\s]/.test(
+          readFileSync(resolve(srcRoot, file), "utf8")
+        )
+      );
+    expect(shared).toEqual(["features/challenges/challengeBoxes.ts"]);
+  });
+
+  it("a heading size carries its own tracking and line height", () => {
+    /* `--text-*--letter-spacing` and `--line-height` in index.css. A
+       tighter one beside the name made two headings of one size. */
+    expect(
+      offenders((src) =>
+        classNameChunks(src).filter((chunk) => {
+          const tokens = chunk.split(/\s+/);
+          return (
+            tokens.some((t) =>
+              /^text-(h1|h2|h3|hero|display|xl|2xl|3xl|4xl|5xl)$/.test(t)
+            ) &&
+            tokens.some((t) => t === "tracking-tight" || t === "leading-tight")
+          );
+        })
+      )
+    ).toEqual([]);
+  });
+
+  it("a picked option is optionTile, never a primary wash with a primary edge", () => {
+    /* A leaderboard's own row (`border-primary/25`) is a highlight, not a
+       choice, and stays. */
+    expect(
+      offenders((src) =>
+        classNameChunks(src).filter((chunk) => {
+          const tokens = chunk.split(/\s+/);
+          return (
+            tokens.includes("bg-primary/10") &&
+            tokens.includes("border-primary")
+          );
+        })
+      )
+    ).toEqual([]);
   });
 
   /* No screen sets capitals with letter-spacing. A table's column headers
@@ -1455,16 +1591,12 @@ describe("form controls share the field primitive", () => {
       why: "the camera's dark stage, as the run screen's: white on translucent black",
     },
     "src/components/food/EditServingsSheet.tsx": {
-      count: 2,
-      why: "the serving editor's quantity and unit, sized per field, on FIELD_FOCUS_RING",
+      count: 1,
+      why: "the entry's name, drawn as the sheet's heading until it is tapped",
     },
     "src/components/food/FoodDateBar.tsx": {
       count: 1,
       why: "an sr-only date input that the visible day button opens",
-    },
-    "src/components/nutrition/PortionAmountField.tsx": {
-      count: 1,
-      why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
       count: 1,

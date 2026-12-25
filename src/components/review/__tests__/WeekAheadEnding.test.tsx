@@ -215,11 +215,23 @@ describe("WeekAheadEnding — the week", () => {
   it("gives the week's figure and the lifts' order, not a weekday's lift", () => {
     renderEnding();
     expect(
-      screen.getByText("sessions planned, 3 lifts and 2 runs")
-        .previousElementSibling?.textContent
-    ).toBe("5");
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("5 sessions");
+    expect(screen.getByText("3 lifts and 2 runs")).toBeTruthy();
     expect(screen.getByText("Lifts in order: Push · Pull · Legs")).toBeTruthy();
     expect(screen.queryByText("Push", { selector: "li *" })).toBeNull();
+  });
+
+  it("counts the runs it draws, for a runner with no run plan", () => {
+    state.programState = programme({ runDays: undefined });
+    renderEnding();
+    const drawn = within(
+      screen.getByRole("list", { name: "Your week" })
+    ).getAllByText("Run");
+    expect(drawn).toHaveLength(2);
+    expect(
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("5 sessions");
   });
 
   it("waits for the plan rather than show a week without its runs", () => {

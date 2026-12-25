@@ -51,7 +51,10 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import {
+  deferReads,
   flushSnapshots,
+  rejectRead,
+  releaseRead,
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
@@ -108,6 +111,24 @@ describe("useRaceCutOffer", () => {
     expect(result.current.offer).toMatchObject({ kind: "slow", to: 0.25 });
     expect(h.updateProfile).not.toHaveBeenCalled();
     expect(setDocGuarded).not.toHaveBeenCalled();
+  });
+
+  it("says it is reading until its last answer is in, or could not be", async () => {
+    deferReads();
+    const first = renderHook(() => useRaceCutOffer(TARGETS));
+    await settle();
+    expect(first.result.current).toMatchObject({ offer: null, reading: true });
+    act(() => void releaseRead());
+    await waitFor(() => expect(first.result.current.offer).not.toBeNull());
+    expect(first.result.current.reading).toBe(false);
+    first.unmount();
+
+    const second = renderHook(() => useRaceCutOffer(TARGETS));
+    await settle();
+    expect(second.result.current.reading).toBe(true);
+    act(() => void rejectRead());
+    await waitFor(() => expect(second.result.current.reading).toBe(false));
+    expect(second.result.current.offer).toBeNull();
   });
 
   it("Slow it down stores the way back, then the pace; Undo puts it back and stays quiet", async () => {

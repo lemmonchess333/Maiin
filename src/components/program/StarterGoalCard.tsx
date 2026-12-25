@@ -1,4 +1,5 @@
-import { Footprints, Repeat, SlidersHorizontal, Undo2 } from "lucide-react";
+import { Repeat, SlidersHorizontal, Undo2 } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
@@ -69,10 +70,10 @@ export default function StarterGoalCard({
           as="span"
           className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
         >
-          <Footprints className="size-3.5" aria-hidden="true" />
+          <RunIcon className="size-3.5" aria-hidden="true" />
           {STARTER_GOAL_NAME}
         </SectionLabel>
-        <p className="text-xl font-extrabold tracking-tight leading-tight text-stage-foreground">
+        <p className="text-h3 font-bold text-stage-foreground">
           {progress.weekLabel} · {progress.toGoLabel}
         </p>
       </div>
@@ -90,18 +91,20 @@ export default function StarterGoalCard({
           </p>
         </>
       )}
-      {repeat && (
+      <div className="-mx-4">
+        {repeat && (
+          <PlanCardRow
+            icon={progress.repeating ? Undo2 : Repeat}
+            label={progress.repeating ? "Move on instead" : "Repeat this week"}
+            onClick={() => repeat(!progress.repeating)}
+          />
+        )}
         <PlanCardRow
-          icon={progress.repeating ? Undo2 : Repeat}
-          label={progress.repeating ? "Move on instead" : "Repeat this week"}
-          onClick={() => repeat(!progress.repeating)}
+          icon={SlidersHorizontal}
+          label="Adjust this week"
+          onClick={onAdjustWeek}
         />
-      )}
-      <PlanCardRow
-        icon={SlidersHorizontal}
-        label="Adjust this week"
-        onClick={onAdjustWeek}
-      />
+      </div>
     </Card>
   );
 }

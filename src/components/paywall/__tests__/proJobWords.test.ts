@@ -77,7 +77,7 @@ describe("the words", () => {
   ].join("\n");
 
   it("name the daily cap, and never say unlimited", () => {
-    expect(all).toContain(`up to ${DAILY_AI_LIMITS.pro} a day`);
+    expect(all).toContain(`up to ${DAILY_AI_LIMITS.pro}\u00A0a\u00A0day`);
     expect(all).not.toMatch(/unlimited/i);
   });
 

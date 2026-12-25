@@ -65,7 +65,6 @@ inside that type.
 | A lift's board           | `src/hooks/useLiftBoard.ts` (`LiftBoardStatus`), drawn by `src/components/analytics/LiftBoardSection.tsx`                              | loading, ready, failed; ready with nobody you follow on it is your best and Invite a friend (Run30 call 3)                                                                                                                                                                                                                                             |
 | A sport added, removed   | `src/components/program/AddLiftingFlow.tsx` (`AddLiftingStep`), `src/lib/sportChange.ts`                                               | week, kit, limits, saving (after the saved workouts are read); a removal asked once, saved or refused (`SportRefusal`), the last sport's only once tried                                                                                                                                                                                               |
 | Health-details agreement | `src/components/healthConsent/HealthConsentGate.tsx` (`HealthConsentGateView`), `src/components/healthConsent/HealthConsentRoutes.tsx` | before it, checking (the account read again); then asking, saving (the write waits at most 8 s, then counts as made on the device; a re-read without it says so), declined (Not now: back, Delete my account, Sign out); the app once the account carries the agreement (Priv1)                                                                        |
-| The finish's league line | `src/features/league/useLeagueRise.ts` (`FinishStage`)                                                                                 | before the save (the group read from the server, kept only if it lands first), saving (frozen: never read again), on the server and online (listening 15 s), settled: a place or nothing (Run30 call 2)                                                                                                                                                |
 | Usage analytics          | `src/lib/analyticsProvider.ts` (`AnalyticsStatus`), `src/lib/usageAnalytics.ts`                                                        | uninitialised, pending, active, before-notice, off, unconfigured, unsupported, error; before-notice until the agreement's analytics line is shown this visit or the account carries the agreement, forgotten on sign-out; off is the device's kept answer at launch, then the account's (Priv1)                                                        |
 | The lighter-week offer   | `src/lib/lighterWeekOfferMemory.ts` (`lighterWeekOfferToDraw`, `lighterWeekOfferToKeep`)                                               | the week not read yet (this week's remembered offer drawn in place, or nothing), read with an offer, read with none (forgotten), dismissed (forgotten); a failed read counts as not read                                                                                                                                                               |
 
@@ -165,6 +164,16 @@ code can hold that it should not, and what would make it explicit.
   (`onSignedOutAgreementLapsed`), from the step it is on. They last two
   days, and go on sign-out and when any account appears without the mark
   (`accountAppeared`).
+- **Since 24 December 2026.** The name is asked on the numbers step, first,
+  and that step waits for it. `nameAsked` (the missing name has been said) and
+  `nameWanted` (a ref: the review sent the person back, so the field takes
+  focus once) belong to it. What it can hold: a draft at the review with no
+  name, saved before then or left by an Apple account whose name has not
+  landed; Start my plan and Continue go back to the field.
+  The race or the ongoing plan is step 10 (`RUN_PLAN_STEP`, id `run_plan`),
+  straight after the running step (3) and in the flow only while one of them
+  is chosen (`runPlanAhead`), which cannot change on step 10 itself. An edit
+  of the running answer from the review passes through both.
 - **Explicit form.** One reducer over `OnboardingDraft` and a pure module for
   validity and the payload. Candidate A4.
 

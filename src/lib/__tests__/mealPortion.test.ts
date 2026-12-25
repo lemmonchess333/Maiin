@@ -100,6 +100,8 @@ describe("describePortion — what the diary row says", () => {
     );
     expect(mealPortionCaption(meal([item("200g"), item("150g")]))).toBeNull();
     expect(mealPortionCaption(meal([]))).toBeNull();
+    // One serving is what a row with no portion is.
+    expect(mealPortionCaption(meal([item("1 serving")]))).toBeNull();
   });
 });
 

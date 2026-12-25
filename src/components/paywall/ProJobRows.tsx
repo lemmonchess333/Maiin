@@ -1,3 +1,4 @@
+import { keepHyphens } from "@/utils/formatters";
 import { SkeletonText } from "@/components/LoadingSkeleton";
 import { NO_EXAMPLES, type ProExamples } from "@/lib/proExamples";
 import ProJobPicture from "./ProJobPicture";
@@ -24,9 +25,11 @@ export default function ProJobRows({
             </p>
             <p className="mt-0.5 text-xs leading-snug text-muted-foreground text-pretty break-words">
               {examples.reading.has(job) ? (
-                <SkeletonText>{proJobLine(job, NO_EXAMPLES)}</SkeletonText>
+                <SkeletonText>
+                  {keepHyphens(proJobLine(job, NO_EXAMPLES))}
+                </SkeletonText>
               ) : (
-                proJobLine(job, examples)
+                keepHyphens(proJobLine(job, examples))
               )}
             </p>
           </div>

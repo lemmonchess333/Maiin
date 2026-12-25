@@ -68,8 +68,8 @@ describe("TrophyCase", () => {
     const names = within(list)
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(names[0]).toMatch(/November Mileage.*Gold · Nov 2026/);
-    expect(names[1]).toMatch(/October Mileage.*Silver · Oct 2026/);
+    expect(names[0]).toMatch(/November Mileage.*Gold\s· Nov 2026/);
+    expect(names[1]).toMatch(/October Mileage.*Silver\s· Oct 2026/);
     expect(names[2]).toMatch(/September Mileage.*Bronze/);
   });
 

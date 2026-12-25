@@ -7,6 +7,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { formatRestChipLabel } from "@/lib/exerciseRestOverrides";
 import { holdCue } from "@/features/program/liftCues";
 
 interface IsometricHoldTimerProps {
@@ -22,13 +23,6 @@ interface IsometricHoldTimerProps {
 /** Same 240-unit SVG ring geometry as RestRing. */
 const R = 108;
 const RING = 2 * Math.PI * R;
-
-function formatHoldClock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const m = Math.floor(whole / 60);
-  const s = whole % 60;
-  return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `${s} s`;
-}
 
 /**
  * Live stopwatch for timed isometric holds (`repUnit === "seconds"`), anchored
@@ -47,12 +41,20 @@ export default function IsometricHoldTimer({
   onSay,
 }: IsometricHoldTimerProps) {
   const reducedMotion = useReducedMotion();
-  const safeTarget = Math.max(5, Math.round(targetSeconds || 30));
   const [running, setRunning] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
+  /* The row's figure is the target until the hold starts. "Use" writes the
+     seconds held to that row, so from then on the target is kept: a 24 s
+     hold of 30 read "Target reached". */
+  const [target, setTarget] = useState(targetSeconds);
+  if (!running && elapsedMs === 0 && target !== targetSeconds)
+    setTarget(targetSeconds);
+  const safeTarget = Math.max(5, Math.round(target || 30));
   const startedAtRef = useRef<number | null>(null);
   const baseMsRef = useRef(0);
   const targetHitRef = useRef(false);
+  /** The row holds this hold's seconds, for Reset to take back. */
+  const appliedRef = useRef(false);
   const lastCountdownSecRef = useRef<number | null>(null);
   const lastSaidSecRef = useRef<number | null>(null);
   const say = useEffectEvent((cue: string) => onSay?.(cue));
@@ -115,6 +117,8 @@ export default function IsometricHoldTimer({
     lastSaidSecRef.current = null;
     setRunning(false);
     setElapsedMs(0);
+    if (appliedRef.current) onApplySeconds(safeTarget);
+    appliedRef.current = false;
   };
 
   const apply = () => {
@@ -125,6 +129,7 @@ export default function IsometricHoldTimer({
       setRunning(false);
     }
     haptic("light");
+    appliedRef.current = true;
     onApplySeconds(finalSec);
   };
 
@@ -180,7 +185,9 @@ export default function IsometricHoldTimer({
             ) : (
               <>
                 Target{" "}
-                <span className="font-mono tabular-nums">{safeTarget}</span> s
+                <span className="font-mono tabular-nums">
+                  {formatRestChipLabel(safeTarget)}
+                </span>
               </>
             )}
           </span>
@@ -190,7 +197,7 @@ export default function IsometricHoldTimer({
             aria-label="Hold duration"
             className="ds-display-figure ds-display-ring whitespace-nowrap text-foreground"
           >
-            {formatHoldClock(elapsedSec)}
+            {formatRestChipLabel(elapsedSec)}
           </p>
         </div>
       </div>
@@ -219,8 +226,10 @@ export default function IsometricHoldTimer({
               onClick={apply}
             >
               <span>
-                Use <span className="font-mono tabular-nums">{elapsedSec}</span>{" "}
-                s
+                Use{" "}
+                <span className="font-mono tabular-nums">
+                  {formatRestChipLabel(elapsedSec)}
+                </span>
               </span>
             </Button>
             <IconButton

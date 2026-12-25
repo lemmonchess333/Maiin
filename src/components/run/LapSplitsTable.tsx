@@ -7,6 +7,8 @@ import { nearDistanceLabel, paceMinSec } from "@/lib/runLabels";
 import { paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { formatClock } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
+import PaceBar from "./PaceBar";
+import { PACE_BAR_REACH_S, paceBarShare } from "./paceBarShare";
 
 interface LapSplitsTableProps {
   headingId: string;
@@ -16,6 +18,8 @@ interface LapSplitsTableProps {
   hasDistanceSplits: boolean;
   fastestDistanceLine: ReactNode;
   distanceTable: ReactNode;
+  /** The run's average pace, seconds per km: the line the bars leave. */
+  averagePaceSeconds: number | null;
 }
 
 export default function LapSplitsTable({
@@ -26,6 +30,7 @@ export default function LapSplitsTable({
   hasDistanceSplits,
   fastestDistanceLine,
   distanceTable,
+  averagePaceSeconds,
 }: LapSplitsTableProps) {
   const [view, setView] = useState<"distance" | "laps">(
     hasDistanceSplits ? "distance" : "laps"
@@ -49,6 +54,24 @@ export default function LapSplitsTable({
       )
     : null;
   const fastestLapPace = fastestLap?.paceSecondsPerKm ?? null;
+  const average =
+    averagePaceSeconds ??
+    (lapsCompared
+      ? timedLaps.reduce((sum, lap) => sum + (lap.paceSecondsPerKm ?? 0), 0) /
+        timedLaps.length
+      : null);
+  /* Reps and the jogs between them are minutes apart, so the scale opens
+     to hold the widest of them: every rep would sit at the edge of the
+     kilometre table's half minute. */
+  const reach =
+    average === null
+      ? PACE_BAR_REACH_S
+      : Math.max(
+          PACE_BAR_REACH_S,
+          ...timedLaps.map((lap) =>
+            Math.abs((lap.paceSecondsPerKm ?? average) - average)
+          )
+        );
 
   return (
     <>
@@ -117,7 +140,7 @@ export default function LapSplitsTable({
                   <th
                     scope="row"
                     className={cn(
-                      "py-1.5 pr-2 text-left text-sm align-top",
+                      "py-1.5 pr-2 text-left text-sm",
                       isFastest
                         ? "font-bold text-foreground"
                         : "font-normal text-foreground"
@@ -131,25 +154,22 @@ export default function LapSplitsTable({
                     )}
                     {isFastest && <span className="sr-only">, fastest</span>}
                   </th>
-                  <td className="py-1.5 text-right text-sm font-mono tabular-nums text-muted-foreground align-top">
+                  <td className="py-1.5 text-right text-sm font-mono tabular-nums text-muted-foreground">
                     {formatClock(lap.durationSeconds)}
                   </td>
-                  <td className="py-1.5 align-top">
-                    <div className="flex items-center gap-2">
-                      <div className="h-2 min-w-0 flex-1" aria-hidden="true">
-                        {lapsCompared &&
-                          pace !== null &&
-                          fastestLapPace !== null && (
-                            <div
-                              data-testid="lap-split-bar"
-                              className="h-full rounded-r-full bg-running"
-                              style={{
-                                width: `${(fastestLapPace / pace) * 100}%`,
-                              }}
-                            />
-                          )}
-                      </div>
-                      <p className="w-[4.75rem] shrink-0 text-right text-sm text-foreground">
+                  <td className="h-px p-0">
+                    <div className="flex h-full items-center gap-2 pl-2">
+                      {lapsCompared && (
+                        <PaceBar
+                          testId="lap-split-bar"
+                          share={
+                            pace !== null && average !== null
+                              ? paceBarShare(pace, average, reach)
+                              : null
+                          }
+                        />
+                      )}
+                      <p className="ml-auto w-[4.75rem] shrink-0 py-1.5 text-right text-sm text-foreground">
                         <span
                           className={cn(
                             "font-mono tabular-nums",

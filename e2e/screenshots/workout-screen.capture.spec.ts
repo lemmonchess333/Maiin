@@ -65,7 +65,8 @@ async function startFromTrain(page: Page) {
     for (let i = 0; i < count; i++) {
       const tab = tabs.nth(i);
       const label = (await tab.getAttribute("aria-label")) ?? "";
-      if (!label.includes(",") || label.endsWith(", completed")) continue;
+      if (/, (completed lift|rest day|before you started)/.test(label))
+        continue;
       await tab.click();
       if (await start.isVisible()) break;
       const makeNext = page

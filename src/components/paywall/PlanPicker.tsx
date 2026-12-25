@@ -92,7 +92,9 @@ export default function PlanPicker({
               // The chosen plan keeps the card's fill and takes a full
               // outline. It was a tint of the text colour, which in light
               // is a grey fill beside a white card, and read as the plan
-              // that could not be chosen.
+              // that could not be chosen. The other plan has a line too:
+              // two outlined cards and a radio, as the owner preferred
+              // them (25 December 2026), not setup's option tile.
               "bg-card",
               isSelected
                 ? "border-primary ring-1 ring-primary"
@@ -132,7 +134,7 @@ export default function PlanPicker({
             </div>
 
             <div className="ml-auto text-right">
-              <p className="text-base font-bold text-foreground font-mono tabular-nums">
+              <p className="text-base font-bold text-foreground font-mono">
                 {plan.price}
                 <span className="text-xs font-medium text-muted-foreground">
                   {plan.period}
@@ -141,7 +143,7 @@ export default function PlanPicker({
               {/* The year in the month's unit, under the price that is
                   billed and smaller than it (Guideline 3.1.2). */}
               {perMonth ? (
-                <p className="text-xs text-muted-foreground font-mono tabular-nums">
+                <p className="text-xs text-muted-foreground font-mono">
                   {perMonth}
                 </p>
               ) : null}

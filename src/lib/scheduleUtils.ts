@@ -4,7 +4,6 @@
  */
 
 import { weekPosition } from "@/lib/dateHelpers";
-import { THEME } from "@/lib/theme";
 
 export type DayType = "lift" | "run" | "both" | "rest";
 
@@ -18,54 +17,12 @@ const DAY_LABELS_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
 
 export { DAY_LABELS, DAY_LABELS_SHORT };
 
-/**
- * Sport-coding for weekSchedule chips. Single source of truth used by:
- *   - Onboarding weekly preview step (P0-5)
- *   - ConfigurePlanModal weekly preview step (P0-9)
- *   - Programme Week tab strip (P1-1)
- *
- * Lift = purple (#7B72E9, matches THEME.lifting / brand).
- * Run  = coral (#D4637A, matches THEME.running).
- * Both = teal (#52A3BD, the cross-discipline accent).
- * Rest = the theme-aware secondary token (muted-foreground) — consumers
- * apply it via inline style, where CSS custom properties resolve.
- *
- * Anchored here rather than theme.ts so the rest of the
- * schedule API (generateSchedule, day labels) lives in one
- * import statement for callers.
- */
-export const SCHEDULE_TYPE_META: Record<
-  DayType,
-  { label: string; color: string; tint: string; border: string }
-> = {
-  /* `tint`/`border` are PRECOMPUTED here rather than concatenated at call
-     sites (`${color}18`), because the rest colour is a CSS var() string
-     and hex-alpha concatenation onto it produces invalid CSS — the exact
-     hazard the DS1b lock recorded. One source, both forms. */
-  lift: {
-    label: "Lift",
-    color: THEME.lifting,
-    tint: THEME.lifting + "18",
-    border: THEME.lifting + "40",
-  },
-  run: {
-    label: "Run",
-    color: THEME.running,
-    tint: THEME.running + "18",
-    border: THEME.running + "40",
-  },
-  both: {
-    label: "Both",
-    color: THEME.teal,
-    tint: THEME.teal + "18",
-    border: THEME.teal + "40",
-  },
-  rest: {
-    label: "Rest",
-    color: "hsl(var(--muted-foreground))",
-    tint: "hsl(var(--muted-foreground) / 0.09)",
-    border: "hsl(var(--muted-foreground) / 0.25)",
-  },
+/** What a day of the week's schedule is called. */
+export const SCHEDULE_TYPE_LABEL: Record<DayType, string> = {
+  lift: "Lift",
+  run: "Run",
+  both: "Both",
+  rest: "Rest",
 };
 
 /**

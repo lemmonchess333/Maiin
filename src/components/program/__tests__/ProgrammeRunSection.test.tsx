@@ -651,7 +651,7 @@ describe("ProgrammeRunSection — A1c 'Manage Run Plan' deeplink", () => {
     // machine text), human-readable target date, and the countdown.
     expect(screen.getByRole("heading", { name: "10K" })).toBeInTheDocument();
     expect(screen.getByText(/16 Jul 2099/)).toBeInTheDocument();
-    expect(screen.getByText(/days out/i)).toBeInTheDocument();
+    expect(screen.getByText(/days? to go/i)).toBeInTheDocument();
     // Edit affordance is the muted-gray text-link (navigation discipline),
     // not a coral fill.
     const editBtn = screen.getByRole("button", { name: /Edit run plan/i });
@@ -3236,7 +3236,10 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
       />
     );
     expect(screen.getByText("Take this week easier?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Review easier week" }));
+    fireEvent.click(screen.getByText("Take this week easier?"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review easier week" })
+    );
     expect(await screen.findByText("Long 10K")).toBeInTheDocument();
     expect(screen.queryByText(/Your race date stays put/)).toBeNull();
   });
@@ -3281,7 +3284,7 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
     expect(card).toHaveClass("rounded-xl");
     expect(card).not.toHaveClass("rounded-2xl");
     // Secondary button rather than a second competing neutral filled primary CTA
-    expect(startBtn.className).toMatch(/bg-muted|border/);
+    expect(startBtn.className).toMatch(/--quiet-fill|border/);
   });
 });
 

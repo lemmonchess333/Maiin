@@ -21,6 +21,7 @@ export default function LiftPurpose({
   day,
   date,
   experience,
+  label = "Why this session",
   className,
 }: {
   programme: LiftPurposeProgramme | null | undefined;
@@ -32,6 +33,8 @@ export default function LiftPurpose({
   date: string;
   /** The person's level (`profile.experience`). */
   experience?: Experience;
+  /** The link's words, where the heading beside it names the lifts. */
+  label?: string;
   /** Applied to a wrapper, which exists only when there is a reason. */
   className?: string;
 }) {
@@ -51,7 +54,7 @@ export default function LiftPurpose({
         className="min-h-11 inline-flex items-center gap-2 rounded-lg text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <Info className="size-3.5 shrink-0" aria-hidden="true" />
-        Why this session
+        {label}
       </button>
       {rules.sheet}
     </>

@@ -1,10 +1,15 @@
 import {
+  formatDayMonthYear,
+  formatWeekdayDayMonthYear,
+} from "@/utils/formatters";
+import {
   Suspense,
   useEffect,
   useState,
   useRef,
   useCallback,
   useMemo,
+  type CSSProperties,
 } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
@@ -12,11 +17,12 @@ import { goBackOr } from "@/lib/backNavigation";
 import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
 import {
-  ArrowLeft,
+  ChevronLeft,
   Info,
   AlertTriangle,
   Navigation,
-  Share2,
+  MoreHorizontal,
+  Share,
   Bookmark,
   Repeat,
   Pencil,
@@ -24,11 +30,13 @@ import {
   Scissors,
   Download,
 } from "lucide-react";
+import MapDisc from "@/components/run/MapDisc";
 import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { Button } from "@/components/ui/Button";
 import { ChoiceSheet } from "@/components/ui/ChoiceSheet";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { IconButton } from "@/components/ui/IconButton";
+import { BackButton } from "@/components/ui/BackButton";
 import { usePrivacyZones } from "@/hooks/usePrivacyZones";
 import { applyPrivacyZones } from "@/lib/privacyZones";
 import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
@@ -48,7 +56,6 @@ import {
   RAN_ALL_QUESTION,
 } from "@/features/program/ranAllOfIt";
 import type { RanAll } from "@/types/run";
-import { THEME } from "../lib/theme";
 import {
   isOutdoorGpsRun,
   isTreadmillRun,
@@ -232,6 +239,7 @@ function RunDetailContent() {
   const [savingRoute, setSavingRoute] = useState(false);
   const [exportingTcx, setExportingTcx] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const {
     status: runStatus,
     data: run,
@@ -489,8 +497,8 @@ function RunDetailContent() {
       : null;
 
   /* Run13 item 4 — grade-adjusted pace, DISPLAY-ONLY. Outdoor GPS runs
-     with material climb (≥8 m/km, gated in the module) get one calm
-     flat-equivalent line under the stat tiles; treadmill / manual runs
+     with material climb (≥8 m/km, gated in the module) get the
+     flat-equivalent under the average pace; treadmill / manual runs
      have no real elevation signal (a treadmill run by its place since
      Pgm8, or by its type before). Legacy runs without an activityType
      pass the outdoor guard (existing convention) but gate out on a
@@ -575,15 +583,20 @@ function RunDetailContent() {
   const date = isRunDateKey(run.date)
     ? parseLocalDate(run.date)
     : run.completedAt?.toDate?.();
-  const dateStr =
-    date?.toLocaleDateString("en-GB", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }) ?? "";
+  const dateStr = date ? formatWeekdayDayMonthYear(date) : "";
 
   const healthSource = healthImportOf(run.healthImport);
+
+  const goBack = () => {
+    haptic("light");
+    goBackOr(navigate, historyReturnTo ?? "/history");
+  };
+
+  const openRename = () => {
+    haptic("light");
+    setRenameWanted(true);
+    setRenameOpen(true);
+  };
 
   const handleShare = () => {
     haptic("light");
@@ -672,9 +685,20 @@ function RunDetailContent() {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      {/* Map — full bleed, tall */}
+      {/* The route is the picture of a run, so it is the page's: edge to
+          edge and up to the top, with round controls 16px in. It was a
+          square box inside the margins, beside cards with round corners,
+          with two buttons over the foot of the route. In its column on a
+          wide screen it is a card again. */}
       {run.points?.length > 1 ? (
-        <div ref={mapContainerRef} className="relative h-80">
+        <div
+          ref={mapContainerRef}
+          className="relative -mx-[16px] -mt-6 h-[352px] overflow-hidden sm:-mt-7 md:mx-0 md:mt-0 md:rounded-2xl"
+          /* What the map says of itself starts 8px under the row of discs
+             (16 + 44 px): with no signal, "Map tiles unavailable" ran under
+             Share. */
+          style={{ "--map-overlay-top": "68px" } as CSSProperties}
+        >
           <RunMap
             points={run.points}
             currentPoint={null}
@@ -683,6 +707,10 @@ function RunDetailContent() {
             paceColored={avgPace > 0}
             avgPaceSecPerKm={avgPace}
             darkMode={darkTheme}
+            /* The finish screen's map of the same run numbers its
+               kilometres; this one said nothing of where they fell. */
+            distanceMarkers
+            markerUnit={unit}
             replayIndex={replaying ? replayIndex : undefined}
             highlight={segmentRange ?? splitHighlight}
             highlightTone={segmentRange ? "chrome" : "running"}
@@ -697,24 +725,38 @@ function RunDetailContent() {
               )
             }
           />
-          {/* Back button over map */}
-          <IconButton
-            variant="ghost"
-            onClick={() => {
-              haptic("light");
-              goBackOr(navigate, historyReturnTo ?? "/history");
-            }}
-            aria-label="Back"
-            icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
-            className="absolute top-4 left-4 rounded-full bg-black/45 border border-white/15 text-white hover:bg-black/60 backdrop-blur-md z-10 focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-          />
+          <div className="pointer-events-none absolute inset-x-[16px] top-[16px] z-10 flex items-center justify-between">
+            <MapDisc
+              aria-label="Back"
+              icon={ChevronLeft}
+              onClick={goBack}
+              className="pointer-events-auto"
+            />
+            {!replaying && (
+              <div className="pointer-events-auto flex gap-2">
+                <MapDisc
+                  aria-label="Share"
+                  icon={Share}
+                  onClick={handleShare}
+                />
+                <MapDisc
+                  aria-label="More"
+                  icon={MoreHorizontal}
+                  onClick={() => {
+                    haptic("light");
+                    setMoreOpen(true);
+                  }}
+                />
+              </div>
+            )}
+          </div>
           {/* The gap to the ghost while Replay plays (Run32). Not a live
               region: it changes twenty times a second. The line under
               the stats says the result. */}
           {replayGhost && (
             <p
               data-testid="run-replay-ghost"
-              className="pointer-events-none absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
+              className="pointer-events-none absolute top-[16px] right-[16px] z-10 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
             >
               <span
                 aria-hidden="true"
@@ -731,50 +773,37 @@ function RunDetailContent() {
             unit={unit}
             onClearSplit={() => setSelectedSplitKm(null)}
             splitPillTestId="run-map-split-pill"
-            showFlyover={flyoverPoints.length > 1}
+            showFlyover={flyoverPoints.length > 1 && !replaying}
             onOpenFlyover={() => {
               setSelectedSplitKm(null);
               setFlyoverOpen(true);
             }}
-            extraRightActions={
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  haptic("light");
-                  setSelectedSplitKm(null);
-                  startReplay();
-                }}
-                disabled={replaying}
-                className="min-h-[44px] rounded-lg bg-black/55 border border-white/15 text-white font-medium hover:bg-black/70 backdrop-blur-md focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-              >
-                {replaying ? "▶ Replaying…" : "▶ Replay"}
-              </Button>
-            }
           />
         </div>
       ) : (
-        /* No map — show back button inline */
-        <div className="flex items-center gap-3 pt-2 pb-2">
-          <IconButton
-            variant="secondary"
-            onClick={() => {
-              haptic("light");
-              goBackOr(navigate, historyReturnTo ?? "/history");
-            }}
-            aria-label="Back"
-            icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
-            className="rounded-full"
-          />
+        /* No map: the same controls, on the page. */
+        <div className="-mt-2 flex items-center justify-between">
+          <BackButton onClick={goBack} />
+          <div className="-mr-[12px] flex">
+            {uid && runId && (
+              <IconButton
+                aria-label="Rename run"
+                icon={<Pencil className="size-5" />}
+                onClick={openRename}
+              />
+            )}
+            <IconButton
+              aria-label="Share"
+              icon={<Share className="size-5" />}
+              onClick={handleShare}
+            />
+          </div>
         </div>
       )}
 
-      {/* Pace legend — its own strip BELOW the map. Previously it was the
-          last child INSIDE the fixed `h-72` map container, so it overflowed
-          the bottom of that box and collided with the header section's
-          "FREE RUN" label + Share pill at 393px (audit #3a/#3b). Only shown
-          with a pace-coloured map: a trace, and an average pace to colour
-          it against (without one the map draws a plain line). */}
+      {/* The key to the route's colours, under the map it keys. Only with a
+          pace-coloured map: a trace, and an average pace to colour it
+          against (without one the map draws a plain line). */}
       {run.points?.length > 1 && avgPace > 0 && <PaceLegend />}
 
       <div className="pt-4 space-y-4">
@@ -861,54 +890,21 @@ function RunDetailContent() {
 
         {/* Header (DS3): the run's type, then the distance as the page's
             one big number, then when. A treadmill run says so (`runTitle`,
-            Pgm8). At larger text Share drops under the
-            distance rather than squeezing it: the column keeps its own
-            width, so the row wraps exactly when the two no longer fit. */}
+            Pgm8). Share and Rename stand with the page's other controls,
+            at the top, so the figure has the row to itself. */}
         <div>
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div className="min-w-0">
-              <div className="-my-2 flex items-center gap-1">
-                <p
-                  dir="auto"
-                  className="min-w-0 break-words text-sm font-bold text-running-strong"
-                >
-                  {heading}
-                </p>
-                {uid && runId && (
-                  <IconButton
-                    variant="ghost"
-                    aria-label="Rename run"
-                    icon={<Pencil aria-hidden="true" />}
-                    className="size-[44px] text-muted-foreground"
-                    onClick={() => {
-                      haptic("light");
-                      setRenameWanted(true);
-                      setRenameOpen(true);
-                    }}
-                  />
-                )}
-              </div>
-              <h1 className="mt-1 text-display font-extrabold font-figure tabular-nums leading-none text-foreground">
-                {distanceValue(run.distance, unit, 2)}{" "}
-                <span className="font-sans text-h3 font-semibold text-muted-foreground">
-                  {distanceUnitLabel(unit)}
-                </span>
-              </h1>
-            </div>
-            {/* The `sport-tinted` variant, not a hand-copy of it. This was
-                a raw <button> reproducing the variant a shade off —
-                `bg-running/8` where the token is `/10`, `text-xs` where
-                the primitive is `text-sm` — with a literal "↗" glyph
-                standing in for an icon. */}
-            <Button
-              variant="sport-tinted"
-              onClick={handleShare}
-              leftIcon={<Share2 className="size-4" aria-hidden="true" />}
-              className="ml-auto"
-            >
-              Share
-            </Button>
-          </div>
+          <p
+            dir="auto"
+            className="break-words text-base font-semibold text-running-strong"
+          >
+            {heading}
+          </p>
+          <h1 className="mt-1 text-display font-extrabold font-figure leading-none text-foreground">
+            {distanceValue(run.distance, unit, 2)}{" "}
+            <span className="font-sans text-h3 font-semibold text-muted-foreground">
+              {distanceUnitLabel(unit)}
+            </span>
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {dateStr}
             {treadmillNote}
@@ -935,6 +931,13 @@ function RunDetailContent() {
               label: "Average pace",
               value: paceMinSec(avgPace, unit),
               unit: paceUnitLabel(unit),
+              // What the climb cost, under the pace it explains.
+              detail: gap
+                ? {
+                    label: "On the flat",
+                    value: paceMinSec(gap.gapSecondsPerKm, unit),
+                  }
+                : undefined,
             },
             // Climb is read from the trace: a treadmill or typed-in run
             // has none to show, and "0 m" would say it was flat.
@@ -960,19 +963,18 @@ function RunDetailContent() {
             flyover race the ghost it names, or last time. */}
         {ghostSummaryLine && (
           <div data-testid="run-route-line" className="space-y-2">
-            <p className="flex items-start justify-center gap-1.5 text-center text-sm text-muted-foreground">
+            <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
               <Repeat className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span>{ghostSummaryLine}</span>
             </p>
             {canSwitchGhost && (
-              <div className="flex flex-col items-center gap-1">
+              <div className="flex flex-col gap-1">
                 <span className="text-sm text-muted-foreground">
                   Replay against
                 </span>
                 <SegmentedControl<GhostChoice>
                   ariaLabel="Replay against"
                   size="sm"
-                  className="w-full max-w-xs"
                   value={ghostChoice}
                   onChange={setGhostChoice}
                   options={[
@@ -1006,20 +1008,8 @@ function RunDetailContent() {
             trace; a run has none without a trace, under one lap, or when
             the trace recorded none. */}
         {splitCount === 0 && (
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Splits · {splitsEmptyReason}
-          </p>
-        )}
-
-        {/* Grade-adjusted pace — one calm line, only when the climb was
-            material (Run13 item 4, display-only; never feeds trends/PRs). */}
-        {gap && (
-          <p className="text-center text-xs text-muted-foreground">
-            Grade-adjusted pace{" "}
-            <span className="font-mono tabular-nums font-semibold text-foreground">
-              {paceMinSec(gap.gapSecondsPerKm, unit)}
-            </span>{" "}
-            {paceUnitLabel(unit)}: the flat-ground equivalent of this climb
           </p>
         )}
 
@@ -1128,11 +1118,7 @@ function RunDetailContent() {
 
         {/* Elevation profile */}
         {run.points?.length > 0 && (
-          <ElevationProfile
-            points={run.points}
-            accentColor={THEME.running}
-            onScrubPoint={setScrubPoint}
-          />
+          <ElevationProfile points={run.points} onScrubPoint={setScrubPoint} />
         )}
 
         {/* What to do with the run, after its own numbers and charts, since
@@ -1253,6 +1239,35 @@ function RunDetailContent() {
       )}
 
       <ChoiceSheet
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="Run options"
+        logTag="runMore"
+        choices={[
+          {
+            id: "replay",
+            label: "Replay on the map",
+            variant: "secondary",
+            onSelect: async () => {
+              setSelectedSplitKm(null);
+              window.scrollTo({ top: 0 });
+              startReplay();
+            },
+          },
+          ...(uid && runId
+            ? [
+                {
+                  id: "rename",
+                  label: "Rename run",
+                  variant: "secondary" as const,
+                  onSelect: async () => openRename(),
+                },
+              ]
+            : []),
+        ]}
+      />
+
+      <ChoiceSheet
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Export run"
@@ -1334,12 +1349,7 @@ function RunDetailContent() {
           data={{
             template: "run",
             handle: profileDisplayName ?? "Athlete",
-            date:
-              date?.toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }) ?? "",
+            date: date ? formatDayMonthYear(date) : "",
             // Shared to the feed: the card links to the post while public.
             postId:
               typeof run.sharedActivityId === "string"

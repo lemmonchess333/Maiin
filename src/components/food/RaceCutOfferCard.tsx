@@ -10,7 +10,7 @@ import StepActivityOfferCard from "./StepActivityOfferCard";
  * Food's line for someone losing weight through a race build (G2): next
  * week's running leaves little, slow the cut until the race, and after it
  * the offer to go back. Nothing is read for anyone not losing weight.
- * `children` is what stands here with nothing to ask.
+ * `children` is what stands here with nothing to ask, once that is known.
  */
 export default function RaceCutOffer({
   targets,
@@ -35,7 +35,8 @@ function RaceCutOfferReader({
   children?: ReactNode;
 }) {
   const { profile } = useAuth();
-  const { offer, accept, keep } = useRaceCutOffer(targets);
+  const { offer, reading, accept, keep } = useRaceCutOffer(targets);
+  if (reading) return null;
   if (!offer) return children;
   return (
     <StepActivityOfferCard

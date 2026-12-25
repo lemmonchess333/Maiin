@@ -14,7 +14,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { collection, serverTimestamp } from "firebase/firestore";
-import { Camera, Dumbbell, Footprints, X } from "lucide-react";
+import { Camera, X } from "lucide-react";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { db } from "@/lib/firebase";
 import { addDocGuarded } from "@/lib/firestoreWrite";
 import { useAuth } from "@/lib/auth";
@@ -29,7 +30,6 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import SustainedOfflineBanner from "@/components/ui/SustainedOfflineBanner";
 import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
-import { THEME } from "@/lib/theme";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
 import { needsEmailVerification } from "@/lib/emailVerificationGate";
 import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
@@ -254,7 +254,7 @@ export default function SpacePostComposer({
     <BottomSheet open={open} onOpenChange={handleOpenChange} title="New post">
       {/* Scrollable form body above a sticky submit footer so "Post to space"
           is always visible regardless of photo previews or session rows. */}
-      <div className="px-4 pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
+      <div className="px-[16px] pb-4 space-y-4 overflow-y-auto min-h-0 flex-1">
         {/* A composer opened while already offline gets no 30s grace: its
             own mount is the first chance to say what will happen. */}
         <SustainedOfflineBanner thresholdMs={0} bannerKey="space-post-offline">
@@ -335,15 +335,9 @@ export default function SpacePostComposer({
             {attached ? (
               <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/60">
                 {attached.kind === "run" ? (
-                  <Footprints
-                    className="size-4 shrink-0"
-                    style={{ color: THEME.running }}
-                  />
+                  <RunIcon className="size-5 shrink-0 text-running" />
                 ) : (
-                  <Dumbbell
-                    className="size-4 shrink-0"
-                    style={{ color: THEME.lifting }}
-                  />
+                  <LiftIcon className="size-5 shrink-0 text-lifting" />
                 )}
                 <span className="flex-1 text-sm font-medium text-foreground truncate">
                   {attachableLabel(attached, unit)}
@@ -374,15 +368,9 @@ export default function SpacePostComposer({
                     className="w-full min-h-[44px] flex items-center gap-2 p-3 rounded-xl bg-muted/40 hover:bg-muted/70 text-left transition-colors"
                   >
                     {a.kind === "run" ? (
-                      <Footprints
-                        className="size-4 shrink-0"
-                        style={{ color: THEME.running }}
-                      />
+                      <RunIcon className="size-5 shrink-0 text-running" />
                     ) : (
-                      <Dumbbell
-                        className="size-4 shrink-0"
-                        style={{ color: THEME.lifting }}
-                      />
+                      <LiftIcon className="size-5 shrink-0 text-lifting" />
                     )}
                     <span className="flex-1 text-sm text-foreground truncate">
                       {attachableLabel(a, unit)}

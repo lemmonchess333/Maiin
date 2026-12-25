@@ -9,8 +9,8 @@
 
 ## How this guide works
 
-Tropos is a warm, iOS-inspired fitness app: dark by default with a full light
-theme, neutral chrome, five domain colours that sit on the person's own data,
+Tropos is a warm, iOS-inspired fitness app: a light and a dark theme of equal
+standing, the phone's own until a person picks one, neutral chrome, five domain colours that sit on the person's own data,
 two font families, and one clear hero per screen.
 
 - **Fixed floors (never traded):** 44 px touch targets, WCAG AA contrast,
@@ -47,16 +47,16 @@ or coloured `rgba()` into components.
 
 ### Semantic meanings (closed palette)
 
-| Meaning                   | Tailwind / CSS token                                                                               | JS (`THEME`)                           | Use                                                                                                                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Chrome (neutral)**      | `bg-primary`, `text-primary`, `bg-primary-strong`, `text-primary-foreground`, `--segment-selected` | `THEME.chrome.*`                       | Selection, focus rings, switches, links, generic actions (`Save`, `Done`, `Follow`, `Upgrade`), and a screen's one full-width filled CTA |
-| **Lifting**               | `bg-lifting`, `text-lifting-strong`, `bg-lifting-fill`                                             | `THEME.lifting` (`#7B72E9`)            | Lifting data, active muscles, rest ring, lift controls, brand mark & drawn lift art                                                      |
-| **Running**               | `bg-running`, `text-running-strong`, `bg-running-fill`                                             | `THEME.running` (`#D4637A`)            | Running data, live run HUD/route, run CTAs (`Button` `sport` / `sport-tinted`). Never "slow" or "error"                                  |
-| **Nutrition**             | `bg-nutrition`, `text-nutrition-strong`, `bg-nutrition-fill`                                       | `THEME.semantic.nutrition` (`#D9884E`) | Calorie ring, food composer focus, camera icon, food CTAs                                                                                |
-| **Hydration**             | `bg-teal`, `text-teal`, `text-teal-foreground`                                                     | `THEME.semantic.hydration` (`#52A3BD`) | Water tile and hydration progress                                                                                                        |
-| **Achievement / PR**      | `text-achievement-strong`, `bg-achievement-bg`                                                     | `--achievement`                        | New bests, PR trophies, longest streak only                                                                                              |
-| **Done / Positive**       | `text-success`, `text-success-strong`, `bg-success-bg`                                             | `THEME.semantic.positive` (`#4DB872`)  | Completed ticks beside neutral copy (never PR)                                                                                           |
-| **Warning / Destructive** | `text-warning`, `bg-warning-bg`, `bg-destructive`, `text-destructive`, `bg-destructive-bg`         | `THEME.amber`, `THEME.danger`          | Warning banners / errors & destructive actions (always with icon)                                                                        |
+| Meaning                   | Tailwind / CSS token                                                                               | JS (`THEME`)                          | Use                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chrome (neutral)**      | `bg-primary`, `text-primary`, `bg-primary-strong`, `text-primary-foreground`, `--segment-selected` | `THEME.chrome.*`                      | Selection, focus rings, switches, links, generic actions (`Save`, `Done`, `Follow`, `Upgrade`), and a screen's one full-width filled CTA |
+| **Lifting**               | `bg-lifting`, `text-lifting-strong`, `bg-lifting-fill`                                             | `dataColour("lifting")`               | Lifting data, active muscles, rest ring, lift controls, brand mark & drawn lift art                                                      |
+| **Running**               | `bg-running`, `text-running-strong`, `bg-running-fill`                                             | `dataColour("running")`               | Running data, live run HUD/route, run CTAs (`Button` `sport` / `sport-tinted`). Never "slow" or "error"                                  |
+| **Nutrition**             | `bg-nutrition`, `text-nutrition-strong`, `bg-nutrition-fill`                                       | `dataColour("nutrition")`             | Calorie ring, food composer focus, camera icon, food CTAs                                                                                |
+| **Hydration**             | `bg-teal`, `text-teal`, `text-teal-foreground`                                                     | `dataColour("teal")`                  | Water tile and hydration progress                                                                                                        |
+| **Achievement / PR**      | `text-achievement-strong`, `bg-achievement-bg`                                                     | `--achievement`                       | New bests, PR trophies, longest streak only                                                                                              |
+| **Done / Positive**       | `text-success`, `text-success-strong`, `bg-success-bg`                                             | `THEME.semantic.positive` (`#4DB872`) | Completed ticks beside neutral copy (never PR)                                                                                           |
+| **Warning / Destructive** | `text-warning`, `bg-warning-bg`, `bg-destructive`, `text-destructive`, `bg-destructive-bg`         | `THEME.amber`, `THEME.danger`         | Warning banners / errors & destructive actions (always with icon)                                                                        |
 
 ### Colour rules
 
@@ -66,28 +66,71 @@ or coloured `rgba()` into components.
   route, lit muscles), never a generic button. The photograph behind a day's
   session on Home and Train is outside the budget: its colour is skin,
   clothes and light on a dark ground.
+- **A sport's colour is a pair, one per theme.** Dark's soft purple, coral,
+  orange and teal (`#7B72E9`, `#D4637A`, `#D9884E`, `#52A3BD`) read as faded on
+  white, so light has its own (`#6F61EF`, `#E43F66`, `#D95300`, `#006C9E`), each
+  3:1 or more on a white card, on the page and on a grey track
+  (`tokenContrast.test.ts`). In the DOM and in SVG take the class, or
+  `dataColour(name, alpha)` where the code needs a string: both follow the
+  theme. `THEME`'s hexes are dark's, for a canvas, a share card, map paint, a
+  video and a Live Activity. Never glue an alpha onto a hex (`${hex}1f`).
 - **Filled `bg-primary` pairs with `text-primary-foreground`**, never
   `text-white` (dark-mode primary is near-white). Small domain text (< 24 px)
   uses `-strong` tokens (`text-lifting-strong`, `text-running-strong`,
   `text-nutrition-strong`) to clear 4.5:1 AA.
 - **Macros use one unified warm Nutrition hue via `useMacroPalette()`**
-  (`accent`: `#D9884E` dark / `#B45309` light for all labelled individual
+  (`accent`: `#D9884E` dark / `#D95300` light for all labelled individual
   protein, carbs, and fat progress bars, sparklines, and swatches; `text`:
   neutral foreground; `icon`: neutral `muted-foreground` grey). Multi-part
-  stacked/donut charts without inline segment labels (`MealMacroBar`,
-  `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
+  stacked/donut charts without inline segment labels
+  (`MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
   inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
-  `#A34B08` / `#D47E3E` / `#5A2406` light).
+  `#A03D00` / `#E5752A` / `#4A1C04` light).
 - **Data scales:** Finished run route/splits use `THEME.routePace` within
   coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses `THEME.hrZoneMax`
-  (`#CD1D93`). The live pace bar has no scale: it says fast or slow in
+  (`#CD1D93`). A split's bar runs out from the run's own average, right
+  for faster and left for slower (`run/PaceBar.tsx`): from zero, every bar
+  of a steady run is the same length. A chart names its lines: the heights
+  or loads they stand at beside them, and where it starts and ends under
+  it. A control on a run's map is `run/MapDisc.tsx`, a 44 px card disc,
+  and a map a page opens on reaches the top edge. The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
   The flyover's line is not a pace scale: coral, cream behind the runner,
   and gold for the fastest kilometre only (`LINE` in
   `src/lib/flyover/light.ts`).
-- **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
-  card, `#212127` raised, `#F4F4F6` text); light mode uses warm grouped
-  surfaces. Always verify both themes.
+- **Surfaces:** Dark is a `#0E0E11` page, `#17171B` card, `#212127` raised
+  and `#F4F4F6` text. Light is white cards on a cool
+  near-white page, as iOS groups a list. A grey surface inside a card
+  (`bg-muted`) is see-through grey in light, so it reads on a card, on the
+  page and on a tint alike; where it must cover what is behind it, use
+  `hsl(var(--muted))`. Always verify both themes. Every colour dark mode has
+  is pinned (`darkUnchanged.test.ts`), so a change to light cannot move dark
+  by accident; a change meant for dark changes the pinned file with it.
+- **A white card holds rows, not grey boxes.** Two or more figures that belong
+  together are rows with a hairline between them, or figures side by side; the
+  one picked over a chart stands on a 2 px bar of ink. A grey ground inside a
+  card is for what you can press or have picked. A plain fact ("Logged 27 of 30
+  days") is a line of words.
+- **An outline means "type here".** A field and a number box have the one 3:1
+  edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
+  on a white card and a white one on the page or a sheet, with no outline:
+  its word is what identifies it. The ground sets which (`QUIET_PLATE`), so a
+  call site never says; an unpicked loose chip is the same plate. Two screens
+  are the exception, on the owner's choice of 25 December 2026: a workout's
+  buttons and the empty box of a set not done (§14au), and Together's Join
+  challenge (§14as), keep their outline (`SECONDARY_ON_CARD_EDGE`).
+- **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
+  light, under the one bold label. In a list of options, `optionTile(picked, on)`
+  with an `OptionMark`: a white tile with a solid line and a filled mark.
+  Not picked, it follows what it stands on, which every call names: white on
+  the page (`"page"`: setup) and on a sheet (`"sheet"`),
+  which is the page's own grey, and grey only inside a white card or dialog
+  (`"card"`). A loose chip is a filled pill (`FilterChip`), the quiet plate
+  before it is picked, and the day you are on in a
+  week is a disc of ink. Never a sport's tint: it
+  says "running" where it means "chosen". The two Pro plans are the exception
+  the owner kept (25 December 2026, §14at): outlined cards with a radio that
+  fills (`PlanPicker`).
 
 ---
 
@@ -96,14 +139,18 @@ or coloured `rgba()` into components.
 **One face on every screen, a second only on pictures** (never add a third):
 
 1. **Barlow** (`src/styles/barlow.css`, 4 static weights `400 / 500 / 600 / 700`,
-   `size-adjust: 106%`, `font-synthesis-weight: none`) — all UI copy, inline
-   numbers (`font-mono tabular-nums`), and every figure that stands alone
-   (`font-figure tabular-nums`), from a tile's to the largest: the live run,
+   `font-synthesis-weight: none`), in our own build of it: Regular's stems a
+   sixth heavier, a wider word space and a "×" that stands apart, so "80 kg × 8"
+   reads as three things at 13 px. Change the build
+   (`scripts/fonts/build-barlow.py`), never the files. It sets all UI copy, inline
+   numbers (`font-mono`), and every figure that stands alone
+   (`font-figure`), from a tile's to the largest: the live run,
    the 3-2-1, a circuit, a hold, a rest, the flyover and a finish
    (`.ds-display-figure`, `54–120 px`, `700`, upright).
    `--font-weight-extrabold` maps to real `700`.
 2. **Archivo**, wide, heavy and slanted — **words over a photograph** (Home's
-   and Train's session name, `.photo-hero__title`, an 11 KB static cut in
+   and Train's session name and a recap's month, `.photo-hero__title`, an
+   11 KB static cut in
    `src/styles/archivo-cover.css`), **share cards** and **3D medals**. Never a
    clock, a count or a control: on those it made one workout look like four
    apps (`docs/DESIGN_DECISIONS.md` §14af). `typographyScale.test.ts` lists
@@ -111,32 +158,49 @@ or coloured `rgba()` into components.
 
 ### Type scale (additive Dynamic Type)
 
-Body (`16px`) and smaller scale proportionally with iOS text size (`1×–2×`);
+Body (`17px`) and smaller scale proportionally with iOS text size (`1×–2×`);
 headings (`text-h3`–`text-display`) and `text-xl`–`text-5xl` scale additively
 (`calc(1rem + Npx)`) so large figures never overflow 320 pt screens.
 
+The small steps are 13, 15 and 17, one up from the 12, 14 and 16 they were
+(24 December 2026): iOS sets its own captions, lines and body at these sizes,
+and Barlow's letters are narrower than the system's. The screens whose
+earlier layout the owner chose keep the 12, 14 and 16 (`compact-type`, 25
+December 2026, §14as to §14av): Together, the Pro offers (the trial offer, the
+Pro page and its sheet), a workout, and Settings, Nutrition. The larger steps
+wrapped their words and pushed them off the first screen. No other screen
+takes it.
+
 | Token          | Base size | Line-height | Role                                                        |
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
-| `text-display` | 48 px     | 1.05        | Hero KPI figures                                            |
+| `text-display` | 48 px     | 1.00        | Hero KPI figures                                            |
 | `text-hero`    | 36 px     | 1.08        | Train's session card, a race's hero                         |
-| `text-h1`      | ~31 px    | 1.15        | Page titles (`PageShell`, onboarding questions)             |
+| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, onboarding questions)             |
 | `text-h2`      | 25 px     | 1.20        | Secondary hero titles (Train Up next)                       |
 | `text-h3`      | 20 px     | 1.25        | Page section headings (`SectionHeading` `page`)             |
-| `text-body`    | 16 px     | 1.50        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
-| `text-small`   | 14 px     | 1.45        | Secondary copy, meta lines, chips/segments                  |
-| `text-micro`   | 12 px     | 1.35        | Captions, `SectionLabel` (caption), HUD labels              |
+| `text-body`    | 17 px     | 1.40        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
+| `text-small`   | 15 px     | 1.40        | Secondary copy, meta lines, chips/segments                  |
+| `text-micro`   | 13 px     | 1.385       | Captions, `SectionLabel` (caption), HUD labels              |
 | `text-caption` | 11 px     | 1.35        | Hard minimum floor — dense numerals/units only, not prose   |
 
 ### Weight, casing, and numbers
 
 - **Weight ladder:** `700` page/hero titles & everyday figures · `600` section
   & card headings, buttons, pills, selected tabs · `500` small-text emphasis
-  only (`text-sm` / `text-xs`, **never at `text-lg` or above**) · `400` body &
+  only (`text-sm` / `text-xs`, **never above `text-base`**) · `400` body &
   quiet meta. Never mix `700` and `800` in the same tier.
+- **A size carries its own line height and tracking.** `tracking-tight` and
+  `leading-tight` are not written beside one, and Tailwind's `text-lg` is not
+  used: 17 px is `text-base`, 20 px is `text-h3`. Three figures and names on the
+  screens the owner kept stay at its 18 px: a workout's weight and reps,
+  Nutrition's two burn figures and the weekly challenge's name
+  (`designSystemInvariants.test.ts`).
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
-- **Numbers & units:** Always `tabular-nums` via `font-figure` (standalone
-  figure) or `font-mono` (inline in text, matching surrounding weight). Units
+- **Numbers & units:** a figure that stands alone is `font-figure`, and one
+  inside a line is `font-mono`, at the words' weight. Digits keep their own
+  widths; `tabular-nums` goes with either face where a number moves (a clock,
+  a count) or stands in a column (a set table, splits, an axis). Units
   inside a figure step back to `font-sans` (`81.7 kg`, `250 ml`; food grams
   stay unspaced `128g`). Keep number + unit together (`whitespace-nowrap` /
   `keepTogether()`).
@@ -175,6 +239,35 @@ pills, hardware device mockups, website frames).
 
 ### Elevation ladder (tokens only)
 
+A light card is told from the page by a hairline and a soft shadow, both
+neutral and both in one token, never by a tinted rim. With Increase Contrast
+on, it is a solid line and no shadow. One line stands between two rows:
+`row-divider`, half a pixel in light, from where the words start to 16 px short
+of the card's edge. Together's lists keep a line from edge to edge
+(`divide-y`, §14as).
+
+A Settings page is groups of rows and nothing else (`SettingsGroup`,
+`SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
+row that opens a page of ours has a chevron right; one that opens under itself
+has a chevron down; one that leaves the app has none. What a page is for comes
+first and largest. A mistake is said under its field, not in a toast
+(`settingsRows.test.ts`).
+
+Nutrition is the exception, kept as it was before the light pass (owner, 25
+December 2026, §14av): the calculator's card, then one card holding the goal
+weight, the sum it sets, the macros and the override, in quiet inner panels,
+16 px apart and at the smaller text steps (`compact-type`, `SettingsSection`'s
+`compact`).
+
+A sheet that sets how much of a food was eaten says what that comes to first:
+`PortionFigures`, the calories large with the three macros named under them, and
+the amount below in a field that holds its unit (`FigureField`,
+`PortionAmountField`). A food from search, a scan's result, Log again, Copy to
+another day and a recipe all use it. A name the pantry already holds is refused
+under the name (`FoodNameField`). A group on a sheet is `SHEET_TILE`, a white
+card in light: the sheet is the page's grey, and a grey box on it cannot be
+seen.
+
 Shadows flip automatically between light drop-shadows and dark lit rims
 (`tokens.css`). Never use raw `shadow-card` (Tailwind no-op trap) or ad-hoc
 `shadow-[...]` drop shadows.
@@ -189,7 +282,10 @@ Shadows flip automatically between light drop-shadows and dark lit rims
 Glass (`backdrop-blur-*`) is restricted to floating chrome over scrolling
 content (bottom nav capsule, sheets, toasts) — never data cards — and must
 always pair with `transparency-reduce:backdrop-blur-none` plus a solid
-`transparency-reduce:bg-*` fallback.
+`transparency-reduce:bg-*` fallback. In light the tab bar is a plain frost with
+a flat grey lens, and a page's collapsed header is the page's own colour: the
+dome, rim and refraction are dark's. A toast is dark in both themes, and the
+scrim behind a sheet only dims, 30% in light and 45% in dark, with no blur.
 
 ---
 
@@ -211,7 +307,11 @@ durations (pinned by `motionCurves.test.ts`):
   - `DURATION_INSTANT` (`0.08s`) — immediate micro-swap / press response
   - `DURATION_FAST` (`0.15s` / `--ds-transition-fast` / `duration-150`) — controls, chips, press states
   - `DURATION_BASE` (`0.25s` / `--ds-transition-normal` / `duration-200`) — standard panels, banners, reveals
-  - `DURATION_SLOW` (`0.35s` / `duration-300`) — sheets, hero transitions, ring/bar swaps
+  - `DURATION_SLOW` (`0.35s` / `duration-300`) — hero transitions, ring/bar swaps
+  - A sheet rises in `0.5s` on `ease-drawer`, vaul's own, and then follows the finger.
+- **Under a finger** (`buttonClasses.ts`, all in 120 ms): a card gives 2%
+  (`PRESS_CARD`), a button 3% (`PRESS_BUTTON`), a round button 5% (`PRESS_ROUND`),
+  and a card that is a photograph also darkens by 12% (`PRESS_PHOTO`).
 
 **Motion rules:**
 
@@ -222,7 +322,9 @@ durations (pinned by `motionCurves.test.ts`):
 
 ### Haptics (`src/lib/haptic.ts` & `TroposHapticsPlugin.swift`)
 
-- Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"newBest"`, `"celebration"`). Never pass raw millisecond numbers or arrays.
+- Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"setLogged"`, `"newBest"`, `"restOver"`, `"finish"`). Never pass raw millisecond numbers or arrays.
+- `light` is for a value that changed or a thing that was saved. A tap that opens another page is silent, whatever its call site asks for (`haptic.ts` drops it): the page arriving is the answer.
+- The person can turn haptics off (`hapticsPreference.ts`), and nothing plays then.
 - Native iOS pre-warms `light` and `selection` UIKit generators on plugin load.
 
 ---
@@ -232,12 +334,32 @@ durations (pinned by `motionCurves.test.ts`):
 Use `src/components/ui/` primitives instead of hand-rolled markup (live visual
 reference at `/dev/ui`):
 
-- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
-- **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 20 px / `compact` 16 px), `SectionLabel` (12 px caption).
-- **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
+- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px; `sm` is 36 px drawn in a 44 px target), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `ShowAll` (the end of a cut list: "Show all 13 muscles", on the card's left edge), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
+- **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
+- **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, its words never cut: a longer one takes more room, and a row too short wraps; and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
-- **Icons:** Individual `lucide-react` imports only, except `src/components/icons/` (tab bar icons + avocado) and `BrandMark.tsx`.
+- **Icons:** what the app is about is drawn by us
+  (`src/components/icons/TroposIcons.tsx`); tools and arrows are individual
+  `lucide-react` imports. Filled means done, on, or a mark on data; an outline
+  means an action. A Tropos icon takes its size from a `size-*` class or `size`
+  and sets its own stroke; draw a macro's `filled`, since an outline crowds at
+  14 and 16 px. The tab bar has its own set (`TabIcons.tsx`), and the brand mark
+  is `BrandMark.tsx`.
+
+  | Idea                       | Icon                                                                                                     |
+  | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | A run; its types           | `RunIcon`; `TempoIcon`, `IntervalsIcon`, `ProgressionIcon`, `HillsIcon`, `LongRunIcon`, `RaceIcon`       |
+  | Shoes (never a run)        | `ShoeIcon`                                                                                               |
+  | A lift; kit                | `LiftIcon`; `PlatesIcon`, `RackIcon`, `KettlebellIcon`, `PullUpBarIcon`, `TreadmillIcon`, `SuitcaseIcon` |
+  | Other training             | `WalkIcon`, `BikeIcon`, `SwimIcon`, `RowIcon`, `SkiErgIcon`, `EllipticalIcon`                            |
+  | A rest day                 | `RestIcon`                                                                                               |
+  | Food; protein, carbs, fat  | `FoodIcon`; `ProteinIcon`, `CarbsIcon`, `FatIcon` (or `MACRO_ICON` in `macroIcons.ts`)                   |
+  | Water, body weight, streak | `WaterIcon`, `BodyWeightIcon`, `StreakIcon` (`StreakFlame` for the number's flame)                       |
+  | Props (never a flame)      | `PropsIcon`, `filled` in the text colour once given                                                      |
+  | AI only                    | lucide `Sparkles`                                                                                        |
+  | Pro                        | lucide `Crown`                                                                                           |
+  | A best; a favourite        | lucide `Trophy`; `Star`                                                                                  |
 
 ---
 
@@ -258,9 +380,18 @@ reference at `/dev/ui`):
   a card under the week, with the same name, line and button. One photograph a
   screen: a double day's second session is the small washed card with its
   drawing. The exercise rows keep their drawings, which show what a photograph
-  cannot: the muscles at work.
+  cannot: the muscles at work. Another day's photograph fades in over the one
+  before it (240 ms) while its words come in from the side; the card itself
+  stays up.
+- **An offer about the week is one row** (`OfferRow`): what is offered and a
+  chevron, on a white card. The reason, the yes and "Not this week" are in the
+  sheet it opens. A tinted card with its own buttons, between the session and
+  its exercises, was louder than both.
+- **Gold is the standing best.** On an exercise's page one point of the chart
+  and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
-  times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
+  times. Mid-workout PRs fire `haptic("newBest")`, say "Best" under the set's
+  tick in gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,
   3.5 s auto-clear); full PR celebration cards appear post-workout on
   `SessionCompleteScreen`.
@@ -270,9 +401,20 @@ reference at `/dev/ui`):
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **A session under way** (workout, circuit, run): each fact once, only the set
   in hand boxed, the row's buttons one shape, and progress as one thin line on
-  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A run's panel is
-  as tall as what it holds, its buttons never scroll away, and the map keeps
-  the runner in the part still showing (§14ag).
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A workout keeps
+  the layout and the sizes it had before light mode was redrawn (owner,
+  25 December 2026, §14au): an empty box for each set to do, the plates for the
+  set in hand as the quiet line under the table, and the note whole above the
+  button. A circuit shows the move by name,
+  large, with "Next" above it in a rest and "Then ..." below. A workout rises
+  over the page that started it and goes back down (`WorkoutRise`). A run's
+  panel is as tall as what it holds, its buttons never scroll away, and the
+  map keeps the runner in the part still showing (§14ag).
+- **Setup** (`docs/DESIGN_DECISIONS.md` §14am): Back, the chapter's name and
+  the way out in one row over five segments, and Continue alone at the foot,
+  full width, with one steady line above it saying what is missing. A drawing
+  stands on a dark tile in both themes. The plan reveal and Save your plan are
+  a photograph behind the header with the page rising over its foot.
 - **Maps:** every map built on the dark basemap calls `dressBasemap`
   (`src/lib/basemap.ts`), which lifts its roads and names off the ground.
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)
@@ -287,7 +429,14 @@ reference at `/dev/ui`):
   2. **No results:** Explain what missed and offer a direct recovery action.
   3. **Loading / saving:** Match loaded geometry with `LoadingSkeleton` /
      `Held` / `useRememberedHeight` — never render `0` as a loading state or
-     shift layout on arrival.
+     shift layout on arrival. The placeholder is the page's own shape: a page
+     pushed over a tab has its own (`RoutePlaceholder`), never the tab's. In
+     light a placeholder is grey, a photograph's included, never black. A tab
+     opened again within five minutes shows what it showed, live, with no
+     placeholder (`sharedStreamRegistry.ts`). A phone new to
+     the account holds part of its history: the rows it holds are drawn at
+     once, and a line that claims the whole ("45 routes", "your longest")
+     waits for the server while online (`evidenceReady`).
   4. **Offline / queued:** Claim device durability only where backed by
      `offlineQueue` / save queues.
   5. **Error / interruption:** State what failed, what was preserved, and the
@@ -301,8 +450,12 @@ reference at `/dev/ui`):
 - **Touch targets:** >= 44 × 44 CSS px on every interactive control with clear
   spacing and `focus-visible` ring (`ring-2 ring-primary ring-offset-2`).
 - **Contrast:** WCAG AA (>= 4.5:1 normal text, >= 3:1 large text & UI control
-  boundaries) in both light and dark modes.
-- **Text:** >= 16 px body, >= 12 px labels, >= 11 px `text-caption` floor,
+  boundaries) in both light and dark modes. The sum is measured on every
+  ground a colour stands on, in `tokenContrast.test.ts` and
+  `controlBoundaries.test.ts`. A segment on a track is told by its bold label
+  in the text colour, not by its plate.
+- **Text:** 17 px body, 15 px secondary, 13 px labels, and an 11 px
+  `text-caption` floor for a chart's ticks alone,
   Dynamic Type safe up to 2×.
 - **Semantics & keyboard:** Native `<button>`/`<a>`/`<select>`, proper ARIA
   roles/labels, Escape & focus return on sheets/dialogs, Reduce Motion and

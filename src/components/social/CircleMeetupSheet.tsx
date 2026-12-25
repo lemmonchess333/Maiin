@@ -132,7 +132,7 @@ export default function CircleMeetupSheet({
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="overflow-y-auto min-h-0 flex-1 px-4 space-y-3 pb-4">
+      <div className="overflow-y-auto min-h-0 flex-1 px-[16px] space-y-3 pb-4">
         <SegmentedControl
           ariaLabel="Run or lift"
           options={MEETUP_SPORTS.map((s) => ({

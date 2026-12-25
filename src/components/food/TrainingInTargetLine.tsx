@@ -46,8 +46,6 @@ export default function TrainingInTargetLine({
             ? "Your target already includes your planned training."
             : "Your target is set for less training than this.";
   return (
-    <p className="min-h-[1lh] text-xs text-muted-foreground leading-relaxed pt-1">
-      {words}
-    </p>
+    <p className="min-h-[1lh] text-xs text-muted-foreground pt-1">{words}</p>
   );
 }

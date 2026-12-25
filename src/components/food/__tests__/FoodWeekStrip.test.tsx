@@ -258,14 +258,21 @@ describe("FoodWeekStrip — seven bars, on the page's margins", () => {
     expect(bar(/^Wednesday 30 September/)).not.toHaveClass("ring-foreground");
   });
 
-  it("fills with the deeper orange step, which follows the theme", () => {
-    // The food orange is 2.35 to 1 on the light page; the bars print no
-    // number, so the drawing has to be readable alone.
+  it("marks today in view by its letter's disc alone, not twice", () => {
+    render(<FoodWeekStrip days={days()} onSelect={() => {}} />);
+    const today = dayButton(/^Wednesday 30 September/);
+    expect(today).toHaveAttribute("aria-pressed", "true");
+    expect(bar(/^Wednesday 30 September/)).not.toHaveClass("ring-foreground");
+  });
+
+  it("fills with the page's one food orange, the wheel's", () => {
+    // `--nutrition-strong` is the step for words, and read as brown here
+    // beside the macro bars.
     const { container } = render(
       <FoodWeekStrip days={days()} onSelect={() => {}} />
     );
     for (const fill of container.querySelectorAll("[data-week-fill]")) {
-      expect(fill).toHaveClass("bg-nutrition-strong");
+      expect(fill).toHaveClass("bg-nutrition");
     }
   });
 });

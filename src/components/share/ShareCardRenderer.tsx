@@ -16,6 +16,8 @@ import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { liftVolumeIn, type LiftUnit } from "@/lib/liftLoad";
 import { workFigure } from "@/lib/liftFigures";
 import { THEME } from "@/lib/theme";
+import { formatKitLoad } from "@/features/program/loadSteps";
+import { SHARE_CARD_LIFTS, type ShareCardLift } from "@/lib/shareCard/liftRows";
 import { MARK_BAR, MARK_STEM, MARK_VIEWBOX } from "@/lib/brandMark";
 import type { FinishTone } from "@/lib/finishMoment";
 
@@ -60,16 +62,21 @@ function elevationLabelCompact(metres: number, unit: DistanceUnit) {
 export type ShareTemplate =
   "run" | "lift" | "hybrid" | "nutrition" | "recap" | "anniversary";
 export type ShareFormat = "story" | "square";
-export type ShareBackground = "brand" | "dark" | "transparent" | "photo";
+export type ShareBackground = "brand" | "colour" | "transparent" | "photo";
 
 const RUN_CORAL = "#D4637A";
 const LIFT_PURPLE = "#7B72E9";
 const NUTRITION_ORANGE = "#D9884E";
+/** The colour card's field, a deep step of the sport's own hue: white on
+ *  it is 6:1 or more, and a photo-white story beside it still reads. */
+const FIELD = { lift: "#4C40C4", run: "#A8344F", nutrition: "#9A3F0A" };
+/** A best on that field. The tier gold is 3.9:1 on the coral one. */
+const FIELD_GOLD = "#FFE08A";
 /** Gold means a new best and nothing else (§14b): the tier gold, as the
  *  recap's streak already draws it. */
 const ACHIEVEMENT_GOLD = THEME.tier.gold;
-/** The card's stage: the app's own dark page (§14m rule 31), never a
- *  field of colour. */
+/** The card's stage: the app's own dark page (§14m rule 31). A field of
+ *  colour is a choice the sharer makes, never what a card opens on. */
 const STAGE = THEME.bg;
 /** The card's words, white on its dark stage. */
 const INK = "#ffffff";
@@ -141,6 +148,9 @@ export interface ShareCardRenderData {
   prCount?: number;
   prExercise?: string; // PR callout headline
 
+  /** The session's lifts, its bests first (`shareCardLifts`). */
+  lifts?: ShareCardLift[];
+
   // ── HYBRID reuses totalVolumeKg + distanceKm + durationSec ──
 
   // ── NUTRITION (macro-day card) ──
@@ -170,15 +180,24 @@ const DIMS: Record<ShareFormat, { w: number; h: number }> = {
   square: { w: 1080, h: 1080 },
 };
 
-function bgStyle(background: ShareBackground): CSSProperties {
+function fieldFor(template: ShareTemplate): string {
+  if (template === "run") return FIELD.run;
+  if (template === "nutrition") return FIELD.nutrition;
+  return FIELD.lift;
+}
+
+function bgStyle(
+  background: ShareBackground,
+  template: ShareTemplate
+): CSSProperties {
   switch (background) {
     case "brand":
       // The app's dark stage, flat, with no aurora gradient behind the art
       // (DESIGN_GUIDE §14o): the session's meaning colour lives on its data,
       // route or drawing rather than a background wash.
       return { backgroundColor: STAGE };
-    case "dark":
-      return { backgroundColor: "#0a0a0f" };
+    case "colour":
+      return { backgroundColor: fieldFor(template) };
     case "transparent":
       return { backgroundColor: "transparent" };
     case "photo":
@@ -189,6 +208,9 @@ function bgStyle(background: ShareBackground): CSSProperties {
 /** The colour the card's data wears: the achievement's, else the sport's
  *  (purple lifting, coral running; never crossed). */
 function meaningFor(data: ShareCardRenderData): string {
+  // On its own colour the data is white, and a best a lighter gold.
+  if (data.background === "colour")
+    return data.tone === "achievement" ? FIELD_GOLD : INK;
   if (data.tone === "achievement") return ACHIEVEMENT_GOLD;
   if (data.tone === "running") return RUN_CORAL;
   if (data.tone === "lifting") return LIFT_PURPLE;
@@ -197,9 +219,13 @@ function meaningFor(data: ShareCardRenderData): string {
   return LIFT_PURPLE;
 }
 
-function accentFor(template: ShareTemplate): string {
-  if (template === "nutrition") return NUTRITION_ORANGE;
-  return LIFT_PURPLE;
+/** A sport's colour on this card: white where the field is the colour. */
+function dataInk(data: ShareCardRenderData, colour: string): string {
+  return data.background === "colour" ? INK : colour;
+}
+
+function goldFor(data: ShareCardRenderData): string {
+  return data.background === "colour" ? FIELD_GOLD : ACHIEVEMENT_GOLD;
 }
 
 function fmtDuration(sec?: number): string {
@@ -298,11 +324,14 @@ function CardFoot({
   date,
   scale,
   halo,
+  mark,
 }: {
   handle: string;
-  date: string;
+  /** Absent on a card that says its date at the top. */
+  date?: string;
   scale: number;
   halo: boolean;
+  mark: string;
 }) {
   // The mark's stroke (48 of its 518 units) leaves 3 px outside it at
   // 64 px, the width the word's keyline takes; the smaller words take 2.
@@ -327,7 +356,7 @@ function CardFoot({
           flexShrink: 0,
         }}
       >
-        <ShareMark height={64 * scale} color={LIFT_PURPLE} halo={halo} />
+        <ShareMark height={64 * scale} color={mark} halo={halo} />
         <span
           style={{
             fontFamily: ARCHIVO,
@@ -368,16 +397,18 @@ function CardFoot({
         >
           {handle}
         </span>
-        <span
-          style={{
-            whiteSpace: "nowrap",
-            fontSize: 24 * scale,
-            lineHeight: 1.25,
-            color: halo ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.5)",
-          }}
-        >
-          {date}
-        </span>
+        {date && (
+          <span
+            style={{
+              whiteSpace: "nowrap",
+              fontSize: 24 * scale,
+              lineHeight: 1.25,
+              color: halo ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.72)",
+            }}
+          >
+            {date}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -440,7 +471,7 @@ function Hero({
                 letterSpacing: 4 * scale,
                 fontSize: 30 * scale,
               }),
-          color: "rgba(255,255,255,0.6)",
+          color: "rgba(255,255,255,0.78)",
           marginTop: 12 * scale,
         }}
       >
@@ -532,7 +563,7 @@ function Stat({
           textTransform: "uppercase",
           letterSpacing: 2 * scale,
           fontSize: 24 * scale,
-          color: "rgba(255,255,255,0.5)",
+          color: "rgba(255,255,255,0.72)",
           marginTop: 8 * scale,
         }}
       >
@@ -556,7 +587,6 @@ function ShareCardRenderer({
   const { w, h } = DIMS[data.format];
   // Square is tighter than story; scale type down a touch.
   const scale = data.format === "story" ? 1 : 0.82;
-  const accent = accentFor(data.template);
   const meaning = meaningFor(data);
   const hidden = data.hiddenStats ?? new Set<string>();
   const show = (k: string) => !hidden.has(k);
@@ -573,7 +603,7 @@ function ShareCardRenderer({
     padding: 80 * scale,
     color: "#ffffff",
     fontFamily: TEXT_FACE,
-    ...bgStyle(data.background),
+    ...bgStyle(data.background, data.template),
   };
 
   return (
@@ -629,8 +659,14 @@ function ShareCardRenderer({
         style={{
           position: "relative",
           flex: 1,
+          minHeight: 0,
           display: "flex",
           flexDirection: "column",
+          // A clear card is laid over a picture the app never sees, so its
+          // words carry the edge the lockup does.
+          ...(data.background === "transparent"
+            ? { textShadow: haloShadow(2.5 * scale) }
+            : {}),
         }}
       >
         {/* RUN */}
@@ -639,12 +675,7 @@ function ShareCardRenderer({
         )}
         {/* LIFT */}
         {data.template === "lift" && (
-          <LiftTemplate
-            data={data}
-            accent={meaning}
-            scale={scale}
-            show={show}
-          />
+          <LiftTemplate data={data} scale={scale} show={show} />
         )}
         {/* HYBRID */}
         {data.template === "hybrid" && (
@@ -654,7 +685,7 @@ function ShareCardRenderer({
         {data.template === "nutrition" && (
           <NutritionTemplate
             data={data}
-            accent={accent}
+            accent={dataInk(data, NUTRITION_ORANGE)}
             scale={scale}
             show={show}
           />
@@ -670,9 +701,11 @@ function ShareCardRenderer({
 
         <CardFoot
           handle={data.handle}
-          date={data.date}
+          // A lift says its date under its name.
+          date={data.template === "lift" ? undefined : data.date}
           scale={scale}
           halo={data.background === "transparent"}
+          mark={dataInk(data, LIFT_PURPLE)}
         />
       </div>
     </div>
@@ -732,7 +765,6 @@ function RecapTemplate({
   scale: number;
   show: (k: string) => boolean;
 }) {
-  const GOLD = "#FFD700"; // THEME.tier.gold, duplicated capture-safe like the sport hexes
   return (
     <div
       style={{
@@ -768,7 +800,7 @@ function RecapTemplate({
             value={distanceLabel2Compact(data.distanceKm, data.unit)}
             label="run"
             scale={scale}
-            color={RUN_CORAL}
+            color={dataInk(data, RUN_CORAL)}
           />
         )}
         {show("liftVolume") && (
@@ -776,7 +808,7 @@ function RecapTemplate({
             value={fmtVolume(data.totalVolumeKg, data.liftUnit)}
             label="lifted"
             scale={scale}
-            color={LIFT_PURPLE}
+            color={dataInk(data, LIFT_PURPLE)}
           />
         )}
         {show("streak") && (data.streakDays ?? 0) > 0 && (
@@ -784,7 +816,7 @@ function RecapTemplate({
             value={`${data.streakDays}d`}
             label="streak"
             scale={scale}
-            color={GOLD}
+            color={goldFor(data)}
           />
         )}
       </div>
@@ -927,20 +959,38 @@ function RunTemplate({
   );
 }
 
+/** A lift's heaviest set, "35 kg × 8": the bar's load first, a hold's
+ *  seconds, or a bodyweight set's reps. */
+function liftSet(lift: ShareCardLift, unit: LiftUnit): string {
+  const reps = lift.timed
+    ? `${lift.reps} s`
+    : lift.weightKg > 0
+      ? String(lift.reps)
+      : `${lift.reps} ${lift.reps === 1 ? "rep" : "reps"}`;
+  return lift.weightKg > 0
+    ? `${formatKitLoad(lift.weightKg, unit, lift.exerciseId)} × ${reps}`
+    : reps;
+}
+
+/**
+ * A lift, as rows and not as a grid of statistics (SO-S2): the session's
+ * name, its drawing, what was lifted in all, then the lifts themselves,
+ * heaviest set each, a new best in gold. A card that said "3 exercises"
+ * said nothing about which.
+ *
+ * On a story the drawing has the middle of the card. On a square one it
+ * stands at the right of the name and the figure, which leaves the rows
+ * their room.
+ */
 function LiftTemplate({
   data,
-  accent,
   scale,
   show,
 }: {
   data: ShareCardRenderData;
-  accent: string;
   scale: number;
   show: (k: string) => boolean;
 }) {
-  // DS4: the session's drawing in its light, the session done, one hero
-  // figure in the display register, and the reward's sentence when it
-  // earned one. Without a sentence, a new best still says so in gold.
   const liftUnit = data.liftUnit ?? "kg";
   // The finish screen's own figure: kg (or lb) lifted, or a bodyweight
   // session's reps.
@@ -950,95 +1000,224 @@ function LiftTemplate({
     liftUnit
   );
   const figure = Math.round(work.to).toLocaleString("en-GB");
-  // "in 41 min", as the finish screen's caption says it.
-  const time =
+  const gold = goldFor(data);
+  const square = data.format === "square";
+  const lifts = show("exercises")
+    ? (data.lifts ?? []).slice(0, SHARE_CARD_LIFTS)
+    : [];
+  const bestRow = show("prs") && lifts.some((lift) => lift.best);
+  const count = data.exerciseCount ?? 0;
+  const facts = [
+    data.date,
     show("duration") && data.durationSec
-      ? ` in ${formatDuration(data.durationSec)}`
-      : "";
+      ? formatDuration(data.durationSec)
+      : "",
+    // With the lifts listed their number is on the card already.
+    show("exercises") && count > lifts.length
+      ? `${count} ${count === 1 ? "exercise" : "exercises"}`
+      : "",
+  ].filter(Boolean);
+  const name = data.headline ?? "";
+  const art = data.artSrc && (
+    <img
+      src={data.artSrc}
+      alt=""
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        objectFit: "contain",
+        ...(square ? { objectPosition: "100% 50%" } : {}),
+      }}
+    />
+  );
+  const head = (
+    <div>
+      {name && (
+        <div
+          data-share-name=""
+          style={{
+            fontFamily: ARCHIVO,
+            fontWeight: 900,
+            fontStyle: "italic",
+            fontStretch: "125%",
+            fontSize: (name.length > 16 ? 60 : 80) * scale,
+            lineHeight: 1.05,
+            color: INK,
+            overflowWrap: "anywhere",
+          }}
+        >
+          {name}
+        </div>
+      )}
+      {facts.length > 0 && (
+        <div
+          style={{
+            fontFamily: TEXT_FACE,
+            fontWeight: 500,
+            fontSize: 36 * scale,
+            lineHeight: 1.3,
+            color: "rgba(255,255,255,0.8)",
+            marginTop: name ? 14 * scale : 0,
+          }}
+        >
+          {facts.join(" · ")}
+        </div>
+      )}
+    </div>
+  );
+  const total = show("volume") && (
+    <div>
+      <div
+        style={{
+          fontFamily: ARCHIVO,
+          fontWeight: 900,
+          fontStyle: "italic",
+          fontStretch: "125%",
+          fontSize: heroFigureSize(figure) * scale,
+          lineHeight: 0.92,
+          letterSpacing: "-0.01em",
+          color: INK,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {figure}
+      </div>
+      <div
+        style={{
+          fontFamily: TEXT_FACE,
+          fontWeight: 600,
+          fontSize: 40 * scale,
+          lineHeight: 1.2,
+          color: "rgba(255,255,255,0.86)",
+          marginTop: 16 * scale,
+        }}
+      >
+        {work.unit}
+      </div>
+    </div>
+  );
   return (
     <div
       style={{
         display: "flex",
         flexDirection: "column",
         flex: 1,
-        justifyContent: "center",
-        gap: 44 * scale,
+        minHeight: 0,
+        justifyContent: data.artSrc || square ? "flex-start" : "center",
+        gap: 40 * scale,
       }}
     >
-      {data.artSrc && (
-        <div
-          style={{
-            flex: data.format === "story" ? 1 : 0.8,
-            position: "relative",
-            minHeight: 220 * scale,
-          }}
-        >
-          <img
-            src={data.artSrc}
-            alt=""
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "contain",
-            }}
-          />
-        </div>
-      )}
-      {data.headline && <Headline text={data.headline} scale={scale} />}
-      {show("volume") && (
-        <Hero
-          value={figure}
-          label={`${work.unit}${time}`}
-          color="#ffffff"
-          scale={scale}
-          size={heroFigureSize(figure)}
-          display
-        />
-      )}
-      {data.line ? (
-        <RewardSentence text={data.line} color={accent} scale={scale} />
-      ) : (
-        show("prs") &&
-        (data.prCount ?? 0) > 0 && (
+      {square ? (
+        <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
+          {art && (
+            <div
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                width: "52%",
+              }}
+            >
+              {art}
+            </div>
+          )}
           <div
             style={{
-              alignSelf: "center",
+              position: "relative",
+              height: "100%",
+              maxWidth: art ? "62%" : "100%",
               display: "flex",
-              alignItems: "center",
-              gap: 12 * scale,
-              padding: `${12 * scale}px ${28 * scale}px`,
-              borderRadius: 999,
-              backgroundColor: `${ACHIEVEMENT_GOLD}26`,
-              color: ACHIEVEMENT_GOLD,
-              fontWeight: 700,
-              fontSize: 32 * scale,
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: 24 * scale,
             }}
           >
-            {data.prCount} {(data.prCount ?? 0) > 1 ? "bests" : "best"}
-            {data.prExercise ? ` · ${data.prExercise}` : ""}
+            {head}
+            {total}
           </div>
-        )
+        </div>
+      ) : (
+        <>
+          {head}
+          {art && (
+            // The picture takes the room the words leave. Absolutely placed
+            // in it, so its own height never sets the row's.
+            <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
+              {art}
+            </div>
+          )}
+          {total}
+        </>
       )}
-      {/* The steps down from the figure: the exercises, and the time when
-          the figure that carries it is hidden. */}
-      {(show("exercises") || (show("duration") && !show("volume"))) && (
-        <div style={{ display: "flex", gap: 24 * scale }}>
-          {show("exercises") && (
-            <Stat
-              value={String(data.exerciseCount ?? 0)}
-              label="exercises"
-              scale={scale}
-            />
-          )}
-          {show("duration") && !show("volume") && (
-            <Stat
-              value={fmtDuration(data.durationSec)}
-              label="time"
-              scale={scale}
-            />
-          )}
+      {/* A best that has a row says so there. */}
+      {data.line && !bestRow && (
+        <div
+          style={{
+            fontFamily: TEXT_FACE,
+            fontWeight: 700,
+            fontSize: 42 * scale,
+            lineHeight: 1.3,
+            color: data.tone === "achievement" ? gold : INK,
+          }}
+        >
+          {data.line}
+        </div>
+      )}
+      {!data.line && !bestRow && show("prs") && (data.prCount ?? 0) > 0 && (
+        <div
+          style={{
+            fontFamily: TEXT_FACE,
+            fontWeight: 700,
+            fontSize: 40 * scale,
+            lineHeight: 1.3,
+            color: gold,
+          }}
+        >
+          {data.prCount} {(data.prCount ?? 0) > 1 ? "bests" : "best"}
+          {data.prExercise ? ` · ${data.prExercise}` : ""}
+        </div>
+      )}
+      {lifts.length > 0 && (
+        <div data-share-lifts="">
+          {lifts.map((lift, i) => {
+            const best = !!lift.best && show("prs");
+            return (
+              <div
+                key={`${lift.name}-${i}`}
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  justifyContent: "space-between",
+                  gap: 24 * scale,
+                  borderTop: `${2 * scale}px solid rgba(255,255,255,0.18)`,
+                  padding: `${14 * scale}px 0`,
+                  fontFamily: TEXT_FACE,
+                  fontWeight: 600,
+                  fontSize: 40 * scale,
+                  lineHeight: 1.2,
+                  color: best ? gold : INK,
+                }}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {lift.name}
+                </span>
+                <span style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+                  {best ? "New best · " : ""}
+                  {liftSet(lift, liftUnit)}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
@@ -1089,7 +1268,7 @@ function HybridTemplate({
           <Hero
             value={fmtVolume(data.totalVolumeKg, data.liftUnit)}
             label="lifted"
-            color={LIFT_PURPLE}
+            color={dataInk(data, LIFT_PURPLE)}
             scale={scale * 0.62}
           />
         )}
@@ -1107,7 +1286,7 @@ function HybridTemplate({
             value={distanceValue((data.distanceKm ?? 0) * 1000, data.unit)}
             unit={distanceUnitLabel(data.unit)}
             label="ran"
-            color={RUN_CORAL}
+            color={dataInk(data, RUN_CORAL)}
             scale={scale * 0.62}
           />
         )}

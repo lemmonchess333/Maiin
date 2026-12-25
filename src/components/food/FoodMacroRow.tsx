@@ -1,6 +1,4 @@
 import { memo } from "react";
-import { Beef, Wheat } from "lucide-react";
-import { Avocado } from "@/components/icons/Avocado";
 import {
   useCalorieRingMode,
   setCalorieRingMode,
@@ -9,7 +7,6 @@ import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { haptic } from "@/lib/haptic";
 import MacroColumn from "./MacroColumn";
 import { LOG_MOMENT_MS } from "./logMoment";
-import { useMacroPalette } from "@/hooks/useMacroPalette";
 
 const LOG_MOMENT_SEC = LOG_MOMENT_MS / 1000;
 
@@ -60,7 +57,6 @@ function FoodMacroRow({
      carbs with no goal to count against (Nutr3); the wheel's card says
      so in words. */
   const noGoal = dailyTargets.targetInfeasible;
-  const { accent, icon } = useMacroPalette();
   const shared = {
     size: "row",
     mode,
@@ -72,39 +68,30 @@ function FoodMacroRow({
   } as const;
   return (
     <div className="@container">
-      <div className="grid grid-cols-3 @max-[14em]:grid-cols-1 gap-x-4 gap-y-3">
+      <div className="grid grid-cols-3 gap-x-4 gap-y-3 @max-[17em]:gap-x-2 @max-[14em]:grid-cols-1">
         <MacroColumn
           {...shared}
           macroKey="protein"
           swapIndex={0}
-          Icon={Beef}
           consumed={dailyTotals.protein}
           target={noGoal ? 0 : dailyTargets.protein}
           label="Protein"
-          color={accent.protein}
-          iconColor={icon.protein}
         />
         <MacroColumn
           {...shared}
           macroKey="carbs"
           swapIndex={1}
-          Icon={Wheat}
           consumed={dailyTotals.carbs}
           target={noGoal ? 0 : dailyTargets.carbs}
           label="Carbs"
-          color={accent.carbs}
-          iconColor={icon.carbs}
         />
         <MacroColumn
           {...shared}
           macroKey="fat"
           swapIndex={2}
-          Icon={Avocado}
           consumed={dailyTotals.fat}
           target={dailyTargets.fat}
           label="Fat"
-          color={accent.fat}
-          iconColor={icon.fat}
         />
       </div>
     </div>

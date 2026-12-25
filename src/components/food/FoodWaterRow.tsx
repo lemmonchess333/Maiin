@@ -1,5 +1,6 @@
+import { WaterIcon } from "@/components/icons/TroposIcons";
 import { Suspense, useEffect, useState } from "react";
-import { ChevronRight, Droplets } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -76,8 +77,7 @@ export default function FoodWaterRow({ date }: { date: string }) {
   /* After the amount: "of 2 L", or "· 2 L reached" once it is met. */
   const targetWords = against ? (
     <>
-      {" "}
-      {against.met && <span aria-hidden="true">· </span>}
+      {against.met && <span aria-hidden="true">{"\u00A0·"}</span>}{" "}
       <InlineNumerals>{against.words}</InlineNumerals>
     </>
   ) : (
@@ -98,7 +98,11 @@ export default function FoodWaterRow({ date }: { date: string }) {
           }}
           className="flex min-w-0 grow basis-[8em] min-h-[44px] items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-80 transition-opacity disabled:opacity-70"
         >
-          <Droplets className="size-4 shrink-0 text-teal" aria-hidden="true" />
+          <WaterIcon
+            filled
+            className="size-4 shrink-0 text-teal"
+            aria-hidden="true"
+          />
           <span className="min-w-0 flex-1 block">
             <span className="flex items-center gap-0.5 text-sm font-semibold text-foreground">
               <span>Water</span>
@@ -174,7 +178,7 @@ export default function FoodWaterRow({ date }: { date: string }) {
               variant="ghost"
               aria-label={`Add ${formatWaterVolume(preset.ml)}`}
               disabled={loading}
-              className="rounded-full border border-teal px-3 text-teal hover:bg-teal/10"
+              className="rounded-full bg-teal/10 px-3 text-teal hover:bg-teal/15"
               onClick={() => {
                 if (!logWater(preset.ml)) return;
                 haptic();

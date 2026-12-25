@@ -57,7 +57,7 @@ describe("formatCorrectedExerciseSummary", () => {
           { reps: 10, weightKg: 0 },
         ],
       })
-    ).toBe("3×10 BW");
+    ).toBe("3 × 10 BW");
 
     expect(
       formatCorrectedExerciseSummary({
@@ -67,7 +67,7 @@ describe("formatCorrectedExerciseSummary", () => {
           { reps: 8, weightKg: 0 },
         ],
       })
-    ).toBe("2×8");
+    ).toBe("2 × 8");
 
     expect(
       formatCorrectedExerciseSummary({
@@ -78,7 +78,7 @@ describe("formatCorrectedExerciseSummary", () => {
           { reps: 45, weightKg: 20 },
         ],
       })
-    ).toBe("2×45 s × 20 kg");
+    ).toBe("2 × 20 kg × 45 s");
 
     expect(
       formatCorrectedExerciseSummary({
@@ -86,7 +86,7 @@ describe("formatCorrectedExerciseSummary", () => {
         repUnit: "seconds",
         sets: [{ reps: 60, weightKg: 0 }],
       })
-    ).toBe("1×60 s");
+    ).toBe("1 × 60 s");
   });
 });
 
@@ -221,7 +221,9 @@ describe("syncSharedRunFigures — cropped route privacy", () => {
   });
 
   it("refreshSharedRunRoutesForPrivacy trims existing shared posts when a new privacy zone is drawn and leaves withheld posts untouched", async () => {
-    const { refreshSharedRunRoutesForPrivacy } = require("../lib/runCorrections");
+    const {
+      refreshSharedRunRoutesForPrivacy,
+    } = require("../lib/runCorrections");
     const {
       memoryFirestore,
       fieldDelete,

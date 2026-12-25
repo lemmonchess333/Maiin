@@ -625,6 +625,19 @@ describe("Home — the date follows the clock", () => {
     ).toBeNull();
   });
 
+  /* At large text on a narrow phone a two-figure streak left the mark on a
+     line of its own above the date. */
+  it("keeps the mark and the date on one line", () => {
+    const { container } = renderHome();
+    const mark = container.querySelector("[data-brand-mark]")!;
+    const together = mark.parentElement!;
+    expect(together.className.split(" ")).toContain("whitespace-nowrap");
+    expect(together.className).not.toContain("flex-wrap");
+    expect(together.textContent).toContain(
+      formatShortWeekdayDayMonth(new Date())
+    );
+  });
+
   it("shows the new day's food once the app comes back after midnight", () => {
     /* The food card read today's meals once, when Home mounted, so after
        midnight it went on showing yesterday's. It now reads the diary Home

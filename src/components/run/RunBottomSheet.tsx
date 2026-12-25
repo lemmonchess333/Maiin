@@ -63,7 +63,7 @@ const ZONE_COLOR: Record<ZoneNumber, string> = {
   1: THEME.teal,
   2: THEME.success,
   3: THEME.amberLight,
-  4: THEME.warning,
+  4: THEME.hrZoneHard,
   5: THEME.hrZoneMax,
 };
 
@@ -1362,7 +1362,7 @@ export default function RunBottomSheet({
         >
           <h3
             id={stopTitleId}
-            className="text-lg font-bold text-white text-center mb-4"
+            className="text-h3 font-bold text-white text-center mb-4"
           >
             Finish run?
           </h3>

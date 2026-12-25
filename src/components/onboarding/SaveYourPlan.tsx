@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AccountForm from "@/components/auth/AccountForm";
+import { INLINE_LINK } from "@/components/auth/inlineLink";
 import type { AccountFormMessage } from "@/components/auth/AccountFormLead";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { hasSignedInOnThisDevice } from "@/lib/auth";
@@ -69,7 +70,7 @@ export default function SaveYourPlan({
           type="button"
           onClick={toggleMode}
           aria-pressed={mode === "signIn"}
-          className="inline-flex items-center align-middle min-h-[44px] px-2 -my-3 font-semibold link-inline hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
+          className={INLINE_LINK}
         >
           {mode === "signUp" ? SAVE_PLAN_COPY.signIn : SAVE_PLAN_COPY.create}
         </button>

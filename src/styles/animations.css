@@ -314,7 +314,7 @@
 }
 
 /* ─── PROPS MICRO-CELEBRATION (ActivityCard, SpacePostCard) ───
-   The flame lands with `--ease-overshoot` (rewards only, §14v) while a
+   The hand lands with `--ease-overshoot` (rewards only, §14v) while a
    single expanding halo ring dissipates outward. Transform and opacity
    only (§14h). Silent under Reduce Motion. */
 @keyframes ds-props-pop {
@@ -436,7 +436,7 @@
     animation: ds-props-halo 360ms var(--ease-out) both;
   }
   .ds-split-bar-in {
-    transform-origin: left;
+    transform-origin: var(--bar-origin, left);
     animation: ds-segment-fill 340ms var(--ease-out) both;
     animation-delay: var(--bar-delay, 0ms);
   }

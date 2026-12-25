@@ -20,8 +20,8 @@ import { haptic } from "@/lib/haptic";
 import { swipeCommitsRepeat, swipeSettlesOpen } from "@/lib/foodRowSwipe";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
-import { formatCalories } from "@/utils/formatNutrition";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { joinFacts } from "@/utils/formatters";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { pluraliseUnit } from "@/lib/mealPortion";
 
 export interface FoodRowGroup {
@@ -92,6 +92,11 @@ const OPEN_THRESHOLD = -52;
 const FULL_SWIPE_THRESHOLD = -200;
 const REPEAT_COMMIT_THRESHOLD = 72;
 const REPEAT_MAX_DRAG = 96;
+/* The line under a row starts where the words do: 12px of margin, the 48px
+   picture and the 12px after it. It sits half a pixel up, because the row
+   clips (its delete panel is under it) and a line on the very edge fell
+   outside the clip on rows whose height is not a whole number. */
+const ROW_LINE = "row-divider [--row-start:72px] after:bottom-[0.5px]!";
 /** How the row settles, open or closed. */
 const SETTLE = SPRING_SNAP;
 
@@ -255,6 +260,17 @@ export default function FoodRow({
      calories. Nothing on the page said so, and a pink, yellow or green
      dot beside a food read as a status nobody could name, so it went in
      the Food pass. A food's macros are one tap away, in its edit sheet. */
+  /* The calories are what the diary is opened for, so they are the row's
+     figure: the name's ink, a size up. They were its faintest words, 12px
+     and grey under a 14px name. */
+  const calories = (
+    <span className="block text-base font-semibold text-foreground">
+      {formatCalories(group.totalCal)}{" "}
+      <span className="text-xs font-normal text-muted-foreground">
+        {CALORIE_UNIT}
+      </span>
+    </span>
+  );
   const rowBody = (
     <>
       {/* The calories drop under the name when the two no longer fit
@@ -273,18 +289,18 @@ export default function FoodRow({
               breaks at a syllable with a hyphen, not at any letter. */}
           <p
             dir="auto"
-            className="min-w-0 max-w-full text-left text-sm text-foreground line-clamp-2 break-words hyphens-auto"
+            className="min-w-0 max-w-full text-left text-sm font-medium text-foreground line-clamp-2 break-words hyphens-auto"
           >
             {group.foodName}
           </p>
           {group.count > 1 && (
-            <span className="max-w-full truncate text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground font-mono tabular-nums">
+            <span className="max-w-full truncate text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground">
               {quantityLabel}
             </span>
           )}
           {group.wasEdited && (
             <span
-              className="flex items-center gap-0.5 text-micro font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-muted/70 text-muted-foreground"
+              className="flex items-center gap-0.5 text-micro font-medium px-1.5 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground"
               aria-label="Edited"
               title="Edited"
             >
@@ -293,7 +309,21 @@ export default function FoodRow({
             </span>
           )}
         </div>
-        {subLabel && (
+        {/* Under Reduce Motion the row's + and bin stand beside it, so the
+            calories take the name's next line and the name keeps its width. */}
+        {reduce && (
+          /* With when it was eaten after it, so the row stays three lines
+             as the swiped one is. */
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            {calories}
+            {subLabel && (
+              <p className="min-w-0 text-micro text-muted-foreground break-words">
+                {subLabel}
+              </p>
+            )}
+          </div>
+        )}
+        {!reduce && subLabel && (
           /* Wraps rather than truncates: it is short, and cutting it
              at large text sizes cut the time ("Dinner · 8:15 …"). */
           <p className="text-micro text-muted-foreground break-words mt-0.5">
@@ -301,14 +331,16 @@ export default function FoodRow({
           </p>
         )}
         {(group.totalPro > 0 || group.totalCarb > 0 || group.totalFat > 0) && (
-          <p className="text-caption font-mono tabular-nums text-muted-foreground mt-0.5">
-            {`${Math.round(group.totalPro)}g P · ${Math.round(group.totalCarb)}g C · ${Math.round(group.totalFat)}g F`}
+          <p className="text-micro text-muted-foreground">
+            {joinFacts([
+              `${Math.round(group.totalPro)}g P`,
+              `${Math.round(group.totalCarb)}g C`,
+              `${Math.round(group.totalFat)}g F`,
+            ])}
           </p>
         )}
       </div>
-      <span className="ml-auto text-xs font-mono tabular-nums text-muted-foreground shrink-0">
-        {formatCalories(group.totalCal)} {CALORIE_UNIT}
-      </span>
+      {!reduce && <span className="ml-auto shrink-0">{calories}</span>}
     </>
   );
 
@@ -363,10 +395,19 @@ export default function FoodRow({
 
   /* Under 11em of row (larger text, a narrow phone) the picture takes the
      name's room, so it goes above the name. Beside it, the names broke
-     mid-word at double text on a 320 px phone. */
+     mid-word at double text on a 320 px phone. Under Reduce Motion the row
+     is 88px narrower, for its two buttons, but the calories are on a line
+     of their own, so the name still fits beside the picture to 9em. */
   const rowInner = leading ? (
     <div className="@container flex-1 min-w-0">
-      <div className="flex items-center gap-3 @max-[11em]:flex-col @max-[11em]:items-start @max-[11em]:gap-2">
+      <div
+        className={cn(
+          "flex items-center gap-3",
+          reduce
+            ? "@max-[9em]:flex-col @max-[9em]:items-start @max-[9em]:gap-2"
+            : "@max-[11em]:flex-col @max-[11em]:items-start @max-[11em]:gap-2"
+        )}
+      >
         {leading}
         <div className="flex w-full flex-1 min-w-0 flex-wrap items-center justify-between gap-y-1">
           {rowBody}
@@ -383,7 +424,7 @@ export default function FoodRow({
   //    destructive action since there's no swipe to reveal it. ─────────
   if (reduce) {
     return (
-      <div className="flex items-center" data-food-row>
+      <div className={cn(ROW_LINE, "flex items-center")} data-food-row>
         {onEdit ? (
           <button
             type="button"
@@ -434,7 +475,7 @@ export default function FoodRow({
      frame while the rows below jumped up (Pol1). */
   return (
     <m.div
-      className="relative overflow-hidden"
+      className={cn(ROW_LINE, "overflow-hidden")}
       data-food-row
       /* Swipe actions own the horizontal gesture here. Marking the
            row `data-swipe-card` makes useSwipeNavigation (the page-level

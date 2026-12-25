@@ -23,6 +23,7 @@ describe("THEME", () => {
       "chartGrid",
       "chartTooltipBg",
       "hrZoneMax",
+      "hrZoneHard",
     ];
     for (const key of requiredKeys) {
       expect(THEME[key as keyof typeof THEME]).toBeDefined();

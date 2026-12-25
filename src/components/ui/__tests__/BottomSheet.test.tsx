@@ -17,7 +17,8 @@
  *     title row.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { Activity } from "react";
+import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
 import { BottomSheet } from "../BottomSheet";
 import { BackDismissContext } from "@/lib/backDismiss";
 
@@ -33,14 +34,26 @@ describe("BottomSheet — editor Back handling", () => {
     const onBack = vi.fn();
     const onOpenChange = vi.fn();
     render(
-      <BackDismissContext.Provider value={{ register, dispatchBack: () => false }}>
-        <BottomSheet open onOpenChange={onOpenChange} onBack={onBack} title="Move a run">
+      <BackDismissContext.Provider
+        value={{ register, dispatchBack: () => false }}
+      >
+        <BottomSheet
+          open
+          onOpenChange={onOpenChange}
+          onBack={onBack}
+          title="Move a run"
+        >
           <p>Editor</p>
         </BottomSheet>
       </BackDismissContext.Provider>
     );
-    expect(register).toHaveBeenCalledWith(expect.any(Function), { sticky: true });
-    act(() => { back(); back(); });
+    expect(register).toHaveBeenCalledWith(expect.any(Function), {
+      sticky: true,
+    });
+    act(() => {
+      back();
+      back();
+    });
     expect(onBack).toHaveBeenCalledTimes(2);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
@@ -53,11 +66,17 @@ describe("BottomSheet — editor Back handling", () => {
     });
     const onOpenChange = vi.fn();
     render(
-      <BackDismissContext.Provider value={{ register, dispatchBack: () => false }}>
-        <BottomSheet open onOpenChange={onOpenChange} title="Comments"><p>Body</p></BottomSheet>
+      <BackDismissContext.Provider
+        value={{ register, dispatchBack: () => false }}
+      >
+        <BottomSheet open onOpenChange={onOpenChange} title="Comments">
+          <p>Body</p>
+        </BottomSheet>
       </BackDismissContext.Provider>
     );
-    expect(register).toHaveBeenCalledWith(expect.any(Function), { sticky: false });
+    expect(register).toHaveBeenCalledWith(expect.any(Function), {
+      sticky: false,
+    });
     act(() => back());
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -242,5 +261,28 @@ describe("BottomSheet — keyboard avoidance", () => {
     const el = sheetEl();
     expect(el.style.bottom).toBe("");
     expect(el.style.maxHeight).toBe("");
+  });
+});
+
+describe("BottomSheet — on a tab that is kept but hidden", () => {
+  it("leaves the next page clear, and is itself again on the way back", async () => {
+    const page = (mode: "visible" | "hidden", open: boolean) => (
+      <Activity mode={mode}>
+        <BottomSheet open={open} onOpenChange={() => {}} title="Quick start">
+          <p>Empty workout</p>
+        </BottomSheet>
+      </Activity>
+    );
+    const view = render(page("visible", true));
+    expect(screen.getByText("Empty workout")).toBeInTheDocument();
+    view.rerender(page("hidden", true));
+    await waitFor(() =>
+      expect(screen.queryByText("Empty workout")).not.toBeInTheDocument()
+    );
+    view.rerender(page("visible", false));
+    await act(async () => {});
+    expect(screen.queryByText("Empty workout")).not.toBeInTheDocument();
+    view.rerender(page("visible", true));
+    expect(await screen.findByText("Empty workout")).toBeInTheDocument();
   });
 });

@@ -30,6 +30,8 @@ export const RACE_CUT_SETTINGS_DOC = "raceCut";
 
 export interface UseRaceCutOffer {
   offer: RaceCutOffer | null;
+  /** There may be an ask: what was answered before is still being read. */
+  reading: boolean;
   accept: () => Promise<void>;
   keep: () => Promise<void>;
 }
@@ -106,6 +108,8 @@ export function useRaceCutOffer(
     uid: string;
     answers: RaceCutAnswers;
   } | null>(null);
+  /** The account whose answers could not be read. */
+  const [unreadFor, setUnreadFor] = useState<string | null>(null);
   const reads = slow !== null || slowed || slowedUntil !== null;
   useEffect(() => {
     if (!reads || !uid) return;
@@ -121,6 +125,7 @@ export function useRaceCutOffer(
       .catch((err) => {
         // Unknown whether it was answered: say nothing.
         logger.error("[raceCut] settings read failed", err);
+        if (alive) setUnreadFor(uid);
       });
     return () => {
       alive = false;
@@ -234,6 +239,7 @@ export function useRaceCutOffer(
 
   return {
     offer: offer && key !== answered ? offer : null,
+    reading: reads && answers === null && unreadFor !== uid,
     accept,
     keep,
   };
