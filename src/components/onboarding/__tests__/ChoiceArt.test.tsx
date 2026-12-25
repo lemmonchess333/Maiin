@@ -62,33 +62,15 @@ describe("ChoiceArt", () => {
     expect(points[1]).toBeLessThan(points[2]);
   });
 
-  it("draws both sports as the runner beside the lifter", () => {
+  it("draws a hybrid tile with purple lifting and coral running glyphs", () => {
     const { container } = render(<ChoiceArt art={{ kind: "hybrid" }} />);
     const tile = container.firstElementChild!;
     expect(tile).toHaveAttribute("aria-hidden", "true");
     expect(tile).toHaveAttribute("data-choice-art", "hybrid");
-    const drawings = [...tile.querySelectorAll("img")].map((img) =>
-      img.getAttribute("src")
-    );
-    expect(drawings).toHaveLength(2);
-    expect(drawings[0]).toMatch(/run-easy\.webp$/);
-    expect(drawings[1]).toMatch(/db-curl\.webp$/);
-  });
-
-  it("puts every drawing on the dark tile, where a pale figure reads in light", () => {
-    for (const art of [
-      { kind: "exercise", id: "db-curl" },
-      { kind: "run", pose: "run-easy" },
-      { kind: "hybrid" },
-      { kind: "route", distance: 2 },
-      { kind: "level", level: 2 },
-    ] as const) {
-      const { container } = render(<ChoiceArt art={art} />);
-      expect(container.firstElementChild!.className).toMatch(
-        /(^| )dark on-photo bg-card( |$)/
-      );
-      cleanup();
-    }
+    const icons = [...tile.querySelectorAll("svg")];
+    expect(icons).toHaveLength(2);
+    expect(icons[0].getAttribute("class")).toMatch(/\btext-lifting\b/);
+    expect(icons[1].getAttribute("class")).toMatch(/\btext-running\b/);
   });
 
   it("draws a level as that many solid chevrons out of three", () => {

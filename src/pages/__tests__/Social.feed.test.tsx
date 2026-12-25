@@ -221,7 +221,7 @@ describe("A source keeps what it read", () => {
     seedFirestore({ "following/me/users/bea": { uid: "bea" } });
     renderSocial("/social?tab=feed&feed=following");
     expect(
-      await screen.findByText("Nobody you follow has posted yet")
+      await screen.findByText("Nothing from people you follow yet")
     ).toBeInTheDocument();
     pick("Explore");
     expect(
@@ -234,7 +234,7 @@ describe("A source keeps what it read", () => {
       expect(pendingReads().some((p) => p.startsWith("feeds/me"))).toBe(true)
     );
     expect(
-      screen.getByText("Nobody you follow has posted yet")
+      screen.getByText("Nothing from people you follow yet")
     ).toBeInTheDocument();
     expect(placeholder()).toBeNull();
 

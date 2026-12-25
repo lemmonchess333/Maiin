@@ -1,11 +1,10 @@
-import { useId, useState, type ComponentPropsWithoutRef } from "react";
+import { useState } from "react";
 import { KeyRound, CheckCircle2, MailWarning } from "lucide-react";
 import type { User } from "firebase/auth";
 import AccordionSection from "@/components/AccordionSection";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { friendlyAuthError } from "@/lib/authErrors";
@@ -22,60 +21,7 @@ interface SecuritySectionProps {
   inline?: boolean;
 }
 
-/** What a dialog's mistake says, and the field it is under. "form" is one no
- *  single field holds, as no connection is. */
-type FormError = {
-  at: "current" | "new" | "confirm" | "email" | "form";
-  text: string;
-};
-
-/** Firebase's refusal of the current password, which belongs beside it. */
-const WRONG_PASSWORD = /wrong-password|invalid-credential/;
-
-/** A dialog's field: its name above it, so it still says what it holds once
- *  something is typed, and what is wrong with it below. */
-function DialogField({
-  label,
-  hint,
-  error,
-  onChange,
-  ...input
-}: {
-  label: string;
-  hint?: string;
-  error?: string;
-  onChange: (value: string) => void;
-} & Omit<ComponentPropsWithoutRef<"input">, "onChange">) {
-  const id = useId();
-  const note = error ?? hint;
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm text-muted-foreground">
-        {label}
-      </label>
-      <input
-        {...input}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={note ? `${id}-note` : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn("ds-input text-base", error && "border-destructive")}
-      />
-      {note && (
-        <p
-          id={`${id}-note`}
-          role={error ? "alert" : undefined}
-          className={cn(
-            "text-xs",
-            error ? "text-destructive-strong" : "text-muted-foreground"
-          )}
-        >
-          {note}
-        </p>
-      )}
-    </div>
-  );
-}
+const INPUT_CLASS = "ds-input text-base";
 
 function oauthLabel(user: User): string | null {
   if (user.providerData.some((p) => p.providerId === "google.com"))
@@ -104,7 +50,7 @@ export default function SecuritySection({
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [formError, setFormError] = useState<FormError | null>(null);
+  const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [checkingVerify, setCheckingVerify] = useState(false);
@@ -123,7 +69,7 @@ export default function SecuritySection({
     setNewPassword("");
     setConfirmPassword("");
     setNewEmail("");
-    setFormError(null);
+    setFormError("");
   };
 
   const handleResendVerification = async () => {
@@ -155,16 +101,13 @@ export default function SecuritySection({
   };
 
   const handleChangePassword = async () => {
-    setFormError(null);
+    setFormError("");
     if (newPassword.length < 6) {
-      setFormError({ at: "new", text: "Use at least 6 characters" });
+      setFormError("New password must be at least 6 characters");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setFormError({
-        at: "confirm",
-        text: "This doesn’t match the new password",
-      });
+      setFormError("New passwords don’t match");
       return;
     }
     setBusy(true);
@@ -174,27 +117,23 @@ export default function SecuritySection({
       closeDialog();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
-      setFormError({
-        at: WRONG_PASSWORD.test(msg) ? "current" : "form",
-        text: friendlyAuthError(
-          msg,
-          "Couldn’t change your password. Try again."
-        ),
-      });
+      setFormError(
+        friendlyAuthError(msg, "Couldn’t change your password. Try again.")
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const handleChangeEmail = async () => {
-    setFormError(null);
+    setFormError("");
     const email = newEmail.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      setFormError({ at: "email", text: "Enter a valid email address" });
+      setFormError("Enter a valid email address");
       return;
     }
     if (email.toLowerCase() === (user.email ?? "").toLowerCase()) {
-      setFormError({ at: "email", text: "That’s already your email" });
+      setFormError("That’s already your email");
       return;
     }
     setBusy(true);
@@ -205,15 +144,7 @@ export default function SecuritySection({
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
       setFormError(
-        WRONG_PASSWORD.test(msg)
-          ? { at: "current", text: "That’s not your current password" }
-          : {
-              at: "form",
-              text: friendlyAuthError(
-                msg,
-                "Couldn’t change your email. Try again."
-              ),
-            }
+        friendlyAuthError(msg, "Couldn’t change your email. Try again.")
       );
     } finally {
       setBusy(false);
@@ -302,7 +233,7 @@ export default function SecuritySection({
         )}
 
         {!hasPassword && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground leading-relaxed px-1">
             You sign in with {provider ?? "an external provider"}. To add a
             password, use "Forgot password" on the sign-in screen and a
             set-password link arrives by email.
@@ -326,37 +257,39 @@ export default function SecuritySection({
             }
           }}
         >
-          <DialogField
+          <input
             type="password"
             autoComplete="current-password"
-            label="Current password"
+            placeholder="Current password"
+            aria-label="Current password"
             disabled={busy}
             value={currentPassword}
-            onChange={setCurrentPassword}
-            error={formError?.at === "current" ? formError.text : undefined}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className={INPUT_CLASS}
           />
-          <DialogField
+          <input
             type="password"
             autoComplete="new-password"
-            label="New password"
-            hint="At least 6 characters"
+            placeholder="New password (min 6 characters)"
+            aria-label="New password"
             disabled={busy}
             value={newPassword}
-            onChange={setNewPassword}
-            error={formError?.at === "new" ? formError.text : undefined}
+            onChange={(e) => setNewPassword(e.target.value)}
+            className={INPUT_CLASS}
           />
-          <DialogField
+          <input
             type="password"
             autoComplete="new-password"
-            label="Confirm new password"
+            placeholder="Confirm new password"
+            aria-label="Confirm new password"
             disabled={busy}
             value={confirmPassword}
-            onChange={setConfirmPassword}
-            error={formError?.at === "confirm" ? formError.text : undefined}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className={INPUT_CLASS}
           />
-          {formError?.at === "form" && (
+          {formError && (
             <p className="text-sm text-destructive-strong" role="alert">
-              {formError.text}
+              {formError}
             </p>
           )}
           <div className="flex gap-2">
@@ -397,27 +330,29 @@ export default function SecuritySection({
             }
           }}
         >
-          <DialogField
+          <input
             type="email"
             autoComplete="email"
-            label="New email address"
+            placeholder="New email address"
+            aria-label="New email address"
             disabled={busy}
             value={newEmail}
-            onChange={setNewEmail}
-            error={formError?.at === "email" ? formError.text : undefined}
+            onChange={(e) => setNewEmail(e.target.value)}
+            className={INPUT_CLASS}
           />
-          <DialogField
+          <input
             type="password"
             autoComplete="current-password"
-            label="Current password"
+            placeholder="Current password"
+            aria-label="Current password"
             disabled={busy}
             value={currentPassword}
-            onChange={setCurrentPassword}
-            error={formError?.at === "current" ? formError.text : undefined}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            className={INPUT_CLASS}
           />
-          {formError?.at === "form" && (
+          {formError && (
             <p className="text-sm text-destructive-strong" role="alert">
-              {formError.text}
+              {formError}
             </p>
           )}
           <div className="flex gap-2">
@@ -436,7 +371,7 @@ export default function SecuritySection({
               loading={busy}
               disabled={!newEmail || !currentPassword}
             >
-              Send link
+              Send confirmation
             </Button>
           </div>
         </form>

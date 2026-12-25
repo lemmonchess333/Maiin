@@ -213,7 +213,7 @@ describe("ExerciseFormContent — the instruction list", () => {
 
     const disclosure = screen.getByRole("button", { name: "All 3 steps" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("How to do it")).toBeNull();
+    expect(screen.queryByText("Instructions")).toBeNull();
     fireEvent.click(disclosure);
     expect(screen.getByRole("button", { name: "Hide steps" })).toHaveAttribute(
       "aria-expanded",
@@ -242,15 +242,15 @@ describe("ExerciseFormContent — the instruction list", () => {
     const row = async (cue: string) => (await screen.findByText(cue)).className;
 
     // Opens on the first position.
-    expect(await row(BEATS[0].cue)).toContain("font-semibold");
-    expect(await row(BEATS[1].cue)).not.toContain("font-semibold");
+    expect(await row(BEATS[0].cue)).toContain("text-foreground ");
+    expect(await row(BEATS[1].cue)).toContain("text-foreground/80");
 
     await waitFor(() => expect(reportStep).toBeDefined());
     act(() => reportStep!(1));
 
-    expect(await row(BEATS[0].cue)).not.toContain("font-semibold");
-    expect(await row(BEATS[1].cue)).toContain("font-semibold");
-    expect(await row(BEATS[2].cue)).not.toContain("font-semibold");
+    expect(await row(BEATS[0].cue)).toContain("text-foreground/80");
+    expect(await row(BEATS[1].cue)).toContain("text-foreground ");
+    expect(await row(BEATS[2].cue)).toContain("text-foreground/80");
   });
 
   it("lets a reader select a cue and exposes its instruction accessibly", async () => {

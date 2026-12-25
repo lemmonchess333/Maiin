@@ -67,11 +67,13 @@ test.describe("food quantity correction", () => {
             portion: string,
             action: "Select" | "Log"
           ) => {
-            /* Every row reads its portion, then its calories, and ends on
-               what a tap does, where the button stands. */
+            /* A row that logs reads its calories after the portion and ends
+               on Log, where the button stands (DESIGN_DECISIONS §14ab). */
             const row = page.getByRole("button", {
               name: new RegExp(
-                `^${name}\\s+${portion}\\s.*\\d kcal.*\\s${action}$`
+                action === "Log"
+                  ? `^${name}\\s+${portion}\\s.*\\d kcal.*\\sLog$`
+                  : `^${name}\\s*${portion}\\s*·\\s*${action}`
               ),
             });
             await expect(row).toHaveCount(1);

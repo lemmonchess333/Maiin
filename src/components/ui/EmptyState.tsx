@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { m } from "framer-motion";
 import { EASE_OUT } from "@/lib/motion";
 import type { LucideIcon } from "lucide-react";
-import type { TroposIcon } from "@/components/icons/TroposIcons";
 import { Button } from "@/components/ui/Button";
 import {
   buttonClasses,
@@ -40,7 +39,7 @@ interface EmptyStateProps {
   /** Optional lucide icon centred inside the hexagon for context
    *  (e.g. Activity for performance, Users for social). When omitted the
    *  hexagon shows an upward chevron. */
-  icon?: LucideIcon | TroposIcon;
+  icon?: LucideIcon;
   /** At most one action. `href` routes via <Link>; `onClick` is a button.
    *  `variant` picks the canonical Button look (defaults to `primary`);
    *  set it to `sport` / `nutrition` so the CTA colour matches the page

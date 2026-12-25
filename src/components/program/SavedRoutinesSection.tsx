@@ -9,10 +9,9 @@ import {
   restoreSavedRoutine,
   type SavedRoutine,
 } from "@/lib/savedRoutines";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
-import { joinFacts } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -133,7 +132,8 @@ export default function SavedRoutinesSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bookmark
-              className="size-5 shrink-0 text-lifting"
+              className="size-5 shrink-0"
+              style={{ color: THEME.lifting }}
               aria-hidden="true"
             />
             <SectionHeading>Saved routines</SectionHeading>
@@ -158,8 +158,7 @@ export default function SavedRoutinesSection({
           <Button
             variant="ghost"
             size="md"
-            /* Its words end on the cards' own edge. */
-            className="-mr-[16px] min-h-11 text-xs"
+            className="min-h-11 text-xs"
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               haptic("light");
@@ -226,29 +225,24 @@ export default function SavedRoutinesSection({
               >
                 <div
                   className="size-9 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: dataColour("lifting", 0.08) }}
+                  style={{ background: `${THEME.lifting}14` }}
                   aria-hidden="true"
                 >
-                  <Play className="size-4 text-lifting" />
+                  <Play className="size-4" style={{ color: THEME.lifting }} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="line-clamp-2 text-balance text-sm font-semibold text-foreground">
+                  <p className="text-sm font-semibold text-foreground truncate">
                     {routine.name}
                   </p>
-                  {/* Wraps between facts: cut to one line, "18 sets" was
-                      gone at 320 px. */}
-                  <p className="text-xs text-muted-foreground">
-                    {joinFacts([
-                      routine.sourceAuthorId === uid
-                        ? "Your routine"
-                        : `From ${routine.sourceAuthorName}`,
-                      `${routine.exercises.length} exercise${
-                        routine.exercises.length === 1 ? "" : "s"
-                      }`,
-                      ...(setCount > 0
-                        ? [`${setCount} ${setCount === 1 ? "set" : "sets"}`]
-                        : []),
-                    ])}
+                  <p className="text-xs text-muted-foreground truncate">
+                    {routine.sourceAuthorId === uid
+                      ? "Your routine"
+                      : `From ${routine.sourceAuthorName}`}{" "}
+                    · {routine.exercises.length} exercise
+                    {routine.exercises.length === 1 ? "" : "s"}
+                    {setCount > 0
+                      ? ` · ${setCount} ${setCount === 1 ? "set" : "sets"}`
+                      : ""}
                   </p>
                 </div>
               </Link>
@@ -272,7 +266,7 @@ export default function SavedRoutinesSection({
                   void handleDelete(routine.id);
                 }}
                 disabled={deletingId === routine.id}
-                className="shrink-0 -my-[8px] -mr-[8px] text-muted-foreground hover:text-destructive-strong"
+                className="shrink-0 -my-2 -mr-2 text-muted-foreground hover:text-destructive-strong"
               />
             </div>
           );

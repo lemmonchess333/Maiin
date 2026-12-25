@@ -57,9 +57,7 @@ export default function CorrectWorkoutSheet({
   const number = (value: string) => (value.trim() ? Number(value) : NaN);
   const changed =
     minutes !== shownMinutes ||
-    notes.some(
-      (text, i) => text.trim() !== (workout.exercises[i].notes ?? "").trim()
-    ) ||
+    notes.some((text, i) => text.trim() !== (workout.exercises[i].notes ?? "").trim()) ||
     sets.some((row, i) =>
       row.some(
         (set, j) =>
@@ -173,7 +171,7 @@ export default function CorrectWorkoutSheet({
             value={minutes}
             disabled={saving}
             onChange={(event) => setMinutes(event.target.value)}
-            className="ds-input min-h-11 mt-1 w-full"
+            className="ds-input min-h-11 mt-1 w-full font-mono tabular-nums"
           />
         </label>
         {workout.exercises.map((exercise, i) => (
@@ -191,7 +189,8 @@ export default function CorrectWorkoutSheet({
                   className="text-xs text-muted-foreground"
                   htmlFor={`correction-${i}-${j}-weight`}
                 >
-                  Set {j + 1} weight ({liftUnitLabel(unit)})
+                  Set <span className="font-mono tabular-nums">{j + 1}</span>{" "}
+                  weight ({liftUnitLabel(unit)})
                   <input
                     id={`correction-${i}-${j}-weight`}
                     type="number"
@@ -202,14 +201,14 @@ export default function CorrectWorkoutSheet({
                     onChange={(event) =>
                       change(i, j, "weight", event.target.value)
                     }
-                    className="ds-input min-h-11 mt-1 w-full"
+                    className="ds-input min-h-11 mt-1 w-full font-mono tabular-nums"
                   />
                 </label>
                 <label
                   className="text-xs text-muted-foreground"
                   htmlFor={`correction-${i}-${j}-reps`}
                 >
-                  Set {j + 1}{" "}
+                  Set <span className="font-mono tabular-nums">{j + 1}</span>{" "}
                   {exercise.repUnit === "seconds" ? "seconds" : "reps"}
                   <input
                     id={`correction-${i}-${j}-reps`}
@@ -220,7 +219,7 @@ export default function CorrectWorkoutSheet({
                     onChange={(event) =>
                       change(i, j, "reps", event.target.value)
                     }
-                    className="ds-input min-h-11 mt-1 w-full"
+                    className="ds-input min-h-11 mt-1 w-full font-mono tabular-nums"
                   />
                 </label>
               </div>
@@ -264,7 +263,6 @@ export default function CorrectWorkoutSheet({
             <div className="flex gap-3">
               <Button
                 variant="secondary"
-                on="page"
                 fullWidth
                 disabled={saving}
                 onClick={() => setQuestion(null)}
@@ -286,7 +284,6 @@ export default function CorrectWorkoutSheet({
             <Button
               type="button"
               variant="secondary"
-              on="page"
               fullWidth
               disabled={saving}
               onClick={onClose}

@@ -21,7 +21,7 @@ export default function ChallengeSportTag({
         className
       )}
     >
-      <Icon className="size-3.5" aria-hidden />
+      <Icon className="size-3" aria-hidden />
       {label}
     </span>
   );

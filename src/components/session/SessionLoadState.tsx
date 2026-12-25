@@ -14,7 +14,6 @@
  * only "History" on a dropped connection makes the user re-navigate to
  * do what one tap should.
  */
-import type { TroposIcon } from "@/components/icons/TroposIcons";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -39,7 +38,7 @@ export default function SessionLoadState({
   accent,
 }: {
   status: SessionDocStatus;
-  icon: LucideIcon | TroposIcon;
+  icon: LucideIcon;
   loadingLabel: string;
   missingHeadline: string;
   missingSub: string;

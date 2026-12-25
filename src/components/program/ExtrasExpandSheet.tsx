@@ -22,15 +22,14 @@
  * doesn't need to know about overflow expansion).
  */
 
-import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { useNavigate } from "react-router-dom";
 import SectionLabel from "@/components/ui/SectionLabel";
-import { RunIcon } from "@/components/icons/TroposIcons";
-import { formatShortWeekdayDayMonth, formatClock } from "@/utils/formatters";
+import { Footprints } from "lucide-react";
+import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cn } from "@/lib/utils";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { paceLabel, distanceLabel } from "@/lib/runLabels";
+import { paceLabel, durationLabel, distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import type { SavedRunDoc } from "@/lib/runClaims";
 
@@ -67,7 +66,7 @@ export default function ExtrasExpandSheet({
       title={dateKey ? `Extra runs on ${dateLabel}` : "Extra runs"}
       hideHeader
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-4 space-y-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4 space-y-3">
         {/* Drag handle (BottomSheet hides its own when hideHeader). */}
         <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
         <div>
@@ -141,7 +140,7 @@ function ExtraRunListItem({
       : null;
   const durationText =
     typeof extra.duration === "number" && extra.duration > 0
-      ? formatClock(extra.duration)
+      ? durationLabel(extra.duration)
       : null;
   const detailParts = [distanceText, bucketText];
   if (paceText) detailParts.push(paceText);
@@ -154,21 +153,22 @@ function ExtraRunListItem({
       aria-label={`Extra run: ${detailParts.join(", ")}. Tap to open.`}
       className={cn(
         "w-full text-left rounded-xl p-3",
-        "bg-card surface-flat",
+        "bg-card border border-border/60 surface-flat dark:border-transparent",
         "flex items-center gap-3",
         "min-h-[44px]",
-        PRESS_CARD
+        "motion-safe:transition motion-safe:active:scale-[0.98]",
+        "hover:border-border"
       )}
     >
-      <RunIcon className="size-4 shrink-0 text-running" aria-hidden="true" />
+      <Footprints className="size-4 shrink-0 text-running" aria-hidden="true" />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground">
+        <p className="text-sm font-medium text-foreground truncate">
           {distanceText}
           {" · "}
           <span className="text-muted-foreground">{bucketText}</span>
         </p>
         {(paceText || durationText) && (
-          <p className="text-xs font-mono text-muted-foreground">
+          <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
             {paceText && <>{paceText}</>}
             {paceText && durationText && " · "}
             {durationText && <>{durationText}</>}

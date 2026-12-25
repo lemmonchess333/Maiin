@@ -39,8 +39,7 @@ module.exports = {
   // The built app's CSP allows only the real Firebase hosts, so a page that
   // talks to the emulator needs it bypassed, as playwright.config.ts does for
   // the auth-emulator project.
-  // The app follows the phone until a theme is picked, so say which.
-  contextOptions: { bypassCSP: true, colorScheme: "dark" },
+  contextOptions: { bypassCSP: true },
   initScript: (days) => {
     if (days) {
       const Real = Date;

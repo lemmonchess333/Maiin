@@ -77,9 +77,6 @@ export function percentagesSummingTo100(values: number[]): number[] {
  */
 function dayText(options: Intl.DateTimeFormatOptions): (d: Date) => string {
   let format: Intl.DateTimeFormat | null = null;
-  /* en-GB shortens September to "Sept", the one month in four letters, so a
-     column of dates stepped out of line and an axis label ran wide. */
-  const short = options.month === "short";
   return (d) => {
     // As `toLocaleDateString` says it; `format` would throw.
     if (Number.isNaN(d.getTime())) return "Invalid Date";
@@ -87,10 +84,7 @@ function dayText(options: Intl.DateTimeFormatOptions): (d: Date) => string {
       ...options,
       timeZone: "UTC",
     });
-    const text = format.format(
-      Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
-    );
-    return short ? text.replace("Sept", "Sep") : text;
+    return format.format(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
   };
 }
 
@@ -267,29 +261,6 @@ export function formatDuration(
  */
 export function keepTogether(phrase: string): string {
   return phrase.replace(/ /g, "\u00A0");
-}
-
-/**
- * Facts on one line with a middot between them ("6 of 7 days · This is your
- * longest"). The dot is tied to the fact before it, so a line that wraps
- * ends with a dot and never starts with one. For a string: a line of its
- * own is `MetaLine`, which drops the dot at the break.
- */
-export function joinFacts(
-  facts: readonly (string | false | null | undefined)[]
-): string {
-  return facts.filter(Boolean).join("\u00A0· ");
-}
-
-/** What is left of a week or a month, given in ms: "3 days left", "30 hours
- *  left" inside two days, "9 min left". The challenges and the league's
- *  row say it alike. */
-export function timeLeftWords(ms: number): string {
-  const days = Math.floor(ms / 86_400_000);
-  if (days > 1) return `${days} days left`;
-  const hours = Math.floor(ms / 3_600_000);
-  if (hours >= 1) return hours === 1 ? "1 hour left" : `${hours} hours left`;
-  return `${Math.max(1, Math.floor(ms / 60_000))} min left`;
 }
 
 /** Format distance, showing "—" when zero/null */

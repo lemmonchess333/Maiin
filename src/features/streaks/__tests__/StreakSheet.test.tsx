@@ -84,27 +84,6 @@ describe("StreakSheet", () => {
     ).toBeInTheDocument();
   });
 
-  it("with no streak, is the way to start one, once the record says so", () => {
-    h.streak = 0;
-    h.longest = 0;
-    h.earned = [];
-    h.active = new Set();
-    h.bridged = [];
-    const { unmount } = open();
-    const sheet = screen.getByRole("dialog", { name: "Start a streak" });
-    expect(
-      within(sheet).getByText("First streak badge at 3 days")
-    ).toBeInTheDocument();
-    expect(sheet.textContent).not.toMatch(/0-day/);
-    unmount();
-    // Still reading: 0 is not this person's streak.
-    h.loading = true;
-    open();
-    expect(
-      screen.getByRole("dialog", { name: "Your streak" })
-    ).toBeInTheDocument();
-  });
-
   it("gives every day words: logged, covered or nothing logged", () => {
     open();
     const month = screen.getByRole("list", { name: "October 2026" });
@@ -301,9 +280,13 @@ describe("StreakSheet", () => {
       const arc = sheet.querySelectorAll("[data-next-tier] svg circle");
       expect(arc.length).toBeGreaterThan(0);
       for (const circle of arc)
-        expect(circle.getAttribute("stroke")).toContain("var(--lifting)");
+        expect(circle.getAttribute("stroke")?.toUpperCase()).toMatch(
+          /^#7B72E9/
+        );
       const fill = sheet.querySelector<HTMLElement>("[data-streak-bar] > div");
-      expect(fill?.style.background).toContain("var(--lifting)");
+      expect(fill?.style.background.toUpperCase().replace(/\s/g, "")).toMatch(
+        /^(#7B72E9|RGB\(123,114,233\))/
+      );
       expect(fill?.style.width).toBe(`${(20 / 30) * 100}%`);
       expect(sheet.innerHTML.toUpperCase()).not.toContain("#FFD700");
       expect(sheet.innerHTML).not.toMatch(/achievement/);

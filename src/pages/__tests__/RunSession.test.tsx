@@ -144,9 +144,7 @@ describe("a run's own page", () => {
     expect(
       screen.queryByRole("button", { name: "Close" })
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Back to Train" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Train" })).toBeInTheDocument();
   });
 
   it("marks the run done, then goes back to Train on its day", async () => {
@@ -275,7 +273,7 @@ describe("going back from a run's page opened from Train", () => {
     h.engine = { ...engine([runDay()]), skipRunDay: skip.command };
     openFromTrain();
     fireEvent.click(screen.getByRole("button", { name: "Skip this run" }));
-    fireEvent.click(screen.getByRole("link", { name: "Back to Train" }));
+    fireEvent.click(screen.getByRole("link", { name: "Train" }));
     await waitFor(() =>
       expect(screen.getByTestId("address")).toHaveTextContent(train)
     );
@@ -287,7 +285,7 @@ describe("going back from a run's page opened from Train", () => {
 
   it("goes back once for a second tap on Train", async () => {
     openFromTrain();
-    const link = screen.getByRole("link", { name: "Back to Train" });
+    const link = screen.getByRole("link", { name: "Train" });
     fireEvent.click(link);
     fireEvent.click(link);
     await waitFor(() =>

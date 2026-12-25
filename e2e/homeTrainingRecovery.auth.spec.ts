@@ -125,11 +125,10 @@ test.describe("Home training recovery", () => {
         await expect(
           page.getByRole("heading", { name: workouts[2].dayName, exact: true })
         ).toBeVisible();
-        // The usual week is one of Your plan's settings.
         await page
-          .getByRole("link", { name: "Your plan", exact: true })
+          .getByRole("button", { name: "More options", exact: true })
           .click();
-        await page.getByRole("button", { name: "Usual weekly layout" }).click();
+        await page.getByRole("button", { name: /Edit weekly layout/ }).click();
         const sheet = page.getByRole("dialog", {
           name: "Edit weekly layout",
           exact: true,

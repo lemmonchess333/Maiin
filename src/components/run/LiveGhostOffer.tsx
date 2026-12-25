@@ -101,8 +101,8 @@ export default function LiveGhostOffer({
       className={cn(
         "space-y-3 transition-colors",
         racing
-          ? "border border-transparent bg-running/8 dark:border-running/35"
-          : "border border-transparent"
+          ? "border border-running/35 bg-running/8"
+          : "border border-border/50 dark:border-transparent"
       )}
     >
       <div className="flex items-center justify-between gap-3">

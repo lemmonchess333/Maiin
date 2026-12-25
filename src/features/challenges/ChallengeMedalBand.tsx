@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Clock } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -17,9 +18,7 @@ import type { Challenge, ChallengeParticipant } from "./useChallenges";
 
 /**
  * A challenge's header (Soc16): the medal it is working toward, at poster
- * size, beside the time left and its name at a page title's. It is what
- * Together opens on for someone with no race, where the largest text was
- * three section headings.
+ * size, on the card's flat surface, beside the time left and its name.
  *
  * No photograph. A challenge's picture is its own medal, as Strava's, Nike
  * Run Club's and Garmin's are: a stock photo of someone else was the same
@@ -64,7 +63,12 @@ export default function ChallengeMedalBand({
       <div className={cn(BAND_ROW, children ? "pr-[44px]" : "")}>
         <MedalArt {...face} size={medalSize} className="shrink-0" />
         <div className={BAND_WORDS}>
-          {timeLeft && <SectionLabel>{timeLeft}</SectionLabel>}
+          {timeLeft && (
+            <SectionLabel className="flex items-center gap-1">
+              <Clock className="size-3" aria-hidden />
+              {timeLeft}
+            </SectionLabel>
+          )}
           {/* Two lines before it gives way: at 320 px and 135% text one
               line cut "July Distance Club" to "July Distan…". */}
           <p

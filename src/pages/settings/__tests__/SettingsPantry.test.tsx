@@ -141,11 +141,13 @@ describe("SettingsPantry", () => {
       target: { value: "Mocha" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Mocha is already in your pantry."
+    await waitFor(() =>
+      expect(api.toast.error).toHaveBeenCalledWith(
+        "Mocha is already in your pantry.",
+        expect.anything()
+      )
     );
-    expect(screen.getByLabelText("Name")).toBeInvalid();
-    expect(api.toast.error).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Name")).toBeInTheDocument();
   });
 
   it("holds Save on a figure that is not a number", () => {

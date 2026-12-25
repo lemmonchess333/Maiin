@@ -16,7 +16,7 @@ import type {
   PlanShape,
   PlanShapeOutline,
 } from "@/features/program/planShapeLayout";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import { formatDuration } from "@/utils/formatters";
 import PlanShapeBars from "./PlanShapeBars";
 import { planShapeCount, planShapeLinkLabel } from "./planShapeView";
@@ -34,14 +34,14 @@ export default function PlanShapeStrip({
   state?: unknown;
 }) {
   const nowWeek =
-    shape && outline.now !== null ? (shape.weeks[outline.now] ?? null) : null;
+    shape && outline.now !== null ? shape.weeks[outline.now] ?? null : null;
   const hasLifts = Boolean(shape?.weeks.some((w) => w.liftMinutes > 0));
   const hasRuns = Boolean(shape?.weeks.some((w) => w.runMinutes > 0));
   const totalMinutes = nowWeek ? nowWeek.liftMinutes + nowWeek.runMinutes : 0;
   const dotStyle =
     hasLifts && hasRuns
       ? {
-          backgroundImage: `conic-gradient(${dataColour("lifting")} 0deg 180deg, ${dataColour("running")} 180deg 360deg)`,
+          backgroundImage: `conic-gradient(${THEME.lifting} 0deg 180deg, ${THEME.running} 180deg 360deg)`,
         }
       : undefined;
 
@@ -51,7 +51,7 @@ export default function PlanShapeStrip({
       state={state}
       aria-label={planShapeLinkLabel(outline)}
       data-testid="plan-shape-strip"
-      className="block min-h-[44px] rounded-xl bg-card p-3 space-y-2 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
+      className="block min-h-[44px] rounded-xl border border-border/50 bg-card p-3 space-y-2 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
     >
       <div
         aria-hidden="true"
@@ -70,7 +70,7 @@ export default function PlanShapeStrip({
           />
           <span className="truncate">{planShapeCount(outline)}</span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-muted-foreground">
+        <span className="inline-flex shrink-0 items-center gap-1 font-mono tabular-nums text-muted-foreground">
           {totalMinutes > 0 && <span>{formatDuration(totalMinutes * 60)}</span>}
           <ChevronRight className="size-3.5" />
         </span>

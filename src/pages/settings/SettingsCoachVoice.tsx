@@ -61,7 +61,9 @@ function CoachVoiceSettings({ profile }: { profile: UserProfile }) {
   return (
     <>
       <section className="space-y-2">
-        <SectionHeading>Voice</SectionHeading>
+        <SectionHeading size="compact" className="px-1">
+          Voice
+        </SectionHeading>
         <CoachPicker
           value={voice}
           onChange={(next) => void setVoice(next)}
@@ -73,7 +75,7 @@ function CoachVoiceSettings({ profile }: { profile: UserProfile }) {
           }
           className="overflow-hidden rounded-xl bg-card surface-flat"
         />
-        <p className="text-xs text-muted-foreground">{AI_VOICES_LINE}</p>
+        <p className="px-1 text-xs text-muted-foreground">{AI_VOICES_LINE}</p>
       </section>
       <SettingsGroup
         title="When they speak"

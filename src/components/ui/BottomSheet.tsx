@@ -27,7 +27,7 @@
  * because layouts vary (lists, forms, full-bleed maps, etc.).
  */
 import { Drawer } from "vaul";
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
@@ -113,20 +113,6 @@ export function BottomSheet({
    * running off the top.
    */
   const keyboardInset = useKeyboardInset(open);
-  /* A tab left for another page is kept, hidden, with its effects cleaned
-     up (Layout's <Activity>), but React does not hide what a portal drew.
-     A sheet whose choice both closes it and goes somewhere had its way out
-     cut short by that and stayed over the next page, taking its taps: Quick
-     start sat on the empty workout it had just opened. So a sheet whose
-     page is hidden is not drawn at all. */
-  const [onShow, setOnShow] = useState(true);
-  useLayoutEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the effect running at all is the only word a component gets that its hidden page is back
-    setOnShow(true);
-    return () => setOnShow(false);
-  }, []);
-  if (!onShow) return null;
-
   return (
     <Drawer.Root
       open={open}
@@ -136,10 +122,7 @@ export function BottomSheet({
       <Drawer.Portal>
         <Drawer.Overlay
           className={cn(
-            /* A dim, not a fog: the page behind stays itself, as under an
-               iOS sheet. z-50, so it dims a workout too (that is z-50, and
-               the sheet comes after it in the page). */
-            "fixed inset-0 z-50 bg-black/30 dark:bg-black/45",
+            "fixed inset-0 z-40 bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
             overlayClassName
           )}
         />

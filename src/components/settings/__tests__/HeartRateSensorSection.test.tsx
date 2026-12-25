@@ -194,7 +194,7 @@ describe("HeartRateSensorSection on the iPhone", () => {
     expect(
       await screen.findByText("Bluetooth is off for Tropos")
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
     expect(H.openSettings).toHaveBeenCalledOnce();
   });
 

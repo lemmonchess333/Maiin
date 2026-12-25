@@ -1,10 +1,6 @@
 import { useRef, useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
-import {
-  SettingsGroup,
-  SettingsItem,
-} from "@/components/settings/SettingsList";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
@@ -143,8 +139,8 @@ export default function RunFitnessSection({
   }
 
   return (
-    <div className="space-y-2">
-      <SectionHeading>Your running fitness</SectionHeading>
+    <div className="space-y-3">
+      <SectionHeading size="compact">Your running fitness</SectionHeading>
 
       {insight && (
         <PaceInsightCard
@@ -154,165 +150,166 @@ export default function RunFitnessSection({
         />
       )}
 
-      <SettingsGroup>
-        <SettingsItem className="space-y-3">
-          {paceTable ? (
-            <>
-              {/* "Update" drops under the heading, at the right, once the
+      <div className="@container rounded-xl bg-card border border-border/40 p-3 space-y-3 surface-flat dark:border-transparent">
+        {paceTable ? (
+          <>
+            {/* "Update" drops under the heading, at the right, once the
                 heading would be narrower than 8em (double text): beside it
                 the button ran off the screen. */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <div className="min-w-[min(100%,8em)] flex-1">
-                  <p className="text-base font-medium text-foreground">
-                    Personalised paces
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    From your{" "}
-                    {fitness?.source === "derived"
-                      ? fitness?.sourceRunAt
-                        ? `run on ${formatDayMonth(new Date(fitness.sourceRunAt))}`
-                        : "recent runs"
-                      : "recent race"}{" "}
-                    · VDOT <span>{paceTable.vdot}</span>
-                  </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  className="ml-auto"
-                  onClick={() => {
-                    haptic("light");
-                    setEditing((v) => !v);
-                    setError(null);
-                  }}
-                >
-                  {editing ? "Cancel" : "Update"}
-                </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="min-w-[min(100%,8em)] flex-1">
+                <p className="text-sm font-semibold text-foreground">
+                  Personalised paces
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  From your{" "}
+                  {fitness?.source === "derived"
+                    ? fitness?.sourceRunAt
+                      ? `run on ${formatDayMonth(new Date(fitness.sourceRunAt))}`
+                      : "recent runs"
+                    : "recent race"}{" "}
+                  · VDOT{" "}
+                  <span className="font-mono tabular-nums">
+                    {paceTable.vdot}
+                  </span>
+                </p>
               </div>
+              <Button
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => {
+                  haptic("light");
+                  setEditing((v) => !v);
+                  setError(null);
+                }}
+              >
+                {editing ? "Cancel" : "Update"}
+              </Button>
+            </div>
 
-              {/* RUN-EV-08 two-tier consent: an auto-derived benchmark lands
+            {/* RUN-EV-08 two-tier consent: an auto-derived benchmark lands
                 pending — it already informs predictions and this grid, but
                 session pace targets stay on template paces until the user
                 explicitly accepts it here (or removes it). */}
-              {fitness?.pendingConfirmation && (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    Set from a race, time trial or tempo you ran. Accept it to
-                    set your session paces, or remove it to keep standard paces.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      loading={pendingAction === "confirm"}
-                      disabled={pendingAction !== null}
-                      onClick={() => void handleConfirmDerived()}
-                    >
-                      Use for pace targets
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      loading={pendingAction === "remove"}
-                      disabled={pendingAction !== null}
-                      onClick={() => void handleRemoveDerived()}
-                    >
-                      Remove
-                    </Button>
-                  </div>
+            {fitness?.pendingConfirmation && (
+              <div className="rounded-lg bg-muted/60 p-3 space-y-2">
+                <p className="text-xs text-muted-foreground leading-snug">
+                  Set from a race, time trial or tempo you ran. Accept it to set
+                  your session paces, or remove it to keep standard paces.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    loading={pendingAction === "confirm"}
+                    disabled={pendingAction !== null}
+                    onClick={() => void handleConfirmDerived()}
+                  >
+                    Use for pace targets
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    loading={pendingAction === "remove"}
+                    disabled={pendingAction !== null}
+                    onClick={() => void handleRemoveDerived()}
+                  >
+                    Remove
+                  </Button>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Paces grid. One pace per row under 10em of card (double
+            {/* Paces grid. One pace per row under 10em of card (double
                 text): two abreast, a tile was narrower than "5:34 /km",
                 and a pace is never cut. A range still wraps after its
                 dash where one row is too narrow for it. Wide-first. */}
-              <div className="grid grid-cols-2 @max-[10em]:grid-cols-1 gap-x-4 gap-y-3">
-                <PaceRow label="Easy" band={paceTable.easy} />
-                {/* Named for the sessions run at them (Run21 (2)): the
+            <div className="grid grid-cols-2 @max-[10em]:grid-cols-1 gap-2">
+              <PaceRow label="Easy" band={paceTable.easy} />
+              {/* Named for the sessions run at them (Run21 (2)): the
                   physiology names, threshold and VO2 max, are the "Coaches
                   also call this" line in each run's "Why this run". */}
-                <PaceRow label="Tempo" band={paceTable.threshold} />
-                <PaceRow label="Intervals" band={paceTable.interval} />
-                <PaceRow label="10K race" value={paceTable.race["10k"]} />
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <div className="min-w-[min(100%,8em)] flex-1">
-                <p className="text-base font-medium text-foreground">
-                  Set your fitness
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Add a recent race to set your paces.
-                </p>
-              </div>
-              {!editing && (
-                <Button
-                  variant="sport"
-                  className="ml-auto"
-                  onClick={() => {
-                    haptic("light");
-                    setEditing(true);
-                  }}
-                >
-                  Add
-                </Button>
-              )}
+              <PaceRow label="Tempo" band={paceTable.threshold} />
+              <PaceRow label="Intervals" band={paceTable.interval} />
+              <PaceRow label="10K race" value={paceTable.race["10k"]} />
             </div>
-          )}
-
-          {error && !editing && (
-            <p role="alert" className="text-xs text-destructive-strong">
-              {error}
-            </p>
-          )}
-
-          {editing && (
-            <div className="space-y-3 pt-1">
-              <div>
-                <SectionLabel as="span">Recent race distance</SectionLabel>
-                <SegmentedControl
-                  ariaLabel="Benchmark race distance"
-                  value={distance}
-                  onChange={(v) => setDistance(v as RaceDistanceKey)}
-                  layout="fill"
-                  options={RACE_OPTIONS.map((o) => ({
-                    value: o.value,
-                    label: o.label,
-                  }))}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="benchmark-time"
-                  className="text-xs text-muted-foreground"
-                >
-                  Finish time
-                </label>
-                <input
-                  id="benchmark-time"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder={distance === "5k" ? "22:30" : "1:45:00"}
-                  value={timeStr}
-                  onChange={(e) => setTimeStr(e.target.value)}
-                  className="ds-input mt-1"
-                />
-              </div>
-              {error && (
-                <p role="alert" className="text-xs text-destructive-strong">
-                  {error}
-                </p>
-              )}
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="min-w-[min(100%,8em)] flex-1">
+              <p className="text-sm font-semibold text-foreground">
+                Set your fitness
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Add a recent race to set your paces.
+              </p>
+            </div>
+            {!editing && (
               <Button
                 variant="sport"
-                fullWidth
-                loading={saving}
-                onClick={handleSave}
+                className="ml-auto"
+                onClick={() => {
+                  haptic("light");
+                  setEditing(true);
+                }}
               >
-                Save fitness
+                Add
               </Button>
+            )}
+          </div>
+        )}
+
+        {error && !editing && (
+          <p role="alert" className="text-xs text-destructive-strong">
+            {error}
+          </p>
+        )}
+
+        {editing && (
+          <div className="space-y-3 pt-1">
+            <div>
+              <SectionLabel as="span">Recent race distance</SectionLabel>
+              <SegmentedControl
+                ariaLabel="Benchmark race distance"
+                value={distance}
+                onChange={(v) => setDistance(v as RaceDistanceKey)}
+                layout="fill"
+                options={RACE_OPTIONS.map((o) => ({
+                  value: o.value,
+                  label: o.label,
+                }))}
+              />
             </div>
-          )}
-        </SettingsItem>
-      </SettingsGroup>
+            <div>
+              <label
+                htmlFor="benchmark-time"
+                className="text-xs text-muted-foreground"
+              >
+                Finish time
+              </label>
+              <input
+                id="benchmark-time"
+                type="text"
+                inputMode="decimal"
+                placeholder={distance === "5k" ? "22:30" : "1:45:00"}
+                value={timeStr}
+                onChange={(e) => setTimeStr(e.target.value)}
+                className="ds-input mt-1 text-sm font-mono tabular-nums"
+              />
+            </div>
+            {error && (
+              <p role="alert" className="text-xs text-destructive-strong">
+                {error}
+              </p>
+            )}
+            <Button
+              variant="sport"
+              fullWidth
+              loading={saving}
+              onClick={handleSave}
+            >
+              Save fitness
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -328,9 +325,9 @@ function PaceRow({
 }) {
   const unit = useDistanceUnit();
   return (
-    <div>
+    <div className="rounded-lg bg-muted/50 px-3 py-2">
       <SectionLabel>{label}</SectionLabel>
-      <p className="text-base font-semibold text-foreground">
+      <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
         {band
           ? paceBandLabel(band, unit)
           : value

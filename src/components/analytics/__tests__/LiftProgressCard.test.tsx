@@ -47,7 +47,7 @@ describe("each lift's line", () => {
     renderCard([row()]);
     expect(screen.getByText("82.5 kg × 6")).toBeInTheDocument();
     expect(screen.getByTestId("lift-status")).toHaveTextContent(
-      /^From 75 kg × 6, 28 Aug$/
+      /^Up from 75 kg × 6 on 28 Aug$/
     );
   });
 
@@ -61,8 +61,8 @@ describe("each lift's line", () => {
       .getAllByTestId("lift-status")
       .map((l) => l.textContent?.replace(/\u00A0/g, " "));
     expect(lines).toEqual([
-      "Down from 75 kg × 6, 28 Aug",
-      "Level with 75 kg × 6, 28 Aug",
+      "Down from 75 kg × 6 on 28 Aug",
+      "Level with 75 kg × 6 on 28 Aug",
     ]);
   });
 

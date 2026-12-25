@@ -12,21 +12,6 @@ const FORMAT_DIMS: Record<ShareFormat, { w: number; h: number }> = {
 };
 
 /**
- * Each card stands far off the screen by its own `left` and `top`, and the
- * copy that is photographed keeps every computed style, so the copy stood
- * outside its own picture and the file came out empty. The browser writes
- * the offset into that copy twice, as `left`/`top` and as the logical
- * `inset-*`, and the later one wins: both have to go.
- */
-const IN_FRAME = {
-  position: "relative",
-  left: "0",
-  top: "0",
-  insetInline: "0 auto",
-  insetBlock: "0 auto",
-};
-
-/**
  * Rasterise a ShareCardRenderer node to a PNG File (SOCIAL S1).
  * Rendered at pixelRatio 2 for crispness; the node paints its own
  * background (brand gradient / dark / transparent), so we never pass a
@@ -45,7 +30,6 @@ export async function generateShareImage(
       height: h,
       pixelRatio: 2,
       cacheBust: true,
-      style: IN_FRAME,
       // No backgroundColor: the node's own inline background renders, and
       // omitting it preserves a transparent export for `transparent` mode.
     });

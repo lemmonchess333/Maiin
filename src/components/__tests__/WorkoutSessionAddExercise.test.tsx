@@ -302,9 +302,7 @@ describe("Add exercise", () => {
 
   it("a session with no exercises opens on Add exercise and grows from there", async () => {
     const complete = openSession([]);
-    expect(
-      await screen.findByText("What are you training first?")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: WORKOUT.logSet })).toBeNull();
     await addLateralRaise();
     expect(heading()).toBe("Lateral Raise");
@@ -315,25 +313,6 @@ describe("Add exercise", () => {
     expect(data.prescription!.exercises).toHaveLength(1);
     expect(data.prescription!.progressionBaseline).toEqual([]);
     expect(data.setLogs).toHaveLength(1);
-  });
-});
-
-describe("an empty workout's first exercise", () => {
-  it("offers six to start on to someone with nothing logged, each one tap", async () => {
-    openSession([]);
-    const starts = await screen.findAllByRole("button", {
-      name: /^Add (?!ex)/,
-    });
-    expect(starts.map((row) => row.getAttribute("aria-label"))).toEqual([
-      "Add Barbell Squat",
-      "Add Bench Press",
-      "Add Barbell Row",
-      "Add Deadlift",
-      "Add Overhead Press",
-      "Add Pull-Ups",
-    ]);
-    fireEvent.click(starts[0]);
-    expect(heading()).toBe("Barbell Squat");
   });
 });
 
@@ -409,9 +388,7 @@ describe("Start fresh", () => {
     h.load.mockReturnValue(grownDraft([]));
     openSession([]);
     fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
-    expect(
-      await screen.findByText("What are you training first?")
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No exercises yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: WORKOUT.logSet })).toBeNull();
   });
 });
@@ -419,7 +396,7 @@ describe("Start fresh", () => {
 describe("keeping a session that has grown", () => {
   it("keeps an empty workout's added exercise before any set is done", async () => {
     openSession([]);
-    await screen.findByText("What are you training first?");
+    await screen.findByText("No exercises yet");
     expect(h.save).not.toHaveBeenCalled();
     await addLateralRaise();
     await vi.waitFor(() => expect(h.save).toHaveBeenCalled());
@@ -486,7 +463,7 @@ describe("an exercise added before last time is read", () => {
     });
     deferReads();
     openSession([]);
-    await screen.findByText("What are you training first?");
+    await screen.findByText("No exercises yet");
     await addLateralRaise();
     const weight = setField("Set 1", "weight");
     const reps = setField("Set 1", "reps");

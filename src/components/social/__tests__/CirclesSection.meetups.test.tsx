@@ -167,10 +167,9 @@ describe("the featured Circle's row", () => {
     mockUseGoalSpaces.mockReturnValue(hookValue());
     renderSection();
     expect(
-      await screen.findByText(
-        `Saturday long run · ${meetupWhen(next.startsAt)}`
-      )
+      await screen.findByText(meetupWhen(next.startsAt))
     ).toBeInTheDocument();
+    expect(screen.getByText(/Saturday long run/)).toBeInTheDocument();
   });
 });
 

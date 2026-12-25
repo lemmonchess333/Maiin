@@ -1,8 +1,7 @@
 /**
  * InviteCodeField — setup's optional "Invited by a friend?" (Soc15 call 4).
  *
- * Under Save your plan's form, or, signed in with no plan, at the foot of
- * the review. Closed unless a code is waiting: an
+ * On the last step, under the name. Closed unless a code is waiting: an
  * invite link opened on this device leaves its code (`pendingInvite.ts`),
  * and the field opens with it filled in. After installing the iPhone app,
  * the person can paste a code copied before installation. Nothing is sent
@@ -16,7 +15,6 @@
  */
 import { useId, useState } from "react";
 import { normaliseInviteCode } from "@/lib/inviteCode";
-import DisclosureSummary from "@/components/ui/DisclosureSummary";
 import { NOT_A_CODE } from "@/lib/invites";
 
 export default function InviteCodeField({
@@ -51,13 +49,13 @@ export default function InviteCodeField({
 
   return (
     <details
-      className="group rounded-2xl bg-card surface-flat px-4"
+      className="rounded-2xl bg-card surface-flat px-4"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <DisclosureSummary className="text-base font-semibold">
+      <summary className="min-h-11 py-3 cursor-pointer text-base font-semibold">
         Invited by a friend?
-      </DisclosureSummary>
+      </summary>
       <div className="space-y-2 pb-4">
         <label htmlFor={inputId} className="block text-sm font-medium">
           Their invite code

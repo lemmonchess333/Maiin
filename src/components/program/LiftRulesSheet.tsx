@@ -37,7 +37,7 @@ export default function LiftRulesSheet({
       onOpenChange={onOpenChange}
       title={purpose ? "Why this session" : "How your plan works"}
     >
-      <div className="overflow-y-auto px-[16px] pt-4 pb-6 space-y-6">
+      <div className="overflow-y-auto px-4 pt-4 pb-6 space-y-6">
         {purpose && (
           <section className="space-y-2">
             <SectionHeading size="compact" as="h3">

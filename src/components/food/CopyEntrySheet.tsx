@@ -12,8 +12,7 @@ import {
   type MealCopySelection,
 } from "@/lib/mealCopy";
 import { copyDestinations } from "@/lib/copyDays";
-import PortionFigures from "@/components/nutrition/PortionFigures";
-import FigureField from "./FigureField";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { MEAL_LABELS } from "./mealConstants";
 
 interface Props {
@@ -57,25 +56,15 @@ export default function CopyEntrySheet({
   const pending = useRef(false);
   const multiplier = parseCopyPortion(amount);
   const first = sources[0];
-  /* What the day will gain, whole and at the portion typed. */
-  const figures =
+  const calories =
     multiplier === null
       ? null
-      : sources
-          .map((source) => mealCopyPayload(source, multiplier, date))
-          .reduce(
-            (sum, copy) => ({
-              calories: sum.calories + copy.totalCalories,
-              protein: sum.protein + copy.totalProtein,
-              carbs: sum.carbs + copy.totalCarbs,
-              fat: sum.fat + copy.totalFat,
-            }),
-            { calories: 0, protein: 0, carbs: 0, fat: 0 }
-          );
+      : sources.reduce(
+          (sum, source) =>
+            sum + mealCopyPayload(source, multiplier, date).totalCalories,
+          0
+        );
   const dayLabel = days.find((d) => d.key === date)?.label ?? "Today";
-  /* "Today" and "Yesterday" start an option in the list and stand mid-line
-     on the button; a dated day ("Mon 26 Oct") keeps its capital. */
-  const dayInLine = /\d/.test(dayLabel) ? dayLabel : dayLabel.toLowerCase();
 
   const save = async () => {
     if (multiplier === null || pending.current) return;
@@ -120,11 +109,12 @@ export default function CopyEntrySheet({
       }}
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 space-y-3">
-        <PortionFigures figures={figures} />
-        <label
-          htmlFor={`${id}-day`}
-          className="block text-sm text-muted-foreground"
-        >
+        <p className="text-sm text-muted-foreground">
+          It goes into {MEAL_LABELS[mealSlotFor(first)].toLowerCase()} on that
+          day. A portion of <span className="font-mono tabular-nums">1</span>{" "}
+          copies the amount logged.
+        </p>
+        <label htmlFor={`${id}-day`} className="block text-sm">
           Day
         </label>
         <Select
@@ -139,31 +129,37 @@ export default function CopyEntrySheet({
             </option>
           ))}
         </Select>
-        <FigureField
+        <label htmlFor={`${id}-portion`} className="block text-sm">
+          Portion
+        </label>
+        <input
           id={`${id}-portion`}
-          type="text"
-          large
-          label="Portion"
-          unit="×"
+          className="ds-input w-full min-h-11 font-mono tabular-nums"
+          inputMode="decimal"
           value={amount}
-          invalid={multiplier === null}
-          describedBy={multiplier === null ? `${id}-error` : `${id}-about`}
           disabled={saving}
-          onChange={setAmount}
+          aria-invalid={multiplier === null}
+          aria-describedby={multiplier === null ? `${id}-error` : undefined}
+          onChange={(event) => setAmount(event.target.value)}
         />
-        {multiplier === null && (
+        {calories !== null ? (
+          <p className="text-sm">
+            <span className="font-mono tabular-nums">
+              {formatCalories(calories)}
+            </span>{" "}
+            {CALORIE_UNIT}
+          </p>
+        ) : (
           <p
             id={`${id}-error`}
             role="alert"
             className="text-sm text-destructive-strong"
           >
-            Enter a portion greater than 0 and no more than 20.
+            Enter a portion greater than{" "}
+            <span className="font-mono tabular-nums">0</span> and no more than{" "}
+            <span className="font-mono tabular-nums">20</span>.
           </p>
         )}
-        <p id={`${id}-about`} className="text-xs text-muted-foreground">
-          1 copies the amount logged. It goes into{" "}
-          {MEAL_LABELS[mealSlotFor(first)].toLowerCase()} on that day.
-        </p>
         {error && (
           <p role="alert" className="text-sm text-destructive-strong">
             {error}
@@ -180,7 +176,7 @@ export default function CopyEntrySheet({
           disabled={multiplier === null}
           onClick={() => void save()}
         >
-          {`Log to ${dayInLine}`}
+          {`Log to ${dayLabel}`}
         </Button>
       </div>
     </BottomSheet>

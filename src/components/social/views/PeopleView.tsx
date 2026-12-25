@@ -40,12 +40,6 @@ export interface PeopleViewProps {
   openTogether: () => void;
 }
 
-/* People as one list on one card, with the line between two of them
-   starting at the name, past the face. */
-const PEOPLE_LIST = "rounded-2xl bg-card px-4 surface-flat";
-const PERSON_ROW =
-  "row-divider flex min-h-[68px] items-center gap-3 py-3 [--row-start:56px] [--row-end:0px]";
-
 export default function PeopleView({
   active,
   blockedUsers,
@@ -213,8 +207,15 @@ export default function PeopleView({
             account is restricted · Contact support"), whose Contact
             support now opens a mail to support. */}
         {isRestricted && <RestrictedNotice />}
-        {/* Search is the first thing on the page, above requests and codes:
-      it's the highest-intent task on this surface. Suggested
+        {/* Polish2: requests to follow you, answered here whether or not
+            their notifications are on. Nothing while there are none. */}
+        <FollowRequestsSection active={active} />
+        {/* Soc15: a new account that arrived with a friend's invite code,
+            or was given one, uses it here if setup did not. Nothing for an
+            older account or one that already joined from an invite. */}
+        <InviteCodeEntry disabled={isRestricted} />
+        {/* Section order rebuilt per audit: search-first because
+      that's the highest-intent task on this surface. Suggested
       people next (most relevant social action). Invite
       third — always shown so the page never dead-ends when
       suggestions are empty (the previous IA left a mostly-
@@ -230,7 +231,7 @@ export default function PeopleView({
       still fires immediately — so it's been folded into the
       field instead of competing for visual weight beside it. */}
         <div className="space-y-3">
-          <h2 className="sr-only">Find someone</h2>
+          <SectionHeading>Find someone</SectionHeading>
           <div className="relative">
             <Search
               className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none"
@@ -254,7 +255,7 @@ export default function PeopleView({
                   : "Search people"
               }
               disabled={isRestricted}
-              className="ds-input h-[48px] pl-10 pr-11 text-base disabled:opacity-50 disabled:cursor-not-allowed"
+              className="ds-input h-12 pl-10 pr-11 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
             />
             {searching ? (
               <div
@@ -278,7 +279,7 @@ export default function PeopleView({
             ) : null}
           </div>
           {visibleSearchResults.length > 0 && (
-            <div className={PEOPLE_LIST}>
+            <div className="space-y-2">
               {visibleSearchResults.map((u) => (
                 /* Tap-through to profile: avatar + name link to the
              user's profile so search becomes the start of a
@@ -288,7 +289,10 @@ export default function PeopleView({
              surfaces a real social signal — the candidate
              already engaged with the current user — that
              materially improves follow-back conversion. */
-                <div key={u.uid} className={PERSON_ROW}>
+                <div
+                  key={u.uid}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
+                >
                   <Link
                     to={`/user/${u.uid}`}
                     className="flex items-center gap-3 flex-1 min-w-0"
@@ -297,11 +301,11 @@ export default function PeopleView({
                       uid={u.uid}
                       photoURL={u.photoURL}
                       displayName={u.displayName || "Athlete"}
-                      size="lg"
+                      size="md"
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <p className="text-base font-semibold text-foreground truncate">
+                        <p className="text-sm font-medium text-foreground truncate">
                           {u.displayName || "Athlete"}
                         </p>
                         <FollowsYouBadge uid={u.uid} />
@@ -337,13 +341,6 @@ export default function PeopleView({
           )}
         </div>
 
-        {/* Polish2: requests to follow you, answered here whether or not
-            their notifications are on. Nothing while there are none. */}
-        <FollowRequestsSection active={active} />
-        {/* Soc15: a new account that arrived with a friend's invite code,
-            or was given one, uses it here if setup did not. Nothing for an
-            older account or one that already joined from an invite. */}
-        <InviteCodeEntry disabled={isRestricted} />
         {/* Contact Sync section was removed: it rendered a "Sync
       Contacts" button on native platforms that opened a modal
       saying "available in the Tropos iOS app — download it,"
@@ -379,7 +376,7 @@ export default function PeopleView({
                     type="button"
                     variant="ghost"
                     onClick={refreshSuggestions}
-                    className="min-h-[44px] -mr-3 px-3 text-sm text-muted-foreground hover:text-foreground"
+                    className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground"
                     aria-label="Refresh suggestions"
                   >
                     Refresh
@@ -390,11 +387,14 @@ export default function PeopleView({
                 <div
                   role="status"
                   aria-label="Loading suggested people"
-                  className={PEOPLE_LIST}
+                  className="space-y-2"
                 >
                   {[0, 1].map((i) => (
-                    <div key={i} className={PERSON_ROW}>
-                      <Skeleton className="size-11 rounded-full shrink-0" />
+                    <div
+                      key={i}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
+                    >
+                      <Skeleton className="size-10 rounded-full shrink-0" />
                       <div className="flex-1 space-y-2">
                         <Skeleton className="h-3.5 w-28 rounded" />
                         <Skeleton className="h-3 w-20 rounded" />
@@ -414,7 +414,7 @@ export default function PeopleView({
                    (not replacing) the "Invite a training partner" card.
                    Action routes to Together, where Circles and Spaces are
                    the joinable groups (crews retired 2026-07-20). */
-                <div className="rounded-2xl bg-card surface-flat">
+                <div className="rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
                   <HexEmptyState
                     icon={Users}
                     headline="No suggestions yet"
@@ -432,9 +432,12 @@ export default function PeopleView({
                   />
                 </div>
               ) : (
-                <div className={PEOPLE_LIST}>
+                <div className="space-y-2">
                   {suggestedPeople.map((p) => (
-                    <div key={p.uid} className={PERSON_ROW}>
+                    <div
+                      key={p.uid}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
+                    >
                       <Link
                         to={`/user/${p.uid}`}
                         className="flex items-center gap-3 flex-1 min-w-0"
@@ -443,11 +446,11 @@ export default function PeopleView({
                           uid={p.uid}
                           photoURL={p.photoURL}
                           displayName={p.displayName}
-                          size="lg"
+                          size="md"
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 min-w-0">
-                            <p className="text-base font-semibold text-foreground truncate">
+                            <p className="text-sm font-medium text-foreground truncate">
                               {p.displayName}
                             </p>
                             <FollowsYouBadge uid={p.uid} />

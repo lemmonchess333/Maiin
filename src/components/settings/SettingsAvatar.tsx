@@ -145,7 +145,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
           // A neutral /10 chip, the chrome's tint (DS10 call 1).
           <div className="size-full rounded-full bg-primary/10 flex items-center justify-center">
             {initials ? (
-              <span className="text-xl font-semibold text-foreground">
+              <span className="text-lg font-bold text-foreground">
                 {initials}
               </span>
             ) : (

@@ -169,20 +169,6 @@ function isStoredDayKey(node) {
   return object?.type === "Identifier" || object?.type === "ThisExpression";
 }
 
-/** Intl options that ask for a short month, or a weekday with a year. */
-function writesItsOwnDate(node) {
-  const options = unwrap(node);
-  if (options?.type !== "ObjectExpression") return false;
-  const asked = new Map();
-  for (const p of options.properties)
-    if (p.type === "Property" && p.key.type === "Identifier")
-      asked.set(p.key.name, stringValue(p.value));
-  return (
-    asked.get("month") === "short" ||
-    (asked.has("weekday") && asked.has("year"))
-  );
-}
-
 const dateTreatment = {
   meta: {
     type: "problem",
@@ -198,8 +184,6 @@ const dateTreatment = {
         "A month-before-day date pattern. The app's dates are day first ('d MMM', 'EEEE d MMMM'), printed by a helper from src/utils/formatters.ts.",
       dayFirstAtSite:
         "A date pattern written at the site. Print the date with a helper from src/utils/formatters.ts (formatDayMonth, formatDayMonthYear, formatShortWeekdayDayMonth, formatWeekdayDayMonth, formatDayMonthLong, formatDayMonthYearLong, formatWeekdayDayMonthYear), or add one there: two routes to one date disagree ('Sep' and 'Sept').",
-      intlAtSite:
-        "Intl writes 'Friday, 23 October 2026' with a comma and '4 Sept' in four letters. Print a date with a short month, or a weekday and a year, with a helper from src/utils/formatters.ts, which write neither.",
       rawDayKey:
         "A stored day key (YYYY-MM-DD) printed as it is stored. Parse it (parseLocalDate) and print it with a helper from src/utils/formatters.ts.",
     },
@@ -214,19 +198,14 @@ const dateTreatment = {
     };
     return {
       CallExpression(node) {
-        const method = methodName(node);
-        const dates = method === "toLocaleDateString";
-        if (!dates && method !== "toLocaleString") return;
+        if (methodName(node) !== "toLocaleDateString") return;
         const first = node.arguments[0];
         if (
-          dates &&
-          (!first ||
-            (first.type === "Identifier" && first.name === "undefined") ||
-            first.type === "ObjectExpression")
+          !first ||
+          (first.type === "Identifier" && first.name === "undefined") ||
+          first.type === "ObjectExpression"
         )
           context.report({ node, messageId: "deviceLocale" });
-        else if (!home && writesItsOwnDate(node.arguments[1]))
-          context.report({ node, messageId: "intlAtSite" });
       },
       Literal(node) {
         if (typeof node.value === "string") checkPattern(node, node.value);
@@ -446,8 +425,6 @@ const unitTreatment = {
         "Minutes glued to their figure. The app writes '3 min': use formatDuration from src/utils/formatters.ts.",
       gluedHour:
         "An hour glued to its figure. The app writes '1 h 5 min': use formatDuration from src/utils/formatters.ts.",
-      slashRate:
-        "A rate written as '3 days/week' or '6/wk'. The app says '3 days a week', and a heading 'Runs per week'.",
       plusOnly:
         "A sign written for the positive case only leaves a negative to print a hyphen ('-0.27'). Use withSign or formatSigned from src/utils/formatters.ts, which write '−0.27' and '+0.25'.",
     },
@@ -498,8 +475,6 @@ const unitTreatment = {
             (/^h\s+\d/.test(text) || (precedes && /^h\s+$/.test(text))))
         )
           report(node, "gluedHour");
-        if (/[a-z×]\s?\/\s?(?:wk|week)\b(?!\/)/.test(text))
-          report(node, "slashRate");
       }),
       {
         TemplateLiteral(node) {

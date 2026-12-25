@@ -4,10 +4,10 @@ import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import {
-  circuitAfterLine,
+  CIRCUIT_SIDED_LINE,
   circuitPlaceLine,
   circuitStepEyebrow,
-  circuitStepNote,
+  circuitStepHeading,
 } from "@/features/circuit/circuitCopy";
 import type { CircuitStep } from "@/features/circuit/circuitSteps";
 import type { Circuit } from "@/features/circuit/circuitTypes";
@@ -22,11 +22,6 @@ import { cn } from "@/lib/utils";
  * round's moves as one bar each across the top (§14u), the move worked or
  * the one next with its unboxed drawing (§14v), and where you are in the
  * circuit. Work is lifting's purple; a rest and the count in stay neutral.
- *
- * It is read from the floor, mid push-up, so the phase is a word at 25px
- * and the clock takes the phase's colour, not one small label's. Every line
- * is there in every phase, so nothing moves as Work turns to Rest: the
- * clock used to jump 14px each time.
  */
 export default function CircuitRunner({
   circuit,
@@ -35,7 +30,7 @@ export default function CircuitRunner({
   stepDone,
   paused,
   voice,
-  moveAfter,
+  upNext,
   onPause,
   onResume,
   onSkip,
@@ -49,8 +44,8 @@ export default function CircuitRunner({
   stepDone: number;
   paused: boolean;
   voice: boolean;
-  /** The move after the one shown, or null when that one is the last. */
-  moveAfter: string | null;
+  /** Name of the next work move in the circuit, shown quietly during work. */
+  upNext?: string | null;
   onPause: () => void;
   onResume: () => void;
   onSkip: () => void;
@@ -58,9 +53,7 @@ export default function CircuitRunner({
   onToggleVoice: () => void;
 }) {
   const work = step.kind === "work";
-  const phaseInk = work ? "text-lifting-strong" : "text-foreground";
-  const phase = paused ? "Paused" : circuitStepEyebrow(step.kind);
-  const note = circuitStepNote(step);
+  const heading = circuitStepHeading(step);
   const moveCount = Math.max(1, circuit.moves.length);
   const targetInterval = work ? step.interval : step.interval + 1;
   const activeMoveIndex = (Math.max(1, targetInterval) - 1) % moveCount;
@@ -85,9 +78,8 @@ export default function CircuitRunner({
           variant="ghost"
           icon={<X className="size-5" />}
           onClick={onEnd}
-          className="-ml-3"
         />
-        <p className="min-w-0 text-balance text-center text-sm text-muted-foreground">
+        <p className="min-w-0 text-center text-sm text-muted-foreground">
           {circuitPlaceLine(circuit, step)}
         </p>
         {/* One name, its state in aria-pressed: a name that changes with
@@ -104,7 +96,6 @@ export default function CircuitRunner({
             )
           }
           onClick={onToggleVoice}
-          className="-mr-3"
         />
       </header>
 
@@ -140,24 +131,41 @@ export default function CircuitRunner({
         </div>
       )}
 
-      <main className="flex flex-1 flex-col items-center justify-center gap-[12px] py-[16px] text-center">
+      <main className="flex flex-1 flex-col items-center justify-center gap-[16px] py-[16px] text-center">
         <p
           className={cn(
-            "text-h2 font-extrabold",
-            paused ? "text-foreground" : phaseInk
+            "text-sm font-semibold",
+            work ? "text-lifting-strong" : "text-muted-foreground"
           )}
         >
-          {phase}
+          {paused ? "Paused" : circuitStepEyebrow(step.kind)}
         </p>
-        {/* The round's segments at the top fill at the same seconds, so the
-            clock has no bar of its own under it. */}
         <p
           data-mid-session-figure
-          className={cn("ds-display-figure whitespace-nowrap", phaseInk)}
+          className="ds-display-figure whitespace-nowrap text-foreground"
           role="timer"
         >
           {formatClock(secondsLeft)}
         </p>
+        <div
+          className="h-[4px] w-full max-w-[280px] overflow-hidden rounded-full bg-muted"
+          aria-hidden="true"
+        >
+          {/* Keyed by the step, so a new step starts its own empty bar
+              rather than the last one running back over a second. Slid
+              by a transform at the clock's own steady pace, so the
+              browser moves it without laying the screen out. */}
+          <div
+            key={`${step.round}-${step.interval}-${step.kind}`}
+            className={cn(
+              "h-full w-full rounded-full transition-transform duration-1000 ease-linear motion-reduce:transition-none",
+              work ? "bg-lifting" : "bg-muted-foreground/40"
+            )}
+            style={{
+              transform: `translateX(${Math.round(Math.min(1, stepDone) * 100) - 100}%)`,
+            }}
+          />
+        </div>
         {cutout ? (
           <img
             src={formArtCutoutUrl(cutout)}
@@ -165,28 +173,31 @@ export default function CircuitRunner({
             aria-hidden="true"
             draggable={false}
             decoding="async"
-            className="exercise-drawing size-[clamp(168px,30svh,256px)] object-contain"
+            className="exercise-drawing size-[168px] object-contain"
           />
         ) : (
           <ExerciseThumb
             exerciseId={step.move.exerciseId}
-            className="size-[clamp(168px,30svh,256px)] rounded-3xl"
+            className="size-[160px] rounded-3xl"
           />
         )}
-        {/* Room for a name over two lines, so a longer one next does not
-            lift the clock. */}
-        <div className="flex min-h-[calc(4.875rem+40px)] w-full max-w-lg flex-col items-center">
-          <p className="min-h-[1lh] text-sm text-muted-foreground">{note}</p>
-          <h1 className="max-w-full break-words text-h1 font-extrabold text-foreground text-balance">
-            {step.move.name}
-          </h1>
-          <p className="mt-1 min-h-[1lh] text-sm text-muted-foreground">
-            {circuitAfterLine(moveAfter)}
+        <h1 className="text-h1 max-w-full break-words leading-tight font-extrabold text-foreground">
+          {heading}
+        </h1>
+        {step.move.sided && (
+          <p className="-mt-[8px] text-sm text-muted-foreground">
+            {CIRCUIT_SIDED_LINE}
           </p>
-        </div>
+        )}
+        {work && upNext && (
+          <p className="-mt-[4px] max-w-full truncate text-xs text-muted-foreground">
+            Up next ·{" "}
+            <span className="font-medium text-foreground">{upNext}</span>
+          </p>
+        )}
         {/* The step as the voice says it, for a screen reader. */}
         <p className="sr-only" aria-live="polite">
-          {`${circuitStepEyebrow(step.kind)}. ${work ? "" : "Next, "}${step.move.name}`}
+          {`${circuitStepEyebrow(step.kind)}. ${heading}`}
         </p>
       </main>
 
@@ -201,7 +212,6 @@ export default function CircuitRunner({
         </Button>
         <Button
           variant="secondary"
-          on="page"
           size="lg"
           className="min-w-[120px] flex-1"
           onClick={onSkip}

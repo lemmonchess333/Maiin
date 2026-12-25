@@ -103,15 +103,17 @@ import { readString, writeString } from "@/lib/localStore";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
+  Bike,
+  Footprints,
   Check,
   Play,
   ChevronRight,
   Lock,
-  MoreHorizontal,
+  MoreVertical,
   Timer,
+  Trophy,
   X,
 } from "lucide-react";
-import { BikeIcon, RaceIcon, RunIcon } from "@/components/icons/TroposIcons";
 
 const CrossTrainingSheet = lazyRetry(
   () => import("@/components/run/CrossTrainingSheet")
@@ -121,6 +123,7 @@ const RaceStrategySheet = lazyRetry(
 );
 import { differenceInCalendarDays, format } from "date-fns";
 import { toast } from "@/lib/toast";
+import { THEME } from "@/lib/theme";
 import { logger } from "@/lib/logger";
 import { sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -468,7 +471,7 @@ export default function ProgrammeRunSection({
         setRunFormOpen(true);
       }}
     >
-      <RunIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      <Footprints className="size-3.5 shrink-0" aria-hidden="true" />
       Running form
     </Button>
   );
@@ -1806,7 +1809,7 @@ export default function ProgrammeRunSection({
           Run8 PR1c L14 + Run9 follow-on: race day is the culmination of the
           whole plan, not "just another Next run", so it gets its own
           celebratory hero instead of falling through to the generic Next card
-          (which is suppressed for this state below). A race flag + "Start
+          (which is suppressed for this state below). A Trophy eyebrow + "Start
           race" CTA (logs against the race-day slot — onRunCreated writes the
           recovery entry server-side, exactly as the no-show / race-recent
           paths do) + an overflow that opens the race day's own page
@@ -1814,13 +1817,13 @@ export default function ProgrammeRunSection({
       {heroState === "race-today" && raceGoal && (
         <div className="w-full rounded-2xl border border-running/40 bg-card p-4 space-y-4 surface-flat">
           <div className="flex items-start gap-3">
-            <RaceIcon
+            <Trophy
               className="mt-0.5 size-6 shrink-0 text-running"
               aria-hidden="true"
             />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-running-strong">{goalDay}</p>
-              <h2 className="mt-1 text-h1 font-extrabold text-foreground text-balance">
+              <h2 className="mt-1 text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
                 {raceDistanceLabel(raceGoal.distance)} · Today
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -1839,7 +1842,7 @@ export default function ProgrammeRunSection({
                   ? "More options for this run"
                   : "More options for race day"
               }
-              icon={<MoreHorizontal aria-hidden="true" />}
+              icon={<MoreVertical aria-hidden="true" />}
               className="shrink-0 -mr-2 -mt-1"
             />
           </div>
@@ -1878,9 +1881,9 @@ export default function ProgrammeRunSection({
               server owns the race_no_show flip at T+3 (PR-L — the client
               never writes that status). */}
       {heroState === "race-recent" && raceGoal && !raceRecentDismissed && (
-        <div className="w-full rounded-2xl border border-transparent bg-card p-4 space-y-3 surface-flat">
+        <div className="w-full rounded-2xl border border-border/50 bg-card p-4 space-y-3 surface-flat dark:border-transparent">
           <div className="flex items-start gap-3">
-            <RunIcon
+            <Footprints
               className="mt-0.5 size-5 shrink-0 text-running"
               aria-hidden="true"
             />
@@ -1976,11 +1979,9 @@ export default function ProgrammeRunSection({
             ) && (
               <FollowHeight>
                 <m.div
-                  /* On its photograph the card stays up from day to day, as
-                     the Lift tab's does (`SessionPhotoCard`). */
-                  key={secondarySession ? selectedDay.dateKey : "card"}
+                  key={selectedDay.dateKey}
                   initial={
-                    runDirection === 0 || !secondarySession
+                    runDirection === 0
                       ? false
                       : motionSafe({ opacity: 0.45, x: runDirection * 14 })
                   }
@@ -1991,10 +1992,6 @@ export default function ProgrammeRunSection({
                     <div className="space-y-2">
                       <SessionCommandCard
                         sport="run"
-                        turn={{
-                          day: selectedDay.dateKey,
-                          direction: runDirection,
-                        }}
                         photo={
                           secondarySession
                             ? null
@@ -2121,7 +2118,7 @@ export default function ProgrammeRunSection({
                           {runFormLink}
                         </div>
                       ) : (
-                        <div className="divide-y divide-border/40 rounded-2xl border border-transparent bg-card px-3.5 surface-flat">
+                        <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-card px-3.5 surface-flat dark:border-transparent">
                           <RunPlanPurpose
                             purpose={selectedPurpose.purpose}
                             template={
@@ -2148,7 +2145,7 @@ export default function ProgrammeRunSection({
                               }}
                             >
                               <span className="inline-flex items-center gap-2">
-                                <RunIcon
+                                <Footprints
                                   className="size-3.5 text-running-strong"
                                   aria-hidden="true"
                                 />
@@ -2170,10 +2167,6 @@ export default function ProgrammeRunSection({
                     // offers a free run.
                     <SessionCommandCard
                       sport="run"
-                      turn={{
-                        day: selectedDay.dateKey,
-                        direction: runDirection,
-                      }}
                       photo={
                         secondarySession
                           ? null
@@ -2300,7 +2293,6 @@ export default function ProgrammeRunSection({
               currentWeek={raceCockpitVM.currentWeek}
               totalWeeks={raceCockpitVM.totalWeeks}
               phaseLabel={raceCockpitVM.phaseLabel}
-              phaseWeeks={raceCockpitVM.phaseWeeks}
               inTaper={raceCockpitVM.inTaper}
               returning={firstWeekBack}
               compressed={raceCockpitVM.compressed}
@@ -2445,11 +2437,15 @@ export default function ProgrammeRunSection({
           )}
 
           {allRunsDone && (
-            <div className="flex items-center justify-center gap-1.5 rounded-xl bg-card p-3 text-center text-sm text-foreground surface-flat">
-              <Check
-                className="size-4 text-running-strong"
-                aria-hidden="true"
-              />
+            <div
+              className="p-3 rounded-xl text-center text-xs flex items-center justify-center gap-1.5"
+              style={{
+                background: THEME.chrome.tint,
+                border: "1px solid hsl(var(--foreground) / 0.15)",
+                color: THEME.chrome.text,
+              }}
+            >
+              <Check className="size-3.5" style={{ color: THEME.success }} />
               <span className="font-medium">All runs done this week</span>
             </div>
           )}
@@ -2468,7 +2464,7 @@ export default function ProgrammeRunSection({
               setShowCrossTraining(true);
             }}
           >
-            <BikeIcon className="size-4 text-running" aria-hidden="true" />
+            <Bike className="size-4 text-running" aria-hidden="true" />
             {weekCrossTraining.totalMinutes > 0 ? (
               <span>
                 Cross-training ·{" "}
@@ -2491,7 +2487,7 @@ export default function ProgrammeRunSection({
                 }}
               >
                 <Timer className="size-4 text-running" aria-hidden="true" />
-                Race pacing &amp; fuelling
+                Race pacing &amp; fueling
               </Button>
             )}
         </div>

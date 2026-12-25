@@ -81,7 +81,7 @@ function decouplingNote(decoupling: AerobicDecouplingSummary): string {
     return `Held steady across both halves (${halves}).`;
   }
   if (decoupling.status === "mild_drift") {
-    return `Mild second-half drift (${halves}). Heat, pacing, or fuelling can add to this.`;
+    return `Mild second-half drift (${halves}). Heat, pacing, or fueling can add to this.`;
   }
   return `Noticeable second-half drift (${halves}). Often a sign of heat, pacing, or low fuel.`;
 }

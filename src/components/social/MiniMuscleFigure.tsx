@@ -19,7 +19,7 @@
  */
 import { useMemo } from "react";
 import { ANTERIOR, POSTERIOR } from "@/lib/bodyModelData";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 
 /** Theme-aware neutral silhouette fill matching the app's muted ink token. */
 const BODY = "hsl(var(--muted-foreground))";
@@ -85,7 +85,7 @@ export default function MiniMuscleFigure({
             points={(p.points as [number, number][])
               .map(([x, y]) => `${x},${y}`)
               .join(" ")}
-            fill={hit ? dataColour("lifting") : BODY}
+            fill={hit ? THEME.lifting : BODY}
             fillOpacity={hit ? 0.92 : p.muscle === "head" ? 0.5 : 0.32}
           />
         );

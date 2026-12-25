@@ -238,14 +238,14 @@ export default function PeriodSummaryCard({
       {/* The figures are the chart's switch. Their backgrounds reach into
           the card's padding, so the numbers still start on the title's
           edge. */}
-      {/* Three across while 16em of card allows (a 320px phone at the
+      {/* Three across while 17em of card allows (a 320px phone at the
           designed size), one per row below that: at larger text "52.8k"
           was wider than a third of the card. */}
       <div className="@container -mx-2">
         <div
           role="radiogroup"
           aria-label="Show on the chart"
-          className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-1"
+          className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-1"
         >
           {figures.map((f, i) => {
             const selected = i === selectedIndex;
@@ -268,7 +268,7 @@ export default function PeriodSummaryCard({
                   selected && "bg-muted ring-1 ring-inset ring-border"
                 )}
               >
-                <span className="block text-h2 font-extrabold font-figure text-foreground">
+                <span className="block text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">
                   {f.value}
                 </span>
                 <span className="block text-sm text-muted-foreground truncate">
@@ -418,7 +418,7 @@ export default function PeriodSummaryCard({
                      larger text. Where they are narrower than the longest
                      word, the row below takes over. */
                   className={cn(
-                    "min-w-0",
+                    "min-w-0 leading-tight",
                     span.align === "left" && "text-left",
                     span.align === "center" && "text-center",
                     span.align === "right" && "text-right",
@@ -440,7 +440,7 @@ export default function PeriodSummaryCard({
               need more card before each is named (`binAxis`): six weeks,
               on a Monday, need more than five. Wide-first. */}
           <div
-            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs text-muted-foreground`}
+            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs leading-tight text-muted-foreground`}
             data-testid="axis-ends"
             aria-hidden="true"
           >

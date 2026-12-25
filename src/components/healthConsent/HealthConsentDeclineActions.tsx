@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Button from "@/components/ui/Button";
 import {
   HEALTH_CONSENT_DECLINED_COPY,
@@ -40,7 +40,7 @@ export default function HealthConsentDeclineActions({
       variant="secondary"
       size="lg"
       fullWidth
-      leftIcon={<ChevronLeft className="size-4" />}
+      leftIcon={<ArrowLeft className="size-4" />}
       onClick={onBack}
     >
       {HEALTH_CONSENT_DECLINED_COPY.back}

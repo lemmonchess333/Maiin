@@ -105,9 +105,9 @@ type Leaving = { flight: Flight | null; lift: boolean };
  * layer of its own and joins the bar's drawing once it is in place, so
  * the flight moves one mark.
  *
- * The ground is the page's colour in the theme the launch opened in, as
- * the launch image is, and stays it to the end: an account whose theme
- * differs turns the page beneath, not the screen in view. Reduce Motion: the stem fades in where it stays, nothing
+ * The ground is the launch colour in both themes, as the launch image is,
+ * so a light-mode user's page turns light as it is revealed, not under
+ * the logo. Reduce Motion: the stem fades in where it stays, nothing
  * breathes, and the overlay fades, with no rise, lift or flight. Under
  * automation it never shows (isAutomated).
  *
@@ -326,8 +326,6 @@ export default function LaunchSplash() {
     const t = window.setTimeout(
       () => {
         root.classList.remove("launching");
-        // The clock is over the page from here (systemChrome.ts).
-        delete root.dataset.launch;
         setDone(true);
       },
       (leaving.flight ? FLIGHT_MS : FADE_MS) + 50

@@ -169,16 +169,12 @@ describe("a run card with a map image", () => {
     ["a map that is not a web address", { light: "javascript:x", dark: "x" }],
     [
       "a map hosted on an external tracking origin",
-      {
-        light: "https://evil.example/light.jpg",
-        dark: "https://evil.example/dark.jpg",
-      },
+      { light: "https://evil.example/light.jpg", dark: "https://evil.example/dark.jpg" },
     ],
     [
       "a map hosted in another Firebase project bucket",
       {
-        light:
-          "https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/route-maps%2Fu%2Fp%2Flight.jpg?alt=media",
+        light: "https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/route-maps%2Fu%2Fp%2Flight.jpg?alt=media",
         dark: "https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/route-maps%2Fu%2Fp%2Fdark.jpg?alt=media",
       },
     ],

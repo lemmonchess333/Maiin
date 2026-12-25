@@ -1,7 +1,7 @@
 /**
  * Pre-React boot script. Two jobs:
- *   1. Set the theme synchronously before the first paint, so nobody
- *      sees a flash of the other one.
+ *   1. Apply dark mode synchronously before the first paint so users
+ *      with the dark preference don't see a flash of light theme.
  *   2. Restore the route from the query string set by 404.html (the
  *      GitHub Pages SPA redirect hack).
  *
@@ -15,24 +15,18 @@
  * script had.
  */
 (function () {
-  // The theme this device last drew (src/lib/themePreference.ts): "true" is
-  // dark, "false" is light. Anything else, "system" or nothing at all,
-  // follows the phone, so the first frame is already the right one for a
-  // new user and before the signed-in profile loads.
-  var root = document.documentElement;
-  var stored = localStorage.getItem("tropos-dark-mode");
+  // Dark is the app's default theme. Apply it unless the user has
+  // EXPLICITLY chosen light in-app (stored as "false"). A missing
+  // preference — a new user, or before the signed-in profile loads —
+  // boots dark, so there's no flash of light on first paint.
+  var d = localStorage.getItem("tropos-dark-mode");
   var isDark =
-    stored === "true" ||
-    (stored !== "false" &&
-      (!window.matchMedia ||
-        window.matchMedia("(prefers-color-scheme: dark)").matches));
+    d === "system"
+      ? !window.matchMedia ||
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+      : d !== "false";
   if (isDark) {
-    root.classList.add("dark");
-  } else {
-    // The browser's bar opens on the light page too, not on the dark one
-    // index.html names (coldStartChrome.test.ts holds this to the token).
-    var bar = document.querySelector('meta[name="theme-color"]');
-    if (bar) bar.setAttribute("content", "#f2f2f5");
+    document.documentElement.classList.add("dark");
   }
   // The launch overlay's first frame (#boot-splash in index.html) shows
   // while the bundle loads. Not when a test drives the browser, where it
@@ -40,17 +34,10 @@
   // (LaunchSplash asks the same question). LaunchSplash takes the frame
   // over; if the app never mounts, it comes down after 12 s so whatever
   // did render can be seen.
-  // `data-launch` is the theme the launch opened in. The overlay keeps it
-  // to the end, so a different one arriving with the profile turns the page
-  // out of sight beneath it.
   if (!navigator.webdriver) {
-    root.classList.add("booting");
-    root.setAttribute("data-launch", isDark ? "dark" : "light");
+    document.documentElement.classList.add("booting");
     setTimeout(function () {
-      // Still booting: LaunchSplash never came to take the frame over.
-      if (!root.classList.contains("booting")) return;
-      root.classList.remove("booting");
-      root.removeAttribute("data-launch");
+      document.documentElement.classList.remove("booting");
     }, 12000);
   }
   // GitHub Pages SPA redirect: restore route from query string set by 404.html

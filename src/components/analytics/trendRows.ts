@@ -4,7 +4,7 @@
  * History. A row that has nothing true to say is left out rather than
  * shown with a dash.
  */
-import type { AnalyticsPage } from "@/components/analytics/analyticsPages";
+import type { AnalyticsPage } from "@/components/analytics/AnalyticsGoDeeper";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { finishTimeLabel } from "@/lib/runLabels";
@@ -14,7 +14,7 @@ import {
   formatWeightInUnit,
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
-import { THEME, dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
@@ -183,7 +183,7 @@ export function predictionRow({
     label: "10K prediction",
     detail: (source && PREDICTION_SOURCE[source]) || "Estimated",
     value: finishTimeLabel(tenKSeconds),
-    color: dataColour("running"),
+    color: THEME.running,
     page: "running",
   };
 }

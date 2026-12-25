@@ -23,7 +23,6 @@ import {
   type ActivityPreview,
 } from "@/lib/shareComposer";
 import type { ShareDefault } from "@/lib/shareDefaults";
-import { joinFacts } from "@/utils/formatters";
 
 const TITLE: Record<ShareType, string> = {
   workout: "Share this workout?",
@@ -196,22 +195,22 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="overflow-y-auto min-h-0 px-[16px] pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Activity preview */}
-        <div className="rounded-xl bg-card px-3.5 py-3 surface-flat dark:bg-muted/50 dark:shadow-none">
+        <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <p className="text-sm font-semibold text-foreground truncate">
             {state.preview.title}
           </p>
           {state.preview.meta.length > 0 && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {joinFacts(state.preview.meta)}
+            <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+              {state.preview.meta.join(" · ")}
             </p>
           )}
         </div>
 
         {state.preview.routePreview &&
           state.preview.routePreview.length > 1 && (
-            <div className="h-32 overflow-hidden rounded-xl bg-card surface-flat dark:bg-muted/50 dark:shadow-none">
+            <div className="h-32 overflow-hidden rounded-xl bg-muted/50">
               <RouteScene preview={state.preview.routePreview} />
             </div>
           )}
@@ -230,10 +229,10 @@ export default function ShareComposerSheet() {
             rows={2}
             aria-label="Add a note (optional)"
             aria-invalid={captionIsProfane}
-            className="ds-input resize-none text-base"
+            className="ds-input resize-none text-sm"
           />
           {caption.length > 0 && (
-            <span className="absolute bottom-2 right-3 text-caption font-mono text-muted-foreground">
+            <span className="absolute bottom-2 right-3 text-caption font-mono tabular-nums text-muted-foreground">
               {caption.length}/{CAPTION_MAX}
             </span>
           )}
@@ -271,7 +270,6 @@ export default function ShareComposerSheet() {
           <Button
             fullWidth
             variant="secondary"
-            on="page"
             onClick={() => choose("followers")}
             disabled={captionIsProfane || held || unchecked}
             leftIcon={<Users className="size-4 shrink-0" aria-hidden="true" />}
@@ -281,7 +279,6 @@ export default function ShareComposerSheet() {
           <Button
             fullWidth
             variant="secondary"
-            on="page"
             onClick={() => choose("public")}
             disabled={captionIsProfane || held || unchecked}
             leftIcon={<Globe className="size-4 shrink-0" aria-hidden="true" />}
@@ -291,7 +288,6 @@ export default function ShareComposerSheet() {
           <Button
             fullWidth
             variant="secondary"
-            on="page"
             onClick={skip}
             leftIcon={<EyeOff className="size-4 shrink-0" aria-hidden="true" />}
           >

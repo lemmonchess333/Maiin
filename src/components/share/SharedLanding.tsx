@@ -22,7 +22,7 @@ import { buttonClasses } from "@/components/ui/buttonClasses";
 import { JOIN_TROPOS } from "@/lib/joinTropos";
 
 const TITLE =
-  "text-h2 font-extrabold leading-[1.12] text-foreground text-balance";
+  "text-h2 font-extrabold leading-[1.12] tracking-tight text-foreground text-balance";
 
 export function SharedLanding({
   line,

@@ -23,7 +23,7 @@
  * profile the moment it is called, so a pick shows at once, and moves back
  * if the save is refused.
  */
-import { SettingsGroup, SettingsItem } from "./SettingsList";
+import { MessageSquare } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
@@ -107,23 +107,23 @@ export default function ShareDefaultsRow({
   }));
 
   return (
-    <SettingsGroup
-      title="Sharing"
-      footer={
-        <>
-          Who sees a session when you finish it.{" "}
-          {choices.some(({ choice }) => choice === "ask") && (
-            <span>{ASK_LINE}</span>
-          )}
-        </>
-      }
-    >
+    <div className="@container p-4 rounded-2xl bg-card space-y-4 surface-flat">
+      <div className="flex items-center gap-2">
+        <MessageSquare className="size-4 text-primary" />
+        <div>
+          <p className="text-sm font-medium text-foreground">Sharing</p>
+          <p className="text-xs text-muted-foreground">
+            Who sees a session when you finish it
+          </p>
+        </div>
+      </div>
+
       {TYPES.map(({ type, noun }, i) => {
         const { choice } = choices[i];
         return (
-          <SettingsItem key={type} className="space-y-2">
+          <div key={type} className="space-y-2">
             <div>
-              <p className="text-base font-medium text-foreground">{noun}</p>
+              <p className="text-xs font-medium text-foreground">{noun}</p>
               {choice !== "ask" && (
                 <p className="text-xs text-muted-foreground">
                   {DESCRIBE[choice]}
@@ -139,9 +139,13 @@ export default function ShareDefaultsRow({
               // narrower card: at 320px the four cut "Followers" short.
               className="@max-[17.5em]:grid @max-[17.5em]:grid-cols-2"
             />
-          </SettingsItem>
+          </div>
         );
       })}
-    </SettingsGroup>
+
+      {choices.some(({ choice }) => choice === "ask") && (
+        <p className="text-xs text-muted-foreground">{ASK_LINE}</p>
+      )}
+    </div>
   );
 }

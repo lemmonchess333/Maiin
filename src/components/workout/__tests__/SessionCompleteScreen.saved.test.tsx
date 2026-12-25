@@ -94,6 +94,14 @@ vi.mock("@/components/social/CircleShareSheet", () => ({
   ),
 }));
 
+/* The league line reads its own group (its tests are the league's); here
+   it only has to be told where the finish is. */
+vi.mock("@/features/league/LeagueRiseLine", () => ({
+  default: ({ stage }: { stage: string }) => (
+    <span data-testid="league-line" data-stage={stage} />
+  ),
+}));
+
 /* The week the lift was done in (`useSessionWeek`), read once saved. A
    read that failed is the screen as it was before the week moved onto it,
    so the tests written then hold it; the week's own tests set it ready. */
@@ -357,12 +365,13 @@ describe("SessionCompleteScreen — saved (Pol1)", () => {
     expect(screen.queryByTestId("session-badge")).toBeNull();
   });
 
-  it("moves focus to the title when saving takes the focused Save away", () => {
+  it("moves focus to Done when saving takes the focused Save away", () => {
     const view = render(<SessionCompleteScreen {...screenProps()} />);
     screen.getByRole("button", { name: "Save workout" }).focus();
     view.rerender(<SessionCompleteScreen {...screenProps({ saved: true })} />);
-    // What was saved is read out, and Done wears no focus ring on arrival.
-    expect(document.activeElement).toBe(screen.getAllByRole("heading")[0]);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Done" })
+    );
   });
 
   it("leaves focus where it is when something else on the screen holds it", () => {
@@ -820,7 +829,7 @@ describe("no league rank banner on workout completion", () => {
         })}
       />
     );
-    expect(screen.queryByText(/league/i)).toBeNull();
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 });
 

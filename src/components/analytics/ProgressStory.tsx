@@ -31,7 +31,7 @@ const BODY_LABEL: Partial<Record<Story["kind"], string>> = {
  *  row opens it. At larger text the figures drop under the name. */
 function Row({ row }: { row: StoryRow }) {
   return (
-    <li className="row-divider [--row-end:0px]">
+    <li>
       <Link
         to={row.href}
         onClick={() => haptic("light")}
@@ -101,7 +101,7 @@ export default function ProgressStory({
     <section aria-labelledby="progress-story" data-story={story.kind}>
       <h2
         id="progress-story"
-        className="text-hero font-extrabold leading-[1.05] text-balance break-words text-foreground"
+        className="text-hero font-extrabold leading-[1.05] tracking-tight text-balance break-words text-foreground"
       >
         {words.headline.map((part, i) => (
           <span
@@ -150,7 +150,7 @@ export default function ProgressStory({
         )}
       </div>
       {words.rows.length > 0 && (
-        <ul className="mt-4">
+        <ul className="mt-4 divide-y divide-border">
           {words.rows.map((row) => (
             <Row key={row.key} row={row} />
           ))}

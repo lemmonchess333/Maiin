@@ -188,12 +188,6 @@ function renderDetail() {
   );
 }
 
-/** Replay is in the map's More sheet. */
-function startReplay() {
-  fireEvent.click(screen.getByRole("button", { name: "More" }));
-  fireEvent.click(screen.getByRole("button", { name: "Replay on the map" }));
-}
-
 beforeEach(() => {
   h.run = null;
   h.mapProps.length = 0;
@@ -331,13 +325,18 @@ describe("RunDetail — best efforts", () => {
 });
 
 describe("RunDetail — grade-adjusted pace", () => {
-  /* Under the average pace it explains, not a centred sentence of its own
-     further down the page. */
-  it("stands under the average pace as what it would be on the flat", () => {
+  /* Owner, 1 Nov 2026: "Grade-adjusted pace 8:44 /km — flat-equivalent
+     for this climb". A statement and its explanation joined by a dash is
+     the rhythm the house voice retires (DESIGN_GUIDE §3g); the dash was
+     never a genuine aside here. */
+  it("says what the pace is in one sentence, with no dash", () => {
     h.run = savedRun({ elevationGain: 60 });
     renderDetail();
-    const tile = screen.getByText("Average pace").parentElement!;
-    expect(tile.textContent).toMatch(/On the flat \d+:\d{2}$/);
+    const line = screen.getByText(/^Grade-adjusted pace/);
+    expect(line.textContent).toMatch(
+      /^Grade-adjusted pace \d+:\d{2} \/km: the flat-ground equivalent of this climb$/
+    );
+    expect(line.textContent).not.toContain("\u2014");
   });
 });
 
@@ -512,7 +511,9 @@ describe("RunDetail — the route replay", () => {
     }) as typeof clearTimeout);
     try {
       const { unmount } = renderDetail();
-      startReplay();
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: /Replay/ }));
+      });
       // Thirteen fixes, one a frame: the replay reaches its end and the
       // button's short wait before it resets begins.
       act(() => {
@@ -604,7 +605,7 @@ describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
     h.run = thisRun();
     h.route = { times: 4, best, last } satisfies RouteHistory;
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "3D flyover" }));
+    fireEvent.click(screen.getByRole("button", { name: /3D Flyover/ }));
     await waitFor(() => expect(h.flyoverProps.length).toBeGreaterThan(0));
     const ghostOf = () =>
       h.flyoverProps.at(-1)?.ghost as {
@@ -628,7 +629,7 @@ describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
   it("hands the flyover no ghost for a route with no run before", async () => {
     h.run = thisRun();
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "3D flyover" }));
+    fireEvent.click(screen.getByRole("button", { name: /3D Flyover/ }));
     await waitFor(() => expect(h.flyoverProps.length).toBeGreaterThan(0));
     expect(h.flyoverProps.at(-1)?.ghost).toBeNull();
   });
@@ -640,7 +641,9 @@ describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
     try {
       renderDetail();
       expect(screen.queryByTestId("run-replay-ghost")).toBeNull();
-      startReplay();
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: /Replay/ }));
+      });
       // Six fixes in: 180 s run, where the best took 190 s.
       act(() => {
         vi.advanceTimersByTime(6 * 50);
@@ -724,8 +727,7 @@ describe("RunDetail — the run's name", () => {
     );
     h.run = savedRun({ name: "Morning run" });
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Rename run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename run" }));
     const field = await screen.findByRole("textbox", { name: "Run name" });
     expect(field).toHaveValue("Morning run");
     // Save waits for a name that differs from the run's.
@@ -742,8 +744,7 @@ describe("RunDetail — the run's name", () => {
   it("says a shared run's post takes the new name", async () => {
     h.run = savedRun({ name: "Morning run", sharedActivityId: "post-1" });
     renderDetail();
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Rename run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rename run" }));
     expect(
       await screen.findByText("Your post takes the new name too.")
     ).toBeVisible();

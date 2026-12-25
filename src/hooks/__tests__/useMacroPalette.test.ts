@@ -3,8 +3,8 @@
  * palette consumed by every food/macro display surface.
  *
  * The palette has two tracks:
- *   - accent: the identity colour (tile backgrounds at 10% alpha,
- *             chart fills, dots), at each theme's own value.
+ *   - accent: bright brand values (tile backgrounds at 10% alpha,
+ *             chart fills, dots). Same in light + dark.
  *   - text: contrast-safe values for text. Bright in dark mode
  *           (high contrast on the dark card); darker variants in light
  *           mode so labels clear WCAG AA on white.
@@ -20,7 +20,6 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useMacroPalette } from "../useMacroPalette";
 import {
-  DATA_LIGHT,
   THEME,
   MACROS_LIGHT,
   MACROS_TEXT_LIGHT,
@@ -50,7 +49,7 @@ describe("useMacroPalette — light mode (default)", () => {
     expect(result.current.accent.protein).toBe(MACROS_LIGHT.protein);
     expect(result.current.accent.carbs).toBe(MACROS_LIGHT.carbs);
     expect(result.current.accent.fat).toBe(MACROS_LIGHT.fat);
-    expect(result.current.accent.nutrition).toBe(DATA_LIGHT.nutrition);
+    expect(result.current.accent.nutrition).toBe(THEME.semantic.nutrition);
     expect(result.current.split).toEqual(MACRO_SPLIT_LIGHT);
   });
   it("icon track keeps macro glyphs neutral grey in light mode", () => {
@@ -58,7 +57,7 @@ describe("useMacroPalette — light mode (default)", () => {
     expect(result.current.icon.protein).toBe("hsl(var(--muted-foreground))");
     expect(result.current.icon.carbs).toBe("hsl(var(--muted-foreground))");
     expect(result.current.icon.fat).toBe("hsl(var(--muted-foreground))");
-    expect(result.current.icon.nutrition).toBe(DATA_LIGHT.nutrition);
+    expect(result.current.icon.nutrition).toBe(MACROS_TEXT_LIGHT.nutrition);
   });
 });
 

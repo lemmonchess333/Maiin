@@ -6,13 +6,7 @@
  * on every swap. The row's body still opens the exercise.
  */
 import { describe, it, expect, vi } from "vitest";
-import {
-  render,
-  screen,
-  within,
-  fireEvent,
-  waitFor,
-} from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
@@ -100,9 +94,7 @@ describe("ExercisePicker replacing an exercise (Lift8 (4))", () => {
 
   it("opens on the replaced exercise's group, not every exercise", () => {
     replaceBench();
-    expect(
-      screen.getByRole("heading", { name: /^Chest \(\d+\)$/ })
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^Chest · \d+ exercises$/)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Replace: Barbell Squat" })
     ).toBeNull();
@@ -111,32 +103,8 @@ describe("ExercisePicker replacing an exercise (Lift8 (4))", () => {
     ).toBeInTheDocument();
   });
 
-  it("leads with what stands closest to it, once each", () => {
-    replaceBench();
-    const closest = screen
-      .getByRole("heading", { name: "Closest to Bench Press" })
-      .closest("section")!;
-    const rows = within(closest).getAllByRole("button", { name: /^Replace: / });
-    expect(rows).toHaveLength(4);
-    // The catalogue's own equal swaps for it come first.
-    expect(rows[0]).toHaveAccessibleName(
-      /Dumbbell Bench Press|Incline Bench Press/
-    );
-    for (const row of rows)
-      expect(
-        screen.getAllByRole("button", {
-          name: row.getAttribute("aria-label")!,
-        })
-      ).toHaveLength(1);
-  });
-
-  it("marks the exercise being replaced where a search finds it, and never offers it", () => {
+  it("marks the exercise being replaced, and never offers it", () => {
     const { onSelect } = replaceBench();
-    // It is not in the lists: the sheet's title names it.
-    expect(screen.queryByText("Current")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Search exercises"), {
-      target: { value: "bench press" },
-    });
     expect(
       screen.queryByRole("button", { name: "Replace: Bench Press" })
     ).toBeNull();

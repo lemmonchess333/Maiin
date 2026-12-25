@@ -1,7 +1,7 @@
 import { ResponsiveContainer, AreaChart, Area, YAxis } from "recharts";
 import ChartAreaGradient from "./ChartAreaGradient";
 import { sparklineDomain } from "@/lib/sparklineDomain";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import SectionLabel from "@/components/ui/SectionLabel";
 
 interface StatCardProps {
@@ -46,7 +46,7 @@ export default function StatCard({
   delta,
   target,
   sparklineData,
-  accentColor = dataColour("lifting"),
+  accentColor = THEME.brand,
   onClick,
 }: StatCardProps) {
   const gradientId = `spark-${label.replace(/\s/g, "-")}`;
@@ -77,7 +77,7 @@ export default function StatCard({
         <span
           className={
             valueKind === "text"
-              ? "min-w-0 text-xl supports-[container-type:inline-size]:text-[length:min(1.25rem,13cqi)] font-bold text-foreground break-words"
+              ? "min-w-0 text-xl supports-[container-type:inline-size]:text-[length:min(1.25rem,13cqi)] font-bold text-foreground leading-tight break-words"
               : "min-w-0 text-3xl font-extrabold font-figure tabular-nums text-foreground leading-none whitespace-nowrap"
           }
         >

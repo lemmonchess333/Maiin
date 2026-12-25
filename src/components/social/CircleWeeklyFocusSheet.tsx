@@ -19,8 +19,6 @@
 import { useState } from "react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
-import { optionTile, PRESS_BUTTON } from "@/components/ui/buttonClasses";
-import { OptionMark } from "@/components/ui/OptionMark";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import type {
@@ -79,7 +77,7 @@ export default function CircleWeeklyFocusSheet({
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] space-y-3 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 space-y-3 pb-4">
         <div className="space-y-2" role="radiogroup" aria-label="Weekly focus">
           {options.map((focus) => (
             <button
@@ -92,15 +90,15 @@ export default function CircleWeeklyFocusSheet({
                 setSelected(focus);
               }}
               className={cn(
-                "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
-                PRESS_BUTTON,
-                optionTile(selected === focus)
+                "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
+                selected === focus
+                  ? "bg-card border border-primary ring-1 ring-primary"
+                  : "bg-muted chip-edge border border-transparent"
               )}
             >
               <p className="text-sm font-semibold text-foreground">
                 {WEEKLY_FOCUS_LABELS[focus]}
               </p>
-              <OptionMark picked={selected === focus} />
             </button>
           ))}
         </div>

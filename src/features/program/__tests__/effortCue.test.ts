@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { effortCueFor, effortQuestion } from "../effortCue";
+import { effortCueFor, rpeReserveWords } from "../effortCue";
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 
 /** A real catalogue exercise in a given slot: the cue reads the catalogue
@@ -90,27 +90,23 @@ describe("effortCueFor (backlog #4 — effort cues as words)", () => {
   });
 });
 
-describe("effortQuestion", () => {
-  it("asks in the plan's words, five whole answers in a set and halves in its correction", () => {
-    const { title, whole, halves } = effortQuestion(false);
-    expect(title).toBe("Reps to spare");
-    expect(whole).toEqual([
-      { value: 6, label: "4+" },
-      { value: 7, label: "3" },
-      { value: 8, label: "2" },
-      { value: 9, label: "1" },
-      { value: 10, label: "0" },
+describe("rpeReserveWords", () => {
+  it("covers every chip on the session RPE scale", () => {
+    // Must match WorkoutSession's RPE_OPTIONS exactly — a new chip value
+    // without words here would render a bare number scale, which the
+    // presentation policy forbids.
+    const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+    const words = RPE_OPTIONS.map(rpeReserveWords);
+    expect(words).toEqual([
+      "4+ to spare",
+      "3–4 to spare",
+      "3 to spare",
+      "2–3 to spare",
+      "2 to spare",
+      "1–2 to spare",
+      "1 to spare",
+      "no full rep left",
+      "nothing left",
     ]);
-    // In the scale's order, and every half with a range of its own.
-    expect(halves.map(({ value }) => value)).toEqual([
-      6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10,
-    ]);
-    expect(new Set(halves.map(({ label }) => label)).size).toBe(9);
-  });
-
-  it("asks a hold in the scale's own numbers, since it has no reps to spare", () => {
-    const { title, whole } = effortQuestion(true);
-    expect(title).toBe("Effort out of 10");
-    expect(whole.map(({ label }) => label)).toEqual(["6", "7", "8", "9", "10"]);
   });
 });

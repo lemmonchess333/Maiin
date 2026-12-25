@@ -2,23 +2,20 @@
 import { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
-  applyTheme,
-  themeOf,
+  readThemePreference,
+  systemPrefersDark,
   type ThemePreference,
 } from "@/lib/themePreference";
+import { writeString } from "@/lib/localStore";
 import SettingsSection from "@/components/settings/SettingsSection";
 import UnitsAppearanceSection from "@/components/settings/UnitsAppearanceSection";
 
 export default function SettingsUnitsAppearance() {
   const { profile, updateProfile } = useAuth();
-  /* The pick on screen while it saves; the account's own answer otherwise.
-     Null once it has settled either way. */
-  const [picking, setPicking] = useState<ThemePreference | null>(null);
+  const [themeMode, setThemeMode] = useState<ThemePreference>(() =>
+    readThemePreference(profile?.darkMode ?? true)
+  );
   const latestThemeRef = useRef(0);
-  const savedTheme = themeOf(profile?.darkMode);
-  /* What a refused pick goes back to: the last one that did save, which a
-     quick second tap would otherwise read from an older render. */
-  const lastSavedRef = useRef<ThemePreference | null>(null);
 
   async function toggleUnit(
     key:
@@ -65,23 +62,34 @@ export default function SettingsUnitsAppearance() {
 
   async function selectTheme(next: ThemePreference): Promise<void> {
     const mine = ++latestThemeRef.current;
-    const before = lastSavedRef.current ?? savedTheme;
-    setPicking(next);
-    applyTheme(next);
-    /* Following the phone is the account holding no choice, so System takes
-       the field off, and another phone of theirs follows its own setting. */
-    const result =
-      next === "system"
-        ? await updateProfile({}, { remove: ["darkMode"] })
-        : await updateProfile({ darkMode: next === "dark" });
-    if (result.ok) lastSavedRef.current = next;
-    if (latestThemeRef.current !== mine) return;
-    if (!result.ok) applyTheme(lastSavedRef.current ?? before);
-    setPicking(null);
+    const prevMode = themeMode;
+    const prevDark = !!profile?.darkMode;
+    const nextDark = next === "system" ? systemPrefersDark() : next === "dark";
+    setThemeMode(next);
+    document.documentElement.classList.toggle("dark", nextDark);
+    writeString(
+      "tropos-dark-mode",
+      next === "system" ? "system" : String(nextDark)
+    );
+    const result = await updateProfile({ darkMode: nextDark });
+    if (!result.ok && latestThemeRef.current === mine) {
+      const rollbackDark =
+        prevMode === "system" ? systemPrefersDark() : prevDark;
+      setThemeMode(prevMode);
+      document.documentElement.classList.toggle("dark", rollbackDark);
+      writeString(
+        "tropos-dark-mode",
+        prevMode === "system" ? "system" : String(prevDark)
+      );
+    }
   }
 
-  // #984 "Hide the number" anti-anxiety mode. Saved through
-  // updateProfile, as the theme is (no raw setDoc).
+  async function toggleDark(): Promise<void> {
+    await selectTheme(profile?.darkMode ? "light" : "dark");
+  }
+
+  // #984 "Hide the number" anti-anxiety mode. Mirrors toggleDark's
+  // profile-update path (no raw setDoc).
   async function toggleHideWeightNumber(): Promise<void> {
     await updateProfile({ hideWeightNumber: !profile?.hideWeightNumber });
   }
@@ -98,7 +106,8 @@ export default function SettingsUnitsAppearance() {
         inline
         profile={profile}
         toggleUnit={toggleUnit}
-        theme={picking ?? savedTheme}
+        toggleDark={toggleDark}
+        themeMode={themeMode}
         selectTheme={selectTheme}
         toggleHideWeightNumber={toggleHideWeightNumber}
       />

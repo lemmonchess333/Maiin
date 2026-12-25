@@ -13,8 +13,9 @@ interface MetaLineProps {
  * One quiet line of static facts — "5 exercises · ~43 min" — never a row
  * of pills. A pill is the shape of a selection or a state; a fact the user
  * cannot tap should not borrow it. Numerals take the inline number tier
- * (`font-mono`: the text face, at the line's own weight), never the figure
- * face, so "~43 min" reads as one run of text. Wraps as text between items, each
+ * (`font-mono`: the text face with tabular digits, at the line's own
+ * weight), never the figure face, so "~43 min" reads as one run of text
+ * whose digits hold still. Wraps as text between items, each
  * item stays whole, and the separators are decorative and hidden from
  * readers.
  *
@@ -54,7 +55,9 @@ export default function MetaLine({
               {item.split(" ").map((token, j) => (
                 <Fragment key={j}>
                   {j > 0 && " "}
-                  <span className={cn(/\d/.test(token) && "font-mono")}>
+                  <span
+                    className={cn(/\d/.test(token) && "font-mono tabular-nums")}
+                  >
                     {token}
                   </span>
                 </Fragment>

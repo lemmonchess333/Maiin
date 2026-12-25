@@ -51,9 +51,10 @@ const shownPhotos = (day: ProgressDay): ProgressPhoto[] =>
     return photo ? [photo] : [];
   });
 
-import { formatBodyWeight, type BodyWeightUnit } from "@/lib/weightUnits";
-import { cn } from "@/lib/utils";
-import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import {
+  formatBodyWeight,
+  type BodyWeightUnit,
+} from "@/lib/weightUnits";
 
 export interface ProgressWeightPoint {
   date: string;
@@ -276,10 +277,7 @@ function AccountProgressPhotos({
                         .map((p) => POSE_LABELS[p.pose].toLowerCase())
                         .join(", ")}`}
                       onClick={() => openDay(day.date)}
-                      className={cn(
-                        "w-full space-y-2 rounded-lg bg-muted p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary chip-edge",
-                        PRESS_CARD
-                      )}
+                      className="w-full space-y-2 rounded-lg bg-muted p-3 text-left transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary chip-edge"
                     >
                       <span className="flex flex-wrap items-baseline justify-between gap-2">
                         <span className="font-mono text-sm font-semibold tabular-nums text-foreground">

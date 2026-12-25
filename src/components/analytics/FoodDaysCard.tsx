@@ -107,11 +107,11 @@ export default function FoodDaysCard({
           {Math.round(CALORIE_TARGET_BAND * 100)}% of calories.
         </p>
       </div>
-      <ul>
+      <ul className="divide-y divide-border">
         {rows.map((row) => (
           <li
             key={row.label}
-            className="row-divider [--row-end:0px] flex min-h-12 flex-wrap items-baseline justify-between gap-x-3 py-3"
+            className="flex min-h-12 flex-wrap items-baseline justify-between gap-x-3 py-3"
           >
             <span className="text-sm text-foreground">{row.label}</span>
             {row.pending ? (

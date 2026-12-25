@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 // them for offline, and no third-party request leaks the user's IP to
 // Google on every load. Each subset is fetched on demand via
 // unicode-range. @font-face family on first paint: "Barlow" (four static
-// weights 400–700, declared in styles/barlow.css) for all
+// weights 400–700 with size-adjust, declared in styles/barlow.css) for all
 // everyday UI copy and stat figures. Archivo loads lazily,
 // with the medals and the share cards.
 import "./styles/barlow.css";

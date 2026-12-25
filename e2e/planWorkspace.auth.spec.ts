@@ -191,7 +191,7 @@ test("reviews a run move while preserving actual history, lift rotation and usua
     ).toBeVisible();
     const returnLink = page
       .locator("main")
-      .getByRole("link", { name: "Back to Train", exact: true });
+      .getByRole("link", { name: "Train", exact: true });
     const returnUrl = new URL(
       (await returnLink.getAttribute("href"))!,
       page.url()
@@ -200,7 +200,7 @@ test("reviews a run move while preserving actual history, lift rotation and usua
     expect(returnUrl.searchParams.get("rday")).toBe(thursday);
     await page
       .locator("main")
-      .getByRole("link", { name: "Back to Train", exact: true })
+      .getByRole("link", { name: "Train", exact: true })
       .click();
     expect(new URL(page.url()).searchParams.get("tab")).toBe("run");
     expect(new URL(page.url()).searchParams.get("rday")).toBe(thursday);
@@ -251,13 +251,7 @@ test("reviews a run move while preserving actual history, lift rotation and usua
       sheet.getByRole("group", { name: "Planned run" }).getByRole("radio")
     ).toHaveCount(1);
     await capture("move-picker-dark");
-    // Each day is a tile to tap; its radio is there for a keyboard and a
-    // screen reader and is not drawn, so the tap goes to the tile.
-    const pickDay = async (day: RegExp) => {
-      await sheet.locator("label").filter({ hasText: day }).click();
-      await expect(sheet.getByRole("radio", { name: day })).toBeChecked();
-    };
-    await pickDay(/Fri/);
+    await sheet.getByRole("radio", { name: /Fri/ }).check();
     await sheet
       .getByRole("button", { name: "Review change", exact: true })
       .click();
@@ -307,7 +301,7 @@ test("reviews a run move while preserving actual history, lift rotation and usua
     ).toBe(thursday);
     metrics.nativeBackRetainedDraft = 2;
     await move.click();
-    await pickDay(/Sat/);
+    await sheet.getByRole("radio", { name: /Sat/ }).check();
     await sheet
       .getByRole("button", { name: "Review change", exact: true })
       .click();

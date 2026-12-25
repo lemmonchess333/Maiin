@@ -362,10 +362,7 @@ describe("Save your plan", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: SETUP.agreeHealth }));
     const cover = (heading: HTMLElement) =>
-      heading
-        .closest(".reveal-hero")
-        ?.querySelector("img")
-        ?.getAttribute("src");
+      heading.parentElement?.querySelector("img")?.getAttribute("src");
     const reviewCover = cover(screen.getByRole("heading", { level: 1 }));
     expect(reviewCover).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: SETUP.saveNext }));

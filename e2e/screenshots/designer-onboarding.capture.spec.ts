@@ -81,18 +81,16 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await next();
   await page.getByRole("button", { name: /Regular runner/ }).click();
   // Someone who runs already starts on the ongoing plan: runs in the week,
-  // on the plan's own screen, and nothing more to answer.
+  // and nothing more to answer.
   const runDays = page.getByRole("button", { name: /: (run|lift and run)$/ });
   await expect(
     page.getByRole("radio", { name: "Ongoing plan", exact: true })
   ).toBeChecked();
-  await next();
   await expect(runDays).toHaveCount(3);
   await expect(
     page.getByRole("button", { name: "Continue", exact: true })
   ).toBeEnabled();
   await capture(page, "runner");
-  await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("radio", { name: "Just log runs", exact: true }).click();
   await expect(
     page.getByText("Run when it suits you. Tropos won’t schedule your runs.")
@@ -108,7 +106,6 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page.getByRole("button", { name: "I agree", exact: true }).click();
   await page.getByRole("button", { name: "None", exact: true }).click();
   await next();
-  await page.getByLabel("What should we call you?").fill("My training name");
   await page.getByRole("radio", { name: "lb", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Weight (lb)", exact: true })
@@ -141,12 +138,13 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page
     .getByRole("button", { name: "Back to review", exact: true })
     .click();
+  await page.getByLabel("Your public display name").fill("My training name");
   await page.reload();
   await answers.click();
   await expect(page.getByText("3 per week")).toBeVisible();
-  await expect(
-    page.getByText("My training name", { exact: true })
-  ).toBeVisible();
+  await expect(page.getByLabel("Your public display name")).toHaveValue(
+    "My training name"
+  );
   // The capture rig has no callable emulator. Intercept the boundary to verify
   // failure recovery; no production writes and no fake success screen.
   let requests = 0;

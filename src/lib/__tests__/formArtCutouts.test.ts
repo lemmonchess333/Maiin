@@ -12,7 +12,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { FORM_ARTWORK, getReleasedFormArtwork } from "../formArtwork";
 import { FORM_ART_CUTOUTS } from "../formArtCutouts.data";
@@ -79,39 +78,6 @@ describe("form art cut-outs", () => {
     ]);
     // Sized for a card, not a hero: 480 px on the long side at most.
     expect(Math.max(header.width, header.height)).toBeLessThanOrEqual(480);
-  });
-
-  it("draws every exercise's muscles in the one purple", async () => {
-    // The sets came in two, 30 degrees of hue apart, and a list changed
-    // colour row by row. The released frames now share one
-    // (`form-art-shade.py`), and a cut-out keeps its frame's.
-    const off: string[] = [];
-    for (const id of released) {
-      const { data } = await sharp(publicFile(FORM_ART_CUTOUTS[id].src))
-        .raw()
-        .toBuffer({ resolveWithObject: true });
-      const hues: number[] = [];
-      for (let p = 0; p < data.length; p += 4) {
-        const [r, g, b] = [data[p], data[p + 1], data[p + 2]];
-        const spread = b - Math.min(r, g);
-        // Lit muscle: opaque, bluest in blue, and carrying some colour.
-        if (data[p + 3] < 200 || b < r || b < g || spread < 40) continue;
-        hues.push(240 + (60 * (r - g)) / spread);
-      }
-      if (hues.length < 50) continue;
-      hues.sort((a, b) => a - b);
-      const median = hues[hues.length >> 1];
-      if (median < 240 || median > 252) off.push(`${id} ${median.toFixed(0)}`);
-    }
-    expect(off).toEqual([]);
-  }, 60_000);
-
-  it("says where each drawing meets the ground", () => {
-    for (const [id, { floorX, floorW }] of Object.entries(FORM_ART_CUTOUTS)) {
-      expect(floorW, id).toBeGreaterThan(0);
-      expect(floorX - floorW / 2, id).toBeGreaterThanOrEqual(-0.02);
-      expect(floorX + floorW / 2, id).toBeLessThanOrEqual(1.02);
-    }
   });
 
   it("hands out no cut-out cut from a frame other than the card frame", () => {

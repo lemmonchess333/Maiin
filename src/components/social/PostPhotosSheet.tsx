@@ -155,7 +155,7 @@ export default function PostPhotosSheet({
       }}
       title={POST_PHOTOS_COPY.title}
     >
-      <div className="px-[16px] pb-6 space-y-4 overflow-y-auto min-h-0">
+      <div className="px-4 pb-6 space-y-4 overflow-y-auto min-h-0">
         <p className="text-sm text-muted-foreground">
           {POST_PHOTOS_COPY.about}
         </p>

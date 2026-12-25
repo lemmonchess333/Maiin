@@ -101,7 +101,7 @@ describe("range input — the app's only drag control", () => {
       /hsl\(var\(--primary\)\)/
     );
     expect(rule, "the groove must come from a token, not a literal").toMatch(
-      /hsl\(var\(--fill\)\)/
+      /hsl\(var\(--muted\)\)/
     );
   });
 

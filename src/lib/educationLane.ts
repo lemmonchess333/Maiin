@@ -2,9 +2,9 @@
  * Education lane — pure core (#995, tier 3).
  *
  * Tier-3 education surfaces are one-time teaching: the first-visit guide's
- * hints (anchored bubbles, FV1), Home's first-week card, the offer of the
- * widgets, and the "Still on track?" check-in every few weeks (a
- * ContextualTipBanner). The #995 rule is "one dismissible education card visible at a time" — before it, a new user
+ * hints (anchored bubbles, FV1), Home's first-week card, and the "Still on
+ * track?" check-in every few weeks (a ContextualTipBanner). The #995 rule is
+ * "one dismissible education card visible at a time" — before it, a new user
  * saw the welcome card and two tips stacked. FV2 (2026-10-04) removed three
  * tips that no longer reached the people they were written for.
  *
@@ -17,8 +17,7 @@
 
 export interface EducationRegistration {
   id: string;
-  /** Higher wins. Guide hints 35 > first-week card 30 > check-in 12 >
-   *  the widgets' offer 10. */
+  /** Higher wins. Guide hints 35 > first-week card 30 > check-in 12. */
   priority: number;
   /** Card wants to show (its condition holds and it isn't dismissed). */
   eligible: boolean;

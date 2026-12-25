@@ -35,7 +35,6 @@ import { liftPost, liftPostPreview, type LiftForPost } from "@/lib/liftPost";
 import { circuitPost, circuitPostPreview } from "@/lib/circuitPost";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import { joinFacts } from "@/utils/formatters";
 import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
@@ -141,13 +140,13 @@ export default function WorkoutFeedShareSheet({
       dismissible={!posting}
       title="Share to your feed"
     >
-      <div className="px-4 pb-5 pt-3 space-y-4">
-        <div className="rounded-xl bg-muted px-3.5 py-3">
+      <div className="px-5 pb-5 pt-3 space-y-4">
+        <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <p className="text-sm font-semibold text-foreground truncate">
             {title}
           </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {joinFacts(preview.meta)}
+          <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+            {preview.meta.join(" · ")}
           </p>
         </div>
 
@@ -162,7 +161,7 @@ export default function WorkoutFeedShareSheet({
             className="ds-input resize-none text-sm"
           />
           {caption.length > 0 && (
-            <span className="absolute bottom-2 right-3 text-caption font-mono text-muted-foreground">
+            <span className="absolute bottom-2 right-3 text-caption font-mono tabular-nums text-muted-foreground">
               {caption.length}/{CAPTION_MAX}
             </span>
           )}

@@ -179,7 +179,6 @@ export default function RaceGoalPlanner({
             {keepDroppedRace && (
               <Button
                 variant="outline"
-                on="page"
                 size="md"
                 onClick={keepDroppedRace.onKeep}
               >
@@ -305,7 +304,7 @@ export default function RaceGoalPlanner({
               <span className="font-medium text-foreground">
                 {state.recommendedRunDays}
               </span>{" "}
-              run {state.recommendedRunDays === 1 ? "day" : "days"} a week
+              run {state.recommendedRunDays === 1 ? "day" : "days"} / week
               {state.doubleDays > 0 && (
                 <>
                   {" · "}

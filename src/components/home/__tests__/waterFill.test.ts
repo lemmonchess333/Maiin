@@ -5,27 +5,27 @@
  * tile.
  */
 import { describe, expect, it } from "vitest";
-import { WATER_SURFACE, waterFillBackground } from "../waterFill";
+import { waterFillBackground } from "../waterFill";
 
-/** The gradient's stops: which strength, and where. */
-function stops(background: string): string[] {
-  return [
-    ...background.matchAll(
-      /(transparent|--water-surface|--water-deep)(?:, [\d.]+\)\))?\s+([\d.]+(?:px|%))/g
-    ),
-  ].map((m) => `${m[1]} ${m[2]}`);
+/** The gradient's stops, as [alpha, position %]. */
+function stops(background: string): [number, number][] {
+  return [...background.matchAll(/rgba\([^)]*,\s*([\d.]+)\)\s+([\d.]+)%/g)].map(
+    (m) => [Number(m[1]), Number(m[2])]
+  );
 }
 
 describe("the water fill's colour", () => {
-  it("starts where the wave ends, in the wave's own tint, so no line crosses the water", () => {
-    // The wave covers the fill's first 12 px and fades over the last 4. Started at the top, and
-    // paler, the fill showed the wave's flat foot as a seam.
+  it("runs from the light surface to the deep tint at the water's own depth", () => {
     expect(stops(waterFillBackground(25))).toEqual([
-      "transparent 8px",
-      "--water-surface 12px",
-      "--water-deep 25.00%",
+      [0.08, 0],
+      [0.15, 15],
+      [0.25, 25],
     ]);
-    expect(waterFillBackground(25)).toContain(`${WATER_SURFACE} 12px`);
+    expect(stops(waterFillBackground(80))).toEqual([
+      [0.08, 0],
+      [0.15, 48],
+      [0.25, 80],
+    ]);
   });
 
   it("is top to bottom, so the element's top is the surface", () => {
@@ -34,6 +34,6 @@ describe("the water fill's colour", () => {
 
   it("is nothing with no water, and stops at a full tile", () => {
     expect(waterFillBackground(0)).toBe("transparent");
-    expect(stops(waterFillBackground(130)).at(-1)).toBe("--water-deep 100.00%");
+    expect(stops(waterFillBackground(130)).at(-1)).toEqual([0.25, 100]);
   });
 });

@@ -24,57 +24,15 @@ export type ButtonVariant =
 
 export type ButtonSize = "sm" | "md" | "lg";
 
-/** What a quiet button stands on. A grey fill is the button on a white
- *  card; on light's grey page the same button is a white plate, as iOS
- *  draws one. Dark draws both the same. It only changes the variants with
- *  no fill of their own (`secondary`, `outline`). */
-export type ButtonGround = "card" | "page";
-
-/** How far a thing gives under a finger, and how fast: a card by 2%, a
- *  button by 3%, a round one by 5%, each in 120 ms. A big surface moves
- *  less because the same percentage is more pixels on it. */
-export const PRESS_CARD =
-  "active:scale-[0.98] transition-transform duration-[120ms]";
-export const PRESS_BUTTON =
-  "active:scale-[0.97] transition-transform duration-[120ms]";
-export const PRESS_ROUND =
-  "active:scale-[0.95] transition-transform duration-[120ms]";
-/** A card that is a photograph also darkens by 12%: its edge is the
- *  picture's own, so the 2% alone is easy to miss. */
-export const PRESS_PHOTO =
-  "active:scale-[0.98] active:brightness-[0.88] transition-[transform,scale,filter] duration-[120ms]";
-
-/** One option in a list of choices. Not picked, it is a quiet grey tile;
- *  picked, a white one with a solid line round it, whatever the choice is
- *  about: a sport's tint here said "running" where it meant "chosen". Put
- *  an `OptionMark` inside it. An option that stands on the page (setup) is
- *  a card there, so it is white before it is picked too. */
-export function optionTile(picked: boolean, on: ButtonGround = "card"): string {
-  if (picked) return "border border-primary bg-card ring-1 ring-primary";
-  return on === "page"
-    ? "border border-transparent bg-card surface-flat"
-    : "border border-transparent bg-muted";
-}
-
-/** A group on a sheet: a sheet stands on the page's own grey, so in light a
- *  group on it is a white card, as it is on a page. The grey box it was
- *  parted from the sheet by 1.06:1. Dark keeps its quiet tile. */
-export const SHEET_TILE =
-  "bg-card surface-flat dark:bg-muted/50 dark:shadow-none";
-
 const BASE_CLASSES = [
   // layout
   "inline-flex items-center justify-center",
   // shape + typography
   "rounded-xl font-semibold select-none",
-  PRESS_BUTTON,
+  // press feedback (canonical 0.97 from the design system)
+  "active:scale-[0.97] transition-transform duration-150",
   // disabled state
-  // A plain grey plate with grey words, whatever the variant. At half
-  // opacity the filled button came out as the picked chip's own grey, so
-  // a button that could not be pressed read as one already chosen. A busy
-  // button is not one of these: it keeps its colour under its spinner.
-  "disabled:not-aria-busy:bg-foreground/8 disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none",
-  "disabled:cursor-not-allowed disabled:pointer-events-none",
+  "disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
   // focus ring — focus-visible so mouse clicks don't draw the ring
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
@@ -94,12 +52,21 @@ const BASE_CLASSES = [
  * (the prior `${THEME.running}1A` — 1A hex alpha ≈ 10%). The token is
  * theme-invariant — coral is a fixed sport-coding identity, identical in
  * light and dark. */
-/** The edge a field takes, and an outline's one meaning: type, or choose,
- *  here (DESIGN_GUIDE §7). `--control-edge` is 3:1 on the card and the
- *  page in light. On dark it is the hairline `.ds-input` rests on: the
- *  muted fill shows the box, and the field's label or figure says what it
- *  is, so no bright outline is drawn. */
-export const FIELD_EDGE = "border border-control-edge";
+/** The edge a secondary pill takes where it sits on the white card: the
+ *  muted fill reads ~1.06:1 there in light, so the boundary carries the
+ *  3:1 a control needs (muted-foreground/80 measures 3.2:1 or more on
+ *  every light surface). Dark has no border at all: the variant's
+ *  `chip-edge` is its edge, and a border under it, even a transparent
+ *  one, would push that lit line a pixel in from the pill's rim. */
+export const SECONDARY_ON_CARD_EDGE =
+  "border border-muted-foreground/80 dark:border-0";
+
+/** The edge a field takes. In light its box reads 3:1 against the card
+ *  (muted-foreground/80: 3.3:1). In dark it is the hairline `.ds-input`
+ *  rests on: the muted fill shows the box, and the field's label or
+ *  figure says what it is, so no bright outline is drawn. */
+export const FIELD_EDGE =
+  "border border-muted-foreground/80 dark:border-border";
 
 /** A field's keyboard focus, the house outline (2px primary, offset 2).
  *  The global input `:focus` rule clears outlines unlayered, so these
@@ -132,25 +99,22 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   "destructive-tinted":
     "bg-destructive/10 text-destructive-strong hover:bg-destructive/20 chip-edge",
   ghost: "bg-transparent text-foreground hover:bg-muted",
-  // Light has no outlined buttons: a labelled button is told by its fill,
-  // so this is the secondary pill there. Dark keeps the hairline.
-  outline:
-    "bg-muted text-foreground border border-transparent hover:bg-muted/80 dark:bg-transparent dark:border-border dark:hover:bg-muted",
+  outline: "bg-transparent text-foreground border border-border hover:bg-muted",
   // Filled coral CTA. The fill is --running-fill, NOT the bare identity:
-  // the identity is under 4.5:1 with white on it. The identity itself still drives every
+  // white on #D4637A is 3.58:1. The identity itself still drives every
   // tint.
   sport: "bg-running-fill text-white hover:bg-running-fill/90",
   // 10% coral tint surface + the AA coral TEXT step — pairs with the
   // standard destructive variant for sport-discipline actions that aren't
   // genuinely destructive. The tint is the identity coral; the label is
-  // `--running-strong`, because the identity itself is under 4.5:1 on
-  // that tint over the page background (RunDetail / RunSummary render
+  // `--running-strong`, because the identity itself only reaches 2.74:1
+  // on that tint over the page background (RunDetail / RunSummary render
   // these buttons directly on the canvas, not inside a card).
   "sport-tinted":
     "bg-running/10 text-running-strong hover:bg-running/15 chip-edge",
-  // Nutrition domain CTA. Filled uses `--nutrition-fill` under white
-  // text, as `sport` uses `--running-fill`; the identity orange is too
-  // light for white text. The tinted
+  // Nutrition domain CTA. Filled uses `--nutrition-fill` (#B45309) under
+  // white text, as `sport` uses `--running-fill`; the identity orange
+  // (#D9884E) is too light for white text. The tinted
   // surface is the identity orange at 10%, with the theme-aware
   // `--nutrition-strong` text step on top.
   nutrition: "bg-nutrition-fill text-white hover:bg-nutrition-fill/90",
@@ -163,19 +127,6 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-lifting/10 text-lifting-strong hover:bg-lifting/12 chip-edge",
   neutral: NEUTRAL,
 };
-
-const ON_PAGE: Partial<Record<ButtonVariant, string>> & {
-  secondary: string;
-} = {
-  secondary:
-    "bg-card text-foreground surface-flat hover:bg-card/80 dark:bg-muted dark:chip-edge dark:hover:bg-muted/80",
-  outline:
-    "bg-card text-foreground surface-flat hover:bg-card/80 border border-transparent dark:bg-transparent dark:border-border dark:shadow-none dark:hover:bg-muted",
-};
-
-/** A quiet button on the page, or on a sheet, which is the page's own grey
- *  in light: for `ChoiceSheet`, which sizes its own rows. */
-export const SECONDARY_ON_PAGE = ON_PAGE.secondary;
 
 /**
  * Size → height + padding + text + icon gap. `md` is the canonical
@@ -211,20 +162,18 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 export function buttonClasses(opts?: {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  on?: ButtonGround;
   fullWidth?: boolean;
   className?: string;
 }): string {
   const {
     variant = "primary",
     size = "md",
-    on = "card",
     fullWidth = false,
     className,
   } = opts ?? {};
   return cn(
     BASE_CLASSES,
-    (on === "page" && ON_PAGE[variant]) || VARIANT_CLASSES[variant],
+    VARIANT_CLASSES[variant],
     SIZE_CLASSES[size],
     fullWidth && "w-full",
     className

@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { groupText } from "@/test/localeGrouping";
-import { THEME, dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 
 const mockUsePerformanceWeeks = vi.fn();
 // Chart telemetry is unrelated here. Keep its provider outside the
@@ -227,7 +227,7 @@ describe("PerformanceDetails: the score while the baseline forms", () => {
       container
         .querySelector("svg circle[stroke-dasharray]")
         ?.getAttribute("stroke")
-    ).toBe(dataColour("lifting"));
+    ).toBe(THEME.brand);
   });
 });
 

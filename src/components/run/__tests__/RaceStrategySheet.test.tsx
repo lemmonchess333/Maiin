@@ -22,7 +22,7 @@ describe("RaceStrategySheet", () => {
     );
 
     expect(screen.getAllByText("3:30:00").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/Fuelling checklist/i)).toBeInTheDocument();
+    expect(screen.getByText(/Fueling checklist/i)).toBeInTheDocument();
     expect(screen.getByText(/60–90 g\/hr/i)).toBeInTheDocument();
 
     fireEvent.click(
@@ -32,7 +32,7 @@ describe("RaceStrategySheet", () => {
 
     // Switching to 5K hides the in-race gel schedule
     fireEvent.click(screen.getByRole("button", { name: "5K" }));
-    expect(screen.queryByText(/Fuelling checklist/i)).toBeNull();
+    expect(screen.queryByText(/Fueling checklist/i)).toBeNull();
     expect(screen.getByText(/Under 75 minutes/i)).toBeInTheDocument();
   });
 });

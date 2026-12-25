@@ -64,9 +64,9 @@ describe("StretchedLine — the one line when a target climbs past its range (Pg
       span.className,
     ]);
     expect(numbers).toEqual([
-      ["19", "font-mono"],
-      ["10", "font-mono"],
-      ["12.5", "font-mono"],
+      ["19", "font-mono tabular-nums"],
+      ["10", "font-mono tabular-nums"],
+      ["12.5", "font-mono tabular-nums"],
     ]);
   });
 

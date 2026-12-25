@@ -42,9 +42,9 @@ import {
   type OnboardingDraft,
 } from "@/lib/onboardingDraft";
 
-/** Every answer given, on the numbers step, with no name chosen yet. */
+/** Every answer given, at the review, with no name chosen yet. */
 const draft: OnboardingDraft = {
-  step: 5,
+  step: 7,
   primaryGoal: "strength",
   daysPerWeek: 3,
   equipment: "full_gym",
@@ -74,7 +74,7 @@ const show = () => (
   </MemoryRouter>
 );
 const nameField = () =>
-  screen.getByLabelText("What should we call you?") as HTMLInputElement;
+  screen.getByLabelText("Your public display name") as HTMLInputElement;
 
 beforeEach(() => {
   localStorage.clear();

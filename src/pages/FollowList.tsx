@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { Search, UserMinus, Users } from "lucide-react";
+import { ChevronLeft, Search, UserMinus, Users } from "lucide-react";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import {
@@ -16,7 +16,6 @@ import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import FollowButton from "@/components/social/FollowButton";
-import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -143,15 +142,18 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex min-w-0 items-center gap-1">
-        <BackButton
-          onClick={() => {
-            haptic("light");
-            goBackOr(navigate, "/social");
-          }}
-        />
-        <h1 className="min-w-0 text-h1 font-extrabold break-words">{title}</h1>
-      </div>
+      <Button
+        onClick={() => {
+          haptic("light");
+          goBackOr(navigate, "/social");
+        }}
+        variant="ghost"
+        leftIcon={<ChevronLeft className="size-4" />}
+        className="-ml-2 text-muted-foreground hover:text-foreground"
+      >
+        Back
+      </Button>
+      <h1 className="text-h1 font-extrabold tracking-tight">{title}</h1>
       <SegmentedControl
         ariaLabel="Followers or following"
         options={[
@@ -192,16 +194,13 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           }}
         />
       ) : status === "loading" ? (
-        <ul
-          aria-label={`Loading ${title.toLowerCase()}`}
-          className="rounded-2xl bg-card px-4 surface-flat"
-        >
+        <ul aria-label={`Loading ${title.toLowerCase()}`} className="space-y-2">
           {[0, 1, 2].map((i) => (
             <li
               key={i}
-              className="row-divider flex min-h-[68px] items-center gap-3 py-3 [--row-start:56px] [--row-end:0px]"
+              className="flex items-center gap-3 rounded-xl bg-card p-3 surface-flat"
             >
-              <Skeleton className="size-11 rounded-full" />
+              <Skeleton className="size-10 rounded-full" />
               <Skeleton className="h-4 w-32 rounded" />
             </li>
           ))}
@@ -226,14 +225,11 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
         />
       ) : (
         <>
-          <ul
-            aria-label={title}
-            className="rounded-2xl bg-card px-4 surface-flat"
-          >
+          <ul aria-label={title} className="space-y-2">
             {shown.map((person) => (
               <li
                 key={person.uid}
-                className="row-divider flex flex-wrap items-center gap-3 py-3 [--row-start:56px] [--row-end:0px]"
+                className="flex flex-wrap items-center gap-3 rounded-xl bg-card p-3 surface-flat"
               >
                 <Link
                   to={`/user/${person.uid}`}
@@ -243,11 +239,11 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
                     uid={person.uid}
                     photoURL={person.photoURL}
                     displayName={person.displayName}
-                    size="lg"
+                    size="md"
                   />
                   <span
                     dir="auto"
-                    className="min-w-0 flex-1 break-words text-base font-semibold text-foreground"
+                    className="min-w-0 flex-1 break-words text-sm font-medium text-foreground"
                   >
                     {person.displayName}
                   </span>
@@ -270,7 +266,6 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           {next && (
             <Button
               variant="secondary"
-              on="page"
               fullWidth
               loading={more}
               onClick={() => void loadMore()}

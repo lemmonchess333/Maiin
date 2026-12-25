@@ -71,22 +71,71 @@
   isolation: isolate;
   pointer-events: auto;
   background: var(--surface-solid);
-  /* Light: a plain frosted capsule, white over a static blur, its edge the
-     hairline in `--ds-shadow-nav` (DESIGN_DECISIONS §14al). The glass
-     below (dome sheen, Fresnel rim, caustic, refraction) is dark's, where
-     it reads as light on glass; over white it read as smudged grey. */
+  /* Apple Liquid Glass capsule: optical translucent core with top-to-bottom
+     convex dome sheen, asymmetric Fresnel meniscus rim (`::before`), live
+     edge-caustic spill tracking the active droplet (`--lens-x-pct`), and
+     Snell's-law SVG backdrop refraction on Chromium (`[data-refract="true"]`). */
   background-color: color-mix(
     in srgb,
     var(--surface-solid) var(--nav-surface-opacity),
     transparent
   );
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(0, 0, 0, 0.03) 100%
+  );
   border: 1px solid var(--glass-border);
   box-shadow:
     var(--ds-shadow-nav),
-    inset 0 0 0 1px rgb(255 255 255 / 0.7);
+    inset 0 1.5px 0.5px var(--nav-frost-highlight),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42);
   /* Keep the standard declaration last so CSS optimisation retains it. */
-  -webkit-backdrop-filter: blur(28px) saturate(1.8);
-  backdrop-filter: blur(28px) saturate(1.8);
+  -webkit-backdrop-filter: blur(32px) saturate(1.9) brightness(1.03);
+  backdrop-filter: blur(32px) saturate(1.9) brightness(1.03);
+}
+
+/* 1.5px directional Fresnel meniscus rim + live caustic spill following the
+   moving droplet's X coordinate (`--lens-x-pct`). */
+.bottom-nav-frost::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(
+      28% 85% at var(--lens-x-pct, 50%) 0%,
+      rgba(255, 255, 255, 1) 0%,
+      rgba(255, 255, 255, 0.35) 55%,
+      transparent 100%
+    ),
+    radial-gradient(
+      24% 75% at var(--lens-x-pct, 50%) 100%,
+      rgba(255, 255, 255, 0.72) 0%,
+      transparent 80%
+    ),
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(255, 255, 255, 0.22) 34%,
+      rgba(0, 0, 0, 0.05) 62%,
+      rgba(255, 255, 255, 0.65) 100%
+    );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.bottom-nav-frost[data-refract="true"] {
+  backdrop-filter: url(#tropos-glass-capsule) blur(10px) saturate(1.95)
+    brightness(1.03);
 }
 
 .dark .bottom-nav-frost {
@@ -105,21 +154,7 @@
   backdrop-filter: blur(32px) saturate(1.85) brightness(1.1);
 }
 
-/* Dark's 1.5px meniscus rim, with the light that follows the moving lens
-   (`--lens-x-pct`). Light's bar has neither. */
 .dark .bottom-nav-frost::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1.5px;
-  pointer-events: none;
-  z-index: 2;
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
   background:
     radial-gradient(
       30% 90% at var(--lens-x-pct, 50%) 0%,
@@ -151,10 +186,20 @@
 }
 
 .bottom-nav-pill {
-  /* The open tab's lens. Light: one flat grey, as UIKit fills a picked
-     tab, dark enough to show with a white card scrolling under it. */
-  background: rgb(118 118 128 / 0.16);
-  box-shadow: none;
+  /* Liquid Glass active lens — neutral optical crystal (DS10 call 1).
+     In light mode a subtle smoked-crystal tint keeps the open tab
+     unmistakable even when pure-white cards scroll directly beneath. */
+  background: var(--surface-solid);
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.045) 0%,
+    rgba(0, 0, 0, 0.095) 100%
+  );
+  box-shadow:
+    0 2px 8px -2px rgba(0, 0, 0, 0.11),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.05);
 }
 
 .dark .bottom-nav-pill {
@@ -190,13 +235,21 @@
 
 /* Parallax specular dome crescent inside the droplet — shifts opposite
    horizontal velocity (`--lens-vx`) like light gliding across curved crystal. */
-
-.dark .bottom-nav-lens::before {
+.bottom-nav-lens::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
+  background: radial-gradient(
+    80% 58% at calc(50% + var(--lens-vx, 0) * 18%) 8%,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.14) 55%,
+    transparent 100%
+  );
+}
+
+.dark .bottom-nav-lens::before {
   background: radial-gradient(
     78% 58% at calc(50% + var(--lens-vx, 0) * 18%) 6%,
     rgba(255, 255, 255, 0.34) 0%,
@@ -206,19 +259,28 @@
 }
 
 /* Asymmetric 1.5px Fresnel crystal rim on the gliding droplet. */
-
-.dark .bottom-nav-lens::after {
+.bottom-nav-lens::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1.5px;
   pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(255, 255, 255, 0.16) 38%,
+    rgba(0, 0, 0, 0.05) 66%,
+    rgba(255, 255, 255, 0.72) 100%
+  );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
+}
+
+.dark .bottom-nav-lens::after {
   background: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.56) 0%,
@@ -228,9 +290,22 @@
   );
 }
 
+.bottom-nav-lens[data-refract="true"] {
+  backdrop-filter: url(#tropos-glass-lens) blur(2px) saturate(2.1)
+    brightness(1.06);
+}
+
 .dark .bottom-nav-lens[data-refract="true"] {
   backdrop-filter: url(#tropos-glass-lens) blur(2px) saturate(2.05)
     brightness(1.1);
+}
+
+.bottom-nav-lens[data-pressed="true"] {
+  box-shadow:
+    0 4px 14px -2px rgba(0, 0, 0, 0.16),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
 }
 
 .dark .bottom-nav-lens[data-pressed="true"] {
@@ -243,6 +318,20 @@
 
 /* Scrubbing crystal magnifier mode: ultra-clear droplet with brighter
    Fresnel rim, lifted shadow, and heightened optical refraction. */
+.bottom-nav-lens[data-scrubbing="true"] {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  box-shadow:
+    0 8px 22px -3px rgba(0, 0, 0, 0.2),
+    0 0 0 0.5px rgba(0, 0, 0, 0.09),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.07);
+  -webkit-backdrop-filter: brightness(1.08) contrast(1.06) saturate(1.4);
+  backdrop-filter: brightness(1.08) contrast(1.06) saturate(1.4);
+}
 
 .dark .bottom-nav-lens[data-scrubbing="true"] {
   background: linear-gradient(
@@ -257,6 +346,11 @@
     inset 0 -1px 0 rgba(255, 255, 255, 0.14);
   -webkit-backdrop-filter: brightness(1.16) contrast(1.08) saturate(1.45);
   backdrop-filter: brightness(1.16) contrast(1.08) saturate(1.45);
+}
+
+.bottom-nav-lens[data-refract="true"][data-scrubbing="true"] {
+  backdrop-filter: url(#tropos-glass-lens) blur(0.5px) saturate(2.25)
+    brightness(1.12);
 }
 
 .dark .bottom-nav-lens[data-refract="true"][data-scrubbing="true"] {
@@ -431,7 +525,7 @@
 
 /* ─── PRESSABLE (tap feedback) ──────────────────────────────── */
 .pressable {
-  transition: transform 120ms var(--ease-out);
+  transition: transform 150ms var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
 .pressable:active {
@@ -795,9 +889,7 @@ select.ds-input:focus {
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  /* The button is a step away from the words it follows: at 10px it read as
-     a fourth line of them. */
-  gap: 20px;
+  gap: 10px;
 }
 .welcome-copy::before {
   content: "";
@@ -888,7 +980,9 @@ select.ds-input:focus {
    its rounded top. No sheet draws a top border of its own, so the edge is
    never doubled (`sheetToastGlass.test.ts`). */
 .sheet-surface {
-  box-shadow: 0 -14px 38px -8px rgba(16, 16, 24, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 -14px 38px -8px rgba(16, 16, 24, 0.16);
 }
 .dark .sheet-surface {
   box-shadow:
@@ -963,18 +1057,6 @@ select.ds-input:focus {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
-/* Light: the scrolled title is a title on the bar, not a second capsule
-   floating on it. */
-:root:not(.dark) .compact-header-veil .liquid-glass-pill {
-  background: none;
-  border-color: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-:root:not(.dark) .compact-header-veil .liquid-glass-pill::before {
-  display: none;
-}
 .dark .liquid-glass-pill {
   background-image: linear-gradient(
     180deg,
@@ -999,22 +1081,12 @@ select.ds-input:focus {
   );
 }
 
-/* The bar behind `PageShell`'s title, once the page has scrolled. On dark
-   it is a veil under a glass pill: it holds solid through the pill's height and fades only in
+/* The veil behind `PageShell`'s floating title pill, once the page has
+   scrolled. It holds solid through the pill's height and fades only in
    the 1.5rem below it (the bar's bottom padding), so a card scrolled up
    under the pill is covered beside it, not legible through it, as an iOS
    navigation bar covers what scrolls under it. */
 .compact-header-veil {
-  /* Light: solid page colour down to a hairline, 16px short of the bar's
-     own foot. A soft fade over a white page smeared whatever was dark
-     under it (Train's photograph) into grey. */
-  background:
-    linear-gradient(hsl(var(--background)), hsl(var(--background))) top / 100%
-      calc(100% - 16px) no-repeat,
-    linear-gradient(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.1)) left 0 bottom 15.5px /
-      100% 0.5px no-repeat;
-}
-.dark .compact-header-veil {
   background: linear-gradient(
     to bottom,
     hsl(var(--background) / 0.97) 0%,
@@ -1022,7 +1094,7 @@ select.ds-input:focus {
     hsl(var(--background) / 0) 100%
   );
 }
-.dark .compact-header-veil::before {
+.compact-header-veil::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1043,35 +1115,32 @@ select.ds-input:focus {
     transparent 100%
   );
 }
-:root[data-reduced-transparency].dark .compact-header-veil::before {
+:root[data-reduced-transparency] .compact-header-veil::before {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-/* The sticky bar of a pushed screen: solid in light, frosted on dark. */
+/* Sticky frosted navigation bar for pushed 2-deep settings and detail screens. */
 .pushed-nav-bar {
-  background-color: hsl(var(--background));
-}
-.dark .pushed-nav-bar {
   background-color: hsl(var(--background) / 0.88);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   backdrop-filter: blur(18px) saturate(1.4);
 }
-:root[data-reduced-transparency].dark .pushed-nav-bar {
+:root[data-reduced-transparency] .pushed-nav-bar {
   background-color: hsl(var(--background));
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-/* A SegmentedControl's thumb: a white plate with a contact shadow in
-   light, a grey one with a lit rim on dark. `segment-chip-surface` is a
-   picked chip that stands with no track round it: grey in both themes, so
-   it takes dark's rim and, in light, nothing. */
+/* Selected pill specular depth inside `SegmentedControl` tracks (neutral
+   chrome per DS10 — preserves `bg-segment-selected` fill verbatim). */
 .segment-pill-surface {
-  box-shadow: var(--ds-shadow-thumb);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 2px 6px -1px rgba(0, 0, 0, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.1);
 }
-.dark .segment-pill-surface,
-.dark .segment-chip-surface {
+.dark .segment-pill-surface {
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
@@ -1269,19 +1338,10 @@ html.booting #boot-splash {
   pointer-events: none;
 }
 /* The ground behind the mark, its own layer so it can fade while the
-   mark stays solid on its way into Home's header. It is the page's own
-   colour in the theme the launch opened in (`data-launch`, set once by
-   public/init.js), as the native launch image is. The page can still turn
-   while the app loads, when the account's theme is not the one this phone
-   last drew, and the overlay hides that rather than flashing with it. */
-.launch-splash {
-  --launch: var(--launch-dark);
-  --launch-mark: var(--launch-dark-mark);
-}
-html[data-launch="light"] .launch-splash {
-  --launch: var(--launch-light);
-  --launch-mark: var(--launch-light-mark);
-}
+   mark stays solid on its way into Home's header. The launch colour in
+   both themes, as the native launch image is: the theme can change while
+   the app loads (a light-mode user's page turns light once the profile
+   arrives), and the overlay hides that rather than flashing with it. */
 .launch-splash-ground {
   position: absolute;
   inset: 0;
@@ -1292,7 +1352,7 @@ html[data-launch="light"] .launch-splash {
   display: block;
   height: calc(max(100vw, 100vh) * 0.111);
   width: auto;
-  color: hsl(var(--launch-mark));
+  color: hsl(var(--lifting));
 }
 /* The mark's moving parts (LaunchSplash), each a layer of its own that
    only transform and opacity move, so the browser can run the motion off
@@ -1311,7 +1371,7 @@ html[data-launch="light"] .launch-splash {
   position: absolute;
   inset: 0;
   opacity: 0;
-  color: hsl(var(--launch-mark));
+  color: hsl(var(--lifting));
   will-change: transform, opacity;
 }
 .launch-splash-stem > svg {
@@ -1327,15 +1387,12 @@ html.launching [data-brand-mark] {
 
 /* The white anatomical drawings keep their exact source palette. A small
    neutral edge shadow helps them read on light cards, including list-size
-   cutouts. On a dark one the man reads by himself, but his kit is near
-   black: a bench, a cable stack and a plate were lost in the card, so it
-   has the same hairline in the light colour. The drawing itself is not
-   brightened: half of its white was already at the top, and lost its ink. */
+   cutouts; dark surfaces already provide the needed silhouette contrast. */
 .exercise-drawing {
   filter: drop-shadow(0 0 0.65px hsl(var(--foreground) / 0.5));
 }
 .dark .exercise-drawing {
-  filter: drop-shadow(0 0 0.5px hsl(var(--foreground) / 0.8));
+  filter: none;
 }
 
 /* The muscle maps' man is the same drawing, so he takes the same hairline:
@@ -1468,56 +1525,6 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Setup's plan reveal and Save your plan (Onboarding): the plan's photograph
-   across the top of the screen, from behind the clock, with setup's own
-   header on it and the page coming up over its foot, as Home's does. */
-.reveal-hero {
-  position: relative;
-  isolation: isolate;
-  /* The page's shoulder is the space under it. */
-  margin: 0 -16px;
-}
-.reveal-hero__stage {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
-  min-height: calc(304px + max(1rem, var(--safe-top)));
-  padding: max(1rem, var(--safe-top)) 16px 40px;
-}
-.reveal-hero--short .reveal-hero__stage {
-  gap: 20px;
-  min-height: calc(212px + max(1rem, var(--safe-top)));
-}
-.reveal-hero::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 25px;
-  border-radius: 24px 24px 0 0;
-  background: hsl(var(--background));
-  pointer-events: none;
-}
-/* What scrolls passes under the clock: dark while the photograph is there,
-   the page's own colour after it, nothing at rest. */
-.reveal-clock {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  height: var(--safe-top);
-  margin-bottom: calc(-1 * var(--safe-top));
-  background: hsl(var(--background));
-  pointer-events: none;
-}
-:root[data-cover] .reveal-clock {
-  background: hsl(var(--stage) / 0.84);
-}
-:root[data-cover="top"] .reveal-clock {
-  opacity: 0;
-}
-
 /* The ground a drawn figure stands on: a short, flat shadow under its
    feet, so the figure sits on the page instead of floating. */
 .figure-floor {
@@ -1546,22 +1553,29 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Food's day, the wheel over its week and its macros, in light: one white
-   card. On the pale page the arc's grey track all but went. Dark keeps the
-   wheel on the page, where the track reads by itself. Nothing glows behind
-   the wheel in either theme. */
-:root:not(.dark) .food-day-card {
-  border-radius: 22px;
-  padding: 8px 16px 14px;
-  background-color: hsl(var(--card));
-  box-shadow: var(--ds-shadow-flat);
+/* Warm ambient radial glow behind Food's calorie wheel so the hero carries
+   the nutrition hue clearly in both themes, including at 0 kcal logged. */
+.food-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--nutrition) / 0.1),
+    hsl(var(--nutrition) / 0.03) 58%,
+    transparent
+  );
+}
+.dark .food-hero-glow {
+  background: radial-gradient(
+    closest-side,
+    hsl(var(--nutrition) / 0.13),
+    hsl(var(--nutrition) / 0.04) 58%,
+    transparent
+  );
 }
 
 /* ─── A SESSION'S COLOUR WASH ───────────────────────────────────
    The small session card's directional bleed, anchored behind Tropos's own
    form art at its right (`SessionCommandCard`, `TrainingBlockCard`).
-   In light the colour is the wash alone: its edge is every other white
-   card's, not a tinted rim. Single sport hue only (--lifting purple or --running coral), fading to 0%
+   Single sport hue only (--lifting purple or --running coral), fading to 0%
    before left-aligned copy so text sits on pure --card ground in both light
    and dark modes. */
 .session-bleed-card {
@@ -1575,8 +1589,11 @@ html.launching [data-brand-mark] {
     hsl(var(--lifting) / 0) 76%
   );
   box-shadow:
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
-    var(--ds-shadow-card);
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 0 0 1px hsl(var(--lifting) / 0.16),
+    0 1px 2px rgb(16 16 24 / 0.07),
+    0 8px 24px -6px hsl(var(--lifting) / 0.14);
 }
 .dark .session-bleed-card--lift {
   background-image: radial-gradient(
@@ -1600,8 +1617,11 @@ html.launching [data-brand-mark] {
     hsl(var(--running) / 0) 76%
   );
   box-shadow:
-    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
-    var(--ds-shadow-card);
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    inset 0 0 0 1px hsl(var(--running) / 0.16),
+    0 1px 2px rgb(16 16 24 / 0.07),
+    0 8px 24px -6px hsl(var(--running) / 0.14);
 }
 .dark .session-bleed-card--run {
   background-image: radial-gradient(
@@ -1648,8 +1668,6 @@ html.launching [data-brand-mark] {
    screen, `--cover-left` and `--cover-right` out to its sides. */
 .photo-hero {
   --cover-ground: 240 10% 6%; /* the dark page, in both themes */
-  /* How far the photograph runs on below the hero, under the page. */
-  --cover-foot: 0px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1662,10 +1680,6 @@ html.launching [data-brand-mark] {
 .dark .photo-hero {
   padding-bottom: 4px;
 }
-/* The head of a page that is read under it (a Space). */
-.photo-hero--short {
-  min-height: calc(clamp(320px, 46svh, 420px) - var(--cover-top, 0px));
-}
 /* Behind the page and its header, which are drawn over it: the hero makes
    no stacking context, and nothing above it may (a transform on a parent
    would also move the photograph's edges to that parent's). */
@@ -1674,38 +1688,18 @@ html.launching [data-brand-mark] {
   z-index: -1;
   top: calc(-1 * var(--cover-top, 0px));
   right: calc(-1 * var(--cover-right, 0px));
-  bottom: calc(-1 * var(--cover-foot));
+  bottom: 0;
   left: calc(-1 * var(--cover-left, 0px));
   overflow: hidden;
   background-color: hsl(var(--cover-ground));
+  border-radius: 0 0 28px 28px;
   pointer-events: none;
 }
-/* On the dark page the photograph fades into the page itself. On the light
-   one the page comes up over its foot with a round shoulder each side, as a
-   sheet does, so the page is one white-grey sheet and the photograph is what
-   is behind it. The photograph had round corners of its own at its foot,
-   which left it hanging above a page it never met. */
-@media (max-width: 767px) {
-  :root:not(.dark) .photo-hero:not(.photo-hero--card) {
-    --cover-foot: 28px;
-  }
-  :root:not(.dark) .photo-hero:not(.photo-hero--card)::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    top: 100%;
-    right: calc(-1 * var(--cover-right, 0px));
-    left: calc(-1 * var(--cover-left, 0px));
-    /* 1px past the photograph's foot, so no dark line shows between. */
-    height: calc(var(--cover-foot) + 1px);
-    border-radius: 28px 28px 0 0;
-    background: hsl(var(--background));
-    pointer-events: none;
-  }
+/* On the dark page the photograph fades into the page itself. */
+.dark .photo-hero__photo {
+  border-radius: 0;
 }
 .photo-hero__photo img {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1715,19 +1709,6 @@ html.launching [data-brand-mark] {
 }
 .photo-hero__photo img[data-shown] {
   opacity: 1;
-}
-/* Another day's photograph comes in over the one before it, which stays
-   whole underneath until it has. */
-.photo-hero__photo img[data-over] {
-  transition: none;
-}
-.photo-hero__photo img[data-over][data-shown] {
-  animation: photo-over 240ms var(--ease-out);
-}
-@keyframes photo-over {
-  from {
-    opacity: 0;
-  }
 }
 /* The header's shade: the date, the plan's week and the clock at 4.5:1 or
    more over the brightest spot of every photograph in the set
@@ -1753,34 +1734,13 @@ html.launching [data-brand-mark] {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
-  height: calc(var(--cover-words, 230px) + 150px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 150px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
     hsl(var(--cover-ground) / 0.2) 60px,
     hsl(var(--cover-ground) / 0.62) 140px,
     hsl(var(--cover-ground) / 0.84) 210px,
-    hsl(var(--cover-ground)) 100%
-  );
-}
-/* A short one has discs of their own at its top, not words, so only the
-   status bar is shaded there, and the words' shade starts nearer them:
-   both at full height left no part of the picture as it was taken. */
-.photo-hero--short > .photo-hero__photo::after {
-  height: calc(var(--safe-top) + 72px);
-  background: linear-gradient(
-    to bottom,
-    hsl(var(--cover-ground) / 0.55) 0,
-    hsl(var(--cover-ground) / 0) 100%
-  );
-}
-.photo-hero--short > .photo-hero__photo::before {
-  height: calc(var(--cover-words, 230px) + 70px + var(--cover-foot, 0px));
-  background: linear-gradient(
-    to bottom,
-    hsl(var(--cover-ground) / 0) 0,
-    hsl(var(--cover-ground) / 0.6) 80px,
-    hsl(var(--cover-ground) / 0.84) 150px,
     hsl(var(--cover-ground)) 100%
   );
 }
@@ -1825,28 +1785,9 @@ html.launching [data-brand-mark] {
 .photo-hero--card > .photo-hero__photo {
   border-radius: 24px;
 }
-/* On the light page the card casts its own dark, as a printed photograph
-   would. */
-:root:not(.dark) .photo-hero--card > .photo-hero__photo {
-  box-shadow:
-    0 0 0 0.5px rgb(0 0 0 / 0.3),
-    0 16px 28px -18px rgb(14 14 17 / 0.5);
-}
-/* While Train loads, the photograph's place is a grey plate in light. A
-   black slab on a white page read as something broken. */
-:root:not(.dark) [data-skeleton-for="session"] .photo-hero__photo {
-  background-color: hsl(var(--muted));
-  box-shadow: none;
-}
-:root:not(.dark) [data-skeleton-for="session"] .photo-hero__photo::before {
-  content: none;
-}
-/* On the dark one it is a line over the photograph: its dark foot and the
-   page are the same colour. */
+/* The card's edge, over the photograph: its dark foot and a dark page are
+   the same colour. */
 .photo-hero--card > .photo-hero__photo::after {
-  content: none;
-}
-.dark .photo-hero--card > .photo-hero__photo::after {
   content: "";
   z-index: 2;
   inset: 0;
@@ -1879,18 +1820,12 @@ html.launching [data-brand-mark] {
   --color-nutrition: hsl(var(--nutrition));
   --color-nutrition-fill: hsl(var(--nutrition-fill));
   --color-nutrition-strong: hsl(var(--nutrition-strong));
-  --color-muted: hsl(var(--fill));
+  --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-border: hsl(var(--border));
   --color-segment-selected: hsl(var(--segment-selected));
   --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
-  --color-segment-thumb: hsl(var(--segment-thumb));
-  --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
-  --color-track: hsl(var(--track-fill));
-  --color-control-edge: hsl(var(--control-edge));
-  --color-switch-off: hsl(var(--switch-off));
-  --color-avatar: hsl(var(--avatar));
-  --color-avatar-foreground: hsl(var(--avatar-foreground));
+  --color-track: hsl(var(--track));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-strong: hsl(var(--destructive-strong));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
@@ -1970,40 +1905,16 @@ html.launching [data-brand-mark] {
    keyword remembers each item's painted height so scrollbars stay stable on
    return. Open overflow menus release containment so fixed backdrops and
    dropdowns are never clipped by a short card. */
-/* Skipping paint also clips what is drawn past the box, which shaved the
-   shadow off every card in a list. So the box is given the room a card's
-   shadow takes, 16px at each side and 28px below, and takes the same back
-   from the space around it. A list that spaces its items by other than 12px
-   says so in `--feed-gap`. */
 .ds-cv-feed-item {
   content-visibility: auto;
-  contain-intrinsic-size: auto 308px;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  padding-bottom: 28px;
-  margin-bottom: calc(var(--feed-gap, 12px) - 28px);
-}
-.ds-cv-feed-item:last-child {
-  margin-bottom: -28px;
-}
-/* A row that is a small raised card of its own. */
-.ds-cv-card-row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 72px;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  padding-bottom: 16px;
-  margin-bottom: calc(var(--feed-gap, 8px) - 16px);
-}
-.ds-cv-card-row:last-child {
-  margin-bottom: -16px;
+  contain-intrinsic-size: auto 280px;
 }
 .ds-cv-feed-item:has([role="menu"]) {
   content-visibility: visible;
 }
 .ds-cv-history-row {
   content-visibility: auto;
-  contain-intrinsic-size: auto 72px;
+  contain-intrinsic-size: auto 100px;
 }
 .ds-cv-food-row {
   content-visibility: auto;

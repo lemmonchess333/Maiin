@@ -81,7 +81,7 @@ export default function CoachedRunRow({
         description={`${talker} talks you through it, between your usual cues. Pause and the talking waits.`}
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3">
-          <div className="overflow-hidden rounded-2xl bg-card surface-flat">
+          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl bg-card surface-flat">
             {[null, ...COACHED_RUNS].map((run) => {
               const selected = (run?.id ?? null) === (picked?.id ?? null);
               const unread = run && coach && !coachRecorded(coach.id, run);
@@ -92,7 +92,7 @@ export default function CoachedRunRow({
                   fullWidth
                   aria-pressed={selected}
                   onClick={() => pick(run)}
-                  className="row-divider h-auto min-h-[52px] justify-between gap-3 rounded-none [--row-start:16px] px-4 py-3 text-left font-normal whitespace-normal"
+                  className="h-auto min-h-[52px] justify-between gap-3 rounded-none px-4 py-3 text-left font-normal whitespace-normal"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-foreground">

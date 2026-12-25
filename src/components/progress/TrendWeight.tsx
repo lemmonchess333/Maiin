@@ -1,7 +1,6 @@
-import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { useRef, useState } from "react";
-
-import { BodyWeightIcon } from "@/components/icons/TroposIcons";
+import { Scale } from "lucide-react";
+import SectionLabel from "@/components/ui/SectionLabel";
 import EmptyState from "@/components/ui/EmptyState";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
@@ -15,12 +14,10 @@ import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
 import {
   formatBodyWeight,
   formatBodyWeightDelta,
-  formatBodyWeightValue,
   formatWeightInUnit,
   kgToStone,
   resolveBodyWeightUnit,
   weightUnitLabel,
-  type BodyWeightUnit,
 } from "@/lib/weightUnits";
 import {
   localDateString,
@@ -34,8 +31,6 @@ import {
 } from "@/lib/dataConfidence";
 import {
   CHART_AXIS_TICK,
-  CHART_TOP_ROOM,
-  CHART_Y_AXIS_PROPS,
   CHART_TOOLTIP_STYLE,
 } from "@/components/analytics/chartStyles";
 import {
@@ -56,30 +51,6 @@ const WEIGHT_RANGE_DAYS: Record<string, number> = {
   "6M": 180,
   "1Y": 365,
 };
-
-/** The gutter the axis's figures stand in. */
-const AXIS_WIDTH = 36;
-
-/** A weight at the size of what the page is about. Stone and pounds carry
- *  their own units. */
-function BigWeight({ kg, unit }: { kg: number; unit: BodyWeightUnit }) {
-  return (
-    <p
-      className="text-display font-extrabold font-figure text-foreground"
-      data-testid="weight-figure"
-    >
-      {formatBodyWeightValue(kg, unit)}
-      {unit !== "st" && (
-        <>
-          {" "}
-          <span className="font-sans text-h3 font-medium text-muted-foreground">
-            {weightUnitLabel(unit)}
-          </span>
-        </>
-      )}
-    </p>
-  );
-}
 
 export function TrendWeight({
   timeRange,
@@ -124,6 +95,7 @@ export function TrendWeight({
   });
 
   const unit = resolveBodyWeightUnit(profile?.preferredWeightUnit);
+  const axisUnitLabel = weightUnitLabel(unit);
   // #984 "Hide the number" anti-anxiety mode. When on, every raw
   // weight FIGURE is suppressed (header readouts, Y-axis ticks,
   // tooltip values) and replaced with qualitative direction/progress
@@ -142,30 +114,42 @@ export function TrendWeight({
     const d = parseLocalDate(latest.date);
     const delta = data.length === 2 ? data[1].actual - data[0].actual : null;
     return (
-      <div className="space-y-1">
+      <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 surface-flat">
+        <SectionLabel>Weight trend</SectionLabel>
         {hideNumber ? (
-          <p className="text-h2 font-extrabold text-foreground">
+          <p className="text-lg font-bold text-foreground">
             {data.length === 1 ? "First weigh-in" : "2 weigh-ins logged"}
           </p>
+        ) : unit === "st" ? (
+          <p className="text-lg font-bold text-foreground font-figure tabular-nums">
+            {formatBodyWeight(latest.actual, "st")}
+          </p>
         ) : (
-          <BigWeight kg={latest.actual} unit={unit} />
+          <p className="text-lg font-bold text-foreground font-figure tabular-nums">
+            {convertAxis(latest.actual)}{" "}
+            <span className="font-sans text-sm font-medium text-muted-foreground">
+              {axisUnitLabel}
+            </span>
+          </p>
         )}
-        <p className="text-sm text-muted-foreground">
-          {data.length === 1 && !hideNumber ? "First weigh-in, " : ""}
-          {formatDayMonth(d)}
+        <p className="text-xs text-muted-foreground">
+          on {d.toLocaleDateString("en-GB", { month: "short", day: "numeric" })}
           {!hideNumber && delta !== null && Math.abs(delta) >= 0.05 && (
-            <>
-              {"\u00a0· "}
-              {delta > 0 ? "+" : "−"}
+            <span className="font-mono tabular-nums">
+              {" "}
+              · {delta > 0 ? "+" : "−"}
               {formatBodyWeightDelta(Math.abs(delta), unit, 1)} since{" "}
-              {formatDayMonth(parseLocalDate(data[0].date))}
-            </>
+              {parseLocalDate(data[0].date).toLocaleDateString("en-GB", {
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
           )}
         </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground mt-1">
           {data.length === 1
-            ? "Two more weigh-ins draw your trend line."
-            : "One more weigh-in draws your trend line."}
+            ? "Log daily for better trend tracking"
+            : "Log 1 more weigh-in for your trend line"}
         </p>
       </div>
     );
@@ -177,7 +161,7 @@ export function TrendWeight({
       <div className="p-4 rounded-2xl bg-card surface-flat">
         <EmptyState
           compact
-          icon={BodyWeightIcon}
+          icon={Scale}
           headline="Weight trend"
           sub="Log 3+ weigh-ins and your trend line, average and goal projection appear here."
         />
@@ -185,13 +169,15 @@ export function TrendWeight({
     );
   }
 
-  const latestPoint = chartData[chartData.length - 1];
-  const moreForDate = T3_PROJECTION_MIN_POINTS - data.length;
+  const startWeight = chartData[0].actual;
   const currentTrend = chartData[chartData.length - 1].trend;
   // The goal the user set, shared with the Weekly Review so the two show
   // the same one (weightTrend.userGoalWeightKg).
   const goalWeight = userGoalWeightKg(profile);
 
+  const trendDisplay = Number.isFinite(currentTrend)
+    ? formatBodyWeight(currentTrend, unit)
+    : null;
   const goalDisplay =
     goalWeight && Number.isFinite(goalWeight)
       ? formatBodyWeight(goalWeight, unit, { stripTrailingZero: true })
@@ -273,8 +259,8 @@ export function TrendWeight({
       : null;
 
   const updateScrub = (clientX: number, rect: DOMRect) => {
-    const plotLeft = hideNumber ? 8 : AXIS_WIDTH;
-    const plotWidth = Math.max(1, rect.width - plotLeft - 6);
+    const plotLeft = hideNumber ? 13 : 50;
+    const plotWidth = Math.max(1, rect.width - plotLeft - 5);
     const ratio = Math.min(
       1,
       Math.max(0, (clientX - rect.left - plotLeft) / plotWidth)
@@ -291,67 +277,41 @@ export function TrendWeight({
   };
 
   return (
-    /* On the page, not in a card: this is what Body is opened for, and its
-       one large figure. It was 12px in a card's corner while the page's
-       largest number was the week's change. */
-    <div className="space-y-4">
-      <div className="space-y-1">
-        {hideNumber ? (
-          <p className="text-h2 font-extrabold text-foreground">
-            {hiddenHeadline}
-          </p>
-        ) : (
-          <BigWeight kg={(activePoint ?? latestPoint).trend} unit={unit} />
-        )}
-        <p className="text-sm text-muted-foreground" data-testid="weight-line">
-          {activePoint ? (
-            <>
-              {hideNumber ? "" : "Trend weight, "}
-              {formatBinLabel(activePoint.date, "daily")}
-            </>
-          ) : hideNumber ? (
-            projectedGoal && (
-              <>
-                At this rate, goal by{" "}
-                <span className="font-semibold text-foreground">
-                  {projectedGoal.date}
-                </span>
-              </>
-            )
-          ) : (
-            <>
-              Trend weight.
-              {goalDiff != null && (
-                <>
-                  {" "}
-                  <span className="font-semibold text-foreground">
-                    {goalDiff} to go
-                  </span>
-                  {projectedGoal &&
-                    `, about ${projectedGoal.date} at this rate`}
-                </>
-              )}
-            </>
-          )}
-        </p>
-        {/* A goal with no date yet says why (Hist5d pin 3): the weigh-ins
-            do not hold up a projection. Silent with no goal set. */}
-        {!projectedGoal &&
-          !activePoint &&
-          goalWeight &&
-          Number.isFinite(goalWeight) &&
-          !hasEnoughForProjection && (
-            <p className="text-sm text-muted-foreground">
-              {moreForDate > 0
-                ? `${moreForDate} more ${moreForDate === 1 ? "weigh-in" : "weigh-ins"} for a goal date`
-                : "A month of weigh-ins for a goal date"}
+    <div className="p-4 rounded-2xl bg-card space-y-3 surface-flat">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <SectionLabel>Weight trend</SectionLabel>
+          {fellBackToAll && (
+            <p className="text-micro text-muted-foreground">
+              Showing all weigh-ins (&lt;3 in range)
             </p>
           )}
-        {fellBackToAll && (
-          <p className="text-xs text-muted-foreground">
-            Showing all weigh-ins (&lt;3 in range)
-          </p>
-        )}
+        </div>
+        <p className="text-xs text-foreground font-medium text-right">
+          {activePoint ? (
+            <span className="font-mono tabular-nums text-foreground font-semibold">
+              {formatBinLabel(activePoint.date, "daily")}
+              {!hideNumber && ` · ${formatBodyWeight(activePoint.trend, unit)}`}
+            </span>
+          ) : hideNumber ? (
+            <span className="text-foreground font-bold">{hiddenHeadline}</span>
+          ) : trendDisplay != null ? (
+            <>
+              Trending at{" "}
+              <span className="text-foreground font-bold font-mono tabular-nums">
+                {trendDisplay}
+              </span>
+              {goalDiff != null && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {goalDiff} to goal
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-muted-foreground">Log more to see trend</span>
+          )}
+        </p>
       </div>
 
       <div
@@ -386,7 +346,7 @@ export function TrendWeight({
                out through the screen reader. */
             aria-label="Weight trend over time"
             data={chartData}
-            margin={{ top: CHART_TOP_ROOM, right: 6, bottom: 5, left: 0 }}
+            margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
           >
             <XAxis
               dataKey="date"
@@ -401,14 +361,27 @@ export function TrendWeight({
               tickLine={false}
             />
             {/* #984 — when hiding the number, suppress the Y-axis tick
-                figures (the line shape still conveys direction) and the
-                column they stood in. */}
+                figures and the unit label (the line shape still
+                conveys direction). Narrow the axis gutter so the chart
+                doesn't leave an empty 45px column. */}
             <YAxis
               domain={["auto", "auto"]}
-              {...CHART_Y_AXIS_PROPS}
               tick={hideNumber ? false : CHART_AXIS_TICK}
-              width={hideNumber ? 8 : AXIS_WIDTH}
+              axisLine={false}
+              tickLine={false}
+              width={hideNumber ? 8 : 45}
               tickFormatter={hideNumber ? () => "" : (v) => `${convertAxis(v)}`}
+              label={
+                hideNumber
+                  ? undefined
+                  : {
+                      value: axisUnitLabel,
+                      angle: -90,
+                      position: "insideLeft",
+                      offset: 0,
+                      style: { ...CHART_AXIS_TICK, textAnchor: "middle" },
+                    }
+              }
             />
             {/* Custom tooltip content — Recharts' Scatter inside ComposedChart
                 emits extra payload entries (including the date string as a value,
@@ -437,7 +410,14 @@ export function TrendWeight({
                 if (relevant.length === 0) return null;
 
                 const label = props.label
-                  ? formatDayMonthYear(parseLocalDate(String(props.label)))
+                  ? parseLocalDate(String(props.label)).toLocaleDateString(
+                      "en-GB",
+                      {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      }
+                    )
                   : "";
 
                 return (
@@ -482,21 +462,24 @@ export function TrendWeight({
                   // #984 — keep the goal LINE (motivational shape) but
                   // drop the figure from its label when hidden.
                   value: hideNumber ? "Goal" : `Goal: ${goalDisplay}`,
-                  /* Above its line at the left. To someone losing weight
-                     the goal is the bottom of the axis, and under the
-                     line it printed across the dates. */
-                  position: "insideBottomLeft",
-                  offset: 6,
+                  position: "insideTopRight",
                   fontSize: "0.75rem",
                   fill: "hsl(var(--muted-foreground))",
                 }}
               />
             )}
 
+            <ReferenceLine
+              y={startWeight}
+              stroke="hsl(var(--muted-foreground))"
+              strokeDasharray="4 4"
+              strokeOpacity={0.5}
+            />
+
             <Scatter
               dataKey="actual"
               fill="hsl(var(--muted-foreground))"
-              opacity={0.45}
+              opacity={0.7}
               r={3}
               isAnimationActive={false}
             />
@@ -504,26 +487,41 @@ export function TrendWeight({
               dataKey="trend"
               stroke="hsl(var(--foreground))"
               strokeWidth={2}
-              /* The line ends in a dot: the figure above is this point. */
-              dot={({ cx, cy, index }) =>
-                index === chartData.length - 1 ? (
-                  <circle
-                    key="now"
-                    cx={cx}
-                    cy={cy}
-                    r={4.5}
-                    fill="hsl(var(--foreground))"
-                  />
-                ) : (
-                  <g key={index} />
-                )
-              }
+              dot={false}
               type="monotone"
               isAnimationActive={false}
             />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {projectedGoal && (
+        <p className="text-xs text-muted-foreground text-center pt-1">
+          At this rate, goal by{" "}
+          <span className="text-foreground font-medium">
+            {projectedGoal.date}
+          </span>
+          {" · "}~{projectedGoal.weeks}{" "}
+          {projectedGoal.weeks === 1 ? "week" : "weeks"}
+        </p>
+      )}
+      {/* Hist5d pin 3 — surface the thin-data reason when the user
+          has a goal set but we suppressed the projection. Silent for
+          goal-not-set users (no projection promised) and silent for
+          on-track users (projection rendered above). Only fires when
+          the user has a goal AND we're holding back because the data
+          isn't yet trustworthy. */}
+      {!projectedGoal &&
+        goalWeight &&
+        Number.isFinite(goalWeight) &&
+        !hasEnoughForProjection && (
+          <p className="text-xs text-muted-foreground text-center pt-1">
+            Building trend · log{" "}
+            {T3_PROJECTION_MIN_POINTS - data.length > 0
+              ? `${T3_PROJECTION_MIN_POINTS - data.length} more`
+              : "more"}{" "}
+            for projection
+          </p>
+        )}
     </div>
   );
 }

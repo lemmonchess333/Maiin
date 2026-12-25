@@ -2,19 +2,20 @@
  * Keeps the phone's own chrome on the app's theme: the status bar's text
  * on iOS and Android, and the browser bar's colour on the web.
  *
- * Both were set once, for a dark start, and nothing changed them when a
- * person chose light. On iPhone the status bar sits over the page, so light
- * text over the light page left the clock and battery unreadable.
+ * Both were set once, for the dark theme the app boots in
+ * (`capacitor.config.ts` gives the status bar light text, `index.html`
+ * a dark theme-color), and nothing changed them when a person chose
+ * light. On iPhone the status bar sits over the page, so light text over
+ * the light page left the clock and battery unreadable.
  *
  * The theme is the `dark` class on <html>, which three places set
- * (`public/init.js`, `themePreference.ts`, the dev lab). Rather than ask
- * each of them to remember this, it watches the class.
+ * (`public/init.js`, `auth.tsx`, Settings → Units & appearance). Rather
+ * than ask each of them to remember this, it watches the class.
  *
  * Home's photograph is dark in both themes and runs behind the status bar,
  * so while it is there (`data-cover`, usePhotoCover.ts) the text is light
  * whatever the theme. So it is under a full-screen dark stage, such as the
- * flyover (`data-stage`, useDarkStage.ts). While the launch overlay is up
- * (`data-launch`, public/init.js), it follows that instead.
+ * flyover (`data-stage`, useDarkStage.ts).
  */
 import { isNativePlatform } from "./platform";
 
@@ -70,13 +71,10 @@ function syncSystemChrome(): void {
     if (meta && ground) meta.content = ground;
   }
 
-  // While the launch covers the screen, its own ground is what is under the
-  // clock, whichever theme the page beneath has turned to.
-  const lightText = root.dataset.launch
-    ? root.dataset.launch === "dark"
-    : dark ||
-      root.dataset.cover !== undefined ||
-      root.dataset.stage !== undefined;
+  const lightText =
+    dark ||
+    root.dataset.cover !== undefined ||
+    root.dataset.stage !== undefined;
   if (lightText === lastLightText) return;
   lastLightText = lightText;
   if (!isNativePlatform()) return;
@@ -95,7 +93,7 @@ export function startSystemChromeSync(): () => void {
   const observer = new MutationObserver(syncSystemChrome);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["class", "data-cover", "data-stage", "data-launch"],
+    attributeFilter: ["class", "data-cover", "data-stage"],
   });
   return () => observer.disconnect();
 }

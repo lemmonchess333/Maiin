@@ -57,9 +57,7 @@ describe("RunSetupModal — the weather credit", () => {
     renderSetup();
     // The lookup has answered, and the page around the strip is drawn.
     await waitFor(() => expect(weather.get).toHaveBeenCalledOnce());
-    expect(
-      await screen.findByRole("heading", { name: "Easy run" })
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Ready to run?")).toBeInTheDocument();
     expect(
       screen.queryByText("Weather data from MET Norway")
     ).not.toBeInTheDocument();

@@ -1,6 +1,5 @@
 import { useId } from "react";
 import type { LucideIcon } from "lucide-react";
-import type { TroposIcon } from "@/components/icons/TroposIcons";
 import type { BadgeTier } from "./badges";
 import { TIER_PALETTES, type Palette } from "./tierPalettes";
 
@@ -43,7 +42,7 @@ const BODY = "50,7 90,30 90,70 50,93 10,70 10,30";
 const SHINE = "50,7 90,30 90,48 50,32 10,48 10,30";
 
 interface BadgeHexProps {
-  Icon: LucideIcon | TroposIcon;
+  Icon: LucideIcon;
   tier: BadgeTier;
   earned: boolean;
   size?: number;

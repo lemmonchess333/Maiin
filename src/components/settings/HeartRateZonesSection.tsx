@@ -1,27 +1,11 @@
 import { useState } from "react";
-import {
-  SettingsGroup,
-  SettingsItem,
-  SettingsRow,
-} from "@/components/settings/SettingsList";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import Collapse from "@/components/ui/Collapse";
 import { haptic } from "@/lib/haptic";
 import { useHeartRate } from "@/hooks/useHeartRate";
-import { easyHeartRateRange, ZONE_NAMES, type ZoneNumber } from "@/lib/hrZones";
-import { THEME } from "@/lib/theme";
+import { easyHeartRateRange, ZONE_NAMES } from "@/lib/hrZones";
 import type { UserProfile } from "@/lib/auth";
-
-/** The run screen's zone colours (`RunBottomSheet`), so a zone met here is
- *  the one its dot names mid-run. Teal and green follow the theme; the run
- *  screen, always dark, has its own. */
-const ZONE_SHADE: Record<ZoneNumber, string> = {
-  1: "hsl(var(--teal))",
-  2: "hsl(var(--success))",
-  3: THEME.amberLight,
-  4: "hsl(var(--warning))",
-  5: THEME.hrZoneMax,
-};
 
 /**
  * Heart-rate zones — Settings preview + max-HR capture.
@@ -79,11 +63,99 @@ export default function HeartRateZonesSection({
     void handleSave(Math.round(n));
   }
 
-  /* Under the row it edits, in both states. */
-  const form = (
-    <li>
-      <Collapse open={editing}>
-        <div className="space-y-2 px-[16px] pt-3 pb-4">
+  return (
+    <div className="space-y-3">
+      <SectionHeading size="compact">Heart-rate zones</SectionHeading>
+
+      <div className="rounded-xl bg-card border border-border/40 p-3 space-y-3 surface-flat dark:border-transparent">
+        {maxHr > 0 ? (
+          <>
+            {/* The button drops under the words, at the right, once they
+                would be narrower than 8em (larger text on the phone). */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="min-w-[min(100%,8em)] flex-1">
+                <p className="text-sm font-semibold text-foreground">
+                  Max heart rate{" "}
+                  <span className="font-mono tabular-nums">{maxHr}</span> bpm
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {maxHrSource === "measured"
+                    ? "Your measured max"
+                    : "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."}
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                className="ml-auto"
+                onClick={() => {
+                  haptic("light");
+                  setEditing((v) => !v);
+                  setError(null);
+                  setValue(maxHrSource === "measured" ? String(maxHr) : "");
+                }}
+              >
+                {editing
+                  ? "Cancel"
+                  : maxHrSource === "measured"
+                    ? "Edit"
+                    : "Set"}
+              </Button>
+            </div>
+
+            {/* Zone bands preview. The range drops under the zone's name,
+                at the right, when the two no longer fit on one line (double
+                text on a 320px phone), rather than stacking "93–", "112"
+                and "bpm" a piece a line. */}
+            <div className="space-y-2">
+              {zones.map((z) => (
+                <div
+                  key={z.zone}
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg bg-muted/50 px-3 py-1.5"
+                >
+                  <span className="text-xs font-semibold text-foreground">
+                    Z{z.zone} · {ZONE_NAMES[z.zone]}
+                  </span>
+                  <span className="ml-auto whitespace-nowrap text-xs font-mono tabular-nums text-muted-foreground">
+                    {z.minBpm}–{z.maxBpm} bpm
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Easy runs reach into Zone 3:{" "}
+              <span className="whitespace-nowrap font-mono tabular-nums">
+                {easyHeartRateRange(maxHr)}
+              </span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Some medicines, such as beta blockers, lower your heart rate. Go
+              by how the run feels, and ask your doctor or pharmacist.
+            </p>
+          </>
+        ) : (
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              Add your year of birth to see zones
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Add it in Profile, or enter your max heart rate directly below.
+            </p>
+            {!editing && (
+              <Button
+                variant="sport"
+                className="mt-2"
+                onClick={() => {
+                  haptic("light");
+                  setEditing(true);
+                }}
+              >
+                Set max HR
+              </Button>
+            )}
+          </div>
+        )}
+
+        <Collapse open={editing} className="space-y-2 pt-1">
           <label htmlFor="max-hr" className="text-xs text-muted-foreground">
             Max heart rate (bpm)
           </label>
@@ -99,7 +171,7 @@ export default function HeartRateZonesSection({
             placeholder={maxHrSource === "estimate" ? String(maxHr) : undefined}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            className="ds-input"
+            className="ds-input text-sm font-mono tabular-nums"
           />
           {error && (
             <p
@@ -129,130 +201,8 @@ export default function HeartRateZonesSection({
               </Button>
             )}
           </div>
-        </div>
-      </Collapse>
-    </li>
-  );
-
-  return (
-    <SettingsGroup
-      title="Heart-rate zones"
-      footer={
-        maxHr > 0
-          ? "Some medicines, such as beta blockers, lower your heart rate. Go by how the run feels, and ask your doctor or pharmacist."
-          : undefined
-      }
-    >
-      {maxHr > 0 ? (
-        <>
-          <SettingsRow
-            label="Max heart rate"
-            description={
-              maxHrSource === "measured"
-                ? "Your measured max"
-                : "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."
-            }
-            trailing={
-              <span className="flex flex-wrap items-center justify-end gap-3">
-                <span className="text-base text-muted-foreground">
-                  <span>{maxHr}</span> bpm
-                </span>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    haptic("light");
-                    setEditing((v) => !v);
-                    setError(null);
-                    setValue(maxHrSource === "measured" ? String(maxHr) : "");
-                  }}
-                >
-                  {editing
-                    ? "Cancel"
-                    : maxHrSource === "measured"
-                      ? "Edit"
-                      : "Set"}
-                </Button>
-              </span>
-            }
-          />
-          {form}
-          <SettingsItem className="space-y-3">
-            {/* One bar, each zone as long as its range, warmer as it gets
-                  harder: five grey boxes of small print said the same five
-                  ranges and drew none of them. The rows under it say it in
-                  words. */}
-            <div
-              aria-hidden="true"
-              data-zone-bar=""
-              className="flex h-3 gap-[2px] overflow-hidden rounded-full"
-            >
-              {zones.map((z) => (
-                <span
-                  key={z.zone}
-                  style={{
-                    flexGrow: z.maxBpm - z.minBpm,
-                    background: ZONE_SHADE[z.zone],
-                  }}
-                />
-              ))}
-            </div>
-            <ul className="space-y-2">
-              {zones.map((z, i) => (
-                /* The range drops under the zone's name, at the right, when
-                   the two no longer fit on one line (double text on a 320px
-                   phone), rather than stacking "93–", "112" and "bpm". */
-                <li
-                  key={z.zone}
-                  className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-[10px] shrink-0 rounded-full"
-                    style={{ background: ZONE_SHADE[z.zone] }}
-                  />
-                  <span className="text-foreground">
-                    Zone {z.zone}, {ZONE_NAMES[z.zone].toLowerCase()}
-                  </span>
-                  <span className="ml-auto whitespace-nowrap font-figure tabular-nums text-muted-foreground">
-                    {/* A beat belongs to one zone: the next one starts at
-                        its floor, so this one stops a beat short of it. */}
-                    {z.minBpm}–{i < zones.length - 1 ? z.maxBpm - 1 : z.maxBpm}{" "}
-                    <span className="font-sans">bpm</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="text-xs text-muted-foreground">
-              Easy runs reach into Zone 3:{" "}
-              <span className="whitespace-nowrap font-mono">
-                {easyHeartRateRange(maxHr)}
-              </span>
-            </p>
-          </SettingsItem>
-        </>
-      ) : (
-        <>
-          <SettingsRow
-            divider={false}
-            label="Add your year of birth to see zones"
-            description="Add it in Profile, or enter your max heart rate directly below."
-          >
-            {!editing && (
-              <Button
-                variant="sport"
-                className="mt-2"
-                onClick={() => {
-                  haptic("light");
-                  setEditing(true);
-                }}
-              >
-                Set max HR
-              </Button>
-            )}
-          </SettingsRow>
-          {form}
-        </>
-      )}
-    </SettingsGroup>
+        </Collapse>
+      </div>
+    </div>
   );
 }

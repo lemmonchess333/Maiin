@@ -8,22 +8,22 @@ import WidgetKit
 /// person's data only (DS4): purple lifting, coral running, orange food,
 /// teal water, the flame in the brand purple.
 enum Palette {
-    /// `--lifting` by day and by night (index.css): a fill, never small text.
-    static let lifting = Color(light: 0x6F61EF, dark: 0x7B72E9)
-    /// `--running` by day and by night: a fill, never small text.
-    static let running = Color(light: 0xE43F66, dark: 0xD4637A)
+    /// THEME.lifting, purple: a fill, never small text.
+    static let lifting = Color(rgb: 0x7B72E9)
+    /// THEME.running, coral: a fill, never small text.
+    static let running = Color(rgb: 0xD4637A)
     /// THEME.success, green: a session done fill.
     static let done = Color(rgb: 0x4DB872)
-    /// `--nutrition` by day and by night, the food orange: the calorie ring
-    /// and protein bar. A fill, never text.
-    static let food = Color(light: 0xD95300, dark: 0xD9884E)
+    /// THEME.semantic.nutrition, the food orange: the calorie ring and
+    /// protein bar. A fill, never text.
+    static let food = Color(rgb: 0xD9884E)
     /// THEME.calorieRing.deep: the ring's lap past the target.
     static let foodDeep = Color(rgb: 0xA34B08)
-    /// `--teal` in index.css: 5.77:1 on white by day, 6.08:1 on dark card by night.
-    static let water = Color(light: 0x006C9E, dark: 0x69A6BF)
+    /// `--teal` in index.css: 5.68:1 on white by day, 6.08:1 on dark card by night.
+    static let water = Color(light: 0x326E85, dark: 0x69A6BF)
     /// Protein's colour as Food draws it: unified warm Nutrition orange
-    /// (`MACROS_LIGHT.protein` #D95300 by day, `THEME.macros.protein` #D9884E by night).
-    static let protein = Color(light: 0xD95300, dark: 0xD9884E)
+    /// (`MACROS_LIGHT.protein` #B45309 by day, `THEME.macros.protein` #D9884E by night).
+    static let protein = Color(light: 0xB45309, dark: 0xD9884E)
     /// THEME.purpleRamp 400/500/600/700 + tier.platinum: the streak flame's
     /// four tiers (`flameTiers.ts`), deepening with streak length.
     static let flameTip = Color(rgb: 0x9590E0)
@@ -35,8 +35,8 @@ enum Palette {
     /// Small text in a sport's or semantic colour: `--lifting-strong`,
     /// `--running-strong`, and `--success-strong`, which hold 4.5:1 on the
     /// card by day and by night.
-    static let liftingText = Color(light: 0x503CE9, dark: 0x9B93EE)
-    static let runningText = Color(light: 0xB11B40, dark: 0xDF8B9C)
+    static let liftingText = Color(light: 0x5548E2, dark: 0x9B93EE)
+    static let runningText = Color(light: 0xAC2F48, dark: 0xDF8B9C)
     static let doneText = Color(light: 0x127035, dark: 0x7DCA99)
 }
 

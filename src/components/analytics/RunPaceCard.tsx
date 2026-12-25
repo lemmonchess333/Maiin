@@ -68,13 +68,13 @@ export default function RunPaceCard({
           {subtitle} against {comparedWith}
         </p>
       </div>
-      <ul>
+      <ul className="divide-y divide-border">
         {rows.map((row) => {
           const change = changeText(row, unit);
           return (
             <li
               key={row.kind}
-              className="row-divider [--row-end:0px] flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0"
+              className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0"
             >
               {/* The pace drops under the run type when the two no longer
                   fit (larger text), rather than squeezing the name. */}

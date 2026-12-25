@@ -29,7 +29,12 @@ export default function ChallengePeople({
       {people === "fillingUp" ? (
         <span>{FILLING_UP}</span>
       ) : (
-        <span>{people.count.toLocaleString()} joined</span>
+        <span>
+          <span className="font-mono tabular-nums">
+            {people.count.toLocaleString()}
+          </span>{" "}
+          joined
+        </span>
       )}
     </span>
   );

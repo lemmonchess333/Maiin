@@ -212,17 +212,11 @@ describe("Button — disabled state", () => {
     );
   });
 
-  it("is a grey plate with grey words, unless it is only busy", () => {
+  it("applies the disabled visual class so opacity reduces", () => {
     render(<Button disabled>Cannot</Button>);
-    const classes = screen.getByRole("button").className.split(" ");
-    expect(classes).toEqual(
-      expect.arrayContaining([
-        "disabled:not-aria-busy:bg-foreground/8",
-        "disabled:not-aria-busy:text-muted-foreground",
-      ])
+    expect(screen.getByRole("button").className).toContain(
+      "disabled:opacity-50"
     );
-    // Faded, the filled button came out as a picked chip's own grey.
-    expect(classes).not.toContain("disabled:opacity-50");
   });
 });
 
@@ -283,11 +277,11 @@ describe("IconButton — base contract", () => {
     expect(cls).toContain("size-[44px]");
   });
 
-  it("applies the same focus ring + rounded-xl as Button, and gives 5% under a finger", () => {
+  it("applies the same focus ring + press scale + rounded-xl as Button", () => {
     render(<IconButton aria-label="X" icon={<svg />} />);
     const cls = screen.getByRole("button").className;
     expect(cls).toContain("focus-visible:ring-2");
-    expect(cls).toContain("active:scale-[0.95]");
+    expect(cls).toContain("active:scale-[0.97]");
     expect(cls).toContain("rounded-xl");
   });
 

@@ -95,7 +95,7 @@ describe("RecipeBuilderSheet", () => {
     expect(
       screen.getByText(
         (_, el) =>
-          el?.tagName === "P" &&
+          el?.tagName === "SPAN" &&
           /^270\s+kcal$/.test(el.textContent?.trim() ?? "")
       )
     ).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe("RecipeBuilderSheet", () => {
     expect(
       screen.getByText(
         (_, el) =>
-          el?.tagName === "P" &&
+          el?.tagName === "SPAN" &&
           /^345\s+kcal$/.test(el.textContent?.trim() ?? "")
       )
     ).toBeInTheDocument();

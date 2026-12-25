@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  renderHook,
   act,
   fireEvent,
   render,
@@ -338,26 +337,6 @@ describe("Home defers the programme controller", () => {
       expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
         "true"
       );
-    } finally {
-      await restoreRealTimers();
-    }
-  });
-  it("starts the engine again on a retry, with the stored plan still drawn", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      const { result } = renderHook(() => useHomeProgram());
-      emit({ ...(h.state as ProgramState), liftWeekKey: "2020-01-06" });
-      await act(async () => {
-        vi.advanceTimersByTime(HOME_MAINTENANCE_PATIENCE_MS + 100);
-      });
-      expect(result.current.maintenanceFailed).toBe(true);
-      act(() => result.current.retry());
-      expect(result.current.retrying).toBe(true);
-      expect(result.current.maintenanceFailed).toBe(true);
-      await act(async () => {
-        vi.advanceTimersByTime(HOME_MAINTENANCE_PATIENCE_MS + 100);
-      });
-      expect(result.current.retrying).toBe(false);
     } finally {
       await restoreRealTimers();
     }

@@ -92,7 +92,6 @@ const run = async () => {
     isMobile: true,
     hasTouch: true,
     bypassCSP: true,
-    colorScheme: THEME,
   });
 
   // Dark pass: seed the persisted key + class before any script runs so the
@@ -270,8 +269,6 @@ const run = async () => {
     isMobile: true,
     hasTouch: true,
     bypassCSP: true,
-    // Signed out, the app follows the phone.
-    colorScheme: THEME,
   });
   if (THEME === "dark") {
     await fresh.addInitScript(() => {

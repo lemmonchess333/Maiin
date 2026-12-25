@@ -1,8 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { effortQuestion } from "@/features/program/effortCue";
 import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { kitLoadIn, kitLoadToKg } from "@/features/program/loadSteps";
@@ -20,13 +18,12 @@ export default function EditSetSheet({
   timed,
   unit,
   exerciseId,
-  askEffort = false,
   onSave,
   onClose,
   onChangeType,
 }: {
   /** The set as logged, its weight in kg. */
-  set: { weight: number; reps: number; rpe?: number };
+  set: { weight: number; reps: number };
   /** The set as the workout screen names it: "set 2", "warm-up 1". */
   setName: string;
   timed: boolean;
@@ -34,13 +31,11 @@ export default function EditSetSheet({
   unit: LiftUnit;
   /** The lift, for its kit: a kettlebell reads in whole lb (Lift18). */
   exerciseId?: string;
-  /** Effort is switched on, and this is a set it is asked of. */
-  askEffort?: boolean;
   /** Saves the set, or resolves to a question to ask first: a weight far
    *  past today's plan or the best for these reps (Lift16). Saving again
    *  with `confirmed` logs it. */
   onSave: (
-    values: { weight: number; reps: number; rpe?: number },
+    values: { weight: number; reps: number },
     confirmed: boolean
   ) => Promise<SetQuestion | undefined>;
   onClose: () => void;
@@ -54,8 +49,6 @@ export default function EditSetSheet({
   );
   const [weight, setWeight] = useState(shownWeight);
   const [reps, setReps] = useState(String(set.reps));
-  const [rpe, setRpe] = useState(set.rpe);
-  const effort = effortQuestion(timed);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<SetQuestion | null>(null);
@@ -80,7 +73,6 @@ export default function EditSetSheet({
               ? set.weight
               : kitLoadToKg(Number(weight.replace(",", ".")), unit, exerciseId),
           reps: Number(reps.replace(",", ".")),
-          ...(rpe === undefined ? {} : { rpe }),
         },
         confirmed
       );
@@ -123,10 +115,7 @@ export default function EditSetSheet({
         }}
       >
         <div className="grid grid-cols-2 gap-3">
-          <label
-            htmlFor={`${id}-weight`}
-            className="flex flex-col gap-1.5 text-sm"
-          >
+          <label htmlFor={`${id}-weight`} className="space-y-2 text-sm">
             <span>Weight ({liftUnitLabel(unit)})</span>
             <input
               id={`${id}-weight`}
@@ -141,10 +130,7 @@ export default function EditSetSheet({
               className="ds-input min-h-11 font-mono tabular-nums"
             />
           </label>
-          <label
-            htmlFor={`${id}-reps`}
-            className="flex flex-col gap-1.5 text-sm"
-          >
+          <label htmlFor={`${id}-reps`} className="space-y-2 text-sm">
             <span>{timed ? "Seconds" : "Reps"}</span>
             <input
               id={`${id}-reps`}
@@ -160,39 +146,6 @@ export default function EditSetSheet({
             />
           </label>
         </div>
-        {askEffort && (
-          <div className="space-y-2">
-            <div className="flex min-h-[32px] items-center justify-between gap-2 text-sm">
-              <span>{effort.title}</span>
-              {rpe !== undefined && (
-                <Button
-                  variant="ghost"
-                  disabled={saving}
-                  className="-my-2 -mr-2 px-2 text-muted-foreground"
-                  aria-label={`Clear ${effort.title.toLowerCase()}`}
-                  onClick={() => {
-                    haptic("soft");
-                    setRpe(undefined);
-                  }}
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-            <SegmentedControl
-              ariaLabel={effort.title}
-              layout="wrap"
-              value={rpe ?? null}
-              options={effort.halves}
-              disabled={saving}
-              onChange={(next) => {
-                haptic("select");
-                setRpe(next);
-              }}
-              className="grid grid-cols-5 gap-1.5 [&_button]:min-w-0 [&_button]:px-1"
-            />
-          </div>
-        )}
         {error && (
           <p
             id={`${id}-error`}
@@ -233,7 +186,6 @@ export default function EditSetSheet({
             {onChangeType && (
               <Button
                 variant="secondary"
-                on="page"
                 fullWidth
                 disabled={saving}
                 onClick={() => {

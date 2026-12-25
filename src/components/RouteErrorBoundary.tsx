@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { THEME } from "../lib/theme";
 import { captureError } from "@/lib/errorReporting";
 import { Button } from "@/components/ui/Button";
 
@@ -48,14 +49,14 @@ export default class RouteErrorBoundary extends Component<Props, State> {
           <div className="text-center space-y-4 max-w-sm w-full">
             <div
               className="size-14 mx-auto rounded-full flex items-center justify-center"
-              style={{ background: "hsl(var(--destructive) / 0.08)" }}
+              style={{ background: `${THEME.danger}15` }}
             >
               <svg
                 width="24"
                 height="24"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="hsl(var(--destructive))"
+                stroke={THEME.danger}
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -65,7 +66,7 @@ export default class RouteErrorBoundary extends Component<Props, State> {
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
             </div>
-            <h2 className="text-h3 font-semibold text-foreground">
+            <h2 className="text-lg font-semibold text-foreground">
               {this.props.fallbackTitle || "Couldn’t load this screen"}
             </h2>
             <p className="text-sm text-muted-foreground">{errorText}</p>

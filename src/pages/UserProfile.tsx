@@ -17,7 +17,6 @@ import ActivityCard from "../components/social/ActivityCard";
 import { ActivityCardSkeleton, Skeleton } from "../components/LoadingSkeleton";
 import { Button } from "../components/ui/Button";
 import { buttonClasses } from "../components/ui/buttonClasses";
-import { BackButton } from "../components/ui/BackButton";
 import { IconButton } from "../components/ui/IconButton";
 import Card from "../components/ui/Card";
 import SectionHeading from "../components/ui/SectionHeading";
@@ -31,7 +30,8 @@ import {
   MoreHorizontal,
   Ban,
   Flag,
-  Trophy,
+  ChevronLeft,
+  Star,
   UserX,
   Users,
   WifiOff,
@@ -40,10 +40,12 @@ import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
 import { cn } from "@/lib/utils";
+import { THEME } from "@/lib/theme";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import Avatar from "../components/Avatar";
 import ReportModal from "../components/social/ReportModal";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { Spinner } from "../components/ui/Spinner";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
 import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -102,13 +104,13 @@ function FollowFigure({ value }: { value: number | null }) {
     return (
       <span
         aria-hidden="true"
-        className="ds-skeleton rounded bg-muted font-mono font-semibold dark:bg-muted/60"
+        className="ds-skeleton rounded bg-muted font-mono font-semibold tabular-nums dark:bg-muted/60"
       >
         {"\u2007\u2007"}
       </span>
     );
   return (
-    <span className="font-semibold text-foreground">
+    <span className="font-mono tabular-nums font-semibold text-foreground">
       {value.toLocaleString()}
     </span>
   );
@@ -133,7 +135,7 @@ const WEEK_FIGURES =
 function WeekWords({ children }: { children: ReactNode }) {
   return (
     <div className="grid">
-      <p className="col-start-1 row-start-1 mt-3 self-center text-base text-muted-foreground">
+      <p className="col-start-1 row-start-1 mt-2 text-small text-muted-foreground">
         {children}
       </p>
       <WeekFiguresBox />
@@ -152,31 +154,6 @@ function WeekFiguresBox() {
       {[0, 1, 2].map((i) => (
         <StatFigure key={i} value={"\u00a0"} unit={"\u00a0"} />
       ))}
-    </div>
-  );
-}
-
-/** The placeholder's tiles over the figures' own box, so it is their
- *  height at any text size and not a pixel off. */
-function WeekFiguresLoading({ label }: { label?: string }) {
-  return (
-    <div
-      role={label ? "status" : undefined}
-      aria-label={label}
-      className="grid"
-    >
-      <WeekFiguresBox />
-      <div className={cn(WEEK_FIGURES, "col-start-1 row-start-1")}>
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className="flex flex-col items-center gap-1.5 px-2 py-0.5"
-          >
-            <Skeleton className="h-6 w-10 rounded" stagger={i} />
-            <Skeleton className="h-3 w-14 rounded" stagger={i} />
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -213,46 +190,21 @@ function ProfileUnavailable({ back }: { back: ReactNode }) {
   );
 }
 
-function ProfileBack() {
+function BackButton() {
   const navigate = useNavigate();
   return (
-    <BackButton
-      label="Back"
-      aria-label="Back"
-      quiet
+    <Button
       onClick={() => {
         haptic("light");
         goBackOr(navigate, "/social");
       }}
-    />
-  );
-}
-
-/** The profile's own boxes while it is read, with the way back already
- *  there. It was a spinner alone on an empty page, with no way off it if
- *  the read never came. */
-function ProfileLoading() {
-  return (
-    <div className="space-y-4">
-      <ProfileBack />
-      <div role="status" aria-label="Loading profile" className="space-y-4">
-        <Card tone="flat" className="space-y-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <Skeleton className="size-[74px] shrink-0 rounded-full" />
-            <div className="min-w-[min(100%,10rem)] flex-1 space-y-2">
-              <Skeleton className="h-6 w-3/5" stagger={1} />
-              <Skeleton className="h-4 w-4/5" stagger={1} />
-            </div>
-          </div>
-          <Skeleton className="h-[44px] w-full rounded-xl" stagger={2} />
-        </Card>
-        <Card tone="flat" className="@container">
-          <SectionLabel>Shared this week</SectionLabel>
-          <WeekFiguresLoading />
-        </Card>
-        <ActivityCardSkeleton stagger={3} />
-      </div>
-    </div>
+      variant="ghost"
+      size="md"
+      leftIcon={<ChevronLeft className="size-4" />}
+      className="-ml-2 min-h-11 text-muted-foreground hover:text-foreground"
+    >
+      Back
+    </Button>
   );
 }
 
@@ -273,10 +225,14 @@ function ProfilePage({
   const { blockedYou, ready } = useBlockedUsers();
   const isOwnProfile = viewerUid === uid;
   if (!isOwnProfile && !ready) {
-    return <ProfileLoading />;
+    return (
+      <div className="p-6 flex items-center justify-center">
+        <Spinner size="md" variant="muted" label="Loading profile" />
+      </div>
+    );
   }
   if (!isOwnProfile && blockedYou.has(uid)) {
-    return <ProfileUnavailable back={<ProfileBack />} />;
+    return <ProfileUnavailable back={<BackButton />} />;
   }
   return <ProfileContent uid={uid} viewerUid={viewerUid} />;
 }
@@ -359,10 +315,14 @@ function ProfileContent({
   const { youBlocked, addBlocked, removeBlocked } = useBlockedUsers();
   const youBlockedThem = !isOwnProfile && youBlocked.has(uid);
 
-  const back = <ProfileBack />;
+  const back = <BackButton />;
 
   if (status === "loading") {
-    return <ProfileLoading />;
+    return (
+      <div className="p-6 flex items-center justify-center">
+        <Spinner size="md" variant="muted" label="Loading profile" />
+      </div>
+    );
   }
 
   /* A profile with nothing behind it used to spin forever: the page
@@ -419,17 +379,16 @@ function ProfileContent({
   };
 
   const showHybridRing = !youBlockedThem && !postsLoading && !postsFailed;
-  /* The theme's own violet and coral, so the ring is the page's colour in
-     light as well as in dark. */
-  const avatarRing = !showHybridRing
-    ? null
-    : sportIdentity === "hybrid"
-      ? "bg-[conic-gradient(from_180deg,hsl(var(--lifting))_0deg_180deg,hsl(var(--running))_180deg_360deg)]"
-      : sportIdentity === "lifting"
-        ? "bg-lifting"
-        : sportIdentity === "running"
-          ? "bg-running"
-          : null;
+  const avatarRingStyle =
+    showHybridRing && sportIdentity === "hybrid"
+      ? {
+          backgroundImage: `conic-gradient(from 180deg, ${THEME.lifting} 0deg 180deg, ${THEME.running} 180deg 360deg)`,
+        }
+      : showHybridRing && sportIdentity === "lifting"
+        ? { backgroundColor: THEME.lifting }
+        : showHybridRing && sportIdentity === "running"
+          ? { backgroundColor: THEME.running }
+          : undefined;
 
   return (
     <div className="space-y-4">
@@ -444,8 +403,9 @@ function ProfileContent({
             data-sport-identity={showHybridRing ? sportIdentity : "none"}
             className={cn(
               "shrink-0 rounded-full p-[2.5px]",
-              avatarRing ?? "border border-border/60 p-0"
+              !avatarRingStyle && "border border-border/60 p-0"
             )}
+            style={avatarRingStyle}
           >
             <div className="rounded-full bg-card p-[2px]">
               <Avatar
@@ -462,7 +422,7 @@ function ProfileContent({
                 "Christopher Ale…" at 320px. */}
             <h1
               dir="auto"
-              className="text-left text-h2 font-extrabold line-clamp-2 break-words"
+              className="text-left text-h2 font-extrabold leading-tight tracking-tight line-clamp-2 break-words"
             >
               {name}
             </h1>
@@ -580,7 +540,7 @@ function ProfileContent({
                     />
                     <div
                       {...menuProps}
-                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-transparent dark:border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                     >
                       <button
                         type="button"
@@ -631,7 +591,26 @@ function ProfileContent({
               <SectionLabel>Shared this week</SectionLabel>
             </div>
             {postsLoading ? (
-              <WeekFiguresLoading label="Loading this week’s shared sessions" />
+              /* The placeholder's tiles over the figures' own box, so it
+                 is their height at any text size and not a pixel off. */
+              <div
+                role="status"
+                aria-label="Loading this week’s shared sessions"
+                className="grid"
+              >
+                <WeekFiguresBox />
+                <div className={cn(WEEK_FIGURES, "col-start-1 row-start-1")}>
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="flex flex-col items-center gap-1.5 px-2 py-0.5"
+                    >
+                      <Skeleton className="h-6 w-10 rounded" stagger={i} />
+                      <Skeleton className="h-3 w-14 rounded" stagger={i} />
+                    </div>
+                  ))}
+                </div>
+              </div>
             ) : postsFailed ? (
               <WeekWords>Couldn’t load this week’s sessions.</WeekWords>
             ) : week.sessions > 0 ? (
@@ -674,7 +653,7 @@ function ProfileContent({
                         />
                       )}
                     </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <div className="flex items-center justify-between text-micro text-muted-foreground font-mono tabular-nums">
                       <span>
                         {weekSplit.liftCount > 0
                           ? `${weekSplit.liftCount} ${plural(weekSplit.liftCount, "lift", "lifts")}`
@@ -700,7 +679,7 @@ function ProfileContent({
                 data-testid="profile-hybrid-matrix"
                 className="mt-3.5 border-t border-border/60 pt-3 space-y-2"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-muted-foreground">
                   <span className="font-semibold">Shared · last 12 weeks</span>
                   <span className="inline-flex items-center gap-2.5">
                     {dotMatrix.hasLift && (
@@ -741,10 +720,15 @@ function ProfileContent({
                               cell.kind === "none" &&
                               "bg-muted-foreground/15 dark:bg-muted",
                             cell.kind === "lift" && "bg-lifting",
-                            cell.kind === "run" && "bg-running",
-                            cell.kind === "both" &&
-                              "bg-[linear-gradient(135deg,hsl(var(--lifting))_50%,hsl(var(--running))_50%)]"
+                            cell.kind === "run" && "bg-running"
                           )}
+                          style={
+                            cell.kind === "both"
+                              ? {
+                                  backgroundImage: `linear-gradient(135deg, ${THEME.lifting} 50%, ${THEME.running} 50%)`,
+                                }
+                              : undefined
+                          }
                         />
                       ))}
                     </div>
@@ -791,7 +775,7 @@ function ProfileContent({
                     <Link
                       to={`/activity/${encodeURIComponent(highlights.run.postId)}`}
                       state={{ from: location.pathname }}
-                      className="rounded-xl bg-card surface-flat border border-transparent dark:border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -802,20 +786,20 @@ function ProfileContent({
                           Longest run
                         </span>
                         {highlights.run.hasPr && (
-                          <Trophy
-                            className="size-4 shrink-0 text-achievement"
+                          <Star
+                            className="size-3.5 shrink-0 fill-achievement text-achievement"
                             aria-label="Personal best"
                           />
                         )}
                       </div>
-                      <p className="text-h2 font-extrabold font-figure leading-none text-foreground">
+                      <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
                         {distanceValue(highlights.run.distanceM, unit, 1)}{" "}
                         <span className="font-sans text-sm font-medium text-muted-foreground">
                           {distanceUnitLabel(unit)}
                         </span>
                       </p>
                       {highlights.run.avgPaceSecPerKm && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground font-mono tabular-nums">
                           {paceMinSec(highlights.run.avgPaceSecPerKm, unit)}{" "}
                           {paceUnitLabel(unit)}
                         </p>
@@ -826,7 +810,7 @@ function ProfileContent({
                     <Link
                       to={`/activity/${encodeURIComponent(highlights.lift.postId)}`}
                       state={{ from: location.pathname }}
-                      className="rounded-xl bg-card surface-flat border border-transparent dark:border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -837,8 +821,8 @@ function ProfileContent({
                           Top lift
                         </span>
                         {highlights.lift.prCount > 0 && (
-                          <Trophy
-                            className="size-4 shrink-0 text-achievement"
+                          <Star
+                            className="size-3.5 shrink-0 fill-achievement text-achievement"
                             aria-label="Personal best"
                           />
                         )}
@@ -863,7 +847,7 @@ function ProfileContent({
                                   "kg",
                                 ];
                         return (
-                          <p className="text-h2 font-extrabold font-figure leading-none text-foreground">
+                          <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
                             {val}{" "}
                             <span className="font-sans text-sm font-medium text-muted-foreground">
                               {u}
@@ -916,7 +900,7 @@ function ProfileContent({
               />
             ) : filteredPosts.length > 0 ? (
               filteredPosts.map((item) => (
-                <div key={item.id} className="ds-cv-feed-item [--feed-gap:8px]">
+                <div key={item.id} className="ds-cv-feed-item">
                   <ActivityCard feedItem={item} onDeleted={retry} />
                 </div>
               ))

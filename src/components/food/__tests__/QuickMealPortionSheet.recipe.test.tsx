@@ -7,7 +7,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
-import { groupText } from "@/test/localeGrouping";
 import QuickMealPortionSheet from "../QuickMealPortionSheet";
 
 const weighedRecipeMeal: QuickAddItem = {
@@ -33,12 +32,6 @@ const weighedRecipeMeal: QuickAddItem = {
 
 afterEach(cleanup);
 
-/** The calories lead, large; the macros are named under them. */
-function expectFigures(calories: number, protein: string) {
-  expect(screen.getByText(groupText(calories))).toBeInTheDocument();
-  expect(screen.getByText("Protein").parentElement).toHaveTextContent(protein);
-}
-
 describe("QuickMealPortionSheet — recipe portions", () => {
   it("switches between Servings and Grams for a weighed cooked pot and logs exact gram-scaled macros", async () => {
     const onLog = vi.fn().mockResolvedValue(true);
@@ -55,7 +48,7 @@ describe("QuickMealPortionSheet — recipe portions", () => {
 
     // Defaults to 1 serving (500 kcal)
     expect(screen.getByLabelText("Servings")).toHaveValue("1");
-    expectFigures(500, "30g");
+    expect(screen.getByText(/500 kcal · P 30g/)).toBeInTheDocument();
 
     // Switch to Grams — defaults to 1 serving's gram share (2000 / 4 = 500 g)
     fireEvent.click(screen.getByRole("radio", { name: "Grams" }));
@@ -65,7 +58,7 @@ describe("QuickMealPortionSheet — recipe portions", () => {
     fireEvent.change(screen.getByLabelText("Portion weight (g)"), {
       target: { value: "250" },
     });
-    expectFigures(250, "15g");
+    expect(screen.getByText(/250 kcal · P 15g/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Log this portion" }));
     await waitFor(() => expect(onLog).toHaveBeenCalledOnce());
@@ -130,11 +123,11 @@ describe("QuickMealPortionSheet — recipe portions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "0.5×" }));
     expect(screen.getByLabelText("Servings")).toHaveValue("0.5");
-    expectFigures(250, "15g");
+    expect(screen.getByText(/250 kcal · P 15g/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "2×" }));
     expect(screen.getByLabelText("Servings")).toHaveValue("2");
-    expectFigures(1000, "60g");
+    expect(screen.getByText(/1000 kcal · P 60g/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "Grams" }));
     expect(screen.getByLabelText("Portion weight (g)")).toHaveValue("500");

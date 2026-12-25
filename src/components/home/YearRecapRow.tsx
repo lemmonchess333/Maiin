@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cardClasses } from "@/components/ui/cardClasses";
 import RevealBoundary from "@/components/RevealBoundary";
@@ -56,6 +56,10 @@ export default function YearRecapRow() {
               "w-full min-h-11 flex items-center gap-3 text-left active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
           })}
         >
+          <Sparkles
+            className="size-4 shrink-0 text-foreground"
+            aria-hidden="true"
+          />
           <span className="flex-1 min-w-0">
             <span className="block text-xs font-medium text-muted-foreground">
               Pro renews soon

@@ -15,7 +15,6 @@
  * the save code stays out of the Social screen.
  */
 import { EXERCISES } from "@/lib/exercises";
-import { shareCardLifts, type ShareCardLift } from "@/lib/shareCard/liftRows";
 import { getFormArtCutout, type FormArtCutout } from "@/lib/formArtCutouts";
 import { formatExerciseSummary, NO_SETS_SUMMARY } from "@/lib/exerciseSummary";
 import { generatedDayType } from "@/lib/liftDayLabel";
@@ -333,35 +332,6 @@ export interface LiftPostLeadInput {
   prWeight?: unknown;
 }
 
-/** Each row of a post as the set it lists, the ones with reps alone. */
-function readSets(exercises: unknown): {
-  name: string;
-  id?: string;
-  sets: number;
-  reps: number;
-  kg: number;
-}[] {
-  const rows: ReturnType<typeof readSets> = [];
-  for (const item of Array.isArray(exercises) ? exercises : []) {
-    const row = readRow(item, "kg");
-    if (!row || row === "not done" || !row.structured) continue;
-    const reps = Math.round(row.structured.targetReps);
-    if (!(reps > 0)) continue;
-    const ex = item as Record<string, unknown>;
-    rows.push({
-      name: row.name,
-      id:
-        typeof ex.exerciseId === "string" && ex.exerciseId
-          ? ex.exerciseId
-          : EXERCISES.find((e) => e.name === row.name)?.id,
-      sets: Math.round(row.structured.setCount),
-      reps,
-      kg: Math.max(0, row.structured.targetWeightKg),
-    });
-  }
-  return rows;
-}
-
 /** An exercise's id by its name: the post's own row of that name first,
  *  then the catalogue. */
 function exerciseIdByName(raw: unknown, name: string): string | undefined {
@@ -418,7 +388,30 @@ export function liftPostLead(post: LiftPostLeadInput): LiftPostLead | null {
       moment: null,
     };
   }
-  const rows = readSets(post.exercises);
+  const rows: {
+    name: string;
+    id?: string;
+    sets: number;
+    reps: number;
+    kg: number;
+  }[] = [];
+  for (const item of Array.isArray(post.exercises) ? post.exercises : []) {
+    const row = readRow(item, "kg");
+    if (!row || row === "not done" || !row.structured) continue;
+    const reps = Math.round(row.structured.targetReps);
+    if (!(reps > 0)) continue;
+    const ex = item as Record<string, unknown>;
+    rows.push({
+      name: row.name,
+      id:
+        typeof ex.exerciseId === "string" && ex.exerciseId
+          ? ex.exerciseId
+          : EXERCISES.find((e) => e.name === row.name)?.id,
+      sets: Math.round(row.structured.setCount),
+      reps,
+      kg: Math.max(0, row.structured.targetWeightKg),
+    });
+  }
   const leadId = liftPostLeadExerciseId(post.exercises);
   const lead =
     (leadId ? rows.find((row) => row.id === leadId) : undefined) ??
@@ -434,33 +427,6 @@ export function liftPostLead(post: LiftPostLeadInput): LiftPostLead | null {
     timed: isTimedExerciseId(lead.id),
     sets: lead.sets,
   };
-}
-
-/**
- * A post's lifts for its share card: each row's own set, and for the best
- * the post leads with, the weight and reps it was a best at, since the
- * row beside it holds only the first set. A best stored without its reps
- * (an older post's line) is not called one there.
- */
-export function liftPostShareLifts(post: LiftPostLeadInput): ShareCardLift[] {
-  const lead = liftPostLead(post);
-  const best =
-    lead?.kind === "best" && lead.reps !== null
-      ? { name: lead.exercise, kg: lead.weightKg, reps: lead.reps }
-      : null;
-  return shareCardLifts(
-    readSets(post.exercises).map((row) => {
-      const at = best?.name === row.name ? best : row;
-      return {
-        name: row.name,
-        ...(row.id ? { exerciseId: row.id } : {}),
-        bestWeight: at.kg,
-        bestReps: at.reps,
-        ...(isTimedExerciseId(row.id) ? { repUnit: "seconds" } : {}),
-      };
-    }),
-    best ? [best.name] : []
-  );
 }
 
 /**

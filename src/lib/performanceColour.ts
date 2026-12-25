@@ -9,7 +9,7 @@
    Replaces getScoreColor from src/lib/healthScore.ts (deleted in PI1).
    ───────────────────────────────────────────── */
 
-import { dataColour, THEME } from "./theme";
+import { THEME } from "./theme";
 import type { LoadBand } from "./performanceTypes";
 
 export interface CardColour {
@@ -63,7 +63,7 @@ export function getCardColour(
   // future schema change shouldn't blow up the ring filter.
   const glowIntensity = Math.max(0, Math.min(1, (pi - 45) / 55));
   return {
-    hue: dataColour("lifting"),
+    hue: THEME.brand,
     // The purple text step: PI3 holds the ring purple, and the verb is in
     // the ring's colour. `--primary-strong` is the neutral chrome (DS10).
     textHue: "hsl(var(--lifting-strong))",

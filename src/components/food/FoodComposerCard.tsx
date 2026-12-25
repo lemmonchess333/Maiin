@@ -167,6 +167,7 @@ function FoodComposerCard({
 
   return (
     <div
+      className="pb-2"
       onFocus={cancelBlur}
       onBlur={(event) => {
         // Tab moves through the send/scan controls to suggestion rows.

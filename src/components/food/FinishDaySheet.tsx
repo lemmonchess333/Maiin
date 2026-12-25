@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import BottomSheet from "@/components/ui/BottomSheet";
-import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import Button from "@/components/ui/Button";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 import { scaleQuickMeal } from "@/lib/quickMealEntry";
@@ -60,25 +59,17 @@ export default function FinishDaySheet({
       }}
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-1">
-        <ul>
+        <ul className="divide-y divide-border">
           {suggestions.map((suggestion) => (
             <li
               key={suggestion.food.key}
-              className="row-divider flex flex-wrap items-center gap-3 py-3 [--row-start:60px] [--row-end:0px]"
+              className="flex flex-wrap items-center gap-2 py-3"
             >
-              <img
-                src={foodArtUrl(foodArtKindFor([suggestion.food.name]))}
-                alt=""
-                aria-hidden="true"
-                decoding="async"
-                draggable={false}
-                className="pointer-events-none size-[48px] shrink-0 select-none rounded-lg bg-muted object-contain p-0.5"
-              />
               <div className="min-w-0 grow basis-[7em]">
-                <p className="text-base font-medium break-words">
+                <p className="text-base font-semibold leading-snug break-words">
                   {suggestion.food.name}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs leading-tight text-muted-foreground font-mono tabular-nums">
                   {finishRowText(suggestion)}
                 </p>
               </div>

@@ -2,11 +2,11 @@ import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { m } from "framer-motion";
-import { Medal, X } from "lucide-react";
+import { Trophy, X } from "lucide-react";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { haptic } from "@/lib/haptic";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import {
   TIER_COLORS,
   type Challenge,
@@ -18,8 +18,6 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import MedalSheet from "./MedalSheet";
 import { medalFromChallenge } from "./medals";
-import { PRESS_ROUND } from "@/components/ui/buttonClasses";
-import { cn } from "@/lib/utils";
 
 const TIER_LABELS: Record<ChallengeTier, string> = {
   bronze: "Bronze",
@@ -60,7 +58,7 @@ export function ChallengeFinaleCard({
   const medal = medalFromChallenge(challenge, myProgress);
 
   const tier = myProgress.tierAchieved;
-  const rim = tier ? `${TIER_COLORS[tier]}40` : dataColour("lifting", 0.25);
+  const accent = tier ? TIER_COLORS[tier] : THEME.brand;
   const rankIdx = selfUid
     ? leaderboard.findIndex((p) => p.uid === selfUid)
     : -1;
@@ -71,7 +69,7 @@ export function ChallengeFinaleCard({
       animate={{ opacity: 1, y: 0 }}
       className="relative rounded-2xl bg-card border overflow-hidden p-4 surface-flat"
       style={{
-        borderColor: rim,
+        borderColor: `${accent}40`,
       }}
     >
       <div className="flex items-start gap-3">
@@ -84,10 +82,10 @@ export function ChallengeFinaleCard({
             className="size-10 rounded-xl flex items-center justify-center shrink-0 text-foreground"
             style={{ boxShadow: `inset 0 0 0 2px ${TIER_COLORS[tier]}` }}
           >
-            <Medal size={18} />
+            <Trophy size={18} />
           </div>
         ) : (
-          <Medal
+          <Trophy
             size={18}
             className="mt-0.5 shrink-0 text-muted-foreground"
             aria-hidden="true"
@@ -106,29 +104,33 @@ export function ChallengeFinaleCard({
                   {TIER_LABELS[tier]}
                 </span>
                 ,{" "}
-                {formatValue(
-                  challenge.metric,
-                  myProgress.currentValue,
-                  liftUnit,
-                  distanceUnit
-                )}
+                <span className="font-mono tabular-nums">
+                  {formatValue(
+                    challenge.metric,
+                    myProgress.currentValue,
+                    liftUnit,
+                    distanceUnit
+                  )}
+                </span>
               </>
             ) : (
               <>
                 You logged{" "}
-                {formatValue(
-                  challenge.metric,
-                  myProgress.currentValue,
-                  liftUnit,
-                  distanceUnit
-                )}
+                <span className="font-mono tabular-nums">
+                  {formatValue(
+                    challenge.metric,
+                    myProgress.currentValue,
+                    liftUnit,
+                    distanceUnit
+                  )}
+                </span>
               </>
             )}
             {/* A place among three or more, as the live card's count waits
                 for three: "#1 of 1" ranks nobody. */}
             {rankIdx >= 0 && challenge.participantCount >= 3 && (
               <>
-                {"\u00A0· "}
+                {" · "}
                 <span className="font-mono tabular-nums">
                   #{leaderboard[rankIdx].rank ?? rankIdx + 1}
                 </span>{" "}
@@ -157,10 +159,7 @@ export function ChallengeFinaleCard({
             dismiss();
           }}
           aria-label="Dismiss challenge result"
-          className={cn(
-            "size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0",
-            PRESS_ROUND
-          )}
+          className="size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0"
         >
           <X className="size-4" />
         </button>

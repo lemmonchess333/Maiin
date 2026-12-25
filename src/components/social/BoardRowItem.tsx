@@ -78,7 +78,10 @@ export default function BoardRowItem({
     row.self ? "border border-primary/25 bg-primary/10" : "bg-card surface-flat"
   );
   return (
-    <li className="ds-cv-card-row" aria-current={row.self ? "true" : undefined}>
+    <li
+      className="ds-cv-history-row"
+      aria-current={row.self ? "true" : undefined}
+    >
       {row.href ? (
         <Link
           to={row.href}

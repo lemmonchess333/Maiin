@@ -48,6 +48,7 @@ export default function RunLevelQuestion({
       {LEVELS.map((level) => (
         <OptionCard
           key={level.id}
+          tone="running"
           selected={value === level.id}
           onSelect={() => onChange(level.id)}
           icon={<ChoiceArt art={{ kind: "route", distance: level.distance }} />}

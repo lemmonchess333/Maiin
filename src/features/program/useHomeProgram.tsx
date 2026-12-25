@@ -84,10 +84,6 @@ export function useHomeProgram() {
   const [maintenanceFailed, setMaintenanceFailed] = useState<string | null>(
     null
   );
-  /** Counts the person's own retries: each reads the plan again and starts
-   *  the engine afresh. */
-  const [attempt, setAttempt] = useState(0);
-  const [retrying, setRetrying] = useState(false);
   const api = useRef<{ uid: string; value: ProgramController } | null>(null);
   const pending = useRef<
     {
@@ -229,25 +225,9 @@ export function useHomeProgram() {
       stopWaiting();
       stop();
     };
-    // On a new day, and on a retry, the listener starts again, and its
-    // first snapshot asks the question afresh.
-  }, [uid, profile, prepare, today, attempt]);
-
-  /* A retry leaves the failure standing until a current plan clears it, so
-     what Home drew from the stored plan stays up while it runs. */
-  const retry = useCallback(() => {
-    api.current = null;
-    setRetrying(true);
-    setAttempt((n) => n + 1);
-  }, []);
-  useEffect(() => {
-    if (!retrying) return;
-    const done = setTimeout(
-      () => setRetrying(false),
-      HOME_MAINTENANCE_PATIENCE_MS
-    );
-    return () => clearTimeout(done);
-  }, [retrying]);
+    // On a new day the listener starts again, and its first snapshot asks
+    // the question on that day.
+  }, [uid, profile, prepare, today]);
   // Run24 (3): free running holding a plan with no race date is a plan
   // here, whose weeks are read with the runs (a run's "Why this run").
   const runMode = runModeWithPlan(
@@ -311,13 +291,7 @@ export function useHomeProgram() {
       layoff && layoff.uid === uid ? layoff.value : ("none" as LayoffClass),
     /** The runs the layoff was read from, this account's only. */
     recentRuns: layoff && layoff.uid === uid ? layoff.runs : null,
-    /** Reads the plan and runs its upkeep again; `retrying` for as long as
-     *  Home would wait on the first try. */
-    retry,
-    retrying,
-    controller: Controller ? (
-      <Controller key={`${uid}:${attempt}`} publish={publish} />
-    ) : null,
+    controller: Controller ? <Controller key={uid} publish={publish} /> : null,
     overrideRunDay: action("overrideRunDay"),
     markManualComplete: action("markManualComplete"),
     skipRunDay: action("skipRunDay"),

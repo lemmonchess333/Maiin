@@ -117,7 +117,7 @@ export default function SortableExerciseRow({
       style={style}
       className={cn(
         "relative overflow-hidden transition-colors",
-        isDragging && "scale-[1.02] elevated-shadow opacity-90",
+        isDragging && "scale-[1.02] shadow-lg opacity-90",
         justDropped && "bg-primary/10"
       )}
     >

@@ -94,7 +94,7 @@ interface DialogProps {
 }
 
 const SIZE_CLASSES: Record<DialogSize, string> = {
-  sm: "w-[min(345px,calc(100vw-48px))]",
+  sm: "w-[min(320px,calc(100vw-48px))]",
   md: "w-[min(440px,calc(100vw-32px))]",
   lg: "w-[min(560px,calc(100vw-32px))]",
 };
@@ -178,8 +178,7 @@ export function Dialog({
         <>
           <m.div
             className={cn(
-              "fixed inset-0 z-50 pointer-events-auto",
-              tone === "dark" ? "bg-black/45" : "bg-black/30 dark:bg-black/45",
+              "fixed inset-0 z-50 pointer-events-auto bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
               overlayClassName
             )}
             role="presentation"

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, Check } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
@@ -64,7 +64,7 @@ export default function HistoryDateSheet({
           variant="secondary"
           fullWidth
           className="min-h-[48px]"
-          leftIcon={<ChevronLeft className="size-4" aria-hidden="true" />}
+          leftIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
           disabled={invalid}
           onClick={() => {
             haptic("select");

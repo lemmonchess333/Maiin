@@ -10,7 +10,7 @@ import { sessionLengthLabel } from "@/lib/programmeChanges";
 export default function SessionLengthLabel({ minutes }: { minutes: number }) {
   const [amount, unit] = sessionLengthLabel(minutes).split(" ");
   return (
-    <span className="font-mono">
+    <span className="font-mono tabular-nums">
       {amount} <span className="@max-[17em]:block">{unit}</span>
     </span>
   );

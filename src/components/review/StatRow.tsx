@@ -1,6 +1,15 @@
 import type { ReactNode } from "react";
-import { JOB_TEXT, type StatJob } from "@/components/review/statJob";
 import { cn } from "@/lib/utils";
+
+export type StatJob = "lifting" | "running" | "nutrition" | "achievement";
+
+/* The text step of each job's colour: AA on the page in both themes. */
+const JOB_TEXT: Record<StatJob, string> = {
+  lifting: "text-lifting-strong",
+  running: "text-running-strong",
+  nutrition: "text-nutrition-strong",
+  achievement: "text-achievement-strong",
+};
 
 /** One of the recap's numbers, big, over the words that say what it is
  *  (DS3's recap card). A figure that belongs to one job takes that job's
@@ -8,9 +17,10 @@ import { cn } from "@/lib/utils";
  *  foreground, so the colour says something. The colour was a rule down
  *  the row's left edge, which gave the rows a second margin and put the
  *  colour beside the number, not on it (DESIGN_GUIDE §14v, 6 December 2026). The
- *  year recap and Pro's month draw their figures with it; the weekly review
- *  has one hero and rows (`RecapHero`, `RecapLine`). Beside each other
- *  under a picture the figures step down to `compact`. */
+ *  weekly review's cards and the year recap draw their figures with it.
+ *  Under a picture (the weekly recap's week), the figures step down to
+ *  `compact`, so the picture leads and the slide's button stays on the
+ *  screen. */
 export default function StatRow({
   job,
   value,

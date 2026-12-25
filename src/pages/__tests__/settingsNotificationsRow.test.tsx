@@ -1,42 +1,21 @@
 /**
- * The Settings list says what is set, in one line a row: the name, and the
- * value at the right. A value is never a claim the list cannot back, so
- * Notifications reads "On" only when a reminder is on and the phone lets it
- * through, and Shoes counts only the pairs still in use.
+ * The Settings list's Notifications row names what the page holds:
+ * reminders and activity. There is no push switch to find on either
+ * platform since App1 Q26 (the app picks how each reminder goes), so the
+ * web and the iPhone app say the same.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const state = vi.hoisted(() => ({
-  permission: "granted" as string,
-  streak: false,
-  shoes: [] as { retired: boolean }[],
-  steps: "unavailable" as string,
-  profile: {} as Record<string, unknown>,
-}));
-vi.mock("@/lib/notifications", () => ({
-  getNotificationPermissionState: () => Promise.resolve(state.permission),
-}));
-vi.mock("@/hooks/RemindersProvider", () => {
-  const off = () => ({ reminders: { enabled: false } });
-  return {
-    useMealReminders: off,
-    useWorkoutReminders: off,
-    useStreakReminder: () => ({ prefs: { enabled: state.streak } }),
-    useReviewReminder: () => ({ prefs: { enabled: false } }),
-  };
-});
-vi.mock("@/hooks/useShoes", () => ({
-  useShoes: () => ({ shoes: state.shoes, loading: false, error: null }),
-}));
-vi.mock("@/hooks/useSteps", () => ({
-  useSteps: () => ({ status: state.steps, pending: false }),
+const platform = vi.hoisted(() => ({ native: false }));
+vi.mock("@/lib/pushNotifications", () => ({
+  isRemotePushOffered: () => !platform.native,
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: "u1", email: "runner@tropos.test" },
-    profile: { uid: "u1", displayName: "Runner", ...state.profile },
+    profile: { uid: "u1", displayName: "Runner" },
   }),
 }));
 vi.mock("@/lib/subscription", () => ({
@@ -62,50 +41,20 @@ function renderList() {
     </MemoryRouter>
   );
 }
-const row = (name: RegExp) =>
-  screen.findByRole("button", { name }, { timeout: 5000 });
 
 beforeEach(() => {
-  Object.assign(state, {
-    permission: "granted",
-    streak: false,
-    shoes: [],
-    steps: "unavailable",
-    profile: {},
-  });
+  platform.native = false;
 });
 afterEach(cleanup);
 
-describe("the Settings list's values", () => {
-  it("says Notifications are on only when a reminder can arrive", async () => {
-    state.streak = true;
+describe("the Notifications row", () => {
+  it.each([
+    ["the web", false],
+    ["the native app", true],
+  ])("names reminders and activity, not push, on %s", (_name, native) => {
+    platform.native = native;
     renderList();
-    expect(await row(/^NotificationsOn$/)).toBeInTheDocument();
-    cleanup();
-
-    state.permission = "denied";
-    renderList();
-    expect(await row(/^NotificationsOff$/)).toBeInTheDocument();
-  });
-
-  it("says what a new account has not set up", async () => {
-    renderList();
-    expect(await row(/^Lift planNot set up$/)).toBeInTheDocument();
-    expect(await row(/^Run planNot set up$/)).toBeInTheDocument();
-    expect(await row(/^NutritionNot set up$/)).toBeInTheDocument();
-    expect(await row(/^ShoesNone$/)).toBeInTheDocument();
-    expect(await row(/^Apple HealthOn iPhone$/)).toBeInTheDocument();
-  });
-
-  it("counts the pairs in use, not the retired ones", async () => {
-    state.shoes = [{ retired: false }, { retired: true }];
-    renderList();
-    expect(await row(/^Shoes1 pair$/)).toBeInTheDocument();
-  });
-
-  it("gives each row one line", () => {
-    renderList();
-    for (const item of screen.getAllByRole("listitem"))
-      expect(item.querySelector(".text-xs")).toBeNull();
+    expect(screen.getByText("Reminders, activity")).toBeInTheDocument();
+    expect(screen.queryByText(/push/i)).not.toBeInTheDocument();
   });
 });

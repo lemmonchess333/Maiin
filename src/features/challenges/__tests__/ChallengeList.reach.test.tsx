@@ -123,7 +123,7 @@ describe("a joined days challenge out of reach", () => {
       await within(mine).findByText(
         (_, el) =>
           el?.tagName === "P" &&
-          el.textContent === "3 of 8 days\u00A0· Not enough days left"
+          el.textContent === "3 of 8 days · Not enough days left"
       )
     ).toBeInTheDocument();
     // No countdown: "3 days left" is gone from the row.

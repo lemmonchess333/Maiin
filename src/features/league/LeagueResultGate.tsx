@@ -7,7 +7,7 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { useLeagueResult } from "./useLeagueResult";
 
 /* The reveal and its confetti load only when a result is to be revealed:
-   most visits to the league have none. A chunk that fails to load is no reason
+   most visits to Social have none. A chunk that fails to load is no reason
    to reload the page under the person. */
 const LeagueResultReveal = lazyRetry(() => import("./LeagueResultReveal"), {
   reloadOnChunkError: false,
@@ -20,9 +20,8 @@ const LeagueResultReveal = lazyRetry(() => import("./LeagueResultReveal"), {
 export const LEAGUE_RESULT_PRIORITY = 21;
 
 /**
- * The league result's place (Soc15 call 3), on the league page: Together's
- * row and Monday's notice both open it, and Together itself stays calm
- * (owner, 24 December 2026). Built from the medal reveal's machinery:
+ * The league result's place on Social (Soc15 call 3), mounted by the
+ * Social page next to the medal reveal and built from the same machinery:
  * a tier-4 surface (`league-result`) in the app-wide coordinator, a chunk
  * loaded only when there is a result, a boundary that lets a failed load
  * close quietly, and a record on the device once it has drawn. Never over

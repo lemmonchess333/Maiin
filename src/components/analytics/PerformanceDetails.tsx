@@ -20,7 +20,7 @@ import {
   averagePerformanceIndex,
   averageWeekCount,
 } from "@/lib/performanceAverage";
-import { THEME, dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import {
   resolveLoadBand,
   resolveDeloadRecommended,
@@ -30,8 +30,7 @@ import { scoreWindowLabel } from "@/lib/performanceLine";
 import { getCardColour } from "@/lib/performanceColour";
 import { formatSigned } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
-import { Info, TrendingDown, TrendingUp } from "lucide-react";
-import { RunIcon } from "@/components/icons/TroposIcons";
+import { Footprints, Info, TrendingDown, TrendingUp } from "lucide-react";
 
 /* The only explanation of the 0–100 number anywhere in the app. PI = 65%
  * load + 25% recovery + 10% adherence per `src/lib/performanceTypes.ts`;
@@ -75,7 +74,7 @@ function ScoreCard({
   const pi = Math.round(week.performanceIndex ?? 0);
   // Until the baseline forms the colour is the brand's, as the lead's is.
   const hue = establishing
-    ? dataColour("lifting")
+    ? THEME.brand
     : getCardColour(pi, resolveLoadBand(week), resolveDeloadRecommended(week))
         .hue;
   // The window directly before, never an older one standing in for it.
@@ -341,13 +340,13 @@ function PerformanceDetailsBody({
         <ScoreBar
           label="Lift load"
           value={b.liftLoadScore}
-          color={dataColour("lifting")}
+          color={THEME.lifting}
           textColor="hsl(var(--lifting-strong))"
         />
         <ScoreBar
           label="Run load"
           value={b.runLoadScore}
-          color={dataColour("running")}
+          color={THEME.running}
           textColor="hsl(var(--running-strong))"
         />
         <ScoreBar
@@ -378,7 +377,7 @@ function PerformanceDetailsBody({
              rendered as "Establishin". */
           valueKind="text"
           unit=""
-          accentColor={dataColour("lifting")}
+          accentColor={THEME.brand}
         />
         {/* The window in the label is the window in the number, and
             the number is "your score" as everywhere on Progress.
@@ -393,7 +392,7 @@ function PerformanceDetailsBody({
           label={`${avgWeeks}-week average`}
           value={avgPI === null ? "—" : String(avgPI)}
           unit={avgPI === null ? "" : "/100"}
-          accentColor={dataColour("lifting")}
+          accentColor={THEME.brand}
         />
       </div>
 
@@ -407,7 +406,7 @@ function PerformanceDetailsBody({
       {runSuggestions.length > 0 && (
         <div className="p-4 rounded-2xl bg-running/8">
           <div className="flex items-center gap-2 mb-2">
-            <RunIcon className="size-4 text-running" />
+            <Footprints className="size-4 text-running" />
             <h3 className="text-base font-bold text-running-strong">
               Running suggestions
             </h3>

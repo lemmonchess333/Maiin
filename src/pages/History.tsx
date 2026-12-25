@@ -51,9 +51,7 @@ import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { leadPlan } from "@/lib/performanceWeekBreakdown";
 import TimeRangePills from "@/components/analytics/TimeRangePills";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { BackButton } from "@/components/ui/BackButton";
 import SectionHeading from "@/components/ui/SectionHeading";
-import YourRoutesRow from "@/components/analytics/YourRoutesRow";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
@@ -135,11 +133,10 @@ const WorkoutHistoryList = lazyRetry(
 );
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
 import ProgressDayOne from "@/components/analytics/ProgressDayOne";
-import AnalyticsGoDeeper from "@/components/analytics/AnalyticsGoDeeper";
-import {
-  ANALYTICS_PAGES,
+import AnalyticsGoDeeper, {
+  AnalyticsBackRow,
   type AnalyticsPage,
-} from "@/components/analytics/analyticsPages";
+} from "@/components/analytics/AnalyticsGoDeeper";
 const RacePredictionsCard = lazyRetry(
   () => import("@/components/analytics/RacePredictionsCard")
 );
@@ -151,8 +148,7 @@ import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
-import { Trophy, UtensilsCrossed } from "lucide-react";
-import { RunIcon } from "@/components/icons/TroposIcons";
+import { Footprints, Trophy, UtensilsCrossed } from "lucide-react";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import {
   Skeleton,
@@ -1320,51 +1316,20 @@ export default function History() {
   /* One visit for the page's charts: each comes in once (owner,
      29 November 2026), and a view switch that brings one back draws it
      as it stands. */
-  const onPage = filter === "analytics" && view !== "overview" ? view : null;
   const page = (
     <PageShell
       {...pullBindProps}
       className={ONE_CARD_RADIUS}
-      /* A page is named by what it holds, with its way back above the
-         name, as Training history is. The four all stood under
-         "Progress", with their own name in small below it. */
-      title={onPage ? ANALYTICS_PAGES[onPage].title : "Progress"}
-      eyebrow={
-        onPage ? (
-          <BackButton
-            label="Progress"
-            quiet
-            onClick={() => {
-              haptic();
-              setView("overview");
-            }}
-          />
-        ) : undefined
-      }
+      title="Progress"
       actions={
-        onPage === "body" ? (
-          uid && (
-            <Button
-              variant="secondary"
-              on="page"
-              onClick={() => {
-                haptic("light");
-                setWeightSheetOpen(true);
-              }}
-            >
-              Log weight
-            </Button>
-          )
-        ) : (
-          <Link
-            to={periodHistoryHref}
-            state={{ returnTo: historyReturnTo }}
-            onClick={() => haptic("light")}
-            className={buttonClasses({ variant: "ghost" })}
-          >
-            All sessions
-          </Link>
-        )
+        <Link
+          to={periodHistoryHref}
+          state={{ returnTo: historyReturnTo }}
+          onClick={() => haptic("light")}
+          className={buttonClasses({ variant: "ghost" })}
+        >
+          All sessions
+        </Link>
       }
       /* Hist4: sustained-offline notice (30s threshold). Additive to the
          global Layout banner — surfaces only after the disconnect has
@@ -1432,13 +1397,21 @@ export default function History() {
           </SectionErrorBoundary>
         ) : (
           <>
-            {/* A deeper page's one control row: the range that scopes it. */}
-            {onPage && (
-              <TimeRangePills
-                selected={timeRange}
-                onChange={setTimeRange}
-                locked={lockedTimeRanges}
-              />
+            {/* A deeper page's one control row: the way back to the
+                overview, and beside it the range that scopes the page.
+                The range keeps 15em; where the row cannot give it that
+                (a 320pt phone, larger text) it wraps under the way back. */}
+            {filter === "analytics" && view !== "overview" && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <AnalyticsBackRow onBack={() => setView("overview")} />
+                <div className="min-w-[min(100%,15em)] flex-1">
+                  <TimeRangePills
+                    selected={timeRange}
+                    onChange={setTimeRange}
+                    locked={lockedTimeRanges}
+                  />
+                </div>
+              </div>
             )}
 
             {/* What the page opens with: one true sentence about the
@@ -1717,6 +1690,9 @@ export default function History() {
                 aria-label="Running analytics"
                 className="space-y-2"
               >
+                <SectionHeading className="text-running-strong">
+                  Running
+                </SectionHeading>
                 {runsLoading ? (
                   <div className="grid grid-cols-2 gap-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
@@ -1762,7 +1738,9 @@ export default function History() {
                      tinted form (§14i), as Train's Realign does: History
                      draws no coloured filled button (§14m rules 10, 12). */
                   <SectionEmptyCTA
-                    icon={<RunIcon className="size-5 shrink-0 text-running" />}
+                    icon={
+                      <Footprints className="size-5 shrink-0 text-running" />
+                    }
                     text="Complete your first run to see running analytics here"
                     to="/run"
                     ctaLabel="Start run"
@@ -1850,9 +1828,6 @@ export default function History() {
                     <SectionErrorBoundary sectionName="race-predictions">
                       <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
                     </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="your-routes">
-                      <YourRoutesRow runs={runs} />
-                    </SectionErrorBoundary>
                     <SectionErrorBoundary sectionName="shoe-mileage">
                       <ShoeMileageSection />
                     </SectionErrorBoundary>
@@ -1867,6 +1842,9 @@ export default function History() {
                 aria-label="Lifting analytics"
                 className="space-y-2"
               >
+                <SectionHeading className="text-lifting-strong">
+                  Lifting
+                </SectionHeading>
                 {workoutsLoading ? (
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
@@ -1985,6 +1963,22 @@ export default function History() {
                 aria-label="Body analytics"
                 className="space-y-2"
               >
+                <div className="flex items-center justify-between gap-2">
+                  <SectionHeading>Body</SectionHeading>
+                  {uid && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        haptic("light");
+                        setWeightSheetOpen(true);
+                      }}
+                      className="min-h-[44px]"
+                    >
+                      Log weight
+                    </Button>
+                  )}
+                </div>
                 <SectionErrorBoundary sectionName="trend-weight">
                   <TrendWeight
                     timeRange={timeRange}
@@ -2023,6 +2017,15 @@ export default function History() {
                 aria-label="Food analytics"
                 className="@container space-y-2"
               >
+                {/* Its sport-coded peers on this page are section
+                    headings coloured by a `-strong` utility. This one once
+                    rendered at the in-card caption weight in the bare
+                    `--nutrition` identity, which measures 2.54:1 on the
+                    page against a 4.5:1 floor. The identity is for fills
+                    and icons; `-strong` is the theme-aware AA step. */}
+                <SectionHeading className="text-nutrition-strong">
+                  Food
+                </SectionHeading>
                 {mealsLoading || rangeMealsLoading ? (
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
@@ -2146,7 +2149,6 @@ export default function History() {
                             note: effectiveTargets.learnedMaintenance
                               ? `est. burn ${Math.round(effectiveTargets.learnedMaintenance).toLocaleString()} ${CALORIE_UNIT}/day`
                               : undefined,
-                            targetValue: macroTargets?.calories,
                             sparkline: nutrition.showSparklines
                               ? nutrition.caloriesSparkline
                               : undefined,
@@ -2280,14 +2282,14 @@ export default function History() {
                   <SectionHeading>Lifetime</SectionHeading>
                   {/* One line of three figures on the page, each with its
                       unit on the figure and a plain caption under it.
-                      Side by side while 16em allows (a 320px phone at the
+                      Side by side while 17em allows (a 320px phone at the
                       designed size), stacked below: at larger text
                       "115.2k kg" was wider than a third. */}
                   <div className="@container">
-                    <dl className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-x-4 gap-y-3">
+                    <dl className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-x-4 gap-y-3">
                       <div>
                         <dt className="sr-only">Distance run</dt>
-                        <dd className="text-h3 font-extrabold font-figure text-foreground">
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {/* In the reader's unit. */}
                           {abbreviateK(
                             distanceIn(lifetimeTotals.runKm * 1000, unit)
@@ -2303,7 +2305,7 @@ export default function History() {
                       </div>
                       <div>
                         <dt className="sr-only">Weight lifted</dt>
-                        <dd className="text-h3 font-extrabold font-figure text-foreground">
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {lifetimeVolume.value}
                           {lifetimeVolume.unit && " "}
                           {lifetimeVolume.unit && (
@@ -2321,7 +2323,7 @@ export default function History() {
                       </div>
                       <div>
                         <dt className="sr-only">Food</dt>
-                        <dd className="text-h3 font-extrabold font-figure text-foreground">
+                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
                           {lifetimeTotals.daysLogged.toLocaleString()}{" "}
                           <span className="font-sans text-xs font-medium text-muted-foreground">
                             {lifetimeTotals.daysLogged === 1 ? "day" : "days"}

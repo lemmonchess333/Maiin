@@ -1,6 +1,6 @@
 import { sparklineDomain } from "@/lib/sparklineDomain";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 
 const DAY_MS = 86_400_000;
 
@@ -16,7 +16,7 @@ export default function HistoryLine({
   freeFrom,
   width,
   height,
-  color = dataColour("lifting"),
+  color = THEME.lifting,
   className,
 }: {
   points: readonly { day: string; value: number }[];

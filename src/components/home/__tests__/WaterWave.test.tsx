@@ -115,7 +115,7 @@ const finish = (animation: FakeAnimation) => {
 
 describe("WaterWave", () => {
   it("slides two waves on the compositor, with no frame loop", () => {
-    render(<WaterWave splash={0} />);
+    render(<WaterWave fillPercent={50} splash={0} />);
     expect(rafScheduled).toBe(0);
     expect(slides()).toHaveLength(2);
     for (const slide of slides()) {
@@ -132,17 +132,17 @@ describe("WaterWave", () => {
   });
 
   it("stands the surface up once on arrival and on each new drink", () => {
-    const { rerender } = render(<WaterWave splash={0} />);
+    const { rerender } = render(<WaterWave fillPercent={50} splash={0} />);
     const splashes = () =>
       animations.filter((a) => a.options.iterations === undefined);
     expect(splashes()).toHaveLength(1);
     expect(String(splashes()[0].keyframes[0].transform)).toMatch(/scaleY/);
-    rerender(<WaterWave splash={1} />);
+    rerender(<WaterWave fillPercent={50} splash={1} />);
     expect(splashes()).toHaveLength(2);
   });
 
   it("pauses off-screen and resumes when back", () => {
-    render(<WaterWave splash={0} />);
+    render(<WaterWave fillPercent={50} splash={0} />);
     act(() => ioCallback?.([{ isIntersecting: false }]));
     expect(slides().every((a) => a.state === "paused")).toBe(true);
     act(() => ioCallback?.([{ isIntersecting: true }]));
@@ -150,32 +150,32 @@ describe("WaterWave", () => {
   });
 
   it("pauses while the app is in the background, or opens there", () => {
-    render(<WaterWave splash={0} />);
+    render(<WaterWave fillPercent={50} splash={0} />);
     setVisibility("hidden");
     expect(slides().every((a) => a.state === "paused")).toBe(true);
     cleanup();
     animations = [];
-    render(<WaterWave splash={0} />);
+    render(<WaterWave fillPercent={50} splash={0} />);
     expect(slides().every((a) => a.state === "paused")).toBe(true);
   });
 
   it("stops everything on unmount", () => {
-    const { unmount } = render(<WaterWave splash={0} />);
+    const { unmount } = render(<WaterWave fillPercent={50} splash={0} />);
     unmount();
     expect(live(animations)).toHaveLength(0);
   });
 
   it("under Reduce Motion is one still path, with nothing animated", () => {
     reduced = true;
-    const { container } = render(<WaterWave splash={0} />);
+    const { container } = render(<WaterWave fillPercent={50} splash={0} />);
     expect(animations).toHaveLength(0);
     expect(rafScheduled).toBe(0);
     expect(container.querySelectorAll("path")).toHaveLength(1);
   });
 
   it("gives each instance a distinct gradient id", () => {
-    const a = render(<WaterWave splash={0} />);
-    const b = render(<WaterWave splash={0} />);
+    const a = render(<WaterWave fillPercent={50} splash={0} />);
+    const b = render(<WaterWave fillPercent={50} splash={0} />);
     const idA = a.container.querySelector("linearGradient")?.id;
     const idB = b.container.querySelector("linearGradient")?.id;
     expect(idA).toBeTruthy();

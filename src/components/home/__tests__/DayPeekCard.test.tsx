@@ -1,6 +1,6 @@
 /**
  * Spec v7 required-test gate #11 — "Home future planned day shows
- * planned item, not 'Nothing planned'."
+ * planned item, not 'No activity logged'."
  *
  * DayPeekCard is the surface where a user taps a future day on
  * the Home WeekStrip and reads what's planned. PR-0c shifts the
@@ -162,9 +162,6 @@ const dayOfThisWeek = (dow: number): string => {
   return `${y}-${m}-${d}`;
 };
 
-/** An empty day, before today or not (this week's Tuesday is either). */
-const NOTHING = /^Nothing (planned|logged)$/;
-
 describe("DayPeekCard — a run on a day before today", () => {
   it("says it was not done, with no guidance for doing it, and keeps Manage day", () => {
     const today = localDateString();
@@ -244,7 +241,7 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
 
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
     expect(screen.queryByText("Run scheduled")).not.toBeInTheDocument();
-    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+    expect(screen.queryByText("No activity logged")).not.toBeInTheDocument();
   });
 
   it("explains a recovery run as the recovery's, not race week's", () => {
@@ -459,8 +456,8 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
   });
 
   /* On a cold start a returning person who tapped a past day before the
-     reads landed was told "Nothing logged" for a day they trained. */
-  it("shows a placeholder, not 'Nothing planned', while the day's sessions load", () => {
+     reads landed was told "No activity logged" for a day they trained. */
+  it("shows a placeholder, not 'No activity logged', while the day's sessions load", () => {
     const tueKey = dayOfThisWeek(2);
     const profile = makeProfile(
       makeSchedule(["rest", "rest", "rest", "rest", "rest", "rest", "rest"])
@@ -479,7 +476,7 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
         onClose={vi.fn()}
       />
     );
-    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+    expect(screen.queryByText("No activity logged")).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
 
     rerender(
@@ -496,10 +493,10 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
         onClose={vi.fn()}
       />
     );
-    expect(screen.getByText(NOTHING)).toBeInTheDocument();
+    expect(screen.getByText("No activity logged")).toBeInTheDocument();
   });
 
-  it("falls back to 'Nothing planned' when there's no planned run + no logged activity", () => {
+  it("falls back to 'No activity logged' when there's no planned run + no logged activity", () => {
     const tueKey = dayOfThisWeek(2);
     const schedule = makeSchedule([
       "rest",
@@ -526,7 +523,7 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
       />
     );
 
-    expect(screen.getByText(NOTHING)).toBeInTheDocument();
+    expect(screen.getByText("No activity logged")).toBeInTheDocument();
     expect(screen.queryByText("Run scheduled")).not.toBeInTheDocument();
   });
 
@@ -747,8 +744,7 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
 
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
     expect(screen.queryByText("Run scheduled")).not.toBeInTheDocument();
-    // A session off the plan goes by its own name, not "1 session".
-    expect(screen.getByText(/^Workout/)).toBeInTheDocument();
+    expect(screen.getByText(/1 session/)).toBeInTheDocument();
     expect(
       screen.getByText(new RegExp(`${groupTextRe(1800)} ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
@@ -820,7 +816,7 @@ describe("DayPeekCard — PR-0c: next-week date does NOT inherit this-week runDa
     // copy — there's just no run row at all for next Tuesday.
     expect(screen.queryByText("Run completed")).not.toBeInTheDocument();
     expect(screen.queryByText("Run scheduled")).not.toBeInTheDocument();
-    expect(screen.getByText(NOTHING)).toBeInTheDocument();
+    expect(screen.getByText("No activity logged")).toBeInTheDocument();
   });
 });
 
@@ -858,7 +854,7 @@ describe("DayPeekCard — Q5 extras rows (chunk B3g)", () => {
       screen.getByRole("button", { name: /Extra run: 5 km easy/i })
     ).toBeInTheDocument();
     // Activity section took over — fallback empty-state copy hidden.
-    expect(screen.queryByText(NOTHING)).not.toBeInTheDocument();
+    expect(screen.queryByText("No activity logged")).not.toBeInTheDocument();
   });
 
   it("tapping an extras row navigates to RunDetail (/run/:id)", () => {
@@ -1756,9 +1752,7 @@ describe("DayPeekCard — the lift the week lays on the day", () => {
     dateKey: string,
     programState: ProgramState,
     todayKey = day(2),
-    profile = MWF,
-    extras: SavedRunDoc[] = emptyExtras,
-    meals = emptyTotals()
+    profile = MWF
   ) {
     renderCard(
       <DayPeekCard
@@ -1774,9 +1768,9 @@ describe("DayPeekCard — the lift the week lays on the day", () => {
         profile={profile}
         programState={programState}
         claimMap={emptyClaimMap}
-        extras={extras}
+        extras={emptyExtras}
         workouts={[]}
-        dailyTotals={meals}
+        dailyTotals={emptyTotals()}
         onClose={vi.fn()}
         onManage={vi.fn()}
       />
@@ -1799,41 +1793,6 @@ describe("DayPeekCard — the lift the week lays on the day", () => {
     expect(screen.getByText(/moved to today/)).toBeInTheDocument();
     expect(screen.getByText("Lift day")).toBeInTheDocument();
     expect(screen.queryByText(/missed/i)).toBeNull();
-  });
-
-  it("puts what was done first, in full colour, and names the day by it", () => {
-    // Monday's lift moved on and a run was done: the run sat last, dimmed,
-    // under a badge that said "Lift day".
-    renderPeek(
-      day(0),
-      lifts("Pull", "Push", "Legs"),
-      day(2),
-      MWF,
-      [savedRun({ id: "extra-1", distance: 5000, type: "easy" })],
-      { ...emptyTotals(), calories: 1800, protein: 120, mealCount: 3 }
-    );
-    expect(screen.getByText("Run day")).toBeInTheDocument();
-    const run = screen.getByText("5 km easy run");
-    const moved = screen.getByText("Pull");
-    const food = screen.getByText(/protein/);
-    for (const [first, then] of [
-      [run, moved],
-      [moved, food],
-    ])
-      expect(
-        first.compareDocumentPosition(then) & Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-    const row = run.closest("button")!;
-    expect(row.textContent).toMatch(/· extra$/);
-    expect(row.innerHTML).not.toMatch(/opacity-/);
-  });
-
-  it("says nothing was logged on a day gone, and nothing planned on one to come", () => {
-    renderPeek(day(1), lifts("Pull", "Push", "Legs"));
-    expect(screen.getByText("Nothing logged")).toBeInTheDocument();
-    cleanup();
-    renderPeek(day(3), lifts("Pull", "Push", "Legs"));
-    expect(screen.getByText("Nothing planned")).not.toHaveClass("italic");
   });
 
   it("names the lift the order reaches on a later day, and where it moved from", () => {

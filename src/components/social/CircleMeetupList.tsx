@@ -16,8 +16,13 @@
  * (`meetupWhen`); names come from the Circle's own member docs.
  */
 import { useState } from "react";
-import { Calendar, CalendarPlus, MapPin } from "lucide-react";
-import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
+import {
+  Calendar,
+  CalendarPlus,
+  Dumbbell,
+  Footprints,
+  MapPin,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import {
@@ -75,23 +80,23 @@ export default function CircleMeetupList({
             const going = m.going.includes(viewerUid);
             const canCancel = organiser || ownerUid === viewerUid;
             const busy = busyId === m.id;
-            const Icon = m.sport === "lift" ? LiftIcon : RunIcon;
+            const Icon = m.sport === "lift" ? Dumbbell : Footprints;
             return (
               <li
                 key={m.id}
-                className="space-y-2 rounded-2xl bg-card p-4 surface-flat"
+                className="rounded-xl bg-muted p-3 space-y-2 chip-edge"
                 data-testid="circle-meetup"
               >
                 <div className="flex items-start gap-3">
                   <span
                     aria-hidden
-                    className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background"
                   >
                     <Icon
                       className={
                         m.sport === "lift"
-                          ? "size-5 text-lifting-strong"
-                          : "size-5 text-running-strong"
+                          ? "size-4 text-lifting-strong"
+                          : "size-4 text-running-strong"
                       }
                     />
                   </span>
@@ -100,7 +105,9 @@ export default function CircleMeetupList({
                       {m.title}
                     </p>
                     <p className="text-xs font-medium text-foreground">
-                      {meetupWhen(m.startsAt)}
+                      <span className="font-mono tabular-nums">
+                        {meetupWhen(m.startsAt)}
+                      </span>
                       {m.repeat === "weekly" && (
                         <span className="font-normal text-muted-foreground">
                           {" "}
@@ -141,7 +148,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="min-h-[44px]"
+                        className="min-h-11"
                         onClick={() => setConfirmingId(null)}
                       >
                         Keep it
@@ -149,7 +156,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="destructive"
                         size="sm"
-                        className="min-h-[44px]"
+                        className="min-h-11"
                         loading={busy}
                         onClick={() => {
                           setConfirmingId(null);
@@ -166,7 +173,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="min-h-[44px]"
+                        className="min-h-11"
                         disabled={busy}
                         leftIcon={<Calendar className="size-3.5" aria-hidden />}
                         onClick={() => {
@@ -183,7 +190,7 @@ export default function CircleMeetupList({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="min-h-[44px]"
+                          className="min-h-11"
                           loading={busy}
                           onClick={() => onAnswer(m, false)}
                         >
@@ -193,7 +200,7 @@ export default function CircleMeetupList({
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="min-h-[44px]"
+                          className="min-h-11"
                           loading={busy}
                           onClick={() => onAnswer(m, true)}
                         >
@@ -204,7 +211,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="min-h-[44px]"
+                        className="min-h-11"
                         disabled={busy}
                         onClick={() => setConfirmingId(m.id)}
                       >
@@ -221,7 +228,6 @@ export default function CircleMeetupList({
       {canPlan && (
         <Button
           variant="secondary"
-          on="page"
           size="md"
           className="w-full"
           leftIcon={<CalendarPlus className="size-4" aria-hidden />}

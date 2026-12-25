@@ -43,14 +43,10 @@ describe("ManualFoodLogger — Quick add", () => {
   it("is titled Quick add and says the name is optional", () => {
     render(<ManualFoodLogger open onClose={vi.fn()} />);
     expect(screen.getByText("Quick add")).toBeInTheDocument();
-    expect(screen.getByText("Name (optional)")).toBeInTheDocument();
-  });
-
-  it("asks for the calories first and the name last", () => {
-    render(<ManualFoodLogger open onClose={vi.fn()} />);
-    const ids = Array.from(document.querySelectorAll("input")).map((i) => i.id);
-    expect(ids[0]).toBe("manual-macro-calories");
-    expect(ids.at(-1)).toBe("manual-food-name");
+    expect(screen.getByLabelText("Meal name")).toHaveAttribute(
+      "placeholder",
+      "Name (optional)"
+    );
   });
 
   it("logs calories with no name as Quick add, and keeps it out of the pantry", async () => {

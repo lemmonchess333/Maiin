@@ -420,7 +420,7 @@ describe("ExerciseRowSummary — one row's words", () => {
        "Last: 52.5 kg × 10, 10, 10" read as misaligned, Archivo digits
        heavier and taller than the text face's words beside them.
        A number inside a line of text is the inline tier (DESIGN_GUIDE
-       §4): `font-mono`, the text face, inheriting
+       §4): `font-mono`, the text face with tabular digits, inheriting
        the line's weight. So no number span carries the figure face or a
        weight of its own. */
     const { container } = render(
@@ -442,14 +442,14 @@ describe("ExerciseRowSummary — one row's words", () => {
     ]);
     for (const line of lines) {
       expect(line.className).not.toMatch(/\bfont-(?:figure|mono)\b/);
-      // The spans round a fact only hold it together ("52.5 kg" on one
-      // line); the number spans are the innermost ones.
-      const numbers = [...line.querySelectorAll("span")].filter(
-        (span) => !span.children.length && /\d/.test(span.textContent ?? "")
-      );
+      // The no-wrap spans only hold a fact together ("52.5 kg" on one
+      // line); the number spans are the ones inside them.
+      const numbers = [
+        ...line.querySelectorAll("span:not(.whitespace-nowrap)"),
+      ];
       expect(numbers.length).toBeGreaterThan(0);
       for (const span of numbers) {
-        expect(span).toHaveClass("font-mono");
+        expect(span).toHaveClass("font-mono", "tabular-nums");
         expect(span.className).not.toMatch(
           /\bfont-(?:figure|medium|semibold|bold|extrabold)\b/
         );
@@ -470,13 +470,14 @@ describe("ExerciseRowSummary — one row's words", () => {
     const line = [...container.querySelectorAll("p")].find((p) =>
       p.textContent?.startsWith("Last:")
     )!;
-    const numbers = [...line.querySelectorAll("span")]
-      .filter((span) => /^\d+$/.test(span.textContent ?? ""))
-      .map((span) => [span.textContent, span.className]);
+    const numbers = [...line.querySelectorAll("span")].map((span) => [
+      span.textContent,
+      span.className,
+    ]);
     expect(numbers).toEqual([
-      ["60", "font-mono"],
-      ["12", "font-mono"],
-      ["10", "font-mono"],
+      ["60", "font-mono tabular-nums"],
+      ["12", "font-mono tabular-nums"],
+      ["10", "font-mono tabular-nums"],
     ]);
   });
 

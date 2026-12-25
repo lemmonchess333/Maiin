@@ -44,8 +44,6 @@ describe("MetaLine", () => {
     const numeral = Array.from(line.querySelectorAll("span")).find(
       (el) => el.textContent === "30"
     );
-    expect(numeral).toHaveClass("font-mono");
-    // At rest in a sentence, its digits keep their own widths.
-    expect(numeral).not.toHaveClass("tabular-nums");
+    expect(numeral).toHaveClass("font-mono", "tabular-nums");
   });
 });

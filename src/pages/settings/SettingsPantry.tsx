@@ -14,7 +14,7 @@
  * read "Quick add" until Trim1 call 4). This page lists all of
  * them, by name.
  */
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { BookOpen, Plus, Refrigerator, Search } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
@@ -26,8 +26,6 @@ import {
   type RecipeInput,
 } from "@/hooks/useFoodFavourites";
 import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
-import FoodNameField from "@/components/food/FoodNameField";
-import FigureField from "@/components/food/FigureField";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Card } from "@/components/ui/Card";
@@ -38,21 +36,19 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { validateFoodEntry } from "@/lib/foodValidation";
+import { FOOD_NAME_MAX } from "@/lib/mealEntry";
 import {
   CALORIE_UNIT,
   formatCalories,
   formatMacro,
 } from "@/utils/formatNutrition";
 
-const loadCustomFoodSheet = () => import("@/components/food/CustomFoodSheet");
-const loadRecipeBuilderSheet = () =>
-  import("@/components/food/RecipeBuilderSheet");
-const CustomFoodSheet = lazyRetry(loadCustomFoodSheet);
-const RecipeBuilderSheet = lazyRetry(loadRecipeBuilderSheet);
-
-/** Once the page has settled: a sheet fetched on its first tap opened late,
- *  with nothing to say the tap had landed. */
-const PRELOAD_AFTER_MS = 1200;
+const CustomFoodSheet = lazyRetry(
+  () => import("@/components/food/CustomFoodSheet")
+);
+const RecipeBuilderSheet = lazyRetry(
+  () => import("@/components/food/RecipeBuilderSheet")
+);
 
 const SERVING_SIZE_MAX = 60;
 const formatMacroInput = (n: number) => String(Math.round(n * 10) / 10);
@@ -74,7 +70,6 @@ const MACRO_FIELDS = [
 ] as const;
 type MacroKey = (typeof MACRO_FIELDS)[number]["key"];
 
-type SaveResult = "saved" | "taken" | "failed";
 type PantryChanges = Pick<
   FoodFavourite,
   "name" | "servingSize" | "calories" | "protein" | "carbs" | "fat"
@@ -88,7 +83,7 @@ function PantryFoodSheet({
 }: {
   food: FoodFavourite;
   onClose: () => void;
-  onSave: (changes: PantryChanges) => Promise<SaveResult>;
+  onSave: (changes: PantryChanges) => Promise<boolean>;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(food.name);
@@ -100,11 +95,6 @@ function PantryFoodSheet({
     fat: formatMacroInput(food.fat),
   });
   const [saving, setSaving] = useState(false);
-  /* Why the figures cannot be saved, said under them: a toast went after
-     four seconds, over the fields it was about. */
-  const [blocked, setBlocked] = useState<string | null>(null);
-  /* The name the last save was refused for. */
-  const [taken, setTaken] = useState<string | null>(null);
   const [warnPending, setWarnPending] = useState<{
     title: string;
     description: string;
@@ -125,9 +115,7 @@ function PantryFoodSheet({
   const commitSave = async (changes: PantryChanges) => {
     setSaving(true);
     try {
-      const result = await onSave(changes);
-      if (result === "saved") onClose();
-      else if (result === "taken") setTaken(changes.name);
+      if (await onSave(changes)) onClose();
     } finally {
       setSaving(false);
     }
@@ -145,7 +133,7 @@ function PantryFoodSheet({
     };
     const verdict = validateFoodEntry(changes);
     if (verdict.kind === "blocked") {
-      setBlocked(verdict.reason);
+      toast.error(verdict.reason, { id: "pantry-validation-error" });
       return;
     }
     if (verdict.kind === "warn") {
@@ -158,26 +146,6 @@ function PantryFoodSheet({
     }
     await commitSave(changes);
   };
-
-  const figureField = ({ key, label, unit }: (typeof MACRO_FIELDS)[number]) => (
-    <FigureField
-      key={key}
-      id={`pantry-${key}`}
-      type="text"
-      large={key === "calories"}
-      label={label}
-      unit={unit}
-      ariaLabel={`${label} (${unit})`}
-      value={figures[key]}
-      invalid={parsed[key] === null}
-      describedBy={invalid || blocked ? "pantry-error" : undefined}
-      disabled={saving}
-      onChange={(value) => {
-        setBlocked(null);
-        setFigures((f) => ({ ...f, [key]: value }));
-      }}
-    />
-  );
 
   return (
     <>
@@ -192,17 +160,27 @@ function PantryFoodSheet({
         maxHeight="max-h-[85dvh]"
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          <FoodNameField
-            id="pantry-name"
-            value={name}
-            onChange={setName}
-            taken={taken}
-            disabled={saving}
-          />
+          <div className="space-y-2">
+            <label
+              htmlFor="pantry-name"
+              className="text-sm font-medium text-muted-foreground"
+            >
+              Name
+            </label>
+            <input
+              id="pantry-name"
+              type="text"
+              value={name}
+              maxLength={FOOD_NAME_MAX}
+              disabled={saving}
+              onChange={(e) => setName(e.target.value)}
+              className="ds-input px-3 py-3 text-base"
+            />
+          </div>
           <div className="space-y-2">
             <label
               htmlFor="pantry-serving"
-              className="block text-sm text-muted-foreground"
+              className="text-sm font-medium text-muted-foreground"
             >
               Serving
             </label>
@@ -217,26 +195,50 @@ function PantryFoodSheet({
               className="ds-input px-3 py-3 text-base"
             />
           </div>
-          {MACRO_FIELDS.slice(0, 1).map(figureField)}
-          <div className="grid grid-cols-3 gap-2">
-            {MACRO_FIELDS.slice(1).map(figureField)}
+          <div className="grid grid-cols-2 gap-3">
+            {MACRO_FIELDS.map(({ key, label, unit }) => (
+              <div key={key} className="min-w-0 space-y-2">
+                <label
+                  htmlFor={`pantry-${key}`}
+                  className="text-sm font-medium text-muted-foreground"
+                >
+                  {label}
+                </label>
+                <div className="relative">
+                  <input
+                    id={`pantry-${key}`}
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`${label} (${unit})`}
+                    aria-invalid={parsed[key] === null || undefined}
+                    value={figures[key]}
+                    disabled={saving}
+                    onChange={(e) =>
+                      setFigures((f) => ({ ...f, [key]: e.target.value }))
+                    }
+                    className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+                  >
+                    {unit}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
-          {(invalid || blocked) && (
-            <p
-              id="pantry-error"
-              role="alert"
-              className="text-sm text-destructive-strong"
-            >
-              {invalid ? "Enter 0 or more." : blocked}
+          {invalid && (
+            <p role="alert" className="text-sm text-destructive-strong">
+              Enter 0 or more.
             </p>
           )}
           <p className="text-xs text-muted-foreground">
             The figures are for one serving, which is what a tap logs.
           </p>
           <Button
-            variant="ghost"
+            variant="destructive"
             fullWidth
-            className="text-destructive-strong"
             disabled={saving}
             onClick={() => {
               haptic("light");
@@ -289,14 +291,6 @@ export default function SettingsPantry() {
     saveCustomFood,
     saveRecipe,
   } = useFoodFavourites();
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      // A failed fetch is tried again by the tap itself.
-      void loadCustomFoodSheet().catch(() => {});
-      void loadRecipeBuilderSheet().catch(() => {});
-    }, PRELOAD_AFTER_MS);
-    return () => window.clearTimeout(id);
-  }, []);
   const [editing, setEditing] = useState<FoodFavourite | null>(null);
   const [creating, setCreating] = useState<"custom" | "recipe" | null>(null);
   const [query, setQuery] = useState("");
@@ -399,18 +393,25 @@ export default function SettingsPantry() {
   const save = async (
     food: FoodFavourite,
     changes: Parameters<typeof updateFavourite>[1]
-  ): Promise<SaveResult> => {
+  ): Promise<boolean> => {
     const result = await updateFavourite(food, changes);
-    if (result === "failed")
+    if (result === "taken") {
+      toast.error(`${changes.name} is already in your pantry.`, {
+        id: "pantry-name-taken",
+      });
+      return false;
+    }
+    if (result === "failed") {
       toast.error("Couldn’t save. Try again.", { id: "pantry-save-error" });
-    else if (result === "saved")
-      toast.success(`Saved ${changes.name}`, { id: `pantry-saved-${food.id}` });
-    return result;
+      return false;
+    }
+    toast.success(`Saved ${changes.name}`, { id: `pantry-saved-${food.id}` });
+    return true;
   };
 
   const handleCreateCustomFood = async (
     input: CustomFoodInput
-  ): Promise<SaveResult> => {
+  ): Promise<"saved" | "taken" | "failed"> => {
     if (!saveCustomFood) return "failed";
     const result = await saveCustomFood(input);
     if (result === "saved") {
@@ -421,7 +422,7 @@ export default function SettingsPantry() {
 
   const handleCreateRecipe = async (
     input: RecipeInput
-  ): Promise<SaveResult> => {
+  ): Promise<"saved" | "taken" | "failed"> => {
     if (!saveRecipe) return "failed";
     const result = await saveRecipe(input);
     if (result === "saved") {
@@ -433,7 +434,7 @@ export default function SettingsPantry() {
   const handleUpdateRecipe = async (
     food: FoodFavourite,
     input: RecipeInput
-  ): Promise<SaveResult> => {
+  ): Promise<"saved" | "taken" | "failed"> => {
     const result = await updateFavourite(food, {
       name: input.name,
       servingSize: "1 serving",
@@ -455,7 +456,9 @@ export default function SettingsPantry() {
       <SettingsRow
         key={food.id}
         label={food.name}
-        description={pantryLine(food)}
+        description={
+          <span className="font-mono tabular-nums">{pantryLine(food)}</span>
+        }
         onClick={() => setEditing(food)}
       />
     ));
@@ -470,7 +473,6 @@ export default function SettingsPantry() {
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="secondary"
-          on="page"
           fullWidth
           onClick={() => {
             haptic("light");
@@ -482,7 +484,6 @@ export default function SettingsPantry() {
         </Button>
         <Button
           variant="secondary"
-          on="page"
           fullWidth
           onClick={() => {
             haptic("light");
@@ -525,21 +526,9 @@ export default function SettingsPantry() {
         </div>
       )}
       {loading && shown.length === 0 ? (
-        <div role="status" aria-label="Loading your pantry">
-          <SettingsGroup>
-            {[0, 1, 2, 3].map((i) => (
-              <SettingsRow
-                key={i}
-                label={
-                  <span className="block h-4 w-2/5 rounded-full bg-muted" />
-                }
-                description={
-                  <span className="mt-2 block h-3 w-3/5 rounded-full bg-muted" />
-                }
-              />
-            ))}
-          </SettingsGroup>
-        </div>
+        <p className="text-sm text-muted-foreground" role="status">
+          Loading…
+        </p>
       ) : pantryError && shown.length === 0 ? (
         <ErrorState
           title="Couldn’t load your pantry"
@@ -552,8 +541,7 @@ export default function SettingsPantry() {
             compact
             icon={Refrigerator}
             headline="Nothing in your pantry yet"
-            sub="Foods you log are kept here, ready to log again in one tap."
-            action={{ label: "Log a food", href: "/food", variant: "neutral" }}
+            sub="Foods you log are kept here. Log one twice and it shows under Log again on Food."
           />
         </Card>
       ) : filtered.length === 0 ? (
@@ -581,7 +569,7 @@ export default function SettingsPantry() {
           {renderRows(filtered)}
         </SettingsGroup>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           <SettingsGroup
             title="My foods & recipes"
             footer="Saved by hand and kept in your pantry permanently."

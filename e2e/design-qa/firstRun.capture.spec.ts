@@ -149,10 +149,6 @@ test.describe("the first run, as a new person meets it", () => {
       await button(page, /^Regular runner/).click();
       await shoot("setup-running-chosen", true);
       await next();
-      // The ongoing plan, where someone who runs already starts.
-      await page.waitForTimeout(500);
-      await shoot("setup-running-plan", true);
-      await next();
       await page.waitForTimeout(500);
       await shoot("setup-kit", true);
       await button(page, /^Full gym/).click();
@@ -172,9 +168,6 @@ test.describe("the first run, as a new person meets it", () => {
         .waitFor({ state: "visible" });
       await shoot("setup-about-you-empty", true);
       await page
-        .getByRole("textbox", { name: SETUP.name, exact: true })
-        .fill("Sam");
-      await page
         .getByRole("textbox", { name: SETUP.weight, exact: true })
         .fill("72");
       await page
@@ -189,7 +182,13 @@ test.describe("the first run, as a new person meets it", () => {
         .fill("1994");
       await shoot("setup-about-you", true);
       await next();
-      await button(page, SETUP.saveNext).waitFor({ state: "visible" });
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .waitFor({ state: "visible" });
+      await shoot("setup-review-empty", true);
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Sam");
       await shoot("setup-review", true);
       await button(page, SETUP.saveNext).click();
 

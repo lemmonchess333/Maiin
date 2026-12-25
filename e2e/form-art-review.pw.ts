@@ -233,7 +233,7 @@ for (const set of sets) {
           )
           .toEqual(frame.dimensions);
         await expect(guide.locator("p[aria-live]")).toContainText(
-          `Step ${index + 1} of 6`
+          `${index + 1}/6`
         );
         await expect(page.locator('button[aria-current="step"]')).toContainText(
           frame.cue
@@ -308,7 +308,7 @@ for (const set of sets) {
         timeout: 5_000,
       });
       await guide.getByRole("button", { name: "Pause", exact: true }).click();
-      await expect(guide.locator("p[aria-live]")).toContainText("Step 1 of 6");
+      await expect(guide.locator("p[aria-live]")).toContainText("1/6");
       await guide
         .getByRole("button", { name: "Previous frame", exact: true })
         .click();

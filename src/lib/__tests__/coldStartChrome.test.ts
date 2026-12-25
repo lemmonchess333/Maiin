@@ -1,24 +1,24 @@
 /**
- * The cold start must be the app's own page, in the theme it opens in.
+ * The cold start must be ONE colour, and it must be the app's own.
  *
- * Seven surfaces paint the frames before React's first render: the iOS
- * launch image, Capacitor's splash and status bar, the Android window
- * background, the PWA manifest's install splash, the browser's theme-color
- * and the launch overlay. Nothing read any of them, and they had drifted
- * into three different answers: the launch PNG was stock Capacitor (a blue
- * dumbbell on WHITE), the manifest's `background_color` was `#ffffff`, and
- * the others carried `#7C6EF6`, a purple that appears nowhere in the app.
+ * Six surfaces paint the frames before React's first render — the iOS
+ * launch image, Capacitor's splash + status bar, the Android window
+ * background, the PWA manifest's install splash, and the browser's
+ * theme-color. Nothing read any of them, and they had drifted into three
+ * different answers: the launch PNG was stock Capacitor (a blue dumbbell
+ * on WHITE), the manifest's `background_color` was `#ffffff`, and the
+ * other four carried `#7C6EF6` — a purple that is not the brand purple
+ * (`#7B72E9`) and appears nowhere else in the app.
  *
- * A new account follows its phone (24 December 2026), so the surfaces that
- * can take a theme have one of each: the launch image (iOS picks by the
- * phone's setting), the overlay and theme-color (`public/init.js`). The
- * ones that take one colour, the manifest and Android's window, keep the
- * dark page.
+ * The right answer is the app's dark page background, because the app
+ * boots dark: `public/init.js` applies `.dark` before first paint unless
+ * the user has explicitly chosen light. So the cold start hands over to
+ * the first real frame with nothing to flash through.
  *
- * These assertions derive both colours from the `--background` TOKENS
- * rather than restating a hex, so moving a canvas moves the launch chrome
- * with it, the rendered PNGs included, whose corner pixel is read back
- * here. That is what makes `scripts/art/gen-splash.mjs` a
+ * These assertions derive that colour from the `.dark { --background }`
+ * TOKEN rather than restating a hex, so moving the canvas moves the
+ * launch chrome with it — including the rendered PNG, whose corner pixel
+ * is read back here. That is what makes `scripts/art/gen-splash.mjs` a
  * pinned generator rather than prose: its output is checked, not its
  * source.
  *
@@ -64,14 +64,11 @@ function hslTokenToHex(token: string): string {
 
 const css = read("src/index.css");
 const darkBlock = /\.dark\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
-const rootBlock = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
-const inRoot = (name: string) =>
-  new RegExp(`--${name}:\\s*([^;]+);`).exec(rootBlock ?? "")?.[1] ?? "";
 const bgToken = darkBlock
   ? /--background:\s*([^;]+);/.exec(darkBlock)?.[1]
   : undefined;
 
-describe("cold-start chrome agrees with the canvas", () => {
+describe("cold-start chrome agrees with the dark canvas", () => {
   it("reads the dark --background token", () => {
     expect(bgToken).toBeTruthy();
     // Sanity: the token has to be a genuinely dark value, or every
@@ -90,24 +87,17 @@ describe("cold-start chrome agrees with the canvas", () => {
     expect(hslTokenToHex("0 0% 0%")).toBe("#000000");
   });
 
-  const lightGround = () => hslTokenToHex(inRoot("background"));
-
-  it("the launch overlay's two grounds are the two pages", () => {
+  it("the launch overlay stays on that canvas in both themes", () => {
     // The web half of the launch (index.html's #boot-splash, then
-    // LaunchSplash) keeps the theme it opened in, so its colours are named
-    // apart in :root and `.dark` must not move them.
-    expect(lightGround()).toBe("#f2f2f5");
-    expect(hslTokenToHex(inRoot("launch-light"))).toBe(lightGround());
-    expect(hslTokenToHex(inRoot("launch-dark"))).toBe(ground());
-    expect(inRoot("launch-light-mark")).toBe(inRoot("lifting"));
-    expect(inRoot("launch-dark-mark")).toBe(
-      /--lifting:\s*([^;]+);/.exec(darkBlock!)?.[1]
-    );
-    expect(darkBlock).not.toContain("--launch");
-  });
-
-  it("the browser's bar opens on the light page when the app does", () => {
-    expect(read("public/init.js")).toContain(`"${lightGround()}"`);
+    // LaunchSplash) paints its ground from --launch, which must not follow
+    // the theme: the launch image is dark for everyone, and the theme can
+    // change under the overlay while the app loads.
+    const rootBlock = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
+    for (const block of [rootBlock, darkBlock]) {
+      const token = /--launch:\s*([^;]+);/.exec(block ?? "")?.[1];
+      expect(token).toBeTruthy();
+      expect(hslTokenToHex(token!)).toBe(ground());
+    }
   });
 
   it("the PWA manifest installs and splashes on the canvas", () => {
@@ -124,12 +114,6 @@ describe("cold-start chrome agrees with the canvas", () => {
       read("index.html")
     );
     expect(meta?.[1]).toBe(ground());
-  });
-
-  it("the status bar follows the phone until the app has drawn", () => {
-    expect(read("capacitor.config.ts")).toMatch(
-      /StatusBar:\s*\{[^}]*style: "DEFAULT"/
-    );
   });
 
   it("Capacitor's splash, status bar and Android window all match", () => {
@@ -152,77 +136,70 @@ describe("cold-start chrome agrees with the canvas", () => {
     }
   });
 
-  const IMAGESET = "ios/App/App/Assets.xcassets/Splash.imageset";
-
-  it("iOS picks the launch image by the phone's setting", () => {
-    const { images } = JSON.parse(read(`${IMAGESET}/Contents.json`)) as {
-      images: { filename: string; appearances?: { value: string }[] }[];
-    };
-    expect(images.map((i) => [i.appearances?.[0].value, i.filename])).toEqual([
-      [undefined, "splash-light.png"],
-      ["dark", "splash-dark.png"],
-    ]);
-    // Forcing one style on the app would force one image on everyone.
-    expect(read("ios/App/App/Info.plist")).not.toContain(
-      "UIUserInterfaceStyle"
-    );
-  });
-
-  describe.each(["light", "dark"])("the %s launch image", (theme) => {
-    const png = PNG.sync.read(
-      readFileSync(resolve(repoRoot, IMAGESET, `splash-${theme}.png`))
-    );
-    const at = (x: number, row: number) => {
-      const i = (png.width * row + x) << 2;
-      return [png.data[i], png.data[i + 1], png.data[i + 2]] as const;
-    };
-
-    it("is painted on that theme's page", () => {
+  it("the iOS launch image is painted on that same canvas", () => {
+    for (const name of [
+      "splash-2732x2732.png",
+      "splash-2732x2732-1.png",
+      "splash-2732x2732-2.png",
+    ]) {
+      const png = PNG.sync.read(
+        readFileSync(
+          resolve(repoRoot, "ios/App/App/Assets.xcassets/Splash.imageset", name)
+        )
+      );
       expect(png.width).toBe(png.height);
       // The storyboard image view is scaleAspectFill, so the corner is
-      // always cropped away on a phone, which is exactly why it must be
+      // always cropped away on a phone — which is exactly why it must be
       // the ground colour and not something decorative.
-      const corner = `#${at(0, 0)
-        .map((v) => v.toString(16).padStart(2, "0"))
+      const corner = `#${[0, 1, 2]
+        .map((i) => png.data[i].toString(16).padStart(2, "0"))
         .join("")}`;
-      expect(corner).toBe(theme === "dark" ? ground() : lightGround());
-    });
+      expect(corner).toBe(ground());
+    }
+  });
 
-    it("carries the brand mark, centred", () => {
-      // The launch image draws the mark's bar alone (the launch animation
-      // adds the stem). The bar sits above the centre of the mark's 1024
-      // box, which is 22% of the square: this row runs through it at 290 of
-      // those 1024, above its notch, where it is whole from end to end.
-      const box = png.width * 0.22;
-      const row = Math.round((png.height - box) / 2 + (290 / 1024) * box);
-      // The purple is far bluer than it is green; neither ground is.
-      const painted = (x: number) => {
-        const [, g, b] = at(x, row);
-        return b - g > 60;
-      };
+  it("the launch image carries the brand mark, centred", () => {
+    const png = PNG.sync.read(
+      readFileSync(
+        resolve(
+          repoRoot,
+          "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png"
+        )
+      )
+    );
+    // The launch image draws the mark's bar alone (the launch animation
+    // adds the stem). The bar sits above the centre of the mark's 1024
+    // box, which is 22% of the square: this row runs through it at 290 of
+    // those 1024, above its notch, where it is whole from end to end.
+    const box = png.width * 0.22;
+    const row = Math.round((png.height - box) / 2 + (290 / 1024) * box);
+    const at = (x: number) => {
+      const i = (png.width * row + x) << 2;
+      return [png.data[i], png.data[i + 1], png.data[i + 2]];
+    };
+    const painted = (x: number) => at(x)[2] > 120;
 
-      let left = 0;
-      let right = png.width - 1;
-      while (left < png.width && !painted(left)) left++;
-      while (right > 0 && !painted(right)) right--;
-      expect(right).toBeGreaterThan(left);
+    let left = 0;
+    let right = png.width - 1;
+    while (left < png.width && !painted(left)) left++;
+    while (right > 0 && !painted(right)) right--;
+    expect(right).toBeGreaterThan(left);
 
-      // Centred: the two margins agree.
-      expect(Math.abs(left - (png.width - 1 - right))).toBeLessThanOrEqual(2);
+    // Centred: the two margins agree.
+    expect(Math.abs(left - (png.width - 1 - right))).toBeLessThanOrEqual(2);
 
-      // Brand purple, not some other fill.
-      const [r, g, b] = at(left + Math.round((right - left) * 0.05), row);
-      expect(b).toBeGreaterThan(r);
-      expect(r).toBeGreaterThan(g);
+    // Brand purple, not some other fill.
+    const [r, g, b] = at(left + Math.round((right - left) * 0.05));
+    expect(b).toBeGreaterThan(r);
+    expect(r).toBeGreaterThan(g);
 
-      // The mark has to sit in a size band, not at an exact width. The bar
-      // is 524/1024 of its box, so the 22% box paints ~11.3% of the square;
-      // the band below spans roughly a 0.2-0.24 box. Too small and the
-      // phone crop leaves a speck; too large and it loses its padding (the
-      // first draft of this asset was 0.26, which fails this).
-      const share = (right - left) / png.width;
-      expect(share).toBeGreaterThan(0.1);
-      expect(share).toBeLessThan(0.125);
-    });
+    // The mark has to sit in a size band, not at an exact width. The bar
+    // is 524/1024 of its box, so the 22% box paints ~11.3% of the square;
+    // the band below spans roughly a 0.2-0.24 box. Too small and the
+    // phone crop leaves a speck; too large and it loses its padding (the
+    // first draft of this asset was 0.26, which fails this).
+    const share = (right - left) / png.width;
+    expect(share).toBeGreaterThan(0.1);
+    expect(share).toBeLessThan(0.125);
   });
 });

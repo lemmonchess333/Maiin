@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import AnalyticsGoDeeper from "../AnalyticsGoDeeper";
+import AnalyticsGoDeeper, { AnalyticsBackRow } from "../AnalyticsGoDeeper";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
@@ -56,5 +56,14 @@ describe("AnalyticsGoDeeper — the way into the four pages (DS3)", () => {
     expect(
       screen.getByRole("heading", { name: "Go deeper" })
     ).toBeInTheDocument();
+  });
+});
+
+describe("AnalyticsBackRow", () => {
+  it("goes back to the overview", () => {
+    const onBack = vi.fn();
+    render(<AnalyticsBackRow onBack={onBack} />);
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(onBack).toHaveBeenCalled();
   });
 });

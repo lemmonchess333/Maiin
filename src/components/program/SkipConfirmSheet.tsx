@@ -34,7 +34,7 @@ export default function SkipConfirmSheet({
       overlayClassName="z-[102]"
       className="z-[103]"
     >
-      <div className="px-[16px] pb-6 pt-3">
+      <div className="px-5 pb-6 pt-3">
         {/* Drag handle */}
         <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
 

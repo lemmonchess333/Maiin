@@ -38,11 +38,10 @@ function dayPlannedAllDone(day: LayoutDay): boolean {
  *
  * Replaces the split `[ Lift | Run ]` tab switcher and its two incompatible
  * day pickers (`1..6` rotation vs `M..S` calendar) with one calm weekly strip:
- *   - ONE solid selected circle, ink as Home's and Food's weeks draw it, so
- *     Today and Selected never visually fight each other.
+ *   - ONE solid selected circle (`--segment-selected`) so Today and Selected
+ *     never visually fight each other.
  *   - Colour-coded sport dots below each circle: purple = lift, coral = run,
- *     both side-by-side = hybrid double day. A filled dot is a session done
- *     and a hollow one is still to do, on the pills under the days as well.
+ *     both side-by-side = hybrid double day.
  *   - Compact overflow pills (`week.stillToDo`) when extra rotation lifts sit
  *     beyond the remaining lift days of the week.
  */
@@ -166,15 +165,15 @@ export default function UnifiedTrainWeekStrip({
                     // that: at the largest text size on a small phone the
                     // circles ran into each other and the picked day's white
                     // number ran past its circle.
-                    "flex aspect-square w-9 max-w-full items-center justify-center rounded-full font-mono text-[min(0.9375rem,50cqi)] font-semibold tabular-nums transition-colors",
+                    "flex aspect-square w-9 max-w-full items-center justify-center rounded-full font-mono text-[min(0.875rem,50cqi)] font-semibold tabular-nums transition-colors",
                     isSelected
-                      ? "bg-foreground text-background"
+                      ? "bg-segment-selected text-segment-selected-foreground"
                       : allDone
                         ? cn(doneTintClass, "text-foreground")
                         : isToday
                           ? "border border-foreground/45 text-foreground"
                           : hasSession
-                            ? "border border-foreground/25 text-foreground/85"
+                            ? "border border-border/80 text-foreground/85"
                             : "text-muted-foreground"
                   )}
                 >
@@ -229,11 +228,11 @@ export default function UnifiedTrainWeekStrip({
 
       {overflowLifts.length > 0 && onSelectStillToDo && (
         <div
-          className="-mx-[16px] -my-1 flex items-center gap-1.5 overflow-x-auto px-[16px] py-1"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
           aria-label="More sessions this week"
         >
           <span className="shrink-0 text-micro font-medium text-muted-foreground">
-            Also this week
+            Also this week:
           </span>
           {overflowLifts.map((lift) => {
             const active = selectedStillToDoIndex === lift.index;
@@ -243,7 +242,6 @@ export default function UnifiedTrainWeekStrip({
               <Button
                 key={lift.index}
                 variant={active ? "neutral" : "secondary"}
-                on="page"
                 size="sm"
                 onClick={() => {
                   haptic("select");
@@ -255,8 +253,7 @@ export default function UnifiedTrainWeekStrip({
                   aria-hidden="true"
                   className={cn(
                     "size-1.5 rounded-full",
-                    "border-[1.5px]",
-                    active ? "border-current" : "border-lifting"
+                    active ? "bg-current" : "bg-lifting"
                   )}
                 />
                 {title}

@@ -8,8 +8,7 @@
  *   This week  the weekly challenge, whose action is the page's one
  *              filled button, neutral, unless there is no Circle, when
  *              Start a circle is; then the joined challenges, each with
- *              the medal it is working toward and its progress; then one
- *              quiet row that opens the weekly league.
+ *              the medal it is working toward and its progress.
  *   Circles    the Circles as rows, a live Circle first, each with its
  *              next step, ended ones folded; with none, the start-or-join
  *              card alone.
@@ -233,10 +232,6 @@ describe("the Together page's order", () => {
       name: "Your challenges",
     });
     expect(before(weekly, joined)).toBe(true);
-    // The league closes the section: one row, under the challenges.
-    const league = within(week).getByRole("link", { name: /^Weekly league/ });
-    expect(before(joined, league)).toBe(true);
-    expect(league).toHaveAttribute("href", "/league");
 
     const circles = screen.getByRole("region", { name: "Circles" });
     expect(
@@ -424,14 +419,8 @@ describe("on a new Tropos (App1 Q6)", () => {
     ) as HTMLElement;
     expect(within(band).getByText("Weekly Warrior")).toBeInTheDocument();
     expect(within(band).getByText("Filling up")).toBeInTheDocument();
-    // The league is one quiet row saying what it waits for; Join is on the
-    // page it opens.
-    expect(
-      screen.getByRole("link", { name: /^Weekly league/ }).textContent
-    ).toContain("Starts once 10 people have joined");
-    expect(
-      screen.queryByRole("button", { name: "Join the league" })
-    ).toBeNull();
+    // Weekly league is pruned from Together's everyday flow.
+    expect(screen.queryByRole("button", { name: "Join the league" })).toBeNull();
     // A Space with no members yet.
     expect(
       screen.getByRole("link", { name: /^Runners\b/ }).textContent

@@ -16,6 +16,7 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { Beef } from "lucide-react";
 
 import MacroColumn, { MacroColumnPlaceholder } from "../MacroColumn";
 
@@ -25,9 +26,11 @@ describe("MacroColumn — tap contract", () => {
     render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={42}
         target={120}
         label="Protein"
+        color="#000"
         mode="eaten"
         onTap={onTap}
       />
@@ -40,9 +43,11 @@ describe("MacroColumn — tap contract", () => {
     render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={42}
         target={120}
         label="Protein"
+        color="#000"
         mode="eaten"
       />
     );
@@ -55,9 +60,11 @@ describe("MacroColumn — tap contract", () => {
     const { rerender } = render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={80}
         target={120}
         label="Protein"
+        color="#000"
         mode="eaten"
       />
     );
@@ -66,9 +73,11 @@ describe("MacroColumn — tap contract", () => {
     rerender(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={120}
         target={120}
         label="Protein"
+        color="#000"
         mode="eaten"
       />
     );
@@ -100,13 +109,15 @@ describe("MacroColumn — tap contract", () => {
    * that reintroduces the disc would most likely do it on one branch,
    * which is exactly how the original asymmetry arose.
    */
-  it("keeps the icon neutral grey while drawing the bar in the food orange", () => {
+  it("keeps the icon neutral grey while drawing the bar in the macro's colour", () => {
     const { container } = render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={80}
         target={160}
         label="Protein"
+        color="#D9884E"
         mode="eaten"
       />
     );
@@ -116,8 +127,8 @@ describe("MacroColumn — tap contract", () => {
     const fill = container.querySelector<HTMLElement>(
       "[data-macro-bar] > div"
     )!;
-    expect(fill.getAttribute("style")).toContain(
-      "background: hsl(var(--nutrition))"
+    expect(fill.getAttribute("style")).toMatch(
+      /background: (#D9884E|rgb\(217, 136, 78\))/i
     );
   });
 
@@ -131,9 +142,11 @@ describe("MacroColumn — tap contract", () => {
     const under = render(
       <MacroColumn
         macroKey="carbs"
+        Icon={Beef}
         consumed={53}
         target={504}
         label="Carbs"
+        color="#D9884E"
         mode="eaten"
       />
     );
@@ -144,9 +157,11 @@ describe("MacroColumn — tap contract", () => {
     const over = render(
       <MacroColumn
         macroKey="carbs"
+        Icon={Beef}
         consumed={520}
         target={504}
         label="Carbs"
+        color="#D9884E"
         mode="eaten"
       />
     );
@@ -171,9 +186,11 @@ describe("MacroColumn — accessible toggle label", () => {
     render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={42}
         target={120}
         label="Protein"
+        color="#000"
         mode={mode}
       />
     );
@@ -205,9 +222,11 @@ describe("MacroColumn — accessible toggle label", () => {
     render(
       <MacroColumn
         macroKey="carbs"
+        Icon={Beef}
         consumed={10}
         target={200}
         label="Carbs"
+        color="#000"
         mode="eaten"
       />
     );
@@ -228,9 +247,11 @@ describe("MacroColumn — numeric hierarchy", () => {
     const { container } = render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={42}
         target={120}
         label="Protein"
+        color="#000"
         mode="eaten"
       />
     );
@@ -266,9 +287,11 @@ describe("MacroColumn — numeric hierarchy", () => {
       const { container } = render(
         <MacroColumn
           macroKey="protein"
+          Icon={Beef}
           consumed={42}
           target={120}
           label="Protein"
+          color="#000"
           mode="eaten"
           size={compact ? "compact" : "tile"}
         />
@@ -297,9 +320,11 @@ describe("MacroColumn — the goal-reached state stays in the accessible name", 
     render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={consumed}
         target={target}
         label="Protein"
+        color="#000"
         mode="eaten"
       />
     );
@@ -337,9 +362,11 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
     const { container } = render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={consumed}
         target={150}
         label="Protein"
+        color="#EC4899"
         mode={mode}
       />
     );
@@ -401,9 +428,11 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
         const { container } = render(
           <MacroColumn
             macroKey="protein"
+            Icon={Beef}
             consumed={0}
             target={150}
             label="Protein"
+            color="#EC4899"
             mode={mode}
             size={size}
           />
@@ -438,9 +467,11 @@ describe("MacroColumn — the bar fills with what is logged in both views", () =
     const { container } = render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={consumed}
         target={150}
         label="Protein"
+        color="#EC4899"
         mode={mode}
         drawIn={false}
       />
@@ -476,9 +507,11 @@ describe("MacroColumn — the bar fills with what is logged in both views", () =
     render(
       <MacroColumn
         macroKey="protein"
+        Icon={Beef}
         consumed={60}
         target={150}
         label="Protein"
+        color="#EC4899"
         mode="left"
         drawIn={false}
       />
@@ -497,16 +530,17 @@ describe("MacroColumn — compact size", () => {
     const { container } = render(
       <MacroColumn
         macroKey="carbs"
+        Icon={Beef}
         consumed={56}
         target={220}
         label="Carbs"
+        color="#EAB308"
         mode="left"
         size={size}
       />
     );
     const icon = container.querySelector("svg")!;
-    const number =
-      container.querySelector("[data-macro-unit]")!.parentElement!;
+    const number = container.querySelector("p")!;
     const track = container.querySelector<HTMLElement>("[data-macro-bar]")!;
     const out = {
       icon: icon.getAttribute("class") ?? "",
@@ -526,28 +560,9 @@ describe("MacroColumn — compact size", () => {
 
   it("draws Home's tile smaller, with the ring's grey track", () => {
     const compact = draw("compact");
-    expect(compact.icon).toContain("size-3.5");
+    expect(compact.icon).toContain("size-5");
     expect(compact.number).toContain("text-xl");
     expect(compact.track).toContain("var(--muted-foreground)");
-  });
-
-  it("leads with the name, and drops the icon before the name in a narrow column", () => {
-    const { container } = render(
-      <MacroColumn
-        macroKey="carbs"
-        consumed={56}
-        target={220}
-        label="Carbs"
-        mode="left"
-        size="compact"
-        drawIn={false}
-      />
-    );
-    const tile = container.querySelector("[data-macro]")!;
-    expect(tile).toHaveTextContent(/^Carbs 164g left$/);
-    expect(tile.firstElementChild).toHaveTextContent(/^Carbs$/);
-    expect(tile.lastElementChild).toHaveAttribute("data-macro-bar");
-    expect(tile.querySelector("svg")).toHaveClass("@max-[3.9em]:hidden");
   });
 });
 
@@ -561,9 +576,11 @@ describe("MacroColumn — the row form", () => {
     return render(
       <MacroColumn
         macroKey="carbs"
+        Icon={Beef}
         consumed={172}
         target={273}
         label="Carbs"
+        color="#EAB308"
         mode={mode}
         size="row"
         drawIn={false}
@@ -662,26 +679,24 @@ describe("MacroColumnPlaceholder", () => {
       const real = render(
         <MacroColumn
           macroKey="protein"
+          Icon={Beef}
           consumed={42}
           target={120}
           label="Protein"
+          color="#000"
           mode="left"
           size={size}
         />
       );
       const tile = real.container.querySelector("[data-macro='protein']")!;
       const figure = tile.querySelector("[data-macro-unit]")!.parentElement!;
-      const tileName =
-        size === "compact"
-          ? tile.querySelector("svg")!.parentElement!.nextElementSibling
-          : tile.lastElementChild;
       const lines = {
         icon: sizing(tile.querySelector("svg")),
         figure: sizing(figure),
         unit: sizing(tile.querySelector("[data-macro-unit]")),
         word: sizing(figure.nextElementSibling),
         bar: sizing(tile.querySelector("[data-macro-bar]")),
-        name: sizing(tileName),
+        name: sizing(tile.lastElementChild),
       };
       real.unmount();
 
@@ -689,11 +704,9 @@ describe("MacroColumnPlaceholder", () => {
         <MacroColumnPlaceholder label="Protein" size={size} />
       );
       const group = screen.getByRole("group", { name: "Protein loading" });
-      const parts = Array.from(group.firstElementChild!.children);
-      const [icon, text, bar, name] =
-        size === "compact"
-          ? [parts[0].children[0], parts[1], parts[2], parts[0].children[1]]
-          : parts;
+      const [icon, text, bar, name] = Array.from(
+        group.firstElementChild!.children
+      );
       const [heldFigure, heldWord] = Array.from(text.children);
       expect(sizing(icon)).toBe(lines.icon);
       expect(sizing(heldFigure)).toBe(lines.figure);

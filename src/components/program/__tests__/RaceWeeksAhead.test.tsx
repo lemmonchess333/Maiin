@@ -131,9 +131,8 @@ describe("RaceWeeksAhead", () => {
     const first = within(list).getAllByRole("listitem")[0];
     const numerals = Array.from(first.querySelectorAll(".font-mono"));
     expect(numerals.length).toBeGreaterThan(1);
-    // In a sentence, so each digit keeps its own width.
-    expect(numerals.some((n) => n.classList.contains("tabular-nums"))).toBe(
-      false
+    expect(numerals.every((n) => n.classList.contains("tabular-nums"))).toBe(
+      true
     );
   });
 

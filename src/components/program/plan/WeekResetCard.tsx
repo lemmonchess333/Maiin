@@ -72,7 +72,7 @@ export default function WeekResetCard({
             />
           )}
           <div className="min-w-0 space-y-1">
-            <h2 className="text-h3 font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {outcome.status === "queued"
                 ? "Review your pending change"
                 : "Your week is ready"}
@@ -113,7 +113,7 @@ export default function WeekResetCard({
           aria-hidden="true"
         />
         <div className="min-w-0">
-          <h2 className="text-h3 font-bold text-foreground">
+          <h2 className="text-lg font-bold text-foreground">
             Make this week fit
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { WarmupNeed } from "@/lib/adaptiveTdee";
+import { THEME } from "@/lib/theme";
 
 /** The line under the bar: the one thing it is furthest from having, and
  *  never a count of it (Nutr2 Q2). */
@@ -13,8 +14,8 @@ const NEED_LINE: Record<WarmupNeed, string> = {
 /**
  * Nutr2 / #981 — the "Learning your metabolism" warmup indicator.
  *
- * Tier-1 ambient/inline (NOT a popup or toast): a thin progress bar in its
- * own card at the foot of the page (`MetabolismCard`) while the adaptive-TDEE estimator collects
+ * Tier-1 ambient/inline (NOT a popup or toast): a thin progress bar that
+ * annotates the calorie target while the adaptive-TDEE estimator collects
  * enough data. `fraction` is the gate-completeness (0..1) and only reaches 1
  * when the gate truly clears, so the bar can't promise an unlock it won't
  * honor. Under it, one line says what it is waiting for (`need`), with the
@@ -46,22 +47,25 @@ export default function AdaptiveWarmupBar({
     : need && NEED_LINE[need];
 
   return (
-    <div role="status" aria-live="polite">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-foreground">
+    <div className="mt-2 mb-3" role="status" aria-live="polite">
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <span className="text-micro font-medium text-muted-foreground">
           Learning your metabolism
         </span>
         <span
-          className="text-micro font-mono text-muted-foreground"
+          className="text-caption font-mono tabular-nums text-muted-foreground"
           aria-hidden="true"
         >
           {pct}%
         </span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-track">
+      <div
+        className="h-1.5 rounded-full overflow-hidden"
+        style={{ background: "hsl(var(--nutrition) / 0.12)" }}
+      >
         <div
-          className="h-full rounded-full bg-nutrition motion-safe:transition-[width] motion-safe:duration-500"
-          style={{ width: `${pct}%` }}
+          className="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500"
+          style={{ width: `${pct}%`, background: THEME.semantic.nutrition }}
         />
       </div>
       {line && (

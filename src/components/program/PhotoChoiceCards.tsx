@@ -1,6 +1,5 @@
-import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { useRef } from "react";
-import { OptionMark } from "@/components/ui/OptionMark";
+import { Check } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -10,8 +9,9 @@ import { cn } from "@/lib/utils";
  * or Both; Lift plan's focus; DESIGN_GUIDE §14m rule 26). Each card is a
  * photograph cut to a fixed band with only its name on it, in white at its
  * foot, and the card's fact under the photograph in the muted text, so the
- * words never cover the picture. The chosen one has the solid line and the
- * tick every other choice has, whatever its sport.
+ * words never cover the picture. The chosen one has its tone's ring and a
+ * tick: the running colour, the lifting colour, or the chrome's where a
+ * selection is neutral (DS10 call 1).
  *
  * The same radiogroup as `SegmentedControl` (role, roving tabindex, arrows,
  * Home and End): a card's name is its label alone, and its fact is its
@@ -27,7 +27,22 @@ export interface PhotoChoice<T extends string> {
   photo: string;
   /** Where the photograph's subject sits, as CSS object-position. */
   focus?: string;
+  /** This card's tone where it differs from the group's (setup's goals:
+   *  Support my running is a running card among lifting ones). */
+  tone?: PhotoChoiceTone;
 }
+
+export type PhotoChoiceTone = "running" | "lifting" | "neutral";
+
+/** The chosen card's ring, and its tick's fill and mark. */
+const TONE: Record<PhotoChoiceTone, { ring: string; tick: string }> = {
+  running: { ring: "ring-running", tick: "bg-running text-white" },
+  lifting: { ring: "ring-lifting", tick: "bg-lifting text-white" },
+  neutral: {
+    ring: "ring-foreground",
+    tick: "bg-foreground text-background",
+  },
+};
 
 export default function PhotoChoiceCards<T extends string>({
   ariaLabel,
@@ -35,6 +50,7 @@ export default function PhotoChoiceCards<T extends string>({
   value,
   onChange,
   large = false,
+  tone = "running",
   selectionRole = "radio",
 }: {
   ariaLabel: string;
@@ -44,6 +60,8 @@ export default function PhotoChoiceCards<T extends string>({
   /** One to a row and taller, for a screen that asks this alone (setup's
    *  first question, DS12): the photograph shows the person whole. */
   large?: boolean;
+  /** The chosen card's colour: the running colour unless said. */
+  tone?: PhotoChoiceTone;
   /** `radio` (default) uses roving-tabindex radiogroup semantics; `button`
    *  uses standard button group + `aria-pressed` semantics so questions
    *  shared with AddLiftingFlow / RunPlanSettings keep button roles. */
@@ -104,6 +122,7 @@ export default function PhotoChoiceCards<T extends string>({
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
+        const toneClasses = TONE[option.tone ?? tone];
         const id = `${ariaLabel}-${option.value}`.replace(/\s+/g, "-");
         return (
           <button
@@ -126,7 +145,7 @@ export default function PhotoChoiceCards<T extends string>({
                  photographs of a row stay level when one name takes more
                  lines than the other. */
               "photo-choice relative row-span-2 grid grid-rows-subgrid gap-y-0 overflow-hidden rounded-xl bg-card text-left surface-flat",
-              PRESS_CARD,
+              "motion-safe:transition-transform active:scale-[0.98]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               // An odd last card takes the whole row.
               !large && options.length % 2 === 1 && index === options.length - 1
@@ -136,8 +155,10 @@ export default function PhotoChoiceCards<T extends string>({
                  edge. Not an outline: a tapped card has focus, and the
                  global :focus:not(:focus-visible) rule (index.css) takes
                  the outline off it, so the chosen card had no edge. */
-              selected &&
-                "ring-2 ring-primary ring-offset-2 ring-offset-background"
+              selected && [
+                "ring-2 ring-offset-2 ring-offset-background",
+                toneClasses.ring,
+              ]
             )}
           >
             {/* The photograph's band: the 1.8:1 every plan photograph is
@@ -174,14 +195,22 @@ export default function PhotoChoiceCards<T extends string>({
               <span
                 id={`${id}-label`}
                 className={cn(
-                  "photo-choice-name block px-3 pb-2.5 pt-6 [grid-area:1/1] text-balance text-stage-foreground",
-                  large ? "text-h2 font-extrabold" : "text-h3 font-bold"
+                  "photo-choice-name block px-3 pb-2.5 pt-6 font-bold [grid-area:1/1] leading-tight tracking-tight text-stage-foreground",
+                  large ? "text-xl" : "text-lg"
                 )}
               >
                 {option.label}
               </span>
               {selected && (
-                <OptionMark picked className="absolute right-2 top-2" />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute right-2 top-2 flex size-5 items-center justify-center rounded-full",
+                    toneClasses.tick
+                  )}
+                >
+                  <Check className="size-3.5" strokeWidth={3} />
+                </span>
               )}
             </span>
             <span

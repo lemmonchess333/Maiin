@@ -98,7 +98,7 @@ describe("CopyEntrySheet", () => {
     fireEvent.change(screen.getByLabelText("Portion"), {
       target: { value: "0" },
     });
-    expect(screen.getByRole("button", { name: "Log to today" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Log to Today" })).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent(/greater than 0/);
   });
 
@@ -108,12 +108,12 @@ describe("CopyEntrySheet", () => {
       .mockResolvedValueOnce({ created: [], error: new Error("offline") })
       .mockResolvedValueOnce({ created: [], error: null });
     const { onClose } = renderSheet(onSave);
-    fireEvent.click(screen.getByRole("button", { name: "Log to today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log to Today" }));
     expect(
       await screen.findByText("Couldn’t save this copy. Try again.")
     ).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Log to today" }));
+    fireEvent.click(screen.getByRole("button", { name: "Log to Today" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onSave.mock.calls[1][1][0].destinationId).toBe(
       onSave.mock.calls[0][1][0].destinationId

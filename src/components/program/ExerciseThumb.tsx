@@ -1,4 +1,4 @@
-import { LiftIcon } from "@/components/icons/TroposIcons";
+import { Dumbbell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import { categoryFigureUri } from "@/lib/muscleFigureSvg";
@@ -16,7 +16,7 @@ const BOX = {
  * The drawing, cut out of its black background (`formArtCutouts`), when
  * the exercise has released art. Otherwise the muscles its category works,
  * the exercise picker's own figure. Otherwise, for a custom exercise the
- * library does not know, the lift icon. The tile is the raised surface, so a
+ * library does not know, a dumbbell. The tile is the raised surface, so a
  * white drawing reads on both themes.
  *
  * `exerciseId` may be a logged id or name: it is resolved to the catalogue
@@ -60,7 +60,7 @@ export default function ExerciseThumb({
       ) : figure ? (
         <img src={figure} alt="" draggable={false} className="h-[88%] w-auto" />
       ) : (
-        <LiftIcon className="size-5 text-lifting-strong" />
+        <Dumbbell className="size-5 text-lifting-strong" />
       )}
     </div>
   );

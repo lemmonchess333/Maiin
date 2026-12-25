@@ -1,9 +1,7 @@
-import { RaceIcon } from "@/components/icons/TroposIcons";
 import { Link } from "react-router-dom";
-
+import { Flag } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { dataColour, THEME } from "@/lib/theme";
-import { joinFacts } from "@/utils/formatters";
+import { THEME } from "@/lib/theme";
 import { localDateString } from "@/lib/dateHelpers";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -16,8 +14,6 @@ import {
   weeksToGoLine,
 } from "./planGroup";
 import { useRaceCohort } from "./useRaceCohort";
-import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
-import { cn } from "@/lib/utils";
 
 /**
  * Together's hero while the person is training for a race (Soc16): the
@@ -48,11 +44,7 @@ export default function RaceHero() {
   return (
     <Link
       to={`/space/${race.def.id}`}
-      className={cn(
-        "relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow",
-        photo ? "bg-stage" : "bg-running/10",
-        photo ? PRESS_PHOTO : PRESS_CARD
-      )}
+      className={`relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]${photo ? " bg-stage" : " bg-running/10"}`}
       data-testid="race-hero"
     >
       {photo ? (
@@ -64,11 +56,11 @@ export default function RaceHero() {
           decoding="async"
         />
       ) : (
-        <RaceIcon
+        <Flag
           size={160}
           className="absolute -right-6 -bottom-8"
           style={{
-            color: dataColour("running"),
+            color: THEME.running,
             opacity: 0.16,
             transform: "rotate(-10deg)",
           }}
@@ -86,16 +78,17 @@ export default function RaceHero() {
           Your race ·{" "}
           <InlineNumerals>{weeksToGoLine(race.weeksToGo)}</InlineNumerals>
         </SectionLabel>
-        <p className="text-hero font-extrabold break-words text-balance">
+        <p className="text-hero font-extrabold leading-[1.05] tracking-tight break-words text-balance">
           {race.def.name}
         </p>
         <p
           className={`text-sm font-medium ${photo ? "text-white/85" : "text-muted-foreground"}`}
         >
-          {joinFacts([
-            formatRaceEventDate(race.event),
-            `${race.event.city} ${race.event.countryFlag}`,
-          ])}
+          <span className="font-mono tabular-nums">
+            {formatRaceEventDate(race.event)}
+          </span>
+          {" · "}
+          {race.event.city} {race.event.countryFlag}
         </p>
         {group && (
           <p

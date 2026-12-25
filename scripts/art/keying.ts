@@ -291,49 +291,6 @@ export function contentBox(rgba: Buffer, w: number, h: number) {
   };
 }
 
-/** Where a cut-out meets the ground, as shares of its width: the middle of
- *  its lowest twelfth, and how wide that is. The drawings are seen from a
- *  little above, so a squatter's back foot stands higher than the front one:
- *  the lowest twentieth held one foot, and the shadow lay under that alone.
- *  One lying along the floor is judged by its length, not its height, or a
- *  push-up stands on one hand. */
-export function groundOf(
-  rgba: Uint8Array,
-  w: number,
-  h: number
-): { floorX: number; floorW: number } {
-  const solid = (x: number, y: number) => rgba[(y * w + x) * 4 + 3] > 128;
-  let bottom = h - 1;
-  const rowIsEmpty = (y: number) => {
-    for (let x = 0; x < w; x++) if (solid(x, y)) return false;
-    return true;
-  };
-  while (bottom > 0 && rowIsEmpty(bottom)) bottom--;
-  let x0 = w;
-  let x1 = 0;
-  const band = Math.round(Math.max(h / 12, w / 9));
-  for (let y = Math.max(0, bottom - band); y <= bottom; y++)
-    for (let x = 0; x < w; x++)
-      if (solid(x, y)) {
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-      }
-  const share = (value: number) => Math.round((value / w) * 100) / 100;
-  return x1 < x0
-    ? { floorX: 0.5, floorW: 0.5 }
-    : { floorX: share((x0 + x1 + 1) / 2), floorW: share(x1 - x0 + 1) };
-}
-
-/** The same, read off a finished card, so it can be checked, or measured
- *  again, without cutting the card out again. */
-export async function groundOfCard(webp: Buffer) {
-  const { data, info } = await sharp(webp)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return groundOf(data, info.width, info.height);
-}
-
 /** The card cut-out of one drawing, as a transparent WebP. */
 export async function cutoutWebp(
   file: string,

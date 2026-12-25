@@ -3,7 +3,7 @@
   "screens": {
     "src/pages/Food.tsx": {
       "draws": "the Food page: its order, wheel to food log",
-      "look": "206b29306e023320"
+      "look": "b867bedbf9515e1b"
     },
     "src/components/food/FoodDateBar.tsx": {
       "draws": "the Food page's header row",
@@ -11,15 +11,15 @@
     },
     "src/components/food/FoodComposerCard.tsx": {
       "draws": "the field: pencil and camera",
-      "look": "db479d99545977ec"
+      "look": "2f4bcf927f176354"
     },
     "src/components/food/FoodRow.tsx": {
       "draws": "a meal's row in the food log",
-      "look": "66a8b298deea4446"
+      "look": "2354c3ac4760cf52"
     },
     "src/components/food/FoodTimeline.tsx": {
       "draws": "the food log's card and captions",
-      "look": "2a1934f17c61c643"
+      "look": "88ca9859fba016ab"
     },
     "src/components/food/FoodLogFlight.tsx": {
       "draws": "the food's flight to the wheel",
@@ -27,11 +27,11 @@
     },
     "src/components/FoodCameraModal.tsx": {
       "draws": "the camera and its reading",
-      "look": "a91cbd7f05fa34ca"
+      "look": "893c3c39a77a9293"
     },
     "src/components/FoodAnalyzer.tsx": {
       "draws": "the result sheet",
-      "look": "df348c12f1cf4c98"
+      "look": "5ee4e6f0178955d0"
     },
     "src/components/BottomNavigation.tsx": {
       "draws": "the web's tab bar",

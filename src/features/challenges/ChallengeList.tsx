@@ -2,7 +2,6 @@ import {
   Suspense,
   useEffect,
   useId,
-  useRef,
   useState,
   type MutableRefObject,
   type ReactNode,
@@ -14,7 +13,6 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { toast } from "@/lib/toast";
 import { lazyRetry } from "@/lib/lazyRetry";
-import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { useUid } from "@/lib/auth";
 import {
   getTimeRemaining,
@@ -34,20 +32,18 @@ import JoinedChallengeRow from "./JoinedChallengeRow";
 import WeeklyChallengeCard from "./WeeklyChallengeCard";
 import { ChallengeFinaleCard } from "./ChallengeFinaleCard";
 import { useChallengeReach } from "./useChallengeReach";
-import LeagueRow from "@/features/league/LeagueRow";
 
-/* The full card is drawn only in the sheet a row opens, so it loads once
-   the page has settled rather than with it. */
-const loadCard = () =>
-  import("./ChallengeCard").then((m) => ({ default: m.ChallengeCard }));
-const ChallengeCard = lazyRetry(loadCard);
-const SHEETS_AHEAD = [loadCard];
+/* The full card is drawn only in the sheet a row opens, so it loads on
+   that first tap rather than with the page. */
+const ChallengeCard = lazyRetry(() =>
+  import("./ChallengeCard").then((m) => ({ default: m.ChallengeCard }))
+);
 
 const LIST_CARD = cardClasses({
   size: "compact",
   tone: "flat",
   padded: false,
-  className: "@container overflow-hidden",
+  className: "@container overflow-hidden divide-y divide-border/40",
 });
 
 /**
@@ -56,8 +52,7 @@ const LIST_CARD = cardClasses({
  *
  *   Circles    `circles`, the person's Circles (or the start-or-join card)
  *   This week  the weekly challenge (`WeeklyChallengeCard`), the
- *              challenges the person joined, any that ended this week,
- *              and one quiet row for the weekly league (`LeagueRow`)
+ *              challenges the person joined, and any that ended this week
  *   Discover   `spaces` (races and Spaces), then the challenges not joined
  */
 export function ChallengeList({
@@ -78,7 +73,6 @@ export function ChallengeList({
   weeklyLeads?: boolean;
 }) {
   const uid = useUid();
-  useLoadAhead(SHEETS_AHEAD);
   const {
     challenges,
     myChallenges,
@@ -102,14 +96,10 @@ export function ChallengeList({
   const discoverId = useId();
 
   /* Publish the progress refetch for the shell's pull-to-refresh
-     (effect-time sync, latest-ref pattern), and read the league again. */
-  const leagueRefreshRef = useRef<(() => void) | null>(null);
+     (effect-time sync, latest-ref pattern). */
   useEffect(() => {
     if (!refreshRef) return;
-    refreshRef.current = () => {
-      leagueRefreshRef.current?.();
-      return refreshProgress();
-    };
+    refreshRef.current = refreshProgress;
   }, [refreshRef, refreshProgress]);
 
   /* Joining confirms which edition the person is in and when the next
@@ -215,7 +205,6 @@ export function ChallengeList({
               />
             ))}
         </WeekTop>
-        {uid && <LeagueRow key={uid} uid={uid} refreshRef={leagueRefreshRef} />}
       </section>
 
       <section aria-labelledby={discoverId} className="space-y-5">
@@ -259,7 +248,7 @@ export function ChallengeList({
         title={opened?.name ?? ""}
       >
         {opened && (
-          <div className="overflow-y-auto min-h-0 px-[16px] pb-2">
+          <div className="overflow-y-auto min-h-0 px-4 pb-2">
             <Suspense
               fallback={
                 <div className="flex justify-center py-6">

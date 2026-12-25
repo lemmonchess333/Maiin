@@ -1,6 +1,5 @@
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import { optionTile } from "@/components/ui/buttonClasses";
 import {
   EXERCISE_REST_PRESETS,
   formatRestChipLabel,
@@ -13,9 +12,6 @@ interface ExerciseRestSheetProps {
   exerciseName: string;
   defaultSeconds: number;
   overrideSeconds: number | null;
-  /** The set in hand is a warm-up, and how long its own rest is: the
-   *  button that opened this said that time, and the sheet sets the other. */
-  warmupSeconds?: number;
   onSelect: (seconds: number | null) => void;
   onClose: () => void;
 }
@@ -25,7 +21,6 @@ export default function ExerciseRestSheet({
   exerciseName,
   defaultSeconds,
   overrideSeconds,
-  warmupSeconds,
   onSelect,
   onClose,
 }: ExerciseRestSheetProps) {
@@ -42,13 +37,9 @@ export default function ExerciseRestSheet({
         if (!next) onClose();
       }}
       title={`Rest for ${exerciseName}`}
-      description={
-        warmupSeconds
-          ? `Warm-ups rest ${formatRestChipLabel(warmupSeconds)}. This is the rest after your working sets, saved on this device.`
-          : "Saved for this exercise on this device."
-      }
+      description="Saved for this exercise on this device."
     >
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-4">
         <Button
           variant="outline"
           fullWidth
@@ -56,12 +47,13 @@ export default function ExerciseRestSheet({
           aria-pressed={overrideSeconds === null}
           className={cn(
             "justify-between rounded-xl px-4 text-left text-sm",
-            optionTile(overrideSeconds === null),
-            overrideSeconds === null ? "font-semibold" : "font-normal"
+            overrideSeconds === null
+              ? "border-primary ring-1 ring-primary font-semibold text-foreground"
+              : "font-normal text-foreground"
           )}
         >
           <span>Plan default</span>
-          <span className="text-muted-foreground">
+          <span className="font-mono tabular-nums text-muted-foreground">
             {formatRestChipLabel(defaultSeconds)}
           </span>
         </Button>
@@ -76,9 +68,10 @@ export default function ExerciseRestSheet({
                 onClick={() => choose(seconds)}
                 aria-pressed={active}
                 className={cn(
-                  "rounded-xl px-2 text-sm",
-                  optionTile(active),
-                  active ? "font-semibold" : "font-normal"
+                  "rounded-xl px-2 text-sm font-mono tabular-nums",
+                  active
+                    ? "border-primary ring-1 ring-primary font-semibold text-foreground"
+                    : "font-normal text-foreground"
                 )}
               >
                 {formatRestChipLabel(seconds)}

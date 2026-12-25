@@ -8,18 +8,16 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { BADGE_ART, BADGE_ICONS, badgeName, type EarnedBadge } from "./badges";
-import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { BadgeHex } from "./BadgeHex";
 import BadgeSheet from "./BadgeSheet";
 
 /* The whole collection: the next badge, the streak figures and every
-   badge with its progress. Fetched once your own profile has settled, so
-   "See all" opens on the tap. */
-const loadGrid = () =>
-  import("./BadgeGrid").then((m) => ({ default: m.BadgeGrid }));
-const BadgeGrid = lazyRetry(loadGrid);
-const GRID_AHEAD = [loadGrid];
+   badge with its progress. Loaded when someone asks for it, as it was
+   when it was a tab. */
+const BadgeGrid = lazyRetry(() =>
+  import("./BadgeGrid").then((m) => ({ default: m.BadgeGrid }))
+);
 
 /**
  * A person's badges on their profile, above their medals: the two
@@ -60,7 +58,6 @@ export default function BadgeShelf({
    *  scroll made before that lands the heading about 25 px off. */
   settled?: boolean;
 }) {
-  useLoadAhead(GRID_AHEAD, isOwn);
   const distanceUnit = useDistanceUnit();
   const showAll = isOwn && open;
   const [inspecting, setInspecting] = useState<EarnedBadge | null>(null);
@@ -154,7 +151,7 @@ export default function BadgeShelf({
                           size={56}
                           imageSrc={BADGE_ART[badge.id]}
                         />
-                        <span className="text-xs text-muted-foreground text-center">
+                        <span className="text-xs text-muted-foreground text-center leading-tight">
                           {badgeName(badge, distanceUnit)}
                         </span>
                       </Button>
@@ -167,7 +164,7 @@ export default function BadgeShelf({
                           size={56}
                           imageSrc={BADGE_ART[badge.id]}
                         />
-                        <span className="text-xs text-muted-foreground text-center">
+                        <span className="text-xs text-muted-foreground text-center leading-tight">
                           {badgeName(badge, distanceUnit)}
                         </span>
                       </div>

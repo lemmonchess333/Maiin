@@ -6,8 +6,7 @@
  * fallback are tested without mounting History. A page with nothing true
  * to say keeps its plain description.
  */
-import type { GoDeeperRow } from "./AnalyticsGoDeeper";
-import type { AnalyticsPage } from "./analyticsPages";
+import type { AnalyticsPage, GoDeeperRow } from "./AnalyticsGoDeeper";
 import type { TrendRow } from "./trendRows";
 import { NEW_BEST_DAYS, type LiftProgressRow } from "@/lib/liftProgress";
 import type { PaceByKindRow } from "@/lib/runInsights";

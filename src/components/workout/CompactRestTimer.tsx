@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { Button } from "@/components/ui/Button";
+import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -32,8 +33,7 @@ export interface RestNextSet {
 
 /**
  * The rest between sets, as one row on top of the Log button: the time
- * left at 36px (tap for quick durations), so it is not the size of the
- * exercise's name above it, then −15 s, +15 s and End rest, with the
+ * left (tap for quick durations), then −15 s, +15 s and End rest, with the
  * rest running out as a line along the row's top edge. It was a floating card of two rows, 115px tall, that covered a
  * whole set and left a strip of the list showing between it and the Log
  * button (TestFlight build 38); a row on the same ground takes half that.
@@ -95,7 +95,7 @@ export default function CompactRestTimer({
               {newExercise.exerciseName ? `${newExercise.exerciseName} · ` : ""}
               {newExercise.name}
             </span>
-            <span className="block truncate text-sm font-semibold text-foreground">
+            <span className="block truncate text-sm font-semibold font-mono tabular-nums text-foreground">
               {newExercise.load}
             </span>
           </p>
@@ -112,7 +112,7 @@ export default function CompactRestTimer({
           aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
           className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
         >
-          <span className="text-4xl font-bold font-figure leading-none tabular-nums whitespace-nowrap text-foreground">
+          <span className="text-h2 font-extrabold font-figure leading-none tabular-nums whitespace-nowrap text-foreground">
             {clock(remaining)}
           </span>
           <span
@@ -129,9 +129,9 @@ export default function CompactRestTimer({
           {!done && target - seconds > 0 && (
             <Button
               variant="secondary"
-              on="page"
               className={cn(
-                "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:hidden"
+                "whitespace-nowrap px-3 text-sm @max-[15em]:hidden",
+                SECONDARY_ON_CARD_EDGE
               )}
               aria-label="Remove 15 seconds of rest"
               onClick={() => {
@@ -139,25 +139,33 @@ export default function CompactRestTimer({
                 onExtend(-15);
               }}
             >
-              <span>−15 s</span>
+              <span>
+                −<span className="font-mono tabular-nums">15</span> s
+              </span>
             </Button>
           )}
           <Button
             variant="secondary"
-            on="page"
-            className="whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:hidden"
+            className={cn(
+              "whitespace-nowrap px-3 text-sm @max-[15em]:hidden",
+              SECONDARY_ON_CARD_EDGE
+            )}
             aria-label="Add 15 seconds of rest"
             onClick={() => {
               haptic("light");
               onExtend(15);
             }}
           >
-            <span>+15 s</span>
+            <span>
+              +<span className="font-mono tabular-nums">15</span> s
+            </span>
           </Button>
           <Button
             variant="secondary"
-            on="page"
-            className="whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:px-[12px]"
+            className={cn(
+              "whitespace-nowrap px-3 text-sm @max-[15em]:px-[12px]",
+              SECONDARY_ON_CARD_EDGE
+            )}
             onClick={() => {
               haptic("light");
               onStop();
@@ -177,8 +185,10 @@ export default function CompactRestTimer({
             <Button
               key={preset.seconds}
               variant="secondary"
-              on="page"
-              className="font-mono tabular-nums px-3 text-sm"
+              className={cn(
+                "font-mono tabular-nums px-3 text-sm",
+                SECONDARY_ON_CARD_EDGE
+              )}
               onClick={() => {
                 haptic("select");
                 onExtend(preset.seconds - (target - seconds));

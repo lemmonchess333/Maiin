@@ -240,9 +240,6 @@ export interface RaceCockpitViewModel {
    *  (getPhaseForWeek) never emits a "Peak" phase — the rail is Base→Build→
    *  Taper→Race. */
   phaseLabel: string | null;
-  /** The plan's phases in order and how many weeks each holds, which the
-   *  season's rail is drawn from. Empty with no progress. */
-  phaseWeeks: { label: string; weeks: number }[];
   inTaper: boolean;
   compressed: boolean;
   /** The plan fell below the taper-safe floor, so its weeks are the
@@ -271,22 +268,6 @@ export interface RaceCockpitViewModel {
    *  build to pack into fewer weeks, so the compressed copy says it tapers
    *  to race day instead. */
   noBuild: boolean;
-}
-
-/** Each phase's run of weeks, as the scheduler lays them out. */
-function racePhaseWeeks(
-  totalWeeks: number,
-  distance: RaceDistance,
-  shortBase?: boolean | null
-): { label: string; weeks: number }[] {
-  const phases: { label: string; weeks: number }[] = [];
-  for (let week = 0; week < totalWeeks; week++) {
-    const label = getRacePhaseLabel(week, totalWeeks, distance, shortBase);
-    const last = phases[phases.length - 1];
-    if (last?.label === label) last.weeks += 1;
-    else phases.push({ label, weeks: 1 });
-  }
-  return phases;
 }
 
 /**
@@ -348,9 +329,6 @@ export function buildRaceCockpitViewModel(args: {
     currentWeek: currentWeek ?? null,
     totalWeeks: totalWeeks ?? null,
     phaseLabel,
-    phaseWeeks: hasProgress
-      ? racePhaseWeeks(totalWeeks!, distance, shortBase)
-      : [],
     inTaper: isCurrentWeekInTaper(
       currentWeek ?? undefined,
       totalWeeks ?? undefined,

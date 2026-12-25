@@ -46,7 +46,7 @@ export default function OtherTrainingWaysCard() {
   return (
     <section className="pt-6 space-y-2" aria-label="Other ways to train">
       <SectionLabel>Other ways to train</SectionLabel>
-      <div className="overflow-hidden rounded-2xl bg-card surface-flat *:row-divider *:[--row-start:2.75rem]">
+      <div className="overflow-hidden rounded-2xl bg-card surface-flat divide-y divide-border/50">
         <EmptyWorkoutEntry embedded />
         <CircuitEntry embedded />
         {uid && (

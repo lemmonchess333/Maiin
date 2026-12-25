@@ -54,6 +54,7 @@ import type { RunConfig } from "../components/run/RunSetupModal";
 import RunMap from "../components/run/RunMapLazy";
 import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
+import { IconButton } from "@/components/ui/IconButton";
 import {
   finishKicker,
   finishRegister,
@@ -81,6 +82,7 @@ import ElevationProfile from "../components/analytics/ElevationProfile";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
+import { THEME } from "../lib/theme";
 import { calculatePaceTrend, type PaceTrendResult } from "../lib/paceTrends";
 import { readRunHistory, type SavedRun } from "../lib/savedRuns";
 import PaceInsightCard from "../components/run/PaceInsightCard";
@@ -183,14 +185,11 @@ import {
   WifiOff,
   CheckCircle,
   Trophy,
-  ChevronLeft,
+  ArrowLeft,
   AlertCircle,
   Pencil,
   Share,
 } from "lucide-react";
-import PaceLegend from "@/components/run/PaceLegend";
-import MapDisc from "@/components/run/MapDisc";
-import { BackButton } from "@/components/ui/BackButton";
 import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
@@ -280,12 +279,6 @@ const RunFlyoverModal = lazyRetry(
 );
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
-import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
-import { loadCircleShareSheet } from "@/components/social/loadCircleShareSheet";
-import { useLoadAhead } from "@/hooks/useLoadAhead";
-
-/** The two sheets behind Share, fetched once the screen has settled. */
-const SHEETS_AHEAD = [loadShareCardSheet, loadCircleShareSheet];
 
 interface InvalidRunReviewProps {
   unit: DistanceUnit;
@@ -697,7 +690,6 @@ export default function RunSummary() {
       setReconciliation("dismissed");
   }
   const [shareOpen, setShareOpen] = useState(false);
-  useLoadAhead(SHEETS_AHEAD);
   // CIRCLE-SESSION-01 — explicit summary-only Circle share, offered
   // only after a PLANNED run is saved. The sheet mounts lazily so its
   // Goal Space reads never fire unless the user taps the action.
@@ -2021,23 +2013,6 @@ export default function RunSummary() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
-  const timeStat = runTimeStat(elapsed, recordedElapsed, formatTime);
-  /* A race's time is its elapsed time. With no pause in it that is the time
-     the headline gives, and the page would say it twice. */
-  const shownPrimaryStat =
-    primaryStat?.kind === "race" && !timeStat.detail ? null : primaryStat;
-
-  const leaveFinish = () => {
-    haptic("light");
-    if (!saved) {
-      // Avoid navigate(-1) back into /run while the finished snapshot
-      // is still stored (which immediately bounces back to /run-summary).
-      navigate("/program?tab=run", { replace: true });
-    } else {
-      goBackOr(navigate, "/program?tab=run");
-    }
-  };
-
   const renderRouteMap = (edge: "band" | "card") => (
     <>
       <RunMap
@@ -2088,14 +2063,25 @@ export default function RunSummary() {
       <div
         className={cn(
           "px-4",
-          isInvalid || !routeBand ? "pt-4" : "absolute z-20 pt-[16px]"
+          isInvalid || !routeBand ? "pt-4" : "absolute z-20 pt-3"
         )}
       >
-        {isInvalid || !routeBand ? (
-          <BackButton onClick={leaveFinish} />
-        ) : (
-          <MapDisc aria-label="Back" icon={ChevronLeft} onClick={leaveFinish} />
-        )}
+        <IconButton
+          aria-label="Back"
+          variant="secondary"
+          className="bg-background/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background!"
+          onClick={() => {
+            haptic("light");
+            if (!saved) {
+              // Avoid navigate(-1) back into /run while the finished snapshot
+              // is still stored (which immediately bounces back to /run-summary).
+              navigate("/program?tab=run", { replace: true });
+            } else {
+              goBackOr(navigate, "/program?tab=run");
+            }
+          }}
+          icon={<ArrowLeft className="size-4" aria-hidden="true" />}
+        />
       </div>
 
       {isInvalid ? (
@@ -2163,19 +2149,14 @@ export default function RunSummary() {
                 confetti={finishReward?.confetti ?? false}
                 band={
                   routeBand ? (
-                    <div className="absolute inset-0 flex flex-col">
-                      <div
-                        ref={mapContainerRef}
-                        data-finish-band
-                        className="relative -mx-4 min-h-0 flex-1 overflow-hidden"
-                      >
-                        {/* After the flight, so its map draws the route in as
-                            the flight lifts, and one map works at a time. */}
-                        {!flightOn && renderRouteMap("band")}
-                      </div>
-                      {/* The route is drawn in the run's pace here as on the
-                          saved run, so it has the same key under it. */}
-                      {avgPaceSeconds > 0 && <PaceLegend className="pb-0" />}
+                    <div
+                      ref={mapContainerRef}
+                      data-finish-band
+                      className="absolute inset-y-0 -inset-x-4 overflow-hidden"
+                    >
+                      {/* After the flight, so its map draws the route in as
+                          the flight lifts, and one map works at a time. */}
+                      {!flightOn && renderRouteMap("band")}
                     </div>
                   ) : undefined
                 }
@@ -2265,9 +2246,6 @@ export default function RunSummary() {
             >
               {renderRouteMap("card")}
             </div>
-          )}
-          {finishPlan && points.length > 1 && avgPaceSeconds > 0 && (
-            <PaceLegend className="mx-4 pb-0" />
           )}
 
           {/* Below the first screen: the week, the run's numbers, its
@@ -2502,13 +2480,13 @@ export default function RunSummary() {
               only, above the stats card of four. A race's is its time,
               under the distance headline at the top of the page. Every
               other run goes from the headline to the stats card. */}
-          {shownPrimaryStat && (
+          {primaryStat && (
             <div className="mx-4 mb-3 p-4 rounded-2xl text-center surface-flat bg-running/8">
-              <p className="text-3xl font-extrabold font-figure text-running-strong">
-                {shownPrimaryStat.value}
+              <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running-strong">
+                {primaryStat.value}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {shownPrimaryStat.label}
+                {primaryStat.label}
               </p>
             </div>
           )}
@@ -2520,27 +2498,18 @@ export default function RunSummary() {
             className="mx-4 mb-3"
           />
 
-          {/* Stats (DS3): pace, calories and climb in one card, the
-              distance and the time having moved up to the headline. Each
+          {/* Stats (DS3): time, pace, calories and climb in one card of
+              four, the distance having moved up to the headline. Each
               figure is plain: pace was the hydration teal and calories the
               success green, colour spent on nothing. */}
           <div className="px-4 mb-4">
             <RunStatGrid
               stats={[
-                // The headline has said the time ("km in 30:12"), so it is
-                // here only when the clock and the moving time differ.
-                ...(timeStat.detail ? [timeStat] : []),
+                runTimeStat(elapsed, recordedElapsed, formatTime),
                 {
                   label: "Average pace",
                   value: paceMinSec(avgPaceSeconds, unit),
                   unit: paceUnitLabel(unit),
-                  // What the climb cost, under the pace it explains.
-                  detail: gap
-                    ? {
-                        label: "On the flat",
-                        value: paceMinSec(gap.gapSecondsPerKm, unit),
-                      }
-                    : undefined,
                 },
                 {
                   label: "Calories",
@@ -2575,6 +2544,18 @@ export default function RunSummary() {
             <div className="px-4 mb-4">
               <HeartRateSummaryCard summary={heartRatePreview} />
             </div>
+          )}
+
+          {/* Grade-adjusted pace — one calm line, only when the climb was
+              material (Run13 item 4, display-only). */}
+          {gap && (
+            <p className="px-4 -mt-2 mb-4 text-center text-xs text-muted-foreground">
+              Grade-adjusted pace{" "}
+              <span className="font-mono tabular-nums font-semibold text-foreground">
+                {paceMinSec(gap.gapSecondsPerKm, unit)}
+              </span>{" "}
+              {paceUnitLabel(unit)}: the flat-ground equivalent of this climb
+            </p>
           )}
 
           {/* Rev1 PR2 — what this run did to your week. The card reads the
@@ -2654,7 +2635,7 @@ export default function RunSummary() {
           {/* A race plan's week. The week's runs against the plan's are
               the card's above: this row counted them a second time. */}
           {raceWeek && (
-            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-transparent flex items-center justify-center text-xs surface-flat">
+            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs surface-flat dark:border-transparent">
               <span className="font-semibold text-foreground">
                 {racePlanWeekLabel(raceWeek, "long")}
               </span>
@@ -2697,7 +2678,11 @@ export default function RunSummary() {
           {/* Elevation profile */}
           {points.length > 0 && (
             <div className="px-4 mb-4">
-              <ElevationProfile points={points} onScrubPoint={setScrubPoint} />
+              <ElevationProfile
+                points={points}
+                accentColor={THEME.running}
+                onScrubPoint={setScrubPoint}
+              />
             </div>
           )}
 
@@ -3047,7 +3032,11 @@ export default function RunSummary() {
             headline: heroCopy,
             line: finishCardLine,
             tone: finishReward?.tone,
-            date: formatDayMonthYear(runDate),
+            date: runDate.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
             points: privacyZonesLoading || privacyZonesError ? [] : points,
             distanceKm: distance / 1000,
             durationSec: elapsed,

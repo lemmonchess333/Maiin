@@ -154,9 +154,9 @@
 
     <!-- Barlow (text) + Archivo (stand-alone figures, which replaced
          JetBrains Mono in the brand bake-off) are self-hosted (no Google
-         Fonts CDN). Barlow's four static weights (400 to 700) are declared
-         in src/styles/barlow.css from our own build of the face
-         (scripts/fonts/build-barlow.py); Archivo's variable face comes from
+         Fonts CDN). Barlow's five static weights (400 to 800) are declared
+         in src/styles/barlow.css from @fontsource/barlow's files, with
+         size-adjust; Archivo's variable face comes from
          @fontsource-variable/archivo. Both are imported in src/main.tsx
          and bundled by Vite as hashed, same-origin .woff2 assets.
          Self-hosting removes the third-party request that leaked the

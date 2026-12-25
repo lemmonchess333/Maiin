@@ -532,12 +532,11 @@ export const FEATURES: Feature[] = [
           exact: true,
         },
       },
-      /* The space before the dot is a non-breaking one (`joinFacts`). */
-      { see: { text: /^30\smin\s·\s/ } },
+      { see: { text: "30 min", exact: true } },
     ],
     expected:
       "The run start with Easy half hour on the Guided run row, Easy " +
-      "picked and 30 min under the title; nothing recorded.",
+      "picked and 30 min over the types; nothing recorded.",
   },
 
   /* ── Progress ───────────────────────────────────────────────── */
@@ -597,7 +596,7 @@ export const FEATURES: Feature[] = [
     route: "/history",
     steps: [
       { goto: "history?view=lifting" },
-      { see: { role: "heading", name: "Lifting", level: 1, exact: true } },
+      { see: { role: "heading", name: "Progress", level: 1 } },
       /* The muscle card's line (MuscleWeekCard), in each of its forms. */
       {
         see: {
@@ -622,24 +621,6 @@ export const FEATURES: Feature[] = [
       "Sixteen weeks drawn on each page: sets per muscle against their " +
       "ranges, the fastest kilometres, the rate of weight change, and the " +
       "days against their targets; no chart past the screen's edge.",
-  },
-  {
-    id: "your-routes",
-    title: "Your routes: the shapes of the runs with a map",
-    needs: "signed-in",
-    sources: [
-      "src/pages/YourRoutes.tsx",
-      "src/components/analytics/RouteWall.tsx",
-      "src/lib/routeShape.ts",
-    ],
-    route: "/history/routes",
-    steps: [
-      { goto: "history/routes" },
-      { see: { role: "heading", name: "Your routes", level: 1 } },
-    ],
-    expected:
-      "A drawing of each saved run that has a route, newest first, each a " +
-      "link to its run; with none, a line that says where they come from.",
   },
   {
     id: "training-history",
@@ -682,8 +663,8 @@ export const FEATURES: Feature[] = [
       { see: { text: /^4 × [\d.]+ kg × 8$/ } },
     ],
     expected:
-      "Bench Press's estimated max, its chart and recent sessions, one line " +
-      "each (4 × 60 kg × 8), with a gold Best on the one that stands.",
+      "Bench Press's progression chart and its recent sessions, one line " +
+      "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
   },
   {
     id: "form-guide",
@@ -784,11 +765,10 @@ export const FEATURES: Feature[] = [
       { goto: "social?tab=together" },
       { see: { role: "heading", name: "Social", level: 1 } },
       { see: { role: "region", name: "Together" }, timeoutMs: 30_000 },
-      { see: { role: "link", name: /^Weekly league\b/ } },
     ],
     expected:
-      "Together: the Circles, this week's challenges with one quiet row for " +
-      "the weekly league under them, and Discover, past their skeletons.",
+      "Together: the Circles, this month's challenges and the community " +
+      "goal, past their skeletons.",
   },
   {
     id: "social-feed",
@@ -894,8 +874,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "button", name: "Join the league" }, timeoutMs: 30_000 },
     ],
     expected:
-      "For the seeded account, which has not joined: the five badges, how " +
-      "points work, what joining shows and Join the league.",
+      "For the seeded account, which has not joined: what joining shows " +
+      "and Join the league.",
   },
   {
     id: "space",
@@ -934,10 +914,9 @@ export const FEATURES: Feature[] = [
       { absent: { css: 'a[href$="/diagnostics"]' } },
     ],
     expected:
-      "The person's own row, then twelve in three groups: Lift plan, Run " +
-      "plan, Nutrition, Shoes; Notifications, Coach voice, Units & " +
-      "appearance, Social & privacy, Apple Health, Widgets; Account, " +
-      "Support & legal. No link to Diagnostics.",
+      "Ten rows in four groups: Lift plan, Run plan, Nutrition, Shoes; " +
+      "Notifications, Units & appearance, Social & privacy, Apple Health; " +
+      "Account; Support & legal. No link to Diagnostics.",
   },
   settingsPage(
     "settings-lift-plan",
@@ -968,7 +947,6 @@ export const FEATURES: Feature[] = [
     sources: [
       "src/pages/settings/SettingsAccount.tsx",
       "src/pages/settings/SettingsHealth.tsx",
-      "src/pages/settings/SettingsWidgets.tsx",
       "src/pages/settings/SettingsHiddenPosts.tsx",
       "src/pages/settings/SettingsNotifications.tsx",
       "src/pages/settings/SettingsPantry.tsx",
@@ -989,7 +967,6 @@ export const FEATURES: Feature[] = [
         ["coach-voice", "Coach voice"],
         ["units-appearance", "Units & appearance"],
         ["privacy", "Social & privacy"],
-        ["widgets", "Widgets"],
         ["hidden-posts", "Hidden posts"],
         ["health", "Apple Health"],
         ["shoes", "Shoes"],
@@ -1004,7 +981,7 @@ export const FEATURES: Feature[] = [
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
+      "Social & privacy, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
       "meals, Support & legal.",
   },
   {

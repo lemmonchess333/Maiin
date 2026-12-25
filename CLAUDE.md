@@ -72,7 +72,7 @@ it, and what it must never show. Its contracts, in its order:
 - **Lib functions:** Named exports, camelCase filenames
 - **Tests:** Colocated in `__tests__/` directories, `*.test.ts` suffix
 - **Styling:** Tailwind utility classes, `THEME` object from `src/lib/theme.ts` for chart colors
-- **Icons:** our own for what the app is about (a run, a lift, rest, food, water, the macros: `src/components/icons/TroposIcons.tsx`), lucide-react (individual imports) for tools and arrows; DESIGN_GUIDE section 6 says which idea takes which. The tab bar has its own set (`TabIcons.tsx`, an outline and a filled form each); the brand mark is `ui/BrandMark.tsx`
+- **Icons:** lucide-react (import individual icons). The drawn exceptions live in `src/components/icons/`: the tab bar's own set (`TabIcons.tsx`, an outline and a filled form each) and the avocado macro icon; the brand mark is `ui/BrandMark.tsx`
 - **Toasts:** sonner (`toast.success()`, `toast.error()`)
 - **UI patterns:** Drawer (vaul), bottom sheets, pressable cards
 - **Class names:** `clsx()` + `twMerge()` for conditional/merged Tailwind classes
@@ -84,8 +84,7 @@ it, and what it must never show. Its contracts, in its order:
   `src/utils/formatters.ts` helpers. Locale-less `toLocaleDateString` follows
   the DEVICE (renders "Aug 22" on a US phone) and month-first date-fns
   patterns ("MMM d") are the same bug in disguise. The `tropos/date-treatment`
-  lint rule refuses both, a short month or a weekday with a year asked of
-  Intl at the site ("4 Sept", "Friday, 23 October"), a day-first pattern written outside
+  lint rule refuses both, a day-first pattern written outside
   `formatters.ts`, and a stored day key ("2026-10-17") printed as stored.
   Chart-axis "22/8" numerals are their own compact register and exempt.
 - **Times:** 24-hour "HH:mm" ("07:10", "13:13") via `formatTimeOfDay` in
@@ -95,11 +94,10 @@ it, and what it must never show. Its contracts, in its order:
   Durations and paces ("23:41", "5:18 /km") are not times of day.
 - **Units:** spaced — "60 kg", "5.2 km", "400 m", "2,633 kcal", a pace
   "5:34 /km", a duration "3 min" or "1 h 5 min", and a signed figure
-  "−0.27" with the true minus (`withSign`). A set is "72.5 kg × 8", load
-  first and the sign spaced; a rate is "3 days a week", a heading "Runs per
-  week". `tropos/unit-treatment` refuses unspaced kg/km (the `${x}kg`
-  template form included), a pace glued to its unit, "3min", "1h 05m",
-  "days/week" and a sign written for the positive case only. Two named exceptions: grams on the food surface stay unspaced
+  "−0.27" with the true minus (`withSign`). `tropos/unit-treatment`
+  refuses unspaced kg/km (the `${x}kg` template form included), a pace
+  glued to its unit, "3min", "1h 05m" and a sign written for the positive
+  case only. Two named exceptions: grams on the food surface stay unspaced
   ("128g" — MacroColumn's documented house style), and
   `ShareCardRenderer`'s compact forms ("12.3km") are a deliberate
   space-constrained variant on the rasterised card.

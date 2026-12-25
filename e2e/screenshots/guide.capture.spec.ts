@@ -121,9 +121,6 @@ test("a new account meets each hint where it is used, and no walk", async ({
   await page.getByRole("button", { name: "None", exact: true }).click();
   await next();
   await page
-    .getByRole("textbox", { name: SETUP.name, exact: true })
-    .fill("Guide tester");
-  await page
     .getByRole("textbox", { name: "Weight (kg)", exact: true })
     .fill("80");
   await page
@@ -133,6 +130,9 @@ test("a new account meets each hint where it is used, and no walk", async ({
     .getByRole("textbox", { name: "Year of birth", exact: true })
     .fill("1995");
   await next();
+  await page
+    .getByRole("textbox", { name: "Your public display name" })
+    .fill("Guide tester");
   await page.getByRole("button", { name: SETUP.saveNext, exact: true }).click();
   await saveYourPlanWithEmail(page, email, "test-password-123");
   // The plan is built, then the trial offer (Biz1 call 3); Not now goes on.

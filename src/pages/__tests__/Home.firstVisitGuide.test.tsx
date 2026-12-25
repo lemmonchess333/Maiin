@@ -30,7 +30,6 @@ const h = vi.hoisted(() => ({
   profile: null as any,
   programState: null as any,
   maintenanceFailed: false,
-  retry: vi.fn(),
   workoutsFailed: false,
   workoutsLoading: false,
   mealsLoading: false,
@@ -183,8 +182,6 @@ vi.mock("@/features/program/useHomeProgram", () => ({
     maintenanceFailed: h.maintenanceFailed,
     recentLayoff: "none",
     controller: null,
-    retry: h.retry,
-    retrying: false,
     overrideRunDay: vi.fn(),
     markManualComplete: vi.fn(),
     skipRunDay: vi.fn(),
@@ -725,24 +722,5 @@ describe("Home waits for what decides its hero", () => {
     renderHome();
     expect(screen.getByText("Training isn’t ready")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
-  });
-
-  it("keeps today’s lift and the week when only the race week’s runs failed", () => {
-    racePlanToBuild();
-    h.profile.weekSchedule = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
-      day,
-      type: "lift",
-    }));
-    h.maintenanceFailed = true;
-    renderHome();
-    expect(screen.queryByText("Training isn’t ready")).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Start workout" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Your runs for this week haven’t loaded.")
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(h.retry).toHaveBeenCalledOnce();
   });
 });

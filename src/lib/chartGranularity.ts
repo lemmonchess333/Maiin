@@ -8,7 +8,6 @@
    with `formatBinLabel`, so a bar's bin and its label agree.
    ───────────────────────────────────────────── */
 
-import { formatShortMonth } from "@/utils/formatters";
 import { localDateString, localWeekKey } from "./dateHelpers";
 
 export type ChartGranularity = "daily" | "weekly" | "monthly";
@@ -62,14 +61,14 @@ export function binKeyForDate(
  *   weekly  → "20/3"   (week-starting date, same shape as daily)
  *   monthly → "Mar"    (short month name; the whole year added when
  *                       the bin is in a different year from today,
- *                       "Sep 2025": two digits read as a day, and
- *                       "Sep 25" as the 25th)
+ *                       "Sept 2025": two digits read as a day, and
+ *                       "Sept 25" as the 25th)
  */
-/** A bin key's month, short and without a year: "Sep". */
+/** A bin key's month, short and without a year: "Sept". */
 export function formatBinMonth(binKey: string): string {
   const d = new Date(binKey + "T00:00:00Z");
   if (Number.isNaN(d.getTime())) return "";
-  return formatShortMonth(new Date(d.getUTCFullYear(), d.getUTCMonth(), 1));
+  return d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
 }
 
 export function formatBinLabel(

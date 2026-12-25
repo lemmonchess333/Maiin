@@ -1,7 +1,7 @@
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Suspense, useId, useRef, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
-import { Trash2, Route, Share } from "lucide-react";
+import { Trash2, Share2, Route } from "lucide-react";
 import type { GPSPoint } from "@/lib/gps";
 import { routeTotalDistance } from "@/lib/gps";
 import { coordsToPoints, type SavedRouteSource } from "@/lib/savedRoutes";
@@ -158,7 +158,6 @@ export default function RouteSetupSection({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                on="page"
                 className="flex-1"
                 disabled={saving}
                 onClick={() => setSaveOpen(false)}
@@ -188,8 +187,7 @@ export default function RouteSetupSection({
       <div className="@container space-y-1">
         <div className="grid grid-cols-2 gap-2 @max-[18em]:grid-cols-1">
           <Button
-            variant="secondary"
-            on="page"
+            variant="sport-tinted"
             fullWidth
             leftIcon={<Route className="size-4" />}
             onClick={() => {
@@ -249,7 +247,7 @@ export default function RouteSetupSection({
                 </button>
                 <IconButton
                   aria-label={`Share route ${r.name}`}
-                  icon={<Share />}
+                  icon={<Share2 />}
                   className="text-muted-foreground"
                   onClick={() => {
                     haptic("light");

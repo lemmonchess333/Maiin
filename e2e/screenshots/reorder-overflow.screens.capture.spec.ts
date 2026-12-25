@@ -1,8 +1,8 @@
 /**
  * Reorder-into-overflow capture. The Lift header no longer carries a
- * permanent ↑↓ reorder icon. "Reorder exercises" is in the session's own
- * menu, on its photograph, and entering it surfaces a "Done" exit in the
- * header. Dark.
+ * permanent ↑↓ reorder icon — the resting header is just the overflow (…).
+ * "Reorder exercises" now lives in the overflow menu with the other plan
+ * edits, and entering it surfaces a "Done" exit in the header. Dark.
  */
 import { test, type Page } from "@playwright/test";
 import { signInAsTestUser } from "../helpers/auth";
@@ -66,11 +66,11 @@ test.describe("reorder into overflow", () => {
       animations: "disabled",
       path: "screenshots/reorder-header-rest-dark.png",
     });
-    // Open the session's menu: it lists "Reorder exercises".
+    // Open the overflow menu — should list "Reorder exercises".
     await page
-      .getByRole("button", { name: "Manage session" })
+      .getByRole("button", { name: /more options/i })
       .click({ timeout: 5000 })
-      .catch(() => console.log("[capture] session menu not clickable"));
+      .catch(() => console.log("[capture] overflow button not clickable"));
     await page
       .getByText(/reorder exercises/i)
       .waitFor({ state: "visible", timeout: 8000 })

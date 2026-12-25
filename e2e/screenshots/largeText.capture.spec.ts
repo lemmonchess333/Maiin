@@ -123,7 +123,6 @@ const SETTINGS_PAGES = [
   "run-plan",
   "nutrition",
   "pantry",
-  "widgets",
   "hidden-posts",
   "recently-deleted-meals",
   "health",
@@ -527,13 +526,9 @@ test.describe("large text", () => {
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
-      await measure(page, "setup-running-level", width, found);
-      // Where someone who runs already starts: the ongoing plan's screen.
-      await next();
+      // Where someone who runs already starts: the ongoing plan's card.
       await measure(page, "setup-running-ongoing", width, found);
-      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByRole("radio", { name: /race plan/i }).click();
-      await next();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
       // until it is.
@@ -546,8 +541,6 @@ test.describe("large text", () => {
         .fill(
           new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
         );
-      // Everything the step can hold, its closed row open.
-      await page.locator("summary", { hasText: SETUP.fineTune }).click();
       // The widest a recent race's time gets: a marathon in 4:45:59.
       const recentRace = page.getByRole("region", { name: "Recent race" });
       await recentRace.getByRole("radio", { name: "Marathon" }).click();
@@ -582,9 +575,6 @@ test.describe("large text", () => {
       await page.getByRole("button", { name: "None", exact: true }).click();
       await next();
       await measure(page, "setup-about-you", width, found);
-      await page
-        .getByRole("textbox", { name: SETUP.name, exact: true })
-        .fill("Large text");
       await page.getByLabel("Weight (kg)", { exact: true }).fill("81.5");
       await page.getByLabel("Height (cm)", { exact: true }).fill("175");
       await page
@@ -596,6 +586,9 @@ test.describe("large text", () => {
       // Save your plan, where the account is made; the capture rig runs no
       // Functions, so the plan it then builds is refused, and the review
       // says so with Try again.
+      await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Large text");
       await page
         .getByRole("button", { name: SETUP.saveNext, exact: true })
         .click();
@@ -698,7 +691,7 @@ test.describe("large text", () => {
       await ready(
         page,
         page
-          .getByText("Nobody you follow has posted yet")
+          .getByText("Nothing from people you follow yet")
           .or(page.getByText("You don’t follow anyone yet"))
           .or(
             page

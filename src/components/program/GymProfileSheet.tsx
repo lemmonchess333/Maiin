@@ -1,24 +1,12 @@
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
-  Building2,
   Check,
-  House,
+  Dumbbell,
   Plus,
   Settings,
   Trash2,
-  type LucideIcon,
 } from "lucide-react";
-import {
-  KettlebellIcon,
-  LiftIcon,
-  RackIcon,
-  SuitcaseIcon,
-  type TroposIcon,
-} from "@/components/icons/TroposIcons";
-import { optionTile } from "@/components/ui/buttonClasses";
-import { OptionMark } from "@/components/ui/OptionMark";
-import { FilterChip } from "@/components/ui/FilterChip";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
@@ -69,26 +57,6 @@ const EQUIPMENT_TIERS: ReadonlyArray<{ value: Equipment; label: string }> = [
   { value: "minimal", label: "Dumbbells" },
   { value: "no_equipment", label: "Bodyweight" },
 ];
-
-/** What tells one gym from another at a glance: the place, or the kit. Five
- *  rows all led with a dumbbell. */
-const PLACE_ICON: Record<string, LucideIcon | TroposIcon> = {
-  "commercial-gym": Building2,
-  "home-gym": House,
-  "home-barbell": RackIcon,
-  "hotel-dumbbells": LiftIcon,
-  "travel-bodyweight": SuitcaseIcon,
-};
-/** A gym the person saved is drawn by the most it has. */
-const KIT_ICON: Record<Equipment, LucideIcon | TroposIcon> = {
-  full_gym: Building2,
-  home_gym: KettlebellIcon,
-  minimal: LiftIcon,
-  no_equipment: SuitcaseIcon,
-};
-const gymIcon = (profile: GymProfile) =>
-  PLACE_ICON[profile.id] ??
-  (profile.barbellAtHome ? RackIcon : KIT_ICON[profile.equipment]);
 
 export default function GymProfileSheet({
   open,
@@ -209,7 +177,7 @@ export default function GymProfileSheet({
       description="Adapt today’s workout to the kit around you without changing your main plan."
       maxHeight="max-h-[90dvh]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
         {/* Saved + built-in gym profiles */}
         <section aria-label="Gym profiles" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -218,7 +186,7 @@ export default function GymProfileSheet({
               <Button
                 variant="ghost"
                 size="md"
-                className="min-h-11 shrink-0 whitespace-nowrap text-xs"
+                className="min-h-11 text-xs"
                 onClick={() => {
                   haptic("light");
                   setAddingCustom(true);
@@ -255,45 +223,57 @@ export default function GymProfileSheet({
                 className="flex flex-wrap gap-2"
               >
                 {EQUIPMENT_TIERS.map(({ value, label }) => (
-                  <FilterChip
+                  <Button
                     key={value}
-                    picked={newEquipment === value}
+                    variant="outline"
+                    size="md"
+                    aria-pressed={newEquipment === value}
                     onClick={() => {
                       setNewEquipment(value);
                       if (value === "no_equipment") setNewBarbell(false);
                     }}
+                    className={cn(
+                      "min-h-11 rounded-full px-3 text-xs",
+                      newEquipment === value
+                        ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
+                        : "text-muted-foreground"
+                    )}
                   >
                     {label}
-                  </FilterChip>
+                  </Button>
                 ))}
               </div>
               {newEquipment !== "full_gym" && (
                 <div className="flex flex-wrap gap-2">
                   {(newEquipment === "home_gym" ||
                     newEquipment === "minimal") && (
-                    <FilterChip
-                      picked={newBarbell}
+                    <Button
+                      variant="outline"
+                      size="md"
+                      aria-pressed={newBarbell}
                       onClick={() => setNewBarbell((v) => !v)}
-                    >
-                      {newBarbell ? (
-                        <Check className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Plus className="size-4" aria-hidden="true" />
+                      className={cn(
+                        "min-h-11 rounded-full px-3 text-xs",
+                        newBarbell &&
+                          "border-primary bg-primary/10 text-foreground"
                       )}
-                      Barbell & rack
-                    </FilterChip>
+                    >
+                      {newBarbell ? "Barbell & rack ✓" : "+ Barbell & rack"}
+                    </Button>
                   )}
-                  <FilterChip
-                    picked={newPullUpBar}
+                  <Button
+                    variant="outline"
+                    size="md"
+                    aria-pressed={newPullUpBar}
                     onClick={() => setNewPullUpBar((v) => !v)}
-                  >
-                    {newPullUpBar ? (
-                      <Check className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Plus className="size-4" aria-hidden="true" />
+                    className={cn(
+                      "min-h-11 rounded-full px-3 text-xs",
+                      newPullUpBar &&
+                        "border-primary bg-primary/10 text-foreground"
                     )}
-                    Pull-up bar
-                  </FilterChip>
+                  >
+                    {newPullUpBar ? "Pull-up bar ✓" : "+ Pull-up bar"}
+                  </Button>
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2">
@@ -309,7 +289,6 @@ export default function GymProfileSheet({
                 </Button>
                 <Button
                   variant="secondary"
-                  on="page"
                   fullWidth
                   disabled={!newName.trim()}
                   onClick={handleSaveCustom}
@@ -324,11 +303,10 @@ export default function GymProfileSheet({
             {profiles.map((profile) => {
               const active = selectedProfile?.id === profile.id;
               const isDefault = profile.id === defaultProfileId;
-              const Icon = gymIcon(profile);
               return (
                 <div key={profile.id} className="flex items-center gap-1">
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     fullWidth
                     aria-pressed={active}
                     onClick={() => {
@@ -336,33 +314,40 @@ export default function GymProfileSheet({
                       setSelectedId(profile.id);
                     }}
                     className={cn(
-                      "h-auto justify-between gap-3 whitespace-normal rounded-xl px-3 py-3 text-left font-normal",
-                      optionTile(active),
-                      "text-foreground"
+                      "h-auto justify-between rounded-xl px-3 py-3 text-left font-normal",
+                      active
+                        ? "border-primary bg-primary/10 text-foreground"
+                        : "border-border/60 bg-background text-foreground"
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-3">
-                      <Icon
+                      <Dumbbell
                         aria-hidden="true"
-                        className="size-5 shrink-0 text-foreground"
+                        className={cn(
+                          "size-4 shrink-0",
+                          active ? "text-lifting" : "text-muted-foreground"
+                        )}
                       />
                       <span className="min-w-0 space-y-1">
-                        <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-foreground">
-                          <span className="min-w-0 break-words">
-                            {profile.name}
-                          </span>
+                        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                          <span className="truncate">{profile.name}</span>
                           {isDefault && (
-                            <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                            <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-micro font-medium text-muted-foreground">
                               Default
                             </span>
                           )}
                         </span>
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block truncate text-xs text-muted-foreground">
                           {profile.summary}
                         </span>
                       </span>
                     </span>
-                    <OptionMark picked={active} />
+                    {active && (
+                      <Check
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-lifting"
+                      />
+                    )}
                   </Button>
                   {!profile.builtIn && (
                     <IconButton
@@ -395,14 +380,14 @@ export default function GymProfileSheet({
                     key={`${swap.fromName}-${i}`}
                     className="flex items-center gap-1.5 text-foreground"
                   >
-                    <span className="min-w-0 text-balance text-muted-foreground">
+                    <span className="truncate text-muted-foreground">
                       {swap.fromName}
                     </span>
                     <ArrowRight
                       aria-hidden="true"
                       className="size-3 shrink-0 text-muted-foreground"
                     />
-                    <span className="min-w-0 text-balance font-semibold">
+                    <span className="truncate font-semibold">
                       {swap.toName}
                     </span>
                   </li>

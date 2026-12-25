@@ -1,6 +1,6 @@
 /**
  * Props on a feed card for a restricted account (S4e). Props reach the
- * post's author, so a restricted account cannot give them: the hand says
+ * post's author, so a restricted account cannot give them: the flame says
  * why instead of lighting. A restriction that lands after the feed loaded
  * is first heard of in the server's refusal, which says the same thing.
  */
@@ -91,7 +91,7 @@ describe("ActivityCard props — a restricted account (S4e)", () => {
     );
   });
 
-  it("puts the hand back and says why when the server refuses", async () => {
+  it("puts the flame back and says why when the server refuses", async () => {
     H.giveHighFive.mockRejectedValue(
       Object.assign(new Error("restricted"), {
         code: "functions/permission-denied",

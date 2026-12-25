@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Share, Trophy } from "lucide-react";
+import { Share2, Sparkles, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import {
   distanceLabel,
@@ -31,9 +31,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import WeekAheadEnding from "@/components/review/WeekAheadEnding";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
-import RecapHero from "@/components/review/RecapHero";
-import RecapLine, { RecapLines } from "@/components/review/RecapLine";
-import SlideFoot from "@/components/review/SlideFoot";
+import StatRow from "@/components/review/StatRow";
 import RecapWeek from "@/components/review/RecapWeek";
 import ProMonthCard from "@/components/review/ProMonthCard";
 import { useProMonthReport } from "@/hooks/useProReport";
@@ -75,7 +73,8 @@ function sessionsCaption(training: NonNullable<Review["training"]>): string {
       `${runs.count}${runs.planned !== null ? ` of ${runs.planned}` : ""} ${plural(runs.planned ?? runs.count, "run", "runs")}`
     );
   }
-  return parts.join(" and ");
+  const total = (lifts?.done ?? 0) + (runs?.count ?? 0);
+  return `${plural(total, "session", "sessions")}, ${parts.join(" and ")}`;
 }
 
 function YourWeek({
@@ -99,17 +98,12 @@ function YourWeek({
   const weightRateUnit = bodyWeightRateUnit(weightUnit);
   const { training, nutrition, body, headline, firstDays } = review;
   const pictured = !!training && training.days.length === 7;
-  const trained =
-    training && (training.lifts || training.runs) ? training : null;
-  const sessions = (training?.lifts?.done ?? 0) + (training?.runs?.count ?? 0);
-  const daysReviewed = firstDays?.count ?? 7;
-  const bodyInWords = !!body && (body.hidden || body.deltaKg === null);
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-start justify-between gap-3">
         {/* The week the account began is reviewed from that day: "Your
             first 3 days", and food out of those days, not seven. */}
-        <h2 className="text-h1 font-extrabold text-foreground">
+        <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
           {firstDays
             ? firstDays.count === 1
               ? "Your first day"
@@ -122,158 +116,194 @@ function YourWeek({
         {onShare && (
           <IconButton
             aria-label="Share your week"
-            icon={<Share />}
+            icon={<Share2 />}
             variant="ghost"
             onClick={onShare}
           />
         )}
       </div>
       {/* The week's seven days lead the slide, above its counts (owner,
-          29 November 2026). */}
+          29 November 2026). With the picture there, the counts step down
+          a size, so the slide's button stays on the first screen. */}
       {pictured && (
         <div className="mt-5">
           <RecapWeek days={training.days} />
         </div>
       )}
-      {/* One figure leads: the week's sessions, or its food days in a week
-          with no training. The rest are ruled rows, each figure beside its
-          unit. The session's three counts count up as the recap opens
-          (DS3), the moment the numbers are the news; plain text under
-          Reduce Motion, from the first paint. */}
-      {trained && (
-        <div className="mt-5">
-          <RecapHero
-            value={<AnimatedNumber value={sessions} duration={COUNT_SECONDS} />}
-            noun={plural(sessions, "session", "sessions")}
+      <div className={pictured ? "mt-5 space-y-4" : "mt-6 space-y-6"}>
+        {training && (training.lifts || training.runs) && (
+          <StatRow
+            compact={pictured}
+            /* The week's three counts count up as the recap opens (DS3):
+               the moment the numbers are the news. Plain text under
+               Reduce Motion, from the first paint. */
+            value={
+              <AnimatedNumber
+                value={
+                  (training.lifts?.done ?? 0) + (training.runs?.count ?? 0)
+                }
+                duration={COUNT_SECONDS}
+              />
+            }
+            caption={sessionsCaption(training)}
           >
-            {sessionsCaption(trained)}
             {/* Against the week before, on a week up or level only: a
                 week down says nothing (§14n rule 47, Streak1). */}
-            {trained.moreThanWeekBefore !== null && (
-              <span data-week-before>
-                {trained.moreThanWeekBefore === 0
-                  ? ", as many as the week before"
-                  : `, ${trained.moreThanWeekBefore} more than the week before`}
-              </span>
+            {training.moreThanWeekBefore !== null && (
+              <p data-week-before className="mt-1 text-sm text-foreground">
+                {training.moreThanWeekBefore === 0 ? (
+                  "As many as the week before"
+                ) : (
+                  <>
+                    <span className="font-mono tabular-nums">
+                      {training.moreThanWeekBefore}
+                    </span>{" "}
+                    more than the week before
+                  </>
+                )}
+              </p>
             )}
-          </RecapHero>
-        </div>
-      )}
-      <div className="mt-3 pb-3">
-        <RecapLines>
-          {training?.lifts && (
-            <RecapLine
-              name="Lifted"
-              job="lifting"
-              value={
-                <AnimatedNumber
-                  value={liftVolumeIn(training.lifts.tonnageKg, liftUnit)}
-                  duration={COUNT_SECONDS}
+          </StatRow>
+        )}
+        {training?.lifts && (
+          <StatRow
+            compact={pictured}
+            job="lifting"
+            value={
+              <AnimatedNumber
+                value={liftVolumeIn(training.lifts.tonnageKg, liftUnit)}
+                duration={COUNT_SECONDS}
+              />
+            }
+            caption={`${liftUnitLabel(liftUnit)} lifted`}
+          />
+        )}
+        {training?.runs && (
+          <StatRow
+            compact={pictured}
+            job="running"
+            /* Stored KILOMETRES, shown in the reader's unit at every
+               step of the count. */
+            value={
+              <AnimatedNumber
+                value={training.runs.km}
+                format={(km) => storedKmLabel(km, unit, false, 1)}
+                duration={COUNT_SECONDS}
+              />
+            }
+            caption={
+              `${distanceUnitLabel(unit)} run` +
+              (training.runs.longestKm !== null
+                ? `, longest ${storedKmLabel(training.runs.longestKm, unit, true, 1)}`
+                : "")
+            }
+          />
+        )}
+        {nutrition && (
+          <StatRow
+            compact={pictured}
+            job="nutrition"
+            value={`${nutrition.daysLogged} of ${firstDays?.count ?? 7}`}
+            caption={`${plural(nutrition.daysLogged, "day", "days")} with food logged`}
+          >
+            {/* The average is over the food days, so a week whose
+                days with food logged reached none has none. */}
+            {nutrition.avgCalories !== null && (
+              <p className="text-sm text-muted-foreground">
+                <span className="font-mono tabular-nums">
+                  {nutrition.avgCalories.toLocaleString()}
+                </span>{" "}
+                {CALORIE_UNIT} a day on average
+                {nutrition.target !== null && (
+                  <>
+                    , target{" "}
+                    <span className="font-mono tabular-nums">
+                      {nutrition.target.toLocaleString()}
+                    </span>
+                  </>
+                )}
+              </p>
+            )}
+            {nutrition.retuned && (
+              <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
+                <Sparkles
+                  className="mt-[3px] size-3.5 shrink-0 text-foreground"
+                  aria-hidden="true"
                 />
-              }
-              unit={liftUnitLabel(liftUnit)}
-            />
-          )}
-          {training?.runs && (
-            <RecapLine
-              name="Ran"
-              job="running"
-              /* Stored KILOMETRES, shown in the reader's unit at every
-                 step of the count. */
-              value={
-                <AnimatedNumber
-                  value={training.runs.km}
-                  format={(km) => storedKmLabel(km, unit, false, 1)}
-                  duration={COUNT_SECONDS}
-                />
-              }
-              unit={distanceUnitLabel(unit)}
-            >
-              {training.runs.longestKm !== null && (
-                <p className="text-sm text-muted-foreground">
-                  Longest{" "}
-                  {storedKmLabel(training.runs.longestKm, unit, true, 1)}
-                </p>
-              )}
-            </RecapLine>
-          )}
-          {nutrition && (
-            <RecapLine
-              name="Food logged"
-              job="nutrition"
-              value={nutrition.daysLogged}
-              unit={`of ${daysReviewed} ${plural(daysReviewed, "day", "days")}`}
-            >
-              {/* The average is over the food days, so a week whose
-                  days with food logged reached none has none. */}
-              {nutrition.avgCalories !== null && (
-                <p className="text-sm text-muted-foreground">
-                  {nutrition.avgCalories.toLocaleString()} {CALORIE_UNIT} a day
-                  on average
-                  {nutrition.target !== null &&
-                    `, target ${nutrition.target.toLocaleString()}`}
-                </p>
-              )}
-              {nutrition.retuned && (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Your calorie target was updated this week, from your meals and
-                  weigh-ins.
-                </p>
-              )}
-            </RecapLine>
-          )}
-          {body && (
-            <RecapLine
-              name="Weight trend"
-              numeral={!bodyInWords}
-              /* Hide-the-number: the direction in words, never a figure. */
-              value={
-                body.hidden || body.deltaKg === null
-                  ? body.direction === "stable"
-                    ? "Steady"
-                    : body.direction === "down"
-                      ? "Down"
-                      : "Up"
-                  : withSign(
-                      body.deltaKg,
-                      weightRateUnit === "lb"
-                        ? formatWeightInUnit(Math.abs(body.deltaKg), "lbs")
-                        : String(Math.abs(body.deltaKg))
-                    )
-              }
-              unit={bodyInWords ? undefined : weightRateUnit}
-            >
-              {body.projectionDate && (
-                <p className="text-sm text-muted-foreground">
-                  On pace for your goal by {body.projectionDate}
-                </p>
-              )}
-              {/* Into the progress photos on Analytics' Body page. Plain
-                  navigation: carries no number, photo or body value. */}
-              {onOpenPhotos && (
-                <button
-                  type="button"
-                  onClick={onOpenPhotos}
-                  className="-mb-2 inline-flex min-h-11 items-center text-sm font-semibold link-standalone"
-                >
-                  Progress photos
-                </button>
-              )}
-            </RecapLine>
-          )}
-        </RecapLines>
+                Your calorie target was updated this week, from your meals and
+                weigh-ins.
+              </p>
+            )}
+          </StatRow>
+        )}
+        {body && (
+          <StatRow
+            compact={pictured}
+            numeral={!body.hidden}
+            /* Hide-the-number: the direction in words, never a figure. */
+            value={
+              body.hidden || body.deltaKg === null
+                ? body.direction === "stable"
+                  ? "Steady"
+                  : body.direction === "down"
+                    ? "Down"
+                    : "Up"
+                : withSign(
+                    body.deltaKg,
+                    weightRateUnit === "lb"
+                      ? formatWeightInUnit(Math.abs(body.deltaKg), "lbs")
+                      : String(Math.abs(body.deltaKg))
+                  )
+            }
+            caption={
+              body.hidden || body.deltaKg === null
+                ? "weight trend this week"
+                : `${weightRateUnit}, weight trend this week`
+            }
+          >
+            {body.projectionDate && (
+              <p className="text-sm text-muted-foreground">
+                On pace for your goal by{" "}
+                <span className="font-mono tabular-nums">
+                  {body.projectionDate}
+                </span>
+              </p>
+            )}
+            {/* Into the progress photos on Analytics' Body page. Plain
+                navigation: carries no number, photo or body value. */}
+            {onOpenPhotos && (
+              <button
+                type="button"
+                onClick={onOpenPhotos}
+                className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold link-standalone"
+              >
+                Progress photos
+              </button>
+            )}
+          </StatRow>
+        )}
       </div>
-      <SlideFoot>
+      {/* Docked to the slide's foot: with the week's picture above the
+          counts the slide is taller than a 390 × 844 screen, and the way
+          on (the verdict and its button) stays on the first screen while
+          the counts scroll under it, as the finish screens keep Share and
+          Done in reach. On a slide that fits it simply ends the column.
+          It sticks past the slide's 20 px foot padding (`-bottom-5`), which
+          sticky positioning keeps clear, so nothing shows beneath it. */}
+      <div
+        data-slide-foot
+        className="sticky -bottom-5 z-10 -mx-4 -mb-5 mt-auto space-y-3 border-t border-border/35 bg-background px-4 pt-4 pb-5"
+      >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and
             its details under Score details. */}
         {headline && (
           <p className="text-sm text-foreground">{headline.verdict}</p>
         )}
-        <Button variant="neutral" fullWidth onClick={next}>
+        <Button variant="secondary" fullWidth onClick={next}>
           {nextLabel}
         </Button>
-      </SlideFoot>
+      </div>
     </div>
   );
 }
@@ -295,7 +325,7 @@ function BestArt({ best }: { best: WeekBest }) {
         alt=""
         draggable={false}
         decoding="async"
-        className="h-[clamp(208px,34svh,300px)] w-auto max-w-full object-contain"
+        className="h-52 w-auto max-w-full object-contain"
       />
     );
   }
@@ -307,7 +337,7 @@ function BestArt({ best }: { best: WeekBest }) {
         alt=""
         draggable={false}
         decoding="async"
-        className="h-[clamp(208px,34svh,300px)] w-auto max-w-full object-contain exercise-drawing"
+        className="h-52 w-auto max-w-full object-contain exercise-drawing"
       />
     );
   }
@@ -436,7 +466,7 @@ function BestMoment({
         )}
       </div>
       <div className="mt-auto pt-8">
-        <Button variant="neutral" fullWidth onClick={next}>
+        <Button fullWidth onClick={next}>
           {nextLabel}
         </Button>
       </div>
@@ -507,7 +537,7 @@ export default function WeeklyReview() {
         label: "Couldn’t load",
         render: () => (
           <div className="flex flex-1 flex-col" role="alert">
-            <h2 className="text-h1 font-extrabold text-foreground">
+            <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
               Couldn&rsquo;t load your review
             </h2>
             <p className="mt-3 text-base text-muted-foreground">
@@ -532,7 +562,7 @@ export default function WeeklyReview() {
         label: "Your first review",
         render: () => (
           <div className="flex flex-1 flex-col">
-            <h2 className="text-h1 font-extrabold text-foreground">
+            <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
               Your first review
             </h2>
             <p className="mt-3 text-base text-muted-foreground">
@@ -604,14 +634,14 @@ export default function WeeklyReview() {
           label: "A quiet week",
           render: (next) => (
             <div className="flex flex-1 flex-col">
-              <h2 className="text-h1 font-extrabold text-foreground">
+              <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
                 A quiet week
               </h2>
               <p className="mt-3 text-base text-muted-foreground">
                 Nothing logged last week. The week ahead is a fresh start.
               </p>
               <div className="mt-auto pt-8">
-                <Button variant="neutral" fullWidth onClick={next}>
+                <Button variant="secondary" fullWidth onClick={next}>
                   {toAhead}
                 </Button>
               </div>

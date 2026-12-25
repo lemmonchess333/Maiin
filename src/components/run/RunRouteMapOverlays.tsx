@@ -1,11 +1,11 @@
-import { Play, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Compass, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { Split } from "@/lib/gps";
 import { haptic } from "@/lib/haptic";
 import { paceMinSec } from "@/lib/runLabels";
 import { cn } from "@/lib/utils";
-import MapDisc from "./MapDisc";
 
 interface RunRouteMapOverlaysProps {
   /** Active split currently highlighted on the map, or null when showing the full route. */
@@ -14,11 +14,13 @@ interface RunRouteMapOverlaysProps {
   unit: DistanceUnit;
   onClearSplit: () => void;
   splitPillTestId: string;
-  /** Whether the disc that plays the 3D flyover should appear. */
+  /** Whether the 3D Flyover button should appear. */
   showFlyover: boolean;
   onOpenFlyover: () => void;
   /** Inset distance from the map edges ("band" clears the negative -inset-x-4 bleed). */
   inset?: "edge" | "band";
+  /** Optional sibling controls beside the 3D Flyover button (e.g. Replay on RunDetail). */
+  extraRightActions?: ReactNode;
 }
 
 export default function RunRouteMapOverlays({
@@ -30,18 +32,17 @@ export default function RunRouteMapOverlays({
   showFlyover,
   onOpenFlyover,
   inset = "edge",
+  extraRightActions,
 }: RunRouteMapOverlaysProps) {
-  if (!selectedSplit && !showFlyover) return null;
+  const hasRight = Boolean(showFlyover || extraRightActions);
+  if (!selectedSplit && !hasRight) return null;
 
-  /* 16px in from the map's edges. A band runs a page margin past the
-     column each side already, so its inset counts that too. */
-  const horizontalInset =
-    inset === "band" ? "inset-x-[32px]" : "inset-x-[16px]";
+  const horizontalInset = inset === "band" ? "inset-x-6" : "inset-x-3";
 
   return (
     <div
       className={cn(
-        "pointer-events-none absolute bottom-[16px] z-10 flex flex-wrap-reverse items-end justify-between gap-2",
+        "pointer-events-none absolute bottom-3 z-10 flex flex-wrap-reverse items-end justify-between gap-2",
         horizontalInset
       )}
     >
@@ -76,21 +77,24 @@ export default function RunRouteMapOverlays({
       ) : (
         <span aria-hidden="true" />
       )}
-      {/* One disc plays the run back over the ground it covered. It was a
-          coral button with its name on it beside a second for Replay, and
-          the two of them stood on the bottom of the route. */}
-      {showFlyover && (
-        <MapDisc
-          aria-label="3D flyover"
-          size="lg"
-          icon={Play}
-          iconClassName="translate-x-px fill-running text-running"
-          onClick={() => {
-            haptic("light");
-            onOpenFlyover();
-          }}
-          className="pointer-events-auto ml-auto"
-        />
+      {hasRight && (
+        <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-2">
+          {showFlyover && (
+            <Button
+              variant="sport"
+              size="md"
+              leftIcon={<Compass className="size-4" aria-hidden="true" />}
+              onClick={() => {
+                haptic("light");
+                onOpenFlyover();
+              }}
+              className="px-3 text-xs elevated-shadow"
+            >
+              3D Flyover
+            </Button>
+          )}
+          {extraRightActions}
+        </div>
       )}
     </div>
   );

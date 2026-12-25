@@ -10,8 +10,6 @@ import {
   type RaceEventDistance,
 } from "./spaceDefs";
 import type { RaceBrowseFilters } from "./raceBrowse";
-import { PRESS_BUTTON, optionTile } from "@/components/ui/buttonClasses";
-import { OptionMark } from "@/components/ui/OptionMark";
 
 const catalogue = raceSpaceDefs();
 
@@ -42,8 +40,7 @@ function countryFlag(code: string): string {
 
 const chip = (selected: boolean) =>
   cn(
-    "inline-flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-4 text-sm font-semibold",
-    PRESS_BUTTON,
+    "inline-flex shrink-0 items-center gap-1.5 min-h-11 rounded-full px-4 text-sm font-semibold transition active:scale-[0.97]",
     selected
       ? "bg-segment-selected text-segment-selected-foreground border border-transparent"
       : "bg-muted text-foreground chip-edge border border-transparent"
@@ -136,7 +133,7 @@ export default function RaceFilterChips({
         title="Country"
       >
         <div
-          className="overflow-y-auto min-h-0 px-[16px] pb-6 pt-2 space-y-2"
+          className="overflow-y-auto min-h-0 px-5 pb-6 pt-2 space-y-2"
           role="radiogroup"
           aria-label="Country"
         >
@@ -155,18 +152,16 @@ export default function RaceFilterChips({
                   });
                 }}
                 className={cn(
-                  "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left text-sm font-semibold text-foreground",
-                  PRESS_BUTTON,
-                  optionTile(value.country === code)
+                  "w-full min-h-[44px] p-3 rounded-xl text-left text-sm font-semibold text-foreground transition active:scale-[0.97]",
+                  value.country === code
+                    ? "bg-card border border-primary ring-1 ring-primary"
+                    : "bg-muted chip-edge border border-transparent"
                 )}
               >
-                <span className="min-w-0">
-                  {code !== "all" && (
-                    <span aria-hidden="true">{countryFlag(code)} </span>
-                  )}
-                  {label}
-                </span>
-                <OptionMark picked={value.country === code} />
+                {code !== "all" && (
+                  <span aria-hidden="true">{countryFlag(code)} </span>
+                )}
+                {label}
               </button>
             )
           )}

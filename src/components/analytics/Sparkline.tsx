@@ -25,7 +25,6 @@ export default function Sparkline({
   height = 20,
   fluid = false,
   endDot = false,
-  target,
   entranceId,
   className,
 }: {
@@ -37,9 +36,6 @@ export default function Sparkline({
   fluid?: boolean;
   /** Mark the latest value, where the line ends. */
   endDot?: boolean;
-  /** What the series is held to, drawn dashed across it. The band widens
-   *  to hold it, so the gap between the two is the true one. */
-  target?: number;
   /** The line's name on its page, for its entrance; without one it is
    *  drawn as it stands. */
   entranceId?: string;
@@ -51,8 +47,7 @@ export default function Sparkline({
   });
   // One point has no shape to draw.
   if (finite.length < 2) return null;
-  const held = target !== undefined && Number.isFinite(target);
-  const [lo, hi] = sparklineDomain(held ? [...finite, target] : finite);
+  const [lo, hi] = sparklineDomain(finite);
   const span = hi - lo || 1;
   // Inset by the stroke's half-width (or the dot's radius) so nothing is
   // clipped at the edges.
@@ -76,17 +71,6 @@ export default function Sparkline({
       focusable="false"
       className={className}
     >
-      {held && (
-        <line
-          x1={0}
-          x2={width}
-          y1={inset + (1 - (target - lo) / span) * (height - inset * 2)}
-          y2={inset + (1 - (target - lo) / span) * (height - inset * 2)}
-          stroke="hsl(var(--muted-foreground))"
-          strokeWidth={1}
-          strokeDasharray="3 3"
-        />
-      )}
       <polyline
         data-chart-line=""
         points={points}

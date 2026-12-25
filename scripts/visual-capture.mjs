@@ -92,8 +92,6 @@ async function capturePass(browser, dark) {
     hasTouch: true,
     bypassCSP: true,
     serviceWorkers: "block",
-    // Signed out, the app follows the phone.
-    colorScheme: dark ? "dark" : "light",
   });
   await ctx.addInitScript((d) => {
     try {

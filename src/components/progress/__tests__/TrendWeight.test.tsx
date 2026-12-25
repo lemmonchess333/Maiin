@@ -85,7 +85,7 @@ describe("TrendWeight — #984 hide the number", function () {
     };
     render(<TrendWeight />);
     await waitFor(function () {
-      expect(screen.getByTestId("weight-figure")).toBeInTheDocument();
+      expect(screen.getByText(/Trending at/i)).toBeInTheDocument();
     });
     // A kg figure is rendered in the header (the non-hidden path).
     expect(screen.getAllByText(/kg/).length).toBeGreaterThan(0);
@@ -101,12 +101,11 @@ describe("TrendWeight — #984 hide the number", function () {
     };
     render(<TrendWeight />);
     await waitFor(function () {
-      expect(screen.getByTestId("weight-figure")).toBeInTheDocument();
+      expect(screen.getByText(/Trending at/i)).toBeInTheDocument();
     });
-    expect(screen.getByTestId("weight-figure").textContent).toMatch(
-      /^\d+ st [\d.]+ lb$/
-    );
-    expect(screen.getByTestId("weight-line").textContent).toMatch(/to go\b/);
+    const header = screen.getByText(/Trending at/i).textContent ?? "";
+    expect(header).toMatch(/\d+ st [\d.]+ lb/);
+    expect(header).toMatch(/to goal/);
   });
 
   it("with hideWeightNumber on: no raw weight figure, qualitative direction shown, projection date still rendered", async function () {
@@ -128,8 +127,8 @@ describe("TrendWeight — #984 hide the number", function () {
       ).toBeInTheDocument();
     });
 
-    // No figure.
-    expect(screen.queryByTestId("weight-figure")).not.toBeInTheDocument();
+    // No "Trending at <n> kg" header readout.
+    expect(screen.queryByText(/Trending at/i)).not.toBeInTheDocument();
     // No "kg"/"lbs" unit text anywhere (header / axis / tooltip figures gone).
     expect(container.textContent || "").not.toMatch(/\bkg\b|\blbs\b/);
 
@@ -155,15 +154,13 @@ describe("TrendWeight — the goal is the user's own", function () {
     };
     render(<TrendWeight />);
     await waitFor(function () {
-      expect(screen.getByTestId("weight-figure")).toBeInTheDocument();
+      expect(screen.getByText(/Trending at/i)).toBeInTheDocument();
     });
     // The header's distance to goal is measured from the user's 78.
     // (The chart's own "Goal:" label is SVG that jsdom does not lay out.)
-    const trend = parseFloat(
-      screen.getByTestId("weight-figure").textContent ?? ""
-    );
-    const line = screen.getByTestId("weight-line").textContent ?? "";
-    const toGoal = Number(/([\d.]+)\s*kg to go\b/.exec(line)?.[1]);
+    const header = screen.getByText(/Trending at/i).textContent ?? "";
+    const trend = Number(/Trending at\s*([\d.]+)/.exec(header)?.[1]);
+    const toGoal = Number(/([\d.]+)\s*kg to goal/.exec(header)?.[1]);
     expect(Number.isFinite(trend)).toBe(true);
     expect(toGoal).toBeCloseTo(Math.abs(trend - 78), 1);
     expect(toGoal).not.toBeCloseTo(Math.abs(trend - 80), 1);
@@ -180,10 +177,10 @@ describe("TrendWeight — the goal is the user's own", function () {
     };
     render(<TrendWeight />);
     await waitFor(function () {
-      expect(screen.getByTestId("weight-figure")).toBeInTheDocument();
+      expect(screen.getByText(/Trending at/i)).toBeInTheDocument();
     });
-    expect(screen.queryByText(/to go\b/)).toBeNull();
+    expect(screen.queryByText(/to goal/)).toBeNull();
     expect(screen.queryByText(/Goal:/)).toBeNull();
-    expect(screen.queryByText(/at this rate/i)).toBeNull();
+    expect(screen.queryByText(/At this rate, goal by/i)).toBeNull();
   });
 });

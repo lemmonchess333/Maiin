@@ -21,7 +21,6 @@ import { recoveryFoodPath } from "@/lib/recoveryFood";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
 
 import WorkoutSession from "@/components/WorkoutSession";
-import WorkoutRise from "@/components/workout/WorkoutRise";
 
 export interface RepeatWorkoutState {
   repeatWorkout?: {
@@ -123,23 +122,21 @@ export default function EmptyWorkout() {
   );
 
   return (
-    <WorkoutRise>
-      <WorkoutSession
-        day={day}
-        dayIndex={EMPTY_WORKOUT_DAY_INDEX}
-        key={sessionId}
-        draftScope={emptyWorkoutDraftScope(sessionId)}
-        draftEpoch={EMPTY_WORKOUT_DRAFT_EPOCH}
-        initialExercises={initialExercises}
-        initialDayName={initialDayName}
-        onCompleteDay={handleComplete}
-        onClose={() => navigate("/program")}
-        onViewWorkout={(id) =>
-          navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
-        }
-        onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
-        resumeDraft={resumeOnOpen}
-      />
-    </WorkoutRise>
+    <WorkoutSession
+      day={day}
+      dayIndex={EMPTY_WORKOUT_DAY_INDEX}
+      key={sessionId}
+      draftScope={emptyWorkoutDraftScope(sessionId)}
+      draftEpoch={EMPTY_WORKOUT_DRAFT_EPOCH}
+      initialExercises={initialExercises}
+      initialDayName={initialDayName}
+      onCompleteDay={handleComplete}
+      onClose={() => navigate("/program")}
+      onViewWorkout={(id) =>
+        navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
+      }
+      onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
+      resumeDraft={resumeOnOpen}
+    />
   );
 }

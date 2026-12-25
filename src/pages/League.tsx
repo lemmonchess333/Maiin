@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
@@ -10,21 +10,18 @@ import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import ProfileLink from "@/components/social/ProfileLink";
-import RestrictedNotice from "@/components/social/RestrictedNotice";
-import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { Skeleton } from "@/components/LoadingSkeleton";
-import LeagueIntro, { LeagueMoves } from "@/features/league/LeagueIntro";
+import LeagueJoin from "@/features/league/LeagueJoin";
 import LeagueJoinedBar from "@/features/league/LeagueJoinedBar";
-import LeagueResultGate from "@/features/league/LeagueResultGate";
 import TierBadge from "@/features/league/TierBadge";
 import {
   countdownLine,
-  leagueState,
+  leagueCardState,
   lockedLine,
   sessionsLine,
   showsJoinedCount,
@@ -32,6 +29,7 @@ import {
 } from "@/features/league/league";
 import {
   demotionCount,
+  LEAGUE_TIERS,
   promotionCount,
   tierName,
 } from "@/features/league/leagueRules";
@@ -47,12 +45,9 @@ import { useLeagueJoin } from "@/features/league/useLeagueJoin";
  * every social surface (`useBlockedUsers`); the places still count
  * everyone, so the numbers can skip one.
  *
- * Before there is a group to show the page says what a league is
- * (`LeagueIntro`): the five badges, how points work, and Join or what the
- * person is waiting for (App1 Q6, `src/lib/fillingUp.ts`).
- *
- * How last week went is revealed here once, over the page
- * (`LeagueResultGate`): Together's row and Monday's notice both open it.
+ * Before groups are made (App1 Q6, `src/lib/fillingUp.ts`) the page says
+ * what the league starts at and how many are in so far, and someone who
+ * has not joined can join here.
  */
 export default function League() {
   const uid = useUid();
@@ -112,7 +107,7 @@ export default function League() {
       />
     );
   } else {
-    const state = leagueState({
+    const state = leagueCardState({
       uid,
       optedIn,
       status: league.status,
@@ -122,64 +117,58 @@ export default function League() {
     if (state.kind === "notJoined") {
       body = (
         <>
-          <LeagueIntro tier="bronze" title="Scored against your own plan">
-            {!state.open && (
-              <Filling joined={state.joined} needed={state.needed} />
-            )}
-            {isRestricted ? (
-              <RestrictedNotice />
-            ) : (
-              <div className="w-full space-y-3">
-                {/* What joining shows, and to whom, before the button. */}
-                <p className="text-xs leading-snug text-muted-foreground text-pretty">
-                  The people in your group, about 20, see your first name, photo
-                  and weekly points. Nobody else does, and you can leave at any
-                  time.
-                </p>
-                <Button
-                  variant="primary"
-                  fullWidth
-                  loading={sharing.busy === "join"}
-                  onClick={() => void sharing.join()}
-                >
-                  Join the league
-                </Button>
-              </div>
-            )}
-          </LeagueIntro>
-          <LeagueMoves />
+          <div className={cardClasses()}>
+            <LeagueJoin
+              joined={state.joined}
+              needed={state.needed}
+              open={state.open}
+              restricted={isRestricted}
+              busy={sharing.busy === "join"}
+              onJoin={() => void sharing.join()}
+              headingLevel="h2"
+            />
+          </div>
+          <HowItWorks />
         </>
       );
     } else if (state.kind === "locked" || state.kind === "waiting") {
       const locked = state.kind === "locked";
       body = (
         <>
-          <LeagueIntro
-            tier={locked ? "bronze" : state.tier}
-            title={locked ? "You’re in" : `${tierName(state.tier)} league`}
-          >
-            {locked ? (
-              <Filling joined={state.joined} needed={state.needed} />
-            ) : (
-              <p className="text-sm font-medium text-foreground">
-                Your group starts on Monday.
-              </p>
-            )}
-            {locked && (
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => navigate("/social?tab=find")}
-              >
-                Invite a friend
-              </Button>
+          <div className={cardClasses({ className: "space-y-3" })}>
+            <div className="flex items-center gap-[12px]">
+              <TierBadge
+                tier={locked ? "bronze" : state.tier}
+                size={48}
+                className="shrink-0"
+              />
+              <h2 className="min-w-0 flex-1 text-h3 font-semibold leading-tight">
+                {locked ? "You’re in" : `${tierName(state.tier)} league`}
+              </h2>
+            </div>
+            <p className="text-sm text-foreground text-pretty">
+              {locked
+                ? lockedLine(state.joined, state.needed)
+                : "Your group starts on Monday."}
+            </p>
+            {locked && showsJoinedCount(state.joined) && (
+              <LeagueJoinedBar joined={state.joined} needed={state.needed} />
             )}
             <p className="text-xs text-muted-foreground text-pretty">
               Groups of about 20 are made each Monday from people who trained in
               the last 14 days.
             </p>
-          </LeagueIntro>
-          <LeagueMoves />
+            {locked && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => navigate("/social?tab=find")}
+              >
+                Invite a friend
+              </Button>
+            )}
+          </div>
+          <HowItWorks />
           {leave}
         </>
       );
@@ -203,18 +192,20 @@ export default function League() {
 
   return (
     <div className="space-y-4">
-      <BackButton
-        label="Back"
-        aria-label="Back"
-        quiet
+      <Button
         onClick={() => {
           haptic("light");
           goBackOr(navigate, "/social");
         }}
-      />
-      <h1 className="text-h1 font-extrabold text-foreground">League</h1>
+        variant="ghost"
+        size="md"
+        leftIcon={<ChevronLeft className="size-4" />}
+        className="-ml-2 text-muted-foreground hover:text-foreground"
+      >
+        Back
+      </Button>
+      <h1 className="text-h1 font-extrabold tracking-tight">League</h1>
       {body}
-      {uid && <LeagueResultGate key={uid} uid={uid} held={confirmLeave} />}
       <ConfirmDialog
         open={confirmLeave}
         title="Leave the league?"
@@ -231,26 +222,48 @@ export default function League() {
   );
 }
 
-/** What the league is waiting for, with a bar of who is in once there are
- *  enough people to count aloud. */
-function Filling({
-  joined,
-  needed,
-}: {
-  /** Null before the server has counted anyone. */
-  joined: number | null;
-  needed: number;
-}) {
-  const count = joined ?? 0;
+/**
+ * The tiers and how a week moves you between them, under the card of
+ * someone with no group yet: joined early or not at all, the page was that
+ * card and a blank screen. The rules are `leagueRules`' (a quarter up, a
+ * quarter down, and down for a week with no sessions).
+ */
+function HowItWorks() {
   return (
-    <div className="w-full space-y-2">
-      <p className="text-sm font-medium text-foreground text-pretty">
-        <InlineNumerals>{lockedLine(count, needed)}</InlineNumerals>
-      </p>
-      {showsJoinedCount(count) && (
-        <LeagueJoinedBar joined={count} needed={needed} />
-      )}
-    </div>
+    <section
+      aria-labelledby="league-how"
+      className={cardClasses({ tone: "flat", className: "space-y-4" })}
+    >
+      <h2 id="league-how" className="text-base font-bold leading-snug">
+        How it works
+      </h2>
+      <ol
+        aria-label="The tiers, lowest first"
+        className="flex flex-wrap justify-between gap-x-[8px] gap-y-3"
+      >
+        {LEAGUE_TIERS.map((tier) => (
+          <li key={tier} className="flex flex-col items-center gap-1.5">
+            <TierBadge tier={tier} size={40} />
+            <span className="text-micro font-medium text-muted-foreground">
+              {tierName(tier)}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <ul className="space-y-2 text-sm leading-snug text-muted-foreground">
+        <li className="text-pretty">Everyone starts in Bronze.</li>
+        <li className="text-pretty">
+          <InlineNumerals>
+            You score by how much of your own plan you do in the week. All of it
+            is 100 points.
+          </InlineNumerals>
+        </li>
+        <li className="text-pretty">
+          Each Monday the top quarter of a group move up a tier and the bottom
+          quarter move down. A week with no sessions moves you down too.
+        </li>
+      </ul>
+    </section>
   );
 }
 
@@ -290,7 +303,9 @@ function Standings({
       >
         <div className="relative flex flex-col items-center gap-2 p-4 text-center">
           <TierBadge tier={tier} size={72} />
-          <h2 className="text-h2 font-extrabold">{tierName(tier)} league</h2>
+          <h2 className="text-h2 font-extrabold leading-tight">
+            {tierName(tier)} league
+          </h2>
           <p className="text-sm font-medium text-foreground" role="timer">
             {countdown}
           </p>

@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
-import { joinFacts } from "@/utils/formatters";
 import type { FormBeat } from "@/lib/formGuides";
 import type { FormArtFraming } from "@/lib/formArtFraming";
 import type { FormMotion } from "@/lib/formMotion";
@@ -419,11 +418,8 @@ export default function ExerciseFormFrames({
             compact ? "text-small" : "text-micro"
           )}
         >
-          {joinFacts([
-            `Step ${index + 1} of ${FRAME_COUNT}`,
-            // The placards call the start "Set", which reads as a set.
-            beats[index].label === "Set" ? "Get set" : beats[index].label,
-          ])}
+          {beats[index].label}{" "}
+          <span className="font-mono tabular-nums">{index + 1}/6</span>
         </p>
         {compact && (
           <p

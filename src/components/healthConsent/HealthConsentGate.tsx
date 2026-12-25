@@ -133,7 +133,7 @@ export default function HealthConsentGate({
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-h1 font-extrabold focus:outline-none"
+          className="text-h1 leading-tight tracking-tight font-extrabold focus:outline-none"
         >
           {declined
             ? HEALTH_CONSENT_DECLINED_COPY.title

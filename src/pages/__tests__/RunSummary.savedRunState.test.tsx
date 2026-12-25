@@ -116,6 +116,13 @@ vi.mock("@/hooks/usePrivacyZones", () => ({
     confirmZones: async () => [],
   }),
 }));
+/* The league line reads its own group (its tests are the league's); here
+   it only has to be told where the finish is (Run30 call 2). */
+vi.mock("@/features/league/LeagueRiseLine", () => ({
+  default: ({ stage }: { stage: string }) => (
+    <span data-testid="league-line" data-stage={stage} />
+  ),
+}));
 const net = vi.hoisted(() => ({ online: true }));
 vi.mock("@/hooks/useOnlineStatus", () => ({
   useOnlineStatus: () => ({ isOnline: net.online }),
@@ -597,9 +604,9 @@ describe("RunSummary — the week's runs are counted once", () => {
 });
 
 describe("RunSummary — grade-adjusted pace", () => {
-  // Under the average pace, in the words the split's average uses. It was
-  // a sentence of its own, centred under a card set left.
-  it("stands under the average pace as what it would be on the flat", async () => {
+  // Owner, 1 Nov 2026: "Grade-adjusted pace 8:44 /km — flat-equivalent
+  // for this climb". One sentence, not a statement and a dash.
+  it("says what the pace is in one sentence, with no dash", async () => {
     render(
       <MemoryRouter
         initialEntries={[
@@ -614,8 +621,10 @@ describe("RunSummary — grade-adjusted pace", () => {
         </Routes>
       </MemoryRouter>
     );
-    const tile = (await screen.findByText("Average pace")).parentElement!;
-    expect(tile.textContent).toMatch(/On the flat \d+:\d{2}$/);
+    const line = await screen.findByText(/^Grade-adjusted pace/);
+    expect(line.textContent).toMatch(
+      /^Grade-adjusted pace \d+:\d{2} \/km: the flat-ground equivalent of this climb$/
+    );
   });
 });
 
@@ -668,14 +677,14 @@ describe("RunSummary — Save", () => {
     ).toBeInTheDocument();
   });
 
-  it("saves without a weekly league line", async () => {
+  it("saves cleanly without rendering a weekly league line", async () => {
     renderUnsaved();
     await screen.findByRole("heading", { name: "Run done", level: 1 });
-    expect(screen.queryByText(/league/i)).toBeNull();
+    expect(screen.queryByTestId("league-line")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
     await screen.findByRole("button", { name: RUN.done });
     expect(queued()).toHaveLength(1);
-    expect(screen.queryByText(/league/i)).toBeNull();
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 
   it("counts a Watch run as one, with how much of it the heart rate covered", async () => {
@@ -1046,14 +1055,15 @@ describe("RunSummary — splits, best efforts and the route key", () => {
     /* DS4 (§14m rules 11 and 23): the finish opens on the map as a
        full-bleed band, its route the run's one colour: since 29 November
        2026 (owner) shaded within the coral by pace against the run's
-       average, and drawing itself in as the screen opens, with the same
-       key under it as the saved run's map. */
+       average, and drawing itself in as the screen opens. No key: the
+       splits under it name each lap's pace, their bars in the same
+       shades. */
     expect(h.mapProps.at(-1)).toMatchObject({
       paceColored: true,
       avgPaceSecPerKm: 360 / 1.334,
       drawIn: true,
     });
-    expect(screen.getByRole("img", { name: /^Route pace/ })).toBeVisible();
+    expect(screen.queryByRole("img", { name: /^Route pace/ })).toBeNull();
     expect(document.querySelector("[data-finish-band]")).not.toBeNull();
   });
 });
@@ -1614,14 +1624,11 @@ describe("RunSummary — elapsed time beside moving time (Run28 call 2)", () => 
     );
   });
 
-  /* The headline says "km in 25:00", so the stats do not say it again. */
-  it("says the time once, in the headline, under a minute apart", async () => {
+  it("stays one figure under a minute apart", async () => {
     renderSummary(stamps(1500 + 59));
-    await screen.findByText("Average pace");
-    expect(document.querySelector("[data-finish-caption]")).toHaveTextContent(
-      "km in 25:00"
-    );
-    expect(screen.queryByText("Time")).toBeNull();
+    expect(
+      (await screen.findByText("Time")).nextElementSibling
+    ).toHaveTextContent("25:00");
     expect(screen.queryByText(/Elapsed time/)).toBeNull();
     expect(screen.queryByText("Moving time")).toBeNull();
   });
@@ -1641,13 +1648,11 @@ describe("RunSummary — elapsed time beside moving time (Run28 call 2)", () => 
     expect(screen.queryByText(/Tropos predicted/)).toBeNull();
   });
 
-  it("says the time once for a run saved without both stamps", async () => {
+  it("stays one figure for a run saved without both stamps", async () => {
     renderSummary({ recordingStartedAt: null });
-    await screen.findByText("Average pace");
-    expect(document.querySelector("[data-finish-caption]")).toHaveTextContent(
-      "km in 25:00"
-    );
-    expect(screen.queryByText("Time")).toBeNull();
+    expect(
+      (await screen.findByText("Time")).nextElementSibling
+    ).toHaveTextContent("25:00");
     expect(screen.queryByText(/Elapsed time/)).toBeNull();
   });
 });
@@ -2079,10 +2084,10 @@ describe("RunSummary — results", () => {
   });
 });
 
-describe("RunSummary — no weekly league line", () => {
-  it("keeps the saved run receipt calm: the league is on Together", async () => {
+describe("RunSummary — weekly league line pruned", () => {
+  it("keeps the saved run receipt calm without a weekly league line", async () => {
     renderSummary();
     await screen.findByText("Average pace");
-    expect(screen.queryByText(/league/i)).toBeNull();
+    expect(screen.queryByTestId("league-line")).toBeNull();
   });
 });

@@ -302,12 +302,13 @@ describe("set completion through row controls", () => {
     await vi.waitFor(() =>
       expect(activeRow()).toHaveAttribute("data-set-active", "true")
     );
-    // The whole row, its plates and effort with it, once: the tint is
-    // see-through, so a part tinted again would draw darker.
-    expect(activeRow()?.className).toContain("bg-lifting/10");
-    expect(activeRow()?.innerHTML).not.toMatch(/"[^"]*(?<!:)bg-lifting\/10/);
+    expect(activeRow()?.firstElementChild?.className).toContain(
+      "bg-lifting/10"
+    );
     expect(doneRow()).not.toHaveAttribute("data-set-active");
-    expect(doneRow()?.className).not.toContain("bg-lifting/10");
+    expect(doneRow()?.firstElementChild?.className).not.toContain(
+      "bg-lifting/10"
+    );
     expect(
       screen.getByRole("button", { name: "Edit completed set 1" })
     ).toBeInTheDocument();
@@ -714,7 +715,7 @@ describe("the new-best moment (non-blocking header pill)", () => {
     );
   });
 
-  it("goes by itself after 3.5 seconds, while Undo stays for the rest", async () => {
+  it("goes by itself after 3.5 seconds while Undo stays available for 4 seconds", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -731,14 +732,7 @@ describe("the new-best moment (non-blocking header pill)", () => {
     expect(
       screen.getByRole("button", { name: "Undo last set" })
     ).toBeInTheDocument();
-    // It went at 4 seconds, and Log widened under the thumb about to press
-    // it. It goes with the rest now, or 4 seconds in with none running.
-    await act(async () => vi.advanceTimersByTime(5000));
-    expect(
-      screen.getByRole("button", { name: "Undo last set" })
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
-    await act(async () => vi.advanceTimersByTime(4100));
+    await act(async () => vi.advanceTimersByTime(500));
     vi.useRealTimers();
     expect(screen.queryByRole("button", { name: "Undo last set" })).toBeNull();
     await vi.waitFor(() =>
@@ -1141,7 +1135,7 @@ it("shows the previous note with its date, and reuses it only on request", async
   });
   await act(async () => openSession());
   expect(screen.getByText("Seat at 4")).toBeVisible();
-  expect(screen.getByText(/Last note/).textContent).toContain("6 Sep 2026");
+  expect(screen.getByText(/Last note/).textContent).toContain("6 Sept 2026");
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     ""
   );
@@ -1328,7 +1322,6 @@ describe("completed-set corrections", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     openSession();
     logOutstandingSet(0);
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
     await act(async () => vi.advanceTimersByTime(4100));
     vi.useRealTimers();
     await vi.waitFor(() =>
@@ -2524,8 +2517,7 @@ describe("the plate hint (Lift4 (6))", () => {
       name: "Bench Press",
       weight: 62.5,
     });
-    chooseSet("Set 1");
-    expect(screen.getByText(/a side/)).toHaveTextContent("20 + 1.25 a side");
+    expect(screen.getByText(/a side/)).toHaveTextContent("20 + 1.25 kg a side");
     expect(screen.queryByText(/kg short/)).toBeNull();
   });
 
@@ -2535,27 +2527,9 @@ describe("the plate hint (Lift4 (6))", () => {
       name: "Bench Press",
       weight: 61,
     });
-    chooseSet("Set 1");
     expect(screen.getByText(/a side/)).toHaveTextContent(
-      "20 a side · 1 kg short"
+      "20 kg a side · 1 kg short"
     );
-  });
-
-  it("loads the set in hand, a warm-up included, on that set's own row", () => {
-    // It showed the working weight's plates all through the warm-ups: a
-    // bare bar in hand, and "20 + 1.25 kg a side" under the table.
-    openSession(writer(), vi.fn(), {
-      exerciseId: "bench-press",
-      name: "Bench Press",
-      weight: 62.5,
-    });
-    const line = screen.getByRole("button", { name: /^Plate calculator/ });
-    expect(line).toHaveTextContent("Just the bar");
-    expect(line.closest("[data-set-row]")).toHaveAttribute(
-      "data-set-active",
-      "true"
-    );
-    expect(screen.queryByText(/a side/)).toBeNull();
   });
 
   it("offers the plate calculator on a barbell only", () => {
@@ -2565,7 +2539,7 @@ describe("the plate hint (Lift4 (6))", () => {
       weight: 60,
     });
     expect(
-      screen.getByRole("button", { name: /^Plate calculator/ })
+      screen.getByRole("button", { name: "Plate calculator" })
     ).toBeInTheDocument();
     cleanup();
     // A cable lift loads no plates: the calculator said "That's below the
@@ -2576,7 +2550,7 @@ describe("the plate hint (Lift4 (6))", () => {
       weight: 15,
     });
     expect(
-      screen.queryByRole("button", { name: /^Plate calculator/ })
+      screen.queryByRole("button", { name: "Plate calculator" })
     ).toBeNull();
     expect(screen.queryByText(/a side/)).toBeNull();
   });
@@ -2652,28 +2626,32 @@ describe("a loaded lift needs a weight to be ticked", () => {
 /** The set's effort row, the set chosen first: only the set in hand
  *  offers one. */
 function rpeRow(set: string): HTMLElement {
-  const name = `Reps to spare for ${set.toLowerCase()}`;
+  const name = `RPE for ${set.toLowerCase()}`;
   if (!screen.queryByRole("radiogroup", { name })) chooseSet(set);
   return screen.getByRole("radiogroup", { name });
 }
 
-describe("the effort row", () => {
-  it("offers five answers in the plan's words as one optional selection", () => {
+describe("the RPE row", () => {
+  it("offers all nine effort ratings as one optional selection", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
       name: "Bench Press",
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Effort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
     const chips = within(row).getAllByRole("radio");
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      "4+",
-      "3",
-      "2",
-      "1",
-      "0",
+      "6",
+      "6.5",
+      "7",
+      "7.5",
+      "8",
+      "8.5",
+      "9",
+      "9.5",
+      "10",
     ]);
     expect(
       chips.every((chip) => chip.getAttribute("aria-checked") === "false")
@@ -2692,18 +2670,18 @@ describe("the effort row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Effort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
-    const first = within(row).getByRole("radio", { name: "4+" });
+    const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
     fireEvent.keyDown(first, { key: "End" });
-    expect(within(row).getByRole("radio", { name: "0" })).toHaveFocus();
-    expect(within(row).getByRole("radio", { name: "0" })).toHaveAttribute(
+    expect(within(row).getByRole("radio", { name: "10" })).toHaveFocus();
+    expect(within(row).getByRole("radio", { name: "10" })).toHaveAttribute(
       "aria-checked",
       "true"
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Clear reps to spare for set 1" })
+      screen.getByRole("button", { name: "Clear RPE for set 1" })
     );
     expect(first).toHaveFocus();
     expect(
@@ -2718,24 +2696,24 @@ describe("the effort row", () => {
     expect(log.mock.calls[0][1]?.setLogs?.[0][0]).not.toHaveProperty("rpe");
   });
 
-  it("saves the effort chosen with the keyboard", async () => {
+  it("saves a half-point effort chosen with the keyboard", async () => {
     const log = openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
       name: "Bench Press",
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Effort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
-    const first = within(row).getByRole("radio", { name: "4+" });
+    const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowRight" });
-    expect(within(row).getByRole("radio", { name: "3" })).toHaveFocus();
+    expect(within(row).getByRole("radio", { name: "6.5" })).toHaveFocus();
     logOutstandingSet(-1);
     await screen.findByRole("button", { name: "Save workout" });
     fireEvent.click(screen.getByRole("button", { name: "Save workout" }));
     await vi.waitFor(() => expect(log).toHaveBeenCalledTimes(1));
-    expect(log.mock.calls[0][1]?.setLogs?.[0][0].rpe).toBe(7);
+    expect(log.mock.calls[0][1]?.setLogs?.[0][0].rpe).toBe(6.5);
   });
 });
 
@@ -2752,9 +2730,10 @@ describe("an effort rating names the reps left and no weight", () => {
       weight: 60,
       sets: 3,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Effort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
-    fireEvent.click(within(row).getByRole("radio", { name: "4+" }));
+    fireEvent.click(within(row).getByRole("radio", { name: "6" }));
+    expect(screen.getByText(/4\+ to spare/)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /next set/i })
     ).not.toBeInTheDocument();
@@ -2768,15 +2747,22 @@ describe("an effort rating names the reps left and no weight", () => {
       weight: 8,
       sets: 3,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Effort" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
+    // Each rated set says what it leaves inside its own RPE row.
     for (const set of [1, 3]) {
       const row = rpeRow(`Set ${set}`);
-      fireEvent.click(within(row).getByRole("radio", { name: "0" }));
+      fireEvent.click(within(row).getByRole("radio", { name: "10" }));
+      expect(
+        within(row.closest<HTMLElement>("[data-rpe-row]")!).getAllByText(
+          /nothing left/
+        )
+      ).toHaveLength(1);
     }
     // Set 1 keeps its rating once another set is rated.
     expect(
-      within(rpeRow("Set 1")).getByRole("radio", { name: "0" })
+      within(rpeRow("Set 1")).getByRole("radio", { name: "10" })
     ).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByText(/nothing left/)).toHaveLength(2);
     expect(
       screen.queryByRole("button", { name: /next set/i })
     ).not.toBeInTheDocument();
@@ -2802,7 +2788,7 @@ describe("the plate sheet's warm-ups are the session's", () => {
     );
     expect(sessionRamp).toEqual(["20", "50", "70"]);
     plateSheet.props = null;
-    fireEvent.click(screen.getByRole("button", { name: /^Plate calculator/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Plate calculator" }));
     await vi.waitFor(() => expect(plateSheet.props).not.toBeNull());
     // Read through a cast: the assignment above narrows it to null.
     const handed = plateSheet.props as {
@@ -2817,15 +2803,14 @@ describe("the plate sheet's warm-ups are the session's", () => {
 });
 
 describe("the plan's lines sit where they are used", () => {
-  /* What to do is under the exercise's name, once; what to load is on the
-     row of the set it is for. */
-  it("puts the target under the name and the plates on the set's row", () => {
+  /* What to do is under the exercise's name, once; what to load is under
+     the set table, between its last row of buttons and the note. */
+  it("puts the target under the name and the plates under the table", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
       name: "Bench Press",
       weight: 62.5,
     });
-    chooseSet("Set 1");
     const target = screen.getByText("3 × 8 · 62.5 kg");
     const plates = screen.getByText(/a side/);
     const note = screen.getByRole("textbox", { name: "Exercise notes" });
@@ -2834,7 +2819,9 @@ describe("the plan's lines sit where they are used", () => {
       true
     );
     expect(follows(target, row)).toBe(true);
-    expect(plates.closest("[data-set-active]")).not.toBeNull();
+    expect(
+      follows(screen.getByRole("button", { name: "Effort (RPE)" }), plates)
+    ).toBe(true);
     expect(follows(plates, note)).toBe(true);
     expect(note).toHaveAttribute("placeholder", "Add a note for next time");
   });

@@ -36,12 +36,7 @@ let scenario = "boot";
 let n = 0;
 
 async function newCtx(browser, opts) {
-  // Signed out, the app follows the phone.
-  const ctx = await browser.newContext({
-    bypassCSP: true,
-    colorScheme: "dark",
-    ...opts,
-  });
+  const ctx = await browser.newContext({ bypassCSP: true, ...opts });
   const page = await ctx.newPage();
   page.on(
     "pageerror",

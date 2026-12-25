@@ -1,12 +1,12 @@
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  useEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import { ArrowDown, ArrowUp, Equal } from "lucide-react";
-import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Dumbbell,
+  Equal,
+  Footprints,
+} from "lucide-react";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -37,10 +37,10 @@ function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
         : line.mark === "same"
           ? Equal
           : line.mark === "run"
-            ? RunIcon
+            ? Footprints
             : sport === "rest"
-              ? RestIcon
-              : LiftIcon;
+              ? CalendarDays
+              : Dumbbell;
   return (
     <Icon
       aria-hidden="true"
@@ -95,9 +95,7 @@ export function HeroLineRow({
  * facts may wrap naturally while numeric facts stay whole, and a wrapped
  * item never starts its line with an orphan leading middle dot. Mirrors
  * MetaLine's clipped-gutter pattern while allowing item 0 to wrap across
- * lines at large Dynamic Type without clipping its left edge. Its gaps are
- * a hair tighter than MetaLine's: a push day's facts ("Chest, shoulders and
- * triceps · about 58 min") then keep to one line on a 390 px phone.
+ * lines at large Dynamic Type without clipping its left edge.
  */
 export function HeroMeta({
   items,
@@ -107,7 +105,7 @@ export function HeroMeta({
   sport: HeroSport;
 }) {
   return (
-    <div className="flex items-baseline gap-1.5">
+    <div className="flex items-baseline gap-2">
       <span
         aria-hidden="true"
         className={cn(
@@ -120,10 +118,10 @@ export function HeroMeta({
         )}
       />
       <p className="min-w-0 overflow-hidden text-base font-semibold leading-snug text-foreground">
-        <span className="-ml-[0.72em] flex flex-wrap items-baseline gap-y-0.5">
+        <span className="-ml-[0.85em] flex flex-wrap items-baseline gap-y-0.5">
           {items.map((item, i) =>
             i === 0 ? (
-              <span key={item} className="max-w-full pl-[0.72em]">
+              <span key={item} className="max-w-full pl-[0.85em]">
                 <span
                   className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
                 >
@@ -138,7 +136,7 @@ export function HeroMeta({
                 <span
                   aria-hidden="true"
                   data-meta-separator=""
-                  className="inline-block w-[0.72em] shrink-0 whitespace-pre text-center"
+                  className="inline-block w-[0.85em] shrink-0 whitespace-pre text-center"
                 >
                   {" · "}
                 </span>
@@ -168,22 +166,11 @@ function titleSize(title: string): number {
 /** The title, in the display face. It grows with the text size to a third
  *  over, and its longest word always fits the line: a letter of the cut is
  *  about 0.76 em wide. */
-export function HeroTitle({
-  title,
-  as: Tag = "h2",
-}: {
-  title: string;
-  /** `h1` where the photograph's name is the page's own title (a Space). */
-  as?: "h1" | "h2";
-}) {
+export function HeroTitle({ title }: { title: string }) {
   const size = titleSize(title);
-  /* A day's letter stays with its name: at larger text "Push A" broke into
-     "Push" and an "A" alone on the line under it. */
-  const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
-  const words = held ? [...head.trim().split(" "), held] : title.split(" ");
-  const longest = Math.max(...words.map((w) => w.length), 1);
+  const longest = Math.max(...title.split(/\s+/).map((w) => w.length), 1);
   return (
-    <Tag
+    <h2
       className="photo-hero__title mt-1.5 text-foreground text-balance"
       style={
         {
@@ -193,15 +180,8 @@ export function HeroTitle({
         } as CSSProperties
       }
     >
-      {held ? (
-        <>
-          {head}
-          <span className="whitespace-nowrap">{held}</span>
-        </>
-      ) : (
-        title
-      )}
-    </Tag>
+      {title}
+    </h2>
   );
 }
 
@@ -216,73 +196,29 @@ export function HeroTitle({
  * while the plan is read, so nothing under it moves when the session
  * lands.
  */
-/** Train's day card draws a run and a lift from two places, so a tap from
- *  one to the other puts up a new card. This is the photograph the card
- *  before it left on screen, for the new one to come in over. */
-let lastCardPhoto: string | null = null;
-/** Past the tap that changed the day, so a card opened later starts clean. */
-const KEEP_LAST_MS = 400;
-
 export function PhotoHeroFrame({
   photo,
   card = false,
-  short = false,
   preview,
   children,
   ...rest
 }: {
   photo: string | null;
   card?: boolean;
-  /** The head of a page that is read under it (a Space), so its content
-   *  starts on the first screen. */
-  short?: boolean;
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
-  /* A card whose day changes keeps the photograph it had under the new one
-     until that has faded in: gone at once, it left a black card for a
-     sixth of a second at every tap on the week. */
-  const [under, setUnder] = useState<string | null>(() =>
-    card && lastCardPhoto !== photo ? lastCardPhoto : null
-  );
-  const [drawn, setDrawn] = useState(photo);
-  if (drawn !== photo) {
-    setDrawn(photo);
-    if (card) setUnder(shown);
-  }
-  useEffect(() => {
-    if (!card || !shown) return;
-    lastCardPhoto = shown;
-    return () => {
-      window.setTimeout(() => {
-        if (lastCardPhoto === shown) lastCardPhoto = null;
-      }, KEEP_LAST_MS);
-    };
-  }, [card, shown]);
   usePhotoCover(ref, words, card);
   return (
     <div
       ref={ref}
-      className={cn(
-        "photo-hero",
-        card && "photo-hero--card",
-        short && "photo-hero--short"
-      )}
+      className={cn("photo-hero", card && "photo-hero--card")}
       {...rest}
     >
       <div aria-hidden="true" className="photo-hero__photo">
-        {photo && under && under !== photo && (
-          <img
-            key={`under-${under}`}
-            src={under}
-            alt=""
-            draggable={false}
-            data-shown=""
-          />
-        )}
         {photo && (
           <img
             key={photo}
@@ -299,8 +235,6 @@ export function PhotoHeroFrame({
             width={1200}
             height={1680}
             data-shown={shown === photo ? "" : undefined}
-            data-over={under && under !== photo ? "" : undefined}
-            onAnimationEnd={() => setUnder(null)}
             onLoad={() => setShown(photo)}
           />
         )}

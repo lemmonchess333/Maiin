@@ -9,12 +9,12 @@ import { workoutTonnageKg, type Workout } from "./savedWorkouts";
 import { liftUnitLabel, liftVolumeIn, type LiftUnit } from "./liftLoad";
 import type { SavedRun } from "./savedRuns";
 import {
-  distanceValue,
+  distanceLabel,
   finishTimeLabel,
   paceLabel,
   runTitle,
 } from "./runLabels";
-import { distanceUnitLabel, type DistanceUnit } from "./distanceUnits";
+import type { DistanceUnit } from "./distanceUnits";
 import { isVolumeEligible } from "./runStatsEligibility";
 import { formatDayMonthYear } from "@/utils/formatters";
 import { circuitHistorySummary } from "@/features/circuit/circuitCopy";
@@ -114,13 +114,6 @@ export interface HistorySession {
   /** When the session was saved, in ms; 0 when an old record has no time. */
   savedAtMs: number;
   title: string;
-  /** The session's one number, at the end of its row: what was lifted, or
-   *  how far it went. Null for a circuit and for a lift with no weight. */
-  figure: { value: string; unit: string } | null;
-  /** What stands under the figure: the exercises, or the pace. */
-  note: string | null;
-  /** Said after the date: how long it took, and what is left to say of a
-   *  session with no figure. */
   summary: string[];
   href: string;
   notCounted: boolean;
@@ -160,23 +153,19 @@ export function trainingHistorySessions(
         day: workout.date,
         savedAtMs: workout.createdAt?.toMillis?.() ?? 0,
         title: workoutTitle(workout),
-        figure:
-          !circuit && volume > 0
-            ? {
-                value: Math.round(
-                  liftVolumeIn(volume, liftUnit)
-                ).toLocaleString(),
-                unit: liftUnitLabel(liftUnit),
-              }
-            : null,
-        note: circuit
-          ? null
-          : `${exercises} ${exercises === 1 ? "exercise" : "exercises"}`,
         summary: circuit
           ? circuitHistorySummary(circuit)
-          : Number.isFinite(minutes) && minutes > 0
-            ? [`${Math.max(1, Math.round(minutes))} min`]
-            : [],
+          : [
+              ...(Number.isFinite(minutes) && minutes > 0
+                ? [`${Math.max(1, Math.round(minutes))} min`]
+                : []),
+              `${exercises} ${exercises === 1 ? "exercise" : "exercises"}`,
+              ...(volume > 0
+                ? [
+                    `${Math.round(liftVolumeIn(volume, liftUnit)).toLocaleString()} ${liftUnitLabel(liftUnit)}`,
+                  ]
+                : []),
+            ],
         href: `/workout/${encodeURIComponent(workout.id)}`,
         notCounted: false,
       });
@@ -192,18 +181,13 @@ export function trainingHistorySessions(
         // An invalid date's NaN reads as no time.
         savedAtMs: run.completedAt?.getTime() || 0,
         title: runTitle(run),
-        figure:
-          run.distance > 0
-            ? {
-                value: distanceValue(run.distance, unit),
-                unit: distanceUnitLabel(unit),
-              }
-            : null,
-        note:
-          run.distance > 0 && run.duration > 0
-            ? paceLabel((run.duration / run.distance) * 1000, unit)
-            : null,
-        summary: [finishTimeLabel(run.duration)],
+        summary: [
+          distanceLabel(run.distance, unit),
+          finishTimeLabel(run.duration),
+          ...(run.distance > 0 && run.duration > 0
+            ? [paceLabel((run.duration / run.distance) * 1000, unit)]
+            : []),
+        ],
         href: `/run/${encodeURIComponent(run.id)}`,
         notCounted: !isVolumeEligible(run),
       });

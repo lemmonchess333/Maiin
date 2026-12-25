@@ -76,7 +76,7 @@ describe("NutritionSection — editing the calorie override", () => {
     };
     const view = render(<NutritionSection {...props} />);
     const input = screen.getByRole("spinbutton", {
-      name: "Your own daily target (optional)",
+      name: "Override daily target (optional)",
     });
     return { ...view, props, input, updateProfile };
   }
@@ -138,7 +138,7 @@ describe("NutritionSection — editing the calorie override", () => {
     );
     expect(
       screen.getByRole("spinbutton", {
-        name: "Your own daily target (optional)",
+        name: "Override daily target (optional)",
       })
     ).toHaveValue(null);
     expect(
@@ -208,7 +208,7 @@ describe("NutritionSection — editing the calorie override", () => {
     );
     expect(
       screen.getByRole("spinbutton", {
-        name: "Your own daily target (optional)",
+        name: "Override daily target (optional)",
       })
     ).toHaveValue(1800);
   });
@@ -220,13 +220,6 @@ interface Body {
   currentKg: number;
   fitnessGoal: GoalWeightPlan["fitnessGoal"];
   customCalorieTarget?: number;
-}
-
-/** The sum is folded away until asked for. */
-function openWorking() {
-  fireEvent.click(
-    screen.getByRole("button", { name: /Daily burn calculator/ })
-  );
 }
 
 function renderSection(
@@ -267,9 +260,9 @@ describe("NutritionSection — calories read as the rest of the app writes them"
     // The section used to print "2950 cal" beside a Home reading
     // "Target 2,200 kcal" — the same number, two registers, one tap apart.
     renderSection(0.5, { ...DEFAULT_TDEE, deficit: 550 });
-    // The target itself is the page's largest figure.
-    expect(screen.getByText(groupText(2950))).toHaveClass("text-display");
-    openWorking();
+    expect(
+      screen.getByText(`${groupText(2950)} kcal/day target`)
+    ).toBeInTheDocument();
     expect(screen.getByText(`${groupText(2400)} kcal`)).toBeInTheDocument();
     expect(screen.getByText("+550 kcal")).toBeInTheDocument();
     expect(screen.getByText(`${groupText(2950)} kcal`)).toBeInTheDocument();
@@ -577,36 +570,25 @@ describe("NutritionSection — target drift notice", () => {
   it("names both paces — the real one and the chosen one", () => {
     renderDrift({});
     const notice = screen.getByText(/Your body has changed since this target/);
-    expect(notice.textContent).toContain("\u22120.33 kg a week"); // what it now is
-    expect(notice.textContent).toContain("\u22120.50 kg a week"); // what was picked
+    expect(notice.textContent).toContain("\u22120.33 kg/wk"); // what it now is
+    expect(notice.textContent).toContain("\u22120.50 kg/wk"); // what was picked
   });
 
   it("uses pounds for both drift paces and the recalculation action", () => {
     renderDrift({ preferredWeightUnit: "lbs" });
     const notice = screen.getByText(/Your body has changed since this target/);
-    expect(notice.textContent).toContain("\u22120.73 lb a week");
-    expect(notice.textContent).toContain("\u22121.10 lb a week");
+    expect(notice.textContent).toContain("\u22120.73 lb/wk");
+    expect(notice.textContent).toContain("\u22121.10 lb/wk");
     expect(
-      screen.getByRole("button", { name: /^Use [\d.,\s]+ kcal$/ })
+      screen.getByRole("button", { name: "Recalculate for 172.0 lb" })
     ).toBeInTheDocument();
-    expect(screen.getByText(/^For 172.0 lb today/)).toBeInTheDocument();
-  });
-
-  it("leads with the target in use, and offers the one worked out today", () => {
-    /* The page led with today's figure while Food counted down from the
-       stored one, so the two screens disagreed about one number. */
-    renderDrift({});
-    expect(screen.getByText(groupText(HELD))).toHaveClass("text-display");
-    expect(screen.getByText(/today it works out at/).textContent).toContain(
-      group(driftedTdee.targetCalories)
-    );
   });
 
   it("offers a recalculation that fires the owner's persist recipe", () => {
     /* The button must not write targets itself — SettingsNutrition owns the
        payload, so a recalculation and an ordinary edit cannot drift apart. */
     const { onRecalculate } = renderDrift({});
-    fireEvent.click(screen.getByRole("button", { name: /^Use / }));
+    fireEvent.click(screen.getByRole("button", { name: /Recalculate for 78/ }));
     expect(onRecalculate).toHaveBeenCalledTimes(1);
   });
 
@@ -672,9 +654,7 @@ describe("NutritionSection — target drift notice", () => {
     expect(
       screen.queryByText(/Your body has changed since this target/)
     ).toBeNull();
-    expect(
-      screen.getByText(/Updated .* from your meals and weigh-ins/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/today’s target is/)).toBeInTheDocument();
   });
 
   it("says nothing when the target still matches the body", () => {
@@ -730,9 +710,9 @@ describe("the adapting status line is wired to the learned target", () => {
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/\/\/[^\n]*/g, " ");
 
-  it("leads with adaptiveCapState.lastApplied while the target adapts", () => {
+  it("passes adaptiveCapState.lastApplied into the label", () => {
     expect(src).toMatch(
-      /adaptiveStatus\.kind === "adapting"\s*\?\s*profile\.adaptiveCapState\?\.lastApplied/
+      /adaptiveCalorieStatusLabel\([\s\S]{0,200}?adaptiveCapState\?\.lastApplied/
     );
   });
 });
@@ -773,19 +753,17 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
       { customCalorieTarget: 100 },
       { ...DEFAULT_TDEE, targetCalories: 100, deficit: -2300 }
     );
-    openWorking();
     expect(screen.getByText("Manual target")).toBeInTheDocument();
     expect(screen.getByText("Paused by manual target")).toBeInTheDocument();
-    expect(screen.queryByText(/^[−+].*kcal a day$/)).toBeNull();
+    expect(screen.queryByText(/\/day$/)).toBeNull();
     expect(screen.queryByText(/offset$/)).toBeNull();
     const reset = screen.getByRole("button", { name: "Reset to calculated" });
-    expect(reset).toHaveClass("bg-muted");
+    expect(reset).toHaveClass("rounded-full");
   });
 
   it("keeps the goal's offset label when no override is set", () => {
     renderWith({}, { ...DEFAULT_TDEE, deficit: 550 });
-    openWorking();
-    expect(screen.getByText("Lean bulk offset")).toBeInTheDocument();
+    expect(screen.getByText("Lean Bulk offset")).toBeInTheDocument();
     expect(screen.queryByText("Paused by manual target")).toBeNull();
   });
 
@@ -864,7 +842,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(screen.getByText("lb target")).toBeInTheDocument();
     expect(
-      screen.getByRole("radio", { name: /Steady 1.10 lb a week/ })
+      screen.getByRole("radio", { name: /Steady 1.10 lb\/wk/ })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Raise goal weight" }));
     expect(screen.getByText("169.7")).toBeInTheDocument();
@@ -872,7 +850,7 @@ describe("NutritionSection — body-weight units", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(screen.getByText("168.7")).toBeInTheDocument();
     expect(onGoal).toHaveBeenLastCalledWith(lbToKg(168.7));
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 1.65 lb a week/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Fast 1.65 lb\/wk/ }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 
@@ -884,7 +862,7 @@ describe("NutritionSection — body-weight units", () => {
     expect(onGoal).toHaveBeenLastCalledWith(77);
     fireEvent.click(screen.getByRole("button", { name: "Lower goal weight" }));
     expect(onGoal).toHaveBeenLastCalledWith(76.5);
-    fireEvent.click(screen.getByRole("radio", { name: /Fast 0.75 kg a week/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Fast 0.75 kg\/wk/ }));
     expect(onRate).toHaveBeenCalledWith(0.75);
   });
 
@@ -915,9 +893,9 @@ describe("NutritionSection — the calorie-target chain", () => {
     renderSection();
     const chain = document.getElementById("calorie-targets");
     expect(chain).not.toBeNull();
-    // It is the target and where it comes from, not an empty div.
-    expect(chain!.textContent).toContain("kcal a day");
-    expect(chain!.textContent).toContain("Formula estimate");
+    // It is the explanation, not just an empty div wearing the id.
+    expect(chain!.textContent).toContain("Base daily burn");
+    expect(chain!.textContent).toContain("Daily target");
   });
 });
 

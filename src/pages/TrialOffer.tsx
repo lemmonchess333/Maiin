@@ -254,7 +254,7 @@ export default function TrialOffer() {
           follows the text) the two scroll as one. */}
       <div className="@container flex min-h-0 flex-1 flex-col md:flex-none">
         <div className="flex min-h-0 flex-1 flex-col @max-[14em]:block @max-[14em]:overflow-y-auto">
-          <div className="-mx-[16px] flex-1 px-[16px] md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5 @max-[14em]:overflow-visible">
+          <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5 @max-[14em]:overflow-visible">
             <section
               className="space-y-3"
               aria-labelledby="trial-offer-heading"
@@ -262,7 +262,7 @@ export default function TrialOffer() {
               {!short && planCard}
               <h1
                 id="trial-offer-heading"
-                className="text-h1 font-extrabold text-balance"
+                className="text-h1 leading-tight tracking-tight font-extrabold text-balance"
               >
                 {/* Where nothing is on sale, no trial is promised. */}
                 {TRIAL_OFFER_COPY.title(onSale && withTrial)}
@@ -312,6 +312,10 @@ export default function TrialOffer() {
                   )}
                 </p>
               )}
+              <p className="text-xs text-muted-foreground leading-snug">
+                {TRIAL_OFFER_COPY.later}
+                {!macrosShift && ` ${TRIAL_OFFER_COPY.laterReadiness}`}
+              </p>
               {short && planCard}
             </section>
 
@@ -334,20 +338,12 @@ export default function TrialOffer() {
                   }}
                   disabled={loading || restoring}
                 />
-                {/* The two plans stand straight under what they buy, both
-                    whole above the footer; the small print about the plan
-                    and what comes later follows them. */}
-                {withTrial && <TrialTimeline plan={selected} />}
                 <p className="text-xs text-muted-foreground leading-snug text-pretty">
                   {FREE_KEEPS}
                 </p>
+                {withTrial && <TrialTimeline plan={selected} />}
               </div>
             )}
-
-            <p className="text-xs text-muted-foreground leading-snug text-pretty">
-              {TRIAL_OFFER_COPY.later}
-              {!macrosShift && ` ${TRIAL_OFFER_COPY.laterReadiness}`}
-            </p>
 
             {error && (
               <p
@@ -386,7 +382,7 @@ export default function TrialOffer() {
 
           <footer
             className={cn(
-              "shrink-0 -mx-[16px] border-t border-border px-[16px] space-y-2",
+              "shrink-0 border-t border-border space-y-2",
               short ? "pt-3" : "pt-4"
             )}
           >

@@ -48,7 +48,6 @@ const password = field("password");
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     bypassCSP: true,
-    colorScheme: "dark",
   });
   const page = await context.newPage();
   await page.goto(baseURL);

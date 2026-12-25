@@ -17,11 +17,8 @@ import InteractiveMedalStage from "./InteractiveMedalStage";
 import { formatEarnedDate } from "./medalDate";
 import { SealPrompt, SealStage } from "./SealCeremony";
 import { useSealBreak } from "./useSealBreak";
-import { Share, Trophy } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import AwardShareCard from "@/components/share/AwardShareCard";
+import { Trophy } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { useShareAward } from "@/hooks/useShareAward";
 
 interface BadgeEarnedModalProps {
   badge: EarnedBadge | null;
@@ -55,7 +52,6 @@ export function BadgeEarnedContent({
   const distanceUnit = useDistanceUnit();
   const displayName = badgeName(badge, distanceUnit);
   const displayDescription = badgeDescription(badge, liftUnit, distanceUnit);
-  const { cardRef, sharing, share } = useShareAward(displayName);
   const seal = useSealBreak({
     tier: badge.tier,
     opening: !inline,
@@ -202,56 +198,23 @@ export function BadgeEarnedContent({
             )}
           </m.div>
 
-          <m.div
+          <m.button
+            data-motion-driven
+            type="button"
+            disabled={!revealed}
             style={{
               visibility: revealed ? "visible" : "hidden",
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: revealed ? 1 : 0 }}
             transition={{ delay: reduce ? 0 : 0.45 }}
-            className="relative z-10 space-y-2"
+            onClick={onDismiss}
+            className="relative z-10 w-full min-h-[44px] py-3 rounded-xl text-sm font-semibold bg-stage-foreground text-stage hover:bg-stage-foreground/90 active:scale-[0.97] transition"
           >
-            <Button
-              fullWidth
-              disabled={!revealed}
-              className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
-              onClick={onDismiss}
-            >
-              Nice
-            </Button>
-            {!inline && (
-              <Button
-                variant="ghost"
-                fullWidth
-                disabled={!revealed}
-                loading={sharing}
-                className="text-stage-foreground hover:bg-stage/40 hover:text-stage-foreground"
-                leftIcon={<Share className="size-4" aria-hidden="true" />}
-                onClick={share}
-              >
-                Share
-              </Button>
-            )}
-          </m.div>
+            Nice
+          </m.button>
         </div>
       </m.div>
-      {sharing && (
-        <AwardShareCard
-          ref={cardRef}
-          art={
-            <BadgeHex
-              Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-              tier={badge.tier}
-              earned
-              size={460}
-              imageSrc={BADGE_ART[badge.id]}
-            />
-          }
-          title={displayName}
-          line={displayDescription}
-          detail={formatEarnedDate(badge.earnedAt) ?? undefined}
-        />
-      )}
     </m.div>
   );
 }

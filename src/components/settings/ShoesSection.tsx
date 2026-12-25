@@ -1,4 +1,4 @@
-import { ShoeIcon } from "@/components/icons/TroposIcons";
+import { Footprints } from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
 import ShoesManager from "@/components/settings/ShoesManager";
 
@@ -12,7 +12,7 @@ export default function ShoesSection({
   return (
     <AccordionSection
       inline={inline}
-      icon={<ShoeIcon className="size-5 text-primary" />}
+      icon={<Footprints className="size-5 text-primary" />}
       title="Shoes"
       subtitle="Track mileage, get replacement alerts"
     >

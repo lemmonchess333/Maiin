@@ -33,7 +33,9 @@ export default function StretchedLine({
     exercise.weight > stretched.weight &&
     !sameWeight(exercise.weight, stretched.weight);
   if (heavier) return null;
-  const n = (value: number) => <span className="font-mono">{value}</span>;
+  const n = (value: number) => (
+    <span className="font-mono tabular-nums">{value}</span>
+  );
   const unit = exercise.repUnit === "seconds" ? "s" : " reps";
   const label = liftUnitLabel(liftUnit);
   return (

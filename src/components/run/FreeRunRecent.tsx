@@ -11,6 +11,7 @@ import {
 } from "@/lib/distanceUnits";
 import {
   distanceLabel,
+  durationLabel,
   paceLabel,
   paceMinSec,
   storedKmLabel,
@@ -23,7 +24,6 @@ import {
   type RecentRunsView,
 } from "./freeRunRecentMemory";
 import { Held, HeldBlock } from "@/components/LoadingSkeleton";
-import { formatClock } from "@/utils/formatters";
 
 /**
  * A free runner's recent runs, under the Run tab's Start card: a sentence
@@ -158,7 +158,7 @@ export default function FreeRunRecent({
             </span>
             {" · "}
             <span className="whitespace-nowrap font-mono tabular-nums">
-              {formatClock(shown.lastRun.duration)}
+              {durationLabel(shown.lastRun.duration)}
             </span>
             {shown.lastRun.avgPace > 0 && (
               <>

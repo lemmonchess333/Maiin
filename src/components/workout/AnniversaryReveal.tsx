@@ -1,7 +1,7 @@
 import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { m } from "framer-motion";
-import { Share } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import ShareCardRenderer from "@/components/share/ShareCardRenderer";
 import { useProfileSelector } from "@/lib/auth";
@@ -199,7 +199,7 @@ export default function AnniversaryReveal({
             ref={titleRef}
             id={titleId}
             tabIndex={-1}
-            className="text-h2 font-extrabold text-balance break-words"
+            className="text-h2 font-extrabold leading-tight text-balance break-words"
             style={{ outline: "none" }}
           >
             {words.headline}
@@ -220,7 +220,7 @@ export default function AnniversaryReveal({
             fullWidth
             loading={sharing}
             className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
-            leftIcon={<Share className="size-4" />}
+            leftIcon={<Share2 className="size-4" />}
             onClick={() => void share()}
           >
             Share

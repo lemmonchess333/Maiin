@@ -1,10 +1,5 @@
-import {
-  BodyWeightIcon,
-  FoodIcon,
-  LiftIcon,
-} from "@/components/icons/TroposIcons";
 import { useRef, useState } from "react";
-import { FileJson, Upload } from "lucide-react";
+import { Dumbbell, FileJson, Scale, Upload, Utensils } from "lucide-react";
 import type { User } from "firebase/auth";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
@@ -374,7 +369,7 @@ export default function DataImportSection({
         onClick={() => gpxInputRef.current?.click()}
       />
       <SettingsRow
-        icon={LiftIcon}
+        icon={Dumbbell}
         label="Import lifting CSV"
         description="Add workouts from Hevy, Strong or Tropos"
         value={csvStatus ?? undefined}
@@ -383,7 +378,7 @@ export default function DataImportSection({
         onClick={() => csvInputRef.current?.click()}
       />
       <SettingsRow
-        icon={BodyWeightIcon}
+        icon={Scale}
         label="Import weight CSV"
         description="Add weigh-ins from Happy Scale, Withings, Renpho or Tropos"
         value={weightStatus ?? undefined}
@@ -392,7 +387,7 @@ export default function DataImportSection({
         onClick={() => weightInputRef.current?.click()}
       />
       <SettingsRow
-        icon={FoodIcon}
+        icon={Utensils}
         label="Import nutrition CSV"
         description="Add meals from MyFitnessPal, Cronometer, Lose It! or Tropos"
         value={nutritionStatus ?? undefined}

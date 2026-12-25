@@ -77,7 +77,7 @@ describe("PRs tab — the duplicate Recent-bests card", () => {
       lifetime: [paceRow, longestRow],
       recent30d: [{ ...paceRow }, { ...longestRow }],
     });
-    expect(screen.queryByText("Last 30 days")).toBeNull();
+    expect(screen.queryByText("Recent bests")).toBeNull();
     expect(
       screen.getByText("All-time and last 30 days · outdoor GPS only")
     ).toBeInTheDocument();
@@ -94,13 +94,13 @@ describe("PRs tab — the duplicate Recent-bests card", () => {
         longestRow,
       ],
     });
-    expect(screen.getByText("Last 30 days")).toBeInTheDocument();
+    expect(screen.getByText("Recent bests")).toBeInTheDocument();
     expect(screen.getByText("All-time · outdoor GPS only")).toBeInTheDocument();
   });
 
   it("shows one lifting card when the same sets hold both records", () => {
     renderTab({ lifetimePRs: [bench], recentLiftPRs: [{ ...bench }] });
-    expect(screen.queryByText("Last 30 days")).toBeNull();
+    expect(screen.queryByText("Recent bests")).toBeNull();
     expect(screen.getByText("All-time and last 30 days")).toBeInTheDocument();
     expect(screen.getAllByText(/80 kg/)).toHaveLength(1);
   });
@@ -110,7 +110,7 @@ describe("PRs tab — the duplicate Recent-bests card", () => {
       lifetimePRs: [bench, { ...bench, name: "Back Squat", weight: 70 }],
       recentLiftPRs: [bench],
     });
-    expect(screen.getByText("Last 30 days")).toBeInTheDocument();
+    expect(screen.getByText("Recent bests")).toBeInTheDocument();
     expect(screen.getByText("All-time")).toBeInTheDocument();
   });
 });

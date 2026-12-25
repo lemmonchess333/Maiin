@@ -102,16 +102,6 @@ export function standingLines(
     : longest > 0
       ? `Longest ${daysOf(longest)}`
       : null;
-  // With no streak under way, "3 days to a 3-day streak" says one thing
-  // twice; the badge ahead is the news. It is the streak's badge by name:
-  // First log, at one log, comes before it.
-  if (next && !next.earned && current <= 0)
-    return {
-      title: `${next.days === STREAK_TIERS[0].threshold ? "First" : "Next"} streak badge at ${daysOf(next.days)}`,
-      progress: `0 of ${daysOf(next.days)}`,
-      held: null,
-      best,
-    };
   if (next && !next.earned)
     return {
       title: `${daysOf(next.toGo)} to a ${next.days}-day streak`,

@@ -94,14 +94,7 @@ export default function StreakSheet({
         if (!next) setBack(0);
         onOpenChange(next);
       }}
-      title={
-        currentStreak > 0
-          ? `${currentStreak}-day streak`
-          : // 0 before the record has loaded is not this person's streak.
-            loading || loadFailed
-            ? "Your streak"
-            : "Start a streak"
-      }
+      title={`${currentStreak}-day streak`}
     >
       <div className="overflow-y-auto px-4 pt-3 pb-4 space-y-4">
         {reassurance && (
@@ -213,11 +206,7 @@ export default function StreakSheet({
           to={badgesTo}
           state={{ from: "home" }}
           onClick={() => onOpenChange(false)}
-          className={buttonClasses({
-            variant: "secondary",
-            on: "page",
-            fullWidth: true,
-          })}
+          className={buttonClasses({ variant: "secondary", fullWidth: true })}
         >
           See your badges
         </Link>

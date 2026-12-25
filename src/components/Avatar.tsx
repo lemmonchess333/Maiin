@@ -8,7 +8,7 @@ const SIZE_CLASSES: Record<AvatarSize, string> = {
   sm: "size-7 text-xs",
   md: "size-9 text-sm",
   lg: "size-11 text-base",
-  xl: "size-14 text-xl",
+  xl: "size-14 text-lg",
 };
 
 interface AvatarProps {
@@ -28,7 +28,7 @@ interface AvatarProps {
   fallbackInitial?: string | null;
   /**
    * Override the initial-fallback background colour. Defaults to the
-   * `bg-avatar` grey, which stands off a card and off the page. ActivityCard passes a sport-coded tint
+   * Tailwind `bg-muted` grey. ActivityCard passes a sport-coded tint
    * (brand for hybrid, coral for run, purple for workout) so the
    * feed's author-row avatars stay visually distinct by activity
    * type even when there's no uploaded photo.
@@ -104,7 +104,7 @@ export default function Avatar({
     <div
       className={cn(
         "rounded-full overflow-hidden flex items-center justify-center shrink-0 font-bold",
-        useDefaultFallback && "bg-avatar text-avatar-foreground",
+        useDefaultFallback && "bg-muted text-foreground/70",
         sizeCls,
         className
       )}

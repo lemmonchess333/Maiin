@@ -34,8 +34,7 @@ describe("exerciseRestOverrides", () => {
 
   it("formats compact rest labels cleanly", () => {
     expect(formatRestChipLabel(45)).toBe("45 s");
-    expect(formatRestChipLabel(60)).toBe("1:00");
-    expect(formatRestChipLabel(75)).toBe("1:15");
+    expect(formatRestChipLabel(75)).toBe("75 s");
     expect(formatRestChipLabel(90)).toBe("1:30");
     expect(formatRestChipLabel(120)).toBe("2:00");
     expect(formatRestChipLabel(180)).toBe("3:00");

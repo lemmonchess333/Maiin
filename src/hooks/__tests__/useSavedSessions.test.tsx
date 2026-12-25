@@ -211,18 +211,6 @@ describe("the same engine for workouts", () => {
   });
 });
 
-describe("a count or a sum waits for `settled`", () => {
-  it("is answered by the cache, and settled by the server", async () => {
-    setSnapshotMetadata("users/runner/runs", { fromCache: true });
-    const { result } = renderHook(() => useSavedRuns(WINDOW));
-    await waitFor(() => expect(result.current.answered).toBe(true));
-    expect(result.current.settled).toBe(false);
-
-    act(() => setSnapshotMetadata("users/runner/runs", { fromCache: false }));
-    await waitFor(() => expect(result.current.settled).toBe(true));
-  });
-});
-
 describe("shared ref-counted live session pool", () => {
   it("deduplicates concurrent subscribers with the same window and keeps the stream a while after the last unmounts", async () => {
     const first = renderHook(() => useSavedRuns(WINDOW));
@@ -307,8 +295,6 @@ describe("shared ref-counted live session pool", () => {
     expect(unfiredFailures()).toEqual([]);
     expect(result.current.wide.readFailed).toBe(true);
     expect(result.current.narrow.items.map((w) => w.id)).toEqual(["push"]);
-    // A total drawn from them stays up while they are asked for again.
-    expect(result.current.narrow.settled).toBe(true);
     await waitFor(() => expect(result.current.narrow.answered).toBe(true));
     expect(result.current.narrow.loading).toBe(false);
     expect(result.current.narrow.readFailed).toBe(false);

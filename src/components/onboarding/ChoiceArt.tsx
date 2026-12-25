@@ -1,7 +1,6 @@
+import { Dumbbell, Footprints } from "lucide-react";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
-import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import { runPoseUrl, type RunPose } from "@/lib/runPoses";
-import { cn } from "@/lib/utils";
 
 /** What an onboarding choice shows beside its words (DS3). */
 export type ChoiceArtSpec =
@@ -9,23 +8,15 @@ export type ChoiceArtSpec =
   | { kind: "exercise"; id: string }
   /** A runner, as a run card draws one (`runPoses.ts`). */
   | { kind: "run"; pose: RunPose }
-  /** Both disciplines together: the runner beside the lifter. */
+  /** Both disciplines together: lifting purple + running coral. */
   | { kind: "hybrid" }
   /** A run's route, longer for a runner who runs more. */
   | { kind: "route"; distance: 1 | 2 | 3 }
   /** A level, as one to three of the brand mark's chevrons. */
   | { kind: "level"; level: 1 | 2 | 3 };
 
-/* One dark tile under every drawing in setup. The drawn man is near white,
-   1.31:1 on a light card, so there two thirds of each drawing went missing.
-   The tile is the dark theme's own card (`dark on-photo` works its colours
-   out again inside it), so on a dark card it is not seen, and the coral and
-   the purple on it are dark's too. */
 const TILE =
-  "dark on-photo bg-card size-12 shrink-0 overflow-hidden rounded-xl flex items-center justify-center";
-
-/** Who stands for lifting beside the runner. */
-const HYBRID_LIFTER = "db-curl";
+  "size-12 shrink-0 overflow-hidden rounded-xl bg-muted flex items-center justify-center";
 
 /* Routes on a 24 grid, as switchbacks: a short curve for someone
    starting out, then one more turn for each step up, never crossing
@@ -109,17 +100,17 @@ function LevelGlyph({ level }: { level: 1 | 2 | 3 }) {
 }
 
 /**
- * The drawing beside an onboarding choice (DS3): 48 px, the size the
+ * The drawing beside an onboarding choice (DS3): the same 48 px tile the
  * exercise rows use, so a goal or a setup reads as a picture of the
  * training it leads to rather than a generic icon repeated down the
  * list. Decorative: the choice's words carry its name.
  *
- * The route is running's coral and the level lifting's purple. The runner
+ * The route and the level draw in `currentColor`, so they take the
+ * card's own tone, coral for running and purple for lifting. The runner
  * is the run card's own cut-out, as an exercise is the lift card's.
  */
 export default function ChoiceArt({ art }: { art: ChoiceArtSpec }) {
-  if (art.kind === "exercise")
-    return <ExerciseThumb exerciseId={art.id} className={TILE} />;
+  if (art.kind === "exercise") return <ExerciseThumb exerciseId={art.id} />;
   if (art.kind === "run") {
     return (
       <div aria-hidden="true" data-choice-art="run" className={TILE}>
@@ -133,39 +124,25 @@ export default function ChoiceArt({ art }: { art: ChoiceArtSpec }) {
     );
   }
   if (art.kind === "hybrid") {
-    const lifter = getFormArtCutout(HYBRID_LIFTER);
     return (
       <div
         aria-hidden="true"
         data-choice-art="hybrid"
-        className={cn(TILE, "gap-[1px]")}
+        className={`${TILE} relative`}
       >
-        <img
-          src={runPoseUrl("run-easy")}
-          alt=""
-          draggable={false}
-          className="h-[36px] w-auto"
+        <Dumbbell
+          className="absolute left-2 top-2 size-4 text-lifting"
+          strokeWidth={2.2}
         />
-        {lifter && (
-          <img
-            src={formArtCutoutUrl(lifter)}
-            alt=""
-            draggable={false}
-            className="h-[36px] w-auto"
-          />
-        )}
+        <Footprints
+          className="absolute bottom-2 right-2 size-4 text-running"
+          strokeWidth={2.2}
+        />
       </div>
     );
   }
   return (
-    <div
-      aria-hidden="true"
-      data-choice-art={art.kind}
-      className={cn(
-        TILE,
-        art.kind === "route" ? "text-running" : "text-lifting"
-      )}
-    >
+    <div aria-hidden="true" data-choice-art={art.kind} className={TILE}>
       {art.kind === "route" ? (
         <RouteGlyph distance={art.distance} />
       ) : (

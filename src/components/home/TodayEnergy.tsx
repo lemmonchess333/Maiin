@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import Button from "@/components/ui/Button";
-import { Plus } from "lucide-react";
+import { Beef, Plus, Wheat } from "lucide-react";
+import type { ComponentType, SVGProps } from "react";
 import { haptic } from "@/lib/haptic";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
@@ -9,6 +10,7 @@ import {
   useCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
+import { Avocado } from "@/components/icons/Avocado";
 import CalorieRing from "@/components/food/CalorieRing";
 import MacroColumn, {
   MacroColumnPlaceholder,
@@ -16,7 +18,10 @@ import MacroColumn, {
 } from "@/components/food/MacroColumn";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
+import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
+
+type MacroIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
 /**
  * Home's food card: the Food page's calorie ring and macro tiles, side by
@@ -59,6 +64,7 @@ export default function TodayEnergy({
     proteinRemaining: number;
   } | null;
 }) {
+  const { accent: macroAccent, icon: macroIcon } = useMacroPalette();
   const tCal = targets.finalTarget;
   // Nutr3: below the essential-fat floor the split funds no protein or
   // carbs, so those two carry NO goal rather than a 0 g goal every meal
@@ -107,17 +113,19 @@ export default function TodayEnergy({
   const macros: {
     key: MacroColumnKey;
     label: string;
+    Icon: MacroIcon;
     value: number;
     target: number;
   }[] = [
     {
       key: "protein",
       label: "Protein",
+      Icon: Beef,
       value: protein,
       target: tProt,
     },
-    { key: "carbs", label: "Carbs", value: carbs, target: tCarbs },
-    { key: "fat", label: "Fat", value: fat, target: tFat },
+    { key: "carbs", label: "Carbs", Icon: Wheat, value: carbs, target: tCarbs },
+    { key: "fat", label: "Fat", Icon: Avocado, value: fat, target: tFat },
   ];
 
   return (
@@ -199,7 +207,7 @@ export default function TodayEnergy({
           )}
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[18em]:w-full @max-[14em]:grid-cols-1">
             {macros.map((m, idx) => (
-              <div key={m.key} className="@container flex min-w-0 py-1">
+              <div key={m.key} className="flex min-w-0 px-0.5 py-1">
                 {caloriesPending ? (
                   <MacroColumnPlaceholder size="compact" label={m.label} />
                 ) : (
@@ -207,9 +215,12 @@ export default function TodayEnergy({
                     size="compact"
                     macroKey={m.key}
                     swapIndex={idx}
+                    Icon={m.Icon}
                     consumed={m.value}
                     target={m.target}
                     label={m.label}
+                    color={macroAccent[m.key]}
+                    iconColor={macroIcon[m.key]}
                     mode={mode}
                     showTargetWhenLogged
                     onTap={toggleMode}

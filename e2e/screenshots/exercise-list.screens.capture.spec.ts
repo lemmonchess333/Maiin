@@ -123,8 +123,12 @@ test.describe("exercise list", () => {
     test.setTimeout(180_000);
     await openTrain(page);
 
-    // The session's own menu, in the corner of its photograph.
-    await page.getByRole("button", { name: "Manage session" }).click();
+    /* The page header's overflow, EXACTLY — with the list on screen a
+       loose /more options/ also matches every row's own manage button,
+       and the first match is not the header's. */
+    await page
+      .getByRole("button", { name: "More options", exact: true })
+      .click();
     await page.getByText(/reorder exercises/i).click();
     await page.waitForTimeout(400);
 

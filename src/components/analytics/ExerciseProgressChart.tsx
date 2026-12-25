@@ -7,12 +7,7 @@ import {
   Tooltip,
 } from "recharts";
 import { useMemo, useRef, useState, type PointerEvent } from "react";
-import {
-  CHART_TOOLTIP_STYLE,
-  CHART_AXIS_TICK,
-  CHART_TOP_ROOM,
-  CHART_Y_AXIS_PROPS,
-} from "./chartStyles";
+import { CHART_TOOLTIP_STYLE, CHART_AXIS_TICK } from "./chartStyles";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
@@ -21,8 +16,10 @@ import { haptic } from "@/lib/haptic";
 export interface ExerciseProgressPoint {
   date: string;
   value: number;
-  // Whether this session holds the all-time best for the active metric:
-  // the one gold point on the line.
+  // Whether this session was a new all-time best for the active metric.
+  // Drives a distinctive star-like dot so "here's where I PR'd" reads
+  // from a glance — the pattern Hevy + Caliber use on their per-exercise
+  // charts.
   isPR: boolean;
 }
 
@@ -45,10 +42,11 @@ function formatValue(value: number, unit: string, spoken = false) {
   return `${number} ${unit === "reps" && value === 1 ? "rep" : unit}`;
 }
 
-// Custom dot factory: one larger gold point on the standing best, a small
-// dot in the line's colour on the rest. Recharts passes cx/cy already adjusted to the chart
+// Custom dot factory: larger gold milestone marker for PR sessions, small dot
+// for regular ones. Recharts passes cx/cy already adjusted to the chart
 // coordinate system, so the drawing code here is geometry-only.
 function dotRenderer(accent: string) {
+  const nonPrFill = `${accent}CC`; // slight transparency on normal dots
   return (props: {
     cx?: number;
     cy?: number;
@@ -57,20 +55,28 @@ function dotRenderer(accent: string) {
     const { cx, cy, payload } = props;
     if (cx == null || cy == null) return <g />;
     if (payload?.isPR) {
-      // Gold means a best across Tropos (DS3). The ring is the page's own
-      // colour, which lifts the point off the line it sits on.
+      // Gold milestone ring — gold means a new best across Tropos (DS3).
       return (
-        <circle
-          cx={cx}
-          cy={cy}
-          r={5}
-          fill="hsl(var(--achievement))"
-          stroke="hsl(var(--background))"
-          strokeWidth={1.5}
-        />
+        <g>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={6.5}
+            fill="hsl(var(--achievement))"
+            opacity={0.22}
+          />
+          <circle
+            cx={cx}
+            cy={cy}
+            r={4}
+            fill="hsl(var(--achievement))"
+            stroke="hsl(var(--card))"
+            strokeWidth={1.5}
+          />
+        </g>
       );
     }
-    return <circle cx={cx} cy={cy} r={3} fill={accent} />;
+    return <circle cx={cx} cy={cy} r={2.5} fill={nonPrFill} />;
   };
 }
 
@@ -102,8 +108,8 @@ export default function ExerciseProgressChart({
 
   if (data.length === 0) {
     return (
-      <div className="h-[200px] flex items-center justify-center">
-        <p className="text-sm text-muted-foreground">
+      <div className="h-40 flex items-center justify-center">
+        <p className="text-xs text-muted-foreground">
           No sessions in this range
         </p>
       </div>
@@ -112,15 +118,15 @@ export default function ExerciseProgressChart({
 
   // Screen-reader summary. Recharts renders raw SVG with no built-in
   // accessible name, so VoiceOver users hit a silent rectangle without
-  // this. Includes session count, range, latest value, and the best
+  // this. Includes session count, range, latest value, and PR count
   // — enough to convey the trend without the visual.
-  const best = data.find((d) => d.isPR);
+  const prCount = data.filter((d) => d.isPR).length;
   const firstDate = formatDayMonth(new Date(data[0].date + "T12:00:00"));
   const lastDate = formatDayMonth(
     new Date(data[data.length - 1].date + "T12:00:00")
   );
   const latestValue = formatValue(data[data.length - 1].value, unit, true);
-  const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}.${best ? ` Best: ${formatValue(best.value, unit, true)}, on ${formatDayMonth(new Date(best.date + "T12:00:00"))}.` : ""}`;
+  const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}. ${prCount} new best${prCount === 1 ? "" : "s"}.`;
 
   const canScrub = data.length >= 2;
   const active =
@@ -173,8 +179,8 @@ export default function ExerciseProgressChart({
       data-no-page-swipe=""
       className={
         canScrub
-          ? "relative h-[200px] touch-pan-y select-none cursor-ew-resize"
-          : "relative h-[200px]"
+          ? "relative h-44 touch-pan-y select-none cursor-ew-resize"
+          : "relative h-44"
       }
       role="img"
       aria-label={ariaLabel}
@@ -228,11 +234,11 @@ export default function ExerciseProgressChart({
         </div>
       )}
 
-      <ResponsiveContainer width="100%" height={200}>
+      <ResponsiveContainer width="100%" height={176}>
         {/* `accessibilityLayer={false}`, because the wrapper above has
             already done this properly: it declares the graphic atomic
             with `role="img"` and gives it the full text alternative —
-            session count, range, latest value, best.
+            session count, range, latest value, PR count.
 
             Recharts 3 defaults the layer to TRUE, which puts
             `tabIndex="0"` and `role="application"` on the <svg> INSIDE
@@ -246,7 +252,7 @@ export default function ExerciseProgressChart({
         <LineChart
           accessibilityLayer={false}
           data={data}
-          margin={{ top: CHART_TOP_ROOM, right: 12, bottom: 5, left: 0 }}
+          margin={{ top: 10, right: 12, bottom: 5, left: 0 }}
         >
           <XAxis
             dataKey="date"
@@ -255,7 +261,13 @@ export default function ExerciseProgressChart({
             axisLine={false}
             tickLine={false}
           />
-          <YAxis {...CHART_Y_AXIS_PROPS} width={40} domain={["auto", "auto"]} />
+          <YAxis
+            tick={CHART_AXIS_TICK}
+            axisLine={false}
+            tickLine={false}
+            width={40}
+            domain={["auto", "auto"]}
+          />
           <Tooltip
             cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
             content={(props) => {
@@ -292,7 +304,7 @@ export default function ExerciseProgressChart({
             type="monotone"
             dataKey="value"
             stroke={accent}
-            strokeWidth={2.5}
+            strokeWidth={2}
             dot={DotFn}
             activeDot={{ r: 5 }}
             isAnimationActive={false}

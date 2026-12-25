@@ -18,13 +18,7 @@
  * the run map's chips and controls, the sticky bars), which
  * `reducedTransparencyChips.test.ts` holds to.
  *
- * Bold Text comes with it, from the same plugin, as `data-bold-text`: iOS
- * thickens its own font for that setting and a page set in Barlow hears
- * nothing, so `src/styles/barlow.css` moves each weight up a step under the
- * mark. No browser reports the setting, so the web has no other path; the
- * attribute set by hand shows the look.
- *
- * An older app build without the plugin leaves the attributes off: the
+ * An older app build without the plugin leaves the attribute off: the
  * surfaces stay frosted, as they were.
  */
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
@@ -32,13 +26,10 @@ import { isNativePlatform } from "./platform";
 
 export const REDUCED_TRANSPARENCY_ATTRIBUTE = "data-reduced-transparency";
 
-export const BOLD_TEXT_ATTRIBUTE = "data-bold-text";
-
 const QUERY = "(prefers-reduced-transparency: reduce)";
 
 interface AccessibilityPrefs {
   reduceTransparency?: unknown;
-  boldText?: unknown;
 }
 
 interface AccessibilityPrefsPlugin {
@@ -56,20 +47,12 @@ function nativePlugin(): AccessibilityPrefsPlugin | null {
   return plugin;
 }
 
-function mark(attribute: string, on: boolean): void {
-  if (typeof document === "undefined") return;
-  document.documentElement.toggleAttribute(attribute, on);
-}
-
-/** Mark the page, or clear the mark. */
+/** Mark the page, or clear the mark. Only a real `true` marks it. */
 export function applyReducedTransparency(on: boolean): void {
-  mark(REDUCED_TRANSPARENCY_ATTRIBUTE, on);
-}
-
-/** The phone's answer, on the page. Only a real `true` marks it. */
-function applyPrefs(prefs: AccessibilityPrefs | undefined): void {
-  applyReducedTransparency(prefs?.reduceTransparency === true);
-  mark(BOLD_TEXT_ATTRIBUTE, prefs?.boldText === true);
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  if (on) root.setAttribute(REDUCED_TRANSPARENCY_ATTRIBUTE, "");
+  else root.removeAttribute(REDUCED_TRANSPARENCY_ATTRIBUTE);
 }
 
 /** Read the phone's setting and apply it. Safe to call repeatedly; a
@@ -78,7 +61,8 @@ export async function syncReducedTransparency(): Promise<void> {
   const native = nativePlugin();
   if (!native) return;
   try {
-    applyPrefs(await native.get());
+    const prefs = await native.get();
+    applyReducedTransparency(prefs?.reduceTransparency === true);
   } catch {
     /* An app build from before the plugin: frosted, as it was. */
   }
@@ -103,7 +87,9 @@ export function startReducedTransparencySync(): () => void {
   let active = true;
   let handle: PluginListenerHandle | undefined;
   native
-    .addListener("change", applyPrefs)
+    .addListener("change", (prefs) =>
+      applyReducedTransparency(prefs?.reduceTransparency === true)
+    )
     .then((h) => {
       if (active) handle = h;
       else void h.remove();

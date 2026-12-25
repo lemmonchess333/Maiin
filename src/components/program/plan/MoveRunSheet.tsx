@@ -1,11 +1,9 @@
-import { optionTile } from "@/components/ui/buttonClasses";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { Card } from "@/components/ui/Card";
-import { OptionMark } from "@/components/ui/OptionMark";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
@@ -26,12 +24,6 @@ import { runTemplateName } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { buildMoveRunPreview } from "@/lib/hybridTrainingPath";
 import { cn } from "@/lib/utils";
-
-/** One run, or one day, to pick. Its radio is there for a keyboard and a
- *  screen reader and is not drawn: the mark and the tile say what is
- *  picked, as in every other list of options. */
-const OPTION_ROW =
-  "relative flex min-h-[44px] items-center gap-3 rounded-xl p-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
 
 interface Props {
   runs: ScheduledRunDay[];
@@ -227,7 +219,7 @@ export default function MoveRunSheet({
         dismissible={!saving && !discard}
         maxHeight="max-h-[90dvh]"
       >
-        <div className="overflow-y-auto overscroll-contain px-[16px] py-4 space-y-4">
+        <div className="overflow-y-auto overscroll-contain p-4 space-y-4">
           <h2 ref={heading} tabIndex={-1} className="sr-only">
             {review
               ? "Review selected run change"
@@ -237,14 +229,13 @@ export default function MoveRunSheet({
             <>
               <Button
                 variant="ghost"
-                className="-ml-[16px]"
                 onClick={back}
                 disabled={saving}
-                leftIcon={<ChevronLeft className="size-4" />}
+                leftIcon={<ArrowLeft className="size-4" />}
               >
                 Edit destination
               </Button>
-              <h2 className="text-base font-semibold">
+              <h2 className="text-base font-bold">
                 {reviewSource
                   ? plannedRunName(reviewSource, unit)
                   : "Planned run"}
@@ -255,30 +246,22 @@ export default function MoveRunSheet({
                 </p>
               )}
               {source && option && (
-                <Card
-                  size="compact"
-                  tone="flat"
-                  className="flex flex-wrap items-center gap-x-[16px] gap-y-2"
-                >
+                <Card size="compact" tone="flat" className="space-y-3">
                   <div>
                     <p className="text-xs text-muted-foreground">From</p>
                     <p className="text-sm font-semibold">
                       {dateLabel(reviewSource?.date ?? source.date!)}
                     </p>
                   </div>
-                  {/* The arrow goes with the day it points at, so at larger
-                      text they take the second line together. */}
-                  <div className="flex items-center gap-[16px]">
-                    <ArrowRight
-                      className="size-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <div>
-                      <p className="text-xs text-muted-foreground">To</p>
-                      <p className="text-sm font-semibold">
-                        {dateLabel(option.date)}
-                      </p>
-                    </div>
+                  <ArrowRight
+                    className="size-4 text-running-strong"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-xs text-muted-foreground">To</p>
+                    <p className="text-sm font-semibold">
+                      {dateLabel(option.date)}
+                    </p>
                   </div>
                 </Card>
               )}
@@ -294,7 +277,7 @@ export default function MoveRunSheet({
                       checked={acknowledged}
                       onChange={(e) => setAcknowledged(e.target.checked)}
                       disabled={saving}
-                      className="size-5 shrink-0 accent-primary"
+                      className="mt-1 size-5 shrink-0 accent-running-strong"
                     />
                     <span>Keep this destination</span>
                   </label>
@@ -308,17 +291,14 @@ export default function MoveRunSheet({
           ) : (
             <>
               <fieldset className="space-y-2" disabled={saving}>
-                <legend className="mb-2 text-base font-semibold">
+                <legend className="text-base font-bold mb-2">
                   Planned run
                 </legend>
                 {runs.map((run) => (
                   <label
                     key={run.id}
                     aria-label={`${plannedRunName(run, unit)} on ${run.date ? dateLabel(run.date) : "unknown date"}`}
-                    className={cn(
-                      OPTION_ROW,
-                      optionTile(selectedId === run.id)
-                    )}
+                    className="flex min-h-[44px] items-center gap-3 rounded-xl border border-border p-3 text-sm"
                   >
                     <input
                       type="radio"
@@ -338,9 +318,8 @@ export default function MoveRunSheet({
                         setAcknowledged(false);
                         setError("");
                       }}
-                      className="sr-only"
+                      className="size-5 shrink-0 accent-running-strong"
                     />
-                    <OptionMark picked={selectedId === run.id} />
                     <span>
                       <span className="block font-semibold">
                         {plannedRunName(run, unit)}
@@ -357,14 +336,18 @@ export default function MoveRunSheet({
               <div
                 aria-hidden="true"
                 data-testid="move-run-rhythm-preview"
-                className="space-y-2 rounded-xl bg-card p-3 surface-flat"
+                className="rounded-xl border border-border/60 bg-muted/40 p-3 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
                   <span className="font-semibold text-foreground">
-                    Your week
+                    Week rhythm preview
                   </span>
                   <span>
-                    {option?.date ? "With this move" : "Pick a day below"}
+                    {option?.date
+                      ? warning
+                        ? "Check spacing"
+                        : "Clean spacing"
+                      : "Pick a day below"}
                   </span>
                 </div>
                 <div className="grid grid-cols-7 gap-1">
@@ -372,12 +355,12 @@ export default function MoveRunSheet({
                     <div
                       key={slot.dayIndex}
                       className={cn(
-                        "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5",
+                        "flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5",
                         slot.isTarget
                           ? warning
-                            ? "bg-warning-bg"
-                            : "bg-running/12"
-                          : ""
+                            ? "border-warning bg-warning-bg"
+                            : "border-running bg-running/12"
+                          : "border-border/50 bg-background/60"
                       )}
                     >
                       <span
@@ -411,20 +394,15 @@ export default function MoveRunSheet({
                 </div>
               </div>
               <fieldset className="space-y-2" disabled={saving || stale}>
-                <legend className="mb-2 text-base font-semibold">
-                  Move to
-                </legend>
+                <legend className="text-base font-bold mb-2">Move to</legend>
                 {options.map((candidate) => (
                   <label
                     key={candidate.dayIndex}
                     className={cn(
-                      OPTION_ROW,
-                      // A day it cannot go to is a line saying why, not a
-                      // tile: on Thursday three grey tiles that did nothing
-                      // stood above the one that could be picked.
-                      candidate.available
-                        ? optionTile(target === candidate.dayIndex)
-                        : "min-h-0 border border-transparent py-1.5 text-muted-foreground"
+                      "flex min-h-[44px] items-center gap-3 rounded-xl border p-3 text-sm",
+                      target === candidate.dayIndex
+                        ? "border-running-strong bg-running/12"
+                        : "border-border"
                     )}
                   >
                     <input
@@ -437,19 +415,9 @@ export default function MoveRunSheet({
                         setAcknowledged(false);
                         setError("");
                       }}
-                      className="sr-only"
+                      className="size-5 shrink-0 accent-running-strong"
                     />
-                    {candidate.available ? (
-                      <OptionMark picked={target === candidate.dayIndex} />
-                    ) : (
-                      <span aria-hidden="true" className="w-[22px] shrink-0" />
-                    )}
-                    <span
-                      className={cn(
-                        !candidate.available &&
-                          "flex flex-wrap items-baseline gap-x-2"
-                      )}
-                    >
+                    <span>
                       <span className="block font-semibold">
                         {candidate.date
                           ? dateLabel(candidate.date)

@@ -160,15 +160,9 @@ describe("the launch frame is drawn the same everywhere", () => {
     expect(factor).toBeCloseTo(LAUNCH_MARK_SHARE, 3);
   });
 
-  it("the ground is the launch's own, in the theme it opened in", () => {
-    // coldStartChrome.test.ts pins the two launch colours to the images'.
-    // The attribute picks one, never `.dark`: the page can turn under the
-    // overlay when the account's theme arrives.
+  it("the ground is the launch colour, not the theme's page", () => {
+    // coldStartChrome.test.ts pins --launch to the launch image's colour.
     const css = read("src/styles/components.css");
-    expect(css).toMatch(
-      /html\[data-launch="light"\] \.launch-splash\s*\{\s*--launch: var\(--launch-light\);/
-    );
-    expect(css).not.toMatch(/\.dark[^{]*\.launch-splash/);
     const ground = /\.launch-splash-ground\s*\{([^}]*)\}/.exec(css)?.[1];
     expect(ground).toMatch(/background:\s*hsl\(var\(--launch\)\);/);
   });

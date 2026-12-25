@@ -379,9 +379,7 @@ describe("WaterCard — the amount, against the day's target", () => {
       expect(
         container.querySelector("[data-water-target]")?.textContent,
         `${ml} ml`
-      ).toBe("2 L reached");
-      // The dot stays with the amount, so a wrapped line never starts with it.
-      expect(container.textContent).toMatch(/ L\u00a0· 2 L reached/);
+      ).toBe("· 2 L reached");
       expect(
         screen.getByRole("button", { name: /add water/i }),
         `${ml} ml`
@@ -533,21 +531,9 @@ describe("WaterCard — an empty day's tile", () => {
       expect(only.tagName).toBe("SPAN");
       expect(only.textContent).toBe(name.replace("Log ", ""));
       expect(only.querySelector(".font-mono")).not.toBeNull();
-      // A tint of the water they add, told by its fill, with no outline.
-      expect(button).toHaveClass("bg-teal/10", "text-teal", "rounded-full");
-      expect(button.className).not.toMatch(/\bborder-/);
+      expect(button).toHaveClass("bg-muted", "text-foreground", "rounded-full");
+      expect(button).not.toHaveClass("border-teal");
     }
-  });
-
-  it("turns its quiet words near-ink once the water stands behind them", () => {
-    const { rerender } = render(
-      <WaterCard compact ml={500} targetMl={2500} onLog={vi.fn()} />
-    );
-    expect(screen.getByText(/^Tap \+ for/)).toHaveClass(
-      "text-muted-foreground"
-    );
-    rerender(<WaterCard compact ml={2000} targetMl={2500} onLog={vi.fn()} />);
-    expect(screen.getByText(/^Tap \+ for/)).toHaveClass("text-foreground/80");
   });
 
   it("is not on the full-width card, which has its own − and +", () => {
@@ -633,7 +619,7 @@ describe("WaterCard tile — the plus on an empty vs logged day", () => {
       />
     );
     expect(screen.getByRole("button", { name: "Add 500 ml" })).not.toHaveClass(
-      "@max-[8.4em]:hidden"
+      "@max-[9em]:hidden"
     );
   });
 });

@@ -51,9 +51,7 @@ it("closes once the Saved hold is over", async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
   });
-  // The result, said where Save stood: it is no longer a button to press.
-  expect(screen.getByText("Saved")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Saved/ })).toBeInTheDocument();
   await act(async () => {
     vi.advanceTimersByTime(650);
   });

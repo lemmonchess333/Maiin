@@ -1,11 +1,22 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import Sparkline from "@/components/analytics/Sparkline";
 import { haptic } from "@/lib/haptic";
-import {
-  ANALYTICS_PAGES,
-  type AnalyticsPage,
-} from "@/components/analytics/analyticsPages";
+
+/** Analytics' four deeper pages (DS3). The overview answers "how is it
+ *  going"; each page holds one discipline's charts, which used to stack
+ *  into one scroll about 4,700 px tall on a phone. */
+export type AnalyticsPage = "lifting" | "running" | "body" | "food";
+
+const ANALYTICS_PAGES: Record<
+  AnalyticsPage,
+  { title: string; detail: string }
+> = {
+  lifting: { title: "Lifting", detail: "Volume, sessions, muscles" },
+  running: { title: "Running", detail: "Distance, pace, races" },
+  body: { title: "Body", detail: "Weight trend" },
+  food: { title: "Food", detail: "Calories, macros, balance" },
+};
 
 const ORDER: AnalyticsPage[] = ["lifting", "running", "body", "food"];
 
@@ -72,7 +83,7 @@ export default function AnalyticsGoDeeper({
                 <span className="ml-auto flex min-w-min items-center gap-3">
                   {row?.value && (
                     <span className="text-right">
-                      <span className="text-h3 font-bold font-figure text-foreground">
+                      <span className="text-lg font-bold font-figure tabular-nums text-foreground">
                         {row.value}
                       </span>
                       {row.unit && (
@@ -94,5 +105,22 @@ export default function AnalyticsGoDeeper({
         })}
       </ul>
     </section>
+  );
+}
+
+/** A deeper page's way back to the overview. */
+export function AnalyticsBackRow({ onBack }: { onBack: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        haptic();
+        onBack();
+      }}
+      className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <ChevronLeft className="size-4" aria-hidden="true" />
+      Overview
+    </button>
   );
 }

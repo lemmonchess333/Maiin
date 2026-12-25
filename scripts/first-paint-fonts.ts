@@ -26,7 +26,7 @@ export const FIRST_PAINT_FONTS = [
 
 /**
  * One preload tag per first-paint font, from the emitted file names.
- * Throws when any is missing, so a renamed font file fails the
+ * Throws when any is missing, so a renamed fontsource file fails the
  * build instead of quietly dropping its preload.
  *
  * `crossorigin` is required: fonts are fetched in CORS mode even from

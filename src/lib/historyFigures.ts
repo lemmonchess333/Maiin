@@ -350,15 +350,9 @@ export function nutritionFigures(
 
   const byDate = foodDayTotals(inWindow);
   const prevByDate = foodDayTotals(inPrevious);
+  const loggedDays = Object.values(byDate);
   const prevLoggedDays = Object.values(prevByDate);
   const sortedDates = Object.keys(byDate).sort((a, b) => a.localeCompare(b));
-
-  /* Today is still being eaten. Before dinner it is half a day, and every
-     average and line ended in it as a drop. It counts as a day logged; the
-     figures leave it out until it is over, unless it is all there is. */
-  const over = sortedDates.filter((d) => d < range.todayKey);
-  const counted = over.length > 0 ? over : sortedDates;
-  const loggedDays = counted.map((d) => byDate[d]);
 
   const daysLogged = sortedDates.length;
   const prevDaysLogged = prevLoggedDays.length;
@@ -395,10 +389,10 @@ export function nutritionFigures(
       prevDaysLogged >= 7 &&
       daysLogged / days >= 0.6 &&
       prevDaysLogged / range.rangeDays >= 0.6,
-    caloriesSparkline: counted.map((d) => byDate[d].cal),
-    proteinSparkline: counted.map((d) => byDate[d].prot),
-    carbsSparkline: counted.map((d) => byDate[d].carbs),
-    fatSparkline: counted.map((d) => byDate[d].fat),
+    caloriesSparkline: sortedDates.map((d) => byDate[d].cal),
+    proteinSparkline: sortedDates.map((d) => byDate[d].prot),
+    carbsSparkline: sortedDates.map((d) => byDate[d].carbs),
+    fatSparkline: sortedDates.map((d) => byDate[d].fat),
   };
 }
 

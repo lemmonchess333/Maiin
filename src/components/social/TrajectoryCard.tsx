@@ -52,7 +52,7 @@ export default function TrajectoryCard({
   const DeltaIcon = delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus;
 
   return (
-    <div className="p-4 rounded-2xl bg-card border border-transparent surface-flat">
+    <div className="p-4 rounded-2xl bg-card border border-border/60 dark:border-transparent surface-flat">
       <div className="flex items-center gap-2 mb-3">
         <Zap className="size-5" style={{ color: THEME.chrome.text }} />
         <div className="flex-1">
@@ -79,7 +79,7 @@ export default function TrajectoryCard({
           <div className="flex flex-wrap items-baseline gap-2 mb-3">
             <span className="inline-flex items-baseline gap-1.5">
               <span
-                className="text-3xl font-figure font-extrabold"
+                className="text-3xl font-figure tabular-nums font-extrabold"
                 style={{ color: THEME.chrome.text }}
               >
                 {thisWeek.sessions}
@@ -139,7 +139,7 @@ export default function TrajectoryCard({
               <SectionLabel>Running</SectionLabel>
               {/* Stored in km, shown in the reader's unit, as the lift
                   column beside it is. */}
-              <p className="text-sm font-bold mt-0.5">
+              <p className="text-sm font-mono tabular-nums font-bold mt-0.5">
                 {storedKmLabel(thisWeek.km, distanceUnit, false, 1)}{" "}
                 <span className="text-xs text-muted-foreground font-normal">
                   {distanceUnitLabel(distanceUnit)}
@@ -148,7 +148,7 @@ export default function TrajectoryCard({
             </div>
             <div className="flex-1">
               <SectionLabel>Lifting</SectionLabel>
-              <p className="text-sm font-bold mt-0.5">
+              <p className="text-sm font-mono tabular-nums font-bold mt-0.5">
                 {Math.round(
                   liftVolumeIn(thisWeek.kg, liftUnit)
                 ).toLocaleString()}{" "}

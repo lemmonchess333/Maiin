@@ -1,7 +1,13 @@
 import { Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bookmark, ChevronRight, Plus, Timer } from "lucide-react";
-import { BikeIcon, RunIcon } from "@/components/icons/TroposIcons";
+import {
+  Bike,
+  Bookmark,
+  ChevronRight,
+  Footprints,
+  Plus,
+  Timer,
+} from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
@@ -77,12 +83,12 @@ export default function TrainQuickStartSheet({
         description="Log a session outside your plan."
         maxHeight="max-h-[82dvh]"
       >
-        <div className="overflow-y-auto px-2 pt-1 pb-4 space-y-1">
+        <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
           <Button
             variant="ghost"
             fullWidth
             onClick={() => go(EMPTY_WORKOUT_PATH)}
-            className="min-h-[52px] justify-start gap-3 rounded-xl px-2 py-3 text-left font-normal hover:bg-muted"
+            className="min-h-[52px] justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
           >
             <Plus
               className="size-5 shrink-0 text-muted-foreground"
@@ -106,9 +112,9 @@ export default function TrainQuickStartSheet({
             variant="ghost"
             fullWidth
             onClick={() => go("/run?type=freerun")}
-            className="min-h-[52px] justify-start gap-3 rounded-xl px-2 py-3 text-left font-normal hover:bg-muted"
+            className="min-h-[52px] justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
           >
-            <RunIcon
+            <Footprints
               className="size-5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
@@ -130,7 +136,7 @@ export default function TrainQuickStartSheet({
             variant="ghost"
             fullWidth
             onClick={() => go(CIRCUIT_PATH)}
-            className="min-h-[52px] justify-start gap-3 rounded-xl px-2 py-3 text-left font-normal hover:bg-muted"
+            className="min-h-[52px] justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
           >
             <Timer
               className="size-5 shrink-0 text-muted-foreground"
@@ -160,7 +166,7 @@ export default function TrainQuickStartSheet({
                 setRoutinesOpen(true);
               }}
               aria-haspopup="dialog"
-              className="min-h-[52px] justify-start gap-3 rounded-xl px-2 py-3 text-left font-normal hover:bg-muted"
+              className="min-h-[52px] justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
             >
               <Bookmark
                 className="size-5 shrink-0 text-muted-foreground"
@@ -191,9 +197,9 @@ export default function TrainQuickStartSheet({
                 setCrossTrainingOpen(true);
               }}
               aria-haspopup="dialog"
-              className="min-h-[52px] justify-start gap-3 rounded-xl px-2 py-3 text-left font-normal hover:bg-muted"
+              className="min-h-[52px] justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
             >
-              <BikeIcon
+              <Bike
                 className="size-5 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
@@ -222,7 +228,7 @@ export default function TrainQuickStartSheet({
           description="Run, edit or build reusable workouts."
           maxHeight="max-h-[82dvh]"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-2 pb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-4">
             {routinesOpen && (
               <Suspense fallback={null}>
                 <SavedRoutinesSection embedded onCountChange={setSavedCount} />

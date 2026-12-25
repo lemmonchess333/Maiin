@@ -91,7 +91,7 @@ describe("SpacePostCard — author badge", () => {
 });
 
 describe("SpacePostCard — like toggle (SOC-P2c)", () => {
-  it("renders an interactive hand when onToggleLike is provided", () => {
+  it("renders an interactive flame when onToggleLike is provided", () => {
     const onToggleLike = vi.fn();
     render(
       <SpacePostCard
@@ -112,7 +112,7 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     expect(btn.querySelector(".ds-props-pop")).not.toBeNull();
   });
 
-  it("shows the stored count plus the optimistic delta in the text colour, not gold", () => {
+  it("shows the stored count plus the optimistic delta in unified gold props tint", () => {
     render(
       <SpacePostCard
         spaceId="runners"
@@ -127,11 +127,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "3 props, remove yours" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(btn.textContent).toContain("3");
-    // Given is the filled hand in the page's ink; gold is for a best.
-    expect(btn).toHaveClass("text-foreground");
-    expect(
-      btn.querySelector('[data-icon="PropsIcon"] [fill="currentColor"]')
-    ).not.toBeNull();
+    // Unified with ActivityCard and PropsBurstOverlay on Achievement gold.
+    expect(btn).toHaveClass("text-achievement-strong");
   });
 
   it("stays read-only without onToggleLike (no button, count still shows)", () => {
@@ -147,7 +144,7 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     expect(screen.getByText("4")).toBeInTheDocument();
   });
 
-  it("does not give props when the card body is double-tapped", () => {
+  it("does not trigger an Instagram double-tap burst when the card body is double-clicked", () => {
     const onToggleLike = vi.fn();
     render(
       <SpacePostCard
@@ -161,6 +158,7 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     );
     fireEvent.doubleClick(screen.getByText("First 10K done this morning."));
     expect(onToggleLike).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("props-double-tap-burst")).toBeNull();
   });
 });
 

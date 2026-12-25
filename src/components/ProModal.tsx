@@ -268,7 +268,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
           <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4 @max-[15em]:overflow-visible">
             <div className="space-y-2 pr-8">
               <p className="text-xs font-semibold text-primary">Tropos Pro</p>
-              <h2 className="text-h2 font-extrabold text-foreground text-balance">
+              <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
                 {title}
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">

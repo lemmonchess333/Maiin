@@ -35,6 +35,7 @@ import FoodHeroCard from "../FoodHeroCard";
 import FoodMacroRow from "../FoodMacroRow";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
+import { todayIsoDate } from "@/lib/foodCelebration";
 
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ profile: { targetCalories: 2000 } }),
@@ -101,6 +102,32 @@ describe("FoodHeroCard — the targets gear has left the card", () => {
     expect(
       screen.queryByRole("link", { name: /adjust nutrition targets/i })
     ).toBeNull();
+  });
+});
+
+describe("FoodHeroCard — the metabolism bar", () => {
+  const hero = (over: Partial<EffectiveTargets>) =>
+    render(
+      <MemoryRouter>
+        <FoodHeroCard
+          selectedDate={todayIsoDate()}
+          isToday
+          dailyTargets={{ ...dailyTargets, showWarmup: true, ...over }}
+          dailyTotals={dailyTotals}
+        />
+      </MemoryRouter>
+    );
+
+  it("offers the weigh-in only when a weigh-in is what is missing", () => {
+    const { unmount } = hero({ warmupFraction: 0, warmupNeed: "firstWeighIn" });
+    expect(screen.getByText("It starts with a weigh-in.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Weigh in" })).toBeVisible();
+    unmount();
+    hero({ warmupFraction: 0.2, warmupNeed: "food" });
+    expect(
+      screen.getByText("It needs food logged on more days.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Weigh in" })).toBeNull();
   });
 });
 
@@ -245,7 +272,7 @@ describe("FoodHeroCard — the day's fuel label", () => {
   });
 });
 
-describe("FoodHeroCard — the wheel", () => {
+describe("FoodHeroCard — the wheel is on the page", () => {
   function renderToday() {
     return render(
       <MemoryRouter>
@@ -260,9 +287,9 @@ describe("FoodHeroCard — the wheel", () => {
     );
   }
 
-  it("draws the wheel at its page size, with no box of its own", () => {
-    // Food11 call 2: it was 176px in a card. In light the page's own
-    // day card (`food-day-card`) holds it with the week and the macros.
+  it("draws the wheel at its page size, in no card", () => {
+    // Food11 call 2. It stood in a card, 176px, a quarter of the first
+    // screen.
     renderToday();
     const wheel = ringButton();
     expect(wheel).toHaveClass("w-[264px]");
@@ -344,7 +371,7 @@ describe("FoodHeroCard — the wheel waits for a logged food's flight", () => {
   });
 });
 
-describe("FoodHeroCard — nothing is drawn behind the wheel", () => {
+describe("FoodHeroCard — the wheel and its warm ambient glow", () => {
   const hero = () =>
     render(
       <MemoryRouter>
@@ -357,13 +384,13 @@ describe("FoodHeroCard — nothing is drawn behind the wheel", () => {
       </MemoryRouter>
     );
 
-  /* The owner took the light behind the wheel off on 23 November; it came
-     back with a speed change three weeks later, with a test of its own. */
-  it("has no glow behind it, and no purple on it", () => {
+  it("draws the warm .food-hero-glow behind the wheel and keeps purple off it", () => {
     const { container } = hero();
     const box = container.querySelector("[data-hero]") as HTMLElement;
     expect(box, "the hero").toBeTruthy();
-    expect(container.innerHTML).not.toContain("glow");
+    const glow = box.querySelector(".food-hero-glow");
+    expect(glow, "ambient nutrition glow").toBeTruthy();
+    expect(glow).toHaveAttribute("aria-hidden", "true");
     expect(container.innerHTML).not.toContain("--primary");
   });
 

@@ -199,9 +199,7 @@ describe("the words on them", () => {
     expect(foot).toHaveLength(5);
     expect(css).toContain("--muted-foreground: 240 6% 88%;");
     expect(css).toContain("height: calc(var(--safe-top) + 170px);");
-    expect(css).toContain(
-      "height: calc(var(--cover-words, 230px) + 150px + var(--cover-foot, 0px));"
-    );
+    expect(css).toContain("height: calc(var(--cover-words, 230px) + 150px);");
   });
 
   it("draws Train's card at the size measured here, with no header shade", () => {

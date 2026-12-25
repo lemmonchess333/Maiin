@@ -5,16 +5,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { HeartPulse } from "lucide-react";
+import { AlertTriangle, Footprints } from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
+import SectionHeading from "@/components/ui/SectionHeading";
 import HealthRunsSetting from "@/components/settings/HealthRunsSetting";
-import {
-  SettingsGroup,
-  SettingsItem,
-  SettingsRow,
-} from "@/components/settings/SettingsList";
 import { Toggle } from "@/components/ui/Toggle";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { haptic } from "@/lib/haptic";
@@ -43,6 +39,10 @@ import {
 } from "@/lib/watchRunBridge";
 import { isNativePlatform } from "@/lib/platform";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
+
+const ROW =
+  "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted chip-edge";
+const LABEL = "min-w-[min(100%,8em)] flex-1";
 
 /** Apple Health choices remain independent: steps, runs added from
  *  Health (Run31), Watch HR, and export. A build without connected
@@ -309,7 +309,7 @@ export default function HealthSection({
   return (
     <AccordionSection
       inline={inline}
-      icon={<HeartPulse className="size-5 text-primary" />}
+      icon={<Footprints className="size-5 text-primary" />}
       title="Apple Health"
       subtitle={
         CONNECTED_TRAINING_RELEASED
@@ -317,165 +317,177 @@ export default function HealthSection({
           : "Steps, and runs from Apple Health"
       }
     >
-      <SettingsGroup title="Steps">
-        {pending && (
-          <SettingsItem>
-            <Skeleton className="h-[2.625rem] w-full rounded-lg" />
-          </SettingsItem>
-        )}
+      <div className="space-y-3">
+        <SectionHeading size="compact">Steps</SectionHeading>
+        {pending && <Skeleton className="h-[4.5rem] w-full rounded-lg" />}
         {!pending && status === "unavailable" && (
-          <SettingsRow
-            label="Not available here"
-            description="Step tracking uses Apple Health, available in the Tropos iOS app."
-          />
+          <div className="p-4 rounded-lg bg-muted chip-edge">
+            <p className="text-sm text-foreground">Not available here</p>
+            <p className="text-xs text-muted-foreground">
+              Step tracking uses Apple Health, available in the Tropos iOS app.
+            </p>
+          </div>
         )}
         {!pending && status === "unprompted" && (
-          <SettingsRow
-            label="Connect Apple Health"
-            description="Food checks your activity level against a week of your steps."
-            trailing={
-              <Button
-                variant="primary"
-                onClick={() => {
-                  haptic("light");
-                  void connect();
-                }}
-              >
-                Connect
-              </Button>
-            }
-          />
+          <div className={ROW}>
+            <div className={LABEL}>
+              <p className="text-sm text-foreground">Connect Apple Health</p>
+              <p className="text-xs text-muted-foreground">
+                Food checks your activity level against a week of your steps.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              className="ml-auto"
+              onClick={() => {
+                haptic("light");
+                void connect();
+              }}
+            >
+              Connect
+            </Button>
+          </div>
         )}
         {!pending && connected && (
-          <SettingsRow
-            label="Apple Health connected"
-            description="Steps refresh when you open Tropos."
-            value={
-              <span className="font-semibold text-foreground">
-                {(steps ?? 0).toLocaleString()}
-              </span>
-            }
-          />
+          <div className={ROW}>
+            <div className={LABEL}>
+              <p className="text-sm text-foreground">Apple Health connected</p>
+              <p className="text-xs text-muted-foreground">
+                Steps refresh when you open Tropos.
+              </p>
+            </div>
+            <span className="ml-auto text-sm font-mono tabular-nums font-semibold text-foreground">
+              {(steps ?? 0).toLocaleString()}
+            </span>
+          </div>
         )}
-      </SettingsGroup>
-      {!pending && status === "ambiguous" && (
-        <Banner
-          variant="warning"
-          title="No steps yet"
-          description="If your steps stay at zero, allow Tropos to read steps in Settings → Health → Data Access & Devices → Tropos."
-          action={
-            <Button
-              variant="secondary"
-              onClick={() => void openHealthSettings()}
-            >
-              Open Settings
-            </Button>
-          }
-        />
-      )}
+        {!pending && status === "ambiguous" && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted"
+          >
+            <AlertTriangle className="size-4 mt-[2px] shrink-0 text-warning-strong" />
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-foreground">
+                No steps yet
+              </p>
+              <p className="text-xs leading-snug text-muted-foreground">
+                If your steps stay at zero, allow Tropos to read steps in
+                Settings → Health → Data Access &amp; Devices → Tropos.
+              </p>
+              <Button variant="ghost" onClick={() => void openHealthSettings()}>
+                Open settings
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
-      <SettingsGroup title="Runs">
+      <div className="space-y-3">
+        <SectionHeading size="compact">Runs</SectionHeading>
         <HealthRunsSetting />
-      </SettingsGroup>
+      </div>
 
       {CONNECTED_TRAINING_RELEASED && (
-        <SettingsGroup
-          title="Apple Watch"
-          footer={
-            <>
-              {watch && !watch.available && (
-                <span className="block">
-                  {isNativePlatform()
-                    ? "Apple Watch companion needs a supported Tropos iPhone app and a paired Watch."
-                    : "Apple Watch companion is available in the Tropos iPhone app."}
-                </span>
-              )}
-              {watch?.available && !watch.paired && (
-                <span className="block">
-                  Pair an Apple Watch with this iPhone, then return here.
-                </span>
-              )}
-              {watch?.available && watch.paired && !watch.installed && (
-                <span className="block">
-                  Install Tropos on your Apple Watch using the Watch app on
-                  iPhone.
-                </span>
-              )}
-              {watchEnabled && (
-                <span className="block">
-                  No heart rate yet? Check Settings → Health → Data Access &amp;
-                  Devices → Tropos. Apple does not disclose whether a heart rate
-                  read was denied.
-                </span>
-              )}
-            </>
-          }
-        >
-          <SettingsRow
-            label="Use Apple Watch"
-            description="The iPhone owns your session. During runs the Watch shows pace, distance, heart rate and steps; during workouts it logs sets and times rest."
-            trailing={
-              <Toggle
-                checked={watchEnabled}
-                label="Use Apple Watch"
-                disabled={
-                  loading ||
-                  failed ||
-                  !!busy ||
-                  !uid ||
-                  !watch ||
-                  (!watchEnabled && !watchReady)
-                }
-                onChange={() => void handleWatchToggle()}
-              />
-            }
-          >
-            <span className="mt-1 block text-xs font-medium text-foreground">
-              {watchStatusText}
-            </span>
-          </SettingsRow>
-        </SettingsGroup>
+        <div className="space-y-3">
+          <SectionHeading size="compact">Apple Watch</SectionHeading>
+          <div className={ROW}>
+            <div className={LABEL}>
+              <p className="text-sm text-foreground">Use Apple Watch</p>
+              <p className="text-xs text-muted-foreground">
+                The iPhone owns your session. During runs the Watch shows pace,
+                distance, heart rate and steps; during workouts it logs sets and
+                times rest.
+              </p>
+              <p className="text-xs font-medium text-foreground mt-1">
+                {watchStatusText}
+              </p>
+            </div>
+            <Toggle
+              className="ml-auto"
+              checked={watchEnabled}
+              label="Use Apple Watch"
+              disabled={
+                loading ||
+                failed ||
+                !!busy ||
+                !uid ||
+                !watch ||
+                (!watchEnabled && !watchReady)
+              }
+              onChange={() => void handleWatchToggle()}
+            />
+          </div>
+          {watch && !watch.available && (
+            <p className="text-xs text-muted-foreground px-1">
+              {isNativePlatform()
+                ? "Apple Watch companion needs a supported Tropos iPhone app and a paired Watch."
+                : "Apple Watch companion is available in the Tropos iPhone app."}
+            </p>
+          )}
+          {watch?.available && !watch.paired && (
+            <p className="text-xs text-muted-foreground px-1">
+              Pair an Apple Watch with this iPhone, then return here.
+            </p>
+          )}
+          {watch?.available && watch.paired && !watch.installed && (
+            <p className="text-xs text-muted-foreground px-1">
+              Install Tropos on your Apple Watch using the Watch app on iPhone.
+            </p>
+          )}
+          {watchEnabled && (
+            <p className="text-xs text-muted-foreground px-1">
+              No heart rate yet? Check Settings → Health → Data Access &amp;
+              Devices → Tropos. Apple does not disclose whether a heart rate
+              read was denied.
+            </p>
+          )}
+        </div>
       )}
 
       {(CONNECTED_TRAINING_RELEASED || showPendingExports) && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {CONNECTED_TRAINING_RELEASED && (
             <>
-              <SettingsGroup title="Save workouts">
-                <SettingsRow
-                  label="Save workouts to Apple Health"
-                  description="Add a completed Tropos run to Apple Health after it syncs. This choice is separate from Watch heart rate."
-                  trailing={
-                    <Toggle
-                      checked={
-                        writeAvailable === true &&
-                        prefs.saveWorkoutsToHealth &&
-                        !!uid &&
-                        !isWorkoutExportLocallyDisabled(uid)
-                      }
-                      label="Save workouts to Apple Health"
-                      disabled={loading || failed || !!busy || !writeAvailable}
-                      onChange={() => void handleExportToggle()}
-                    />
-                  }
-                >
+              <SectionHeading size="compact">Save workouts</SectionHeading>
+              <div className={ROW}>
+                <div className={LABEL}>
+                  <p className="text-sm text-foreground">
+                    Save workouts to Apple Health
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Add a completed Tropos run to Apple Health after it syncs.
+                    This choice is separate from Watch heart rate.
+                  </p>
                   {writeAvailable === false && (
-                    <span className="mt-1 block text-xs font-medium text-foreground">
+                    <p className="text-xs font-medium text-foreground mt-1">
                       Not available here
-                    </span>
+                    </p>
                   )}
                   {writeAvailable === true &&
                     prefs.saveWorkoutsToHealth &&
                     !!uid &&
                     !isWorkoutExportLocallyDisabled(uid) && (
-                      <span className="mt-1 block text-xs font-medium text-foreground">
+                      <p className="text-xs font-medium text-foreground mt-1">
                         {writeAuthorization === "authorized"
                           ? "Ready to save synced runs"
                           : "Apple Health access needs attention"}
-                      </span>
+                      </p>
                     )}
-                </SettingsRow>
-              </SettingsGroup>
+                </div>
+                <Toggle
+                  className="ml-auto"
+                  checked={
+                    writeAvailable === true &&
+                    prefs.saveWorkoutsToHealth &&
+                    !!uid &&
+                    !isWorkoutExportLocallyDisabled(uid)
+                  }
+                  label="Save workouts to Apple Health"
+                  disabled={loading || failed || !!busy || !writeAvailable}
+                  onChange={() => void handleExportToggle()}
+                />
+              </div>
               {writeAvailable === true &&
                 prefs.saveWorkoutsToHealth &&
                 !!uid &&
@@ -527,7 +539,7 @@ export default function HealthSection({
                       >
                         {writeAuthorization === "notDetermined"
                           ? "Allow access"
-                          : "Open Settings"}
+                          : "Open settings"}
                       </Button>
                     }
                   />
@@ -535,49 +547,44 @@ export default function HealthSection({
             </>
           )}
           {showPendingExports && (
-            <SettingsGroup>
-              <SettingsItem className="space-y-3">
-                <div>
-                  <p className="text-base font-medium text-foreground">
-                    {pendingExports} Apple Health{" "}
-                    {pendingExports === 1 ? "update" : "updates"} pending
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Check your connection and Apple Health access, then retry. A
-                    run already saved in Tropos stays saved while this waits.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    disabled={!!busy}
-                    onClick={() => void retryExports()}
-                  >
-                    Try again
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    onClick={() => void openHealthSettings()}
-                  >
-                    Open Settings
-                  </Button>
-                </div>
-              </SettingsItem>
-            </SettingsGroup>
+            <div className="p-3 rounded-lg bg-muted space-y-2 chip-edge">
+              <p className="text-sm font-medium text-foreground">
+                {pendingExports} Apple Health{" "}
+                {pendingExports === 1 ? "update" : "updates"} pending
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Check your connection and Apple Health access, then retry. A run
+                already saved in Tropos stays saved while this waits.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={!!busy}
+                  onClick={() => void retryExports()}
+                >
+                  Try again
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => void openHealthSettings()}
+                >
+                  Open settings
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       )}
 
       {CONNECTED_TRAINING_RELEASED && failed && (
-        <Banner
-          variant="neutral"
-          title="Couldn’t load your connected training choices."
-          action={
-            <Button variant="secondary" onClick={retry}>
-              Try again
-            </Button>
-          }
-        />
+        <div className="p-3 rounded-lg bg-muted space-y-2 chip-edge">
+          <p className="text-sm text-foreground">
+            Couldn’t load your connected training choices.
+          </p>
+          <Button variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+        </div>
       )}
     </AccordionSection>
   );

@@ -67,9 +67,7 @@ describe("History — Lifetime figures", () => {
 
     // Anchors the count, so a fourth tile added without a unit fails here
     // rather than silently passing the assertions below.
-    const figures = section.match(
-      /<dd className="[^"]*font-extrabold font-figure\b/g
-    );
+    const figures = section.match(/font-extrabold font-figure tabular-nums/g);
     expect(figures?.length, "expected three lifetime figures").toBe(3);
 
     const units = section.match(

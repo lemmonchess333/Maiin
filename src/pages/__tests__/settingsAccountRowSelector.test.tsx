@@ -4,10 +4,12 @@
  *
  * `offlineQueueIsolation.auth.spec.ts` signs out through the app's own UI:
  * Home → Settings → the Account row → Sign out. It finds the Account row by
- * the row's own words. It went by the line under the name until 24 December
- * 2026, which was rewritten twice and is gone now that a row is one line;
- * the first time, the spec's regex matched nothing and the journey timed
- * out in the emulator job, which is the only place it runs.
+ * the row's description. When the Settings pass rewrote the list, the
+ * description changed from "Sign out, delete account" to "Email, password,
+ * sign out", and the spec's regex matched nothing: the journey timed out
+ * in the emulator job, which is the only place it runs. (It changed again
+ * with Trim1 call 7, to "Plan, sign-in, your data", and this test is what
+ * said so.)
  *
  * So the regex is read out of the spec here and run against the rendered
  * list. If either side moves, this fails in the unit suite.
@@ -27,24 +29,6 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isInTrial: false, trialDaysLeft: 0, tier: "free" }),
-}));
-vi.mock("@/hooks/RemindersProvider", () => {
-  const off = () => ({
-    reminders: { enabled: false },
-    prefs: { enabled: false },
-  });
-  return {
-    useMealReminders: off,
-    useWorkoutReminders: off,
-    useStreakReminder: off,
-    useReviewReminder: off,
-  };
-});
-vi.mock("@/hooks/useShoes", () => ({
-  useShoes: () => ({ shoes: [], loading: false, error: null }),
-}));
-vi.mock("@/hooks/useSteps", () => ({
-  useSteps: () => ({ status: "unavailable", pending: false }),
 }));
 vi.mock("@/components/settings/SettingsAvatar", () => ({
   default: () => null,

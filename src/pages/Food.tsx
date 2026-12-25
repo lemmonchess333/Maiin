@@ -58,7 +58,7 @@ import {
 } from "@/lib/nlFoodParser";
 import type { ParsedFood, FoodSuggestion } from "@/lib/nlFoodParser";
 import { modelNumber, parseModelNumber, safeNum } from "@/lib/foodParseHelpers";
-import { Pencil, X } from "lucide-react";
+import { BookOpen, Pencil, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 const FoodAnalyzer = lazyRetry(() => import("@/components/FoodAnalyzer"));
 /* The sheets a tap opens load with the tap, not with the page: Food's
@@ -129,9 +129,6 @@ import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
 import FoodHeroCard from "@/components/food/FoodHeroCard";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
-import MetabolismCard from "@/components/food/MetabolismCard";
-import MyFoodsRow from "@/components/food/MyFoodsRow";
-import { StepActivityOffer } from "@/components/food/StepActivityOfferCard";
 import FoodLogFlight from "@/components/food/FoodLogFlight";
 import { useFoodLogFlight } from "@/hooks/useFoodLogFlight";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
@@ -2519,7 +2516,7 @@ export default function Food() {
         actions={<FoodTargetsLink />}
         banner={<FoodOfflineBanner />}
       >
-        {mealsError ? readError : <FoodSkeleton header={false} />}
+        {mealsError ? readError : <FoodSkeleton />}
       </PageShell>
     );
   }
@@ -2556,7 +2553,7 @@ export default function Food() {
         <m.div
           data-testid="food-hero-swipe-zone"
           data-no-page-swipe
-          className="food-day-card space-y-4 touch-pan-y"
+          className="space-y-4 touch-pan-y"
           style={{ x: daySwipe.offsetX }}
           {...daySwipe.bindProps}
         >
@@ -2592,10 +2589,6 @@ export default function Food() {
           )}
         </m.div>
       </m.div>
-      {/* Last week's steps against the activity level the target assumes
-          (whole-app grill Q31): an offer of the level they fall in, beside
-          the target it changes. Phone only; never on the web. */}
-      {isToday && <StepActivityOffer targets={dailyTargets} />}
       <FoodLogFlight
         flight={foodFlight}
         onArrive={logFlight.arrive}
@@ -2877,7 +2870,6 @@ export default function Food() {
       {finishLeft && (
         <FinishDayRow
           count={finishFoods.length}
-          foods={finishFoods.map((s) => s.food.name)}
           onOpen={() => {
             trackFoodEvent("food_fits_opened", {
               itemCount: finishFoods.length,
@@ -3014,7 +3006,7 @@ export default function Food() {
           mealSlotFor, shown in each row's caption, and moved via the
           row's edit sheet. Targeting a slot for NEW logs stays on the
           composer pills. */}
-      <m.div variants={pageItemVariant} className="space-y-4">
+      <m.div variants={pageItemVariant} className="space-y-3">
         {/* Keyed by day, as the hero above is: a new day is a new list,
             not the old day's rows folding away among the new ones, sliding
             in from the direction stepped on the date bar. */}
@@ -3075,16 +3067,25 @@ export default function Food() {
         </SectionErrorBoundary>
 
         {uid && (
-          <MyFoodsRow
-            count={keptFoodCount}
-            onOpen={() => {
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => {
               haptic("light");
               setMyFoodsOpen(true);
             }}
-          />
+          >
+            <BookOpen className="size-4" aria-hidden="true" />
+            <span>
+              My foods &amp; recipes
+              {keptFoodCount > 0 && (
+                <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
+                  ({keptFoodCount})
+                </span>
+              )}
+            </span>
+          </Button>
         )}
-
-        {isToday && <MetabolismCard targets={dailyTargets} />}
       </m.div>
 
       {/* The page's one Pro offer, under the diary (owner, 28 November

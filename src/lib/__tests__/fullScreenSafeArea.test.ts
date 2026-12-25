@@ -41,10 +41,9 @@ const CLEARS_STATUS_BAR = /--safe-top|safe-area-pt|safe-area-inset-top/;
 
 /** Each route App.tsx renders outside Layout, and the file that pads it. */
 const OUTSIDE_LAYOUT: Record<string, string> = {
-  // The three legal pages stand in one shell, whose bar pads itself.
-  "/privacy": "components/legal/LegalPage.tsx",
-  "/terms": "components/legal/LegalPage.tsx",
-  "/support": "components/legal/LegalPage.tsx",
+  "/privacy": "pages/PrivacyPolicy.tsx",
+  "/terms": "pages/TermsOfService.tsx",
+  "/support": "pages/Support.tsx",
   // Signed out, a shared post's public page; signed in, the same path is
   // ActivityPost inside Layout.
   "/activity/:activityId": "pages/PublicPost.tsx",

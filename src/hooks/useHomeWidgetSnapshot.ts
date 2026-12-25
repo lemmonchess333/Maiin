@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent } from "react";
 import type { HomeWidgetInput } from "@/lib/homeWidgetSnapshot";
 import { isNativePlatform } from "@/lib/platform";
-import { rememberWidgetInput } from "@/lib/widgetPreview";
 import { logger } from "@/lib/logger";
 
 /** The snapshot's builder and its writer, loaded once and on a phone only:
@@ -34,10 +33,7 @@ export function useHomeWidgetSnapshot(
   input: Omit<HomeWidgetInput, "nowMs"> | null
 ): void {
   const write = useEffectEvent(() => {
-    if (!input) return;
-    // Settings draws the widgets from the same figures, on the web too.
-    rememberWidgetInput(input);
-    if (!isNativePlatform()) return;
+    if (!input || !isNativePlatform()) return;
     const nowMs = Date.now();
     void loadWriter()
       .then(([{ homeWidgetSnapshot }, { writeHomeWidgetSnapshot }]) =>

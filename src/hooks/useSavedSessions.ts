@@ -16,8 +16,6 @@ import {
   type SavedSessionSource,
 } from "@/lib/savedSessions";
 import {
-  CACHED_ANSWER_WAIT_MS,
-  answerIsFinal,
   isDepartedAccount,
   keepStream,
   lingerStream,
@@ -29,8 +27,6 @@ interface StreamSnapshot<T> {
   answered: boolean;
   failed: boolean;
   authoritative: boolean;
-  /** The answer is the one to draw totals from (`SavedSessionsResult`). */
-  settled: boolean;
 }
 
 const PENDING_SNAPSHOT: StreamSnapshot<never> = {
@@ -38,7 +34,6 @@ const PENDING_SNAPSHOT: StreamSnapshot<never> = {
   answered: false,
   failed: false,
   authoritative: false,
-  settled: false,
 };
 
 interface GenericWindow {
@@ -177,9 +172,6 @@ function attachStream<T, W>(
       answered: false,
       failed: false,
       authoritative: false,
-      // What was on screen as the answer stays on screen while it is asked
-      // again.
-      settled: stream.snapshot.settled,
     };
     emitStream(stream as SharedStream);
   }
@@ -189,11 +181,9 @@ function attachStream<T, W>(
   const answers: Array<{
     docs: { id: string; data: () => Record<string, unknown> }[];
     authoritative: boolean;
-    final: boolean;
   } | null> = queries.map(() => null);
   let readFailed = false;
   let wasAnswered = false;
-  let wait: ReturnType<typeof setTimeout> | undefined;
 
   stream.unsubscribes = queries.map((q, index) =>
     onSnapshot(
@@ -205,7 +195,6 @@ function attachStream<T, W>(
           docs: snap.docs,
           authoritative:
             !snap.metadata?.fromCache && !snap.metadata?.hasPendingWrites,
-          final: answerIsFinal(snap.metadata?.fromCache),
         };
         // A partial answer cannot prove that a day has no run. Wait for
         // both event-day and legacy completion-time reads before exposing
@@ -229,21 +218,11 @@ function attachStream<T, W>(
         stream.full ||=
           limit !== null &&
           complete.some((answer) => answer.docs.length >= limit);
-        const settled =
-          stream.snapshot.settled || complete.every((answer) => answer.final);
-        if (settled) clearTimeout(wait);
-        else
-          wait ??= setTimeout(() => {
-            if (stream.gen !== myGen) return;
-            stream.snapshot = { ...stream.snapshot, settled: true };
-            emitStream(stream as SharedStream);
-          }, CACHED_ANSWER_WAIT_MS);
         stream.snapshot = {
           items,
           answered: true,
           failed: false,
           authoritative: complete.every((answer) => answer.authoritative),
-          settled,
         };
         if (stream.full) releaseUncovered(stream as SharedStream);
         emitStream(stream as SharedStream);
@@ -256,14 +235,12 @@ function attachStream<T, W>(
         // rows already shown stay; another account's never do.
         if (stream.gen !== myGen) return;
         readFailed = true;
-        clearTimeout(wait);
         const held = stream.snapshot;
         stream.snapshot = {
           items: held.items,
           answered: true,
           failed: true,
           authoritative: false,
-          settled: true,
         };
         // A failed stream covers nobody (`findCoveringStream`), so a borrower
         // left on it would find no stream at all and load for good.
@@ -276,7 +253,6 @@ function attachStream<T, W>(
       }
     )
   );
-  stream.unsubscribes.push(() => clearTimeout(wait));
 }
 
 function findCoveringStream<T, W>(
@@ -401,8 +377,6 @@ function subscribeSessionStream<T, W>(
           ? {
               ...PENDING_SNAPSHOT,
               items: projectWindow(source, held.items, window),
-              // As in `attachStream`: a total drawn from these rows stays.
-              settled: held.settled,
             }
           : (PENDING_SNAPSHOT as StreamSnapshot<T>),
         directListeners: new Set(),
@@ -509,11 +483,6 @@ export interface SavedSessionsResult<T> {
    *  reader that saves what it derives (the streak) waits for this, or it
    *  would save a figure computed from that one session alone. */
   answered: boolean;
-  /** The answer is the server's, or the cache's when no other is coming
-   *  (offline, or four seconds online). A phone new to the account has only
-   *  some sessions cached, so a total drawn on `answered` counted up through
-   *  wrong figures: a screen that shows a count or a sum waits for this. */
-  settled: boolean;
   /** The last read threw and there is nothing to show: "we couldn't load
    *  these", which is otherwise the same empty list as "there are none". */
   failed: boolean;
@@ -639,7 +608,6 @@ export function useSavedSessions<T, W>(
     loading:
       active && !answered && !hasQueuedCreate(account, source.collection),
     answered,
-    settled: active && snapshot.settled,
     failed: failed && items.length === 0,
     readFailed: answered && failed,
     evidenceReady:

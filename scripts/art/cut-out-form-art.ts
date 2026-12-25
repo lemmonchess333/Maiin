@@ -16,8 +16,7 @@
  * when that frame changes and its cut-out was not regenerated.
  *
  * Black-background sets are keyed out by keying.ts (`cutoutWebp`), which
- * also trims each to its content and scales it to fit 480 px. Where the
- * finished card meets the ground is measured for its shadow.
+ * also trims each to its content and scales it to fit 480 px.
  * A reviewed transparent source can be supplied in
  * docs/exercise-art/cutout-sources/<id>.json. Its image and reference hashes
  * must match; this preserves imagegen/artist edits when regenerating cards.
@@ -30,7 +29,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import sharp from "sharp";
-import { cutoutWebp, groundOfCard } from "./keying";
+import { cutoutWebp } from "./keying";
 import {
   FORM_ART_CUTOUTS,
   type FormArtCutout,
@@ -117,7 +116,6 @@ async function main() {
         source,
         sourceSha256: sha256(sourceBytes),
         sha256: sha256(webp),
-        ...(await groundOfCard(webp)),
       },
     ]);
     console.log(

@@ -8,7 +8,7 @@ import {
   type ExerciseDemo,
 } from "@/lib/exerciseDemo";
 import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import { Spinner } from "@/components/ui/Spinner";
 import ExerciseDemoPlayer from "@/components/ExerciseDemoPlayer";
 import ExerciseRigDemo from "@/components/ExerciseRigDemo";
@@ -21,7 +21,6 @@ import {
 import MuscleKey from "@/components/MuscleKey";
 import { EXERCISES } from "@/lib/exercises";
 import { Button } from "@/components/ui/Button";
-import { cn } from "@/lib/utils";
 import BodyMapGlow from "@/components/BodyMapGlow";
 
 // Exercise "form" / demo content — muscle diagrams, primary/secondary
@@ -160,9 +159,7 @@ function ExerciseFormContent({
         <p className="text-sm text-muted-foreground">
           No demo available for this exercise
         </p>
-        <p className="text-base font-semibold text-foreground">
-          {exerciseName}
-        </p>
+        <p className="text-lg font-semibold text-foreground">{exerciseName}</p>
       </div>
     );
   }
@@ -209,6 +206,20 @@ function ExerciseFormContent({
 
   return (
     <div>
+      {/* Metadata tags */}
+      <div className="flex flex-wrap items-center gap-2">
+        {demo.category && (
+          <span className="inline-flex items-center justify-center whitespace-nowrap h-7 px-3 rounded-full text-small font-semibold text-white bg-lifting-fill">
+            {demo.category}
+          </span>
+        )}
+        {demo.equipment && (
+          <span className="inline-flex items-center justify-center whitespace-nowrap h-7 px-3 rounded-full text-small font-medium border-[1.5px] border-border text-foreground/80">
+            {demo.equipment}
+          </span>
+        )}
+      </div>
+
       {/* Hero visual. When the exercise has a demo, the auto-playing
           crossfade loop IS the single body (no Start/Finish toggle, it just
           plays); muscles worked are conveyed by the pills below. The `key`
@@ -278,7 +289,7 @@ function ExerciseFormContent({
                     <BodyMapGlow
                       data={[{ name: "Glow", muscles: primaryMapped }]}
                       type="anterior"
-                      color={dataColour("lifting")}
+                      color={THEME.lifting}
                       opacity={0.4}
                       blur={7}
                       width={showBoth ? "100%" : "160px"}
@@ -296,10 +307,7 @@ function ExerciseFormContent({
                     }}
                     svgStyle={{ maxHeight: "100%", maxWidth: "100%" }}
                     type="anterior"
-                    highlightedColors={[
-                      dataColour("lifting", 0.6),
-                      dataColour("lifting"),
-                    ]}
+                    highlightedColors={[THEME.liftingLight, THEME.lifting]}
                   />
                 </div>
                 <p
@@ -329,7 +337,7 @@ function ExerciseFormContent({
                     <BodyMapGlow
                       data={[{ name: "Glow", muscles: primaryMapped }]}
                       type="posterior"
-                      color={dataColour("lifting")}
+                      color={THEME.lifting}
                       opacity={0.4}
                       blur={7}
                       width={showBoth ? "100%" : "160px"}
@@ -347,10 +355,7 @@ function ExerciseFormContent({
                     }}
                     svgStyle={{ maxHeight: "100%", maxWidth: "100%" }}
                     type="posterior"
-                    highlightedColors={[
-                      dataColour("lifting", 0.6),
-                      dataColour("lifting"),
-                    ]}
+                    highlightedColors={[THEME.liftingLight, THEME.lifting]}
                   />
                 </div>
                 <p
@@ -409,7 +414,7 @@ function ExerciseFormContent({
               type="button"
               onClick={() => setShowInstructions(!showInstructions)}
               aria-expanded={showInstructions}
-              className="flex min-h-[44px] items-center gap-2 text-base font-bold text-foreground"
+              className="flex min-h-[44px] items-center gap-2 text-lg font-bold text-foreground"
             >
               {showInstructions ? (
                 <>
@@ -423,30 +428,24 @@ function ExerciseFormContent({
               )}
             </button>
           ) : (
-            <p className="text-base font-bold text-foreground">How to do it</p>
+            <p className="text-lg font-bold text-foreground">Instructions</p>
           )}
           {setupInstructions && setupInstructions.length > 0 && (
-            <p className="mt-3 text-body text-foreground">
+            <p className="mt-3 text-body text-foreground/80 leading-relaxed">
               <span className="font-semibold">Preparation: </span>
               {setupInstructions.join(" ")}
             </p>
           )}
           {visibleSteps.length > 0 && (
-            <div className="mt-3 flex flex-col gap-5">
+            <div className="flex flex-col gap-4 mt-3">
               {visibleSteps.map((step, i) => {
                 const live = beats !== null && i === activeStep;
                 return (
-                  <div key={i} className="flex items-start gap-2.5">
+                  <div key={i} className="flex gap-2.5">
                     {beats && (
                       <Button
                         variant="ghost"
-                        /* 44px to tap and a line tall to look at: the
-                           number stands on its step's first line, in px as
-                           the target is. */
-                        className={cn(
-                          "-my-[9px] -ml-[12px] h-[44px] w-[44px] shrink-0 px-0 text-base font-mono tabular-nums",
-                          live ? "text-lifting-strong" : "text-muted-foreground"
-                        )}
+                        className="shrink-0 font-mono tabular-nums px-3"
                         aria-label={`Show frame ${i + 1}: ${beats[i].label}`}
                         aria-describedby={`${cueId}-${i}`}
                         aria-current={live ? "step" : undefined}
@@ -478,8 +477,8 @@ function ExerciseFormContent({
                       id={`${cueId}-${i}`}
                       className={
                         live
-                          ? "text-body font-semibold text-foreground"
-                          : "text-body text-foreground"
+                          ? "text-body text-foreground leading-relaxed motion-safe:transition-colors"
+                          : "text-body text-foreground/80 leading-relaxed motion-safe:transition-colors"
                       }
                     >
                       {step}
@@ -527,7 +526,7 @@ function ExerciseFormContent({
             commonMistakes &&
             commonMistakes.length > 0 && (
               <div className="mt-4">
-                <p className="text-small font-semibold text-foreground">
+                <p className="text-micro text-muted-foreground">
                   Common mistakes
                 </p>
                 <ul className="mt-1.5 space-y-1">

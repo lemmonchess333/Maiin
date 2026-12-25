@@ -2,8 +2,6 @@ import { useId, type ReactNode } from "react";
 import { Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { CircleSummary } from "@/features/goalSpace/useGoalSpaces";
-import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
-import { cn } from "@/lib/utils";
 
 /**
  * One of the person's Circles on Together, as a compact row: the Circle's
@@ -42,17 +40,14 @@ export default function CircleRow({
 }) {
   const titleId = useId();
   return (
-    <li className="row-divider p-3 space-y-3 [--row-start:calc(1.75rem+12px)]">
+    <li className="p-3 space-y-3">
       {/* The step drops under the name, at the right, once the name would
           be narrower than 10em beside it (larger text on a narrow phone). */}
       <div className="flex flex-wrap items-center justify-end gap-x-[8px] gap-y-1">
         <button
           type="button"
           onClick={() => void onOpen(circle)}
-          className={cn(
-            "min-w-[min(10em,100%)] flex-1 min-h-[44px] flex items-center gap-[12px] text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-            PRESS_BUTTON
-          )}
+          className="min-w-[min(10em,100%)] flex-1 min-h-[44px] flex items-center gap-[12px] text-left rounded-xl active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <Users
             aria-hidden

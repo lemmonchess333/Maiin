@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDarkStage } from "@/hooks/useDarkStage";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { WELCOME_PHOTOS, WELCOME_PHOTO_HOLD_MS } from "@/lib/welcomePhotos";
 
@@ -17,8 +16,6 @@ import { WELCOME_PHOTOS, WELCOME_PHOTO_HOLD_MS } from "@/lib/welcomePhotos";
  */
 export default function WelcomePhotos() {
   const reduced = useReducedMotion();
-  // The phone's clock is over the photographs, which are dark in both themes.
-  useDarkStage();
   const [shown, setShown] = useState(0);
   const [ready, setReady] = useState<ReadonlySet<number>>(() => new Set());
   const readyRef = useRef(ready);

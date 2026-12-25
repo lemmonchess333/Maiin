@@ -183,7 +183,11 @@ describe("RollingWeeksAhead", () => {
     );
     expect(intro.querySelector(".font-mono")).toHaveTextContent("12");
     const first = within(await open()).getAllByRole("listitem")[0];
-    expect(first.querySelectorAll(".font-mono").length).toBeGreaterThan(0);
+    expect(
+      Array.from(first.querySelectorAll(".font-mono")).every((n) =>
+        n.classList.contains("tabular-nums")
+      )
+    ).toBe(true);
   });
 
   it("is not there without a plan with no race date", () => {

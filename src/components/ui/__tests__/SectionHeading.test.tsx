@@ -5,9 +5,8 @@
  * promises:
  *   1. It is a real heading element (h2 by default), in sentence case —
  *      no `uppercase`, no letter-spacing, unlike the label it replaced.
- *   2. Three sizes: `section` (the H3 step, 20px), `compact` (17px) for
- *      sheets, cards and dense forms, and `page` (32px) for a page that
- *      draws its own title. All foreground.
+ *   2. Two sizes: `page` (the H3 step, 20px) and `compact` (16px) for
+ *      sheets, cards and dense forms. Both bold, both foreground.
  *   3. A colour override in `className` wins over the foreground default,
  *      with and without an action row.
  *   4. An `action` shares the heading's row without becoming part of the
@@ -20,7 +19,7 @@ import SectionHeading from "../SectionHeading";
 afterEach(() => cleanup());
 
 describe("SectionHeading", () => {
-  it("renders an h2 at the section size, semibold, foreground, sentence case", () => {
+  it("renders an h2 at the page size, semibold, foreground, sentence case", () => {
     render(<SectionHeading>This week</SectionHeading>);
     const el = screen.getByRole("heading", { level: 2, name: "This week" });
     const tokens = el.className.split(/\s+/);
@@ -32,7 +31,7 @@ describe("SectionHeading", () => {
     expect(tokens).not.toContain("tracking-wider");
   });
 
-  it("steps down to 17px at the compact size", () => {
+  it("steps down to 16px at the compact size", () => {
     render(<SectionHeading size="compact">Goal</SectionHeading>);
     const tokens = screen
       .getByRole("heading", { name: "Goal" })
@@ -40,16 +39,6 @@ describe("SectionHeading", () => {
     expect(tokens).toContain("text-base");
     expect(tokens).toContain("font-semibold");
     expect(tokens).not.toContain("text-h3");
-  });
-
-  it("draws a page's own title at the page size", () => {
-    render(
-      <SectionHeading size="page" as="h1">
-        Your plan
-      </SectionHeading>
-    );
-    const title = screen.getByRole("heading", { level: 1, name: "Your plan" });
-    expect(title.className.split(/\s+/)).toContain("text-h1");
   });
 
   it("takes the heading level from `as`", () => {

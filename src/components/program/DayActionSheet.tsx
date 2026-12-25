@@ -39,9 +39,9 @@ export default function DayActionSheet({
       title={`Manage ${dayLabel}`}
       hideHeader
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-3 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-3 space-y-4">
         {/* Drag handle */}
-        <div className="w-10 h-1 rounded-full sheet-handle mx-auto" />
+        <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
         <DayActionContent
           {...content}
           dateKey={dateKey}

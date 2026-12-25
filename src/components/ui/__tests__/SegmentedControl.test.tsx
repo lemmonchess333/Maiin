@@ -281,17 +281,17 @@ describe("SegmentedControl", () => {
     );
     const selectedEl = screen.getByRole("radio", { name: "4" });
     const selected = selectedEl.className;
-    expect(selected.split(" ")).toContain("text-segment-thumb-foreground");
+    expect(selected.split(" ")).toContain("text-segment-selected-foreground");
     expect(
-      selected.includes("bg-segment-thumb") ||
-        selectedEl.querySelector(".bg-segment-thumb") !== null
+      selected.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
     ).toBe(true);
     expect(selected).not.toMatch(/\bborder\b|shadow-sm|bg-card/);
     // Unselected segments are transparent on the shared track.
     const unselectedEl = screen.getByRole("radio", { name: "3" });
     const unselected = unselectedEl.className;
-    expect(unselected).not.toMatch(/bg-segment-(thumb|selected)|bg-card/);
-    expect(unselectedEl.querySelector(".bg-segment-thumb")).toBeNull();
+    expect(unselected).not.toMatch(/bg-segment-selected|bg-card/);
+    expect(unselectedEl.querySelector(".bg-segment-selected")).toBeNull();
     expect(unselected).toContain("text-muted-foreground");
   });
 
@@ -327,7 +327,7 @@ describe("SegmentedControl", () => {
       .getByRole("radiogroup", { name: "Feed source" })
       .className.split(" ");
     expect(track).toEqual(
-      expect.arrayContaining(["bg-track", "rounded-xl", "flex-wrap"])
+      expect.arrayContaining(["bg-muted", "rounded-xl", "flex-wrap"])
     );
     // Equal parts that wrap rather than cut: a zero-basis flex-1 held
     // at its label's width, never the fill layout's truncation.
@@ -339,8 +339,8 @@ describe("SegmentedControl", () => {
     expect(part).not.toContain("bg-muted");
     const selectedEl = screen.getByRole("radio", { name: "4" });
     expect(
-      selectedEl.className.includes("bg-segment-thumb") ||
-        selectedEl.querySelector(".bg-segment-thumb") !== null
+      selectedEl.className.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
     ).toBe(true);
   });
 
@@ -356,10 +356,9 @@ describe("SegmentedControl", () => {
     expect(
       screen.getByRole("radiogroup", { name: "Lift days" }).className
     ).not.toContain("flex-wrap");
-    // The label is what is cut, so the picked plate's shadow is not.
-    const option = screen.getByRole("radio", { name: "3" });
-    expect(option.className).not.toContain("truncate");
-    expect(option.querySelector(".truncate")).toHaveTextContent("3");
+    expect(screen.getByRole("radio", { name: "3" }).className).toContain(
+      "truncate"
+    );
   });
 
   /* A second level under a track control is text on a hairline: the
@@ -383,7 +382,7 @@ describe("SegmentedControl", () => {
       selectedEl.className.includes("hsl(var(--primary))") ||
         selectedEl.querySelector("[data-tab-underline]") !== null
     ).toBe(true);
-    expect(selectedEl.className).not.toContain("bg-segment-thumb");
+    expect(selectedEl.className).not.toContain("bg-segment-selected");
     const otherEl = screen.getByRole("radio", { name: "3" });
     expect(otherEl.className).toContain("text-muted-foreground");
     expect(otherEl.className).not.toContain("hsl(var(--primary))");
@@ -447,10 +446,10 @@ describe("SegmentedControl", () => {
     // switch included: purple and coral mean sports, not "selected".
     const selectedEl = screen.getByRole("radio", { name: "Run" });
     const selected = selectedEl.className;
-    expect(selected.split(" ")).toContain("text-segment-thumb-foreground");
+    expect(selected.split(" ")).toContain("text-segment-selected-foreground");
     expect(
-      selected.includes("bg-segment-thumb") ||
-        selectedEl.querySelector(".bg-segment-thumb") !== null
+      selected.includes("bg-segment-selected") ||
+        selectedEl.querySelector(".bg-segment-selected") !== null
     ).toBe(true);
     expect(selected).not.toMatch(/\bbg-(running|lifting|primary)/);
   });
@@ -490,10 +489,10 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     const pill = lift.firstElementChild as HTMLElement;
     expect(pill.className).toMatch(/\bh-8\b/);
     expect(
-      pill.className.includes("bg-segment-thumb") ||
-        pill.querySelector(".bg-segment-thumb") !== null
+      pill.className.includes("bg-segment-selected") ||
+        pill.querySelector(".bg-segment-selected") !== null
     ).toBe(true);
-    expect(lift.className).not.toContain("bg-segment-thumb");
+    expect(lift.className).not.toContain("bg-segment-selected");
     expect((run.firstElementChild as HTMLElement).className).not.toMatch(
       /bg-(lifting|running)-fill/
     );

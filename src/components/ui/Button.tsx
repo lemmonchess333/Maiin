@@ -9,11 +9,10 @@
  * Variants:
  *   - primary       the same button as `neutral`: the text colour filled,
  *                   the page's colour on it (DS10)
- *   - secondary     a quiet fill: grey on a card, a white plate on the
- *                   page (`on="page"`)
+ *   - secondary     tinted on muted surface
  *   - destructive   filled --destructive (Sprint 0 token)
  *   - ghost         transparent with hover tint
- *   - outline       `secondary` in light, a hairline border on dark
+ *   - outline       transparent with border
  *   - sport         coral-solid run CTA (Start/Go) from Run7 Q4's
  *                   hierarchy. Use whenever the action's discipline is
  *                   running (`/run`, "Start", "Go"). A lift's own quieter
@@ -75,7 +74,6 @@ import {
   buttonClasses,
   type ButtonVariant,
   type ButtonSize,
-  type ButtonGround,
 } from "@/components/ui/buttonClasses";
 
 // Re-exported so existing importers (`import { ButtonVariant } from
@@ -83,14 +81,11 @@ import {
 // ./buttonClasses. `buttonClasses` itself is NOT re-exported here — a
 // component file may not export plain functions (react-refresh rule);
 // import it from "@/components/ui/buttonClasses" directly.
-export type { ButtonVariant, ButtonSize, ButtonGround };
+export type { ButtonVariant, ButtonSize };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** What a `secondary` or `outline` button stands on: a white card
-   *  (default), or light's grey page, where it is a white plate. */
-  on?: ButtonGround;
   loading?: boolean;
   fullWidth?: boolean;
   leftIcon?: ReactNode;
@@ -101,7 +96,6 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 function Button({
   variant = "primary",
   size = "md",
-  on = "card",
   loading = false,
   fullWidth = false,
   disabled,
@@ -124,7 +118,7 @@ function Button({
       type={type ?? "button"}
       disabled={!isInteractive}
       aria-busy={loading || undefined}
-      className={buttonClasses({ variant, size, on, fullWidth, className })}
+      className={buttonClasses({ variant, size, fullWidth, className })}
       style={style}
       {...rest}
     >

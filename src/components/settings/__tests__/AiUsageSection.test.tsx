@@ -46,7 +46,9 @@ function renderSection() {
 /** The Pro row's count, read whole: its figures sit in their own span, so
  *  no one text node holds "AI reads: 7 / 15". */
 function countLine(): HTMLElement {
-  return screen.getByText((_, el) => !!el?.hasAttribute("data-ai-counts"));
+  return screen.getByText(
+    (_, el) => el?.tagName === "P" && /^AI reads:/.test(el.textContent ?? "")
+  );
 }
 
 function usage(
@@ -120,7 +122,7 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
     usage({ loading: true, limit: DAILY_AI_LIMITS.pro, isPro: true });
     const loading = renderSection();
     const lines = (root: HTMLElement) =>
-      Array.from(root.querySelectorAll("li .block")).map((p) => p.className);
+      Array.from(root.querySelectorAll("p")).map((p) => p.className);
     const whileLoading = lines(loading.container);
     const row = loading.container.querySelector("[aria-busy='true']");
     expect(row).toBeTruthy();

@@ -111,19 +111,11 @@ import {
 } from "@/test/firestoreHarness";
 import { __resetRememberedHeightsForTests } from "@/hooks/useRememberedHeight";
 import { toast } from "@/lib/toast";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
-import { spaceDef } from "@/features/spaces/spaceDefs";
-import { raceEventDates } from "@/features/spaces/raceDates";
+import { localWeekKey } from "@/lib/dateHelpers";
 
 const SPACE = "spaces/womens-running";
 const MEMBER_DOC = `${SPACE}/members/viewer`;
 const NOW = new Date(2026, 8, 23, 12, 0);
-/** A race's first day as the code holds it, at midnight. */
-function raceSpace(id: string): Date {
-  const event = spaceDef(id)?.event;
-  if (!event) throw new Error(`no race ${id}`);
-  return parseLocalDate(raceEventDates(event)[0]);
-}
 const at = (d: Date) => Timestamp.fromDate(d);
 
 const COACH = {
@@ -492,26 +484,6 @@ it("offers no entry button for a race with no entry link", async () => {
   expect(
     screen.queryByRole("link", { name: /^Enter this race/ })
   ).not.toBeInTheDocument();
-});
-
-// The race's page leads with how long is left (24 December 2026), where it
-// was a date to count from.
-it("counts the days to a race, and names its day under them", async () => {
-  const day = raceSpace("london-marathon");
-  const left = new Date(day);
-  left.setDate(left.getDate() - 12);
-  left.setHours(9);
-  vi.setSystemTime(left);
-  render(
-    <MemoryRouter initialEntries={["/space/london-marathon"]}>
-      <Routes>
-        <Route path="/space/:spaceId" element={<Space />} />
-      </Routes>
-    </MemoryRouter>
-  );
-  expect(await screen.findByTestId("race-days-to-go")).toHaveTextContent(
-    "12 days to go"
-  );
 });
 
 it("shows an expired race as awaiting its next edition without a training action", async () => {

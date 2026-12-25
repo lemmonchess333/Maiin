@@ -1,19 +1,15 @@
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { useEffect, useId, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import {
-  WATER_SURFACE,
-  WAVE_FADE_PX,
-  WAVE_FOOT_PX,
-} from "@/components/home/waterFill";
 
 interface WaterWaveProps {
+  fillPercent: number;
   splash: number;
 }
 
 /** One tile's width of wave, in the SVG's units. */
 const TILE = 400;
-const HEIGHT = 2 * WAVE_FOOT_PX;
+const HEIGHT = 24;
 const AMPLITUDE = 3;
 
 /**
@@ -56,25 +52,6 @@ const FRONT_STRIP = periodicPath(2, FRONT);
 const BACK_STRIP = periodicPath(2, BACK);
 const FRONT_AT_REST = periodicPath(1, FRONT);
 
-/** The front wave's tint, faded out over its foot where the fill fades in
- *  (`waterFill.ts`). In the drawing's own units, so the still wave and the
- *  moving strip share it. */
-function SurfaceTint({ id }: { id: string }) {
-  return (
-    <linearGradient
-      id={id}
-      gradientUnits="userSpaceOnUse"
-      x1="0"
-      y1="0"
-      x2="0"
-      y2={HEIGHT}
-    >
-      <stop offset={1 - WAVE_FADE_PX / HEIGHT} stopColor={WATER_SURFACE} />
-      <stop offset="1" stopColor={WATER_SURFACE} stopOpacity="0" />
-    </linearGradient>
-  );
-}
-
 /** How long each wave takes to travel one tile; different, so they drift. */
 const FRONT_MS = 8000;
 const BACK_MS = 13000;
@@ -113,7 +90,7 @@ function play(
  * The slide pauses while the tile is off-screen or the app is in the
  * background, and Reduce Motion gets a still surface.
  */
-export default function WaterWave({ splash }: WaterWaveProps) {
+export default function WaterWave({ fillPercent, splash }: WaterWaveProps) {
   const reducedMotion = useReducedMotion();
   const gradientId = useId().replace(/:/g, "");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -126,6 +103,11 @@ export default function WaterWave({ splash }: WaterWaveProps) {
       ? true
       : document.visibilityState === "visible"
   );
+
+  const surfaceColor =
+    fillPercent > 60 ? "rgba(78, 195, 220, 0.35)" : "rgba(58, 153, 186, 0.30)";
+  const backColor =
+    fillPercent > 60 ? "rgba(78, 195, 220, 0.18)" : "rgba(58, 153, 186, 0.14)";
 
   // Whether anyone can see it: on-screen and the app in the foreground.
   useEffect(() => {
@@ -197,13 +179,10 @@ export default function WaterWave({ splash }: WaterWaveProps) {
         viewBox={`0 0 ${TILE} ${HEIGHT}`}
         preserveAspectRatio="none"
         className="absolute inset-x-0 top-0 pointer-events-none"
-        style={{ transform: `translateY(-${WAVE_FOOT_PX}px)` }}
+        style={{ transform: "translateY(-12px)" }}
         aria-hidden="true"
       >
-        <defs>
-          <SurfaceTint id={`${gradientId}-front`} />
-        </defs>
-        <path fill={`url(#${gradientId}-front)`} d={FRONT_AT_REST} />
+        <path fill={surfaceColor} d={FRONT_AT_REST} />
       </svg>
     );
   }
@@ -213,7 +192,7 @@ export default function WaterWave({ splash }: WaterWaveProps) {
       ref={rootRef}
       data-water-wave
       className="absolute inset-x-0 top-0 pointer-events-none"
-      style={{ height: HEIGHT, transform: `translateY(-${WAVE_FOOT_PX}px)` }}
+      style={{ height: HEIGHT, transform: "translateY(-12px)" }}
       aria-hidden="true"
     >
       <div ref={surfaceRef} className="absolute inset-0">
@@ -228,21 +207,7 @@ export default function WaterWave({ splash }: WaterWaveProps) {
             preserveAspectRatio="none"
             className="block"
           >
-            {/* Fades out by the foot of the band, where the fill takes over
-                from the front wave alone. */}
-            <defs>
-              <linearGradient
-                id={`${gradientId}-back`}
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="1"
-              >
-                <stop offset="30%" stopColor="rgba(58, 153, 186, 0.14)" />
-                <stop offset="100%" stopColor="rgba(58, 153, 186, 0)" />
-              </linearGradient>
-            </defs>
-            <path fill={`url(#${gradientId}-back)`} d={BACK_STRIP} />
+            <path fill={backColor} d={BACK_STRIP} />
           </svg>
         </div>
         <div
@@ -257,13 +222,12 @@ export default function WaterWave({ splash }: WaterWaveProps) {
             className="block"
           >
             <defs>
-              <SurfaceTint id={`${gradientId}-front`} />
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="rgba(255,255,255,0.25)" />
                 <stop offset="100%" stopColor="rgba(255,255,255,0)" />
               </linearGradient>
             </defs>
-            <path fill={`url(#${gradientId}-front)`} d={FRONT_STRIP} />
+            <path fill={surfaceColor} d={FRONT_STRIP} />
             <path
               fill={`url(#${gradientId})`}
               d={FRONT_STRIP}

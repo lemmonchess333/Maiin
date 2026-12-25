@@ -143,9 +143,7 @@ describe("a saved-session chronology", () => {
       ["run", "2026-10-27"],
     ]);
     expect(rows[0].title).toBe("Full body B");
-    expect(rows[1].figure).toEqual({ value: "5.0", unit: "km" });
-    expect(rows[1].note).toBe("6:00 /km");
-    expect(rows[1].summary).toEqual(["30:00"]);
+    expect(rows[1].summary).toEqual(["5.0 km", "30:00", "6:00 /km"]);
   });
 
   it("distinguishes generated programme sessions in history by their pinned day letter", () => {
@@ -232,8 +230,8 @@ describe("a saved-session chronology", () => {
       notCounted: true,
       href: "/run/belt",
     });
-    expect(rows[0].figure?.unit).toBe("mi");
-    expect(rows[0].note).toContain("/mi");
+    expect(rows[0].summary[0]).toContain("mi");
+    expect(rows[0].summary[2]).toContain("/mi");
     expect(
       trainingHistorySessions([], runs, filters("sport=lifts"), "km")
     ).toEqual([]);
@@ -253,15 +251,9 @@ describe("a saved-session chronology", () => {
       ],
     } as unknown as Workout;
     const row = (unit: "kg" | "lbs") =>
-      trainingHistorySessions([heavy], [], filters(), "km", unit)[0].figure;
-    expect(row("kg")).toEqual({
-      value: (1000).toLocaleString(),
-      unit: "kg",
-    });
-    expect(row("lbs")).toEqual({
-      value: (2205).toLocaleString(),
-      unit: "lb",
-    });
+      trainingHistorySessions([heavy], [], filters(), "km", unit)[0].summary;
+    expect(row("kg")).toContain(`${(1000).toLocaleString()} kg`);
+    expect(row("lbs")).toContain(`${(2205).toLocaleString()} lb`);
   });
 
   it("finds a lift by an exercise done in it, not only by its title", () => {
@@ -294,10 +286,8 @@ describe("a saved-session chronology", () => {
     );
     const lift = rows.find((row) => row.kind === "lift")!;
     const zero = rows.find((row) => row.kind === "run")!;
-    expect(lift.summary).toEqual([]);
-    expect(lift.note).toBe("0 exercises");
-    expect(lift.figure).toBeNull();
-    expect(zero.note).toBeNull();
+    expect(lift.summary).toEqual(["0 exercises"]);
+    expect(zero.summary).toHaveLength(2);
     expect(zero.notCounted).toBe(true);
   });
 });

@@ -40,7 +40,7 @@ export default function WeekSessions({
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <p className="text-sm text-muted-foreground">
-        <span className="text-h2 font-extrabold leading-none font-figure text-foreground">
+        <span className="text-2xl font-extrabold leading-none font-figure tabular-nums tracking-tight text-foreground">
           {counted ? done : <SkeletonText data-week-pending="">0</SkeletonText>}
         </span>{" "}
         {of !== null ? (

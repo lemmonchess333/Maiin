@@ -123,7 +123,7 @@ describe("WeightTile", function () {
         lastWeight={null}
         weightUnit="kg"
         onLogWeight={vi.fn()}
-        lastWeightDate="No weigh-ins yet"
+        lastWeightDate="Tap to log"
         hideNumber
         weightTrend="down"
       />
@@ -132,7 +132,7 @@ describe("WeightTile", function () {
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /^Weight\. No weigh-ins yet\./,
+        name: /^Weight, Tap to log\. Not yet logged\./,
       })
     ).toBeInTheDocument();
   });
@@ -143,13 +143,13 @@ describe("WeightTile", function () {
         lastWeight={null}
         weightUnit="kg"
         onLogWeight={vi.fn()}
-        lastWeightDate="No weigh-ins yet"
+        lastWeightDate="Tap to log"
         loading
       />
     );
     expect(screen.getAllByRole("status", { name: /loading/i }).length).toBe(2);
     expect(screen.queryByText("\u2014")).toBeNull();
-    expect(screen.queryByText("No weigh-ins yet")).toBeNull();
+    expect(screen.queryByText("Tap to log")).toBeNull();
     expect(
       screen.getByRole("button", { name: /weight loading/i })
     ).toBeInTheDocument();
@@ -175,13 +175,13 @@ describe("WeightTile", function () {
         lastWeight={null}
         weightUnit="kg"
         onLogWeight={vi.fn()}
-        lastWeightDate="No weigh-ins yet"
+        lastWeightDate="Tap to log"
       />
     );
     expect(screen.getByText("\u2014")).toBeInTheDocument();
-    expect(screen.getByText("No weigh-ins yet")).toBeInTheDocument();
+    expect(screen.getByText("Tap to log")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /no weigh-ins yet/i })
+      screen.getByRole("button", { name: /not yet logged/i })
     ).toBeInTheDocument();
   });
 
@@ -235,28 +235,6 @@ describe("WeightTile", function () {
     );
     expect(screen.queryByTestId("weight-sparkline")).not.toBeInTheDocument();
     expect(screen.queryByTestId("weight-tile-delta")).not.toBeInTheDocument();
-  });
-
-  it("offers Log weight at the foot until there is a line to draw there", function () {
-    const tile = (points?: number[]) => (
-      <WeightTile
-        lastWeight="79.5"
-        weightUnit="kg"
-        onLogWeight={vi.fn()}
-        lastWeightDate="Logged today"
-        sparklinePoints={points}
-        deltaKg={null}
-      />
-    );
-    const { rerender, container } = render(tile([79.5]));
-    expect(screen.getByText("Log weight")).toBeInTheDocument();
-    expect(container.querySelector(".lucide-plus")).toBeNull();
-    // One button: the words are part of it, not a second control inside it.
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-
-    rerender(tile([79.9, 79.5]));
-    expect(screen.queryByText("Log weight")).toBeNull();
-    expect(container.querySelector(".lucide-plus")).not.toBeNull();
   });
 
   it("shows the delta period label beside the signed change when provided", function () {

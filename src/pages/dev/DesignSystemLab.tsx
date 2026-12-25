@@ -5,6 +5,7 @@ import {
   Bell,
   Dumbbell,
   EyeOff,
+  Flame,
   Info,
   Moon,
   Play,
@@ -15,9 +16,7 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
-import { StreakIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
-import BackButton from "@/components/ui/BackButton";
 import IconButton from "@/components/ui/IconButton";
 import RunControlButton from "@/components/ui/RunControlButton";
 import Card from "@/components/ui/Card";
@@ -34,7 +33,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import SectionHeading from "@/components/ui/SectionHeading";
-import OptionMark from "@/components/ui/OptionMark";
 import SectionLabel from "@/components/ui/SectionLabel";
 import ProgressRing from "@/components/ui/ProgressRing";
 import { Spinner } from "@/components/ui/Spinner";
@@ -55,7 +53,6 @@ import { THEME } from "@/lib/theme";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
-import { optionTile } from "@/components/ui/buttonClasses";
 import { cn } from "@/lib/utils";
 
 /*
@@ -86,7 +83,6 @@ export default function DesignSystemLab() {
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const [narrowFrame, setNarrowFrame] = useState(false);
   const [segTrack, setSegTrack] = useState("lift");
-  const [option, setOption] = useState("Build muscle");
   const [segTab, setSegTab] = useState("following");
   const [toggleOn, setToggleOn] = useState(true);
   const [toggleOff, setToggleOff] = useState(false);
@@ -282,22 +278,26 @@ export default function DesignSystemLab() {
               <SectionLabel>
                 Scale (Barlow 400 to 700, additive Dynamic Type)
               </SectionLabel>
-              <p className="text-display font-bold font-figure tabular-nums">
+              <p className="text-display font-bold font-figure tabular-nums leading-none">
                 2,340
               </p>
-              <p className="text-hero font-bold">Hero title (36 px)</p>
-              <p className="text-h1 font-bold">Page title h1 (32 px)</p>
+              <p className="text-hero font-bold tracking-tight">
+                Hero title (36 px)
+              </p>
+              <p className="text-h1 font-bold tracking-tight">
+                Page title h1 (31 px)
+              </p>
               <p className="text-h2 font-bold">Section hero h2 (25 px)</p>
               <p className="text-h3 font-semibold">Page heading h3 (20 px)</p>
               <p className="text-body">
-                Body text (17 px) with an inline number{" "}
-                <span className="font-mono">3 sets x 8 reps</span>.
+                Body text (16 px) with inline tabular number{" "}
+                <span className="font-mono tabular-nums">3 sets x 8 reps</span>.
               </p>
               <p className="text-small text-muted-foreground">
-                Secondary text (15 px) for descriptions and metadata.
+                Secondary text (14 px) for descriptions and metadata.
               </p>
               <p className="text-micro text-muted-foreground">
-                Micro label (13 px) sentence case.
+                Micro label (12 px) sentence case.
               </p>
               <p className="text-caption font-mono tabular-nums text-muted-foreground">
                 11 px floor (dense numerals only)
@@ -451,14 +451,6 @@ export default function DesignSystemLab() {
                 Saving
               </Button>
             </div>
-            <div className="flex items-center gap-6 border-t border-border pt-3">
-              <BackButton onClick={() => haptic("light")} />
-              <BackButton
-                label="Progress"
-                quiet
-                onClick={() => haptic("light")}
-              />
-            </div>
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
               <IconButton
                 aria-label="Settings"
@@ -558,37 +550,6 @@ export default function DesignSystemLab() {
                   <option value="5">5 days a week</option>
                 </Select>
               </label>
-            </div>
-            <div className="space-y-2">
-              <SectionLabel>
-                Options in a list (optionTile, OptionMark)
-              </SectionLabel>
-              <div role="radiogroup" aria-label="Goal" className="space-y-2">
-                {["Build muscle", "Run a race"].map((goal) => (
-                  <button
-                    key={goal}
-                    type="button"
-                    role="radio"
-                    aria-checked={option === goal}
-                    onClick={() => setOption(goal)}
-                    className={cn(
-                      optionTile(option === goal),
-                      "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl px-[14px] text-left text-base font-semibold"
-                    )}
-                  >
-                    {goal}
-                    <OptionMark picked={option === goal} />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <SectionLabel>Rows (row-divider)</SectionLabel>
-              {["Body weight", "Lifting loads", "Height"].map((row) => (
-                <p key={row} className="row-divider py-3 text-base">
-                  {row}
-                </p>
-              ))}
             </div>
             <div className="space-y-1">
               <div className="flex items-center justify-between">
@@ -791,7 +752,7 @@ export default function DesignSystemLab() {
           <div className="flex items-center gap-2 text-small text-muted-foreground">
             <Activity className="size-4 text-running" aria-hidden="true" />
             <span>Running coral</span>
-            <StreakIcon className="ml-2 size-4 text-streak" />
+            <Flame className="ml-2 size-4 text-streak" aria-hidden="true" />
             <span>Streak orange</span>
           </div>
         </section>

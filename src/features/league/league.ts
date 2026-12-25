@@ -1,6 +1,6 @@
 /**
  * Weekly leagues in the app (Soc15 call 3): the documents the server
- * writes, read defensively, and what Together's row and the page say from them.
+ * writes, read defensively, and what the card and the page say from them.
  *
  * The server owns every league document (functions/lib/leagues.js); the
  * app writes none. What it reads:
@@ -17,11 +17,7 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import {
-  formatDayMonthLong,
-  joinFacts,
-  timeLeftWords,
-} from "@/utils/formatters";
+import { formatDayMonthLong } from "@/utils/formatters";
 import {
   GROUP_MIN,
   isLeagueTier,
@@ -146,8 +142,8 @@ export function parseResult(id: string, data: unknown): LeagueResult | null {
   };
 }
 
-/** Where the person stands, for Together's row and the page. */
-export type LeagueState =
+/** What the Social card shows. */
+export type LeagueCardState =
   | { kind: "notJoined"; joined: number | null; needed: number; open: boolean }
   | { kind: "locked"; joined: number; needed: number }
   | { kind: "waiting"; tier: LeagueTier }
@@ -159,7 +155,7 @@ export type LeagueState =
       ranked: RankedStanding[];
     };
 
-export function leagueState({
+export function leagueCardState({
   uid,
   optedIn,
   status,
@@ -171,7 +167,7 @@ export function leagueState({
   status: LeagueStatus | null;
   member: LeagueMembership | null;
   standings: readonly LeagueStanding[];
-}): LeagueState {
+}): LeagueCardState {
   const needed = status?.needed ?? GROUP_MIN;
   if (!optedIn) {
     return {
@@ -226,6 +222,16 @@ export function sessionsLine(done: number, planned: number): string {
   return `${done} of ${planned} ${planned === 1 ? "session" : "sessions"}`;
 }
 
+/** The finish's league line (Run30 call 2): "Up to 4th of 18". */
+export function riseLine(rank: number, of: number): string {
+  return `Up to ${ordinal(rank)} of ${of}`;
+}
+
+/** "75 points", "1 point". */
+export function pointsLine(points: number): string {
+  return `${points} ${points === 1 ? "point" : "points"}`;
+}
+
 /** When the member's week ends where they are: the local midnight that
  *  starts the Monday after its own. */
 export function leagueWeekEnd(weekKey: string): Date {
@@ -247,6 +253,15 @@ function resultsWhen(weekKey: string, now: Date): string {
   return "later today";
 }
 
+/** The card's short line: "Ends Sunday", "Ends tonight" on the day, and
+ *  "Week over" once it has ended and its results are still to come (the
+ *  membership names the week until the Monday turn settles it). */
+export function endsLine(weekKey: string, now: Date = new Date()): string {
+  if (now.getTime() >= leagueWeekEnd(weekKey).getTime()) return "Week over";
+  const sunday = localDateString(addLocalDays(parseLocalDate(weekKey), 6));
+  return localDateString(now) === sunday ? "Ends tonight" : "Ends Sunday";
+}
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
@@ -262,38 +277,6 @@ export function countdownLine(weekKey: string, now: Date = new Date()): string {
     return `Ends in ${days} ${days === 1 ? "day" : "days"} ${hours} h`;
   if (hours >= 1) return `Ends in ${hours} h ${minutes} min`;
   return `Ends in ${Math.max(1, minutes)} min`;
-}
-
-/**
- * Together's one line about the league, true today: what the league is
- * waiting for, or the person's place and the time left in the week, said
- * as the challenges above it say theirs (`timeLeftWords`).
- */
-export function leagueRowLine(
-  state: LeagueState,
-  now: Date = new Date()
-): string {
-  if (state.kind === "inGroup") {
-    const left = leagueWeekEnd(state.weekKey).getTime() - now.getTime();
-    return joinFacts([
-      `${ordinal(state.me.rank)} of ${state.ranked.length}`,
-      left > 0 ? timeLeftWords(left) : "week over",
-    ]);
-  }
-  if (state.kind === "waiting")
-    return joinFacts(["You’re in", "your group starts on Monday"]);
-  if (state.kind === "notJoined" && state.open)
-    return "About 20 people, scored against your own plan";
-  const joined = state.joined ?? 0;
-  const starts =
-    joined >= state.needed
-      ? "tarts on Monday"
-      : `tarts once ${state.needed} people have joined`;
-  if (state.kind === "locked") return joinFacts(["You’re in", `s${starts}`]);
-  return joinFacts([
-    `S${starts}`,
-    joined < state.needed && showsJoinedCount(joined) && `${joined} so far`,
-  ]);
 }
 
 /** "Week of 26 October". */

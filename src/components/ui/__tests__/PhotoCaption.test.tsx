@@ -51,7 +51,7 @@ function expectCaptioned(name: string) {
 }
 
 describe("photo card captions on Together", () => {
-  it("a challenge's header is its medal, not a photo", () => {
+  it("a challenge's header is its medal, not a photo, and its name takes two lines", () => {
     const now = Date.now();
     const challenge = {
       id: "monthly-2026-11-01",
@@ -65,7 +65,7 @@ describe("photo card captions on Together", () => {
       endDate: Timestamp.fromMillis(now + 86_400_000),
       participantCount: 0,
     } as unknown as Challenge;
-    const { container } = render(
+    render(
       <ChallengeCard
         challenge={challenge}
         joined={false}
@@ -74,13 +74,16 @@ describe("photo card captions on Together", () => {
       />
     );
     // A challenge carries no photograph (Soc16): its picture is its medal.
-    // The sheet it opens in has the name, so the header does not repeat it.
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("[data-medal-tier]")).toHaveAttribute(
+    const title = screen.getByText("November Mileage");
+    const band = title.closest("[data-challenge-medal-band]");
+    expect(band).not.toBeNull();
+    expect(band!.querySelector("img")).toBeNull();
+    expect(band!.querySelector("[data-medal-tier]")).toHaveAttribute(
       "data-medal-tier",
       "bronze"
     );
-    expect(screen.queryByText("November Mileage")).toBeNull();
+    expect(title.className).toContain("line-clamp-2");
+    expect(title.className).not.toContain("truncate");
   });
 
   it("a Space and a race in the directory", () => {

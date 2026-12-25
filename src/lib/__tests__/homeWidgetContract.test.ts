@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DATA_LIGHT, MACROS_LIGHT, THEME } from "@/lib/theme";
+import { MACROS_LIGHT, THEME } from "@/lib/theme";
 import { MAX_SINGLE_LOG_ML } from "@/lib/waterUnits";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { widgetUrl } from "@/lib/widgetLinks";
@@ -237,24 +237,7 @@ describe("the widgets draw in the app's words, colours and links", () => {
     const palette = widget("WidgetChrome.swift");
     const hex = (name: string) =>
       `#${palette.match(new RegExp(`static let ${name} = Color\\(rgb: 0x([0-9A-F]{6})\\)`))?.[1]}`;
-    /* A widget's card is white by day, so its fills turn with the theme
-       as the app's do. */
-    const pair = (name: string) =>
-      [
-        ...(palette
-          .match(
-            new RegExp(
-              `static let ${name} = Color\\(light: 0x([0-9A-F]{6}), dark: 0x([0-9A-F]{6})\\)`
-            )
-          )
-          ?.slice(1) ?? []),
-      ].map((h) => `#${h}`);
-    expect(pair("food")).toEqual([
-      DATA_LIGHT.nutrition,
-      THEME.semantic.nutrition,
-    ]);
-    expect(pair("lifting")).toEqual([DATA_LIGHT.lifting, THEME.lifting]);
-    expect(pair("running")).toEqual([DATA_LIGHT.running, THEME.running]);
+    expect(hex("food")).toBe(THEME.semantic.nutrition);
     expect(hex("foodDeep")).toBe(THEME.calorieRing.deep);
     // Protein follows the theme, as Food's does (DS10 call 3).
     const protein = palette.match(
@@ -262,6 +245,8 @@ describe("the widgets draw in the app's words, colours and links", () => {
     );
     expect(`#${protein?.[1]}`).toBe(MACROS_LIGHT.protein);
     expect(`#${protein?.[2]}`).toBe(THEME.macros.protein);
+    expect(hex("lifting")).toBe(THEME.lifting);
+    expect(hex("running")).toBe(THEME.running);
     expect(hex("done")).toBe(THEME.success);
     // The flame is the app's (flameTiers.ts): the brand purple's 4-tier ramp + platinum crown.
     expect(hex("flameTip")).toBe(THEME.purpleRamp[400]);

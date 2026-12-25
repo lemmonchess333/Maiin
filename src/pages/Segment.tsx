@@ -1,8 +1,13 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronRight, Flag, MoreHorizontal, Spline } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  MoreHorizontal,
+  Spline,
+} from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
-import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Card } from "@/components/ui/Card";
@@ -118,17 +123,24 @@ export default function Segment() {
 
   return (
     <div className="space-y-4">
-      <BackButton
-        quiet
+      <Button
         onClick={() => {
           haptic("light");
           goBackOr(navigate, "/history");
         }}
-      />
+        variant="ghost"
+        leftIcon={<ChevronLeft className="size-4" />}
+        className="-ml-2 text-muted-foreground hover:text-foreground"
+      >
+        Back
+      </Button>
 
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h1 dir="auto" className="break-words text-h1 font-extrabold">
+          <h1
+            dir="auto"
+            className="break-words text-h1 font-extrabold tracking-tight"
+          >
             {segment.name}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -228,13 +240,13 @@ export default function Segment() {
           <SectionHeading id={yoursId} size="compact">
             Your efforts
           </SectionHeading>
-          <ol>
+          <ol className="divide-y divide-border/40">
             {page.efforts.map((effort, i) => {
               const gapSeconds = best
                 ? effort.elapsedSeconds - best.elapsedSeconds
                 : 0;
               return (
-                <li key={effort.id} className="ds-cv-history-row row-divider">
+                <li key={effort.id} className="ds-cv-history-row">
                   <Link
                     to={`/run/${effort.runId}`}
                     className="-mx-2 flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

@@ -164,19 +164,19 @@ export default function RunCropSheet({
             <div className="grid grid-cols-3 divide-x divide-border text-left">
               <div className="pr-2">
                 <p className="text-xs text-muted-foreground">Distance</p>
-                <p className="font-mono text-base font-bold text-foreground">
+                <p className="font-figure text-lg font-bold tabular-nums text-foreground">
                   {distanceLabel2(preview.data.distance, unit)}
                 </p>
               </div>
               <div className="px-2">
                 <p className="text-xs text-muted-foreground">Time</p>
-                <p className="font-mono text-base font-bold text-foreground">
+                <p className="font-figure text-lg font-bold tabular-nums text-foreground">
                   {formatClock(preview.data.duration)}
                 </p>
               </div>
               <div className="pl-2">
                 <p className="text-xs text-muted-foreground">Avg pace</p>
-                <p className="font-mono text-base font-bold text-foreground">
+                <p className="font-figure text-lg font-bold tabular-nums text-foreground">
                   {paceMinSec(preview.data.avgPace, unit)}{" "}
                   <span className="font-sans text-xs font-medium text-muted-foreground">
                     {paceUnitLabel(unit)}

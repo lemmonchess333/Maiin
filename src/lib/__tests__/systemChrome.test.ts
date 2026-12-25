@@ -43,7 +43,6 @@ afterEach(() => {
   stop();
   delete document.documentElement.dataset.cover;
   delete document.documentElement.dataset.stage;
-  delete document.documentElement.dataset.launch;
 });
 
 describe("systemChrome", () => {
@@ -107,23 +106,6 @@ describe("systemChrome", () => {
     expect(setStyle).toHaveBeenLastCalledWith({ style: "DARK" });
 
     delete document.documentElement.dataset.stage;
-    await settle();
-    await settle();
-    expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });
-  });
-
-  it("follows the launch's own ground while it covers the page", async () => {
-    // Opened dark; the account says light, and the page turns beneath.
-    native.value = true;
-    document.documentElement.dataset.launch = "dark";
-    stop = startSystemChromeSync();
-    await settle();
-    document.documentElement.classList.remove("dark");
-    await settle();
-    await settle();
-    expect(setStyle).toHaveBeenLastCalledWith({ style: "DARK" });
-
-    delete document.documentElement.dataset.launch;
     await settle();
     await settle();
     expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });

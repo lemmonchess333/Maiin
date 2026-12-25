@@ -12,15 +12,13 @@ import {
 } from "recharts";
 import { useRef, useState, type PointerEvent } from "react";
 import type { PerformanceWeekDoc } from "@/lib/performanceTypes";
-import { THEME, dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import { track as trackHistoryEvent } from "@/lib/historyAnalytics";
 import {
   CHART_TOOLTIP_STYLE,
   CHART_TOOLTIP_SEPARATOR,
   CHART_GRID_PROPS,
   CHART_AXIS_TICK,
-  CHART_TOP_ROOM,
-  CHART_Y_AXIS_PROPS,
 } from "./chartStyles";
 import ChartAreaGradient from "./ChartAreaGradient";
 import { formatDayMonthYear } from "@/utils/formatters";
@@ -203,7 +201,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
              so, so the top gridline must render three digits. 28px of
              axis minus 10px of margin left 18, and "100" clipped to "00"
              — the chart could not draw the number it advertises. */
-            margin={{ top: CHART_TOP_ROOM, right: 4, bottom: 0, left: 0 }}
+            margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
             /* Hist5f S1: tap-attempt telemetry on the PI chart.
              onClick on the AreaChart fires when a data-point's
              activeDot is tapped. activePayload[0].payload is the
@@ -225,7 +223,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
               });
             }}
           >
-            <ChartAreaGradient id="pi-gradient" color={dataColour("lifting")} />
+            <ChartAreaGradient id="pi-gradient" color={THEME.brand} />
 
             <CartesianGrid {...CHART_GRID_PROPS} />
 
@@ -296,7 +294,9 @@ export default function PerformanceIndexChart({ weeks }: Props) {
             <YAxis
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
-              {...CHART_Y_AXIS_PROPS}
+              tick={CHART_AXIS_TICK}
+              axisLine={false}
+              tickLine={false}
               /* 32, not the 28 of a chart labelling single digits: three
                digits need the room. */
               width={32}
@@ -334,7 +334,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
             <Area
               type="monotone"
               dataKey="pi"
-              stroke={dataColour("lifting")}
+              stroke={THEME.brand}
               strokeWidth={2.5}
               fill="url(#pi-gradient)"
               /* Recharts sweeps an area in from the left on mount, over
@@ -385,18 +385,11 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                     cy={cy}
                     r={3.5}
                     strokeWidth={1.5}
-                    style={{
-                      fill: dataColour("lifting"),
-                      stroke: "hsl(var(--card))",
-                    }}
+                    style={{ fill: THEME.brand, stroke: "hsl(var(--card))" }}
                   />
                 );
               }}
-              activeDot={{
-                r: 5,
-                stroke: dataColour("lifting"),
-                strokeWidth: 2,
-              }}
+              activeDot={{ r: 5, stroke: THEME.brand, strokeWidth: 2 }}
             />
 
             {/* P2d pin 5 — "dashed muted-gray average line vs solid
@@ -424,7 +417,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
             className="pointer-events-none absolute top-7 bottom-6 w-[1.5px] -translate-x-1/2 opacity-75"
             style={{
               left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
-              background: dataColour("lifting"),
+              background: THEME.brand,
             }}
           />
         )}
@@ -435,7 +428,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
           is context not headline" — naming the figure and, crucially,
           the number of weeks it actually covers. */}
       {avgValue !== null && (
-        <p className="text-xs text-muted-foreground mt-2">
+        <p className="text-xs text-muted-foreground mt-2 text-center">
           {averageCaption(avgValue, avgWeeks)}
         </p>
       )}

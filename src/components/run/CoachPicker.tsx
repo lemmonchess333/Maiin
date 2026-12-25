@@ -1,11 +1,11 @@
 import { useId, useRef, type KeyboardEvent } from "react";
-import { Play, Square } from "lucide-react";
+import { Check, Play, Square } from "lucide-react";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
-import OptionMark from "@/components/ui/OptionMark";
 import { useVoicePreview } from "@/hooks/useVoicePreview";
 import { COACHES, type CoachVoice } from "@/lib/coachVoice";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
 
 /** What the picker says about the two coaches: they are not people. */
 export const AI_VOICES_LINE = `${COACHES.map((c) => c.name).join(" and ")} are AI voices.`;
@@ -62,16 +62,17 @@ export default function CoachPicker({
   }
 
   return (
-    <div role="radiogroup" aria-label="Coach" className={className}>
+    <div
+      role="radiogroup"
+      aria-label="Coach"
+      className={cn("divide-y divide-border/40", className)}
+    >
       {voices.map((voice, index) => {
         const selected = voice.id === value;
         const playing = preview.playing === voice.id;
         const id = `${groupId}-${voice.id}`;
         return (
-          <div
-            key={voice.id}
-            className="row-divider flex items-center gap-1 pl-[8px] [--row-start:68px] [--row-end:16px]"
-          >
+          <div key={voice.id} className="flex items-center gap-1 pl-2">
             <IconButton
               aria-label={playing ? `Stop ${voice.name}` : `Hear ${voice.name}`}
               variant="ghost"
@@ -110,18 +111,28 @@ export default function CoachPicker({
               <span className="min-w-0 flex-1">
                 <span
                   id={`${id}-name`}
-                  className="block text-base font-medium text-foreground"
+                  className="block text-sm font-semibold text-foreground leading-tight"
                 >
                   {voice.name}
                 </span>
                 <span
                   id={`${id}-about`}
-                  className="block text-xs text-muted-foreground"
+                  className="mt-0.5 block text-xs text-muted-foreground leading-snug"
                 >
                   {voice.about}
                 </span>
               </span>
-              <OptionMark picked={selected} />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
+                  selected
+                    ? "bg-foreground text-background"
+                    : "border border-border/80 bg-transparent"
+                )}
+              >
+                {selected && <Check className="size-3" strokeWidth={2.75} />}
+              </span>
             </Button>
           </div>
         );

@@ -11,7 +11,7 @@ import {
 import { paceMinSec, finishTimeLabel, distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { paceUnitLabel } from "@/lib/distanceUnits";
-import { dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
@@ -90,7 +90,7 @@ export default function RacePredictionsCard({
         <EmptyState
           compact
           icon={Timer}
-          accent={dataColour("running")}
+          accent={THEME.running}
           headline="Race predictions appear after a race or tempo"
           sub="Run a race, time trial or tempo outdoors and Tropos estimates your fitness from it, or set a recent race time yourself."
           action={{
@@ -107,9 +107,7 @@ export default function RacePredictionsCard({
   const sourceLabel = fitness?.source ? SOURCE_LABEL[fitness.source] : null;
   const goalDist = profile?.raceGoal?.distance;
   const strategyDistance: RaceDistanceKey =
-    goalDist && ROAD_KEYS.has(goalDist)
-      ? (goalDist as RaceDistanceKey)
-      : "half";
+    goalDist && ROAD_KEYS.has(goalDist) ? (goalDist as RaceDistanceKey) : "half";
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
@@ -129,7 +127,7 @@ export default function RacePredictionsCard({
           }}
           className="min-h-[44px] -my-2 -mr-2 text-running-strong shrink-0"
         >
-          Splits &amp; fuelling
+          Splits &amp; fueling
         </Button>
       </div>
 
@@ -140,7 +138,7 @@ export default function RacePredictionsCard({
           {ROWS.map(({ key, label, km }) => (
             <div key={key} className="rounded-lg bg-muted p-3 chip-edge">
               <SectionLabel>{label}</SectionLabel>
-              <p className="text-h3 font-bold font-figure text-foreground mt-0.5">
+              <p className="text-lg font-bold font-figure tabular-nums tracking-tight text-foreground mt-0.5">
                 {finishTimeLabel(times[key])}
               </p>
               <p className="text-xs text-muted-foreground font-mono tabular-nums">

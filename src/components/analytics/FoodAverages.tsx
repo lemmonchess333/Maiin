@@ -11,8 +11,6 @@ export interface FoodAverage {
   delta?: { value: string; positive: boolean } | null;
   /** "target 2,350 kcal", "target 181g". */
   target?: string;
-  /** The same target as a figure: a dashed line across the lead's. */
-  targetValue?: number;
   /** Optional trailing context ("est. burn 2,480 kcal/day", "31% of kcal"). */
   note?: string;
   /** The range's days, for the line's shape; left out when too thin. */
@@ -53,7 +51,7 @@ export default function FoodAverages({
         {/* At larger text the unit wraps under the figure rather than
             squeezing it. */}
         <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-4xl font-extrabold font-figure text-foreground">
+          <span className="text-4xl font-extrabold font-figure tabular-nums leading-none text-foreground">
             {lead.value}
           </span>
           <span className="text-sm text-muted-foreground">{lead.unit}</span>
@@ -66,22 +64,23 @@ export default function FoodAverages({
             height={32}
             fluid
             endDot
-            target={lead.targetValue}
             entranceId={`food-average-lead-${lead.key}`}
             className="mt-3 block"
           />
         )}
         {leadAgainst && (
-          <p className="mt-2 text-sm text-muted-foreground">{leadAgainst}</p>
+          <p className="mt-2 text-sm text-muted-foreground font-mono tabular-nums">
+            {leadAgainst}
+          </p>
         )}
       </div>
-      <ul>
+      <ul className="divide-y divide-border border-t border-border">
         {rows.map((row) => {
           const against = againstLine(row);
           return (
             <li
               key={row.key}
-              className="row-divider [--row-end:0px] flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-3"
+              className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-3"
             >
               <span className="min-w-min flex-1">
                 <span className="block text-base font-semibold text-foreground">
@@ -104,7 +103,7 @@ export default function FoodAverages({
                 />
               )}
               <span className="ml-auto text-right">
-                <span className="text-base font-bold font-mono text-foreground">
+                <span className="text-lg font-bold font-figure tabular-nums text-foreground">
                   {row.value}
                 </span>
                 <span className="text-sm text-muted-foreground">

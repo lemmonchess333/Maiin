@@ -20,7 +20,7 @@ import {
  * tap-gated surface with a bounded post list, so this stays a small,
  * predictable read set (no listeners).
  *
- * Toggle: optimistic — the hand fills and the count moves instantly;
+ * Toggle: optimistic — the flame flips and the count moves instantly;
  * the server's answer reconciles, and a failure reverts + toasts. The
  * counter itself is server-owned (the callable's transaction); the
  * local delta map only adjusts what THIS session displays.

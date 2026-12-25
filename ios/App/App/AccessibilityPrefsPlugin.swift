@@ -9,8 +9,6 @@ import UIKit
 /// never apply on iPhone. It reports the setting and each change to it and
 /// decides nothing: `src/lib/reducedTransparency.ts` is the other side, and
 /// marks the page so the stylesheet draws those surfaces solid.
-/// Bold Text comes the same way: iOS thickens the system font for it, and a
-/// page set in a face of its own hears nothing.
 /// Registered by `TroposBridgeViewController`.
 @objc(AccessibilityPrefsPlugin)
 final class AccessibilityPrefsPlugin: CAPPlugin, CAPBridgedPlugin {
@@ -23,40 +21,32 @@ final class AccessibilityPrefsPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let event = "change"
 
     override func load() {
-        for name in [
-            UIAccessibility.reduceTransparencyStatusDidChangeNotification,
-            UIAccessibility.boldTextStatusDidChangeNotification,
-        ] {
-            NotificationCenter.default.addObserver(
-                self,
-                selector: #selector(prefsChanged),
-                name: name,
-                object: nil
-            )
-        }
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(reduceTransparencyChanged),
+            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification,
+            object: nil
+        )
     }
 
     deinit {
         NotificationCenter.default.removeObserver(self)
     }
 
-    /// `{ reduceTransparency: Bool, boldText: Bool }`, read on the main queue as UIKit asks.
+    /// `{ reduceTransparency: Bool }`, read on the main queue as UIKit asks.
     @objc func get(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             call.resolve(Self.prefs())
         }
     }
 
-    @objc private func prefsChanged() {
+    @objc private func reduceTransparencyChanged() {
         DispatchQueue.main.async {
             self.notifyListeners(Self.event, data: Self.prefs())
         }
     }
 
     private static func prefs() -> [String: Any] {
-        [
-            "reduceTransparency": UIAccessibility.isReduceTransparencyEnabled,
-            "boldText": UIAccessibility.isBoldTextEnabled,
-        ]
+        ["reduceTransparency": UIAccessibility.isReduceTransparencyEnabled]
     }
 }

@@ -55,13 +55,9 @@ describe("ExercisePicker custom exercises", () => {
     });
     fireEvent.click(createCta);
 
-    // The sheet is a chunk of its own, which a busy run takes over the
-    // default second to load.
-    const saveBtn = await screen.findByRole(
-      "button",
-      { name: "Create exercise" },
-      { timeout: 20_000 }
-    );
+    const saveBtn = await screen.findByRole("button", {
+      name: "Create exercise",
+    });
     fireEvent.click(saveBtn);
 
     await waitFor(() => {

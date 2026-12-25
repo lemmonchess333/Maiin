@@ -13,7 +13,7 @@
  * (#52A3BD) and `THEME.success` (#4DB872) via inline styles. Static hexes
  * cannot respond to the theme, so on the light card they measured 2.86:1
  * and 2.50:1 — under even the 3:1 large-text floor — while looking fine
- * in the dark theme, the default then, which is why it went unseen.
+ * in the dark theme the app defaults to, which is why it went unseen.
  * `--success` had a correct theme-aware token all along; `--teal` had no
  * token at all, the same gap the `--nutrition` comment blames for orange
  * hexes leaking past the guardrail.
@@ -157,9 +157,14 @@ function tintAlphas(token: string): number[] {
  *
  *  - `teal` / `success` are SEMANTIC tokens, free to differ per theme, and
  *    appear at small sizes. They must clear 4.5:1.
- *  - `running` and `lifting` are identities: bars, icons and the large
- *    numerals they headline (>=24px / >=18.66px bold), so 3:1. Small words
- *    take the `-strong` step.
+ *  - `running` is the FIXED sport identity (`--running` is deliberately
+ *    "IDENTICAL to :root" per index.css, and CLAUDE.md bars changing the
+ *    colour scheme). It is 3.58:1 on the light card: fine for the large
+ *    numerals it headlines (>=24px / >=18.66px bold), short of 4.5:1 for
+ *    small text. Pinning it at the large-text bar records that real
+ *    constraint instead of pretending the identity is safe everywhere —
+ *    small-text coral on light needs a `--running-strong` step, the same
+ *    shape as `--primary-strong` / `--nutrition-strong`.
  */
 const TOKEN_BARS = [
   /* The brand, which `text-primary` paints. Held to the large-text bar
@@ -433,16 +438,17 @@ describe("Button variants — the label clears AA on its own surface", () => {
     }
   );
 
-  it("white never needs an identity: every fill is at least as dark", () => {
-    /* A light identity can clear 4.5:1 under white by a hair (violet is
-       4.53:1), which is a reason to use its fill, not to skip it: the fill
-       is the one that is held to the bar. */
-    for (const block of [lightBlock(), darkBlock()])
-      for (const token of ["running", "lifting", "nutrition"] as const)
-        expect(
-          luminance(hslToRgb(...readHsl(block, `${token}-fill`))),
-          `--${token}-fill`
-        ).toBeLessThan(luminance(hslToRgb(...readHsl(block, token))));
+  it("the bare identities still FAIL under white — which is why -fill exists", () => {
+    /* If an identity ever clears 4.5:1 under white on its own, the fill
+       step is redundant and this test says so out loud rather than
+       leaving a token nobody can justify. */
+    for (const token of ["running", "lifting", "nutrition"] as const) {
+      const identity = hslToRgb(...readHsl(lightBlock(), token));
+      expect(
+        contrast([1, 1, 1], identity),
+        `--${token} now clears AA under white; --${token}-fill may be redundant`
+      ).toBeLessThan(AA_NORMAL);
+    }
   });
 });
 
@@ -478,9 +484,6 @@ describe("the range track's fill/groove edge — WCAG 1.4.11", () => {
      have. Measured against `--muted`, it lands at 2.87:1 in dark: an
      improvement on the inverted UA groove it replaced, and still under
      the floor. `--primary` clears it in both directions.
-
-     The groove is painted with `--fill`, which is `--muted` itself in
-     dark and, over a white card in light, the same grey seen through.
 
      So the assertion measures rather than naming a token. A future
      retune of either token, or a swap back to `-strong`, fails here
@@ -637,7 +640,7 @@ describe("muted secondary text — the consolidated contract", () => {
  * stage since it shipped, which measures 3.62:1 in the light theme —
  * under the 4.5:1 floor for a 12px line. It went unseen for the reason
  * the file header already names about `THEME.teal`: it looks correct in
- * the dark theme, the default then. The placard puts a great deal
+ * the dark theme the app defaults to. The placard puts a great deal
  * MORE reading on that surface, so the stage now has text tokens of its
  * own and this holds them to the bar.
  */
@@ -761,7 +764,7 @@ describe("small secondary text on a tint", () => {
   ] as const;
 
   it.each(WASHES)(
-    "foreground clears AA on the $what wash with room, where the grey sits at its edge",
+    "the grey misses AA on the $what wash; foreground clears it",
     ({ tint, alpha }) => {
       const block = lightBlock();
       const bg = over(
@@ -774,8 +777,8 @@ describe("small secondary text on a tint", () => {
         bg
       );
       const fg = contrast(hslToRgb(...readHsl(block, "foreground")), bg);
-      expect(grey).toBeLessThan(5.1);
-      expect(fg).toBeGreaterThanOrEqual(12);
+      expect(grey).toBeLessThan(AA_NORMAL);
+      expect(fg).toBeGreaterThanOrEqual(AA_NORMAL);
     }
   );
 
@@ -810,11 +813,12 @@ describe("small secondary text on a tint", () => {
     "src/components/home/LiftCTACard.tsx",
     "src/components/home/RunCTACard.tsx",
     "src/components/program/SessionCommandCard.tsx",
+    "src/components/program/DeloadBanner.tsx",
   ])("%s paints no grey words on its wash", (path) => {
-    /* Each is a card washed with its sport colour over the page, where axe
-       measured the grey at 4.06:1. Its fact lines are MetaLines, which
-       default to the grey, so each must say otherwise. The lighter-week
-       banner was the fourth until it became a plain card (L-12). */
+    /* Each is a card washed with its sport or warning colour over the
+       page, where axe measured the grey at 4.06:1 (the lifting wash) and
+       4.27:1 (the lighter-week banner). Its fact lines are MetaLines,
+       which default to the grey, so each must say otherwise. */
     const src = readFile(path);
     // A line on its own fill (the done-or-skipped pill, bg-muted) is not
     // on the wash.
@@ -906,58 +910,28 @@ describe("a challenge bar's fill against its track — WCAG 1.4.11", () => {
 });
 
 describe("photo captions — the scrim holds through the words", () => {
-  it("a Space's short photograph is shaded under its name and its small lines", () => {
-    // The name and its lines stand on the hero Home uses, in its short form,
-    // so the shade is the stylesheet's and starts above the words.
-    const page = readFile("src/pages/Space.tsx");
-    expect(page).toMatch(/<PhotoHeroFrame\b[^>]*\bshort\b/);
-    expect(page).not.toMatch(/text-white\/\d/);
-    const rule = readFile("src/styles/components.css").match(
-      /\.photo-hero--short > \.photo-hero__photo::before \{([^}]*)\}/
-    )?.[1];
-    expect(rule).toBeDefined();
-    const above = Number(rule!.match(/--cover-words, 230px\) \+ (\d+)px/)?.[1]);
-    const stops = [
-      ...rule!.matchAll(/--cover-ground\) \/ ([\d.]+)\) (\d+)(?:px)?/g),
-    ].map((m) => ({ alpha: Number(m[1]), at: Number(m[2]) }));
-    expect(stops.length).toBeGreaterThanOrEqual(3);
-    /** The shade's strength this far under the top of the words. */
-    const shadeAt = (px: number) => {
-      const y = above + px;
-      const next = stops.findIndex((stop) => stop.at >= y);
-      if (next === -1) return stops[stops.length - 1].alpha;
-      const [from, to] = [stops[Math.max(0, next - 1)], stops[next]];
-      return to.at === from.at
-        ? to.alpha
-        : from.alpha +
-            ((to.alpha - from.alpha) * (y - from.at)) / (to.at - from.at);
-    };
-    const ground = hslToRgb(240, 10, 6);
-    // White words over a white photograph, the worst ground: the large name
-    // at the top of the block, and the small lines from its next line down.
-    const over0 = over(ground, [1, 1, 1], shadeAt(0));
-    expect(contrast([1, 1, 1], over0)).toBeGreaterThanOrEqual(3);
-    const over30 = over(ground, [1, 1, 1], shadeAt(30));
-    expect(contrast([1, 1, 1], over30)).toBeGreaterThanOrEqual(AA_NORMAL);
+  it("Space's hero keeps the full scrim through its caption band, in white", () => {
+    const src = readFile("src/pages/Space.tsx");
+    expect(src).toMatch(/\$\{THEME\.scrim\} 0%, \$\{THEME\.scrim\} 40%/);
+    expect(src).not.toMatch(/text-white\/85/);
+    // White over a 0.55 black scrim over a white photo, the worst ground.
+    const ground = over([0, 0, 0], [1, 1, 1], 0.55);
+    expect(contrast([1, 1, 1], ground)).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 });
 
 describe("a chip's edge and a track cut into its card (DESIGN_GUIDE §14o)", () => {
   const TOKENS = readFile("src/styles/tokens.css");
 
-  it("the track is darker than the card it is on, in both themes", () => {
+  it("the track is darker than the dark card, and the raised tile in light", () => {
     const dark = darkBlock();
     const track = luminance(hslToRgb(...readHsl(dark, "track")));
     const card = luminance(hslToRgb(...readHsl(dark, "card")));
     // Cut in means darker than the surface. `--muted` is lighter than
     // the card, so it cannot be the cut.
     expect(track).toBeLessThan(card);
-    // Light: a step under a tile, so a bar's ground is told from the tile
-    // it may stand on.
-    const light = lightBlock();
-    expect(luminance(hslToRgb(...readHsl(light, "track")))).toBeLessThan(
-      luminance(hslToRgb(...readHsl(light, "muted")))
-    );
+    // Light draws no cut: `track-cut` there is `bg-muted` exactly.
+    expect(lightBlock()).toMatch(/--track:\s*var\(--muted\);/);
   });
 
   it.each([
@@ -1029,91 +1003,5 @@ describe("a dark card stands off the page and separates from nested tiles", () =
 
   it("what frosts keeps the DS3 card, so the glass does not move", () => {
     expect(readHsl(dark, "frost")).toEqual([240, 8, 9.8]);
-  });
-});
-
-/* Light mode, 23 December 2026 (DESIGN_DECISIONS §14al). The quiet greys
-   are see-through, so a colour stands on four grounds a plain token does
-   not name: a tile or a track, over a card or over the page. */
-describe("light: every data colour reads on every ground it stands on", () => {
-  const light = lightBlock();
-  const rgb = (name: string) => hslToRgb(...readHsl(light, name));
-  const seeThrough = (name: string, ground: string) => {
-    const m = light.match(
-      new RegExp(`--${name}:\\s*([\\d.]+) ([\\d.]+)% ([\\d.]+)% / ([\\d.]+);`)
-    );
-    if (!m) throw new Error(`--${name} is not a see-through grey`);
-    return over(
-      hslToRgb(Number(m[1]), Number(m[2]), Number(m[3])),
-      rgb(ground),
-      Number(m[4])
-    );
-  };
-  const GROUNDS = (["card", "background"] as const).flatMap((ground) => [
-    { what: ground, bg: rgb(ground) },
-    { what: `a tile on ${ground}`, bg: seeThrough("fill", ground) },
-    { what: `a track on ${ground}`, bg: seeThrough("track-fill", ground) },
-  ]);
-
-  it.each(["running", "lifting", "nutrition", "teal"])(
-    "a %s bar or icon holds 3:1 on all six",
-    (token) => {
-      for (const { what, bg } of GROUNDS)
-        expect(
-          contrast(rgb(token), bg),
-          `--${token} on ${what}`
-        ).toBeGreaterThanOrEqual(AA_LARGE);
-    }
-  );
-
-  it.each([
-    "running-strong",
-    "lifting-strong",
-    "nutrition-strong",
-    "muted-foreground",
-  ])(
-    "%s words hold 4.5:1 on a card, the page and a tile on either",
-    (token) => {
-      for (const { what, bg } of GROUNDS.filter(
-        (g) => !g.what.includes("track")
-      ))
-        expect(
-          contrast(rgb(token), bg),
-          `--${token} on ${what}`
-        ).toBeGreaterThanOrEqual(AA_NORMAL);
-    }
-  );
-
-  it("the opaque grey is the see-through one as it falls on a card", () => {
-    for (const [solid, clear] of [
-      ["muted", "fill"],
-      ["track", "track-fill"],
-    ] as const)
-      expect(contrast(rgb(solid), seeThrough(clear, "card"))).toBeLessThan(
-        1.02
-      );
-  });
-
-  it("a card is told from the page by its hairline", () => {
-    // The fills alone are 1.12:1. The line is what draws the edge.
-    expect(contrast(rgb("card"), rgb("background"))).toBeGreaterThan(1.1);
-    const tokens = readFile("src/styles/tokens.css");
-    const alpha = Number(
-      /--ds-shadow-card:\s*0 0 0 0\.5px hsl\(var\(--lift-ink\) \/ ([\d.]+)\)/.exec(
-        tokens
-      )?.[1]
-    );
-    const rim = over(rgb("lift-ink"), rgb("background"), alpha);
-    expect(contrast(rgb("card"), rim)).toBeGreaterThanOrEqual(1.3);
-  });
-
-  it("initials read on their disc in both themes", () => {
-    for (const block of [light, darkBlock()])
-      expect(
-        contrast(
-          hslToRgb(...readHsl(block, "avatar-foreground")),
-          hslToRgb(...readHsl(block, "avatar"))
-        )
-      ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 });

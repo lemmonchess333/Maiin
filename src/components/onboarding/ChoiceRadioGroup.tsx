@@ -1,19 +1,36 @@
 import { useId, useRef } from "react";
+import { Check } from "lucide-react";
 import Button from "@/components/ui/Button";
-import OptionMark from "@/components/ui/OptionMark";
-import { optionTile } from "@/components/ui/buttonClasses";
 import ChoiceArt, {
   type ChoiceArtSpec,
 } from "@/components/onboarding/ChoiceArt";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
+export type ChoiceRadioTone = "lifting" | "running" | "neutral";
+
 export interface ChoiceRadioOption<T extends string> {
   value: T;
   label: string;
   desc?: string;
   art?: ChoiceArtSpec;
+  tone?: ChoiceRadioTone;
 }
+
+const TONE: Record<ChoiceRadioTone, { selected: string; accent: string }> = {
+  lifting: {
+    selected: "bg-card border-primary ring-1 ring-primary",
+    accent: "text-lifting",
+  },
+  running: {
+    selected: "bg-card border-running ring-1 ring-running",
+    accent: "text-running",
+  },
+  neutral: {
+    selected: "bg-card border-foreground ring-1 ring-foreground",
+    accent: "text-foreground",
+  },
+};
 
 /**
  * Single-select choice cards backed by Tropos's drawn `ChoiceArt` and the
@@ -27,11 +44,13 @@ export default function ChoiceRadioGroup<T extends string>({
   options,
   value,
   onChange,
+  tone = "lifting",
 }: {
   ariaLabel: string;
   options: readonly ChoiceRadioOption<T>[];
   value: T | null | undefined;
   onChange: (next: T) => void;
+  tone?: ChoiceRadioTone;
 }) {
   const groupId = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -75,6 +94,7 @@ export default function ChoiceRadioGroup<T extends string>({
     <div role="radiogroup" aria-label={ariaLabel} className="space-y-3">
       {options.map((option, index) => {
         const selected = index === selectedIndex;
+        const toneClasses = TONE[option.tone ?? tone];
         const optionId = `${groupId}-${option.value}`;
         return (
           <div key={option.value} className="@container">
@@ -82,7 +102,7 @@ export default function ChoiceRadioGroup<T extends string>({
               ref={(el) => {
                 refs.current[index] = el;
               }}
-              variant="ghost"
+              variant="outline"
               fullWidth
               role="radio"
               aria-checked={selected}
@@ -92,19 +112,24 @@ export default function ChoiceRadioGroup<T extends string>({
               onClick={() => select(index)}
               onKeyDown={(e) => onKeyDown(e, index)}
               className={cn(
-                "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal hover:bg-card",
-                optionTile(selected, "page")
+                "h-auto justify-start gap-3 p-[16px] rounded-2xl text-left whitespace-normal",
+                selected
+                  ? toneClasses.selected
+                  : "bg-card surface-flat dark:border-transparent"
               )}
             >
               {option.art && (
                 <span
-                  className="shrink-0 @max-[15em]:hidden"
+                  className={cn(
+                    "shrink-0 @max-[15em]:hidden",
+                    toneClasses.accent
+                  )}
                   aria-hidden="true"
                 >
                   <ChoiceArt art={option.art} />
                 </span>
               )}
-              <span className="flex-1 min-w-0 break-words @max-[15em]:hyphens-auto">
+              <span className="flex-1 min-w-0 break-words hyphens-auto">
                 <span
                   id={`${optionId}-label`}
                   className="block text-base font-semibold"
@@ -120,7 +145,11 @@ export default function ChoiceRadioGroup<T extends string>({
                   </span>
                 )}
               </span>
-              <OptionMark picked={selected} />
+              <span className="w-[16px] shrink-0" aria-hidden="true">
+                {selected && (
+                  <Check className={cn("size-[16px]", toneClasses.accent)} />
+                )}
+              </span>
             </Button>
           </div>
         );

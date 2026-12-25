@@ -1,10 +1,6 @@
 import type { ReactNode, Ref } from "react";
-import { ArrowUp } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
-import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 import { Spinner } from "@/components/ui/Spinner";
 import VerifyEmailNotice from "./VerifyEmailNotice";
 import RestrictedNotice from "./RestrictedNotice";
@@ -69,12 +65,10 @@ export default function CommentSheetFrame({
       {panel ? (
         // Report, Block user and Delete happen in the sheet, in place of
         // the list (CommentPanels says why a dialog cannot go over it).
-        <div className="flex-1 min-h-0 overflow-y-auto px-[16px] py-3">
-          {panel}
-        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">{panel}</div>
       ) : (
         <>
-          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] py-3 space-y-3">
+          <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3">
             <CommentListStatus status={status} onRetry={onRetry} />
             {children}
           </div>
@@ -109,7 +103,7 @@ export function CommentListStatus({
         <p className="text-xs text-muted-foreground">
           Check your connection and try again.
         </p>
-        <Button variant="secondary" on="page" onClick={onRetry}>
+        <Button variant="secondary" onClick={onRetry}>
           Try again
         </Button>
       </div>
@@ -142,7 +136,7 @@ export function CommentComposer({
 }: CommentComposerProps) {
   const held = sending || needsVerification || isRestricted;
   return (
-    <div className="px-[16px] pt-3 pb-4 space-y-2">
+    <div className="border-t border-border/30 px-4 pt-3 pb-4 space-y-2">
       {isRestricted ? (
         <RestrictedNotice />
       ) : (
@@ -151,10 +145,7 @@ export function CommentComposer({
         )
       )}
       {quickChips && quickChips.length > 0 && !isRestricted && (
-        <div
-          data-no-page-swipe
-          className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pt-0.5 pb-1.5"
-        >
+        <div data-no-page-swipe className="flex gap-1.5 overflow-x-auto pb-1">
           {quickChips.map((chip) => (
             <button
               type="button"
@@ -163,19 +154,14 @@ export function CommentComposer({
                 haptic("select");
                 onTextChange(chip);
               }}
-              /* White plates on the page's grey: a grey pill beside a
-                 field read as one already picked. */
-              className={cn(
-                "shrink-0 min-h-[44px] px-[14px] rounded-full bg-card surface-flat text-sm font-medium text-foreground dark:bg-muted dark:chip-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                PRESS_BUTTON
-              )}
+              className="shrink-0 min-h-11 px-3.5 py-2 rounded-full text-xs font-medium transition active:scale-95 bg-primary/10 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {chip}
             </button>
           ))}
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="flex gap-2">
         <input
           ref={inputRef}
           value={text}
@@ -189,16 +175,11 @@ export function CommentComposer({
           placeholder="Add a comment…"
           aria-label="Add a comment"
           disabled={held}
-          className="ds-input min-w-0 flex-1 rounded-full px-[16px] text-base"
+          className="ds-input flex-1 min-w-0 text-sm"
         />
-        <IconButton
-          variant="primary"
-          onClick={onSend}
-          disabled={held || !text.trim()}
-          aria-label="Send"
-          icon={<ArrowUp strokeWidth={2.5} />}
-          className="self-end rounded-full disabled:bg-foreground/8 disabled:text-muted-foreground disabled:opacity-100"
-        />
+        <Button onClick={onSend} disabled={held || !text.trim()}>
+          Send
+        </Button>
       </div>
     </div>
   );

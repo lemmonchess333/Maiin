@@ -19,17 +19,6 @@ export const STREAM_LINGER_MS = 300_000;
  *  recent few are worth holding open. */
 export const STREAM_LINGER_MAX = 12;
 
-/** How long an answer from this phone's cache is held back while the server's
- *  is on its way. A phone new to the account has some of its data cached, so
- *  the first answer said "19 of 30 days logged", then 20, then 26. */
-export const CACHED_ANSWER_WAIT_MS = 4_000;
-
-/** Whether an answer is worth drawing as the answer: the server's, or the
- *  cache's when no other is coming. */
-export function answerIsFinal(fromCache: boolean | undefined): boolean {
-  return !fromCache || (typeof navigator !== "undefined" && !navigator.onLine);
-}
-
 interface Lingering {
   uid: string;
   timer: ReturnType<typeof setTimeout>;

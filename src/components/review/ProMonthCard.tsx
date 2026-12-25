@@ -1,5 +1,4 @@
-import StatRow from "@/components/review/StatRow";
-import type { StatJob } from "@/components/review/statJob";
+import StatRow, { type StatJob } from "@/components/review/StatRow";
 import { Button } from "@/components/ui/Button";
 import { proLineWords, proNothingLine, type ProLine } from "@/lib/proReport";
 
@@ -60,14 +59,14 @@ export default function ProMonthCard({
 }) {
   return (
     <div className="flex flex-1 flex-col">
-      <h2 className="text-h1 font-extrabold text-foreground">
+      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
         Pro in {monthName}
       </h2>
       <div className="mt-6">
         <ProLines lines={lines} when={`in ${monthName}`} />
       </div>
       <div className="mt-auto pt-8">
-        <Button variant="secondary" on="page" fullWidth onClick={next}>
+        <Button variant="secondary" fullWidth onClick={next}>
           The week ahead
         </Button>
       </div>

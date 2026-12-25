@@ -1,4 +1,3 @@
-import { formatDayMonthYear } from "@/utils/formatters";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -40,7 +39,7 @@ function BadgeGridSkeleton() {
         {SUMMARY_LABELS.map((label) => (
           <div
             key={label}
-            className="p-3 rounded-xl bg-card border border-transparent surface-flat"
+            className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent"
           >
             <Skeleton className="mx-auto h-9 w-10" />
             <p className="text-xs text-muted-foreground mt-1">{label}</p>
@@ -80,7 +79,9 @@ function ProgressBar({
       {/* Tier metal stays on the BAR; the label is muted. A raw metal hex
           can never be light-mode text — gold #FFD700 measures 1.39:1 on
           the white card, silver 1.82:1 (2026-08-22 frame sweep). */}
-      <p className="text-micro text-muted-foreground">{label}</p>
+      <p className="text-caption font-mono tabular-nums text-muted-foreground">
+        {label}
+      </p>
     </div>
   );
 }
@@ -131,7 +132,7 @@ export function BadgeGrid() {
         <m.div
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-transparent overflow-hidden surface-flat"
+          className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-border/50 overflow-hidden surface-flat dark:border-transparent"
         >
           <div className="relative shrink-0" style={{ width: 96, height: 96 }}>
             <ProgressRing pct={next.progress.pct} color={nextColor} />
@@ -149,7 +150,7 @@ export function BadgeGrid() {
             {/* Muted, not the tier metal (silver eyebrow = 1.82:1 on
                 white); the hex tile beside carries the tier. */}
             <SectionLabel>Next badge</SectionLabel>
-            <p className="text-base font-bold text-foreground">
+            <p className="text-base font-bold text-foreground leading-tight">
               {badgeName(next.def, distanceUnit)}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -167,23 +168,23 @@ export function BadgeGrid() {
       {/* Streak summary. */}
       <div className="@container">
         <div className="grid grid-cols-3 @max-[16rem]:grid-cols-1 gap-3 text-center">
-          <div className="p-3 rounded-xl bg-card border border-transparent surface-flat">
+          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
             {/* Gold is for bests only (DS10 call 4): the longest streak is
                 the record, so it is gold, and the current one is the text
                 colour. */}
-            <p className="text-3xl font-extrabold font-figure text-foreground">
+            <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
               {currentStreak}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Current streak</p>
           </div>
-          <div className="p-3 rounded-xl bg-card border border-transparent surface-flat">
-            <p className="text-3xl font-extrabold font-figure text-achievement-strong">
+          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+            <p className="text-3xl font-extrabold font-figure tabular-nums text-achievement-strong">
               {Number.isFinite(longestStreak) ? longestStreak : 0}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Longest streak</p>
           </div>
-          <div className="p-3 rounded-xl bg-card border border-transparent surface-flat">
-            <p className="text-3xl font-extrabold font-figure text-foreground">
+          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+            <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
               {earnedBadges.length}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Badges earned</p>
@@ -228,7 +229,7 @@ export function BadgeGrid() {
 
                     <p
                       className={cn(
-                        "text-xs font-semibold flex-1",
+                        "text-xs font-semibold leading-tight flex-1",
                         earned ? "text-foreground" : "text-muted-foreground"
                       )}
                     >
@@ -237,8 +238,17 @@ export function BadgeGrid() {
                     {earned ? (
                       // Muted, not the tier metal — bronze was 3.14:1 as
                       // an 11px date on white; the badge art carries tier.
-                      <p className="text-micro mt-1 text-muted-foreground">
-                        {formatDayMonthYear(new Date(badge.earnedAt!))}
+                      <p className="text-caption font-mono tabular-nums mt-1 text-muted-foreground">
+                        {/* en-GB + explicit options. This was the only
+                            rendered date in the app passing NEITHER, so it
+                            took the device locale and printed all-numeric
+                            (8/22/2026 on a US device) beside sibling
+                            surfaces reading "21 Aug 2026". */}
+                        {new Date(badge.earnedAt!).toLocaleDateString("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
                       </p>
                     ) : progress && progress.pct > 0 && progress.pct < 1 ? (
                       <ProgressBar
@@ -285,7 +295,7 @@ export function BadgeGrid() {
                           : { scale: 1.02 }
                     }
                     className={cn(
-                      "relative rounded-xl bg-card border border-transparent text-center flex flex-col surface-flat",
+                      "relative rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent",
                       !earned && "p-3"
                     )}
                     style={{ transformStyle: "preserve-3d" }}

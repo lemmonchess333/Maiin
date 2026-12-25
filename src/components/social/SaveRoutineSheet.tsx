@@ -19,8 +19,6 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import ProfileLink from "@/components/social/ProfileLink";
-import { buttonClasses } from "@/components/ui/buttonClasses";
-import { Button } from "@/components/ui/Button";
 
 /** Keep the preview and feed on one formatter; its numbers take the inline number tier.
  *  In the reader's unit, as the feed card's rows are (Lift18). */
@@ -165,7 +163,7 @@ export default function SaveRoutineSheet({
           : "A copy of this workout. You can run it again from the Train tab."
       }
     >
-      <div className="overflow-y-auto min-h-0 px-[16px] pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
         {/* Name input */}
         <div className="space-y-2">
           <label
@@ -180,7 +178,7 @@ export default function SaveRoutineSheet({
             value={name}
             onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
             placeholder="e.g. Push A"
-            className="ds-input text-base"
+            className="ds-input text-sm"
           />
         </div>
 
@@ -192,7 +190,7 @@ export default function SaveRoutineSheet({
           <p className="text-xs font-medium text-muted-foreground">
             Exercises ({previewExercises.length})
           </p>
-          <div className="rounded-xl bg-card p-3 space-y-2 surface-flat dark:bg-muted/40 dark:shadow-none">
+          <div className="rounded-xl bg-muted/40 p-3 space-y-2">
             {previewExercises.slice(0, 6).map((ex, i) => (
               <div
                 key={i}
@@ -227,42 +225,45 @@ export default function SaveRoutineSheet({
             <ProfileLink
               to="/program"
               onClick={onClose}
-              className={buttonClasses({ className: "flex-1" })}
+              className="flex-1 min-h-[44px] py-3 rounded-xl bg-primary-strong text-primary-foreground text-sm font-semibold transition-transform active:scale-[0.98] flex items-center justify-center"
             >
               Open programme
             </ProfileLink>
           ) : (
-            <Button
-              variant="secondary"
-              on="page"
-              className="flex-1"
+            <button
+              type="button"
               onClick={onClose}
               disabled={saving}
+              className="flex-1 min-h-[44px] py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium transition-transform active:scale-[0.98] disabled:opacity-60"
             >
               Cancel
-            </Button>
+            </button>
           )}
-          <div aria-live="polite" className="flex min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving || saved || !name.trim()}
+            aria-live="polite"
+            className={`flex-1 min-h-[44px] py-3 rounded-xl text-sm font-semibold active:scale-[0.98] disabled:opacity-90 transition flex items-center justify-center gap-1.5 ${
+              saved
+                ? "bg-muted text-foreground chip-edge"
+                : "bg-primary-strong text-primary-foreground"
+            }`}
+          >
             {saved ? (
-              <span className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 text-sm font-semibold text-foreground">
+              <>
                 <Check
                   className="size-4 text-success-strong"
                   aria-hidden="true"
                 />
                 Saved
-              </span>
+              </>
+            ) : saving ? (
+              "Saving…"
             ) : (
-              <Button
-                variant="neutral"
-                className="flex-1"
-                onClick={handleSave}
-                loading={saving}
-                disabled={!name.trim()}
-              >
-                Save
-              </Button>
+              "Save"
             )}
-          </div>
+          </button>
         </div>
       </div>
     </BottomSheet>

@@ -342,10 +342,6 @@ async function signOutViaUI(page: Page): Promise<void> {
   // accounts log their first activity in this journey).
   await clickPastCelebration(page, signOut);
   await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Sign out" })
-    .click();
-  await page
     .getByRole("button", { name: "Get started", exact: true })
     .waitFor({ state: "visible", timeout: 20_000 });
 }
@@ -646,11 +642,11 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     // sign-out lands — so no flush can fire under A on the way out.
     await page.getByRole("link", { name: /^Home/ }).click();
     await clickPastCelebration(page, page.getByLabel("Settings"));
-    // The Settings list's Account row, by its name (its plan follows).
-    // Pinned against the real list by settingsAccountRowSelector.test.tsx.
+    // The Settings list's Account row, by its description. Pinned against
+    // the real list by settingsAccountRowSelector.test.tsx.
     await clickPastCelebration(
       page,
-      page.getByRole("button", { name: /^account/i })
+      page.getByRole("button", { name: /plan, sign-in, your data/i })
     );
     await signOutViaUI(page);
 

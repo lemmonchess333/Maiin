@@ -28,7 +28,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Camera, MessageCircleOff } from "lucide-react";
+import { Camera, ChevronLeft, MessageCircleOff } from "lucide-react";
 import { useUid } from "@/lib/auth";
 import { batchGetKudos, fetchActivitiesByIds } from "@/lib/socialApi";
 import { activityToFeedItem } from "@/lib/activityFeedItem";
@@ -40,7 +40,6 @@ import ActivityCard from "@/components/social/ActivityCard";
 import ActivityPostComments from "@/components/social/ActivityPostComments";
 import { commentQuickChips } from "@/lib/commentChips";
 import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
-import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -48,14 +47,13 @@ import { goBackOr } from "@/lib/backNavigation";
 import { haptic } from "@/lib/haptic";
 import { POST_PHOTOS_COPY } from "@/components/social/postPhotosCopy";
 import { lazyRetry } from "@/lib/lazyRetry";
-import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { postPhotosOf, type PostPhoto } from "@/lib/postPhotos";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
 /* Loaded the first time the author opens it. */
-const loadPhotosSheet = () => import("@/components/social/PostPhotosSheet");
-const PostPhotosSheet = lazyRetry(loadPhotosSheet);
-const SHEETS_AHEAD = [loadPhotosSheet];
+const PostPhotosSheet = lazyRetry(
+  () => import("@/components/social/PostPhotosSheet")
+);
 
 type PostRead =
   | { status: "loading" }
@@ -168,12 +166,17 @@ function ActivityPostPage({
   }
 
   const back = (
-    <BackButton
+    <Button
       onClick={() => {
         haptic("light");
         goBackOr(navigate, "/social");
       }}
-    />
+      variant="ghost"
+      leftIcon={<ChevronLeft className="size-4" />}
+      className="-ml-2 text-muted-foreground hover:text-foreground"
+    >
+      Back
+    </Button>
   );
 
   return (
@@ -265,12 +268,10 @@ function OwnPostPhotos({
   onOpenChange: (open: boolean) => void;
   onPhotosChange: (photos: PostPhoto[]) => void;
 }) {
-  useLoadAhead(SHEETS_AHEAD);
   return (
     <div className="space-y-2">
       <Button
         variant="secondary"
-        on="page"
         fullWidth
         leftIcon={<Camera className="size-4" aria-hidden />}
         disabled={!online}

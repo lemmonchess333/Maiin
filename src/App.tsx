@@ -46,7 +46,7 @@ import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
-import { pageCode, preloadPressedLinks } from "@/lib/preloadTab";
+import { pageCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -161,13 +161,12 @@ const PrivacyPolicy = lazyRetry(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazyRetry(() => import("@/pages/TermsOfService"));
 const Support = lazyRetry(() => import("@/pages/Support"));
 const PublicPost = lazyRetry(() => import("@/pages/PublicPost"));
-const WeeklyReviewPage = lazyRetry(pageCode.WeeklyReview);
+const WeeklyReviewPage = lazyRetry(() => import("@/pages/WeeklyReview"));
 const Home = lazyRetry(pageCode.Home);
 const Food = lazyRetry(pageCode.Food);
 const History = lazyRetry(pageCode.History);
-const TrainingHistory = lazyRetry(pageCode.TrainingHistory);
-const YourRoutes = lazyRetry(pageCode.YourRoutes);
-const SettingsIndex = lazyRetry(pageCode.SettingsIndex);
+const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
+const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
 const SettingsProfile = lazyRetry(
   () => import("@/pages/settings/SettingsProfile")
 );
@@ -208,40 +207,37 @@ const SettingsRecentlyDeleted = lazyRetry(
 const SettingsPantry = lazyRetry(
   () => import("@/pages/settings/SettingsPantry")
 );
-const SettingsWidgets = lazyRetry(
-  () => import("@/pages/settings/SettingsWidgets")
-);
 const SettingsHiddenPosts = lazyRetry(
   () => import("@/pages/settings/SettingsHiddenPosts")
 );
-const Upgrade = lazyRetry(pageCode.Upgrade);
+const Upgrade = lazyRetry(() => import("@/pages/Upgrade"));
 // The trial offer that ends setup (Biz1 call 3, A6 call 2).
 const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));
 // Train and the session pages under it share one programme engine, held
 // by this route (TrainWk1 call 2).
 const ProgramEngineRoute = lazyRetry(pageCode.ProgramEngineRoute);
 const Program = lazyRetry(pageCode.Program);
-const LiftSession = lazyRetry(pageCode.LiftSession);
-const RunSession = lazyRetry(pageCode.RunSession);
-const TrainingPlan = lazyRetry(pageCode.TrainingPlan);
+const LiftSession = lazyRetry(() => import("@/pages/LiftSession"));
+const RunSession = lazyRetry(() => import("@/pages/RunSession"));
+const TrainingPlan = lazyRetry(() => import("@/pages/TrainingPlan"));
 const Run = lazyRetry(() => import("@/pages/Run"));
 const RunSummary = lazyRetry(() => import("@/pages/RunSummary"));
-const RunDetail = lazyRetry(pageCode.RunDetail);
-const WorkoutDetail = lazyRetry(pageCode.WorkoutDetail);
-const Space = lazyRetry(pageCode.Space);
+const RunDetail = lazyRetry(() => import("@/pages/RunDetail"));
+const WorkoutDetail = lazyRetry(() => import("@/pages/WorkoutDetail"));
+const Space = lazyRetry(() => import("@/pages/Space"));
 const SpacePost = lazyRetry(() => import("@/pages/SpacePost"));
 const ActivityPost = lazyRetry(() => import("@/pages/ActivityPost"));
 const Social = lazyRetry(pageCode.Social);
 const Routine = lazyRetry(() => import("@/pages/Routine"));
 const EmptyWorkout = lazyRetry(() => import("@/pages/EmptyWorkout"));
 const Circuit = lazyRetry(() => import("@/pages/Circuit"));
-const UserProfile = lazyRetry(pageCode.UserProfile);
+const UserProfile = lazyRetry(() => import("@/pages/UserProfile"));
 const FollowList = lazyRetry(() => import("@/pages/FollowList"));
 // Soc15 call 3: the weekly league, opened from its card on Social.
-const League = lazyRetry(pageCode.League);
+const League = lazyRetry(() => import("@/pages/League"));
 // Run26 call 3: a segment's page, your efforts and the board of who you follow.
 const Segment = lazyRetry(() => import("@/pages/Segment"));
-const ExerciseHistory = lazyRetry(pageCode.ExerciseHistory);
+const ExerciseHistory = lazyRetry(() => import("@/pages/ExerciseHistory"));
 // PR N (audit P2 #17): hidden operator-diagnostics route. Lazy-loaded
 // like every other page; not wired into any nav. Reachable only by
 // direct URL (/diagnostics) so the support flow is "open this URL
@@ -794,14 +790,6 @@ function SignedInRoutes({
                             }
                           />
                           <Route
-                            path="/history/routes"
-                            element={
-                              <RouteErrorBoundary>
-                                <YourRoutes />
-                              </RouteErrorBoundary>
-                            }
-                          />
-                          <Route
                             path="/history/exercise/:name"
                             element={
                               <RouteErrorBoundary>
@@ -929,14 +917,6 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsPantry />
-                              </RouteErrorBoundary>
-                            }
-                          />
-                          <Route
-                            path="/settings/widgets"
-                            element={
-                              <RouteErrorBoundary>
-                                <SettingsWidgets />
                               </RouteErrorBoundary>
                             }
                           />
@@ -1305,8 +1285,6 @@ export function SignedInRootOverlays() {
 }
 
 function App() {
-  // A page's code starts on its way as a finger lands on the link to it.
-  useEffect(preloadPressedLinks, []);
   return (
     <ErrorBoundary>
       <BrowserRouter basename={import.meta.env.BASE_URL}>

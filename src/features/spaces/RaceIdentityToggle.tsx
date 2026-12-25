@@ -1,7 +1,6 @@
-import { RaceIcon } from "@/components/icons/TroposIcons";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
-
+import { Flag } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
 import { setDocGuarded } from "@/lib/firestoreWrite";
@@ -9,6 +8,7 @@ import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import { Toggle } from "@/components/ui/Toggle";
+import { THEME } from "@/lib/theme";
 
 /**
  * SOC-P2f — the opt-in switch for the public "Training for {race}"
@@ -74,10 +74,13 @@ export default function RaceIdentityToggle({ spaceId }: { spaceId: string }) {
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-transparent surface-flat">
+    <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="size-[36px] rounded-xl bg-running/10 flex items-center justify-center shrink-0">
-          <RaceIcon className="size-4 text-running-strong" />
+        <div
+          className="size-8 rounded-lg flex items-center justify-center shrink-0"
+          style={{ background: `${THEME.running}14` }}
+        >
+          <Flag className="size-4" style={{ color: THEME.running }} />
         </div>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">

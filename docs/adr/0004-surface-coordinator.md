@@ -288,11 +288,3 @@ journey XB1's v2 gave: no walk on Home.
   turn up for every account with nothing to meet first.
 
 `homeSurfaceRegistry.test.ts` pins that Home registers no walk.
-
-## Amendment 2026-12-24 — the league result opens on the league page
-
-`LeagueResultGate` is mounted by `src/pages/League.tsx` and no longer by the
-Social page: Together keeps one quiet row for the league (DESIGN_DECISIONS
-§14ar), and that row and Monday's notice both open the page. Its priority,
-its fourteen days and its once a device are unchanged. It waits while the
-page's Leave confirmation is open.

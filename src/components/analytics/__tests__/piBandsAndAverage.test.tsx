@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import type { PerformanceWeekDoc } from "@/lib/performanceTypes";
-import { dataColour, THEME } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 
 /**
  * The bands move into the plot, and the legend that decoded them goes.
@@ -186,7 +186,7 @@ describe("the legend goes, and the dot colour with it", () => {
       return el.props.style.fill;
     });
     expect(new Set(fills).size).toBe(1);
-    expect(fills[0]).toBe(dataColour("lifting"));
+    expect(fills[0]).toBe(THEME.brand);
   });
 
   it("stops carrying a band on every data point", () => {

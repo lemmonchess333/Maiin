@@ -59,7 +59,7 @@ export default function PaceInsightCard({
   return (
     <section
       aria-label="Pace insight"
-      className="rounded-xl border border-transparent bg-running/10 dark:border-running/25 p-3 space-y-3"
+      className="rounded-xl border border-running/25 bg-running/10 p-3 space-y-3"
     >
       <div>
         <p className="text-sm font-semibold text-foreground">

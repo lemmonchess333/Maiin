@@ -8,7 +8,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import type { GPSPoint } from "../../lib/gps";
-import SectionHeading from "@/components/ui/SectionHeading";
+import { THEME } from "@/lib/theme";
 import { CHART_GRID_PROPS } from "./chartStyles";
 import ChartAreaGradient from "./ChartAreaGradient";
 import { distanceValue, elevationLabel } from "@/lib/runLabels";
@@ -51,7 +51,7 @@ function segmentMeters(a: GPSPoint, b: GPSPoint): number {
 
 export default function ElevationProfile({
   points,
-  accentColor = "hsl(var(--running))",
+  accentColor = THEME.running,
   onScrubPoint,
 }: ElevationProfileProps) {
   const unit = useDistanceUnit();
@@ -163,17 +163,15 @@ export default function ElevationProfile({
   const domainSpan = Math.max(1, maxAlt - minAlt + 10);
   const scrubXPct =
     active && data.length > 1 ? (active.i / (data.length - 1)) * 100 : 0;
-  const yPct = (alt: number) => ((maxAlt + 5 - alt) / domainSpan) * 100;
-  const scrubYPct = active ? Math.max(4, Math.min(96, yPct(active.alt))) : 50;
-  const flat = minAlt === maxAlt;
+  const scrubYPct = active
+    ? Math.max(4, Math.min(96, ((maxAlt + 5 - active.alt) / domainSpan) * 100))
+    : 50;
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-        <SectionHeading as="h3" size="compact">
-          Elevation
-        </SectionHeading>
-        {active && (
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h3 className="text-base font-bold text-foreground">Elevation</h3>
+        {active ? (
           <p
             data-testid="elevation-scrub-readout"
             className="text-xs font-semibold font-mono tabular-nums text-foreground"
@@ -184,115 +182,82 @@ export default function ElevationProfile({
               ? ` · ${formatSigned(active.gradePct, 1)}%`
               : ""}
           </p>
+        ) : (
+          <p className="text-xs font-mono tabular-nums text-muted-foreground">
+            {elevationLabel(minAlt, unit, false)} –{" "}
+            {elevationLabel(maxAlt, unit)}
+          </p>
         )}
       </div>
 
-      <div className="flex">
-        {/* The two heights the lines stand at, and under the chart where it
-          starts and ends. It drew three dashed lines and named none of
-          them. */}
-        <div
-          className="relative h-[100px] shrink-0 pr-2 font-mono text-caption leading-none text-muted-foreground"
-          data-testid="elevation-scale"
-        >
-          {/* Holds the column's width: the names stand out of the flow. */}
-          <span className="invisible">{elevationLabel(maxAlt, unit)}</span>
-          {(flat ? [maxAlt] : [maxAlt, minAlt]).map((alt) => (
-            <span
-              key={alt}
-              className="absolute left-0 -translate-y-1/2 whitespace-nowrap"
-              style={{ top: `${yPct(alt)}%` }}
-            >
-              {elevationLabel(alt, unit)}
-            </span>
-          ))}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div
-            ref={entrance}
-            data-testid="elevation-scrub-surface"
-            data-no-page-swipe=""
-            className="relative touch-pan-y select-none cursor-ew-resize"
-            onPointerDown={(e) => {
-              draggingRef.current = true;
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              updateFromClientX(e);
-            }}
-            onPointerMove={(e) => {
-              if (!draggingRef.current && e.pointerType !== "mouse") return;
-              updateFromClientX(e);
-            }}
-            onPointerUp={clearScrub}
-            onPointerCancel={clearScrub}
-            onPointerLeave={() => {
-              if (!draggingRef.current) clearScrub();
-            }}
-          >
-            <ResponsiveContainer width="100%" height={100}>
-              <AreaChart
-                data={data}
-                margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
-                aria-label="Elevation profile over the run"
-              >
-                <ChartAreaGradient
-                  id="elevGrad"
-                  color={accentColor}
-                  topOpacity={0.4}
-                  bottomOpacity={0.02}
-                />
-                <CartesianGrid {...CHART_GRID_PROPS} />
-                <YAxis
-                  hide
-                  domain={[minAlt - 5, maxAlt + 5]}
-                  ticks={flat ? [maxAlt] : [minAlt, maxAlt]}
-                />
-                <XAxis hide />
-                <Area
-                  isAnimationActive={false}
-                  type="monotone"
-                  dataKey="alt"
-                  stroke={accentColor}
-                  strokeWidth={2}
-                  fill="url(#elevGrad)"
-                  dot={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+      <div
+        ref={entrance}
+        data-testid="elevation-scrub-surface"
+        data-no-page-swipe=""
+        className="relative touch-pan-y select-none cursor-ew-resize"
+        onPointerDown={(e) => {
+          draggingRef.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          updateFromClientX(e);
+        }}
+        onPointerMove={(e) => {
+          if (!draggingRef.current && e.pointerType !== "mouse") return;
+          updateFromClientX(e);
+        }}
+        onPointerUp={clearScrub}
+        onPointerCancel={clearScrub}
+        onPointerLeave={() => {
+          if (!draggingRef.current) clearScrub();
+        }}
+      >
+        <ResponsiveContainer width="100%" height={100}>
+          <AreaChart data={data} aria-label="Elevation profile over the run">
+            <ChartAreaGradient
+              id="elevGrad"
+              color={accentColor}
+              topOpacity={0.4}
+              bottomOpacity={0.02}
+            />
+            <CartesianGrid {...CHART_GRID_PROPS} />
+            <YAxis hide domain={[minAlt - 5, maxAlt + 5]} />
+            <XAxis hide />
+            <Area
+              isAnimationActive={false}
+              type="monotone"
+              dataKey="alt"
+              stroke={accentColor}
+              strokeWidth={2}
+              fill="url(#elevGrad)"
+              dot={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
 
-            {/* Lightweight HTML scrubber hairline + curve dot — moves smoothly on
+        {/* Lightweight HTML scrubber hairline + curve dot — moves smoothly on
             pointer drag without re-rendering Recharts SVG paths or pulling
             ReferenceLine/ReferenceDot into the run summary chunk. */}
-            {active && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-              >
-                <span
-                  className="absolute inset-y-1 w-[1.5px] -translate-x-1/2 opacity-80"
-                  style={{
-                    left: `${scrubXPct}%`,
-                    background: accentColor,
-                  }}
-                />
-                <span
-                  className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
-                  style={{
-                    left: `${scrubXPct}%`,
-                    top: `${scrubYPct}%`,
-                    background: accentColor,
-                  }}
-                />
-              </div>
-            )}
+        {active && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+          >
+            <span
+              className="absolute inset-y-1 w-[1.5px] -translate-x-1/2 opacity-80"
+              style={{
+                left: `${scrubXPct}%`,
+                background: accentColor,
+              }}
+            />
+            <span
+              className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
+              style={{
+                left: `${scrubXPct}%`,
+                top: `${scrubYPct}%`,
+                background: accentColor,
+              }}
+            />
           </div>
-          <div className="mt-1.5 flex justify-between font-mono text-caption leading-none text-muted-foreground">
-            <span>0</span>
-            <span>
-              {distanceValue(data[data.length - 1].distM, unit)}{" "}
-              {distanceUnitLabel(unit)}
-            </span>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

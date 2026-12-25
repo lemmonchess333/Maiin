@@ -59,6 +59,7 @@ vi.mock("@/hooks/usePrivacyZones", () => ({
     confirmZones: async () => [],
   }),
 }));
+vi.mock("@/features/league/LeagueRiseLine", () => ({ default: () => null }));
 vi.mock("@/hooks/useOnlineStatus", () => ({
   useOnlineStatus: () => ({ isOnline: false }),
 }));

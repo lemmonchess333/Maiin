@@ -120,7 +120,7 @@ export default function GroceryListSheet({
   const renderRow = (item: GroceryItem) => (
     <div
       key={item.id}
-      className="row-divider [--row-start:46px] flex items-center justify-between gap-2 px-1.5 py-1"
+      className="flex items-center justify-between gap-2 px-1.5 py-1"
     >
       <Button
         variant="ghost"
@@ -262,8 +262,13 @@ export default function GroceryListSheet({
           <div className="space-y-4">
             {unchecked.length > 0 && (
               <section aria-label="To buy" className="space-y-2">
-                <SectionLabel>To buy · {unchecked.length}</SectionLabel>
-                <div className="overflow-hidden rounded-2xl bg-card surface-flat">
+                <SectionLabel>
+                  To buy ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {unchecked.length}
+                  </span>
+                </SectionLabel>
+                <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
                   {unchecked.map(renderRow)}
                 </div>
               </section>
@@ -271,8 +276,13 @@ export default function GroceryListSheet({
 
             {checked.length > 0 && (
               <section aria-label="In basket" className="space-y-2">
-                <SectionLabel>Picked up · {checked.length}</SectionLabel>
-                <div className="overflow-hidden rounded-2xl bg-card surface-flat">
+                <SectionLabel>
+                  Picked up ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {checked.length}
+                  </span>
+                </SectionLabel>
+                <div className="rounded-xl border border-border/40 divide-y divide-border/30 overflow-hidden">
                   {checked.map(renderRow)}
                 </div>
               </section>

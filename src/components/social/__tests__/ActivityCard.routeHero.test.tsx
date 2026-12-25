@@ -5,9 +5,8 @@
  * ground the drawing left in its own units. The drawing scales to its box
  * and the numeral grows with the text size, so the two disagreed, and a
  * route starting bottom-left drew its start ring on the number (the Social
- * capture, 2026-11-03). The numeral and the drawing now stand side by
- * side in the page's flow, so no route can reach it, and the numeral is as
- * large as a lift's lead figure.
+ * capture, 2026-11-03). The numeral now has a row of its own under the
+ * drawing, in the page's flow, so no route can reach it.
  */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -83,7 +82,7 @@ describe("the route hero", () => {
     ["run", {}],
     ["hybrid", hybrid],
   ])(
-    "puts the %s card's distance beside the route, never over it",
+    "puts the %s card's distance in a row under the route, never over it",
     (_kind, extra) => {
       render(
         <MemoryRouter>
@@ -101,30 +100,14 @@ describe("the route hero", () => {
         expect(el.className).not.toMatch(/(^|\s)absolute(\s|$)/);
         el = el.parentElement;
       }
-      // Before the drawing's box, outside it, on the lift lead's size.
+      // After the drawing's band, outside it.
       const band = map.parentElement as HTMLElement;
       expect(band.contains(numeral)).toBe(false);
       expect(
-        band.compareDocumentPosition(numeral) & Node.DOCUMENT_POSITION_PRECEDING
+        band.compareDocumentPosition(numeral) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
-      expect(numeral.closest("[data-lead-figure]")?.className).toContain(
-        "text-4xl"
-      );
     }
   );
-
-  it("leads a run with no route with its distance alone", () => {
-    const { container } = render(
-      <MemoryRouter>
-        <ActivityCard feedItem={post({ routePreview: undefined })} />
-      </MemoryRouter>
-    );
-    expect(screen.queryByRole("img", { name: "Run route map" })).toBeNull();
-    expect(
-      container.querySelector("[data-run-lead] [data-lead-figure]")
-    ).toHaveTextContent("8.24 km");
-    expect(screen.getAllByText("8.24")).toHaveLength(1);
-  });
 
   it("gives the whole hero to the route when there is no distance to show", () => {
     render(
@@ -134,7 +117,6 @@ describe("the route hero", () => {
     );
     const band = screen.getByRole("img", { name: "Run route map" })
       .parentElement as HTMLElement;
-    expect(band.parentElement?.closest("[data-run-lead]")).not.toBeNull();
-    expect(document.querySelector("[data-lead-figure]")).toBeNull();
+    expect(band.nextElementSibling).toBeNull();
   });
 });

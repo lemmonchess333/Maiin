@@ -1,7 +1,5 @@
-import type { ComponentType, SVGProps } from "react";
-import { Activity } from "lucide-react";
-import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
-import { dataColour, THEME } from "@/lib/theme";
+import { Activity, Dumbbell, Footprints, type LucideIcon } from "lucide-react";
+import { THEME } from "@/lib/theme";
 
 /**
  * Which sport a challenge belongs to, read from its metric, and the colour
@@ -39,23 +37,12 @@ export function challengeSport(metric: string): ChallengeSport {
   return Object.hasOwn(METRIC_SPORT, metric) ? METRIC_SPORT[metric] : "mixed";
 }
 
-/** The sport's colour as a hex, for what is drawn the same in both
- *  themes: a medal's ribbon and the reveal it lands in. Lifting and the
- *  brand are one purple. */
+/** The sport's colour as a value, for the tints and gradients a class
+ *  cannot express. Lifting and the brand are one purple. */
 export const SPORT_ACCENT: Readonly<Record<ChallengeSport, string>> = {
   running: THEME.running,
   lifting: THEME.lifting,
   mixed: THEME.brand,
-};
-
-/** The sport's colour on the page and its 12% tint, each as the theme on
- *  screen has it, where a class cannot say it. */
-export const SPORT_INK: Readonly<
-  Record<ChallengeSport, { solid: string; tint: string }>
-> = {
-  running: { solid: dataColour("running"), tint: dataColour("running", 0.12) },
-  lifting: { solid: dataColour("lifting"), tint: dataColour("lifting", 0.12) },
-  mixed: { solid: dataColour("lifting"), tint: dataColour("lifting", 0.12) },
 };
 
 /** The progress bar's fill, as a token class. Each clears 3:1 against the
@@ -69,23 +56,16 @@ export const SPORT_BAR_FILL: Readonly<Record<ChallengeSport, string>> = {
 /** The small tag a challenge card wears to say its sport: a word and an
  *  icon, on a 10% tint of the sport's colour with its AA text step. */
 export const SPORT_TAG: Readonly<
-  Record<
-    ChallengeSport,
-    {
-      label: string;
-      Icon: ComponentType<SVGProps<SVGSVGElement>>;
-      tint: string;
-    }
-  >
+  Record<ChallengeSport, { label: string; Icon: LucideIcon; tint: string }>
 > = {
   running: {
     label: "Running",
-    Icon: RunIcon,
+    Icon: Footprints,
     tint: "bg-running/10 text-running-strong",
   },
   lifting: {
     label: "Lifting",
-    Icon: LiftIcon,
+    Icon: Dumbbell,
     tint: "bg-lifting/10 text-lifting-strong",
   },
   mixed: {

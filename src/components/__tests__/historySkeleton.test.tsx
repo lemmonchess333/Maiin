@@ -35,7 +35,7 @@ const history = stripComments(
 
 /** What renders each of the overview's blocks, as History writes it. */
 const PAGE_BLOCKS: Record<string, string> = {
-  title: "title={onPage",
+  title: 'title="Progress"',
   tabs: "<FilterPills",
   story: "<ProgressStory\n",
   performance: "<PerformanceSection",

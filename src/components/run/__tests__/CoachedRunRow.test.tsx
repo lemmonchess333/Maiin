@@ -105,7 +105,7 @@ describe("on Start a run", () => {
     const onPickType = open();
     await pick("Off", /Steady with a push/);
     expect(screen.getByRole("radio", { name: "Free" })).toBeChecked();
-    expect(screen.getByText(/^25 min( ·|$)/)).toBeInTheDocument();
+    expect(screen.getByText("25 min")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start run" }));
     expect(onPickType).toHaveBeenCalledWith("freerun");
   });

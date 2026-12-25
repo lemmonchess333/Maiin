@@ -281,7 +281,7 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
     });
     const row = screen.getByRole("button", { name: /protein shake/i });
     expect(row).toHaveAccessibleName(
-      `Protein Shake 1 bottle\u00A0· 250 ${CALORIE_UNIT} Log`
+      `Protein Shake 1 bottle · 250 ${CALORIE_UNIT} Log`
     );
     expect(row.querySelector("img")).toHaveAttribute("aria-hidden", "true");
     expect(row.lastElementChild).toHaveTextContent(/^Log$/);

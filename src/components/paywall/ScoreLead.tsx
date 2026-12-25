@@ -8,7 +8,7 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { THEME, dataColour } from "@/lib/theme";
+import { THEME } from "@/lib/theme";
 import HistoryLine from "./HistoryLine";
 import ProLeadCard from "./ProLeadCard";
 import { SAMPLE_SCORE } from "./proSamples";
@@ -67,7 +67,7 @@ export default function ScoreLead() {
       sample={!own && !loading}
       loading={loading}
     >
-      <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
+      <p className="text-3xl font-extrabold leading-none text-foreground font-figure tabular-nums">
         {score}{" "}
         <span className="text-sm font-medium text-muted-foreground">
           out of 100
@@ -90,8 +90,8 @@ export default function ScoreLead() {
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-3">
         {(
           [
-            ["Lift load", parts.lift, dataColour("lifting")],
-            ["Run load", parts.run, dataColour("running")],
+            ["Lift load", parts.lift, THEME.lifting],
+            ["Run load", parts.run, THEME.running],
             ["Recovery", parts.recovery, THEME.chrome.text],
             ["Adherence", parts.adherence, THEME.chrome.text],
           ] as const
@@ -99,7 +99,7 @@ export default function ScoreLead() {
           <li key={label} className="space-y-1">
             <p className="flex justify-between gap-2 text-xs text-muted-foreground">
               <span>{label}</span>
-              <span className="font-mono font-bold text-foreground">
+              <span className="font-mono font-bold tabular-nums text-foreground">
                 {Math.round(value)}
               </span>
             </p>

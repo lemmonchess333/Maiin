@@ -2,7 +2,6 @@ import { useId, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import SectionHeading from "@/components/ui/SectionHeading";
 import Collapse from "@/components/ui/Collapse";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { Skeleton } from "@/components/LoadingSkeleton";
@@ -24,9 +23,8 @@ import type {
   SessionWeekState,
 } from "@/lib/sessionMuscleMap";
 
-/** Rows shown before "Show all". Three is the session's main work; a push
- *  day lists eight, and eight rows put the exercises two screens down. */
-const ROWS_SHOWN = 3;
+/** Rows shown before "Show N more". */
+const ROWS_SHOWN = 6;
 
 export interface SessionMuscleMapCardProps {
   model: SessionMuscleMapModel;
@@ -43,7 +41,7 @@ export interface SessionMuscleMapCardProps {
  * that helped; the exercise drawings' man, front and back, wears the first
  * in dark purple and the second in light, with a key; then "This session, in your week": each muscle
  * the session worked, its sets today (main, helping) and this week so far
- * against its range, the first three and the rest behind "Show all".
+ * against its range, the first six and the rest behind "Show N more".
  *
  * The week is "so far": while it is going a muscle under its floor has a
  * number to aim for, never a shortfall (`weekVerdict`). Before the week is read the
@@ -77,10 +75,8 @@ export default function SessionMuscleMapCard({
         ) * 1.08
       : 1;
   const hasHelping = model.rows.some((r) => r.main === 0 && r.helping > 0);
-  /* A button that would open one row is a row's height itself. */
-  const cut = model.rows.length > ROWS_SHOWN + 1 ? ROWS_SHOWN : undefined;
-  const shown = model.rows.slice(0, cut);
-  const rest = cut ? model.rows.slice(cut) : [];
+  const shown = model.rows.slice(0, ROWS_SHOWN);
+  const rest = model.rows.slice(ROWS_SHOWN);
 
   const renderRow = (row: SessionMuscleRow) => (
     <SessionRow
@@ -102,11 +98,11 @@ export default function SessionMuscleMapCard({
       data-testid="session-muscle-map-card"
     >
       <div>
-        <SectionHeading id={headingId} size="compact">
+        <h2 id={headingId} className="text-sm font-bold text-foreground">
           {title}
-        </SectionHeading>
+        </h2>
         <p
-          className="mt-1 text-sm text-pretty text-foreground"
+          className="mt-1 text-base font-semibold text-pretty text-foreground"
           data-testid="session-muscle-sentence"
         >
           {sentence}
@@ -144,19 +140,21 @@ export default function SessionMuscleMapCard({
         </div>
       )}
 
-      <div className="pt-1">
+      <div className="border-t border-border/40 pt-3">
         <h3 className="text-xs font-semibold text-muted-foreground">
           {week.status === "unavailable"
             ? "This session"
             : "This session, in your week"}
         </h3>
-        <div className={cn("mt-1", expanded && "row-divider [--row-end:0px]")}>
-          <ul>{shown.map(renderRow)}</ul>
-        </div>
+        <ul className="mt-1 divide-y divide-border/40">
+          {shown.map(renderRow)}
+        </ul>
         {rest.length > 0 && (
           <>
             <Collapse open={expanded}>
-              <ul>{rest.map(renderRow)}</ul>
+              <ul className="divide-y divide-border/40 border-t border-border/40">
+                {rest.map(renderRow)}
+              </ul>
             </Collapse>
             <Button
               type="button"
@@ -165,7 +163,7 @@ export default function SessionMuscleMapCard({
               onClick={() => setExpanded((open) => !open)}
               className="-mx-2 mt-1 px-2 text-sm font-semibold text-foreground hover:bg-transparent hover:underline"
             >
-              {expanded ? "Show fewer" : `Show all ${model.rows.length}`}
+              {expanded ? "Show fewer" : `Show ${rest.length} more`}
             </Button>
           </>
         )}
@@ -197,7 +195,7 @@ function SessionRow({
     ? `${label}: ${today} this session. ${setsText(range.weekSets)} ${when}, ${range.verdict.text}, of a range of ${setsText(range.landmark.low)} to ${setsText(range.landmark.high)}.`
     : `${label}: ${today} this session.`;
   return (
-    <li className="row-divider [--row-end:0px] flex items-start justify-between gap-x-3 gap-y-1.5 py-2.5 @max-[18rem]:flex-col">
+    <li className="flex items-start justify-between gap-x-3 gap-y-1.5 py-2.5 @max-[18rem]:flex-col">
       <span className="sr-only">{spoken}</span>
       <div aria-hidden="true" className="min-w-0">
         <p className="flex items-center gap-2 text-sm font-semibold text-foreground">

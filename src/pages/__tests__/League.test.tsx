@@ -227,28 +227,20 @@ describe("Leave the league", () => {
 });
 
 describe("before a group", () => {
-  /* What a league is, in one look (owner, 24 December 2026): the five
-     badges with yours marked, how points work in one line, and under it
-     how a week moves you. The words are the server's rules
-     (`leagueRules`). */
-  const saysWhatALeagueIs = (yours: string) => {
-    const tiers = within(
-      screen.getByRole("list", { name: "The tiers, lowest first" })
-    ).getAllByRole("listitem");
-    expect(tiers.map((li) => li.textContent)).toEqual(
-      LEAGUE_TIERS.map(tierName)
-    );
+  /* Without a group the page was one card and a blank screen (audit, 23
+     December 2026). The words are the server's rules (`leagueRules`). */
+  const showsHowItWorks = () => {
+    const how = screen.getByRole("region", { name: "How it works" });
+    const tiers = within(how).getByRole("list", {
+      name: "The tiers, lowest first",
+    });
     expect(
-      tiers
-        .filter((li) => li.getAttribute("aria-current"))
+      within(tiers)
+        .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toEqual([yours]);
-    expect(document.body).toHaveTextContent(
-      "Do your whole week’s plan and you score 100."
-    );
-    const moves = screen.getByRole("region", { name: "Each Monday" });
-    expect(moves).toHaveTextContent("top quarter of a group move up");
-    expect(moves).toHaveTextContent("bottom quarter move down");
+    ).toEqual(LEAGUE_TIERS.map(tierName));
+    expect(how).toHaveTextContent("top quarter of a group move up");
+    expect(how).toHaveTextContent("bottom quarter move down");
     // The quarter those words name.
     expect(promotionCount(20)).toBe(5);
     expect(demotionCount(20)).toBe(5);
@@ -261,23 +253,20 @@ describe("before a group", () => {
     });
     renderPage();
     expect(
-      await screen.findByRole("heading", {
-        name: "Scored against your own plan",
-      })
+      await screen.findByRole("heading", { name: "Weekly leagues" })
     ).toBeInTheDocument();
-    expect(document.body).toHaveTextContent(
-      "The league starts once 10 people have joined. 4 so far."
-    );
-    // What joining shows, and to whom, is said before the button.
-    const join = screen.getByRole("button", { name: "Join the league" });
-    const shows = screen.getByText(/see your first name, photo/);
     expect(
-      shows.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+      screen.getByText(
+        "The league starts once 10 people have joined. 4 so far."
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Join the league" })
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Leave the league" })
     ).toBeNull();
-    saysWhatALeagueIs("Bronze");
+    showsHowItWorks();
   });
 
   it("someone waiting for the league to open is told how many have joined", async () => {
@@ -287,32 +276,16 @@ describe("before a group", () => {
     });
     renderPage();
     expect(
-      await screen.findByRole("heading", { name: "You’re in" })
+      await screen.findByText(
+        "The league starts once 10 people have joined. 4 so far."
+      )
     ).toBeInTheDocument();
-    expect(document.body).toHaveTextContent(
-      "The league starts once 10 people have joined. 4 so far."
-    );
     expect(
       screen.getByRole("progressbar", { name: "People who have joined" })
     ).toHaveAttribute("aria-valuenow", "4");
-    saysWhatALeagueIs("Bronze");
+    showsHowItWorks();
     expect(
       screen.getByRole("button", { name: "Leave the league" })
     ).toBeInTheDocument();
-  });
-
-  it("someone whose group starts on Monday sees the tier they start it in", async () => {
-    seedFirestore({
-      "leagueStatus/current": { joined: 40, needed: 10, open: true },
-      "leagueMembers/me": { tier: "silver", groupId: null, weekKey: null },
-    });
-    renderPage();
-    expect(
-      await screen.findByRole("heading", { name: "Silver league" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Your group starts on Monday.")
-    ).toBeInTheDocument();
-    saysWhatALeagueIs("Silver");
   });
 });

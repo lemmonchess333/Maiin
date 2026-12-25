@@ -21,7 +21,7 @@ export default function PendingChangesSummary({
   if (count <= 0) return null;
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
-      <span className="font-mono">{count}</span>{" "}
+      <span className="font-mono tabular-nums">{count}</span>{" "}
       {count === 1 ? "change" : "changes"} pending
     </p>
   );

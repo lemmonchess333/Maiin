@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { Dumbbell, Footprints, Minus } from "lucide-react";
 import Button from "@/components/ui/Button";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import {
@@ -17,55 +17,7 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runMinutesLine } from "@/lib/runDose";
 import { formatRepTarget } from "@/features/program/repTarget";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
-import { openingDay } from "@/lib/weekPreviewDay";
 import { cn } from "@/lib/utils";
-
-/**
- * A day of the plan just made, as the trial offer and Progress draw a first
- * week (`DayOneWeek`): each session an outlined bar in its sport's colour,
- * a day with both split between them, a rest day the bare track. They rise
- * from Monday on, 50 ms apart.
- */
-function DayBars({
-  type,
-  index,
-}: {
-  type: ScheduleDay["type"];
-  index: number;
-}) {
-  const bars = [
-    (type === "lift" || type === "both") && {
-      Icon: LiftIcon,
-      tint: "border-lifting/45 bg-lifting/10 text-lifting-strong",
-    },
-    (type === "run" || type === "both") && {
-      Icon: RunIcon,
-      tint: "border-running/45 bg-running/10 text-running-strong",
-    },
-  ].filter((bar) => bar !== false);
-  return (
-    <span
-      className="flex h-[48px] w-full flex-col justify-end gap-[3px]"
-      aria-hidden="true"
-    >
-      {bars.length === 0 && (
-        <span className="h-[6px] w-full rounded-full bg-track" />
-      )}
-      {bars.map(({ Icon, tint }) => (
-        <span
-          key={tint}
-          className={cn(
-            "dayone-rise flex min-h-0 w-full flex-1 items-center justify-center rounded-md border-2",
-            tint
-          )}
-          style={{ animationDelay: `${100 + index * 50}ms` }}
-        >
-          <Icon className="size-[14px] shrink-0" />
-        </span>
-      ))}
-    </span>
-  );
-}
 
 export default function WeekPreview({
   schedule,
@@ -95,9 +47,29 @@ export default function WeekPreview({
   const orderedDays = [...schedule].sort(
     (a, b) => weekPosition(a.day) - weekPosition(b.day)
   );
-  const [selected, setSelected] = useState<number | null>(() =>
-    openingDay(schedule, workouts, runDays)
-  );
+  const [selected, setSelected] = useState<number | null>(() => {
+    const hasDetails = workouts.length > 0 || runDays.length > 0;
+    if (!hasDetails) return null;
+    const firstActive = orderedDays.find((day) => {
+      if (day.type === "rest") return false;
+      if (
+        (day.type === "lift" || day.type === "both") &&
+        workouts[liftIndexForDayOfWeek(schedule, day.day)]
+      ) {
+        return true;
+      }
+      if (
+        (day.type === "run" || day.type === "both") &&
+        runDays.some(
+          (r) => r.date && parseLocalDate(r.date).getDay() === day.day
+        )
+      ) {
+        return true;
+      }
+      return false;
+    });
+    return firstActive?.day ?? null;
+  });
   const detail = schedule.find((day) => day.day === selected);
   const lifts = schedule.filter(
     (day) => day.type === "lift" || day.type === "both"
@@ -130,45 +102,42 @@ export default function WeekPreview({
   /* The lifts the week holds, in the order they come (FV3): what the days
      and minutes just chosen built, named as Train will name them. */
   const liftNames =
-    draft && !openWeek && lifts > 0 && workouts.length > 0
+    !openWeek && lifts > 0 && workouts.length > 0
       ? liftWeekDayNames(workouts.map((w) => w.dayName)).join(", ")
       : null;
   return (
     <section
       className="rounded-2xl bg-card surface-flat p-4 space-y-3"
-      aria-label={draft ? "Draft week" : "Your week"}
+      aria-label={draft ? "Draft week" : "Your week shape"}
     >
       <div>
         <h2 className="text-base font-semibold">
-          {draft ? "Draft week" : "Your week"}
+          {draft ? "Draft week" : "Your week shape"}
         </h2>
-        {/* The reveal's own heading has just said the counts. */}
-        {(draft || openWeek) && (
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {openWeek ? (
-              "Just log runs"
-            ) : (
-              <>
-                {/* A week of runs alone says its runs, not "0 lifts" (the
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {openWeek ? (
+            "Just log runs"
+          ) : (
+            <>
+              {/* A week of runs alone says its runs, not "0 lifts" (the
                   plan reveal shows this card to a runner, DS12). */}
-                {(lifts > 0 || runs === 0) && (
-                  <>
-                    <span className="font-mono tabular-nums">{lifts}</span>{" "}
-                    {lifts === 1 ? "lift" : "lifts"}
-                  </>
-                )}
-                {runs > 0 && (
-                  <>
-                    {lifts > 0 && " · "}
-                    <span className="font-mono tabular-nums">{runs}</span>{" "}
-                    {runs === 1 ? "run" : "runs"}
-                  </>
-                )}
-                {freeRunning && " · run when you like"}
-              </>
-            )}
-          </p>
-        )}
+              {(lifts > 0 || runs === 0) && (
+                <>
+                  <span className="font-mono tabular-nums">{lifts}</span>{" "}
+                  {lifts === 1 ? "lift" : "lifts"}
+                </>
+              )}
+              {runs > 0 && (
+                <>
+                  {lifts > 0 && " · "}
+                  <span className="font-mono tabular-nums">{runs}</span>{" "}
+                  {runs === 1 ? "run" : "runs"}
+                </>
+              )}
+              {freeRunning && " · run when you like"}
+            </>
+          )}
+        </p>
         {liftNames && (
           <p className="text-sm text-muted-foreground">{liftNames}</p>
         )}
@@ -179,7 +148,7 @@ export default function WeekPreview({
           the first, and its place in the week tells the S's and T's apart.
           The icons are px, so larger text does not widen them. */}
       <div className="grid grid-cols-7 gap-[2px] -mx-2">
-        {orderedDays.map(({ day, type }, index) => (
+        {orderedDays.map(({ day, type }) => (
           <Button
             key={day}
             variant="ghost"
@@ -194,7 +163,6 @@ export default function WeekPreview({
             }
             className={cn(
               "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-micro",
-              !draft && "gap-1.5 px-[4px] py-2",
               selected === day && "bg-muted ring-1 ring-primary"
             )}
           >
@@ -202,32 +170,30 @@ export default function WeekPreview({
             <span className="hidden @max-[2.75em]:inline">
               {DAY_LABELS[day].charAt(0)}
             </span>
-            {draft ? (
-              <span
-                className="flex min-h-[20px] flex-wrap items-center justify-center gap-[2px]"
-                aria-hidden="true"
-              >
-                {(type === "lift" || type === "both") && (
-                  <LiftIcon className="size-[16px] text-lifting-strong" />
-                )}
-                {(type === "run" || type === "both") && (
-                  <RunIcon className="size-[16px] text-running-strong" />
-                )}
-                {type === "rest" && (
-                  <RestIcon className="size-[16px] text-muted-foreground" />
-                )}
-              </span>
-            ) : (
-              <DayBars type={type} index={index} />
-            )}
+            <span
+              className="flex min-h-[20px] flex-wrap items-center justify-center gap-[2px]"
+              aria-hidden="true"
+            >
+              {(type === "lift" || type === "both") && (
+                <Dumbbell className="size-[16px] text-lifting-strong" />
+              )}
+              {(type === "run" || type === "both") && (
+                <Footprints className="size-[16px] text-running-strong" />
+              )}
+              {type === "rest" && (
+                <Minus className="size-[16px] text-muted-foreground" />
+              )}
+            </span>
           </Button>
         ))}
       </div>
       <div className="space-y-3" aria-live="polite">
         <p className="text-sm text-muted-foreground">
           {detail
-            ? `${DAY_LABELS[detail.day]} · ${openWeek ? "Run when it suits you." : detail.type === "both" ? "Lift and run" : detail.type === "lift" ? "Lift" : detail.type === "run" ? "Run" : "Rest day"}`
-            : "Tap a day to see what is in it."}
+            ? `${DAY_LABELS[detail.day]} · ${openWeek ? "Run when it suits you." : detail.type === "both" ? "Lift and run share this day." : detail.type === "lift" ? "Lifts follow your split in order." : detail.type === "run" ? "A planned running slot." : "No planned session."}`
+            : lifts > 0
+              ? "Tap a day to inspect the sessions. Lifts follow your split in order."
+              : "Tap a day to inspect your week."}
         </p>
         {workout && (
           <div className="space-y-2">
@@ -240,11 +206,11 @@ export default function WeekPreview({
             </h3>
             {/* Each lift's picture gives way under 16em (double text on a
                 narrow phone), leaving the name and its sets the row. */}
-            <ul className="@container">
+            <ul className="@container divide-y divide-border">
               {workout.exercises.map((exercise, index) => (
                 <li
                   key={exercise.instanceId ?? `${exercise.name}-${index}`}
-                  className="row-divider flex items-center gap-3 py-2 text-sm [--row-end:0px] [--row-start:52px] @max-[16em]:[--row-start:0px]"
+                  className="flex items-center gap-3 py-2 text-sm"
                 >
                   <ExerciseThumb
                     exerciseId={exercise.exerciseId}

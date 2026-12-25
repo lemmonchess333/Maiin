@@ -338,8 +338,8 @@ describe("the words", () => {
       ...repeated("Greek yoghurt", 180, 20, [1, 3], "snacks", "1 pot"),
     ];
     const [yoghurt] = finishSuggestions(history, TODAY, day(620, 45), "snacks");
-    expect(finishPortionText(yoghurt)).toBe("2 pots");
-    expect(finishRowText(yoghurt)).toBe("360 kcal · 40g protein · 2 pots");
+    expect(finishPortionText(yoghurt)).toBe("2 × 1 pot");
+    expect(finishRowText(yoghurt)).toBe("360 kcal · 40g protein · 2 × 1 pot");
     expect(finishPortionText({ ...yoghurt, portions: 1 })).toBe("1 pot");
   });
 
@@ -361,6 +361,6 @@ describe("the words", () => {
     expect(eggs.portions).toBe(1);
     expect(finishPortionText(eggs)).toBeNull();
     expect(finishRowText(eggs)).toBe("480 kcal · 30g protein");
-    expect(finishPortionText({ ...eggs, portions: 0.5 })).toBe("0.5 meals");
+    expect(finishPortionText({ ...eggs, portions: 0.5 })).toBe("0.5 × 1 meal");
   });
 });

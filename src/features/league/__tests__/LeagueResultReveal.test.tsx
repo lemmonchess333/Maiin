@@ -1,22 +1,14 @@
 /**
  * A league week's result (Soc15 call 3): revealed full screen the first
- * time the league opens after Monday's turn, once per result on this device,
+ * time Social opens after Monday's turn, once per result on this device,
  * through the surface coordinator (ADR-0004), and never while one of the
  * page's own overlays is open. A rise throws confetti; a fall and Reduce
- * Motion do not. Escape and See your league close it.
+ * Motion do not. Escape, Done and See your league close it.
  *
  * Firestore runs on the one fake (ADR-0009). The result is last week's,
  * from the clock, so the +90-day run moves it with it.
  */
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
   fireEvent,
@@ -53,13 +45,6 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 
-/* The reveal is its own piece of code, loaded when there is one to show.
-   Read here first: on a busy machine its first load took longer than a
-   `findBy` waits. */
-beforeAll(async () => {
-  await import("../LeagueResultReveal");
-});
-
 const UID = "league-member";
 const LAST_WEEK = localDateString(
   addLocalDays(parseLocalDate(localWeekKey(new Date())), -7)
@@ -80,18 +65,14 @@ function result(over: Record<string, unknown> = {}) {
 
 function renderGate(held = false) {
   return render(
-    <MemoryRouter initialEntries={["/league"]}>
+    <MemoryRouter initialEntries={["/social"]}>
       <SurfaceCoordinatorProvider>
         <Routes>
           <Route
-            path="/league"
-            element={
-              <>
-                <p>League page</p>
-                <LeagueResultGate uid={UID} held={held} />
-              </>
-            }
+            path="/social"
+            element={<LeagueResultGate uid={UID} held={held} />}
           />
+          <Route path="/league" element={<p>League page</p>} />
         </Routes>
       </SurfaceCoordinatorProvider>
     </MemoryRouter>
@@ -148,7 +129,7 @@ describe("the league result", () => {
     await waitFor(() => expect(vi.mocked(confetti)).toHaveBeenCalled());
     expect(vi.mocked(confetti.reset)).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "See your league" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // Its confetti goes with it, so none falls on the page underneath.
     // The reveal stops it as it unmounts, and React runs that cleanup in
@@ -203,13 +184,12 @@ describe("the league result", () => {
     });
   });
 
-  it("See your league closes it on the league it was drawn over", async () => {
+  it("See your league opens the league", async () => {
     seedFirestore({ [`users/${UID}/leagueResults/${LAST_WEEK}`]: result() });
     renderGate();
     await revealed("You moved up to Silver");
     fireEvent.click(screen.getByRole("button", { name: "See your league" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText("League page")).toBeInTheDocument();
+    expect(await screen.findByText("League page")).toBeInTheDocument();
   });
 
   it("waits while one of the page's overlays is open, and opens once it closes", async () => {
@@ -219,10 +199,10 @@ describe("the league result", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(revealedLeagueWeeks(UID)).toEqual([]);
     view.rerender(
-      <MemoryRouter initialEntries={["/league"]}>
+      <MemoryRouter initialEntries={["/social"]}>
         <SurfaceCoordinatorProvider>
           <Routes>
-            <Route path="/league" element={<LeagueResultGate uid={UID} />} />
+            <Route path="/social" element={<LeagueResultGate uid={UID} />} />
           </Routes>
         </SurfaceCoordinatorProvider>
       </MemoryRouter>

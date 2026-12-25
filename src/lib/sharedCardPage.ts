@@ -95,7 +95,10 @@ function readCard(
   const card: ShareCardRenderData = {
     template: c.template,
     format: c.format === "square" ? "square" : "story",
-    background: c.background === "transparent" ? c.background : "brand",
+    background:
+      c.background === "dark" || c.background === "transparent"
+        ? c.background
+        : "brand",
     unit: c.unit === "mi" ? "mi" : "km",
     liftUnit: c.liftUnit === "lbs" ? "lbs" : "kg",
     // The sharer's first name, never more (Soc17 call 1).

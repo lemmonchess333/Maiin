@@ -33,8 +33,8 @@ export function resultStillToReveal(
 /**
  * The league result the signed-in person has not seen revealed on this
  * device (Soc15 call 3): their newest, read once from their own record
- * (users/{uid}/leagueResults, owner-read) when the league page mounts, so
- * a result settled on Monday is revealed on the first visit after it.
+ * (users/{uid}/leagueResults, owner-read) when Social mounts, so a result
+ * settled on Monday is revealed on the first visit to Social after it.
  *
  * `markRevealed` records it the moment it shows, so a reveal closed by
  * leaving the app is not shown again; `clear` takes it away once closed.

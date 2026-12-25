@@ -41,13 +41,8 @@ import {
   getAppleSignInNative,
 } from "@/lib/nativeAuth";
 import { setErrorReportingUid } from "./errorReporting";
-import { readString, writeString } from "@/lib/localStore";
-import {
-  applyTheme,
-  followPhoneTheme,
-  forgetTheme,
-  themeOf,
-} from "./themePreference";
+import { readString, remove, writeString } from "@/lib/localStore";
+import { systemPrefersDark } from "./themePreference";
 import { signedOut as setupSignedOut } from "./setupSave";
 import type { FieldValue, Timestamp } from "firebase/firestore";
 import { getDeviceTimezone, shouldUpdateTimezone } from "@/lib/captureTimezone";
@@ -382,9 +377,7 @@ export interface UserProfilePreferences {
    *  arrives with the surfaces that show it), which is one of the reasons
    *  no Settings toggle exposes this field so far. */
   preferredDistanceUnit: "km" | "mi";
-  /** The theme picked in Settings. Absent: follows the phone, as every
-   *  account does until someone picks (lib/themePreference.ts). */
-  darkMode?: boolean;
+  darkMode: boolean;
   /** #984 "Hide the number" anti-anxiety mode. When true, the raw
    *  body-weight figure is suppressed app-wide (home WeightTile
    *  tile + Progress TrendWeight chart) and replaced with
@@ -735,6 +728,19 @@ export interface PublicProfile {
    HELPERS
 ================================ */
 
+function syncDarkMode(dark: boolean) {
+  const followSystem = readString("tropos-dark-mode") === "system";
+  const resolved = followSystem ? systemPrefersDark() : dark;
+  if (resolved) {
+    document.documentElement.classList.add("dark");
+  } else {
+    document.documentElement.classList.remove("dark");
+  }
+  if (!followSystem) {
+    writeString("tropos-dark-mode", String(dark));
+  }
+}
+
 /* ================================
    DEFAULT PROFILE FACTORY
 ================================ */
@@ -765,8 +771,10 @@ function createDefaultProfile(
     preferredWeightUnit: "kg",
     preferredHeightUnit: "cm",
     preferredDistanceUnit: "km",
-    // No `darkMode`: a new account follows the phone until a theme is
-    // picked in Settings (lib/themePreference.ts).
+    // Dark is the app default — new profiles start dark unless the user
+    // later picks light in Settings (see public/init.js for the pre-React
+    // boot default that mirrors this).
+    darkMode: true,
     hideWeightNumber: false,
     timezone: null,
     onboardingComplete: false,
@@ -810,8 +818,9 @@ function hydrateProfile(
     preferredDistanceUnit:
       (data.preferredDistanceUnit as UserProfile["preferredDistanceUnit"]) ??
       "km",
-    // Absent is an answer: this account follows its phone.
-    darkMode: typeof data.darkMode === "boolean" ? data.darkMode : undefined,
+    // Default the theme to dark when the field is absent (legacy/partial
+    // docs). Only an explicit stored `false` keeps a user on light.
+    darkMode: (data.darkMode as boolean) ?? true,
     hideWeightNumber: (data.hideWeightNumber as boolean) ?? false,
     timezone: (data.timezone as string | null) ?? null,
     onboardingComplete: (data.onboardingComplete as boolean) ?? false,
@@ -1277,13 +1286,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [user?.uid, profileUid, savedTimezone]);
 
-  // The account's theme, once there is an account: until then the page stays
-  // as init.js drew it, from this device's copy of the same choice.
-  const theme = profile ? themeOf(profile.darkMode) : null;
+  // Dark mode sync — dark is the default, so a null profile (signed out /
+  // still loading) and a profile without an explicit choice both resolve dark.
+  // When local preference is "system", follow prefers-color-scheme live.
   useEffect(() => {
-    if (theme) applyTheme(theme);
-  }, [theme]);
-  useEffect(() => followPhoneTheme(), []);
+    syncDarkMode(profile?.darkMode ?? true);
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = () => {
+      if (readString("tropos-dark-mode") === "system") {
+        syncDarkMode(profile?.darkMode ?? true);
+      }
+    };
+    mq.addEventListener?.("change", onSchemeChange);
+    return () => {
+      mq.removeEventListener?.("change", onSchemeChange);
+    };
+  }, [profile?.darkMode]);
 
   // Share usage analytics (Priv1): the account's answer wins on this device.
   useAccountUsageAnalytics(profile);
@@ -1453,7 +1472,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               cachedDoc.data()
             );
             setProfile(cachedProfile);
-            applyTheme(themeOf(cachedProfile.darkMode));
+            syncDarkMode(cachedProfile.darkMode);
             setLoading(false);
             recordProfileReady("cache");
           }
@@ -1473,7 +1492,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const data = profileDoc.data();
             const safeProfile = hydrateProfile(firebaseUser.uid, data);
             setProfile(safeProfile);
-            applyTheme(themeOf(safeProfile.darkMode));
+            syncDarkMode(safeProfile.darkMode);
             recordProfileReady("server");
             // Boot reconciliation writes — run at most once per uid per session
             // (onAuthStateChanged fires several times per sign-in; without the
@@ -1556,10 +1575,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         );
       } else {
-        // No signed-in user (Login screen): the phone's own theme.
+        // No signed-in user (Login screen) — apply the dark default.
         setProfile(null);
         setProfileReadFailed(false);
-        forgetTheme();
+        syncDarkMode(true);
       }
 
       if (isCurrent()) {
@@ -1904,8 +1923,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Nor that the analytics line was shown: the next person has not met
     // it, so nothing goes to Google until they do.
     forgetAnalyticsNoticeShown();
-    // Nor the theme they picked: the next person starts on the phone's own.
-    forgetTheme();
+    // Reset to the DARK default so the next user starts dark unless their
+    // Firestore profile explicitly says light. (Clearing the stored key lets
+    // init.js / the next profile load own the value; the signed-out auth
+    // listener also re-applies the dark default.)
+    document.documentElement.classList.add("dark");
+    remove("tropos-dark-mode");
     if (clearCache) reloadToClearFirestoreCache();
   }, [revokeOutgoingAccountDeviceState]);
 
@@ -2026,6 +2049,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!prev || prev.uid !== writeUid) return prev;
           const updated = { ...prev, ...data };
           for (const key of remove) delete updated[key];
+          if ("darkMode" in data) syncDarkMode(updated.darkMode);
           return updated;
         });
 

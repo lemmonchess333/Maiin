@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Share } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { storedKmLabel } from "@/lib/runLabels";
@@ -14,15 +14,11 @@ import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import { ProLines } from "@/components/review/ProMonthCard";
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
-import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
-import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { haptic } from "@/lib/haptic";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
-
-const SHEETS_AHEAD = [loadShareCardSheet];
 
 /** The recap's counts land as the weekly review's do. */
 const COUNT_SECONDS = 0.6;
@@ -51,11 +47,13 @@ function YourYear({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-h1 font-extrabold text-foreground">Your year</h2>
+        <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
+          Your year
+        </h2>
         {onShare && (
           <IconButton
             aria-label="Share your year"
-            icon={<Share />}
+            icon={<Share2 />}
             variant="ghost"
             onClick={onShare}
           />
@@ -96,7 +94,6 @@ function YourYear({
       <div className="mt-auto pt-8">
         <Button
           variant="secondary"
-          on="page"
           fullWidth
           onClick={() => {
             haptic("light");
@@ -155,7 +152,6 @@ export default function YearRecap({
   const { profile } = useAuth();
   const { loading, failed, data, retry } = useYearRecap(due);
   const [shareOpen, setShareOpen] = useState(false);
-  useLoadAhead(SHEETS_AHEAD);
   const shownRef = useRef(false);
   useEffect(() => {
     if (!data || shownRef.current) return;
@@ -184,7 +180,7 @@ export default function YearRecap({
         label: "Couldn’t load",
         render: () => (
           <div className="flex flex-1 flex-col" role="alert">
-            <h2 className="text-h1 font-extrabold text-foreground">
+            <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
               Couldn&rsquo;t load your year
             </h2>
             <p className="mt-3 text-base text-muted-foreground">
@@ -228,7 +224,7 @@ export default function YearRecap({
         label: "Pro this year",
         render: () => (
           <div className="flex flex-1 flex-col">
-            <h2 className="text-h1 font-extrabold text-foreground">
+            <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
               Pro this year
             </h2>
             <div className="mt-6">

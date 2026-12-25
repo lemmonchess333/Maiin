@@ -60,7 +60,7 @@ src/
 │   ├── challenges/     # Challenge system
 │   ├── circuit/        # Circuit mode: moves, built-in circuits, the ladder (Circ1)
 │   ├── goalSpace/      # Goal Spaces / Circles
-│   ├── league/         # Weekly leagues: Together's row, the page, the reveal (Soc15 call 3)
+│   ├── league/         # Weekly leagues: the card, the page, the reveal (Soc15 call 3)
 │   ├── program/        # Workout program engine (engine, templates, scheduler)
 │   ├── run/            # Run-surface feature modules
 │   ├── spaces/         # Space definitions (incl. race spaces)
@@ -85,62 +85,60 @@ Every `path=` in `src/App.tsx` is named here (`/dev/*` as one family),
 and every file named here exists. Nothing checks this since #3815 removed
 its test: add the row with the route, and remove it with the page.
 
-| Page                                   | Route                              | Description                                                                                 |
-| -------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| `Home.tsx`                             | `/`                                | Main dashboard — WeekStrip, hero cards, energy, insights                                    |
-| `Food.tsx`                             | `/food`                            | Food/meal logging with camera, NL parsing, barcode                                          |
-| `History.tsx`                          | `/history`                         | Progress: opens on one story, with Lifting / Running / Body / Food (`?view=`)               |
-| `TrainingHistory.tsx`                  | `/history/sessions`                | Saved lifts and runs, with period, sport and name filters                                   |
-| `YourRoutes.tsx`                       | `/history/routes`                  | Every run's route as a shape, newest first (G-3)                                            |
-| `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Progress, Form, and on a barbell lift a Leaderboard of who you follow                       |
-| `Program.tsx`                          | `/program`                         | Train; it and the session pages share one engine (`ProgramEngineRoute`)                     |
-| `TrainingPlan.tsx`                     | `/program/plan`                    | Combined training week, rotation-based next lift and reviewed one-off run moves             |
-| `LiftSession.tsx`                      | `/program/lift/:day`               | A lift's own page: the Lift tab's session alone (TrainWk1 call 2)                           |
-| `RunSession.tsx`                       | `/program/run/:date`               | A run's own page: what the day sheet held for it, from the run card's ⋯                     |
-| `Routine.tsx`                          | `/routine/:routineId`              | Saved-routine workout runner (reuses `WorkoutSession`)                                      |
-| `EmptyWorkout.tsx`                     | `/empty-workout`                   | A lift with no plan day, built with Add exercise (Mob1); saves, moves no plan               |
-| `WorkoutDetail.tsx`                    | `/workout/:workoutId`              | Saved lift session detail; the delete action lives here (ADR-0012)                          |
-| `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav)                                               |
-| `Circuit.tsx`                          | `/circuit`                         | Circuit mode (Circ1): pick a built-in circuit, run it on the clock, save it                 |
-| `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats and map; a run just done opens on its flight (`FinishFlight`)                |
-| `RunDetail.tsx`                        | `/run/:runId`                      | Historical run detail view                                                                  |
-| `WeeklyReview.tsx`                     | `/review`                          | Last week’s recap, ending where the week ahead is agreed (App1 Q36)                         |
-| `Social.tsx`                           | `/social`                          | Social feed, Circles/Spaces, leaderboards                                                   |
-| `Space.tsx`                            | `/space/:spaceId`                  | Community Space — hero, join/leave, post list + composer                                    |
-| `SpacePost.tsx`                        | `/space/:spaceId/post/:postId`     | One Space post with its props and comments (the tray's Space post rows)                     |
-| `UserProfile.tsx`                      | `/user/:uid`                       | A person's profile: the week's sessions, badges and medals (yours: all), posts              |
-| `FollowList.tsx`                       | `/followers`, `/following`         | Your own followers and following, from your profile's counts; Remove follower               |
-| `League.tsx`                           | `/league`                          | The weekly league: what a league is and Join, then your group's standings, zones, countdown |
-| `Segment.tsx`                          | `/segment/:segmentId`              | A segment: its line, your best and your efforts, the board of who you follow                |
-| `ActivityPost.tsx`                     | `/activity/:activityId`            | One shared session with its props and comments (the tray's props/comment rows)              |
-| `Upgrade.tsx`                          | `/upgrade`                         | The Pro offer, led by the job that suits the person, then the plans                         |
-| `TrialOffer.tsx`                       | `/trial-offer`                     | The trial offer that ends setup, then Home; skipped once a trial was had (A6)               |
-| `SettingsIndex.tsx`                    | `/settings`                        | Settings section list — iOS nested-page IA                                                  |
-| `settings/SettingsProfile.tsx`         | `/settings/profile`                | Profile — photo, name, body metrics in the chosen units                                     |
-| `settings/SettingsAccount.tsx`         | `/settings/account`                | Account — plan, sign-in, exports, deleted meals, sign-out, account deletion                 |
-| `settings/SettingsLiftPlan.tsx`        | `/settings/lift-plan`              | Lift-plan editor, or Add lifting; Stop lifting and the reset at its foot                    |
-| `settings/SettingsRunPlan.tsx`         | `/settings/run-plan`               | Run-plan editor or Add running (Train's Run tab deep-links here)                            |
-| `settings/SettingsNutrition.tsx`       | `/settings/nutrition`              | Nutrition section — targets, adaptive TDEE, the way into Your pantry                        |
-| `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)                        |
-| `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)              |
-| `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                                     |
-| `settings/SettingsWidgets.tsx`         | `/settings/widgets`                | Widgets — the three drawn from Home's last figures, and how to add one                      |
-| `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                               |
-| `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)                    |
-| `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                            |
-| `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)                 |
-| `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                            |
-| `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                             |
-| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version                                                           |
-| `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue — client gate `VITE_ADMIN_UIDS`, the callable re-checks                  |
-| `Diagnostics.tsx`                      | `/diagnostics`                     | Operator diagnostics (push, SW update, App Check state) — hidden, unlinked                  |
-| `dev/*.tsx`                            | `/dev/*`                           | Developer labs (brand bake-off, form-motion lab) — not product surfaces                     |
-| `Onboarding.tsx`                       | `/setup`, `*` (fallback)           | Setup: signed out at `/setup`, ending on Save your plan (A6); signed in, `*`                |
-| `Login.tsx`                            | `*` (fallback)                     | Welcome whenever signed out (Get started opens setup), then Sign in                         |
-| `PrivacyPolicy.tsx`                    | `/privacy`                         | Legal — reachable signed-out                                                                |
-| `TermsOfService.tsx`                   | `/terms`                           | Legal — reachable signed-out                                                                |
-| `Support.tsx`                          | `/support`                         | Public support page (App Store Support URL) — reachable signed-out                          |
-| `PublicPost.tsx`                       | `/activity/:activityId`            | Signed out, a public post's card, a run's map with its ends cut off (App1 Q51)              |
+| Page                                   | Route                              | Description                                                                     |
+| -------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
+| `Home.tsx`                             | `/`                                | Main dashboard — WeekStrip, hero cards, energy, insights                        |
+| `Food.tsx`                             | `/food`                            | Food/meal logging with camera, NL parsing, barcode                              |
+| `History.tsx`                          | `/history`                         | Progress: opens on one story, with Lifting / Running / Body / Food (`?view=`)   |
+| `TrainingHistory.tsx`                  | `/history/sessions`                | Saved lifts and runs, with period, sport and name filters                       |
+| `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Progress, Form, and on a barbell lift a Leaderboard of who you follow           |
+| `Program.tsx`                          | `/program`                         | Train; it and the session pages share one engine (`ProgramEngineRoute`)         |
+| `TrainingPlan.tsx`                     | `/program/plan`                    | Combined training week, rotation-based next lift and reviewed one-off run moves |
+| `LiftSession.tsx`                      | `/program/lift/:day`               | A lift's own page: the Lift tab's session alone (TrainWk1 call 2)               |
+| `RunSession.tsx`                       | `/program/run/:date`               | A run's own page: what the day sheet held for it, from the run card's ⋯         |
+| `Routine.tsx`                          | `/routine/:routineId`              | Saved-routine workout runner (reuses `WorkoutSession`)                          |
+| `EmptyWorkout.tsx`                     | `/empty-workout`                   | A lift with no plan day, built with Add exercise (Mob1); saves, moves no plan   |
+| `WorkoutDetail.tsx`                    | `/workout/:workoutId`              | Saved lift session detail; the delete action lives here (ADR-0012)              |
+| `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav)                                   |
+| `Circuit.tsx`                          | `/circuit`                         | Circuit mode (Circ1): pick a built-in circuit, run it on the clock, save it     |
+| `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats and map; a run just done opens on its flight (`FinishFlight`)    |
+| `RunDetail.tsx`                        | `/run/:runId`                      | Historical run detail view                                                      |
+| `WeeklyReview.tsx`                     | `/review`                          | Last week’s recap, ending where the week ahead is agreed (App1 Q36)             |
+| `Social.tsx`                           | `/social`                          | Social feed, Circles/Spaces, leaderboards                                       |
+| `Space.tsx`                            | `/space/:spaceId`                  | Community Space — hero, join/leave, post list + composer                        |
+| `SpacePost.tsx`                        | `/space/:spaceId/post/:postId`     | One Space post with its props and comments (the tray's Space post rows)         |
+| `UserProfile.tsx`                      | `/user/:uid`                       | A person's profile: the week's sessions, badges and medals (yours: all), posts  |
+| `FollowList.tsx`                       | `/followers`, `/following`         | Your own followers and following, from your profile's counts; Remove follower   |
+| `League.tsx`                           | `/league`                          | The weekly league: your group's standings, its zones, the countdown, Leave      |
+| `Segment.tsx`                          | `/segment/:segmentId`              | A segment: its line, your best and your efforts, the board of who you follow    |
+| `ActivityPost.tsx`                     | `/activity/:activityId`            | One shared session with its props and comments (the tray's props/comment rows)  |
+| `Upgrade.tsx`                          | `/upgrade`                         | The Pro offer, led by the job that suits the person, then the plans             |
+| `TrialOffer.tsx`                       | `/trial-offer`                     | The trial offer that ends setup, then Home; skipped once a trial was had (A6)   |
+| `SettingsIndex.tsx`                    | `/settings`                        | Settings section list — iOS nested-page IA                                      |
+| `settings/SettingsProfile.tsx`         | `/settings/profile`                | Profile — photo, name, body metrics in the chosen units                         |
+| `settings/SettingsAccount.tsx`         | `/settings/account`                | Account — plan, sign-in, exports, deleted meals, sign-out, account deletion     |
+| `settings/SettingsLiftPlan.tsx`        | `/settings/lift-plan`              | Lift-plan editor, or Add lifting; Stop lifting and the reset at its foot        |
+| `settings/SettingsRunPlan.tsx`         | `/settings/run-plan`               | Run-plan editor or Add running (Train's Run tab deep-links here)                |
+| `settings/SettingsNutrition.tsx`       | `/settings/nutrition`              | Nutrition section — targets, adaptive TDEE, the way into Your pantry            |
+| `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)            |
+| `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)  |
+| `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                         |
+| `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                   |
+| `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)        |
+| `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                |
+| `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)     |
+| `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                |
+| `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                 |
+| `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version                                               |
+| `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue — client gate `VITE_ADMIN_UIDS`, the callable re-checks      |
+| `Diagnostics.tsx`                      | `/diagnostics`                     | Operator diagnostics (push, SW update, App Check state) — hidden, unlinked      |
+| `dev/*.tsx`                            | `/dev/*`                           | Developer labs (brand bake-off, form-motion lab) — not product surfaces         |
+| `Onboarding.tsx`                       | `/setup`, `*` (fallback)           | Setup: signed out at `/setup`, ending on Save your plan (A6); signed in, `*`    |
+| `Login.tsx`                            | `*` (fallback)                     | Welcome whenever signed out (Get started opens setup), then Sign in             |
+| `PrivacyPolicy.tsx`                    | `/privacy`                         | Legal — reachable signed-out                                                    |
+| `TermsOfService.tsx`                   | `/terms`                           | Legal — reachable signed-out                                                    |
+| `Support.tsx`                          | `/support`                         | Public support page (App Store Support URL) — reachable signed-out              |
+| `PublicPost.tsx`                       | `/activity/:activityId`            | Signed out, a public post's card, a run's map with its ends cut off (App1 Q51)  |
 
 `ExerciseHistory.tsx` has a second address, `/program/exercise/:name`,
 for an exercise opened from Train: under Train's engine route, so Train's
@@ -242,16 +240,16 @@ bond stored before then is deleted with either member's account and by
 
 ### league/
 
-Weekly leagues (Soc15 call 3): `LeagueRow.tsx` (the one quiet row last in
-Together's This week, the way into the page), `LeagueIntro.tsx` (the page's
-first screen: the five badges, how points work, Join or what you are waiting
-for), `LeagueResultGate.tsx` / `LeagueResultReveal.tsx` (the Monday result,
-once per device, over the league page), `TierBadge.tsx` (the five drawn
-tiers), `useLeague.ts` (the figure, the membership, the group's standings)
-and `leagueRules.ts`, the client's copy of `functions/lib/leagueRules.js`
-(pinned by `__tests__/leagueRules.cross.test.ts`). The page is
-`src/pages/League.tsx`. Together had a big card and the finish screens a
-league line until 24 December 2026; neither is drawn.
+Weekly leagues (Soc15 call 3): `LeagueCard.tsx` (Social's Together tab),
+`LeagueResultGate.tsx` / `LeagueResultReveal.tsx` (the Monday result,
+once per device), `TierBadge.tsx` (the five drawn tiers), `useLeague.ts`
+(the figure, the membership, the group's standings), `LeagueRiseLine.tsx` /
+`useLeagueRise.ts` (a finish's "Up to 4th of 18", only when the session
+raised your place, Run30 call 2) and `leagueRules.ts`,
+the client's copy of `functions/lib/leagueRules.js` (pinned by
+`__tests__/leagueRules.cross.test.ts`). The page is `src/pages/League.tsx`.
+The card and its loading shape (`LeagueCardSkeleton.tsx`) are drawn in the
+same boxes (`leagueCardBoxes.ts`), so the card lands in the place held for it.
 
 ### challenges/
 
@@ -367,9 +365,7 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   themselves) → HealthRunsRow (runs from Apple Health: the one offer to
   a plan with running, the question, then a line for runs added since;
   Run31) → YearRecapRow (the week before a yearly Pro renewal, the
-  year and what Pro did, opened on tap; App1 Q56) → WidgetsRow (the
-  widgets, offered once from the third session; last in the education
-  lane) → VerifyEmailBanner (until the address is verified) →
+  year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
   TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
   28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,
@@ -378,7 +374,7 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   week" card that closed the page, with its Performance row, is gone,
   and the score is on Progress. Nor does it carry a steps count (App1
   Q31, 2026-11-13): steps feed the activity level offer under Food's
-  day card (`stepActivity.ts`, phone only), and Home asks to connect
+  wheel (`stepActivity.ts`, phone only), and Home asks to connect
   Health only where they can change the target.
   Nothing checks this line against the page since #3815 removed its
   test, so re-read it against `src/pages/Home.tsx` when you add, rename
@@ -389,9 +385,8 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   older journey). Setup's About you chapter opens on the agreement to
   store health details (Priv1 call 1), before any body question, so a
   lifter's setup is the sport (Strength first, Running first or Run +
-  strength, asked first since DS12), goal, week (with a screen for the race or the ongoing
-  plan where one is chosen), kit, the agreement, limitations,
-  numbers (which open on the name, since 24 December 2026) and the review. Since A6 (owner, 22 November 2026) the welcome's Get
+  strength, asked first since DS12), goal, week, kit, the agreement, limitations, numbers
+  and the review. Since A6 (owner, 22 November 2026) the welcome's Get
   started opens setup before any account, and setup ends on Save your plan
   (Apple, then Google, then email), then the plan, then the trial offer
   (`TrialOffer.tsx`, Biz1 call 3, Q72) for an account that can take a

@@ -127,11 +127,10 @@ describe("featured monthly progress units", () => {
     expect(screen.getByText("6 days")).toBeInTheDocument();
     expect(screen.getByText("12 days")).toBeInTheDocument();
     expect(screen.getByText("20 days")).toBeInTheDocument();
-    // The person's own figure leads the header, with what is left under it.
-    expect(document.querySelector("[data-challenge-figure]")).toHaveTextContent(
-      "5 days"
+    expect(screen.getByText("5 days")).toBeInTheDocument();
+    expect(screen.getByText(/You’re at/)).toHaveTextContent(
+      "You’re at 5 days · Bronze at 6 days"
     );
-    expect(screen.getByText("1 day to bronze")).toBeInTheDocument();
   });
 
   it("labels minute goals and floors fractional personal progress", () => {
@@ -150,11 +149,10 @@ describe("featured monthly progress units", () => {
     expect(screen.getByText("150 min")).toBeInTheDocument();
     expect(screen.getByText("300 min")).toBeInTheDocument();
     expect(screen.getByText("600 min")).toBeInTheDocument();
-    // The person's own figure leads the header, with what is left under it.
-    expect(document.querySelector("[data-challenge-figure]")).toHaveTextContent(
-      "149 min"
+    expect(screen.getByText("149 min")).toBeInTheDocument();
+    expect(screen.getByText(/You’re at/)).toHaveTextContent(
+      "You’re at 149 min · Bronze at 150 min"
     );
-    expect(screen.getByText("1 min to bronze")).toBeInTheDocument();
   });
 });
 

@@ -47,10 +47,7 @@ describe("ElevationProfile — interactive touch/pointer scrubbing", () => {
     const onScrubPoint = vi.fn();
     render(<ElevationProfile points={points} onScrubPoint={onScrubPoint} />);
 
-    // The two heights its lines stand at, named beside them.
-    expect(screen.getByTestId("elevation-scale")).toHaveTextContent(
-      /140 m100 m$/
-    );
+    expect(screen.getByText(/100\s*–\s*140\s*m/)).toBeInTheDocument();
     expect(screen.queryByTestId("elevation-scrub-readout")).toBeNull();
 
     const surface = screen.getByTestId("elevation-scrub-surface");

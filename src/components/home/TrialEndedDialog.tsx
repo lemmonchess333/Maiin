@@ -1,4 +1,4 @@
-import { Crown } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import type { RacePlanAfterPro } from "@/lib/racePlanAccess";
@@ -71,7 +71,7 @@ export default function TrialEndedDialog({
     >
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <Crown className="size-5 text-primary" aria-hidden="true" />
+          <Sparkles className="size-5 text-primary" aria-hidden="true" />
           <p
             id="trial-ended-title"
             className="text-base font-semibold text-foreground"

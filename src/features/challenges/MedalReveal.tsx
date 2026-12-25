@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { EASE_OUT } from "@/lib/motion";
-import { Share } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -113,7 +113,7 @@ export default function MedalReveal({
     try {
       const file = await generateShareImage(cardRef.current, {
         format: "square",
-        background: "brand",
+        background: "dark",
       });
       if (!file) {
         toast.error("Couldn’t create the share image. Try again.");
@@ -250,14 +250,14 @@ export default function MedalReveal({
                 ref={titleRef}
                 id={titleId}
                 tabIndex={-1}
-                className="text-h2 font-extrabold text-balance break-words focus:outline-none"
+                className="text-h2 font-extrabold leading-tight text-balance break-words focus:outline-none"
               >
                 {medalTitle(medal)}
               </h2>
-              <p className="text-h1 font-extrabold font-figure break-words">
+              <p className="text-h1 font-extrabold font-figure tabular-nums leading-tight break-words">
                 {value.figure}
                 {value.unit && (
-                  <span className="font-sans text-xl font-semibold text-stage-muted">
+                  <span className="font-sans text-lg font-semibold text-stage-muted">
                     {" "}
                     {value.unit}
                   </span>
@@ -283,7 +283,7 @@ export default function MedalReveal({
                 disabled={!revealed}
                 loading={sharing}
                 className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
-                leftIcon={<Share className="size-4" />}
+                leftIcon={<Share2 className="size-4" />}
                 onClick={() => void share()}
               >
                 Share
