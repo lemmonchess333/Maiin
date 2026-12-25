@@ -123,7 +123,7 @@ describe("reviewWeekOffers", () => {
       undoable: true,
     });
     expect(offer.change).toBe(
-      "Half the sets at the same weights, and 2 runs a step shorter. The full plan is back next week."
+      "Fewer sets at the same weights, and 2 runs a step shorter. The full plan is back next week."
     );
     expect(offer.doneLine).toBe(
       "This week is a lighter one. The full plan is back next week."
@@ -159,7 +159,7 @@ describe("reviewWeekOffers", () => {
       lighterWeek: { why: null, liftSessions: 2, runsEased: 0 },
     });
     expect(offer.change).toBe(
-      "Half the sets, at the same weights. The full plan is back next week."
+      "Fewer sets, at the same weights. The full plan is back next week."
     );
   });
 

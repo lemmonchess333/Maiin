@@ -128,22 +128,58 @@ export function hasPullUpBar(
   return answer ?? true;
 }
 
+/** How many pull-ups a person says they can do (H5): none, 1 to 4, or 5 or
+ *  more. Unanswered, the plan goes by level, as it did before the
+ *  question. */
+export type PullUps = 0 | 1 | 5;
+
+export const PULL_UPS_OPTIONS: readonly { value: PullUps; label: string }[] = [
+  { value: 0, label: "None" },
+  { value: 1, label: "1 to 4" },
+  { value: 5, label: "5 or more" },
+];
+
+/** Whether an answer is under the five pull-ups a plan's own sets start
+ *  from (its lowest range is 4 to 6). A Tropos heuristic. */
+export function underFivePullUps(pullUps: PullUps | undefined): boolean {
+  return pullUps !== undefined && pullUps < 5;
+}
+
+/**
+ * Whether the answer changes a person's plan, so the question is asked: with
+ * a bar, except for a beginner in a gym, whose pull is the lat pulldown at
+ * any answer.
+ */
+export function asksPullUps(
+  equipment: string | undefined,
+  pullUpBar: boolean | undefined,
+  experience: string | undefined
+): boolean {
+  return (
+    hasPullUpBar(equipment, pullUpBar) &&
+    (takesPullUpBar(equipment) || toExperience(experience) !== "beginner")
+  );
+}
+
 /**
  * Whether a plan has nothing to pull with: no equipment, and no pull-up bar
  * a person at their level is given. A beginner with only a bar has none
  * either: pull-ups and chin-ups aren't a beginner's (the bodyweight-floor
  * rule, `experienceModel.ts`), and the floor has no row. Its back work is
  * the superman hold, and setup says so under the bar switch
- * (`noEquipmentPullNote`).
+ * (`noEquipmentPullNote`). One who has said they can do a pull-up has a
+ * pull: the full one from five, or the step below it (H5).
  */
 export function plansNoPull(
   equipment: string | undefined,
   answer: boolean | undefined,
-  experience: string | undefined
+  experience: string | undefined,
+  pullUps?: PullUps
 ): boolean {
   if (equipment !== "no_equipment") return false;
   return (
-    !hasPullUpBar(equipment, answer) || toExperience(experience) === "beginner"
+    !hasPullUpBar(equipment, answer) ||
+    (toExperience(experience) === "beginner" && !pullUps)
   );
 }
 

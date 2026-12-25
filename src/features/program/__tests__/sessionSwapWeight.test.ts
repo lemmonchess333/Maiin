@@ -8,6 +8,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { keptSwap, swappedForToday } from "../sessionSwap";
+import { resetToBaseSets } from "../programEngine";
 import { scaleLoadForReps } from "../represcribe";
 import { normalizeExercise, type ProgramExercise } from "../programTypes";
 import { lbToKg } from "@/lib/weightUnits";
@@ -63,6 +64,47 @@ describe("Swap for today", () => {
       lastSets: [5, 5, 5].map((reps) => ({ weight: 10, reps })),
     });
     expect(swapped.weight).toBe(10);
+  });
+});
+
+/* The week after a marathon a leg lift is at half weight, with the plan's
+   stashed behind it. The swap was worked out from the half, and kept, it
+   lost the rest for good. */
+describe("Swap for today, where the plan has the lift lighter", () => {
+  const plain = slot({ weight: 100 });
+  const full = swappedForToday(plain, "deadlift", {}).weight;
+
+  it("is as much lighter as the slot, with its own full weight behind it", () => {
+    const light = slot({ weight: 50, preDeloadWeight: 100 });
+    const swapped = swappedForToday(light, "deadlift", {});
+    expect(swapped.preDeloadWeight).toBe(full);
+    expect(swapped.weight).toBeLessThanOrEqual(full * 0.55);
+    // Kept in the plan, the lighter week's end gives it back.
+    expect(
+      resetToBaseSets([{ exercises: [keptSwap(light, swapped)] }] as never)[0]
+        .exercises[0]
+    ).toMatchObject({ exerciseId: "deadlift", weight: full });
+  });
+
+  it("climbs back to its own weight in the weeks after", () => {
+    const back = slot({
+      weight: 90,
+      lowered: {
+        exerciseId: "romanian-deadlift",
+        from: 100,
+        unit: "kg",
+        target: 8,
+        shown: true,
+        rested: "race",
+      },
+    });
+    const swapped = swappedForToday(back, "deadlift", {});
+    expect(swapped.weight).toBeLessThan(full);
+    expect(swapped.lowered).toMatchObject({
+      exerciseId: "deadlift",
+      from: full,
+      rested: "race",
+    });
   });
 });
 

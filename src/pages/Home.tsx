@@ -49,6 +49,7 @@ import { useSubscription } from "@/lib/subscription";
 import { useHomeProgram } from "@/features/program/useHomeProgram";
 import { lastSetsBySlot } from "@/features/program/lastSets";
 import { useRollingSessionContexts } from "@/features/program/useRollingSessionContexts";
+import { raceHasLegsLighter } from "@/features/program/afterRace";
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
@@ -1901,6 +1902,9 @@ export default function Home() {
             daysAway={liftReturn.daysAway}
             easeBackFirst={liftReturn.easeBackFirst}
             easeBackShare={liftReturn.easeBackShare}
+            legsLighter={
+              programState ? raceHasLegsLighter(programState) : false
+            }
           />
         )}
       </Suspense>

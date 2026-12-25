@@ -17,14 +17,14 @@ w2 2026-07-20  plan week 2 progression  3/3 sessions  53–59 min
 
 w3 2026-07-27  plan week 3 progression  3/3 sessions  53–58 min
   squat              plan 30 × 8 × 3  1RM 38.4 logged 39.0  27.5×[8,8,8] step | 30×[9,8] hold
-  bench-press        plan 22.5 × 8 × 3  1RM 26.5 logged 25.3  20×[8,8,8] reps | 22.5×[3] 20×[8,8] step
+  bench-press        plan 22.5 × 8 × 3  1RM 26.5 logged 25.3  20×[8,8,8] reps | 20×[8,8,8] step
   deadlift           plan 40 × 8 × 3  1RM 49.5 logged 50.7  37.5×[8,8,8] step | 40×[8,6,5] LOWERED
   db-shoulder-press  plan 5 × 11 × 3  1RM 7.2 logged 6.7  5×[10,10,10] reps
   sets/days: Chest 9/3 · FrontDelts 9/3 · SideDelts 2/1 · RearDelts 8/3 · Triceps 9/3 · Lats 8/3 · UpperBack 11/2 · LowerBack 6/2 · Biceps 10/3 · Quads 7/3 · Hamstrings 15/3 · Glutes 13/3 · Calves 6/2 · Abs 5/2
 
 w4 2026-08-03  plan week 4 progression  2/3 sessions  55–59 min
   squat              plan 32.5 × 8 × 3  1RM 39.2 logged 38.0  30×[8,8,8] step
-  bench-press        plan 22.5 × 8 × 3  1RM 27.0 logged 28.5  20×[9,9,9] reps | 22.5×[3,8,6] miss
+  bench-press        plan 22.5 × 8 × 3  1RM 27.0 logged 28.5  20×[9,9,9] reps | 22.5×[8,6,5] miss
   deadlift           plan 42.5 × 8 × 3  1RM 50.5 logged 50.7  40×[8,8,8] step
   db-shoulder-press  plan 5 × 11 × 3  1RM 7.2 logged -
   sets/days: Chest 6/2 · FrontDelts 6/2 · RearDelts 5/2 · Triceps 6/2 · Lats 5/2 · UpperBack 3/1 · LowerBack 3/1 · Biceps 5/2 · Quads 5/2 · Hamstrings 10/2 · Glutes 8/2 · Calves 6/2 · Abs 5/2
@@ -38,7 +38,7 @@ w5 2026-08-10  plan week 5 progression  3/3 sessions  53–59 min
 
 w6 2026-08-17  plan week 6 progression  2/3 sessions  53–56 min
   squat              plan 32.5 × 8 × 3  1RM 40.6 logged 40.0  30×[10,10] reps
-  bench-press        plan 20 × 12 × 3  1RM 27.8 logged 27.3  20×[11,11,11] reps
+  bench-press        plan 20 × 12 × 3  1RM 27.7 logged 27.3  20×[11,11,11] reps
   deadlift           plan 45 × 8 × 3  1RM 52.6 logged 57.0  37.5×[8,8,8] step | 45×[8,6,5] miss
   db-shoulder-press  plan 5 × 13 × 3  1RM 7.3 logged 7.0  5×[12,12,12] reps
   sets/days: Chest 6/2 · FrontDelts 6/2 · SideDelts 2/1 · RearDelts 5/2 · Triceps 6/2 · Lats 5/2 · UpperBack 11/2 · LowerBack 6/2 · Biceps 7/2 · Quads 4/2 · Hamstrings 10/2 · Glutes 10/2 · Calves 2/1 · Abs 3/1

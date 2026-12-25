@@ -248,6 +248,12 @@ export interface ProgramExercise {
    */
   stretched?: StretchedBy;
   /**
+   * H5: the last session was too hard for this bodyweight lift, or reached
+   * the top of its range, so the next one offers the step below or above it
+   * (`bodyweightSteps.ts`). That session's finish drops it.
+   */
+  stepOffer?: StepOffer;
+  /**
    * Lift4 (11): the lift an equipment or injury swap put this one in place
    * of, so a save that lifts the limitation brings it back
    * (`restoreSwappedLifts`).
@@ -271,6 +277,10 @@ export interface LoweredBy {
    *  sessions under 5 reps"), which it shows only then; set from the start
    *  when the person eased back in (`easeBackIn`), with no line to show. */
   shown?: true;
+  /** Set while the lift is down for a rest, a marathon's or a break's, and
+   *  not lifted since: a rest that follows doesn't take it down again
+   *  (`easedBack`). A session with the lift clears it (`applySessionSets`). */
+  rested?: "race" | "break";
 }
 
 /** The plan's own lowering of this lift, if it was this lift's. */
@@ -297,6 +307,14 @@ export interface StretchedBy {
   /** The reps the target climbs to at `weight`: the same effort as the
    *  range's bottom at `next` (`stretchedRepCeiling`). */
   ceiling: number;
+}
+
+/** An offer to move a push-up or a pull-up a step down or up. */
+export interface StepOffer {
+  /** The exercise it was made for. A swap to another leaves this behind, and
+   *  nothing reads it there (`stepOfferOf`). */
+  exerciseId: string;
+  way: "easier" | "harder";
 }
 
 /** The plan's own stretch of this lift's target, if it was this lift's. */
@@ -334,6 +352,10 @@ export interface WorkoutDay {
    * heavy. Older plans have none until a block re-prescribes them.
    */
   dayRole?: DayRole;
+  /** Where the day was in the plan's order before the week after a race
+   *  moved it (`layAfterRace`). The next rollover puts it back and drops
+   *  this, so one race never leaves two leg days side by side for good. */
+  placeBeforeRace?: number;
 }
 
 /* ================================
@@ -1351,9 +1373,18 @@ export interface ProgramState {
    * the race's final weeks (`raceLiftWeek`): the last two before the race,
    * race week, or the week after. Each final week is a lighter week
    * (`currentPhase` "deload"); this names which, for Train's label and the
-   * banner.
+   * banner. `back` is the week after that one, once a marathon or longer
+   * was run: an ordinary week whose leg lifts step back in (`legsBackIn`).
    */
-  raceWeek?: "build" | "taper" | "race" | "after";
+  raceWeek?: "build" | "taper" | "race" | "after" | "back";
+
+  /**
+   * The race just run, from race day until the week after it is over: what
+   * the leg-free days are counted from (`legFreeWindow`). On the plan
+   * itself because the run plan stops naming it as soon as the next race is
+   * saved, or the recovery is skipped.
+   */
+  raceRun?: { distance: string; targetDate: string };
 
   /**
    * The last exercise removed through the command boundary, stashed verbatim
@@ -1543,6 +1574,7 @@ export function normalizeExercise(
     ...(ex.notes !== undefined ? { notes: ex.notes } : {}),
     ...(ex.lowered !== undefined ? { lowered: ex.lowered } : {}),
     ...(ex.stretched !== undefined ? { stretched: ex.stretched } : {}),
+    ...(ex.stepOffer !== undefined ? { stepOffer: ex.stepOffer } : {}),
     ...(ex.swappedFrom !== undefined ? { swappedFrom: ex.swappedFrom } : {}),
     ...(ex.supersetWith !== undefined ? { supersetWith: ex.supersetWith } : {}),
   };

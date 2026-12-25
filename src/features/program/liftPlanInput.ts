@@ -27,7 +27,7 @@ import type {
 } from "./programTypes";
 import { runTuningFromProfile } from "./runScheduler";
 import { sessionLengthOption } from "./sessionFit";
-import { hasPullUpBar, takesPullUpBar } from "./programLabels";
+import { hasPullUpBar, takesPullUpBar, type PullUps } from "./programLabels";
 
 /** The split choices a stored profile may hold. The split is derived from
  *  the lift days (Pgm5 Q1); the list only normalises a legacy value, such
@@ -52,6 +52,8 @@ export interface SavedLiftPlan {
   barbellAtHome: boolean;
   /** Lift4 (11): the pull-up bar answer the plan follows (`hasPullUpBar`). */
   pullUpBar: boolean;
+  /** How many pull-ups they can do (H5); absent until they say. */
+  pullUps?: PullUps;
   injuries: string[];
   runMode: NonNullable<UserProfile["runMode"]>;
   weeklyRunDays: number;
@@ -89,6 +91,7 @@ export function savedLiftPlan(profile: UserProfile): SavedLiftPlan {
     // The answer the plan follows: unanswered, an older home or minimal
     // plan has its pull-ups (`hasPullUpBar`).
     pullUpBar: hasPullUpBar(profile.equipment ?? "full_gym", profile.pullUpBar),
+    ...(profile.pullUps !== undefined ? { pullUps: profile.pullUps } : {}),
     injuries: profile.injuries ?? [],
     runMode: profile.runMode ?? "freeform",
     weeklyRunDays: getWeeklyRunTarget(profile) || 2,
@@ -126,6 +129,7 @@ export type LiftPlanDraft = Pick<
   | "equipment"
   | "barbellAtHome"
   | "pullUpBar"
+  | "pullUps"
   | "injuries"
 >;
 
@@ -190,6 +194,7 @@ export function liftPlanInput({
       equipment: saved.equipment,
       barbellAtHome: saved.barbellAtHome,
       pullUpBar: saved.pullUpBar,
+      pullUps: saved.pullUps,
     },
     // Pgm5 (Q1): the split is not chosen here; the stored value is threaded
     // inertly so the profile updates stay consistent.
@@ -227,6 +232,8 @@ export function liftPlanInput({
     barbellAtHome: draft.barbellAtHome,
     // Written only where the setup asks it, so a full gym never stores one.
     ...(takesPullUpBar(draft.equipment) ? { pullUpBar: draft.pullUpBar } : {}),
+    pullUps: draft.pullUps,
+    previousPullUps: saved.pullUps,
     injuries: draft.injuries,
     currentDate: localDateString(new Date()),
     existingState: programState ?? undefined,

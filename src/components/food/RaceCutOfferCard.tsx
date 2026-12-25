@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { useAuth } from "@/lib/auth";
+import { cutRateKg, raceCutWords } from "@/lib/raceBuildCut";
+import { resolveBodyWeightUnit } from "@/lib/weightUnits";
+import { useRaceCutOffer } from "@/hooks/useRaceCutOffer";
+import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
+import StepActivityOfferCard from "./StepActivityOfferCard";
+
+/**
+ * Food's line for someone losing weight through a race build (G2): next
+ * week's running leaves little, slow the cut until the race, and after it
+ * the offer to go back. Nothing is read for anyone not losing weight.
+ * `children` is what stands here with nothing to ask.
+ */
+export default function RaceCutOffer({
+  targets,
+  children,
+}: {
+  targets: EffectiveTargets;
+  children?: ReactNode;
+}) {
+  const { profile } = useAuth();
+  return profile && cutRateKg(profile) !== null ? (
+    <RaceCutOfferReader targets={targets}>{children}</RaceCutOfferReader>
+  ) : (
+    children
+  );
+}
+
+function RaceCutOfferReader({
+  targets,
+  children,
+}: {
+  targets: EffectiveTargets;
+  children?: ReactNode;
+}) {
+  const { profile } = useAuth();
+  const { offer, accept, keep } = useRaceCutOffer(targets);
+  if (!offer) return children;
+  return (
+    <StepActivityOfferCard
+      key={offer.kind}
+      words={raceCutWords(
+        offer,
+        resolveBodyWeightUnit(profile?.preferredWeightUnit)
+      )}
+      onAccept={accept}
+      onKeep={keep}
+    />
+  );
+}

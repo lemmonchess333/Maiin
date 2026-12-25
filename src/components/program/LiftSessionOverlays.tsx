@@ -6,6 +6,7 @@ import {
   type SessionVariant,
 } from "@/features/program/expressSession";
 import { pickLighterDay } from "@/features/program/easierToday";
+import { weekStepOffers } from "@/features/program/bodyweightSteps";
 import { blockPrefersShorterSessions } from "@/features/program/represcribe";
 import { sessionPlanFor } from "@/features/program/sessionDay";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -120,6 +121,7 @@ export default function LiftSessionOverlays({
           return (
             <WorkoutSession
               hardRunBefore={hardRunBefore}
+              weekOffers={weekStepOffers(programState.workouts)}
               deloadWeek={programState.currentPhase === "deload"}
               sessionMinutes={programState.sessionMinutes}
               smallPlates={programState.settings?.smallPlates === true}

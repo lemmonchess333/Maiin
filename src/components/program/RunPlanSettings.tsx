@@ -922,6 +922,7 @@ export default function RunPlanSettings({
         newRunnerUntil,
         cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
+        injuries: profile.injuries,
         distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
         recentRuns: recentRunsDone,
       }),
@@ -942,6 +943,7 @@ export default function RunPlanSettings({
       newRunnerUntil,
       fromStarter,
       planLayout,
+      profile.injuries,
       profile.preferredDistanceUnit,
       recentRunsDone,
     ]
@@ -1159,6 +1161,8 @@ export default function RunPlanSettings({
         // a pull-up the person said they can do.
         barbellAtHome: profile.barbellAtHome,
         pullUpBar: profile.pullUpBar,
+        pullUps: profile.pullUps,
+        previousPullUps: profile.pullUps,
         injuries: profile.injuries ?? [],
         ...(runMode === "race_prep" && lifts ? { raceLegTrim } : {}),
         currentDate: localDateString(new Date()),

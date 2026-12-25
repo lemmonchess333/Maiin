@@ -22,7 +22,7 @@ import LegalBack from "@/components/legal/LegalBack";
 const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
   {
     purpose:
-      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for the calorie calculation and your first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
+      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for the calorie calculation, your iron, calcium and magnesium goals and your first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
     basis: "Contract: it is the service you signed up for.",
   },
   {
@@ -143,19 +143,21 @@ export default function PrivacyPolicy() {
                   Profile and Fitness Details:
                 </strong>{" "}
                 your sex, if you give it, and your year of birth, for the
-                calorie calculation and your first lifting weights (an older
-                account may hold an age or an age range instead), height and
-                weight, activity level and training experience, any injury
-                limits you tell us about, what you say when something hurts or
-                you’re ill, and the dates (these can change your plan, food
-                targets, reminders and streak, and other people aren’t shown
-                them), your maximum heart rate, your goals (including a goal
-                weight), and the details of any race you are training for, such
-                as its distance, date and event. Sex is optional: choose Prefer
-                not to say in setup, or Not set on your profile in Settings, and
-                Tropos stores none and uses a figure halfway between the male
-                and female ones. We also keep when you agreed to Tropos storing
-                your health details, and to which wording of that question.
+                calorie calculation, your iron, calcium and magnesium goals and
+                your first lifting weights (an older account may hold an age or
+                an age range instead), height and weight, activity level,
+                training experience and how many pull-ups you can do (if you
+                say), any injury limits you tell us about, what you say when
+                something hurts or you’re ill, and the dates (these can change
+                your plan, food targets, reminders and streak, and other people
+                aren’t shown them), your maximum heart rate, your goals
+                (including a goal weight), and the details of any race you are
+                training for, such as its distance, date and event. Sex is
+                optional: choose Prefer not to say in setup, or Not set on your
+                profile in Settings, and Tropos stores none and uses a figure
+                halfway between the male and female ones. We also keep when you
+                agreed to Tropos storing your health details, and to which
+                wording of that question.
               </li>
               <li>
                 <strong className="text-foreground">

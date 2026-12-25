@@ -31,11 +31,8 @@ import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { carriedWeek, notCarried, splitCarried } from "./carriedRun";
-import {
-  recoveryHoldsWeek,
-  recoveryRaceOf,
-  waitsOnRecovery,
-} from "./rollingAfterRecovery";
+import { recoveryRaceOf } from "./recoveryRace";
+import { recoveryHoldsWeek, waitsOnRecovery } from "./rollingAfterRecovery";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   comingBackOn,

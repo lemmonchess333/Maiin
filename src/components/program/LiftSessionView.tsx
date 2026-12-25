@@ -1494,6 +1494,7 @@ export default function LiftSessionView({
             defaultEquipment={profile?.equipment}
             defaultBarbellAtHome={profile?.barbellAtHome}
             defaultPullUpBar={profile?.pullUpBar}
+            pullUps={profile?.pullUps}
             injuries={profile?.injuries}
             experience={profile?.experience}
             primaryGoal={programState.primaryGoal}

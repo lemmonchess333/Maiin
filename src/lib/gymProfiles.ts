@@ -4,8 +4,12 @@
  * `applyEquipmentFilterToWorkouts` engine.
  */
 import { readString, writeString } from "@/lib/localStore";
-import { applyEquipmentFilterToWorkouts } from "@/features/program/matchTemplate";
+import {
+  applyEquipmentFilterToWorkouts,
+  pullsIn,
+} from "@/features/program/matchTemplate";
 import { represcribeSwapped } from "@/features/program/represcribe";
+import type { PullUps } from "@/features/program/programLabels";
 import type { StartingLoadContext } from "@/features/program/startingLoads";
 import type {
   Equipment,
@@ -241,6 +245,9 @@ export interface GymAdaptationOptions {
   loadContext?: StartingLoadContext;
   loadUnit?: LiftUnit;
   smallPlates?: boolean;
+  /** How many pull-ups they can do (H5), so another gym's day doesn't bring
+   *  one in for someone who can't. */
+  pullUps?: PullUps;
 }
 
 /**
@@ -264,7 +271,8 @@ export function adaptWorkoutDayForGymProfile(
     experience,
     options.loadContext,
     gymProfile.barbellAtHome,
-    gymProfile.pullUpBar
+    gymProfile.pullUpBar,
+    { pullUps: options.pullUps, theirs: pullsIn([day]) }
   );
 
   const unit = options.loadUnit ?? options.loadContext?.unit ?? "kg";
