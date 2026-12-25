@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
+import ShowAll from "@/components/ui/ShowAll";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Card from "@/components/ui/Card";
-import Button from "@/components/ui/Button";
 import Collapse from "@/components/ui/Collapse";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import Sparkline from "./Sparkline";
@@ -17,7 +17,6 @@ import { T1_SPARKLINE_MIN_POINTS } from "@/lib/dataConfidence";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { haptic } from "@/lib/haptic";
-import { cn } from "@/lib/utils";
 
 /* Each fact stays whole when the line wraps: "26 Aug", "17 sessions",
    "72.5 kg". */
@@ -164,28 +163,16 @@ export default function LiftProgressCard({
         )}
       </div>
       {hidden > 0 && (
-        <Button
-          variant="ghost"
-          size="md"
-          fullWidth
-          aria-expanded={showAll}
-          aria-controls={moreId}
-          rightIcon={
-            <ChevronDown
-              aria-hidden="true"
-              className={cn(
-                "size-4 transition-transform duration-200 motion-reduce:transition-none",
-                showAll && "rotate-180"
-              )}
-            />
-          }
-          onClick={() => {
+        <ShowAll
+          open={showAll}
+          controls={moreId}
+          onToggle={() => {
             haptic("light");
             setShowAll((v) => !v);
           }}
-        >
-          {showAll ? "Show fewer" : `Show all ${rows.length} lifts`}
-        </Button>
+          count={rows.length}
+          noun="lifts"
+        />
       )}
     </Card>
   );

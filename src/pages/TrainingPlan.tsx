@@ -331,11 +331,7 @@ export default function TrainingPlan() {
             // history returns to it rather than to a fresh plan.
             returnState: location.state,
           }}
-          /* Its word ends on the page's margin. */
-          className={buttonClasses({
-            variant: "ghost",
-            className: "-mr-[16px]",
-          })}
+          className={buttonClasses({ variant: "ghost" })}
         >
           History
         </Link>

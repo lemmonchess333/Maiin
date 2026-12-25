@@ -150,7 +150,7 @@ describe("SessionMuscleMapCard", () => {
     );
 
     const more = screen.getByRole("button", {
-      name: `Show all ${model.rows.length}`,
+      name: `Show all ${model.rows.length} muscles`,
     });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);

@@ -462,7 +462,7 @@ export default function SettingsPantry() {
 
   return (
     <SettingsSection
-      title="Your pantry"
+      title="My foods & recipes"
       subtitle="Custom foods, recipes, and foods you’ve logged"
       backTo="/settings/nutrition"
       backLabel="Nutrition"
@@ -470,7 +470,6 @@ export default function SettingsPantry() {
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="secondary"
-          on="page"
           fullWidth
           onClick={() => {
             haptic("light");
@@ -482,7 +481,6 @@ export default function SettingsPantry() {
         </Button>
         <Button
           variant="secondary"
-          on="page"
           fullWidth
           onClick={() => {
             haptic("light");
@@ -504,14 +502,14 @@ export default function SettingsPantry() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search your pantry"
+              aria-label="Search your foods"
               placeholder="Search foods or recipes"
               className="ds-input pl-9 text-sm"
             />
           </div>
           {filterOptions.length > 1 && (
             <SegmentedControl
-              ariaLabel="Filter pantry"
+              ariaLabel="Filter foods"
               layout="wrap"
               size="sm"
               options={filterOptions}
@@ -525,7 +523,7 @@ export default function SettingsPantry() {
         </div>
       )}
       {loading && shown.length === 0 ? (
-        <div role="status" aria-label="Loading your pantry">
+        <div role="status" aria-label="Loading your foods">
           <SettingsGroup>
             {[0, 1, 2, 3].map((i) => (
               <SettingsRow
@@ -542,7 +540,7 @@ export default function SettingsPantry() {
         </div>
       ) : pantryError && shown.length === 0 ? (
         <ErrorState
-          title="Couldn’t load your pantry"
+          title="Couldn’t load your foods"
           description="Your saved foods and recipes are safe. Check your connection and try again."
           retry={{ label: "Try again", onClick: retryPantry }}
         />
@@ -551,7 +549,7 @@ export default function SettingsPantry() {
           <EmptyState
             compact
             icon={Refrigerator}
-            headline="Nothing in your pantry yet"
+            headline="No saved foods or recipes yet"
             sub="Foods you log are kept here, ready to log again in one tap."
             action={{ label: "Log a food", href: "/food", variant: "neutral" }}
           />
@@ -583,8 +581,8 @@ export default function SettingsPantry() {
       ) : (
         <div className="space-y-6">
           <SettingsGroup
-            title="My foods & recipes"
-            footer="Saved by hand and kept in your pantry permanently."
+            title="Saved by hand"
+            footer="Kept here until you delete them."
           >
             {renderRows(kept)}
           </SettingsGroup>

@@ -311,8 +311,19 @@ export default function FoodRow({
         </div>
         {/* Under Reduce Motion the row's + and bin stand beside it, so the
             calories take the name's next line and the name keeps its width. */}
-        {reduce && calories}
-        {subLabel && (
+        {reduce && (
+          /* With when it was eaten after it, so the row stays three lines
+             as the swiped one is. */
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            {calories}
+            {subLabel && (
+              <p className="min-w-0 text-micro text-muted-foreground break-words">
+                {subLabel}
+              </p>
+            )}
+          </div>
+        )}
+        {!reduce && subLabel && (
           /* Wraps rather than truncates: it is short, and cutting it
              at large text sizes cut the time ("Dinner · 8:15 …"). */
           <p className="text-micro text-muted-foreground break-words mt-0.5">

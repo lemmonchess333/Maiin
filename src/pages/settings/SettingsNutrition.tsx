@@ -246,7 +246,7 @@ function SettingsNutritionForm({
       <SettingsGroup title="Your foods">
         <SettingsRow
           icon={Refrigerator}
-          label="Your pantry"
+          label="My foods & recipes"
           description="Custom foods, recipes, and foods you’ve logged"
           onClick={() => navigate("/settings/pantry")}
         />

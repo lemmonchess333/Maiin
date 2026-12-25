@@ -21,7 +21,7 @@ export default function WorkoutHistoryList({
   if (workouts.length === 0) return null;
 
   return (
-    <div className="mt-3 rounded-xl bg-card surface-flat p-3">
+    <div className="mt-3 overflow-hidden rounded-xl bg-card py-1.5 surface-flat">
       <Button
         variant="ghost"
         fullWidth
@@ -41,7 +41,7 @@ export default function WorkoutHistoryList({
         Saved workouts
       </Button>
       <Collapse open={open} id={listId}>
-        <p className="px-3 py-2 text-sm text-muted-foreground">
+        <p className="px-[16px] py-2 text-sm text-muted-foreground">
           All dates · {workouts.length}{" "}
           {workouts.length === 1 ? "session" : "sessions"}
         </p>

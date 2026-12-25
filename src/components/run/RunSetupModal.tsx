@@ -440,7 +440,6 @@ export default function RunSetupModal({
               </div>
               <Button
                 variant="secondary"
-                on="page"
                 onClick={() => setShowChooser(true)}
                 aria-label={`Selected run type: ${selected.name}. Tap to change.`}
               >
@@ -514,10 +513,10 @@ export default function RunSetupModal({
             has, in the page's quiet buttons. */}
         {!onTreadmill && routeSection}
 
-        {/* Context strip — Last run + Weather grouped in one tokenised muted
-            surface (light- and dark-mode safe) instead of two separate cards. */}
+        {/* Context strip: Last run and Weather in one card, white in light
+            like the cards above and below it. */}
         {(lastRun || (!weatherLoading && weather)) && (
-          <div className="divide-y divide-border/40 rounded-2xl border border-transparent bg-muted/40">
+          <div className="divide-y divide-border/40 rounded-2xl border border-transparent bg-card surface-flat dark:bg-muted/40 dark:shadow-none">
             {lastRun &&
               (() => {
                 const labelMap: Record<string, string> = {
@@ -1409,21 +1408,21 @@ export default function RunSetupModal({
                 section header ("Outdoor") clear of the title — the
                 pre-fix screenshot showed Free Run clipping under
                 the title on small viewports. */}
-        <div className="px-5 pt-3 pb-3 shrink-0 border-b border-border/40">
+        <div className="px-[16px] pt-3 pb-3 shrink-0 border-b border-border/40">
           <div
             className="mx-auto w-10 h-1 rounded-full sheet-handle mb-3"
             aria-hidden="true"
           />
           <h2 className="text-h3 font-bold text-foreground">Choose run type</h2>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 pt-3 pb-6 space-y-4">
+        <div className="flex-1 overflow-y-auto px-[16px] pt-3 pb-6 space-y-4">
           {(["outdoor", "other"] as const).map((group) => {
             const items = ACTIVITY_TYPES.filter((a) => a.group === group);
             // "Other" held the guided run alone until Trim1 call 8.
             if (items.length === 0) return null;
             return (
               <div key={group} className="space-y-2">
-                <SectionLabel className="px-2">
+                <SectionLabel>
                   {group === "outdoor"
                     ? onTreadmill
                       ? "Treadmill"

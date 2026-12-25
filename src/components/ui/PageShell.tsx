@@ -312,7 +312,9 @@ export default function PageShell({
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
-            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+            /* A plain word that ends the row ends on the page's margin, as
+               the way back at the other end does; its padding hangs out. */
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>.ghost-word:last-child]:-mr-[16px]">
               {actions}
             </div>
           )}

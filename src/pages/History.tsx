@@ -1346,7 +1346,6 @@ export default function History() {
           uid && (
             <Button
               variant="secondary"
-              on="page"
               onClick={() => {
                 haptic("light");
                 setWeightSheetOpen(true);
@@ -2077,22 +2076,24 @@ export default function History() {
                   pure and pinned. */}
                     {(() => {
                       const tone = adherenceTone(nutrition.adherence);
+                      const line = (
+                        <p className="text-xs text-foreground">
+                          Logged{" "}
+                          <span className="font-semibold">
+                            {nutrition.daysLogged}
+                          </span>{" "}
+                          of {nutrition.days} days
+                        </p>
+                      );
+                      /* A share worth a warning keeps its amber row; any
+                         other is a line of words. */
+                      if (tone.bg === "transparent") return line;
                       return (
                         <div
                           className="flex items-center justify-between mt-2 px-3 py-2 rounded-xl"
                           style={{ background: tone.bg }}
                         >
-                          <p className="text-xs text-foreground">
-                            Logged{" "}
-                            <span className="font-semibold font-mono tabular-nums">
-                              {nutrition.daysLogged}
-                            </span>{" "}
-                            of{" "}
-                            <span className="font-mono tabular-nums">
-                              {nutrition.days}
-                            </span>{" "}
-                            days
-                          </p>
+                          {line}
                           <p
                             className="text-xs font-semibold font-mono tabular-nums"
                             style={{ color: tone.color }}

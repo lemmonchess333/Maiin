@@ -137,7 +137,7 @@ export default function SessionCommandCard({
         isRun ? "session-bleed-card--run" : "session-bleed-card--lift"
       )}
     >
-      <div className="@container relative space-y-3 p-3">
+      <div className="@container relative space-y-3 p-4">
         {/* The picture gives its room to the title under 14em of card
             (larger text on the phone), where beside it "Lat focus" ran
             past the card. */}

@@ -1,3 +1,4 @@
+import ShowAll from "@/components/ui/ShowAll";
 import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -281,7 +282,6 @@ function LiftPRList({
     !expanded &&
     filtered.length > collapseAfter;
   const visible = collapsed ? filtered.slice(0, collapseAfter) : filtered;
-  const hiddenCount = filtered.length - visible.length;
 
   return (
     <div className="rounded-2xl bg-card overflow-hidden surface-flat">
@@ -356,36 +356,19 @@ function LiftPRList({
               <LiftPRRow key={pr.name} pr={pr} />
             ))}
           </div>
-          {hiddenCount > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              fullWidth
-              onClick={() => {
-                haptic("select");
-                setExpanded(true);
-              }}
-              className="rounded-none text-sm font-medium text-foreground"
-            >
-              Show all {filtered.length}
-            </Button>
-          )}
-          {!isFiltered &&
-            expanded &&
-            filtered.length > (collapseAfter ?? Infinity) && (
-              <Button
-                type="button"
-                variant="ghost"
-                fullWidth
-                onClick={() => {
+          {!isFiltered && filtered.length > (collapseAfter ?? Infinity) && (
+            <div className="px-4 pb-1">
+              <ShowAll
+                open={expanded}
+                onToggle={() => {
                   haptic("select");
-                  setExpanded(false);
+                  setExpanded((v) => !v);
                 }}
-                className="rounded-none text-sm font-medium text-muted-foreground"
-              >
-                Show fewer
-              </Button>
-            )}
+                count={filtered.length}
+                noun="exercises"
+              />
+            </div>
+          )}
         </>
       ) : isFiltered ? (
         <div className="px-4 py-6 space-y-2">

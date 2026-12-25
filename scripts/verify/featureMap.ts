@@ -959,7 +959,7 @@ export const FEATURES: Feature[] = [
     "nutrition",
     "Nutrition",
     ["src/pages/settings/SettingsNutrition.tsx", "src/lib/tdee.ts"],
-    "Calorie and macro targets, adaptive TDEE, and the way into Your pantry."
+    "Calorie and macro targets, adaptive TDEE, and the way into My foods & recipes."
   ),
   {
     id: "settings-sections",
@@ -993,7 +993,7 @@ export const FEATURES: Feature[] = [
         ["hidden-posts", "Hidden posts"],
         ["health", "Apple Health"],
         ["shoes", "Shoes"],
-        ["pantry", "Your pantry"],
+        ["pantry", "My foods & recipes"],
         ["recently-deleted-meals", "Recently deleted meals"],
         ["support-legal", "Support & legal"],
       ] as const
@@ -1004,7 +1004,7 @@ export const FEATURES: Feature[] = [
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
+      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods & recipes, Recently deleted " +
       "meals, Support & legal.",
   },
   {

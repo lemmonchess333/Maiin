@@ -179,7 +179,9 @@ export default function PlanShapeChart({
       </div>
       <div
         data-testid="plan-week-inspector"
-        className="rounded-xl border border-border/50 bg-muted/50 p-3 space-y-2"
+        /* The picked week, under a line in light: a box inside the card was
+           an outline, which there means "type here". */
+        className="space-y-2 border-t border-border pt-3 dark:rounded-xl dark:border dark:border-border/50 dark:bg-muted/50 dark:p-3"
       >
         {/* Wraps at large text: the total drops under the week's name
             rather than squeezing it past its box. */}

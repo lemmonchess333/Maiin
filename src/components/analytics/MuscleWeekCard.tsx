@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
+import ShowAll from "@/components/ui/ShowAll";
 import { Card } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import Collapse from "@/components/ui/Collapse";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -257,15 +257,12 @@ export default function MuscleWeekCard({
                 .map(weekRow)}
             </ul>
           </Collapse>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((open) => !open)}
-            className="-mx-2 mt-1 px-2 text-sm font-semibold text-foreground hover:bg-transparent hover:underline"
-          >
-            {expanded ? "Show fewer" : `Show all ${view.rows.length}`}
-          </Button>
+          <ShowAll
+            open={expanded}
+            onToggle={() => setExpanded((open) => !open)}
+            count={view.rows.length}
+            noun="muscles"
+          />
         </div>
       )}
 
