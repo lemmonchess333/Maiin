@@ -12,6 +12,7 @@ import { resetToBaseSets } from "../programEngine";
 import { scaleLoadForReps } from "../represcribe";
 import { normalizeExercise, type ProgramExercise } from "../programTypes";
 import { lbToKg } from "@/lib/weightUnits";
+import type { LighterThan } from "../fullLoad";
 
 const slot = (over: Partial<ProgramExercise>): ProgramExercise =>
   normalizeExercise({
@@ -105,6 +106,116 @@ describe("Swap for today, where the plan has the lift lighter", () => {
       from: full,
       rested: "race",
     });
+  });
+});
+
+/* A stand-in's last session can be a light one itself. Its weight was taken
+   for the full one, and the slot's share taken of it again: a leg press at
+   127.5 kg was at 2.5 two months after a marathon (25 December 2026). */
+describe("Swap for today, after a session the plan had lighter", () => {
+  const rows = (
+    weight: number,
+    full: Partial<LighterThan>,
+    reps = [8, 8, 8]
+  ) => ({
+    lastWeight: weight,
+    lastSets: reps.map((r) => ({
+      weight,
+      reps: r,
+      lighterThan: { weightKg: 100, reps: 8, ...full },
+    })),
+  });
+  const half = slot({ weight: 35, preDeloadWeight: 70 });
+  /** Down for a race, and whether the slot has been lifted in since; or down
+   *  for misses. */
+  const back = (weight: number, why: "resting" | "lifted" | "misses") =>
+    slot({
+      weight,
+      lowered: {
+        exerciseId: "romanian-deadlift",
+        from: 70,
+        unit: "kg",
+        target: 8,
+        shown: true,
+        ...(why === "misses" ? {} : { rested: "race" as const }),
+        ...(why === "lifted" ? { lifted: true as const } : {}),
+      },
+    });
+
+  it("goes back to its own weight in an ordinary week", () => {
+    const swapped = swappedForToday(slot({}), "deadlift", rows(50, {}));
+    expect(swapped.weight).toBe(100);
+    expect(swapped.preDeloadWeight).toBeUndefined();
+  });
+
+  it("takes the slot's share of its own weight, not of the lighter one", () => {
+    const swapped = swappedForToday(half, "deadlift", rows(50, {}));
+    expect(swapped).toMatchObject({ weight: 50, preDeloadWeight: 100 });
+  });
+
+  it("keeps a heavier weight lifted on a lighter day", () => {
+    const swapped = swappedForToday(slot({}), "deadlift", rows(110, {}));
+    expect(swapped.weight).toBe(110);
+  });
+
+  it("is not brought down by an easy day cut short", () => {
+    const swapped = swappedForToday(
+      slot({}),
+      "deadlift",
+      rows(50, {}, [5, 5, 5])
+    );
+    expect(swapped.weight).toBe(100);
+  });
+
+  it("moves its own weight to the slot's reps", () => {
+    const swapped = swappedForToday(
+      slot({ reps: 12, baseReps: 12, repRangeMax: undefined }),
+      "deadlift",
+      rows(50, {})
+    );
+    expect(swapped.weight).toBe(scaleLoadForReps(100, 8, 12));
+  });
+
+  it("starts the climb back once, then goes on a step a session", () => {
+    const first = swappedForToday(
+      back(62.5, "resting"),
+      "deadlift",
+      rows(50, {})
+    );
+    expect(first).toMatchObject({ weight: 90, lowered: { from: 100 } });
+    // The slot's own lift hasn't moved: only the stand-in was lifted there.
+    const on = { climbing: true as const };
+    const at = (weight: number, reps?: number[]) =>
+      swappedForToday(back(62.5, "lifted"), "deadlift", rows(weight, on, reps));
+    expect(at(90)).toMatchObject({ weight: 92.5, lowered: { from: 100 } });
+    expect(at(97.5)).toMatchObject({ weight: 100 });
+    expect(at(97.5).lowered).toBeUndefined();
+    // Short of its reps, it holds what was lifted, as any last session does.
+    expect(at(95, [8, 6, 6]).weight).toBe(scaleLoadForReps(95, 6, 8));
+    // Back at its own weight, it stays there while the slot's lift waits.
+    const there = {
+      lastWeight: 100,
+      lastSets: [8, 8, 8].map((r) => ({ weight: 100, reps: r })),
+    };
+    const done = swappedForToday(back(62.5, "lifted"), "deadlift", there);
+    expect(done.weight).toBe(100);
+    expect(done.lowered).toBeUndefined();
+  });
+
+  it("is a plate lighter, not a tenth, for a slot a plate lighter", () => {
+    // A taper holds a lift at the last weight lifted, a plate under its own.
+    const taper = slot({ weight: 67.5, preDeloadWeight: 70 });
+    const swapped = swappedForToday(taper, "deadlift", rows(100, {}));
+    expect(swapped).toMatchObject({ weight: 97.5, preDeloadWeight: 100 });
+  });
+
+  it("is not lighter for a slot the plan lowered for misses", () => {
+    const swapped = swappedForToday(
+      back(62.5, "misses"),
+      "deadlift",
+      rows(50, {})
+    );
+    expect(swapped).toMatchObject({ weight: 100 });
   });
 });
 

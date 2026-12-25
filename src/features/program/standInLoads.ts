@@ -10,46 +10,52 @@
 import type { LiftUnit } from "@/lib/liftLoad";
 import { loadsTheLegs } from "./easierToday";
 import { EASE_BACK_SHARE } from "./liftLayoff";
+import { planWeightOf, restingFrom, type Loads } from "./fullLoad";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
-import { loweringOf, type ProgramExercise } from "./programTypes";
+import type { ProgramExercise } from "./programTypes";
 
-type Loads = Pick<ProgramExercise, "weight" | "preDeloadWeight" | "lowered">;
-
-/** A lift's lowering while a rest keeps it down, not one for misses: that
- *  one says what the person can lift. */
-const restingFrom = (ex: Pick<ProgramExercise, "exerciseId" | "lowered">) => {
-  const lowering = loweringOf(ex);
-  return lowering?.unit === "kg" && lowering.rested ? lowering : undefined;
-};
-
-/** The plan's own weight for a lift, behind a lighter one: what a lift put
- *  in its place is worked out from. */
-export function planWeightOf(
-  ex: Pick<ProgramExercise, "exerciseId"> & Loads
-): number {
-  return Math.max(
-    ex.weight ?? 0,
-    ex.preDeloadWeight ?? 0,
-    restingFrom(ex)?.from ?? 0
-  );
+/** How a stand-in's own climb back stands after its last session: where the
+ *  next one starts, and whether the last one missed its reps. */
+export interface StandInClimb {
+  weight: number;
+  missed: boolean;
 }
 
 /**
  * The stand-in's weights: `full` is its own for the plan's (`planWeightOf`),
- * and it is as much lighter now as the lift it takes the place of was. A leg
- * lift is never heavier than the weeks after a marathon start it
- * (`legBackIn`), or the two rounded apart and the next week's came down.
+ * and it is as much lighter now as the lift it takes the place of was. In
+ * place of a leg lift as light as the weeks after a marathon start it
+ * (`legBackIn`), or lighter, it is no heavier than they start it, or the two
+ * rounded apart and the next week's came down.
+ *
+ * In a slot climbing back from a rest, a stand-in that has started its own
+ * climb goes on with it, or has finished it (`climb`): the slot's lift only
+ * moves when it is lifted itself, so one swapped every session held the
+ * stand-in where it began. A slot down for misses says nothing of another
+ * lift.
  */
 export function standInLoads(
   ex: Pick<ProgramExercise, "exerciseId"> & Loads,
   to: Pick<ProgramExercise, "exerciseId" | "reps" | "movementCategory">,
   full: number,
   smallPlates: boolean,
-  unit: LiftUnit
+  unit: LiftUnit,
+  climb?: StandInClimb
 ): Loads {
+  const resting = restingFrom(ex);
   const own = planWeightOf(ex);
-  if (!(full > 0) || !(own > ex.weight)) return { weight: full };
+  if (!(full > 0) || !(own > ex.weight))
+    return { weight: climb?.missed ? Math.min(full, climb.weight) : full };
   const grid = loadGridFor(to.exerciseId, smallPlates, unit);
+  // Not for a slot a plate lighter in a taper, or further up its climb.
+  const steppedBack =
+    loadsTheLegs(to) &&
+    ex.weight <=
+      lighterBy(
+        loadGridFor(ex.exerciseId, smallPlates, unit),
+        own,
+        EASE_BACK_SHARE
+      );
   const lighter = (from: number) => {
     if (from >= own) return full;
     const share = grid.nearest((full * from) / own);
@@ -57,16 +63,23 @@ export function standInLoads(
       lowerWithinKit(
         to.exerciseId,
         full,
-        loadsTheLegs(to)
+        steppedBack
           ? Math.min(share, lighterBy(grid, full, EASE_BACK_SHARE))
           : share,
         unit
       ) ?? full
     );
   };
-  const weight = lighter(ex.weight);
-  const stash = lighter(Math.max(ex.weight, ex.preDeloadWeight ?? 0));
-  const resting = restingFrom(ex);
+  const share = lighter(ex.weight);
+  const down = (ex.preDeloadWeight ?? 0) > ex.weight;
+  const weight =
+    !climb || !resting || down
+      ? share
+      : Math.min(
+          full,
+          climb.missed ? climb.weight : Math.max(share, climb.weight)
+        );
+  const stash = down ? lighter(ex.preDeloadWeight ?? 0) : weight;
   return {
     weight,
     ...(stash > weight ? { preDeloadWeight: stash } : {}),

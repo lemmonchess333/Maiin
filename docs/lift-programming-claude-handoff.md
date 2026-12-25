@@ -620,8 +620,9 @@ one rule for both), with the lighter week's sets and the plan's weight
 stashed, so each session's leg lifts only climb from the race on: at the
 plan's weight, day 6 was heavier than day 9. The same lift at other reps in
 another session has its own weight. A lift brought down for a race or a break
-carries `rested` on its `lowered` record until it is lifted, so easing back
-after the race, or saving the plan, never takes the step twice. Lift days
+carries `rested` on its `lowered` record for the whole climb back, and
+`lifted` once a session has lifted it, so easing back after the race, or
+saving the plan, never takes the step twice. Lift days
 changed in either week keep the weight each leg lift climbs back to
 (`withPlanClimb`); a lift put in another's place starts from the plan's own
 weight and is as light as the week (`standInLoads` for Replace and Swap,
@@ -634,20 +635,31 @@ lifting side; the running starts as it does for any new race. The lighter week's
 "fewer sets", because `applyDeload` rounds up: three become two. In the taper,
 race week and the week after, Home and Train recommend no easier session.
 
-STATUS 2026-12-25 (H3 with D2): a race that was not run has no week after it.
-When the plan had the runs off on race day, or the person was on the run and
-walk steps, and no run is saved on that date, the lifts go on in the plan's
-own week: no `raceRun`, no legs at half weight, no `back` week
-(`raceNotRun`, `src/features/program/afterRace.ts`). Any run saved that day
-says the race was run. Someone who said nothing and saved nothing keeps the
-light week, since they may have run it without the app, and so does someone
-who first said so on race day, whose race may be what hurt them. The plan keeps
-the race it left as not run (`raceUnrun`) until the week after it ends: a run
-of it saved late lays the light week on the sessions still to do
+STATUS 2026-12-25 (H3 with D2): one rule says whether a race was run
+(`raceVerdict`, `src/features/program/afterRace.ts`), and the rollover, a save,
+a reset, Home's "tomorrow" and the words on Train all ask it. Any run saved
+that day, the race ticked by hand, or the recovery that logging it starts says
+it was run, whatever was said before. It was not run where the person said so
+and no run is saved: its day was skipped, or the plan had their runs off, or on
+the run and walk steps, since before race day. A race moved to a later date in
+its own race week was not run either. The lifts then go on in the plan's own
+week, or the taper of the race's new date: no `raceRun`, no legs at half
+weight, no `back` week (`raceNotRun`). Someone who said nothing keeps the light
+week, since they may have run it without the app, and so does someone who first
+said so on race day, whose race may be what hurt them. Where nobody said
+anything and the server found no run three days on (`race_no_show`), that light
+week stays to its end and the one after it is the plan's own, whenever the app
+was opened (`raceStands`). Until the race is logged the words say only that its
+day has passed (`lastRaceWas`).
+
+STATUS 2026-12-25 (H3 with D2): the answer can change after the week is left.
+The plan keeps the race it left as not run (`raceUnrun`) until the week after
+it ends: a run of it saved late lays the light week on the sessions still to do
 (`weekAsRaceSaid`, `src/features/program/lateRace.ts`), whether the app or the
-server read it first, and a race its saved run settled (`raceRun.saved`) is
-never unsettled by a phone that has not read that run. A week started before
-the race follows what is said by race day the same way.
+server read it first. A race marked skipped in that week gives the weights back
+at once. A race its saved run settled (`raceRun.saved`) is never unsettled by a
+phone that has not read that run. A week started before the race follows what
+is said by race day the same way.
 
 STATUS 2026-12-25 (Lift4 (10)): a save that moves the race out of reach of the
 week's lifts gives them back at once, in race week and in the taper alike:
@@ -670,6 +682,47 @@ where every session has leg lifts, as the default two and three lift weeks do:
 the offer and the notice then name the lift that stays, before the person
 agrees. The lifts keep their weights and sets either way.
 
+STATUS 2026-12-25 (H3): the race just run decides its own weeks before the
+next race's taper does (`raceLiftWeek`). Booked two or three weeks on, the next
+race made the week after a marathon its taper, with the leg lifts at full
+weight on the Monday; booked four weeks on, the second week. Now the week after
+is `after` whatever comes next. Where the second week is already a taper it is
+still marked `taper`, with the taper's sets, and its leg lifts start the same
+step back (`legsStillBack`, from `raceRun`, kept through that week). Only the
+next race's own race week comes before them, with its one session and its legs
+at half weight. `nextRaceSoon.property.test.ts` holds it for a next race of any
+distance two to six weeks on, whenever it is booked.
+
+STATUS 2026-12-25: a lift swapped for the day starts from the weight it is
+lifted at in an ordinary week, not from its last session's where that one was
+lighter (a lighter week, a race's weeks, the way back up, an easier session).
+The saved exercise carries it (`lighterThan`, read by `fullLoadOf`), so a
+stand-in used every session is as light as its slot, once, and climbs back a
+step a session.
+
+STATUS 2026-12-25: the way back from a race or a break ends at the weight the
+lift came down from, whatever changes on the way (`restingFrom`): lift days
+built again, a new focus, a block, Replace, Reset programme, and another race,
+whose cuts are taken from that weight too. An easier session that gets every
+rep, or any session with automatic progression off, still climbs a step
+(`backUpAStep`); neither adds load past it. Reset programme, or a new number
+of lift days, in race week or the weeks after keeps the week as it was
+(`withKeptOnReset`, the one list of what a reset keeps). A lift swapped in is no heavier than the weeks after a
+marathon start it only where its slot is that light; in a taper it is as much
+lighter as the slot.
+
+STATUS 2026-12-25: what a session says of the leg lifts is read from the lifts.
+A taper says they are lighter while one is still climbing back from the last
+race (`legsComingBack`), and an ordinary week says they are climbing back for
+as long as that holds. A leg lift added in a race's weeks goes in at its usual
+weight and is named as such (`usualWeightLine`). A weight set through
+`updateExercise` becomes the lift's own: the one behind it goes.
+
+STATUS 2026-12-25: a week rebuilt with fewer lift days takes each day's lifts
+from the saved day of its name (`alignExistingTo`), and a day already done is
+counted as the new day with the same main leg lift (`keepWeekProgress`). By
+place alone, days changed twice around a race lost the deadlift from the floor.
+
 STATUS 2026-12-24 (H3): a new plan of three lifts and three runs, or two and
 four, rests on Saturday and runs long on Sunday (`longRunOnSunday`). With a
 sore knee or lower back it keeps the Saturday long run, so Sunday's rest falls
@@ -680,7 +733,8 @@ STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
 diamond; band-assisted, lowering only, full. A session with a set of none, or
 a miss at about three reps a set, leaves an offer of the step below on the
 lift (`stepOffer`); the top of an easier step's range, or 30 push-ups with
-nothing to load, one of the step above. The next session with
+nothing to load, one of the step above; an easier step whose offer isn't taken
+climbs on a rep a session, up to 30 (`pastOfferedStep`). The next session with
 that lift, on any of the week's days, shows it with one tap to swap for today, and Finish asks whether to keep it: the engine still
 never swaps a lift on its own. 0 reps can be logged on a bodyweight lift and
 counts as a miss, and the step below is offered at once. A step kept stays

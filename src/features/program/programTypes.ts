@@ -278,9 +278,15 @@ export interface LoweredBy {
    *  when the person eased back in (`easeBackIn`), with no line to show. */
   shown?: true;
   /** Set while the lift is down for a rest, a marathon's or a break's, and
-   *  not lifted since: a rest that follows doesn't take it down again
-   *  (`easedBack`). A session with the lift clears it (`applySessionSets`). */
+   *  for all of its climb back: `from` is the person's own weight for it the
+   *  whole way (`restingFrom`), so days built again, a new focus or another
+   *  lift in its place climb back to it too. Dropped with the first session
+   *  after the rest, it left all of those at the lighter weight for good. */
   rested?: "race" | "break";
+  /** Set once a session has lifted the slot since that rest: another rest
+   *  then takes it down again (`easedBack`), where one not lifted since
+   *  stays as it is. */
+  lifted?: true;
 }
 
 /** The plan's own lowering of this lift, if it was this lift's. */
@@ -1377,16 +1383,20 @@ export interface ProgramState {
    * (`currentPhase` "deload"); this names which, for Train's label and the
    * banner. `back` is the week after that one, once a marathon or longer
    * was run: an ordinary week whose leg lifts step back in (`legsBackIn`).
+   * With the next race's taper there already it is `taper`, and the legs step
+   * back in all the same (`legsStillBack`).
    */
   raceWeek?: "build" | "taper" | "race" | "after" | "back";
 
   /**
-   * The race just run, from race day until the week after it is over: what
-   * the leg-free days are counted from (`legFreeWindow`). On the plan
+   * The race just run, from race day until the week after it is over, and
+   * for a marathon or longer the week after that: what the leg-free days are
+   * counted from (`legFreeWindow`), and which week still has its legs a step
+   * back (`legsStillBack`). On the plan
    * itself because the run plan stops naming it as soon as the next race is
-   * saved, or the recovery is skipped. Never a race that went by unrun with
-   * the runs off (`raceNotRun`). `saved` is a race known to be run, with
-   * the runs off, by the run saved that day.
+   * saved, or the recovery is skipped. Never a race that was not run
+   * (`raceNotRun`). `saved` is a race known to be run by the run saved that
+   * day, where what was said (its day skipped, the runs off) says otherwise.
    */
   raceRun?: { distance: string; targetDate: string; saved?: true };
 

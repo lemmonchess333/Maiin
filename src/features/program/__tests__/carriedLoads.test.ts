@@ -65,6 +65,32 @@ describe("withLastLoads", () => {
     expect(squat.lastAttemptedWeight).toBe(117.5);
   });
 
+  it("starts a lift last done in a lighter week from its own weight", () => {
+    const race = { weightKg: 50, reps: 8 };
+    const at = (lighterThan: object, reps = 8) =>
+      lastLoadFor(
+        lift("squat", 8),
+        8,
+        new Map([
+          [
+            "squat",
+            [
+              {
+                ...race,
+                reps,
+                lighterThan: { weightKg: 100, reps: 8, ...lighterThan },
+              },
+            ],
+          ],
+        ])
+      );
+    expect(at({})).toBe(100);
+    expect(at({}, 5)).toBe(100);
+    expect(at({ climbing: true })).toBe(100);
+    // Short of its reps on the way back up: what was lifted.
+    expect(at({ climbing: true }, 6)).toBe(scaleLoadForReps(50, 6, 8));
+  });
+
   it("keeps the weight for fewer reps than last time, and never adds any", () => {
     const last = new Map([["squat", [{ weightKg: 100, reps: 10 }]]]);
     const [squat] = withLastLoads(day(lift("squat", 5)), last)[0].exercises;

@@ -876,6 +876,44 @@ describe("workoutDaySignature", () => {
   });
 });
 
+describe("updateExercise — a weight the person sets", () => {
+  const lighter = () => {
+    const state = baseState();
+    Object.assign(state.workouts[0].exercises[0], {
+      preDeloadWeight: 90,
+      lowered: { exerciseId: "bench", from: 100, unit: "kg", rested: "race" },
+    });
+    return state;
+  };
+  const patched = (patch) =>
+    apply(
+      {
+        kind: "updateExercise",
+        commandId: CMD,
+        ...dayPre(),
+        exerciseInstanceId: "inst-a",
+        patch,
+      },
+      lighter()
+    ).state.workouts[0].exercises[0];
+
+  it("replaces the one it would have gone or climbed back to", () => {
+    const own = patched({ weight: 60 });
+    expect(own.weight).toBe(60);
+    expect(own).not.toHaveProperty("preDeloadWeight");
+    expect(own).not.toHaveProperty("lowered");
+  });
+
+  it("keeps both when only the sets or reps change", () => {
+    expect(patched({ sets: 2 })).toMatchObject({
+      sets: 2,
+      weight: 100,
+      preDeloadWeight: 90,
+      lowered: { from: 100 },
+    });
+  });
+});
+
 describe("applyProgramCommand — envelope", () => {
   it("rejects a non-finite now with invalid-argument", () => {
     expectHttps(

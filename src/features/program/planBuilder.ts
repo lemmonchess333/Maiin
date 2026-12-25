@@ -70,7 +70,7 @@ import {
   DEFAULT_PROGRAM_SETTINGS,
 } from "./programTypes";
 import { planWeekSchedule, type ScheduleDay } from "@/lib/scheduleUtils";
-import { loadsTheLegs } from "./easierToday";
+import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import {
   lastLoadFor,
   planLoadFor,
@@ -123,9 +123,11 @@ import {
 } from "./rollingAfterRecovery";
 import {
   layRestAfterRace,
+  legsStillBack,
   raceLeftUnrun,
   raceNotRun,
   raceRunBefore,
+  raceStands,
   stepsBackIn,
 } from "./afterRace";
 import { withLiftsAroundTodaysCarried } from "./carriedLifts";
@@ -999,7 +1001,10 @@ function pullUpsFromFive(
  * count stand after a rebuild (slice 4, F5). Each old day's state goes to
  * the new day of its name, else to the day in its place, else to the
  * first day left, so none is lost when a day was renamed or moved; a
- * shorter week holds as many as it has days.
+ * shorter week holds as many as it has days. Without a name to go by, a day
+ * goes to the one with its own main leg lift where there is one left, then to
+ * one with leg lifts as it has them or not, so an upper-body session done
+ * isn't counted as the week's squats, nor the week's deadlifts.
  */
 export function keepWeekProgress(
   before: readonly WorkoutDay[],
@@ -1031,13 +1036,17 @@ export function keepWeekProgress(
     );
     if (named >= 0) target.set(index, claim(named));
   }
-  for (const { index } of marked) {
+  for (const { day, index } of marked) {
     if (target.has(index)) continue;
-    const placed =
-      index < days.length && !taken.has(index)
-        ? index
-        : days.findIndex((_, i) => !taken.has(i));
-    if (placed >= 0) target.set(index, claim(placed));
+    const legs = isLowerBodyDay(day);
+    const main = mainLegLift(day);
+    const sameMain = (i: number) => !!main && mainLegLift(days[i]) === main;
+    const alike = (i: number) => isLowerBodyDay(days[i]) === legs;
+    const left = [index, ...days.keys()].filter(
+      (i) => i < days.length && !taken.has(i)
+    );
+    const placed = left.find(sameMain) ?? left.find(alike) ?? left[0];
+    if (placed !== undefined) target.set(index, claim(placed));
   }
   for (const { day, index } of marked) {
     const i = target.get(index);
@@ -1052,6 +1061,11 @@ export function keepWeekProgress(
     ...(completedWorkoutId !== undefined ? { completedWorkoutId } : {}),
   }));
 }
+
+/** The leg lift a day leads with, among its main lifts. */
+const mainLegLift = (day: Pick<WorkoutDay, "exercises">): string | undefined =>
+  day.exercises.find((ex) => ex.isAccessory !== true && loadsTheLegs(ex))
+    ?.exerciseId;
 
 /** A week built again with as many days still to do as `before` had at
  *  most, the first of them; the rest are skipped. */
@@ -1099,19 +1113,24 @@ export function freshLiftWeek(answers: FreshLiftAnswers): WorkoutDay[] {
   }).workouts;
 }
 
-/** The race just run, for a plan saved on race day or in the week after: the
- *  next race can take its place on the run plan before the days it is
- *  counted for are over. None for a race that wasn't run (`raceNotRun`). */
-function raceRunKept(
+/** The race just run, for a plan saved on race day, in the week after or in
+ *  the one its legs step back in: the next race can take its place on the
+ *  run plan before the days it is counted for are over. None for a race that
+ *  wasn't run (`raceStands`). */
+export function raceRunKept(
   input: Pick<PlanBuilderInput, "existingState" | "preserveHistory"> &
     Partial<Pick<PlanBuilderInput, "currentDate" | "recentRuns">>
 ): ProgramState["raceRun"] {
   const kept = input.preserveHistory ? input.existingState : undefined;
+  if (kept && legsStillBack(kept)) return kept.raceRun;
   if (kept?.raceWeek !== "race" && kept?.raceWeek !== "after") return undefined;
-  if (kept.raceRun || !input.currentDate) return kept.raceRun;
-  if (raceNotRun(kept, input.recentRuns)) return undefined;
+  if (kept.raceRun || !input.currentDate)
+    return raceStands(kept, kept.raceRun, input.recentRuns) ?? undefined;
   const tomorrow = addLocalDays(parseLocalDate(input.currentDate), 1);
-  return raceRunBefore(kept, localDateString(tomorrow)) ?? undefined;
+  return (
+    raceRunBefore(kept, localDateString(tomorrow), input.recentRuns) ??
+    undefined
+  );
 }
 
 /** The race a plan left as not run, as it carries it; or the one a save on
@@ -1133,7 +1152,9 @@ function raceUnrunKept(
 function finalWeekKept(input: PlanBuilderInput): "taper" | "race" | null {
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (kept?.raceWeek !== "taper" && kept?.raceWeek !== "race") return null;
-  if (kept.runPlan?.mode !== "race_prep" || raceRunKept(input)) return null;
+  if (kept.runPlan?.mode !== "race_prep") return null;
+  // A taper's race is still to come, whichever race was run before it.
+  if (kept.raceWeek === "race" && raceRunKept(input)) return null;
   return kept.raceWeek;
 }
 
@@ -1156,6 +1177,31 @@ function backFromFinalWeek(
 }
 
 /**
+ * Lifts built again, still climbing back from a race or a break where the
+ * plan they replace was: built again on day 15 after a marathon, a squat on
+ * its way to 87.5 kg took 80 for its own weight and was at 82.5 two months
+ * on. A climb back from misses is kept only where `any` says so.
+ */
+export function withClimbsKept(
+  kept: Pick<ProgramState, "workouts" | "settings">,
+  built: readonly WorkoutDay[],
+  any: (ex: ProgramExercise) => boolean = () => false
+): WorkoutDay[] {
+  return built.map((day) => ({
+    ...day,
+    exercises: day.exercises.map((ex) =>
+      withPlanClimb(
+        ex,
+        kept.workouts,
+        kept.settings?.smallPlates === true,
+        kept.settings?.loadUnit ?? "kg",
+        !any(ex)
+      )
+    ),
+  }));
+}
+
+/**
  * A rebuild inside a lighter week keeps the week lighter (the precedence
  * table in the lifting handoff): half the sets in a lighter week, with race
  * week's one short session, light legs in the days after a long race, and the
@@ -1163,11 +1209,12 @@ function backFromFinalWeek(
  * Without it, new lift days or a new session length gave the week its full
  * sets while it still read as lighter.
  */
-function keepWeekLighter(
+export function keepWeekLighter(
   input: Pick<
     LiftProgramInput,
     "existingState" | "preserveHistory" | "currentDate"
-  >,
+  > &
+    Pick<PlanBuilderInput, "recentRuns">,
   built: WorkoutDay[],
   schedule: readonly ScheduleDay[],
   /** For lifts just swapped in (`withSwapsLighter`): the sessions stay in the
@@ -1179,29 +1226,32 @@ function keepWeekLighter(
   if (!kept) return built;
   // In the two weeks after a marathon or longer the legs step back from
   // where a lift is climbing to, which days built again would have lost.
+  const stillBack = legsStillBack(kept);
   const legsStepBack =
-    kept.raceWeek === "back" ||
+    stillBack ||
     (kept.raceWeek === "after" && stepsBackIn(raceRunKept(input)?.distance));
-  const workouts =
-    legsStepBack && !inPlace
-      ? built.map((day) => ({
-          ...day,
-          exercises: day.exercises.map((ex) =>
-            loadsTheLegs(ex)
-              ? withPlanClimb(
-                  ex,
-                  kept.workouts,
-                  kept.settings?.smallPlates === true,
-                  kept.settings?.loadUnit ?? "kg"
-                )
-              : ex
-          ),
-        }))
-      : built;
+  const smallPlates = kept.settings?.smallPlates === true;
+  const unit = kept.settings?.loadUnit ?? "kg";
+  const workouts = inPlace
+    ? built
+    : withClimbsKept(kept, built, (ex) => legsStepBack && loadsTheLegs(ex));
+  const down =
+    inPlace || !stillBack
+      ? undefined
+      : new Set(
+          kept.workouts.flatMap((day) =>
+            day.exercises
+              .filter((ex) => ex.weight > 0)
+              .map((ex) => ex.exerciseId)
+          )
+        );
   if (kept.currentPhase === "deload") {
     const lighter = applyDeload(workouts);
-    const smallPlates = kept.settings?.smallPlates === true;
-    const unit = kept.settings?.loadUnit ?? "kg";
+    if (stillBack)
+      return legsBackIn(lighter, smallPlates, unit, {
+        down,
+        lighterWeek: true,
+      });
     if (kept.raceWeek === "race")
       return raceWeekSession(lighter, smallPlates, unit);
     if (kept.raceWeek === "after" && input.currentDate)
@@ -1216,21 +1266,7 @@ function keepWeekLighter(
       });
     return lighter;
   }
-  if (kept.raceWeek === "back")
-    return legsBackIn(
-      workouts,
-      kept.settings?.smallPlates === true,
-      kept.settings?.loadUnit ?? "kg",
-      inPlace
-        ? undefined
-        : new Set(
-            kept.workouts.flatMap((day) =>
-              day.exercises
-                .filter((ex) => ex.weight > 0)
-                .map((ex) => ex.exerciseId)
-            )
-          )
-    );
+  if (stillBack) return legsBackIn(workouts, smallPlates, unit, { down });
   return firstWeekBack(kept) ? oneSetFewer(workouts) : workouts;
 }
 
@@ -1247,10 +1283,12 @@ function withSwapsLighter(
   after: WorkoutDay[],
   schedule: readonly ScheduleDay[]
 ): WorkoutDay[] {
-  const raceWeek = input.preserveHistory
-    ? input.existingState?.raceWeek
-    : undefined;
-  if (raceWeek !== "race" && raceWeek !== "after" && raceWeek !== "back")
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  if (
+    kept?.raceWeek !== "race" &&
+    kept?.raceWeek !== "after" &&
+    !(kept && legsStillBack(kept))
+  )
     return after;
   const swappedIn = (d: number, e: number) =>
     loadsTheLegs(after[d].exercises[e]) &&
@@ -1319,6 +1357,10 @@ function raceLegTrimNow(
  * on the Monday after (`leadInWeek`, or a week with no run day left), and an
  * existing plan's lifts can be in this week then. "past" is a lift week after
  * the race's; null none of them, or no race.
+ *
+ * The next race booked on the day of one, or in the week after it, leaves
+ * the week as it is: the race just run decides it (`raceLiftWeek`). Only the
+ * next one's own race week takes the week after's place.
  */
 function raceFinalWeekOf(
   input: PlanBuilderInput,
@@ -1340,24 +1382,34 @@ function raceFinalWeekOf(
   // gives from the race week it leaves.
   if (weekIndex >= current.totalWeeks) return "past";
   const raceWeek = raceLiftWeek({ ...current, weekIndex }, undefined);
-  return raceWeek === "after" ? null : raceWeek;
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  if (raceWeek === "after") return null;
+  if (kept?.raceWeek === "race" && raceRunKept(input)) return null;
+  if (kept?.raceWeek === "after" && raceWeek !== "race") return null;
+  return raceWeek;
 }
 
 /** The days still to do as the race's final week has them. */
 function inFinalWeek(
+  input: PlanBuilderInput,
   workouts: WorkoutDay[],
   raceWeek: "taper" | "race",
   settings: Pick<ProgramSettings, "smallPlates" | "loadUnit">
 ): WorkoutDay[] {
-  const lighter = workouts.map((day) =>
+  const smallPlates = settings.smallPlates === true;
+  const unit = settings.loadUnit ?? "kg";
+  const halved = workouts.map((day) =>
     day.completed || day.skipped === true ? day : applyDeload([day])[0]
   );
+  // In the week after a marathon the legs take their step back here: the
+  // week they would have taken it in is now the one after this race.
+  const kept = input.preserveHistory ? input.existingState : undefined;
+  const lighter =
+    kept?.raceWeek === "after" && stepsBackIn(raceRunKept(input)?.distance)
+      ? legsBackIn(halved, smallPlates, unit, { lighterWeek: true })
+      : halved;
   return raceWeek === "race"
-    ? raceWeekSession(
-        lighter,
-        settings.smallPlates === true,
-        settings.loadUnit ?? "kg"
-      )
+    ? raceWeekSession(lighter, smallPlates, unit)
     : lighter;
 }
 
@@ -1859,11 +1911,28 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   };
   const lighterWeek =
     finalWeek === "taper" || finalWeek === "race" ? finalWeek : null;
+  // The legs are a step back after the race before it all the same.
+  const legsBack =
+    raceGone && !!input.existingState && legsStillBack(input.existingState);
   const weekWorkouts = lighterWeek
-    ? inFinalWeek(trimmedWorkouts, lighterWeek, settings)
-    : trimmedWorkouts;
-  const raceWeek = lighterWeek ?? trimWeek;
-  const raceRun = raceRunKept(input);
+    ? inFinalWeek(input, trimmedWorkouts, lighterWeek, settings)
+    : legsBack
+      ? legsBackIn(
+          trimmedWorkouts,
+          settings.smallPlates === true,
+          settings.loadUnit ?? "kg",
+          {
+            down: new Set(
+              trimmedWorkouts.flatMap((day) =>
+                day.exercises.map((ex) => ex.exerciseId)
+              )
+            ),
+          }
+        )
+      : trimmedWorkouts;
+  const raceWeek = lighterWeek ?? (legsBack ? ("back" as const) : trimWeek);
+  // Not in the next race's own race week, whose race it would be read as.
+  const raceRun = lighterWeek === "race" ? undefined : raceRunKept(input);
   const raceUnrun = raceUnrunKept(input, raceGone);
   const profileUpdates = buildProfileUpdates(input, weekSchedule);
 

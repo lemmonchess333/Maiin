@@ -1,6 +1,7 @@
 import {
   ADDED_LIFT_REPS,
   addedLiftWeight,
+  climbingLoadFor,
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
@@ -23,7 +24,6 @@ import {
 } from "./programMaintenance";
 import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
-import { withKeptOnReset } from "./resetKeeps";
 import { racePlanStartedOn } from "./racePlanContinuation";
 import {
   completionLandsOn,
@@ -110,9 +110,11 @@ import {
   generateProgram,
   advanceWeek,
   easeBackIn,
+  resetToBaseSets,
   shouldAdvanceWeek,
 } from "./programEngine";
 import { generateWeekPrescription, raceBlockWeek } from "./weekPrescription";
+import { lastRaceWas, legsComingBack } from "./afterRace";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import {
   nextRunWeek,
@@ -124,7 +126,8 @@ import {
   rollRunWeeks,
 } from "./weekRollover";
 import { loadContextFrom, weightAfterExerciseSwap } from "./startingLoads";
-import { planWeightOf, replacementLoads, standInLoads } from "./standInLoads";
+import { planWeightOf } from "./fullLoad";
+import { replacementLoads, standInLoads } from "./standInLoads";
 import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
@@ -301,13 +304,23 @@ function declineWithReason(base: string, reason: string): ProgramOutcome {
 
 /** What "next week" says when it opens a lighter week, naming which of a
  *  race's final weeks it is (Lift4 (10)). */
-function lighterWeekStarted(raceWeek: ProgramState["raceWeek"]): string {
+function lighterWeekStarted(
+  state: Pick<
+    ProgramState,
+    "raceWeek" | "raceRun" | "runPlan" | "runDays" | "workouts"
+  >
+): string {
+  const { raceWeek } = state;
+  if (raceWeek === "taper" && state.workouts.some(legsComingBack))
+    return "A lighter week before your race: fewer sets, and lighter leg lifts after your last one";
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
   if (raceWeek === "taper")
     return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
-    return "A lighter week after your race: fewer sets while you recover";
+    return lastRaceWas(state) === "run"
+      ? "A lighter week after your race: fewer sets while you recover"
+      : "A lighter week after your race day: fewer sets";
   return "A lighter week: fewer sets, at the same weights";
 }
 
@@ -1700,6 +1713,7 @@ export function useProgram() {
         setLogs: sessionData.setLogs,
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
+        planned: sessionData.prescription?.progressionBaseline,
         durationMinutes: sessionData.durationMinutes,
         bodyweightKg: profile?.weightKg ?? 0,
         title: day.dayName,
@@ -1904,7 +1918,7 @@ export function useProgram() {
     if (!saved) return;
 
     if (saved.currentPhase === "deload") {
-      toast.info(lighterWeekStarted(saved.raceWeek));
+      toast.info(lighterWeekStarted(saved));
     } else {
       toast.success(`Week ${saved.weekNumber} started`);
     }
@@ -2658,6 +2672,9 @@ export function useProgram() {
       // Each lift's last session, for the lifts the reset builds with no
       // history of their own (owner, 29 November 2026).
       const lastSets = await fetchLastSets(user?.uid);
+      // Loaded here: only a rebuild needs the plan builder it reads, and this
+      // hook is Home's too.
+      const { withKeptOnReset } = await import("./resetKeeps");
       // Prefer programState's persisted primaryGoal (set at onboarding),
       // falling back to the profile value. Regenerate with goal-aware reps.
       const build = (base: ProgramState | null): ProgramState => {
@@ -2684,12 +2701,14 @@ export function useProgram() {
         if (runs.runPlan || runs.runDays.length > 0)
           ({ runDays, runPlan } = runs);
 
+        const schedule = overrides?.weekSchedule ?? profile.weekSchedule;
         const { splitType, workouts } = generateProgram(
           weeklyTarget,
-          base?.workouts,
+          // From the plan's own numbers, not a lighter week's.
+          base?.workouts && resetToBaseSets(base.workouts),
           primaryGoal,
           loadContextFrom(profile),
-          overrides?.weekSchedule ?? profile.weekSchedule,
+          schedule,
           toExperience(profile.experience),
           sessionMinutesFor(profile.liftTimeBudgetMinutes),
           // Lift4 (11): a reset keeps the person's equipment and injuries.
@@ -2706,18 +2725,18 @@ export function useProgram() {
           // The rebuilt week's real quality runs (Pgm9 STATUS).
           plannedQualityRunDays(runDays),
           // A lift the reset builds with no history starts from the
-          // person's last session of it (owner, 29 November 2026).
-          lastSets
-            ? (exercise, reps) =>
-                lastLoadFor(
-                  exercise,
-                  reps,
-                  lastSets,
-                  base?.settings?.loadUnit ??
-                    loadContextFrom(profile)?.unit ??
-                    "kg"
-                )
-            : undefined
+          // person's last session of it (owner, 29 November 2026), or where
+          // it has climbed to since a race or a break.
+          (exercise, reps) => {
+            const unit =
+              base?.settings?.loadUnit ??
+              loadContextFrom(profile)?.unit ??
+              "kg";
+            return (
+              climbingLoadFor(exercise, reps, base?.workouts, unit) ??
+              (lastSets ? lastLoadFor(exercise, reps, lastSets, unit) : null)
+            );
+          }
         );
 
         const rebuilt: ProgramState = {
@@ -2754,13 +2773,18 @@ export function useProgram() {
           ...(runPlan !== undefined && { runPlan }),
         };
         // Blk2 / H1: `saveProgram` replaces the document, so what the reset
-        // keeps of the plan is named there, a training block with it.
-        const kept = withKeptOnReset(base, rebuilt, localDateString());
+        // keeps of the plan is named there: a training block, and the light
+        // legs of race week and the weeks after a long race.
+        const kept = withKeptOnReset(base, rebuilt, {
+          today: localDateString(),
+          schedule: schedule ?? [],
+          recentRuns: read.runs,
+        });
         // D4: a long run still to do on this Monday keeps its lift.
         return withLiftsAroundTodaysCarried(
           kept,
           localDateString(),
-          overrides?.weekSchedule ?? profile.weekSchedule ?? []
+          schedule ?? []
         );
       };
 

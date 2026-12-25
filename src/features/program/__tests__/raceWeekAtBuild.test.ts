@@ -345,7 +345,7 @@ describe("a race moved from its final weeks", () => {
 
   /* Kept on purpose: on race day a race is over, so one moved that day
      with nothing said of it is taken as run, as a race left alone with
-     nothing said is (`raceSaidBy`). Someone who sat it out without saying so
+     nothing said is (`raceVerdict`). Someone who sat it out without saying so
      gets a week of light legs they did not need, where the other way round
      someone who ran it without the app would get full weights the day after
      a marathon. */

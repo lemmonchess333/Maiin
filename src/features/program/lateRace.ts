@@ -14,6 +14,7 @@ import {
   layRestAfterRace,
   raceSaidSince,
   weekAfterRace,
+  weeksToNextRace,
   withPlacesBack,
 } from "./afterRace";
 import { applyDeload, resetToBaseSets } from "./programEngine";
@@ -42,16 +43,21 @@ export function weekAsRaceSaid(
     ...kept
   } = state;
   const isLight = said.raceWeek === "after";
+  // Not run after all, with the next race two weeks off or less: its taper.
+  const isTaper = !said.raceWeek && (weeksToNextRace(state) ?? Infinity) <= 2;
   const stillToDo = (change: (days: WorkoutDay[]) => WorkoutDay[]) =>
     kept.workouts.map((day) => (day.completed ? day : change([day])[0]));
   const own = stillToDo((days) =>
-    isLight ? applyDeload(resetToBaseSets(days)) : resetToBaseSets(days)
+    isLight || isTaper
+      ? applyDeload(resetToBaseSets(days))
+      : resetToBaseSets(days)
   );
   const isUntouched = own.every((day) => !day.completed);
   return {
     ...kept,
     ...said,
-    currentPhase: isLight ? "deload" : "progression",
+    ...(isTaper ? { raceWeek: "taper" as const } : {}),
+    currentPhase: isLight || isTaper ? "deload" : "progression",
     workouts: isLight
       ? layRestAfterRace(own, {
           liftWeekKey: state.liftWeekKey,

@@ -1,7 +1,8 @@
-import type { Workout, WorkoutSet } from "@/lib/savedWorkouts";
+import type { Workout, WorkoutExercise } from "@/lib/savedWorkouts";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import type { ProgramExercise } from "./programTypes";
 import { followedWeight, sameWeight } from "./sessionSets";
+import { lighterThan, type LighterThan } from "./fullLoad";
 
 /** One set as Train's "Last:" line shows it. */
 export interface LastSet {
@@ -13,6 +14,9 @@ export interface LastSet {
    *  session asked for is one the person chose, however few its reps, and
    *  a session that kept no prescription says nothing either way. */
   short?: true;
+  /** The lift's own weight, where the plan had it lighter that session:
+   *  the same on every set of it (`WorkoutExercise.lighterThan`). */
+  lighterThan?: LighterThan;
 }
 
 /** A run of consecutive sets at one weight: "90 kg × 5, 5". */
@@ -145,7 +149,13 @@ function slotKey(instanceId: string, exerciseId: string): string {
 /** What a saved session asked of one exercise. */
 type Prescribed = Pick<
   ProgramExercise,
-  "exerciseId" | "instanceId" | "weight" | "reps" | "baseReps"
+  | "exerciseId"
+  | "instanceId"
+  | "weight"
+  | "reps"
+  | "baseReps"
+  | "preDeloadWeight"
+  | "lowered"
 >;
 
 /**
@@ -184,12 +194,13 @@ function countedSets(
   {
     exerciseId,
     sets,
-  }: {
-    exerciseId: string;
-    sets: readonly WorkoutSet[];
-  },
+    lighterThan: saved,
+  }: Pick<WorkoutExercise, "exerciseId" | "sets" | "lighterThan">,
   asked?: Prescribed
 ): LastSet[] {
+  // A session saved before the record was kept still says what it asked for.
+  const full = saved ?? (asked && lighterThan(asked));
+  const own = full && full.weightKg > 0 ? { lighterThan: full } : {};
   const loaded = !isBodyweightExerciseId(exerciseId);
   const heaviest = Math.max(0, ...sets.map((set) => set.weightKg));
   return sets
@@ -201,8 +212,8 @@ function countedSets(
     .filter((set) => set.reps > 0 && (!loaded || set.weightKg > 0))
     .map(({ weightKg, reps }) =>
       cameUpShort({ weightKg, reps }, asked)
-        ? { weightKg, reps, short: true }
-        : { weightKg, reps }
+        ? { weightKg, reps, short: true, ...own }
+        : { weightKg, reps, ...own }
     );
 }
 
@@ -229,7 +240,12 @@ export function lastTimeOf(
   if (weightKg === null) return null;
   const at = sets.filter((set) => sameWeight(set.weightKg, weightKg));
   const total = at.reduce((sum, set) => sum + set.reps, 0);
-  return { weightKg, reps: Math.floor(total / at.length) };
+  const own = sets[0].lighterThan;
+  return {
+    weightKg,
+    reps: Math.floor(total / at.length),
+    ...(own ? { lighterThan: own } : {}),
+  };
 }
 
 /** Consecutive sets at one weight, grouped, so a top set and its back-offs

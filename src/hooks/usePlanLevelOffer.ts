@@ -57,7 +57,8 @@ export interface UsePlanLevelOffer {
  * itself, so this asks.
  *
  * Nothing is asked of a level the person picked (`activityLevelSource`
- * "chosen"). The caller mounts it only where the level sets the target.
+ * "chosen"), nor for a race so near that the plan is its last weeks alone:
+ * they are over before a level set for them would suit. The caller mounts it only where the level sets the target.
  */
 export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
   const { user, profile, updateProfile } = useAuth();
@@ -68,7 +69,7 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
   const { planned } = usePlannedTraining(asks ? profile : null, program, today);
 
   const found = useMemo(() => {
-    if (!asks || !profile || !planned) return null;
+    if (!asks || !profile || !planned || planned.lastWeeksOnly) return null;
     const from = profile.activityLevel ?? "moderate";
     const to = planLevelMove(from, profile, planned);
     if (!to) return null;

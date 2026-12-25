@@ -13,6 +13,7 @@ import {
   loadGridFor,
   lowerWithinKit,
 } from "./loadSteps";
+import { restingFrom, restingSince } from "./fullLoad";
 import { loweringOf, type ProgramExercise } from "./programTypes";
 import { HOLD_STEP_SECONDS, MIN_HOLD_SECONDS } from "./repUnits";
 
@@ -25,7 +26,8 @@ import { HOLD_STEP_SECONDS, MIN_HOLD_SECONDS } from "./repUnits";
  * marathon, no lighter than before it. A lift a race already brought down
  * and not lifted since (`rested`) is `share` under where it climbs to and no
  * lower, and so is one eased after a break when a race follows, so it is
- * never a step off a step.
+ * never a step off a step. One still climbing back from a race when the next
+ * comes takes the same step from its own weight, not from part of the way up.
  */
 export function easedBack(
   ex: ProgramExercise,
@@ -38,9 +40,13 @@ export function easedBack(
   const own = Math.max(ex.weight, ex.preDeloadWeight ?? 0);
   const lowering = loweringOf(ex);
   const climbing = lowering?.unit === "kg" ? lowering : undefined;
+  const resting = restingSince(ex);
+  // One still on its way back from the last race when another follows is a
+  // share under its own weight too, and never above what it is lifted at.
   const already =
-    climbing?.rested === "race" ||
-    (climbing?.rested === "break" && why === "race");
+    resting?.rested === "race" ||
+    (why === "race" && restingFrom(ex)?.rested === "race") ||
+    (resting?.rested === "break" && why === "race");
   if (!already && climbsInReps(ex.exerciseId, own)) {
     const timed = ex.repUnit === "seconds";
     const step = timed ? HOLD_STEP_SECONDS : 1;

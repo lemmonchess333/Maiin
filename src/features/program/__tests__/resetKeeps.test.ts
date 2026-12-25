@@ -159,13 +159,15 @@ const FIELDS: Record<keyof ProgramState, "built again" | "kept" | string> = {
   easeSnapshot: "kept",
   pendingFellBehindPrompt: "kept",
   raceUnrun: "kept",
+  // The light legs of race week and the weeks after a long race; any other
+  // week's are cleared with the lifts, below.
+  raceWeek: "kept",
+  raceRun: "kept",
 
   nextWorkoutOverride: "cleared: a place among the sessions it replaced",
   lastRemovedExercise: "cleared: its Undo is for a session that has gone",
   deloadSnapshot: "cleared: its Undo would put the old lifts back",
   easingBack: "cleared with the lifts whose sets it counts down",
-  raceWeek: "cleared with the lifts it made lighter",
-  raceRun: "cleared with the lifts it made lighter",
 };
 
 describe("what a reset makes of the plan", () => {
@@ -220,8 +222,8 @@ describe("what a reset makes of the plan", () => {
       appliedAt: 1,
     },
     easingBack: { weeksLeft: 1 },
-    raceWeek: "back",
-    raceRun: { distance: "10k", targetDate: plus(START, 6) },
+    raceWeek: "after",
+    raceRun: { distance: "marathon", targetDate: plus(START, 6), saved: true },
   };
 
   it.each([
@@ -263,6 +265,23 @@ describe("what a reset makes of the plan", () => {
     );
     for (const field of ["easyRaceOn", "easeSnapshot", "manualCompletions"])
       expect(saved, field).not.toHaveProperty(field);
+  });
+
+  it("keeps a race's week only where the race is this week's or behind it", async () => {
+    const { raceRun: _run, raceUnrun: _unrun, ...ahead } = full;
+    for (const state of [
+      { ...ahead, raceWeek: "build" as const },
+      { ...ahead, raceWeek: "taper" as const },
+      // The lifts still in an earlier week, which has gone.
+      { ...ahead, raceWeek: "race" as const, liftWeekKey: START },
+    ]) {
+      const saved = await reset({ state, profile: made.profile }, THURSDAY);
+      expect(saved, state.raceWeek).not.toHaveProperty("raceWeek");
+      expect(saved, state.raceWeek).not.toHaveProperty("raceRun");
+      expect(saved.currentPhase).toBe("base");
+      cleanup();
+      resetFirestore();
+    }
   });
 });
 
