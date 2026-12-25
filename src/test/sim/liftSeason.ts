@@ -121,6 +121,7 @@ import { getPhaseForWeek } from "@/features/program/runPlanTiming";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import {
+  RACE_LET_GO,
   rebuiltOnReturn,
   rollLiftWeeks,
   rollRunWeeks,
@@ -623,7 +624,8 @@ function expectedWeekNumber(
 
 /** The rollover as the app runs it each time it opens: the run-side effect,
  *  then the lift-side one, each again on what was saved, until neither
- *  moves. Each save stamps `updatedAt` (`commitProgramTransition`). */
+ *  moves. Each save stamps `updatedAt` (`commitProgramTransition`), and one
+ *  that let a race go takes it off the profile with it (`RACE_LET_GO`). */
 function rollOver(
   state: ProgramState,
   profile: UserProfile,
@@ -631,13 +633,14 @@ function rollOver(
   failures: RuleFailure[],
   layoff: LayoffClass,
   recentRuns: readonly DatedRun[] | null
-): ProgramState {
+): { state: ProgramState; profile: UserProfile } {
   const todayKey = weekOf(today);
   for (let pass = 0; pass < 20; pass++) {
     // The day: the week reached plans no run before it.
     const run = rollRunWeeks(state, profile, today, layoff, recentRuns);
     if (run.weeks > 0) {
       state = { ...run.state, updatedAt: Date.now() };
+      if (run.isRaceLetGo) profile = { ...profile, ...RACE_LET_GO };
       continue;
     }
     const returned = rebuiltOnReturn(state, profile, today, layoff, recentRuns);
@@ -669,7 +672,7 @@ function rollOver(
       state = { ...lift.state, updatedAt: Date.now() };
       continue;
     }
-    return state;
+    return { state, profile };
   }
   throw new Error("the rollover kept moving after 20 passes");
 }
@@ -755,6 +758,25 @@ function weekStartFailures(state: ProgramState, date: string): RuleFailure[] {
   return out;
 }
 
+/** Whether the persona sat their race out with the runs off, or on the run
+ *  and walk, and said so before it. */
+function isRaceSatOut(
+  persona: LiftPersona,
+  season: Season,
+  raceDate: string
+): boolean {
+  const pauses = persona.actions?.pauses;
+  if (!pauses || pauses.kind === "sore" || pauses.kind === "cold") return false;
+  const raceWeek =
+    season.runWeeks.findIndex((w) => weekOf(w.weekStart) === weekOf(raceDate)) +
+    1;
+  return (
+    raceWeek >= pauses.week &&
+    raceWeek < pauses.week + pauses.weeks &&
+    !season.runs.some((run) => run.date === raceDate)
+  );
+}
+
 /**
  * Lift4 (10)'s race weeks, read off the calendar rather than the run plan's
  * own count: the two weeks before race week are lighter (`taper`), race
@@ -762,13 +784,15 @@ function weekStartFailures(state: ProgramState, date: string): RuleFailure[] {
  * and the week after is light (`after`). After a marathon or longer the week
  * after that starts its legs a step back (`back`), at full length. On a yes at race setup the leg
  * lifts are trimmed (`build`) in the run plan's build weeks before those,
- * and never on a no.
+ * and never on a no. A race not run (`isRaceUnrun`) has no weeks after it:
+ * the lifts go on.
  */
 function raceWeekFailures(
   season: Season,
   raceDate: string,
   distance: string | undefined,
-  legTrim: boolean
+  legTrim: boolean,
+  isRaceUnrun: boolean
 ): RuleFailure[] {
   const out: RuleFailure[] = [];
   const add = (at: string, detail: string) =>
@@ -783,9 +807,9 @@ function raceWeekFailures(
         ? "taper"
         : toRace === 0
           ? "race"
-          : toRace === -1
+          : toRace === -1 && !isRaceUnrun
             ? "after"
-            : toRace === -2 && legFreeDays(distance) >= 5
+            : toRace === -2 && !isRaceUnrun && legFreeDays(distance) >= 5
               ? "back"
               : null;
     const phase = expected === "back" ? "progression" : "deload";
@@ -1089,14 +1113,19 @@ export function simulateLiftSeason(
 
       if (!(resting && persona.awayFromApp)) {
         // Opening the app: the rollover, and a new week's first look.
-        state = rollOver(
+        const hadRace = profile.raceGoal;
+        ({ state, profile } = rollOver(
           state,
           profile,
           date,
           season.failures,
           runSide?.layoff(date) ?? "none",
           runSide?.recentRuns() ?? null
-        );
+        ));
+        if (hadRace && !profile.raceGoal)
+          season.events.push(
+            `${date}: the ${hadRace.distance} of ${hadRace.targetDate} went by on the run and walk, and was let go`
+          );
         if (varyPlan) state = varyPlan(state, date, profile);
         if (runSide && raceWeekNeedsBuilding(state, profile, date))
           fail(
@@ -1457,7 +1486,8 @@ export function simulateLiftSeason(
             raceDate,
             persona.answers.raceDistance,
             // Setup's switch is on unless turned off (Eng1 call 4).
-            persona.answers.raceLegTrim !== false
+            persona.answers.raceLegTrim !== false,
+            isRaceSatOut(persona, season, raceDate)
           )
         );
       season.events.push(...runSide.events);

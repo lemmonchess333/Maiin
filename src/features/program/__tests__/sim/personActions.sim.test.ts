@@ -21,6 +21,7 @@ import {
   HALF_SKIPS_AT_RANDOM,
   ILL_SIX_WEEKS_SILENT,
   ILL_SIX_WEEKS_TOLD,
+  LADDER_50K,
   SILENT_KNEE_HALF,
   SORE_KNEE_HALF,
 } from "@/test/sim/actionPersonas";
@@ -150,6 +151,16 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      third sore week has a day between its runs, so three of them, and all
      five are back, easy, in less than the first sore week held. */
   "sore-knee-half": ["spike", "volume-jump"],
+  /* The 50K plan's own three (`trail-50k`), and the taper's two: with a
+     mending foot its weeks are the run and walk, which is under half the
+     plan's and has no long run. */
+  "ladder-50k": [
+    "long-share",
+    "spike",
+    "taper-cut",
+    "taper-long",
+    "volume-jump",
+  ],
 };
 
 const seasons = new Map<string, Season>();
@@ -374,5 +385,36 @@ describe("something hurts, or ill, told to the app or kept quiet", () => {
       expect(finish(told) / finish(quiet)).toBeLessThan(1.01);
     },
     TIMEOUT * 2
+  );
+
+  it(
+    "the run and walk through race day: the race goes, and the plan goes on without it",
+    () => {
+      const seen: { date: string; race: string; ladder: boolean }[] = [];
+      const { events, failures } = simulateLiftSeason(LADDER_50K, {
+        weeks: 26,
+        seed: SEED,
+        observeHome: ({ date, state, profile }) =>
+          seen.push({
+            date,
+            race: [
+              profile.runMode === "race_prep" && profile.raceGoal?.distance,
+              state.runPlan?.raceGoal?.distance,
+            ].join(" and "),
+            ladder: state.runPlan?.pause?.kind === "ladder",
+          }),
+      });
+      const letGo = events.filter((e) => e.includes("was let go"));
+      expect(letGo).toHaveLength(1);
+      const day = letGo[0].slice(0, 10);
+      expect(seen.find((d) => d.date === day)?.ladder).toBe(true);
+      const after = seen.filter((d) => d.date >= day);
+      expect(after.length).toBeGreaterThan(30);
+      expect(new Set(after.map((d) => d.race))).toEqual(
+        new Set(["false and "])
+      );
+      expect(failures.map((f) => f.rule)).toEqual([]);
+    },
+    TIMEOUT
   );
 });
