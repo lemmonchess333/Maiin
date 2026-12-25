@@ -336,7 +336,7 @@ export default function AdjustWeekSheet({
 
   const close = (cancelled: boolean) => {
     if (cancelled && pendingRef.current) return;
-    if (cancelled) track("adjust_week_cancelled");
+    // No event for a sheet closed with nothing changed: see `programAnalytics`.
     setStep({ kind: "intent" });
     setApplying(false);
     onClose();
