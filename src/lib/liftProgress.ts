@@ -16,6 +16,7 @@
  */
 import { epley1RMExact } from "./analytics";
 import { getExerciseById, EXERCISES } from "./exercises";
+import { heldLighter, type LighterThan } from "@/features/program/fullLoad";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 
 /** How many lifts the card shows before "Show all". */
@@ -37,6 +38,9 @@ export interface TopSet {
   /** Local "YYYY-MM-DD" of the session. */
   date: string;
   e1rm: number;
+  /** The plan had the lift lighter than the person's own weight that day
+   *  (`heldLighter`): what was done, and no measure of strength. */
+  heldLighter?: true;
 }
 
 export interface LiftProgressRow {
@@ -68,6 +72,7 @@ export interface ProgressWorkout {
     exerciseName: string;
     repUnit?: string;
     sets?: readonly { weightKg: number; reps: number; type?: string }[];
+    lighterThan?: LighterThan;
   }[];
 }
 
@@ -128,7 +133,11 @@ export function liftHistories(
         entry = { id, name: ex.exerciseName, sessions: [], positions: [] };
         byLift.set(key, entry);
       }
-      entry.sessions.push(top);
+      entry.sessions.push(
+        heldLighter(top.weight, ex.lighterThan)
+          ? { ...top, heldLighter: true }
+          : top
+      );
       if (inRange(w.date)) entry.positions.push(position);
       position += 1;
     }
@@ -154,7 +163,10 @@ export function liftProgress(
 
   const newSince = localDateString(addLocalDays(today, -NEW_BEST_DAYS));
   const rows: { row: LiftProgressRow; meanPosition: number }[] = [];
-  for (const { id, name, sessions, positions } of histories) {
+  for (const { id, name, sessions: every, positions } of histories) {
+    // A week a race or a break made lighter is neither a loss nor, once it
+    // is over, a gain: a squat back at 87.5 kg after a marathon read "up".
+    const sessions = every.filter((s) => !s.heldLighter);
     const inRange = sessions.filter(
       (s) => s.date >= sinceKey && s.date <= todayKey
     );

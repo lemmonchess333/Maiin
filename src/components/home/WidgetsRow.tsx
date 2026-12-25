@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronRight, LayoutGrid, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEducationCard } from "@/components/EducationLaneProvider";
@@ -5,6 +6,7 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import IconButton from "@/components/ui/IconButton";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { useSettledVisit } from "@/hooks/useSettledVisit";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -19,16 +21,23 @@ const SESSIONS_FIRST = 3;
  * one; opening it or its cross is the answer, and it does not come back.
  *
  * It waits its turn in the education lane, last: a hint about the screen
- * in front of someone comes before one about their Home Screen.
+ * in front of someone comes before one about their Home Screen. And it waits
+ * for the next visit to Home (`useSettledVisit`): the sessions are counted,
+ * and the lane picks, once Home is already drawn.
  */
 export default function WidgetsRow({ sessions }: { sessions: number }) {
   const { dismissed, dismiss } = useDismissOnce("tropos-widgets-offered");
-  const { visible } = useEducationCard({
+  const eligible = !dismissed && sessions >= SESSIONS_FIRST;
+  const { visible, decided } = useEducationCard({
     id: "widgets",
     priority: 10,
-    eligible: !dismissed && sessions >= SESSIONS_FIRST,
+    eligible,
   });
-  if (!visible) return null;
+  // The lane's last word, kept while it has none.
+  const [turn, setTurn] = useState(visible);
+  if (decided && turn !== visible) setTurn(visible);
+  const offers = useSettledVisit(eligible && turn);
+  if (!offers || !eligible || !turn) return null;
   return (
     <div
       className={cardClasses({

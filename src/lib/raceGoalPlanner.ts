@@ -395,6 +395,9 @@ export interface RaceGoalPlannerInput {
    *  (`PlanBuilderInput.cameThroughStarter`). */
   cameThroughStarter?: boolean;
   weekSchedule?: ScheduleDay[];
+  /** Their sore areas, which decide a new week's long run day
+   *  (`planWeekSchedule`). */
+  injuries?: readonly string[];
   /** The unit the runway line gives distances in; km when omitted. */
   distanceUnit?: DistanceUnit;
 }
@@ -515,7 +518,8 @@ export function getRaceGoalPlannerState(
     weeklyRunDays,
     input.weekSchedule,
     // Run26 (2): as the plan it previews (`buildPlan`) holds it.
-    isUltraDistance(distance)
+    isUltraDistance(distance),
+    input.injuries
   );
   const continued = continuingRacePlan(
     input.existingState?.runPlan,

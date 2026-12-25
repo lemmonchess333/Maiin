@@ -179,7 +179,7 @@ w22 2026-08-03  plan week 22 progression  3/3 sessions  55–61 min
   · 2026-08-05: took bench-press down to 22.5 kg (plan 30 × 8)
 
 w23 2026-08-10  plan week 23 progression  3/3 sessions  41–60 min
-  squat              plan 47.5 × 8 × 3  1RM 61.1 logged 57.0  52.5×[2] 45×[8,8] step | 37.5×[9,9] reps
+  squat              plan 47.5 × 8 × 3  1RM 61.1 logged 57.0  45×[8,8,8] step | 37.5×[9,9] reps
   bench-press        plan 32.5 × 8 × 3  1RM 37.3 logged 38.0  20×[11,11] own | 30×[8,8] 22.5×[8] step
   deadlift           plan 65 × 8 × 3  1RM 75.0 logged 69.7  55×[8,8] own | 55×[8,8,8] step
   db-shoulder-press  plan 5 × 15 × 3  1RM 7.7 logged 7.5  5×[15,15,15] hold
@@ -187,7 +187,7 @@ w23 2026-08-10  plan week 23 progression  3/3 sessions  41–60 min
   · 2026-08-10: easier today
 
 w24 2026-08-17  plan week 24 progression  2/3 sessions  58–60 min
-  squat              plan 50 × 8 × 3  1RM 61.5 logged 60.2  52.5×[2] 47.5×[8,8] step
+  squat              plan 50 × 8 × 3  1RM 61.5 logged 60.2  47.5×[8,8,8] step
   bench-press        plan 32.5 × 8 × 3  1RM 37.5 logged 40.1  25×[11,11,11] reps | 32.5×[7,5] 22.5×[8] miss
   deadlift           plan 65 × 8 × 3  1RM 75.4 logged 80.2  65×[7,6,4] miss
   db-shoulder-press  plan 5 × 15 × 3  1RM 7.7 logged -
@@ -210,7 +210,7 @@ w26 2026-08-31  plan week 26 progression  2/3 sessions  43–55 min
 
 summary
   sessions 68/78 · lighter weeks 0 · rule failures none
-  squat              1RM 45.0 → 61.9 (37.6%) · plan 35 → 50 kg · 46 sessions: 14 steps, 12 rep climbs, 0 holds, 3 misses, 1 lowered, 16 own weight
+  squat              1RM 45.0 → 61.9 (37.5%) · plan 35 → 50 kg · 46 sessions: 14 steps, 12 rep climbs, 0 holds, 3 misses, 1 lowered, 16 own weight
   bench-press        1RM 30.0 → 37.8 (25.9%) · plan 22.5 → 32.5 kg · 45 sessions: 11 steps, 12 rep climbs, 3 holds, 6 misses, 3 lowered, 10 own weight
   deadlift           1RM 55.7 → 76.2 (36.9%) · plan 40 → 67.5 kg · 45 sessions: 22 steps, 0 rep climbs, 0 holds, 6 misses, 1 lowered, 16 own weight
   db-shoulder-press  1RM 6.8 → 7.8 (14.3%) · plan 5 → 5 kg · 23 sessions: 0 steps, 7 rep climbs, 7 holds, 0 misses, 0 lowered, 9 own weight

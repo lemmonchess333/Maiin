@@ -90,10 +90,13 @@ export function EducationLaneProvider({ children }: { children: ReactNode }) {
  * An inline education card declares its intent. Returns whether it is the one
  * card allowed to show right now. Outside a provider it FAILS OPEN
  * (`visible === eligible`) so a card used elsewhere behaves as before.
+ * `decided` is false until the lane has picked, a tick after its cards are
+ * drawn, and again while the page they are on is behind another tab.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useEducationCard(reg: EducationRegistration): {
   visible: boolean;
+  decided: boolean;
 } {
   const methods = useContext(EducationMethodsContext);
   const winnerId = useContext(EducationWinnerContext);
@@ -105,6 +108,6 @@ export function useEducationCard(reg: EducationRegistration): {
     return () => methods.unregister(id);
   }, [methods, id, priority, eligible]);
 
-  if (!methods) return { visible: eligible };
-  return { visible: winnerId === id };
+  if (!methods) return { visible: eligible, decided: true };
+  return { visible: winnerId === id, decided: winnerId !== null };
 }

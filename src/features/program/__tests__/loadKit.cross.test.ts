@@ -164,6 +164,12 @@ describe("the lifter's kit, server and app", () => {
                       from: weight + 3 * step,
                       unit: "kg",
                       target: 8,
+                      ...(i % 8 === 0
+                        ? {
+                            rested: "race" as const,
+                            atRace: weight + 2 * step,
+                          }
+                        : {}),
                     },
                   }
                 : {}),

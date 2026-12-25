@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import type { SavedProgrammeCompletion } from "@/lib/workoutCompletion";
+import { lastSetsByExercise } from "../lastSets";
 import { startingSetRows } from "../setStartValues";
 
 /** Rows as a new session builds them: a warm-up, then the plan's sets. */
@@ -15,6 +17,39 @@ function rows(weight: number, reps: number, working = 3, warmups = 0) {
       reps,
     })),
   ];
+}
+
+/** A saved session's sets of one lift, as the next session reads them. */
+function lastSets(
+  sets: readonly (readonly [weight: number, reps: number])[],
+  asked: { weight: number; reps: number; baseReps?: number }
+) {
+  const session = {
+    exercises: [
+      {
+        exerciseId: "squat",
+        exerciseName: "Barbell Squat",
+        category: "Legs",
+        caloriesBurned: 0,
+        sets: sets.map(([weightKg, reps], i) => ({
+          setNumber: i + 1,
+          weightKg,
+          reps,
+          type: "working" as const,
+        })),
+      },
+    ],
+    programmeCompletion: {
+      context: {
+        progression: {
+          prescription: { exercises: [{ exerciseId: "squat", ...asked }] },
+        },
+      },
+    } as unknown as SavedProgrammeCompletion,
+  };
+  return lastSetsByExercise([session])
+    .get("squat")
+    ?.map(({ weightKg, ...set }) => ({ ...set, weight: weightKg }));
 }
 
 const values = (out: { weight: number; reps: number }[]) =>
@@ -37,6 +72,56 @@ describe("startingSetRows — each set starts from what it did last time (Lift4)
       { weight: 90, reps: 5 },
     ]);
     expect(values(out)).toEqual(["100x3", "92.5x5", "92.5x5"]);
+  });
+
+  /* Training build list, H4: 60 x 5 asked, 60 x 2 done, then 40 x 5 twice.
+     The plan follows the 40, and the 60 x 2 came back in sessions 2 to 9. */
+  it("starts a set that came up short from the plan, and stays there", () => {
+    let last = lastSets(
+      [
+        [60, 2],
+        [40, 5],
+        [40, 5],
+      ],
+      { weight: 60, reps: 5 }
+    );
+    for (const weight of [42.5, 45, 47.5, 50, 52.5, 55, 57.5, 60]) {
+      const out = startingSetRows(rows(weight, 5), { weight, reps: 5 }, last);
+      expect(values(out), String(weight)).toEqual(
+        Array(3).fill(`${String(weight)}x5`)
+      );
+      last = lastSets(
+        out.map((row) => [row.weight, row.reps] as const),
+        { weight, reps: 5 }
+      );
+    }
+  });
+
+  it("keeps a top set heavier than its session asked for, however few reps", () => {
+    const last = lastSets(
+      [
+        [100, 3],
+        [90, 5],
+        [90, 5],
+      ],
+      { weight: 90, reps: 5 }
+    );
+    const out = startingSetRows(rows(92.5, 5), { weight: 92.5, reps: 5 }, last);
+    expect(values(out)).toEqual(["100x3", "92.5x5", "92.5x5"]);
+  });
+
+  it("keeps a heavier set that made the range's bottom", () => {
+    // Asked 60 x 11, climbed from 8: 9 at 60 is inside the range.
+    const last = lastSets(
+      [
+        [60, 9],
+        [50, 11],
+        [50, 11],
+      ],
+      { weight: 60, reps: 11, baseReps: 8 }
+    );
+    const out = startingSetRows(rows(52.5, 8), { weight: 52.5, reps: 8 }, last);
+    expect(values(out)).toEqual(["60x9", "52.5x8", "52.5x8"]);
   });
 
   /* Engine audit, 30 November 2026 (S1): a heavier set last time started

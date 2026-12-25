@@ -600,6 +600,180 @@ supersedes RP2, which was never built, and reverses the lifting v8
 evaluation's STATUS of 2026-08-02c that kept running out of the lift plan
 (noted there).
 
+STATUS 2026-12-24 (H3): after a half marathon the legs have nothing heavy
+for two days, and after a marathon or longer for five; not after a 5K or
+10K. The days are a Tropos heuristic on Wang 2025 and Petersen 2007
+(`legFreeDays`, `src/features/program/afterRace.ts`). The race's own rest
+days are unchanged. In the week after the race the upper-body sessions go on
+those days first and two leg sessions stay a day apart where they can
+(`afterRaceOrder`); a leg lift still inside the days is at half weight, as in
+a race week. After a marathon with five lift days the two leg sessions are the
+last two of the week's five. No session is dropped, and the plan's own order
+(`placeBeforeRace`) is back the week after. After a half marathon its weights
+are too. After a marathon or longer that second week is marked `back`: each
+loaded leg lift starts 10% down, as after a break (`legsBackIn`), climbs back
+from there, and has one set fewer that week. The step is off the weight
+the lift was at before the race, so a lift already climbing back after two
+misses comes down too, and still climbs to where it was going. A leg lift in
+the first week past the five days starts at that same weight (`legBackIn`,
+one rule for both), with the lighter week's sets and the plan's weight
+stashed, so each session's leg lifts only climb from the race on: at the
+plan's weight, day 6 was heavier than day 9. The same lift at other reps in
+another session has its own weight. A lift brought down for a race or a break
+carries `rested` on its `lowered` record for the whole climb back, and
+`lifted` once a session has lifted it, so easing back after the race, or
+saving the plan, never takes the step twice. Lift days
+changed in either week keep the weight each leg lift climbs back to
+(`withPlanClimb`); a lift put in another's place starts from the plan's own
+weight and is as light as the week (`standInLoads` for Replace and Swap,
+`withSwapsLighter` for a sore area or new kit); a change of level or focus
+moves the weight behind a lighter one as well (`weightsAtReps`). The lightest
+plate on a belt comes off only in the days after a marathon or longer. The
+race the days count from is kept on the plan (`raceRun`) until the week after
+it ends, so booking the next race on race day changes none of this on the
+lifting side; the running starts as it does for any new race. The lighter week's words say
+"fewer sets", because `applyDeload` rounds up: three become two. In the taper,
+race week and the week after, Home and Train recommend no easier session.
+
+STATUS 2026-12-25 (H3): the race just run decides its own weeks before the
+next race's taper does (`raceLiftWeek`). Booked two or three weeks on, the next
+race made the week after a marathon its taper, with the leg lifts at full
+weight on the Monday; booked four weeks on, the second week. Now the week after
+is `after` whatever comes next. Where the second week is already a taper it is
+still marked `taper`, with the taper's sets, and its leg lifts start the same
+step back (`legsStillBack`, from `raceRun`, kept through that week). Only the
+next race's own race week comes before them, with its one session and its legs
+at half weight. `nextRaceSoon.property.test.ts` holds it for a next race of any
+distance two to six weeks on, whenever it is booked.
+
+STATUS 2026-12-25: a lift swapped for the day starts from the weight it is
+lifted at in an ordinary week, not from its last session's where that one was
+lighter (a lighter week, a race's weeks, the way back up, an easier session).
+The saved exercise carries it (`lighterThan`, read by `fullLoadOf`), so a
+stand-in used every session is as light as its slot, once, and climbs back as
+the slot's own lift would.
+
+STATUS 2026-12-25: the way back from a race or a break ends at the weight the
+lift came down from, whatever changes on the way (`restingFrom`): lift days
+built again, a new focus, a block, Replace, Reset programme, and another race,
+whose cuts are taken from that weight too. An easier session that gets every
+rep, or any session with automatic progression off, still climbs
+(`backUpTheWay`); neither adds load past it. Reset programme, or a new number
+of lift days, in race week or the weeks after keeps the week as it was
+(`weekStartedOver`). A lift swapped in is no heavier than the weeks after a
+marathon start it only where its slot is that light; in a taper it is as much
+lighter as the slot.
+
+STATUS 2026-12-25: a leg lift a race brought down closes half of what is left
+to its own weight with each session whose every set is inside the lift's rep
+range, rounded to its own steps with a tie to the heavier, by at least one step and never past its own
+weight (`nextOnTheWayBack`): 77.5 kg goes to 82.5, 85 and 87.5, and 110 to
+117.5, 120 and 122.5. A step a session, on a lift done once a week, took six and
+nearly eight weeks after one week of light legs. A miss holds. A set under the
+range's bottom, or a weight the person took under the plan's, earns one step.
+No jump is over the 15% the plan ever takes on its own, unless one step of that
+lift is; only a lift taken much lighter by hand would meet it. A tenth is closed in at most four sessions, or
+five on small plates above about 175 kg; a lighter week on the way repeats the
+last weight done, as for every lift. It is one rule for the session's own
+lift, an easier session, automatic progression off and a lift swapped in, and
+it reads `rested: "race"`, which every rebuild keeps. Lifts coming back from a
+break, or from two misses, still climb a step a session. Halving is a Tropos
+heuristic. The app writes it; no server code moves a weight on its way back.
+
+STATUS 2026-12-25: a lift already on its way back from two misses or a break
+when a marathon brings it down keeps two weights: the one it came down from
+(`from`) and the one the race found it at (`atRace`, only where that is lower).
+Halves go up to `atRace`, which is what the light weeks cost it, and the rest a
+step a session as before the race: a deadlift at 88.75 kg from 98.75 goes 80,
+85, 87.5, 88.75, 90. With `from` alone it was past its race-day weight in two
+sessions. A race's cuts, half weight and a stand-in are worked out from
+`atRace` too (`weightAtRace`). Whatever moves `from` moves it as far
+(`loweredTo`, with a copy in `functions/lib/loadKit.js`: other plates, a new
+focus, Replace).
+
+STATUS 2026-12-25: from the third week after a marathon, a leg lift a sore area
+or new kit brings in is as far on its way back as the lift it takes the place of
+(`swapsAsFarBack`, `planBuilder.ts`). One that comes back once its stand-in has
+finished its own climb starts 10% down, for four weeks after the race
+(`CLIMB_BACK_DAYS`, a Tropos heuristic): it has not been lifted since. A sore
+back marked on day 8 and cleared on day 15 took the deadlift from 50 kg to 102.5.
+
+STATUS 2026-12-25: days to lift moved in the week after a race, by the weekly
+layout or by a Run plan save, have the sessions still to do laid again on the
+new days from the plan's own weights (`relaidAfterRace`). They kept the weights
+laid for the old days: full-weight deadlifts two days after a half marathon. A
+week whose lift days stay put keeps its weights to the letter. A session
+skipped lays nothing again: the next one, done the same day, has the weight of
+its own later day.
+
+STATUS 2026-12-25: the weeks after a race follow one that was run. A race
+skipped, marked `race_no_show` by the server, or moved to a later date in its
+own race week leaves nothing to recover from: the plan is back the week after
+race week, or goes on to the race's new date (`raceWeekWithoutRace`,
+`raceRunStands`). A no-show the server marks partway through the week after
+gives the weights back at the next week, also where the plan is reset or its
+lift days change in that week (`raceRun.noShow`). Until the race is logged the
+words say only that its day has passed (`lastRaceWas`). A race that has gone by,
+still on the run plan, makes no later week a taper or a race week
+(`raceFinalWeekNow`).
+
+STATUS 2026-12-25: what a session says of the leg lifts is read from the lifts.
+A taper says they are lighter while one is still climbing back from the last
+race (`legsComingBack`), and an ordinary week says they are climbing back for
+as long as that holds. A leg lift added in a race's weeks goes in at its usual
+weight and is named as such (`usualWeightLine`). A weight set through
+`updateExercise` becomes the lift's own: the one behind it goes. It stays until
+the second week after a marathon, which takes its own 10% off it.
+
+STATUS 2026-12-25: a week rebuilt with fewer lift days takes each day's lifts
+from the saved day of its name (`alignExistingTo`), and a day already done is
+counted as the new day with the same main leg lift (`keepWeekProgress`). By
+place alone, days changed twice around a race lost the deadlift from the floor.
+
+STATUS 2026-12-25 (H3): a new plan of three lifts and three runs, or two and
+four, rests on Saturday and runs long on Sunday. Three and three is lift, run,
+lift, run, lift, rest, run (`withLiftsSpaced`), and two and four lift, run,
+run, run, lift, rest, run (`longRunMovesTo`). With a sore knee or lower back
+the long run is Saturday's, so Sunday's rest falls before Monday's lift; the
+lifts stay on the same days. The cost is that Friday's lift, full body, comes
+the day before it. Days a person picked, and running added in Settings, don't
+ask about a sore area, and a sore area added later moves no days of a plan
+already made: someone on two and four keeps a lift the morning after the long
+run until they change the days or the counts.
+
+STATUS 2026-12-25 (H3): on the spaced week two leg sessions can't always stay
+a day apart in the week after a race. With four lifts and two runs, after a
+half marathon or longer on a Sunday, they are Thursday and Friday: two sets a
+lift, at the plan's weights after a half and at about half of them after a
+marathon. With five and two, or six lifts, after a marathon or longer on a
+Saturday they are Friday and Saturday, a step back; with five lifts and three
+or more runs, after one on a Sunday, Thursday and Friday at half weight. No
+leg day on the race's days comes first in `afterRaceOrder`, then a day
+between the two. The owner signs it with the printed weeks (Pgm9), and
+`afterRace.test.ts` lists every count that has it.
+
+STATUS 2026-12-24 (H5): push-ups and pull-ups have steps, easiest first
+(`src/features/program/bodyweightSteps.ts`): wall, hands raised, knees, full,
+diamond; band-assisted, lowering only, full. A session with a set of none, or
+a miss at about three reps a set, leaves an offer of the step below on the
+lift (`stepOffer`); the top of an easier step's range, or 30 push-ups with
+nothing to load, one of the step above; an easier step whose offer isn't taken
+climbs on a rep a session, up to 30 (`pastOfferedStep`). The next session with
+that lift, on any of the week's days, shows it with one tap to swap for today, and Finish asks whether to keep it: the engine still
+never swaps a lift on its own. 0 reps can be logged on a bodyweight lift and
+counts as a miss, and the step below is offered at once. A step kept stays
+through every later save (`keepHeldSteps`). "How many pull-ups can you do?"
+(`profile.pullUps`: 0, 1 for 1 to 4, 5 for 5 or more) is asked in setup, Add
+lifting and Settings with a bar, but not of a beginner in a gym, whose pull is
+the pulldown anyway (`asksPullUps`). Under five, no plan holds a pull-up or
+chin-up: a full gym takes the lat pulldown, a bar at home the lowering-only
+pull-up, and a beginner on the floor who can do none keeps the superman hold.
+From five, the range starts at five. The answer moves the lifts of a plan the
+person has only when it changes. A lift that stands for a pull-up is fitted in
+the pull-up's time, so "none" takes no calf raise or pull out of a gym week
+(`sizeSessionsToTime`). A beginner's floor push is the push-up and the knee
+push-up, never the pike, which is harder than a full push-up.
+
 STATUS 2026-11-15 (Run27 call 19): an ultra's back-to-back run counts as a
 long run for both of the rules above. A new ultra plan's lift order weighs
 the day before the back-to-back as Lift13 weighs the day before the long

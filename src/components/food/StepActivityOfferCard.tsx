@@ -4,12 +4,14 @@ import Card from "@/components/ui/Card";
 import { haptic } from "@/lib/haptic";
 import { useAuth } from "@/lib/auth";
 import { isNativePlatform } from "@/lib/platform";
-import { stepActivityOfferWords, stepsFeedTheTarget } from "@/lib/stepActivity";
+import {
+  stepActivityOfferWords,
+  stepsFeedTheTarget,
+  type ActivityOfferWords,
+} from "@/lib/stepActivity";
 import { useStepActivityOffer } from "@/hooks/useStepActivityOffer";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
-
-type OfferWords = ReturnType<typeof stepActivityOfferWords>;
 
 /**
  * The activity level offer (whole-app grill Q31): last week's steps
@@ -17,13 +19,14 @@ type OfferWords = ReturnType<typeof stepActivityOfferWords>;
  * offers the level they fall in, with the target it sets, under the
  * wheel that shows the target. One tap takes it; "Keep" leaves the level
  * and the offer stays away for 30 days (Q5: a big change is offered).
+ * The plan's own offer draws the same card (`PlanLevelOfferCard`).
  */
 export default function StepActivityOfferCard({
   words,
   onAccept,
   onKeep,
 }: {
-  words: OfferWords;
+  words: ActivityOfferWords;
   onAccept: () => Promise<void>;
   onKeep: () => Promise<void>;
 }) {
@@ -46,7 +49,11 @@ export default function StepActivityOfferCard({
         {words.heading}
       </h3>
       <p className="mt-1 text-sm text-foreground text-pretty">{words.line}</p>
-      <p className="mt-1 text-sm text-foreground text-pretty">{words.target}</p>
+      {words.target && (
+        <p className="mt-1 text-sm text-foreground text-pretty">
+          {words.target}
+        </p>
+      )}
       {words.caveat && (
         <p className="mt-1 text-xs text-muted-foreground text-pretty">
           {words.caveat}
@@ -55,7 +62,7 @@ export default function StepActivityOfferCard({
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="secondary"
-          className="flex-1 min-w-[8rem]"
+          className="flex-1 min-w-[min(8rem,100%)]"
           disabled={busy !== null}
           loading={busy === "keep"}
           onClick={() => void run("keep", onKeep)}
@@ -63,7 +70,7 @@ export default function StepActivityOfferCard({
           {words.keep}
         </Button>
         <Button
-          className="flex-1 min-w-[8rem]"
+          className="flex-1 min-w-[min(8rem,100%)]"
           disabled={busy !== null}
           loading={busy === "accept"}
           onClick={() => void run("accept", onAccept)}
@@ -94,7 +101,7 @@ function PhoneStepActivityOffer({ targets }: { targets: EffectiveTargets }) {
       manualTarget: !!profile?.customCalorieTarget,
     }) && !targets.taperActive;
   if (!applies) return null;
-  return <StepActivityOfferReader currentTarget={targets.finalTarget} />;
+  return <StepActivityOfferReader currentTarget={targets.everydayTarget} />;
 }
 
 function StepActivityOfferReader({ currentTarget }: { currentTarget: number }) {

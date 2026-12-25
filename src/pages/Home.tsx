@@ -39,6 +39,7 @@ import StarterDoneCard from "@/components/run/StarterDoneCard";
 import { starterGoalReached } from "@/features/program/starterProgress";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
+import { firstScreenReady } from "@/lib/firstScreen";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import HealthRunsRow from "@/components/home/HealthRunsRow";
 import WidgetsRow from "@/components/home/WidgetsRow";
@@ -49,6 +50,7 @@ import { useSubscription } from "@/lib/subscription";
 import { useHomeProgram } from "@/features/program/useHomeProgram";
 import { lastSetsBySlot } from "@/features/program/lastSets";
 import { useRollingSessionContexts } from "@/features/program/useRollingSessionContexts";
+import { raceHasLegsLighter } from "@/features/program/afterRace";
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
@@ -336,6 +338,8 @@ export default function Home() {
       const ms = performance.now() - homeRenderStartRef.current;
       trackHomeEvent("home_initial_render_ms", { durationMs: Math.round(ms) });
       recordHomeReady();
+      // What waited for this screen starts once it has been painted.
+      requestAnimationFrame(() => setTimeout(firstScreenReady));
       homeRenderReportedRef.current = true;
     },
     [mealsLoading, programLoading]
@@ -675,8 +679,9 @@ export default function Home() {
   );
   // Readiness above the lift hero's Start (whole-app grill Q41): the
   // morning question, or a word and its fact, and the easier session on a
-  // Steady or Go easy day. Free; sleep and heart from Apple Health join it
-  // for Pro on the phone once Health is asked (Q76, as recommended).
+  // Steady or Go easy day, unless a race has the week light already. Free;
+  // sleep and heart from Apple Health join it for Pro on the phone once
+  // Health is asked (Q76, as recommended).
   const heroLift = session.lift;
   const heroRun = session.run;
   // A run that waits on Pro is not one the day has to leave legs for.
@@ -688,6 +693,7 @@ export default function Home() {
     {
       todayHardRun: heroRunHard,
       recentWorkouts: workouts,
+      raceWeek: programState?.raceWeek,
     }
   );
   const liftReadiness = useMemo(() => {
@@ -1150,6 +1156,10 @@ export default function Home() {
     maintenanceReconciling ||
     raceWeekBuilding ||
     (firstWeekLifts && workoutsLoading);
+  // The kicker beside the date is the hero's, so it waits with it: "Your
+  // first workout" is not said before the workouts say so.
+  const headerKicker =
+    !heroPlaceholder && !trainingUnavailable ? kicker : undefined;
   const showWeekStrip =
     !programLoading &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
@@ -1218,6 +1228,10 @@ export default function Home() {
   );
   const { measure: measureWeekCard, height: weekCardHeight } =
     useRememberedHeight(user?.uid ? `home-week:${weekday}` : null, {
+      keepFor: user?.uid,
+    });
+  const { measure: measureWeekLine, height: weekLineHeight } =
+    useRememberedHeight(user?.uid ? `home-week-line:${weekday}` : null, {
       keepFor: user?.uid,
     });
   const peekW = useMemo(
@@ -1420,20 +1434,27 @@ export default function Home() {
          app's first page, small, and is where the launch animation sets
          its mark down. */
       eyebrow={
-        <span className="inline-flex flex-wrap items-center gap-x-1.5">
-          <BrandMark />
+        <span className="inline-flex flex-wrap items-center gap-x-[calc(0.375rem+0.49em)]">
+          <BrandMark className="-mr-[0.49em]" />
           {/* The date holds together ("Mon 23 Nov"): at large text the
               header row wraps the streak and avatar under it instead of
-              stacking the date a word to a line beside them. */}
-          <span className="font-bold text-foreground whitespace-nowrap">
-            {formatShortWeekdayDayMonth(today)}
+              stacking the date a word to a line beside them. The dot hangs
+              in the gap after it (0.49em is the dot and its space), so a
+              long kicker ("Recovery week 1 of 4") that takes the next line
+              never starts with one, and the date takes no more room. */}
+          <span className="relative whitespace-nowrap">
+            <span className="font-bold text-foreground">
+              {formatShortWeekdayDayMonth(today)}
+            </span>
+            {headerKicker && (
+              <span aria-hidden="true" className="absolute left-full ml-1.5">
+                ·
+              </span>
+            )}
           </span>
-          {/* The kicker is the hero's, so it waits with it: "Your first
-              workout" is not said before the workouts say so. */}
-          {kicker && !heroPlaceholder && !trainingUnavailable && (
+          {headerKicker && (
             <span>
-              <span aria-hidden="true">· </span>
-              <InlineNumerals>{kicker}</InlineNumerals>
+              <InlineNumerals>{headerKicker}</InlineNumerals>
             </span>
           )}
         </span>
@@ -1628,6 +1649,8 @@ export default function Home() {
                     extra={weekSessionCount.extra}
                     counted={!workoutsLoading && !savedRunsLoading}
                     next={nextSession}
+                    measure={measureWeekLine}
+                    heldHeight={weekLineHeight}
                   />
                   <WeekStrip
                     todayKey={todayKey}
@@ -1929,6 +1952,9 @@ export default function Home() {
             daysAway={liftReturn.daysAway}
             easeBackFirst={liftReturn.easeBackFirst}
             easeBackShare={liftReturn.easeBackShare}
+            legsLighter={
+              programState ? raceHasLegsLighter(programState) : false
+            }
           />
         )}
       </Suspense>

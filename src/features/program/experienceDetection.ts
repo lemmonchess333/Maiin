@@ -244,7 +244,13 @@ function assessLift(ex: ProgramExercise): LiftAssessment | null {
   for (let i = 1; i < e1rms.length; i++) {
     if (e1rms[i] > e1rms[i - 1]) positiveDeltas += 1;
   }
-  const totalGain = e1rms[e1rms.length - 1] / e1rms[0];
+  // Counted from the best before the window, where that was higher: the way
+  // back to a weight lifted before a race or a break is not a novice's climb.
+  // Two months after a marathon it told an intermediate they were one.
+  const bestBefore = valid
+    .slice(0, -MIN_RECORDS_PER_LIFT)
+    .map((r) => epley1RMExact(r.weight, r.repsCompleted));
+  const totalGain = e1rms[e1rms.length - 1] / Math.max(e1rms[0], ...bestBefore);
   const climbing =
     positiveDeltas >= CLIMB_MIN_POSITIVE_DELTAS &&
     totalGain >= CLIMB_MIN_TOTAL_GAIN;

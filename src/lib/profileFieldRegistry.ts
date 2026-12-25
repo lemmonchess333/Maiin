@@ -93,6 +93,8 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "activationBillingFirsts", sanitized: false, serverOnly: true },
   { field: "activationJourneyVersion", sanitized: false, serverOnly: true },
   { field: "activityLevel", sanitized: true },
+  // G1: whether the plan or the person set the level above.
+  { field: "activityLevelSource", sanitized: true },
   { field: "adaptiveCapState", sanitized: true },
   // The age an account set up before `birthYear` was given, read as its
   // fallback (`profileAge`) and changed in Settings → Nutrition until the
@@ -221,6 +223,8 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // Lift4 (11): "A pull-up bar" beside a home gym's, a minimal or a
   // no-equipment kit.
   { field: "pullUpBar", sanitized: true },
+  // H5: how many pull-ups they can do, 0, 1 (to 4) or 5 (or more).
+  { field: "pullUps", sanitized: true },
   { field: "raceGoal", sanitized: true },
   { field: "raceLegTrim", sanitized: true },
   // Q85: the account has had its free week of a half, marathon or ultra

@@ -82,6 +82,26 @@ describe("a bodyweight lift with nothing to add load with", () => {
   });
 });
 
+describe("doing the top or more (H4)", () => {
+  /* Asked 8, did 30, asked 8 again; doing 29 asked for 30. */
+  it.each([30, 31, 45])(
+    "asks for 30 after %i, on a range and a fixed target",
+    (did) => {
+      expect(done(pushUps({ reps: 8 }), did, true).reps).toBe(30);
+      const fixed = pushUps({
+        reps: 8,
+        progressionType: "linear",
+        repRangeMax: undefined,
+      });
+      expect(done(fixed, did, true).reps).toBe(30);
+    }
+  );
+
+  it("asks for the top of the range from someone who can add load", () => {
+    expect(done(pushUps({ reps: 8 }), 15, false).reps).toBe(12);
+  });
+});
+
 describe("anyone else's bodyweight lift", () => {
   it("stops at its range and is told to add load", () => {
     const top = done(pushUps(), 12, false);

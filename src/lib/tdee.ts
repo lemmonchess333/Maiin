@@ -17,7 +17,10 @@ export type ActivityLevel =
   "sedentary" | "light" | "moderate" | "active" | "very_active";
 export type FitnessGoal = "cut" | "recomp" | "lean bulk";
 
-const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
+/** Each level's multiple of the resting burn, the one copy: the target is
+ *  worked out with it, and a plan's training is matched to it
+ *  (`trainingActivityLevel.ts`). */
+export const ACTIVITY_MULTIPLIERS: Readonly<Record<ActivityLevel, number>> = {
   sedentary: 1.2,
   light: 1.375,
   moderate: 1.55,
@@ -25,12 +28,15 @@ const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
   very_active: 1.9,
 };
 
+/** By amount of training, not days: three long runs are more than five short
+ *  ones, and a plan's own level goes by its distance and minutes
+ *  (`trainingActivityLevel.ts`). */
 export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
-  sedentary: "Sedentary (desk job)",
-  light: "Light (1 to 3 days a week)",
-  moderate: "Moderate (3 to 5 days a week)",
-  active: "Active (6 to 7 days a week)",
-  very_active: "Very Active (athlete)",
+  sedentary: "Sedentary (little or no training)",
+  light: "Light (some training)",
+  moderate: "Moderate (regular training)",
+  active: "Active (a lot of training)",
+  very_active: "Very active (long training most days)",
 };
 
 export interface TDEEResult {
@@ -186,6 +192,21 @@ export const BMR_SEX_CONSTANT: Readonly<Record<Sex, number>> = {
   female: -161,
 };
 
+/** The energy a body uses at rest in a day, kcal (Mifflin-St Jeor). */
+export function restingBurn(
+  weightKg: number,
+  heightCm: number,
+  age: number,
+  sex?: Sex | null
+): number {
+  return Math.round(
+    10 * weightKg +
+      6.25 * heightCm -
+      5 * age +
+      figureForSex(BMR_SEX_CONSTANT, sex)
+  );
+}
+
 /**
  * Calculate BMR using Mifflin-St Jeor equation.
  * Male:   10 × weight(kg) + 6.25 × height(cm) − 5 × age + 5
@@ -208,8 +229,7 @@ export function calculateTDEE(
    */
   explicitOffset?: number
 ): TDEEResult {
-  const sexOffset = figureForSex(BMR_SEX_CONSTANT, sex);
-  const bmr = Math.round(10 * weightKg + 6.25 * heightCm - 5 * age + sexOffset);
+  const bmr = restingBurn(weightKg, heightCm, age, sex);
   const tdee = Math.round(bmr * ACTIVITY_MULTIPLIERS[activityLevel]);
 
   // Goal-based adjustment: explicit rate-derived offset wins, else the

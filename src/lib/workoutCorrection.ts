@@ -9,6 +9,7 @@ import { workoutTonnageKg } from "@/hooks/useWorkouts";
 import { estimateLiftBurn, selectLiftMET } from "./workoutBurn";
 import { stripUndefined } from "./firestoreGuards";
 import { invalidateLiftRecords } from "./liftRecordsStore";
+import { isBodyweightExerciseId } from "./exercises";
 import { validateSet } from "./setValidation";
 import { formatLoad, type LiftUnit } from "./liftLoad";
 import { sameStoredValue } from "@/features/program/stateTransition";
@@ -93,6 +94,8 @@ export function correctedWorkout(
           const result = validateSet({
             weight: edit.weightKg,
             reps: exercise.repUnit === "seconds" ? 1 : edit.reps,
+            // No reps is a set on a bodyweight lift alone (H5).
+            isBodyweight: isBodyweightExerciseId(exercise.exerciseId),
             unit,
           });
           if (!result.ok) throw new Error(result.message);

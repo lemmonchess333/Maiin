@@ -20,6 +20,8 @@ export default function WeekSessions({
   extra,
   counted = true,
   next,
+  measure,
+  heldHeight,
 }: {
   done: number;
   /** The sessions the week plans, or null when it plans none. */
@@ -31,6 +33,12 @@ export default function WeekSessions({
   counted?: boolean;
   /** The next session, or null. */
   next: string | null;
+  /** Remembers how tall the line was (`useRememberedHeight`)... */
+  measure?: (element: HTMLElement | null) => void;
+  /** ...so that until the sessions are counted it is as tall as last time:
+   *  "+1 run" often puts the next session on a line of its own, and the
+   *  days and the cards under it moved down as it arrived. */
+  heldHeight?: number | null;
 }) {
   const noun = (of ?? done) === 1 ? "session" : "sessions";
   const extras = [
@@ -38,7 +46,11 @@ export default function WeekSessions({
     { count: extra?.runs ?? 0, one: "run", many: "runs" },
   ].filter((e) => e.count > 0);
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <div
+      ref={measure}
+      className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
+      style={!counted && heldHeight ? { minHeight: heldHeight } : undefined}
+    >
       <p className="text-sm text-muted-foreground">
         <span className="text-h2 font-extrabold leading-none font-figure text-foreground">
           {counted ? done : <SkeletonText data-week-pending="">0</SkeletonText>}

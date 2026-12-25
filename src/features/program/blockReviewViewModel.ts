@@ -19,6 +19,7 @@
 import { epley1RMExact, estimate1RMRange } from "@/lib/analytics";
 import type { OneRepMaxRange } from "@/lib/analytics";
 
+import { heldLighter, type LighterThan } from "./fullLoad";
 import type { TrainingBlock } from "./trainingBlock";
 import { blockEndDate, blockWeekOf } from "./trainingBlock";
 
@@ -30,6 +31,7 @@ export interface ReviewWorkoutDoc {
     exerciseId: string;
     exerciseName: string;
     sets: Array<{ reps: number; weightKg: number }>;
+    lighterThan?: LighterThan;
   }>;
 }
 
@@ -74,6 +76,12 @@ export interface BlockReview {
   verdict: string;
 }
 
+/** The sets that say what the person can lift: not those of a session the
+ *  plan had the lift lighter in, which made a block after a marathon end
+ *  5 kg up on a squat still under its old weight. */
+const ownSets = (ex: ReviewWorkoutDoc["exercises"][number]) =>
+  ex.sets.filter((s) => !heldLighter(s.weightKg, ex.lighterThan));
+
 function bestSetKg(
   workouts: ReviewWorkoutDoc[],
   exerciseId: string
@@ -82,7 +90,7 @@ function bestSetKg(
   for (const w of workouts) {
     for (const ex of w.exercises) {
       if (ex.exerciseId !== exerciseId) continue;
-      for (const s of ex.sets) {
+      for (const s of ownSets(ex)) {
         if (s.weightKg > (best ?? -Infinity)) best = s.weightKg;
       }
     }
@@ -107,7 +115,7 @@ function bestSetE1rm(
   for (const w of workouts) {
     for (const ex of w.exercises) {
       if (ex.exerciseId !== exerciseId) continue;
-      for (const s of ex.sets) {
+      for (const s of ownSets(ex)) {
         const score = epley1RMExact(s.weightKg, s.reps);
         if (score > bestScore) {
           bestScore = score;

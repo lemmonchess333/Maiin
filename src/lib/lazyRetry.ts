@@ -1,5 +1,27 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
+/** Code fetched ahead of its first drawing, by the import that fetched it. */
+const here = new WeakMap<() => Promise<unknown>, unknown>();
+
+/** Fetch what `lazyRetry(factory)` will draw. Once it has come, the first
+ *  drawing is an ordinary render: no placeholder, and none of the 300 ms
+ *  React holds a page back for once it has shown one. */
+export function loadAhead(factory: () => Promise<unknown>): Promise<unknown> {
+  return factory().then((code) => {
+    here.set(factory, code);
+    return code;
+  });
+}
+
+/** React keeps a lazy component's module in `then`'s callback and draws it
+ *  in the same render when the callback has already run. A promise never
+ *  has: it answers a microtask later, after the placeholder is chosen. */
+function answered<T>(code: T): Promise<T> {
+  return {
+    then: (draw: (value: T) => unknown) => void draw(code),
+  } as unknown as Promise<T>;
+}
+
 /* Retry wrapper for lazy imports — handles stale cache serving old
    HTML that references chunk hashes that no longer exist after a
    deploy. Also catches "Failed to fetch dynamically imported module"
@@ -13,8 +35,9 @@ export function lazyRetry<T extends { default: ComponentType<any> }>(
   factory: () => Promise<T>,
   options: { reloadOnChunkError?: boolean } = {}
 ): LazyExoticComponent<T["default"]> {
-  return lazy(() =>
-    factory().catch((err: unknown) => {
+  return lazy(() => {
+    if (here.has(factory)) return answered(here.get(factory) as T);
+    return factory().catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
       const isChunkError =
         message.includes("Failed to fetch dynamically imported module") ||
@@ -33,11 +56,13 @@ export function lazyRetry<T extends { default: ComponentType<any> }>(
       if (isChunkError && options.reloadOnChunkError !== false && !isOffline) {
         // Clear SW app caches (preserving form-art) so reload fetches fresh HTML
         if ("caches" in window) {
-          caches.keys().then((names) =>
-            names
-              .filter((n) => !n.includes("-form-art-"))
-              .forEach((n) => caches.delete(n))
-          );
+          caches
+            .keys()
+            .then((names) =>
+              names
+                .filter((n) => !n.includes("-form-art-"))
+                .forEach((n) => caches.delete(n))
+            );
         }
         // Only auto-reload once per session to avoid infinite loops
         const key = "chunk-retry";
@@ -50,6 +75,6 @@ export function lazyRetry<T extends { default: ComponentType<any> }>(
         }
       }
       throw err;
-    })
-  );
+    });
+  });
 }

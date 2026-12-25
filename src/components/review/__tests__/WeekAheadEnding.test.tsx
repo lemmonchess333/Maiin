@@ -264,7 +264,7 @@ describe("WeekAheadEnding — a lighter week", () => {
     renderEnding();
     const offer = screen.getByRole("region", { name: "A lighter week" });
     expect(offer).toHaveTextContent(
-      "Half the sets, at the same weights. The full plan is back next week."
+      "Fewer sets, at the same weights. The full plan is back next week."
     );
     fireEvent.click(screen.getByRole("button", { name: "Keep my plan" }));
     // Set aside under Train's own key, so Train does not ask again.
