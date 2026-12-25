@@ -1,7 +1,8 @@
-import { easyWeeksPreviewLine } from "@/lib/easyWeeksAfterRace";
+import { easyWeeksPreviewLine, notLoggedLine } from "@/lib/easyWeeksAfterRace";
 import {
-  isEasyWeekAfter,
+  isEasingWeek,
   raceBehindPlan,
+  raceNotLogged,
 } from "@/features/program/recoveryRace";
 import {
   longRunKmHeld,
@@ -532,10 +533,12 @@ export function getRaceGoalPlannerState(
     input.currentDate
   );
   // The easy weeks after a marathon or longer, as the save builds them.
+  const race = { distance, targetDate };
   const raceBehind = raceBehindPlan(
-    input.existingState?.runPlan,
-    targetDate,
-    input.currentDate
+    input.existingState,
+    race,
+    input.currentDate,
+    input.recentRuns
   );
   // A2: a return's easier weeks, as the save builds them.
   const coming = readReturn(
@@ -590,14 +593,16 @@ export function getRaceGoalPlannerState(
       : undefined
   );
   // The plan's weekly shape, before today's cut: what a week of it holds.
-  // A lead-in holds the days left only, and a week kept easy after a marathon
-  // the recovery's runs, so the shape is the first week's past them.
+  // A lead-in holds the days left only, and the weeks after a marathon the
+  // recovery's runs and the step back up from them, so the shape is the
+  // first week's past them.
   const firstShape = plan.leadInWeek ? 1 : 0;
   const pastEasy = plan.weeks.findIndex(
     (_, i) =>
       i >= firstShape &&
-      !isEasyWeekAfter(
+      !isEasingWeek(
         raceBehind,
+        race,
         localDateString(addLocalDays(parseLocalDate(weekStart), i * 7))
       )
   );
@@ -797,11 +802,16 @@ export function getRaceGoalPlannerState(
     ctaLabel = "Save mostly-easy plan";
   }
 
-  const easyLine = easyWeeksPreviewLine(
-    raceBehind,
-    targetDate,
-    input.currentDate
-  );
+  const easyLine =
+    easyWeeksPreviewLine(raceBehind, race, input.currentDate) ??
+    notLoggedLine(
+      raceNotLogged(
+        input.existingState,
+        race,
+        input.currentDate,
+        input.recentRuns
+      )
+    );
   if (easyLine) statusDescription = `${easyLine} ${statusDescription}`;
 
   return {

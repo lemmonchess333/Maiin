@@ -12,6 +12,7 @@
  */
 import {
   easingBackFrom,
+  steppingUpFrom,
   type RaceBehind,
 } from "@/features/program/recoveryRace";
 import {
@@ -72,7 +73,8 @@ export interface SessionExplainerInput {
  * plan is recovering on that day (`isInRecoveryOn`) and the day comes
  * after the race. A day of race week before the race is race week's still,
  * however the plan stands now. So does one in the two weeks a plan for the
- * next race keeps easy after a marathon or longer (`easingBackFrom`).
+ * next race keeps easy after a marathon or longer (`easingBackFrom`), and in
+ * the ones that step back up after them.
  */
 export function isRecoveryRunDay(
   runPlan:
@@ -89,7 +91,9 @@ export function isRecoveryRunDay(
 ): boolean {
   if (!dateKey) return false;
   // A plan for the next race, in the weeks it keeps easy after a marathon.
-  const race = easingBackFrom(runPlan, localWeekKey(parseLocalDate(dateKey)));
+  const weekKey = localWeekKey(parseLocalDate(dateKey));
+  const race =
+    easingBackFrom(runPlan, weekKey) ?? steppingUpFrom(runPlan, weekKey);
   if (race)
     return (
       dateKey > race.targetDate &&

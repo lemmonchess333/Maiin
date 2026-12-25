@@ -114,7 +114,7 @@ describe("the plan's ordinary week", () => {
   });
 
   it("leaves out the weeks kept easy after a marathon, so a close race asks for no less food", () => {
-    const { profile, state } = setUp({ raceTargetDate: inWeeks(6) });
+    const { profile, state } = setUp({ raceTargetDate: inWeeks(8) });
     const marathon = {
       distance: "marathon",
       targetDate: localDateString(addLocalDays(parseLocalDate(TODAY), -1)),
@@ -136,7 +136,8 @@ describe("the plan's ordinary week", () => {
         !week.raceWeek &&
         (week.phase === "base" || week.phase === "build")
     );
-    // One easy week and one or two to build in: the middle was the easy one.
+    // One easy week, one stepping back up and one or two to build in: the
+    // middle was an easy one.
     expect(easy.length).toBeGreaterThan(0);
     expect(built.length).toBeGreaterThan(0);
     const planned = plannedTraining({

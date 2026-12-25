@@ -137,7 +137,8 @@ export function weekAheadView({
   const runsWritten = runsWrittenForWeek(
     programState?.runDays,
     weekKey,
-    weekKey
+    weekKey,
+    programState?.runPlan?.emptyRunWeekKey
   );
   const days = resolveTrainingWindow({
     startDate: parseLocalDate(weekKey),

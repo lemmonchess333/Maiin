@@ -1745,8 +1745,43 @@ describe("ProgrammeRunSection — Q10 banner system", () => {
         .getByText("Recovering from your marathon")
         .closest("[role='status']")
     ).toHaveTextContent(
-      /Easy runs only until Monday \d+ \w+, while your legs recover\. The plan for your next race carries on from there\./
+      /Easy runs only until Monday \d+ \w+, while your legs recover, and longer ones from Monday \d+ \w+\. The plan for your next race carries on from there\./
     );
+    // The card is a week of recovery, not a week of the next race's build.
+    expect(screen.getByText(/^Recovery week/)).toBeInTheDocument();
+  });
+
+  // The day after a 50K the hero offered a free run "whenever you like".
+  it("asks for rest, not a free run, in the week off after a marathon", () => {
+    const yesterday = localDateString(addLocalDays(new Date(), -1));
+    renderWith(
+      <ProgrammeRunSection
+        {...commonProps()}
+        profile={makeProfile({
+          runMode: "race_prep",
+          weekSchedule: Array.from({ length: 7 }, (_, day) => ({
+            day,
+            type: "rest",
+          })),
+        } as Partial<UserProfile>)}
+        programState={makeProgramState([], {
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: {
+              distance: "marathon",
+              targetDate: localDateString(addLocalDays(new Date(), 90)),
+            },
+            recoveryRace: { distance: "50k", targetDate: yesterday },
+            totalWeeks: 13,
+            currentWeek: 0,
+          },
+        })}
+      />
+    );
+    expect(
+      screen.getByText("Your legs are recovering from the ultra.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Head out whenever you like.")).toBeNull();
   });
 
   /* Owner, 1 Nov 2026: the plan's counter waits on race week through the

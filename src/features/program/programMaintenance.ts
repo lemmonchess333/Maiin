@@ -179,6 +179,7 @@ export function raceWeekNeedsBuilding(
   if (profile.runMode !== "race_prep" || !profile.raceGoal) return false;
   if (!state.runDays) return true;
   const thisWeek = localWeekKey(parseLocalDate(today));
+  const emptyWeek = state.runPlan?.emptyRunWeekKey;
   const raceAhead =
     raceIsInFuture(profile.raceGoal, today) &&
     !isInRecoveryOn(state.runPlan, today);
@@ -188,10 +189,13 @@ export function raceWeekNeedsBuilding(
     raceAhead &&
     state.runDays.length === 0 &&
     state.runPlan?.phase !== "recovery" &&
-    // The week off after a marathon has none, and is built already.
+    // The week off after a marathon has none, and is built already: this
+    // one, or the next where the race was booked with no run day left in
+    // this one (a Sunday marathon, the same evening).
     !(
-      state.runPlan?.emptyRunWeekKey === thisWeek &&
-      easingBackFrom(state.runPlan, thisWeek)
+      !!emptyWeek &&
+      emptyWeek >= thisWeek &&
+      easingBackFrom(state.runPlan, emptyWeek)
     )
   )
     return true;

@@ -7,6 +7,7 @@ import {
   continuedBlockWeeks,
   racePlanStartedOn,
   raceWeekFromToday,
+  rebuiltWeekFromToday,
 } from "./racePlanContinuation";
 /**
  * planBuilder · P0-C · spec v7.
@@ -125,7 +126,7 @@ import {
   liftDatesOf,
   raceRunBefore,
 } from "./afterRace";
-import { raceBehindPlan } from "./recoveryRace";
+import { raceBehindPlan, raceWasRun, type RaceBehind } from "./recoveryRace";
 import { layBeforeRace, withLegsAsPlanned } from "./beforeRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
@@ -159,6 +160,8 @@ import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
   generateRacePlanV2,
+  recoveryWeeksForDistance,
+  scheduleRecoveryWeekV2,
   DEFAULT_RUN_TUNING,
   type RunTuning,
 } from "./runScheduler";
@@ -1380,6 +1383,87 @@ function raceFinalWeekNow(
   };
 }
 
+/**
+ * The race whose recovery the person is still in on `currentDate`, though
+ * the plan is no longer in it: a race plan booked since took its place, or a
+ * save took the plan away. Null with none, or with the plan itself in one.
+ */
+function recoveringFromNow(
+  input: Pick<PlanBuilderInput, "currentDate" | "recentRuns" | "existingState">
+): { race: RaceBehind; until: string } | null {
+  const kept = input.existingState;
+  const plan = kept?.runPlan;
+  if (!kept) return null;
+  const goal = plan?.raceGoal;
+  const race = [
+    goal && raceWasRun(goal, kept, input.recentRuns) ? goal : null,
+    plan?.recoveryRace,
+    kept.recoveringFrom,
+  ].find(
+    (behind) =>
+      behind &&
+      behind.targetDate <= input.currentDate &&
+      recoveryEndsOn(behind) > input.currentDate
+  );
+  return race
+    ? {
+        race: { distance: race.distance, targetDate: race.targetDate },
+        until: recoveryEndsOn(race),
+      }
+    : null;
+}
+
+/** The first day out of a race's recovery, as the server sets it when the
+ *  race is logged (`recoveryEndDate`, `functions/lib/raceReconciliation.js`),
+ *  or "" for a distance it does not know. */
+function recoveryEndsOn(race: RaceBehind): string {
+  const weeks = recoveryWeeksForDistance(race.distance as RaceDistance);
+  return weeks
+    ? localDateString(addLocalDays(parseLocalDate(race.targetDate), weeks * 7))
+    : "";
+}
+
+/**
+ * The recovery the plan was in before a race was booked in it, from today,
+ * for a goal with no race date to wait on: booking a 10K and changing your
+ * mind the next day put the goal's fartlek three days after the marathon.
+ * Null where the plan is in its recovery already, or there is none. The
+ * days gone stay as they were.
+ */
+function recoveryAgain(
+  input: PlanBuilderInput,
+  weekSchedule: ScheduleDay[],
+  weekStart: string
+): { runDays: ScheduledRunDay[]; runPlan: RunPlan } | null {
+  const plan = input.existingState?.runPlan;
+  if (plan?.phase === "recovery" || recoveryHoldsWeek(plan, weekStart))
+    return null;
+  const behind = recoveringFromNow(input);
+  if (!behind) return null;
+  const runDays = rebuiltWeekFromToday(
+    input.existingState?.runDays ?? [],
+    scheduleRecoveryWeekV2({
+      weekSchedule,
+      weekStart,
+      newRunnerUntil: input.newRunnerUntil,
+      race: behind.race,
+    }),
+    input.currentDate,
+    weekStart
+  );
+  return {
+    runDays,
+    runPlan: {
+      mode: "race_prep",
+      phase: "recovery",
+      recoveryEndDate: behind.until,
+      raceGoal: behind.race,
+      ...(plan?.completedRaces ? { completedRaces: plan.completedRaces } : {}),
+      ...(runDays.length === 0 ? { emptyRunWeekKey: weekStart } : {}),
+    },
+  };
+}
+
 /** Builds runDays + runPlan for the requested mode. Pure (relies on
  *  injected currentDate, not wall clock). Uses the V2 scheduler API
  *  (P0-3) — `generateRacePlanV2` drives from `weekSchedule` directly and
@@ -1407,7 +1491,10 @@ function buildRunPlan(
     // runner's level (Eng2 call 1).
     const goal = rollingGoalFor(input);
     if (!goal) return { runDays: [], runPlan: undefined };
-    const existing = input.existingState?.runPlan;
+    const inRecovery = input.preserveHistory
+      ? recoveryAgain(input, weekSchedule, weekStart)
+      : null;
+    const existing = inRecovery?.runPlan ?? input.existingState?.runPlan;
     // Eng3 call 3 (L1): chosen while a race's recovery runs, the goal waits
     // for it. The recovery's runs stay as they are, and the goal starts the
     // Monday after it ends, at its opening (`rollingAfterRecovery.ts`). A
@@ -1419,11 +1506,14 @@ function buildRunPlan(
         recoveryHoldsWeek(existing, weekStart))
     )
       return {
-        runDays: input.existingState?.runDays ?? [],
+        runDays: inRecovery?.runDays ?? input.existingState?.runDays ?? [],
         runPlan: rollingPlanAfterRecovery(
           goal,
           existing,
-          recoveryWeekKeyOf(existing, input.existingState?.runDays) ?? weekStart
+          inRecovery
+            ? weekStart
+            : (recoveryWeekKeyOf(existing, input.existingState?.runDays) ??
+                weekStart)
         ),
       };
     // A goal that waited, once the recovery is over: its opening.
@@ -1541,9 +1631,10 @@ function buildRunPlan(
     // whatever is booked next.
     const raceBehind = input.preserveHistory
       ? raceBehindPlan(
-          input.existingState?.runPlan,
-          raceGoal.targetDate,
-          input.currentDate
+          input.existingState,
+          raceGoal,
+          input.currentDate,
+          input.recentRuns
         )
       : null;
     // A2: a plan made or changed in a return keeps its easier weeks.
@@ -1885,6 +1976,12 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     : raceFinal.workouts;
   const raceWeek = raceGone ? undefined : (raceFinal.raceWeek ?? trimWeek);
   const raceRun = raceRunKept(input);
+  // The race just run, where no plan is left to hold it: the next one booked
+  // keeps its easy weeks.
+  const recoveringFrom =
+    input.preserveHistory && !runPlan?.recoveryRace && !runPlan?.phase
+      ? recoveringFromNow(input)?.race
+      : undefined;
   const profileUpdates = buildProfileUpdates(input, weekSchedule);
 
   // Blk2. This literal spreads nothing from `existingState`, so every
@@ -1975,6 +2072,7 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
     // keeps the week's phase.
     ...(raceWeek ? { raceWeek } : {}),
     ...(raceRun ? { raceRun } : {}),
+    ...(recoveringFrom ? { recoveringFrom } : {}),
     ...(manualCompletions ? { manualCompletions } : {}),
     ...(deloadSnapshot ? { deloadSnapshot } : {}),
     ...(easeSnapshot ? { easeSnapshot } : {}),

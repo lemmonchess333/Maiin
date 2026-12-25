@@ -389,9 +389,13 @@ export interface PlannedRunsRecord {
         doneByHand?: readonly DoneRun[];
         runsPaceSPerKm?: number;
       } & Partial<
-        Pick<RunPlan, "mode" | "phase" | "raceGoal" | "recoveryRace">
+        Pick<
+          RunPlan,
+          "mode" | "phase" | "raceGoal" | "recoveryRace" | "completedRaces"
+        >
       >)
     | null;
+  recoveringFrom?: { distance: string; targetDate: string };
 }
 interface PlannedRunDay {
   id?: string;

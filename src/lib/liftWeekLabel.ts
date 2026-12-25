@@ -6,6 +6,8 @@ import {
   raceBlockWeek,
   type RaceBlockWeek,
 } from "@/features/program/weekPrescription";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { easingWeekName } from "@/lib/easyWeeksAfterRace";
 import { racePlanWeek } from "@/lib/racePlanWeek";
 import type { PlanWeekFacts } from "@/lib/postMoments";
 
@@ -131,7 +133,8 @@ export function liftPlanFacts(
  * Train's week label for a lifting plan: the counter (above, or a training
  * block's "Week 2 of 8"), then what the week is. With a race plan a week
  * takes the run plan's phase name (Base, Build, Taper, Race; Lift4 (3)),
- * the week after the race is "Recovery", and a lighter week outside the
+ * the week after the race is "Recovery", as are the weeks the next race's
+ * plan keeps easy after a marathon (`easingWeekName`), and a lighter week outside the
  * taper and race week reads as one; otherwise the focus, in Settings'
  * names (`focusLabel`), so one setting has one name on Train whether or
  * not a block runs. Block dates never replace the engine's week counter.
@@ -164,11 +167,17 @@ export function liftWeekLabel(
     : !state.archived && state.raceWeek === "race"
       ? "Race"
       : null;
+  const easing =
+    state.archived || phase === "Race"
+      ? null
+      : easingWeekName(state.runPlan, localWeekKey(parseLocalDate(today)));
   const what =
     !state.archived && state.raceWeek === "after"
       ? "Recovery"
-      : lighter && phase !== "Taper" && phase !== "Race"
-        ? "Lighter week"
-        : (phase ?? focusLabel(state.primaryGoal ?? "general"));
+      : easing
+        ? easing
+        : lighter && phase !== "Taper" && phase !== "Race"
+          ? "Lighter week"
+          : (phase ?? focusLabel(state.primaryGoal ?? "general"));
   return `${counter} · ${what}`;
 }

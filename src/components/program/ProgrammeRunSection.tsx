@@ -1,7 +1,11 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
 import { easyWeeksIn } from "@/features/program/recoveryRace";
 import { returnWeekOf } from "@/features/program/returnWeek";
-import { easyWeeksBanner } from "@/lib/easyWeeksAfterRace";
+import {
+  easingWeekName,
+  easyWeekRestLine,
+  easyWeeksBanner,
+} from "@/lib/easyWeeksAfterRace";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
@@ -1024,6 +1028,12 @@ export default function ProgrammeRunSection({
     controlledDateKey ??
     chosenDateKey ??
     defaultRunDayKey(runWindow, todayKeyDerivation);
+  // In the weeks after a marathon the plan keeps easy, a day with no run
+  // asks for rest, not a free run.
+  const selectedRestLine =
+    currentMode === "race_prep"
+      ? easyWeekRestLine(programState?.runPlan, selectedDateKey)
+      : null;
   const selectedDay =
     runWindow.find((d) => d.dateKey === selectedDateKey) ?? runWindow[todayIdx];
   const motionSafe = useMotionSafe();
@@ -2231,12 +2241,16 @@ export default function ProgrammeRunSection({
                             ? "You can still head out."
                             : selectedDay.scheduleType === "lift"
                               ? "Head out for a free run if you like."
-                              : "Head out whenever you like."
+                              : (selectedRestLine ??
+                                "Head out whenever you like.")
                       }
                       meta={[]}
                       primaryActionLabel="Start free run"
                       primaryActionVariant={
-                        secondarySession ? "secondary" : undefined
+                        secondarySession ||
+                        (selectedRestLine && !selectedRun.isCompleted)
+                          ? "secondary"
+                          : undefined
                       }
                       onPrimaryAction={() => {
                         haptic();
@@ -2316,7 +2330,10 @@ export default function ProgrammeRunSection({
               phaseLabel={raceCockpitVM.phaseLabel}
               inTaper={raceCockpitVM.inTaper}
               returning={firstWeekBack}
-              recovering={easyWeeks !== null}
+              easing={easingWeekName(
+                programState?.runPlan,
+                localWeekKey(parseLocalDate(todayKeyDerivation))
+              )}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work

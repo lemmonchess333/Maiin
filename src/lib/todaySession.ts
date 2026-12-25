@@ -29,6 +29,7 @@ import { START_ON_ARRIVAL_PARAM } from "@/features/run/startOnArrival";
 import { runDoseLine } from "@/lib/runDose";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
+import { easyWeekRestLine } from "@/lib/easyWeeksAfterRace";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { runSessionName } from "@/lib/runSessionAbout";
@@ -292,7 +293,13 @@ export type RestDayOffer =
     }
   /** A new person with no meal logged yet. */
   | { kind: "first-meal" }
-  | { kind: "rest"; tomorrow: TomorrowSession | null };
+  | {
+      kind: "rest";
+      tomorrow: TomorrowSession | null;
+      /** What the rest is for, in the weeks a race plan keeps easy after a
+       *  marathon (`easyWeekRestLine`). */
+      reason?: string;
+    };
 
 export interface TodaySession {
   type: DayType;
@@ -365,7 +372,8 @@ export function todaySession(input: TodaySessionInput): TodaySession {
     (!runsWrittenForWeek(
       programState?.runDays,
       currentWeekKey,
-      currentWeekKey
+      currentWeekKey,
+      programState?.runPlan?.emptyRunWeekKey
     ) &&
       (pattern === "run" || pattern === "both"));
   const type: DayType =
@@ -593,9 +601,14 @@ function restDayOffer(
   const raceRest =
     runMode === "race_prep" || runMode === "starter" || runMode === "rolling";
   if (day.firstMeal && !raceRest) return { kind: "first-meal" };
+  const reason =
+    runMode === "race_prep"
+      ? easyWeekRestLine(programState?.runPlan, input.today)
+      : null;
   return {
     kind: "rest",
     tomorrow: nextRestSession(input, raceRest ? 7 : 1),
+    ...(reason ? { reason } : {}),
   };
 }
 
@@ -683,7 +696,8 @@ function sessionsAhead(
       const written = runsWrittenForWeek(
         programState?.runDays,
         localWeekKey(date),
-        currentWeekKey
+        currentWeekKey,
+        programState?.runPlan?.emptyRunWeekKey
       );
       run = next.run.runDay
         ? runName(next.run.runDay)

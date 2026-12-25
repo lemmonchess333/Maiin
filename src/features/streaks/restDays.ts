@@ -87,7 +87,8 @@ export function isPlannedRestDay(
     runsWrittenForWeek(
       programState?.runDays,
       localWeekKey(parseLocalDate(dateKey)),
-      currentWeekKey
+      currentWeekKey,
+      programState?.runPlan?.emptyRunWeekKey
     )
   );
   if (type === "rest") return true;

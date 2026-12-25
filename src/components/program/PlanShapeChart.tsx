@@ -105,6 +105,7 @@ export default function PlanShapeChart({
     week ?? {
       number: slot?.number ?? 1,
       phase: slot?.phase ?? null,
+      easing: slot?.easing,
       lighter: false,
     }
   );

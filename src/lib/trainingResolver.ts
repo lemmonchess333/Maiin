@@ -123,17 +123,24 @@ export interface ResolvedTrainingDay {
  * Whether the plan's runs for the week of `weekKey` are written: a run day
  * dated in that week, or an undated one keyed to it (or to no week, read as
  * the current one, as the resolver reads it). Free running writes none.
+ * A week the plan holds no run in is written too (`emptyRunWeekKey`): the
+ * week off after a marathon drew a run card on each run day of the layout.
  */
 export function runsWrittenForWeek(
   runDays: readonly ScheduledRunDay[] | undefined,
   weekKey: string,
-  currentWeekKey: string
+  currentWeekKey: string,
+  /** The plan's `emptyRunWeekKey`. */
+  emptyWeek?: string
 ): boolean {
-  return (runDays ?? []).some(
-    (rd) =>
-      (rd.date
-        ? localWeekKey(parseLocalDate(rd.date))
-        : (rd.weekKey ?? currentWeekKey)) === weekKey
+  return (
+    emptyWeek === weekKey ||
+    (runDays ?? []).some(
+      (rd) =>
+        (rd.date
+          ? localWeekKey(parseLocalDate(rd.date))
+          : (rd.weekKey ?? currentWeekKey)) === weekKey
+    )
   );
 }
 

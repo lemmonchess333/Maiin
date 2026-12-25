@@ -896,6 +896,7 @@ function ProgramInner() {
         liftPhase === "Taper" ||
         liftPhase === "Race" ||
         liftPhase === "Recovery" ||
+        liftPhase === "Building back" ||
         liftPhase === "Lighter week";
       if (isCanonicalRacePhase) {
         parts.push(liftWeekText);
@@ -1031,33 +1032,42 @@ function ProgramInner() {
   const nextMonday = localDateString(
     addLocalDays(parseLocalDate(localWeekKey(parseLocalDate(todayKey))), 7)
   );
-  const deloadBannerNode = (
-    <TrackProgrammeSectionView section="deload_banner">
-      <DeloadBanner
-        visible={showDeloadSuggest}
-        drawnBefore={rememberedOffer !== null}
-        reason={shownOffer?.reason}
-        dismissed={deloadNotice.dismissed}
-        onDismiss={deloadNotice.dismiss}
-        weekKey={`w${displayWeekNumber}`}
-        deloadActive={programState.currentPhase === "deload"}
-        runsEased={deloadRunSwapCount(programState)}
-        raceWeek={programState.raceWeek}
-        legFree={lightLegsBeforeLine(programState) ?? legFreeLine(programState)}
-        nextWeek={weekAfterNextLine(programState)}
-        raceRest={isRaceRestDay(programState.runPlan, todayKey)}
-        runsStayEasy={isRecoveryRunDay(programState.runPlan, nextMonday)}
-        returning={
-          returnWeekOf(
-            programState.runPlan?.comingBack,
-            localWeekKey(parseLocalDate(todayKey))
-          )?.hard === 0
-        }
-        sport={liftDayCount === 0 ? "run" : "lift"}
-        onApply={handleApplyDeload}
-      />
-    </TrackProgrammeSectionView>
-  );
+  // A run-only plan's week after a marathon is told once, by the run
+  // section's own banner (`easyWeeksBanner`).
+  const easyWeeksShown =
+    easyWeeksBanner(programState.runPlan, todayKey) !== null;
+  const deloadBannerNode =
+    liftDayCount === 0 &&
+    easyWeeksShown &&
+    programState.raceWeek === "after" ? null : (
+      <TrackProgrammeSectionView section="deload_banner">
+        <DeloadBanner
+          visible={showDeloadSuggest}
+          drawnBefore={rememberedOffer !== null}
+          reason={shownOffer?.reason}
+          dismissed={deloadNotice.dismissed}
+          onDismiss={deloadNotice.dismiss}
+          weekKey={`w${displayWeekNumber}`}
+          deloadActive={programState.currentPhase === "deload"}
+          runsEased={deloadRunSwapCount(programState)}
+          raceWeek={programState.raceWeek}
+          legFree={
+            lightLegsBeforeLine(programState) ?? legFreeLine(programState)
+          }
+          nextWeek={weekAfterNextLine(programState)}
+          raceRest={isRaceRestDay(programState.runPlan, todayKey)}
+          runsStayEasy={isRecoveryRunDay(programState.runPlan, nextMonday)}
+          returning={
+            returnWeekOf(
+              programState.runPlan?.comingBack,
+              localWeekKey(parseLocalDate(todayKey))
+            )?.hard === 0
+          }
+          sport={liftDayCount === 0 ? "run" : "lift"}
+          onApply={handleApplyDeload}
+        />
+      </TrackProgrammeSectionView>
+    );
 
   // Whether ProgrammeRunSection should mount: on any day with a scheduled run,
   // when opened via an explicit `?tab=run` deep link (even for a freeform
@@ -1075,7 +1085,7 @@ function ProgramInner() {
       liftDayCount === 0 ||
       (isRestDay && hasStructuredRuns) ||
       resolvedRunPlan.inRecovery ||
-      easyWeeksBanner(programState.runPlan, todayKey) !== null);
+      easyWeeksShown);
 
   return (
     <PageShell

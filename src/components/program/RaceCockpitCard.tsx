@@ -62,9 +62,9 @@ interface RaceCockpitCardProps {
   /** This week is a runner's first back from a break, whatever the plan's
    *  phase (`returnWeekOf`). */
   returning?: boolean;
-  /** This week is one the plan keeps easy after a marathon or longer
-   *  (`easyWeeksBanner`), whatever its phase. */
-  recovering?: boolean;
+  /** This week is one the plan keeps easy after a marathon or longer, or
+   *  steps back up in after them (`easingWeekName`), whatever its phase. */
+  easing?: "Recovery" | "Building back" | null;
   compressed: boolean;
   /** Finish-safely plan — implies `compressed` but gets its own copy, since
    *  a below-floor plan has no long-run progression to shorten. */
@@ -101,7 +101,7 @@ export default function RaceCockpitCard({
   phaseLabel,
   inTaper,
   returning = false,
-  recovering = false,
+  easing = null,
   compressed,
   belowFloor = false,
   noBuild = false,
@@ -238,7 +238,7 @@ export default function RaceCockpitCard({
               style={{ width: `${progress}%` }}
             />
           </div>
-          <PhaseRail activePhase={phaseLabel} />
+          <PhaseRail activePhase={easing ? null : phaseLabel} />
         </div>
       )}
 
@@ -297,10 +297,12 @@ export default function RaceCockpitCard({
         </div>
       )}
 
-      {(inTaper || returning || recovering) && (
+      {(inTaper || returning || easing) && (
         <SectionLabel className="text-running-strong">
-          {recovering
-            ? "Recovery week"
+          {easing
+            ? easing === "Recovery"
+              ? "Recovery week"
+              : easing
             : returning
               ? "First week back"
               : "Taper week"}

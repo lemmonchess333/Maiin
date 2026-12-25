@@ -352,7 +352,7 @@ describe("the first week back from a break (A2)", () => {
   });
 
   it("a week kept easy after a marathon is a recovery week, taper or not", () => {
-    renderCard({ inTaper: true, recovering: true, daysToRace: 12 });
+    renderCard({ inTaper: true, easing: "Recovery", daysToRace: 12 });
     expect(screen.getByText(/Recovery week/).textContent).toBe(
       "Recovery week · race in 12 days"
     );

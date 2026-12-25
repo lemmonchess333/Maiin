@@ -21,6 +21,7 @@ import { restPhoto } from "@/lib/homePhotos";
  */
 export default function RestDayCard({
   tomorrow = null,
+  reason,
   navigate,
   todayKey,
 }: {
@@ -31,6 +32,8 @@ export default function RestDayCard({
     dateKey?: string;
     sport?: "lift" | "run";
   } | null;
+  /** What the rest is for, where the plan has something to say of it. */
+  reason?: string;
   navigate?: (path: string) => void;
   /** Local "yyyy-MM-dd": which of the rest day's photographs it is. */
   todayKey: string;
@@ -44,7 +47,9 @@ export default function RestDayCard({
     <SessionHero
       sport="rest"
       title="Rest day"
-      description={tomorrow ? undefined : "A walk or some mobility helps."}
+      description={
+        reason ?? (tomorrow ? undefined : "A walk or some mobility helps.")
+      }
       photo={restPhoto(todayKey)}
       line={
         tomorrow

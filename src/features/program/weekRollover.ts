@@ -292,11 +292,7 @@ export function regenerateRacePlan({
   const coming = readReturn(recentRuns, recentLayoff, runsReadOn, record);
   const { comingBack } = coming;
   /** The marathon or ultra just run, whose first weeks after stay easy. */
-  const raceBehind = raceBehindPlan(
-    record?.runPlan,
-    raceGoal.targetDate,
-    currentDate
-  );
+  const raceBehind = raceBehindPlan(record, raceGoal, currentDate, recentRuns);
   const generate = (from: RaceWeekStart) =>
     generateRacePlanV2({
       raceBehind,

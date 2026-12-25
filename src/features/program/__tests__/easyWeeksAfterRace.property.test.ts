@@ -2,8 +2,10 @@
  * Booking the next race after a marathon or longer, over many people, races
  * and days: the two whole weeks after it hold easy runs only, however the
  * week comes to be built (the save, the rollover, a change of layout), and
- * the plan for the next race is otherwise the one it was. A race booked the
- * day after a marathon put intervals four days after it.
+ * the week after them (two after 50 miles or 100K) steps back up, easy runs
+ * only, before the plan for the next race carries on as the one it was. A
+ * race booked the day after a marathon put intervals four days after it, and
+ * then went from three 20-minute runs to a whole week of the plan.
  */
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
@@ -32,8 +34,14 @@ import type {
   RaceDistance,
   ScheduledRunDay,
 } from "../programTypes";
-import { easyUntil, easyWeeksIn } from "../recoveryRace";
+import {
+  easyUntil,
+  easyWeeksIn,
+  isStepUpWeek,
+  planCarriesOn,
+} from "../recoveryRace";
 import { DEFAULT_RUN_TUNING } from "../runScheduler";
+import { plannedRunMinutes } from "../runTimeLimits";
 import { nextRunWeek } from "../weekRollover";
 
 const plus = (date: string, days: number) =>
@@ -48,7 +56,7 @@ const people = fc.record({
   distance: fc.constantFrom(...LONG),
   raceDay: fc.integer({ min: 0, max: 6 }),
   /** Days after the race the next one is booked. */
-  bookedAfter: fc.integer({ min: 0, max: 18 }),
+  bookedAfter: fc.integer({ min: 0, max: 30 }),
   next: fc.constantFrom<RaceDistance>("5k", "10k", "half", "marathon", "50k"),
   /** Days from the race to the next one. */
   apart: fc.integer({ min: 20, max: 180 }),
@@ -69,7 +77,11 @@ const typeOf = (run: ScheduledRunDay) =>
 function book(p: Person, distance: RaceDistance = p.distance) {
   const race = plus(RACE_WEEK, p.raceDay);
   const today = plus(race, p.bookedAfter);
-  const next = { distance: p.next, targetDate: plus(race, p.apart) };
+  // Booked before it is run.
+  const next = {
+    distance: p.next,
+    targetDate: plus(race, Math.max(p.apart, p.bookedAfter + 2)),
+  };
   const base = {
     primaryGoal: "running",
     experience: p.experience,
@@ -166,7 +178,10 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
             recentRuns: null,
           } as unknown as Parameters<typeof layoutRunWeek>[0]).runDays;
           for (const run of [...runs, ...(laid ?? [])]) {
-            if (run.date! >= until || typeOf(run) === "race") continue;
+            if (typeOf(run) === "race") continue;
+            if (isStepUpWeek(plan.recoveryRace, next, weekKey))
+              expect(["easy", "long"]).toContain(typeOf(run));
+            if (run.date! >= until || !plan.recoveryRace) continue;
             expect([run.date, typeOf(run)]).toEqual([run.date, "easy"]);
             expect(["easy_20", "easy_30"]).toContain(run.templateId);
             expect(run.date! >= plus(race, 8)).toBe(true);
@@ -220,15 +235,64 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
           !plan.recoveryRace
         )
           return;
-        const until = easyUntil({ distance: p.distance, targetDate: race })!;
+        const { from } = planCarriesOn(
+          { distance: p.distance, targetDate: race },
+          next
+        )!;
         const later = (state: ProgramState) =>
           weeksOf(state, profile, next.targetDate)
-            .filter((w) => w.weekKey > until)
+            .filter((w) => w.weekKey >= from)
             .map((w) => w.runs.map((r) => [r.date, r.templateId]));
         expect(later(booked.programState)).toEqual(later(fresh));
       }),
       { numRuns: 25 }
     );
+  });
+
+  it("step back up to the plan, between the recovery's runs and its own", () => {
+    let steps = 0;
+    assertProperty(
+      fc.property(people, (p) => {
+        const { next, input, booked, profile } = book(p);
+        const plan = booked.programState.runPlan!;
+        const race = plan.recoveryRace;
+        if (!race) return;
+        const fresh = buildPlan({
+          ...input,
+          existingState: { ...input.existingState!, runPlan: undefined },
+        } as PlanBuilderInput).programState;
+        const minutes = (runs: ScheduledRunDay[]) =>
+          runs
+            .map((r) => RUN_TEMPLATES.find((t) => t.id === r.templateId)!)
+            .reduce((sum, t) => sum + plannedRunMinutes(t, null), 0);
+        const own = weeksOf(fresh, profile, next.targetDate);
+        weeksOf(booked.programState, profile, next.targetDate).forEach(
+          ({ weekKey, runs }) => {
+            if (!isStepUpWeek(race, next, weekKey)) return;
+            // Booked in this very week, the plan's own may start at the next.
+            const planned = own.find((w) => w.weekKey === weekKey)?.runs;
+            if (!planned) return;
+            // The days are the plan's, and no run is longer than its own.
+            expect(runs.map((r) => r.date)).toEqual(planned.map((r) => r.date));
+            expect(runs.every((r) => typeOf(r) !== "race")).toBe(true);
+            expect(minutes(runs)).toBeLessThanOrEqual(minutes(planned));
+            // Something longer than the recovery's 30 minutes wherever the
+            // plan's own week holds a run of over 50.
+            const longest = (days: ScheduledRunDay[]) =>
+              Math.max(0, ...days.map((r) => minutes([r])));
+            if (longest(planned) > 60) {
+              expect(longest(runs)).toBeGreaterThan(30);
+              expect(longest(runs)).toBeLessThanOrEqual(
+                (longest(planned) + 30) / 2 + 1
+              );
+            }
+            steps++;
+          }
+        );
+      }),
+      { numRuns: 30 }
+    );
+    expect(steps).toBeGreaterThan(10);
   });
 
   it("say so on Train and before the save, and never where it is not so", () => {
@@ -244,8 +308,14 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
           const banner = easyWeeksBanner(plan, day);
           const others = runs.filter((r) => typeOf(r) !== "race");
           if (banner) {
-            expect(others.every((r) => typeOf(r) === "easy")).toBe(true);
-            for (const run of others)
+            const steppingUp = isStepUpWeek(plan.recoveryRace, next, weekKey);
+            expect(
+              others.every(
+                (r) =>
+                  typeOf(r) === "easy" || (steppingUp && typeOf(r) === "long")
+              )
+            ).toBe(true);
+            for (const run of others.filter((r) => typeOf(r) === "easy"))
               expect(
                 runSessionExplainer({
                   type: "easy",
@@ -267,6 +337,12 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
             ).toBe(false);
         }
         const plan = booked.programState.runPlan!;
+        // Booked on the day itself, with no run day left in the week: the
+        // week built is the next one, and it is built.
+        if (booked.programState.runDays?.length === 0)
+          expect(
+            raceWeekNeedsBuilding(booked.programState, profile, today)
+          ).toBe(false);
         const preview = getRaceGoalPlannerState({
           distance: p.next,
           targetDate: next.targetDate,
@@ -297,7 +373,10 @@ describe("the two weeks after a marathon or longer, with the next race booked", 
           again.statusDescription.includes("while your legs recover")
         ).toBe(easyWeeksBanner(plan, today) !== null);
         // The days a week it names are the plan's, not a recovery week's.
-        if (next.targetDate >= easyUntil(plan.recoveryRace ?? null)!)
+        if (
+          !plan.recoveryRace ||
+          next.targetDate >= planCarriesOn(plan.recoveryRace, next)!.from
+        )
           expect(preview.recommendedRunDays).toBe(
             getRaceGoalPlannerState({
               distance: p.next,
