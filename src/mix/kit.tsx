@@ -546,7 +546,7 @@ export function Switch({ on, held }: { on?: boolean; held?: boolean }) {
         held && "opacity-45"
       )}
     >
-      <span className={cn("size-6 rounded-full", on ? "bg-background" : "bg-white")} />
+      <span className={cn("size-[24px] rounded-full", on ? "bg-background" : "bg-white")} />
     </span>
   );
 }
