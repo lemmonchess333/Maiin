@@ -7,7 +7,7 @@
  *     arrives; the clock counts from that fix.
  *  2. Start with a good fix in hand from the run screen's watch: the clock
  *     starts at the tap, and no waiting screen shows.
- *  3. Start anyway: the clock starts at the tap, and distance counts from
+ *  3. Start now: the clock starts at the tap, and distance counts from
  *     the first fix the reading gate passes.
  *  4. A 40 m fix does not start the clock; a later 18 m one does.
  *  5. The session player's first step, the saved run's start, Apple
@@ -16,7 +16,7 @@
  *     the clock's start.
  *  6. A treadmill run never shows "Finding GPS".
  *  7. Location refused keeps the screen it had: its own words and Track
- *     without GPS, and no Start anyway.
+ *     without GPS, and no Start now.
  *  8. Auto-pause comes into play with the clock: the phone's motion
  *     sensors run from the tap (so Motion & Fitness is asked for while GPS
  *     is found), but a stop they saw then pauses nothing, and a walk to
@@ -399,7 +399,7 @@ describe(
       expect(storedStart()).toBe(T0 + 3000);
     });
 
-    it("(3) Start anyway starts the clock at the tap, and distance from the first fix the gate passes", async () => {
+    it("(3) Start now starts the clock at the tap, and distance from the first fix the gate passes", async () => {
       open();
       await act(async () => {});
       await tap("Easy run");
@@ -549,7 +549,7 @@ describe(
       expect(screen.queryByText("Finding GPS")).toBeNull();
     });
 
-    it("(7) location refused keeps its own words and Track without GPS, and offers no Start anyway", async () => {
+    it("(7) location refused keeps its own words and Track without GPS, and offers no Start now", async () => {
       h.permission = "denied";
       open();
       await act(async () => {});

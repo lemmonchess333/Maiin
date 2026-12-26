@@ -28,8 +28,6 @@ const RunCountSheet = lazyRetry(
 const AFTER_FINISH_MS = 1200;
 const AFTER_REWARD_MS = 2800;
 
-const dismissedKey = (runId: string) => `tropos:reconcileDismissed:${runId}`;
-
 /** Someone writing in one of the page's fields is not interrupted. */
 const typing = () =>
   !!document.activeElement?.matches("input, textarea, [contenteditable]");
@@ -68,9 +66,10 @@ export default function RunCountQuestion({
   onOpenChange: (open: boolean) => void;
 }) {
   const reduced = useReducedMotion();
+  const laterKey = `tropos:reconcileDismissed:${runId}`;
   const [answer, setAnswer] = useState<
     "pending" | "completed" | "skipped" | "later"
-  >(() => (readString(dismissedKey(runId)) === "1" ? "later" : "pending"));
+  >(() => (readString(laterKey) === "1" ? "later" : "pending"));
   /* The question as it was asked: its answer changes the plan, and the plan
      then has nothing left to ask while the sheet is still saying so. */
   const [asked, setAsked] = useState<CountQuestion | null>(null);
@@ -100,7 +99,7 @@ export default function RunCountQuestion({
     setOpen(false);
     onOpenChange(false);
     // Kept with the run, so opening its finish again asks nothing.
-    if (next === "later") writeString(dismissedKey(runId), "1");
+    if (next === "later") writeString(laterKey, "1");
   };
 
   /* Whether the plan took it. A refusal has said why in its own words; a

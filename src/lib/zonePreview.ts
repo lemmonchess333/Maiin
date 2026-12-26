@@ -42,10 +42,10 @@ export function outsideCircle(r: number): string {
 
 export const ZONE_SIZES = [200, 500, 750, 1000] as const;
 
-/** "500 m", "1 km": a zone's size, always in metres and kilometres, as the
- *  sizes it is picked from are. */
+/** A zone's size by the name it is picked by: one of the four above, in
+ *  metres for everyone, as the first and last 200 m are. */
 export const zoneSizeLabel = (radiusM: number) =>
-  radiusM >= 1000 ? `${radiusM / 1000} km` : `${radiusM} m`;
+  radiusM === 1000 ? "1 km" : `${radiusM} m`;
 
 const NAMES = ["Home", "Work", "Gym"];
 /** The name a new zone starts with: the first of the usual three this

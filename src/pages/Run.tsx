@@ -1476,7 +1476,7 @@ export default function Run() {
       identityRef.current = identityStartedAt(identityRef.current, at);
   }, []);
   /** A GPS run's clock starts, once: on its first good fix, at the tap of
-   *  Start with that fix in hand, or on Start anyway. */
+   *  Start with that fix in hand, or on Start now. */
   const startGpsClock = (at: number) => {
     if (recordingStartedAtRef.current !== null) return;
     stampRunStart(at);
@@ -1489,7 +1489,7 @@ export default function Run() {
      GPS starts its clock now. A GPS run's clock starts on a fix within
      GPS_START_ACCURACY_M (gpsStart.ts, Run25 call 2): one in hand from the
      run screen's watch starts it now; without one the run waits on
-     "Finding GPS" for it, or for Start anyway. */
+     "Finding GPS" for it, or for Start now. */
   const handleGo = (at: number) => {
     if (!runConfig) return;
     if (requiresManualDistance(runConfig)) {
@@ -1644,7 +1644,7 @@ export default function Run() {
     );
   };
 
-  /* Start anyway, on "Finding GPS": the clock starts at the tap, and the
+  /* Start now, on "Finding GPS": the clock starts at the tap, and the
      trace takes the first fix the reading gate passes, so distance counts
      from there. Not offered while location is refused, where no fix will
      come and the run would record none. */

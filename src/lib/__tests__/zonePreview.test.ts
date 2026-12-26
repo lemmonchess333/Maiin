@@ -63,7 +63,6 @@ it.each([
   [200, "200 m"],
   [750, "750 m"],
   [1000, "1 km"],
-  [1500, "1.5 km"],
 ])("says %i metres as %s", (radius, words) => {
   expect(zoneSizeLabel(radius)).toBe(words);
 });

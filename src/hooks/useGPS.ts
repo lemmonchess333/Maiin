@@ -117,7 +117,7 @@ export function useGPS(elapsedSeconds = 0) {
   /* While a run waits for its first good fix (`startAwaitingFix`),
      only a fix within GPS_START_ACCURACY_M becomes the first point, and
      never stamped before `armedAtRef`, the tap of Start. Cleared by that
-     fix, or by Start anyway (`startAnyway`). */
+     fix, or by Start now (`startAnyway`). */
   const awaitingStartFixRef = useRef(false);
   const armedAtRef = useRef(0);
   /** The tap of Start, for the `start` that `startAwaitingFix` calls. */
@@ -650,7 +650,7 @@ export function useGPS(elapsedSeconds = 0) {
   );
 
   /**
-   * Start anyway (Run25 call 2): the run's clock is running without a good
+   * Start now (Run25 call 2): the run's clock is running without a good
    * fix, so its trace stops waiting for one and takes the first fix the
    * reading gate passes, as any trace does (`readingVerdict`).
    */

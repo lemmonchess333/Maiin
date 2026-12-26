@@ -212,7 +212,7 @@ describe("runSessionReducer — defensive guards", () => {
   });
 
   it("GPS_ACQUIRED / START_ANYWAY / MANUAL_FALLBACK / CANCEL_ACQUIRING are ignored outside acquiring", () => {
-    /* A good fix and a tap of Start anyway can land together: whichever
+    /* A good fix and a tap of Start now can land together: whichever
        comes second must not start the run a second time. */
     const phases: RunPhase[] = [
       "waiting",

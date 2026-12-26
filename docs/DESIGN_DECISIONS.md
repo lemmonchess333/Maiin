@@ -193,7 +193,7 @@ These sat in CLAUDE.md's design-system section until 2026-10-05, loaded on every
 - **Quick actions:** there is no pill row. Today's actions are the Start
   buttons on the Today cards, and food logging is the "Log food" button in
   `TodayEnergy`'s header.
-- **Inline banners:** the `Banner` primitive (`src/components/ui/Banner.tsx`), three variants — `info` (coral, running context), `warning` (amber), `neutral` (muted, no domain colour) — on the compact-card pairing, `rounded-xl p-3`. The sustained-offline notices render through `neutral` and render NOTHING while idle: the permanent live-region wrapper they used to keep was an empty first child in the page rhythm, pushing Food's and Train's headers down a step. Pinned in `designSystemInvariants.test.ts`. The global online/offline strip in `Layout` (`ds-status-banner`) is app-shell chrome, not an inline banner.
+- **Inline banners:** the `Banner` primitive (`src/components/ui/Banner.tsx`), three variants — `info` (coral, running context), `warning` (amber), `neutral` (muted, no domain colour) — on the compact-card pairing, `rounded-xl p-3`. The sustained-offline notices render through `neutral` and render NOTHING while idle: the permanent live-region wrapper they used to keep was an empty first child in the page rhythm, pushing Food's and Train's headers down a step. Pinned in `designSystemInvariants.test.ts`. The global online/offline strip in `Layout` (`ds-status-banner`) is app-shell chrome, not an inline banner. **STATUS 2026-12-26 (owner):** that strip is one short line with a sheet behind it (`SyncLine`, §14bc).
 - **Section headings:** a group of cards or rows opens with `SectionHeading` (`src/components/ui/SectionHeading.tsx`) — a real heading in sentence case: `page` size (20px bold, the H3 step) on a page or tab, `compact` (16px bold) inside a sheet, a card or a dense settings form, with an optional `action` on the same row. DS3 retired the 12px capital-letter group label. `SectionLabel`'s `tier="section"` now marks a small group inside a Food sheet or list only (the Details sheet, the food suggestions): 12px bold, sentence case since the Food pass. Its surfaces are pinned by `designSystemInvariants.test.ts`.
 - **Labels inside a card:** `SectionLabel`'s caption tier — 12px semibold muted, **sentence case**, no letter-spacing. Write the text the way it is said ("Total volume"); it renders as written. Capitals are kept for table column headers. No hand-rolled label classes (ratcheted in `designSystemInvariants.test.ts`)
 
@@ -1397,3 +1397,51 @@ The next five of the twenty-three agreed drawings: Progress with part of its dat
 - **The dot at the far right is news since the last look.** Opening the inbox clears the bell and not the dots: they stay for that visit and are gone at the next.
 - **The row's type is 15 over 13**, where the drawing has 16 over 14: at the scale's next step up, "commented on your run" took two lines.
 - **Kept, not drawn**: a request that came from the person's own invite says so, the requests that could not be read have their own Try again, a request answered elsewhere stays as news, all nineteen kinds and where each goes.
+
+### 14bc. The run screens, the third group built (owner, 26 December 2026)
+
+The next six of the twenty-three agreed drawings: the session bar, When saving goes wrong, Did that run count, Share a run, Finding GPS and Location privacy. §14ba's two rules hold: what a drawing does not show stays in the app, and a drawing's facts give way to the app's.
+
+**The session bar**, over the tabs while a run or a workout waits.
+
+- **Solid, where it was glass**, with the page fading out behind it: the diary's words showed through its own. It rises from behind the tabs and goes back the same way, and the page keeps clear of it by its measured height.
+- **The button names the tap.** "Review & save" for a finished run that is not saved (the one session that can be lost, so the one solid button), "Resume" for one paused or a workout, "View" for a run still going, whose clock ticks and whose icon breathes. A thin line in the sport's colour fills when there is something to measure against.
+- **What it says is one function** (`sessionBar.ts`), apart from the drawing.
+
+**When saving goes wrong.**
+
+- **One short line at the top**, "Offline · 2 saved on this phone", "Syncing 2 changes", "1 couldn’t sync", where a banner took up to three lines. On Home it hangs in the photograph's header, which gives up the room, so the session's words do not move. At narrow widths or large text it drops "saved on this phone".
+- **Its tap names each one**: the run, meal, workout or weight, its day and time, and why it is still here. Try again ticks each off as it lands. One the server will never take has its own words, and Discard asks first, one change at a time.
+- **A meal's own daily count is not a second change.** The old banner counted it.
+- **Kept, not drawn**: "Back online", the plan's changes counted as one row, and a change whose document the phone cannot name.
+
+**Did that run count.**
+
+- **A sheet, once**, 1.2 seconds after the save, or after any reward: what was planned beside what was run, then three answers that each say what they do. It was a card headed "Off-plan save", half below the first screen. The answer leaves one line on the page (`FinishSaid`).
+- **A day already done is not asked about.** A free run on an easy day counts by itself, and the page asked about it all the same. A race asks "Is today’s race still on?": it offered a "complete" the plan always refuses.
+- **Share and Done take a row each** on both finish pages when large text leaves no room for the two.
+
+**Share a run.**
+
+- **The post's own map**, whole, with its credit, where the sheet drew the route squashed; the post then takes that picture instead of drawing a second.
+- **What is kept back is said as it is**: "Your first and last 200 m are hidden", or a short run's own figure, since a run under 2 km hides a tenth at each end. The drawing said 200 m for every run.
+- **"Just this run" or "Every run from now on"** stands over the answers and always opens on just this one. Followers, Everyone and Don’t share are three equal taps, ticked only once the post is in.
+- **"Everyone" is the word everywhere**, Settings included, where it was "Public".
+- **"Shared with your followers · Undo" stands where the row was tapped**, lower on the page than the drawing had it: it comes up under the finger, and nothing above it moves.
+
+**Finding GPS.**
+
+- **On the run's own map.** The circle is the phone's real accuracy, to scale, and tightens as the signal does; when the fix comes it closes on the dot, the dot pulses once and the sheet grows into the run's panel. Nothing is loaded again. It was a page of its own with rings that meant nothing.
+- **"Start now" is quiet for the first 15 seconds** and coral after, when Track without GPS opens into room kept for it, so nothing moves under a finger. It was "Start anyway".
+- **With no place yet the map is the last run's, faded.** It opened on London.
+- **Dark in both themes**, though a light one was drawn. The countdown before it and the run after it are dark, so a light page between them would flash, and the map would load twice.
+- **No handle on its sheet**, which cannot be dragged, and no "GPS found" card between the search and the run: the map says it.
+- **Faults found on the way**: the map lurched as the panel measured itself, and "GPS recovering" showed on a run started before GPS had ever been found.
+
+**Location privacy.**
+
+- **A zone is placed on a map and seen before it is saved.** The zone stands still and the map is dragged under it, so the finger never covers the place; the circle is to scale; the last run turns to dots where the zone would take it out. Adding one was a name, a size and a tap, round wherever the phone was, unseen. Save waits for the map to be on screen.
+- **The words say what a zone does**: that part of a run is gone before the run is saved, for its own runner too, and distance and time still count. Removing one says that what it took does not come back.
+- **The circle is the page's ink, not coral**: coral round a dot is how sure GPS is.
+- **Kept, not drawn**: no location (the map opens on the last run), neither (it says so, with Try again), and no map at all, when a zone can still be saved round where the phone is, as before.
+- **At large text the words over the map give way** to the zone, and are read out.

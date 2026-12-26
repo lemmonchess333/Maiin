@@ -322,6 +322,20 @@ sentence that speaks for two reads waits for both. A read that failed is said
 where its figures would be, with Try again, and past 15 seconds "Taking longer
 than usual" with Reload. Its figures are a dash, never a nought.
 
+**A question about what is counted or who sees something has equal answers**
+(§14bc): `AnswerRows`, a row each with its icon and what it will do, none filled
+or pushed. The one tapped keeps its light, and ticks once what it does is done.
+On a finish page the outcome is then one line where the answer was given
+(`FinishSaid`), with Undo at its end where there is one.
+
+**A map is dragged under what is being placed on it** (§14bc), which stands
+still in the middle (`ZoneMap`). A circle on a map is always to the map's own
+scale: coral and soft for how sure GPS is, the page's ink for a place the person
+chose.
+
+**A dark part of a light page** carries `dark on-photo on-stage` (§14bc): the
+tokens are said again inside it, which `dark` alone does not do.
+
 Glass (`backdrop-blur-*`) is restricted to floating chrome over scrolling
 content (bottom nav capsule, sheets, toasts) — never data cards — and must
 always pair with `transparency-reduce:backdrop-blur-none` plus a solid

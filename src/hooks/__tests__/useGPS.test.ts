@@ -379,7 +379,7 @@ describe("useGPS — the first point a run's clock starts on", () => {
     expect(result.current.points[0].timestamp).toBe(T0);
   });
 
-  it("takes the first fix the reading gate passes after Start anyway", () => {
+  it("takes the first fix the reading gate passes after Start now", () => {
     const { result } = renderHook(() => useGPS());
     act(() => {
       result.current.startAwaitingFix(T0);

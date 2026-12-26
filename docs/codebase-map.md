@@ -100,7 +100,7 @@ its test: add the row with the route, and remove it with the page.
 | `Routine.tsx`                          | `/routine/:routineId`              | Saved-routine workout runner (reuses `WorkoutSession`)                                      |
 | `EmptyWorkout.tsx`                     | `/empty-workout`                   | A lift with no plan day, built with Add exercise (Mob1); saves, moves no plan               |
 | `WorkoutDetail.tsx`                    | `/workout/:workoutId`              | Saved lift session detail; the delete action lives here (ADR-0012)                          |
-| `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav)                                               |
+| `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav); Finding GPS is on its map (§14bc)            |
 | `Circuit.tsx`                          | `/circuit`                         | Circuit mode (Circ1): pick a built-in circuit, run it on the clock, save it                 |
 | `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats and map; a run just done opens on its flight (`FinishFlight`)                |
 | `RunDetail.tsx`                        | `/run/:runId`                      | Historical run detail view                                                                  |
@@ -127,7 +127,7 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsWidgets.tsx`         | `/settings/widgets`                | Widgets — the three drawn from Home's last figures, and how to add one                      |
 | `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                               |
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)                    |
-| `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                            |
+| `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones placed on a map (§14bc)    |
 | `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)                 |
 | `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                            |
 | `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                             |

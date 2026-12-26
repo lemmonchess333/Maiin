@@ -287,17 +287,18 @@ export default function UnsyncedSheet({
         <Group title="Waiting" note="Goes by itself" {...group("waiting")} />
         <div className={cn("pt-5", !done && !isOnline && "pt-1")}>
           {done ? (
-            <Button size="lg" fullWidth onClick={onClose}>
+            <Button variant="neutral" size="lg" fullWidth onClick={onClose}>
               Done
             </Button>
           ) : onlyRefused ? (
-            <Button size="lg" fullWidth onClick={onClose}>
+            <Button variant="neutral" size="lg" fullWidth onClick={onClose}>
               Keep {one ? "it" : "them"} for now
             </Button>
           ) : (
             isOnline &&
             failed.length > 0 && (
               <Button
+                variant="neutral"
                 size="lg"
                 fullWidth
                 aria-busy={trying || undefined}

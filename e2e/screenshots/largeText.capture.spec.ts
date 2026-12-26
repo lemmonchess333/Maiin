@@ -693,6 +693,22 @@ test.describe("large text", () => {
       await page.waitForTimeout(800);
       await measure(page, "settings-pantry-food", width, found);
       await page.keyboard.press("Escape");
+      // Placing a private zone. The browser is not asked where it is, so
+      // the map stands on the account's last run, or the page says it has
+      // no place to show; Save is never tapped.
+      await page.goto("settings/privacy");
+      await page.getByRole("button", { name: "Add a zone" }).click();
+      await page
+        .getByRole("radiogroup", { name: "Hide everything within" })
+        .waitFor({ state: "visible", timeout: 20_000 });
+      await page.waitForTimeout(800);
+      await measureWithSwitch(
+        page,
+        "settings-privacy-zone",
+        width,
+        found,
+        "Hide everything within"
+      );
       expect(found).toEqual([]);
     });
 

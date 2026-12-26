@@ -9491,3 +9491,40 @@ can answer.
       each session; a week is chosen with the two arrows and its dates are read;
       a streak day says what it was; a request reads as a name and two buttons;
       "New" is heard on a new row.
+
+## The run screens, the third group (§14bc, 26 December 2026)
+
+The session bar, the sync line, Did that run count, Share a run, Finding GPS and
+Location privacy. Built and checked in a browser with a made-up GPS; these are
+what only an iPhone outdoors, or two real accounts, can answer.
+
+- [ ] **Finding GPS outdoors.** Start a run beside a tall building, then walk
+      into the open. Passing: the circle on the map is wide and tightens as the
+      signal does, never jumps to a new place, and closes on the dot as the run
+      starts; the map does not reload; "GPS recovering" is never shown before
+      the run has begun.
+- [ ] **GPS that never comes.** Start a run indoors. Passing: Start now turns
+      coral after 15 seconds and starts the clock; Track without GPS and On a
+      treadmill both start a run with no map to wait for; with location off in
+      iOS Settings the page says so and opens Settings.
+- [ ] **The bar over the tabs.** Pause a run, go to Food, and scroll the diary.
+      Passing: the bar is over the tab bar and nothing shows through it, the
+      last meal scrolls clear of it, Resume goes back to the run; with a run
+      going, its clock agrees with the Live Activity's.
+- [ ] **A day in flight mode.** Log a meal, a weight and a run with no signal,
+      then turn it on. Passing: the line says how many are on this phone, its
+      sheet names each one, and they tick off as they land; Home's session does
+      not move as the line comes and goes.
+- [ ] **A run that is not the planned one.** On a day with intervals planned,
+      do a free run. Passing: the sheet comes up once, after any reward, and
+      Yes, count it ticks the day off on Home and Train.
+- [ ] **A shared run, from the other side.** Share a run from home with
+      Followers, and open it on a second account. Passing: its map is the one
+      the sheet showed, with both ends left off; Undo takes it away from both.
+- [ ] **A private zone at home.** Settings → Social & privacy → Add a zone.
+      Passing: the map opens where the phone is, drags under one finger without
+      closing the page, and the circle's edge falls where 500 m is; the next run
+      from home has no line inside it, on this account too.
+- [ ] **VoiceOver on the six.** Passing: the sync line, the three answers and
+      the zone's size are each read with what they do; what happened after an
+      answer is spoken once; the page finding GPS says when it is found.

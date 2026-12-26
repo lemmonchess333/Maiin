@@ -228,7 +228,7 @@ export default function FindingGps({
           Start now
         </Button>
         <p className="mt-2 text-center text-xs leading-snug text-muted-foreground">
-          Time starts now. Distance starts when GPS connects.
+          Time starts now. Distance waits for GPS.
         </p>
         {/* Both rows, unseen, keep the room the second one opens into. */}
         <div className="mt-4 grid">
