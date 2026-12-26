@@ -1047,33 +1047,43 @@ export const FEATURES: Feature[] = [
       "src/pages/settings/SettingsSupportLegal.tsx",
       "src/pages/settings/SettingsCoachVoice.tsx",
       "src/pages/settings/SettingsUnitsAppearance.tsx",
+      "src/lib/zonePreview.ts",
     ],
     route: "/settings/profile",
-    steps: (
-      [
-        ["profile", "Profile"],
-        ["account", "Account"],
-        ["notifications", "Notifications"],
-        ["coach-voice", "Coach voice"],
-        ["units-appearance", "Units & appearance"],
-        ["privacy", "Social & privacy"],
-        ["widgets", "Widgets"],
-        ["hidden-posts", "Hidden posts"],
-        ["health", "Apple Health"],
-        ["shoes", "Shoes"],
-        ["pantry", "My foods & recipes"],
-        ["recently-deleted-meals", "Recently deleted meals"],
-        ["support-legal", "Support & legal"],
-      ] as const
-    ).flatMap(([path, title]): Step[] => [
-      { goto: `settings/${path}` },
-      { see: { role: "heading", name: title, level: 1, exact: true } },
-    ]),
+    steps: [
+      ...(
+        [
+          ["profile", "Profile"],
+          ["account", "Account"],
+          ["notifications", "Notifications"],
+          ["coach-voice", "Coach voice"],
+          ["units-appearance", "Units & appearance"],
+          ["privacy", "Social & privacy"],
+          ["widgets", "Widgets"],
+          ["hidden-posts", "Hidden posts"],
+          ["health", "Apple Health"],
+          ["shoes", "Shoes"],
+          ["pantry", "My foods & recipes"],
+          ["recently-deleted-meals", "Recently deleted meals"],
+          ["support-legal", "Support & legal"],
+        ] as const
+      ).flatMap(([path, title]): Step[] => [
+        { goto: `settings/${path}` },
+        { see: { role: "heading", name: title, level: 1, exact: true } },
+      ]),
+      /* Opened and left: nothing is saved without Save. */
+      { goto: "settings/privacy" },
+      { click: { role: "button", name: "Add a zone" } },
+      { see: { label: "Map. Drag it to place the zone." } },
+      { see: { role: "button", name: "Save 500 m zone" } },
+    ],
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
       "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, My foods & recipes, Recently deleted " +
-      "meals, Support & legal.",
+      "meals, Support & legal. Then adding a privacy zone: a map with the " +
+      "zone still in the middle, its name, four sizes and Save, or that " +
+      "the phone could not be placed.",
   },
   {
     id: "weekly-review",

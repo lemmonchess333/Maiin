@@ -1,11 +1,13 @@
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import { useId, useRef, useState } from "react";
+import { Suspense, useId, useRef, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { haptic } from "@/lib/haptic";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { Users, Trash2, Plus, Shield } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
-import Select from "@/components/ui/Select";
+import InlineNumerals from "@/components/ui/InlineNumerals";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { toast } from "@/lib/toast";
 import { deleteField, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -14,17 +16,21 @@ import { getBlockedUsers, unblockUser } from "@/lib/socialApi";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import AccordionSection from "@/components/AccordionSection";
 import ShareDefaultsRow from "@/components/settings/ShareDefaultsRow";
-import {
-  SettingsGroup,
-  SettingsItem,
-  SettingsRow,
-} from "@/components/settings/SettingsList";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import ZoneThumb from "@/components/settings/ZoneThumb";
+import { BASEMAP_CREDIT } from "@/lib/basemapCreditText";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
+import { zoneSizeLabel } from "@/lib/zonePreview";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AI_SWITCH_DESCRIPTION } from "@/lib/aiConsent";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ShareDefaults } from "@/lib/shareDefaults";
 import type { PrivacyZone } from "@/lib/privacyZones";
 import type { User } from "firebase/auth";
+
+/** Placing a zone needs a map, which almost no visit here does. */
+const ZoneEditor = lazyRetry(() => import("@/components/settings/ZoneEditor"));
 
 interface PrivacySectionProps {
   user: User | null;
@@ -47,10 +53,6 @@ interface PrivacySectionProps {
   privacyZones: PrivacyZone[];
   addZone: (zone: Omit<PrivacyZone, "id">) => Promise<void>;
   removeZone: (id: string) => Promise<void>;
-  newZoneName: string;
-  setNewZoneName: (v: string) => void;
-  newZoneRadius: number;
-  setNewZoneRadius: (v: number) => void;
   inline?: boolean;
 }
 
@@ -62,17 +64,12 @@ export default function PrivacySection({
   privacyZones,
   addZone,
   removeZone,
-  newZoneName,
-  setNewZoneName,
-  newZoneRadius,
-  setNewZoneRadius,
   inline = false,
 }: PrivacySectionProps) {
   const [pendingZoneRemoval, setPendingZoneRemoval] =
     useState<PrivacyZone | null>(null);
   const [addingZone, setAddingZone] = useState(false);
-  const [zoneNameMissing, setZoneNameMissing] = useState(false);
-  const zoneErrorId = useId();
+  const zonesId = useId();
   const { removeBlocked } = useBlockedUsers();
   const [blockedUsersList, setBlockedUsersList] = useState<
     { uid: string; displayName: string | null }[]
@@ -171,8 +168,11 @@ export default function PrivacySection({
           {/* Shared-route end clipping — default-on home-location protection,
             independent of (and composed with) explicit Privacy zones below. */}
           <SettingsRow
-            label="Hide route start & end on shared runs"
-            description="Followers and exported GPX/TCX files don’t include the first and last 200 m. Your own map keeps the whole route."
+            label={
+              <InlineNumerals>{`Hide the first and last ${DEFAULT_CLIP_METERS} m`}</InlineNumerals>
+            }
+            // What `clipRouteEnds` does: a short run loses a tenth at each end.
+            description="On runs you share and files you export, or a tenth at each end of a run under 2 km. Your own map keeps them."
             trailing={
               <Toggle
                 checked={profile?.hideSharedRouteEnds !== false}
@@ -190,126 +190,60 @@ export default function PrivacySection({
               />
             }
           />
-
-          {/* Privacy zones */}
-          <SettingsRow
-            label="Privacy zones"
-            description="Hide where a route starts and ends near saved locations"
-            divider={privacyZones.length > 0}
-          />
-          {privacyZones.map((z) => (
-            <SettingsRow
-              key={z.id}
-              label={z.name}
-              description={`${z.radiusMeters} m radius`}
-              trailing={
-                <IconButton
-                  aria-label={`Remove privacy zone ${z.name}`}
-                  variant="destructive-tinted"
-                  icon={<Trash2 />}
-                  onClick={() => {
-                    haptic("light");
-                    setPendingZoneRemoval(z);
-                  }}
-                />
-              }
-            />
-          ))}
-          <SettingsItem
-            className={privacyZones.length > 0 ? "space-y-3" : "space-y-3 pt-0"}
-          >
-            {/* The radius goes under the name once the name field would be
-             narrower than 8em (double text): a text field's natural width
-             alone had pushed the radius off the screen at larger text. */}
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                aria-label="Privacy zone name"
-                aria-invalid={zoneNameMissing || undefined}
-                aria-describedby={zoneNameMissing ? zoneErrorId : undefined}
-                value={newZoneName}
-                onChange={(e) => {
-                  setZoneNameMissing(false);
-                  setNewZoneName(e.target.value);
-                }}
-                placeholder="Zone name (e.g. Home)"
-                className="ds-input min-w-[min(100%,8em)] flex-1"
-              />
-              <Select
-                aria-label="Privacy zone radius"
-                value={newZoneRadius}
-                onChange={(e) => setNewZoneRadius(Number(e.target.value))}
-                className="w-auto max-w-full"
-              >
-                <option value={200}>200 m</option>
-                <option value={500}>500 m</option>
-                <option value={750}>750 m</option>
-                <option value={1000}>1 km</option>
-              </Select>
-            </div>
-            {zoneNameMissing && (
-              <p
-                id={zoneErrorId}
-                role="alert"
-                className="text-xs text-destructive-strong"
-              >
-                Enter a zone name
-              </p>
-            )}
-            <Button
-              variant="secondary"
-              fullWidth
-              loading={addingZone}
-              leftIcon={<Plus className="size-3.5" />}
-              onClick={async () => {
-                if (addingZone) return;
-                if (!newZoneName.trim()) {
-                  setZoneNameMissing(true);
-                  return;
-                }
-                setAddingZone(true);
-                try {
-                  let pos: GeolocationPosition;
-                  try {
-                    if (!navigator.geolocation) {
-                      throw new Error("Geolocation unavailable");
-                    }
-                    pos = await new Promise<GeolocationPosition>(
-                      (resolve, reject) =>
-                        navigator.geolocation.getCurrentPosition(
-                          resolve,
-                          reject,
-                          {
-                            enableHighAccuracy: true,
-                            timeout: 10000,
-                          }
-                        )
-                    );
-                  } catch {
-                    toast.error("Couldn’t get your location");
-                    return;
-                  }
-                  try {
-                    await addZone({
-                      name: newZoneName.trim(),
-                      lat: pos.coords.latitude,
-                      lon: pos.coords.longitude,
-                      radiusMeters: newZoneRadius,
-                    });
-                    setNewZoneName("");
-                    toast.success("Privacy zone added");
-                  } catch {
-                    toast.error("Couldn’t save privacy zone. Try again.");
-                  }
-                } finally {
-                  setAddingZone(false);
-                }
-              }}
-            >
-              Add current location
-            </Button>
-          </SettingsItem>
         </SettingsGroup>
+
+        <section aria-labelledby={zonesId} className="space-y-3">
+          <div>
+            <SectionHeading id={zonesId} size="compact">
+              Privacy zones
+            </SectionHeading>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Places removed from every run, before it’s saved.
+            </p>
+          </div>
+          {privacyZones.length > 0 && (
+            <SettingsGroup
+              footer={
+                /* The thumbnails are too small to carry the map's credit. */
+                BASEMAP_CREDIT
+              }
+            >
+              {privacyZones.map((z) => (
+                <SettingsRow
+                  key={z.id}
+                  lead={<ZoneThumb zone={z} />}
+                  label={z.name}
+                  description={
+                    <InlineNumerals>{`Everything within ${zoneSizeLabel(z.radiusMeters)}`}</InlineNumerals>
+                  }
+                  trailing={
+                    <IconButton
+                      aria-label={`Remove privacy zone ${z.name}`}
+                      variant="ghost"
+                      icon={<Trash2 />}
+                      className="text-muted-foreground"
+                      onClick={() => {
+                        haptic("light");
+                        setPendingZoneRemoval(z);
+                      }}
+                    />
+                  }
+                />
+              ))}
+            </SettingsGroup>
+          )}
+          <Button
+            variant="secondary"
+            fullWidth
+            leftIcon={<Plus className="size-[19px]" aria-hidden />}
+            onClick={() => {
+              haptic("light");
+              setAddingZone(true);
+            }}
+          >
+            Add a zone
+          </Button>
+        </section>
 
         <SettingsGroup title="People">
           {/* Blocked users (#25) */}
@@ -456,12 +390,25 @@ export default function PrivacySection({
         </SettingsGroup>
       </AccordionSection>
 
+      <AnimatePresence>
+        {addingZone && (
+          <Suspense fallback={null}>
+            <ZoneEditor
+              uid={user?.uid}
+              zones={privacyZones}
+              addZone={addZone}
+              onClose={() => setAddingZone(false)}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
+
       <ConfirmDialog
         open={pendingZoneRemoval !== null}
         title="Remove privacy zone?"
         description={
           pendingZoneRemoval
-            ? `${pendingZoneRemoval.name} will stop hiding route starts and ends near this location.`
+            ? `Runs you save from now on keep the part inside ${pendingZoneRemoval.name}. What it took out of runs already saved doesn’t come back.`
             : undefined
         }
         confirmLabel="Remove zone"

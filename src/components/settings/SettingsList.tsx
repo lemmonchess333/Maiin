@@ -118,6 +118,8 @@ interface SettingsRowProps {
   /** One short line under the label. */
   description?: ReactNode;
   icon?: RowIcon;
+  /** A picture of its own in the icon's place (a zone's small map). */
+  lead?: ReactNode;
   /** What the row is about: the tint of its icon's disc. */
   tone?: IconTone;
   /** The current value, right-aligned before the chevron. */
@@ -155,6 +157,7 @@ export function SettingsRow({
   label,
   description,
   icon: Icon,
+  lead,
   tone = "plain",
   value,
   trailing,
@@ -195,6 +198,7 @@ export function SettingsRow({
       {Icon && !destructive && (
         <TintedIcon icon={Icon} tone={tone} className="@max-[14em]:hidden" />
       )}
+      {lead}
       {/* A row with a control or a value wraps: the label is never narrower
           than its longest word, and what stands beside it drops under it, at
           the right, instead ("Experience" broke before its last letter beside
