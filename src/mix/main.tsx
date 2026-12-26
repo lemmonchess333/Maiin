@@ -9,9 +9,10 @@ import * as B from "./c";
 import * as C from "./h";
 import * as F from "./f";
 import * as L from "./l";
+import * as W from "./w";
 const q = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", q.get("t") !== "light");
-const all = { ...A, ...B, ...C, ...F, ...L } as unknown as Record<string, () => React.ReactNode>;
+const all = { ...A, ...B, ...C, ...F, ...L, ...W } as unknown as Record<string, () => React.ReactNode>;
 const Any = HealthConsentGate as unknown as (p: Record<string, unknown>) => React.ReactNode;
 all.S0 = () => (
   <MemoryRouter>
@@ -19,4 +20,4 @@ all.S0 = () => (
   </MemoryRouter>
 );
 const S = all[`S${q.get("s")}`];
-createRoot(document.getElementById("root")!).render(<div id="phone" style={{ width: 393 }}>{S ? <S /> : null}</div>);
+createRoot(document.getElementById("root")!).render(<div id="phone" style={{ width: Number(q.get("w")) || 393 }}>{S ? <S /> : null}</div>);
