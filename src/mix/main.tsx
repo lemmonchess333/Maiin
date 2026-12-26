@@ -1,0 +1,19 @@
+import { createRoot } from "react-dom/client";
+import "../styles/barlow.css";
+import "../index.css";
+import "../styles/archivo-cover.css";
+import { MemoryRouter } from "react-router-dom";
+import HealthConsentGate from "@/components/healthConsent/HealthConsentGate";
+import * as A from "./a";
+import * as B from "./c";
+const q = new URLSearchParams(location.search);
+document.documentElement.classList.toggle("dark", q.get("t") !== "light");
+const all = { ...A, ...B } as unknown as Record<string, () => React.ReactNode>;
+const Any = HealthConsentGate as unknown as (p: Record<string, unknown>) => React.ReactNode;
+all.S0 = () => (
+  <MemoryRouter>
+    <Any view="asking" initialView="asking" onAgreed={async () => true} onSignOut={() => {}} onDeleteAccount={() => {}} />
+  </MemoryRouter>
+);
+const S = all[`S${q.get("s")}`];
+createRoot(document.getElementById("root")!).render(<div id="phone" style={{ width: 393 }}>{S ? <S /> : null}</div>);
