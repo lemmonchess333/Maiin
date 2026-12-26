@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { BookOpen, Camera, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Mic, PenLine, Plus, Send, Settings, ShoppingBag, Trash2, X } from "lucide-react";
 import WaterContainerIcon from "@/components/home/WaterContainerIcon";
-import { RunIcon, WaterIcon } from "@/components/icons/TroposIcons";
+import { LiftIcon, RunIcon, WaterIcon } from "@/components/icons/TroposIcons";
 import type { FoodArtKind } from "@/lib/foodArt.data";
 import { cn } from "@/lib/utils";
 import { Card, Dial, Food, Macros, Pill, StatusBar, TabBar } from "./kit";
@@ -89,9 +89,38 @@ function Meal({ kind, name, kcal, meta, macros, last }: { kind: FoodArtKind; nam
     </div>
   );
 }
-const Log = ({ fri, run }: { fri?: boolean; run?: boolean }) => (
+function Train({ sport, name, meta, note }: { sport: "run" | "lift"; name: string; meta: string; note: string }) {
+  const I = sport === "run" ? RunIcon : LiftIcon;
+  return (
+    <div className="flex items-center gap-3.5">
+      <span className={cn("flex size-[52px] shrink-0 items-center justify-center rounded-[14px]", sport === "run" ? "bg-running/13 text-running-strong" : "bg-lifting/13 text-lifting-strong")}>
+        <I className="size-[24px]" />
+      </span>
+      <div className="flex flex-1 items-center border-b border-border py-3">
+        <div className="flex-1">
+          <p className="text-[16px] font-medium leading-snug text-foreground/85">{name}</p>
+          <p className="text-[14px] leading-snug text-muted-foreground">{meta}</p>
+          <p className="text-[14px] leading-snug text-muted-foreground">{note}</p>
+        </div>
+        <ChevronRight className="size-5 text-muted-foreground/80" />
+      </div>
+    </div>
+  );
+}
+const Fits = () => (
+  <div className="mt-2.5 flex h-[46px] items-center gap-2 px-1.5">
+    <p className="flex-1 text-[16px] font-medium text-foreground/85">What fits today?</p>
+    <span className="flex">
+      {(["eggs", "protein", "plate"] as const).map((k, i) => (
+        <Food key={k} kind={k} className={cn("size-[30px] rounded-full bg-card ring-2 ring-background", i > 0 && "-ml-2")} />
+      ))}
+    </span>
+    <ChevronRight className="size-[18px] text-muted-foreground" />
+  </div>
+);
+const Log = ({ fri }: { fri?: boolean }) => (
   <>
-    <div className="mt-6 flex items-baseline justify-between">
+    <div className={cn("flex items-baseline justify-between", fri ? "mt-6" : "mt-3.5")}>
       <h2 className="text-[20px] font-bold">{fri ? "Friday’s log" : "Today’s log"}</h2>
       <p className="text-[16px] text-muted-foreground">
         <b className="text-foreground">{fri ? "2,090" : "1,160"}</b> kcal
@@ -100,23 +129,8 @@ const Log = ({ fri, run }: { fri?: boolean; run?: boolean }) => (
     <div className="mt-1">
       {fri && <Meal kind="protein" name="Beef chilli and rice" kcal="735" meta="Dinner · 19:19" macros="55g P · 79g C · 22g F" />}
       <Meal kind="salad" name="Tuna and bean salad" kcal="575" meta="Lunch · 13:13" macros="38g P · 68g C · 17g F" />
-      {run && (
-      <div className="flex items-center gap-3.5">
-        <span className="flex size-[52px] shrink-0 items-center justify-center rounded-[14px] bg-running/15 text-running-strong">
-          <RunIcon className="size-[26px]" />
-        </span>
-        <div className="flex flex-1 items-center border-b border-border py-3">
-          <div className="flex-1">
-            <p className="text-[17px] font-semibold leading-snug">Long run</p>
-            <p className="text-[15px] text-muted-foreground">
-              <b className="text-[17px] text-running-strong">864</b> kcal burned · 13.5 km
-            </p>
-            <p className="text-[14px] font-medium text-foreground/85">Top up carbs and fluids</p>
-          </div>
-          <ChevronRight className="size-5 text-muted-foreground" />
-        </div>
-      </div>
-      )}
+      {!fri && <Train sport="lift" name="Push A" meta="58 min · 310 kcal · 11:20" note="Refuelled after" />}
+      {!fri && <Train sport="run" name="Long run" meta="13.5 km · 81 min · 864 kcal · 09:26" note="Post-run · top up carbs & fluids" />}
       <Meal kind="bowl" name="Oats, whey and berries" kcal="585" meta="Breakfast · 07:10" macros="38g P · 70g C · 17g F" last />
     </div>
   </>
@@ -146,10 +160,11 @@ const Below = () => (
     </Card>
   </>
 );
-const Page = ({ fri, run }: { fri?: boolean; run?: boolean }) => (
+const Page = ({ fri }: { fri?: boolean }) => (
   <>
     <Top />
-    <Log fri={fri} run={run} />
+    {!fri && <Fits />}
+    <Log fri={fri} />
     <Below />
   </>
 );
@@ -160,16 +175,10 @@ export const SFtop = () => (
   </Shell>
 );
 export const SFlog = () => (
-  <Shell scroll={300}>
+  <Shell scroll={456}>
     <Page />
   </Shell>
 );
-export const SFlogrun = () => (
-  <Shell scroll={392}>
-    <Page run />
-  </Shell>
-);
-
 function Found({ kind, name, sub, log, last }: { kind: FoodArtKind; name: string; sub: string; log?: boolean; last?: boolean }) {
   return (
     <div className="flex items-center gap-3">

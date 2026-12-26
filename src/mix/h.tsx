@@ -8,12 +8,12 @@ import push from "@/assets/home/home-push-incline-press.webp";
 import run from "@/assets/home/home-run-city-night.webp";
 import underpass from "@/assets/welcome/welcome-5-underpass.webp";
 import pullUp from "@/assets/welcome/welcome-4-pull-up.webp";
-import { Card, Dial, Face, Macros, Pill, StatusBar, TabBar, Title } from "./kit";
+import { Btn, Card, Dial, Face, Macros, Move, Pill, StatusBar, TabBar, Title } from "./kit";
 
 const light = () => !document.documentElement.classList.contains("dark");
 const START = 560;
 
-function Hero({ h = START }: { h?: number }) {
+function Hero({ h = START, going }: { h?: number; going?: boolean }) {
   return (
     <div className={cn("relative", light() && "overflow-hidden rounded-b-[28px]")} style={{ height: h + 20 }}>
       <div className="absolute inset-0 bg-[#0e0e11]" />
@@ -34,6 +34,30 @@ function Hero({ h = START }: { h?: number }) {
         <Face who="jo" className="size-9" />
       </div>
       <div className="absolute inset-x-4 text-white" style={{ bottom: 20 }}>
+        {going ? (
+          <>
+            <p className="flex items-center gap-2 text-[17px] font-semibold">
+              <span className="size-[9px] rounded-full bg-[#9b93ee]" /> Chest, shoulders and triceps · in progress
+            </p>
+            <Title size={58} className="mt-2">
+              Push A
+            </Title>
+            <div className="mt-3 flex items-center gap-3">
+              <div className="flex-1">
+                <p className="text-[17px] font-bold">Next: Bench Press 60 kg × 8</p>
+                <p className="mt-0.5 text-[16px] text-white/80">Set 3 of 4 · same as last time</p>
+              </div>
+              <Move id="bench-press" className="-my-3 h-[70px] w-[92px]" />
+            </div>
+            <div className="mt-3 flex items-center gap-3">
+              <span className="block h-[6px] flex-1 overflow-hidden rounded-full bg-white/18">
+                <span className="block h-full w-[44%] rounded-full bg-[#9484f6]" />
+              </span>
+              <span className="text-[15px] font-semibold">7 of 16 sets · 18:24</span>
+            </div>
+          </>
+        ) : (
+          <>
         <p className="flex items-center gap-2 text-[17px] font-semibold">
           <span className="size-[9px] rounded-full bg-[#9b93ee]" /> Chest, shoulders and triceps · about 58 min
         </p>
@@ -42,9 +66,11 @@ function Hero({ h = START }: { h?: number }) {
         </Title>
         <p className="mt-3 text-[17px] font-bold">Bench Press 80 kg × 8</p>
         <p className="mt-0.5 text-[16px] text-white/80">= Same as last time</p>
+          </>
+        )}
         <div className="mt-4 flex gap-2.5">
           <span className="flex h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-white text-[17px] font-semibold text-black">
-            <Play className="size-[17px] fill-current" /> Start workout
+            <Play className="size-[17px] fill-current" /> {going ? "Resume workout" : "Start workout"}
           </span>
           <span className="flex size-[52px] items-center justify-center rounded-full border border-white/12 bg-white/12">
             <List className="size-[22px]" />
@@ -92,7 +118,8 @@ function Week({ two, runDay }: { two?: boolean; runDay?: boolean }) {
         <p className="text-[19px] font-bold leading-none">This week</p>
         <p className="text-[16px] leading-none text-muted-foreground">4 of {two ? 7 : 6} sessions</p>
       </div>
-      <div className="mt-4 flex justify-between">
+      <p className="mt-2 text-[15px] leading-none text-muted-foreground">Pull A on Monday</p>
+      <div className="mt-3.5 flex justify-between">
         {["M", "T", "W", "T", "F", "S", "S"].map((l, i) => (
           <span key={i} className="flex w-[42px] flex-col items-center gap-2 text-[16px] font-medium text-muted-foreground">
             <span className={cn("flex size-[27px] items-center justify-center", i === 5 && "rounded-full bg-foreground font-bold text-background")}>{l}</span>
@@ -225,12 +252,12 @@ function Phone({ children, onPhoto, scroll = 0 }: { children: ReactNode; onPhoto
     </div>
   );
 }
-function Home({ two, water, hidden, scroll = 0 }: { two?: boolean; water?: "half" | "zero" | "added"; hidden?: boolean; scroll?: number }) {
+function Home({ two, water, hidden, going, over, scroll = 0 }: { going?: boolean; over?: ReactNode; two?: boolean; water?: "half" | "zero" | "added"; hidden?: boolean; scroll?: number }) {
   return (
     <Phone onPhoto scroll={scroll}>
       <div className="relative">
         {!light() && <div className="absolute inset-x-0 top-[580px] h-[260px] bg-gradient-to-b from-[hsl(250_24%_9%)] to-transparent" />}
-        <Hero />
+        <Hero going={going} />
         <div className={cn("relative px-4", light() ? "pt-4" : "pt-1")}>
           {two && <Second />}
           <Week two={two} />
@@ -239,14 +266,16 @@ function Home({ two, water, hidden, scroll = 0 }: { two?: boolean; water?: "half
           <div className="h-[110px]" />
         </div>
       </div>
+      {over}
     </Phone>
   );
 }
+export const SHgoing = () => <Home going />;
 export const SHtop = () => <Home />;
-export const SHlow = () => <Home scroll={398} />;
+export const SHlow = () => <Home scroll={420} />;
 export const SHtwo = () => <Home two />;
-export const SHzero = () => <Home scroll={398} water="zero" hidden />;
-export const SHadded = () => <Home scroll={398} water="added" />;
+export const SHzero = () => <Home scroll={420} water="zero" hidden />;
+export const SHadded = () => <Home scroll={420} water="added" />;
 
 /* Light mode with daylight photographs (the Daylight brief). */
 type Day = { src: string; up: number; scale?: number; sport: "lift" | "run"; facts: string; name: string; size: number; line: string; sub: string; act: string };
@@ -309,3 +338,31 @@ const DayHome = ({ d, scroll = 0 }: { d: Day; scroll?: number }) => (
 );
 export const SHeasy = () => <DayHome d={EASY} />;
 export const SHpull = () => <DayHome d={PULL} />;
+
+/* The pop-up a half-done workout shows when it is opened another way. */
+export const SHask = () => (
+  <div className="relative">
+    <Home going />
+    <div className="absolute inset-0 z-40 bg-black/70" />
+    <div className="absolute inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-background px-4 pb-9 pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/.12)]">
+      <span className="mx-auto mb-4 block h-[5px] w-10 rounded-full bg-muted-foreground/45" />
+      <h2 className="text-[26px] font-bold leading-tight">Resume Push A?</h2>
+      <p className="mt-1 text-[16px] text-muted-foreground">7 of 16 sets · 18:24 · 2,940 kg lifted</p>
+      <Card className="mt-4 flex items-center gap-4 p-3.5">
+        <Move id="bench-press" className="h-[84px] w-[108px]" />
+        <div>
+          <p className="text-[15px] font-semibold text-lifting-strong">Next · set 3 of 4</p>
+          <p className="text-[20px] font-bold leading-tight">Bench Press</p>
+          <p className="text-[17px] font-semibold">60 kg × 8</p>
+        </div>
+      </Card>
+      <Btn className="mt-4">
+        <Play className="size-[17px] fill-current" /> Resume workout
+      </Btn>
+      <Btn kind="quiet" className="mt-2.5">
+        Start fresh
+      </Btn>
+      <p className="mt-3 text-center text-[14px] text-muted-foreground">You’ll be asked before your 7 sets are deleted.</p>
+    </div>
+  </div>
+);
