@@ -1703,6 +1703,40 @@ html.launching [data-brand-mark] {
     pointer-events: none;
   }
 }
+/* On the dark page Home's session lends the page its colour (§14az): the
+   photograph's foot fades to a deep red for a run and a deep purple for a
+   lift, and that fades into the page behind the week and the first card. It
+   is the picture's own edge, not a light behind it. A rest day has no
+   colour, and the light page is a sheet with an edge (above). */
+@media (max-width: 767px) {
+  .dark .photo-hero[data-hero-sport="run"] {
+    --cover-ground: 345 26% 11%;
+  }
+  .dark .photo-hero[data-hero-sport="lift"] {
+    --cover-ground: 250 24% 12%;
+  }
+  /* The header's shade stays the page's own dark. */
+  .dark .photo-hero[data-hero-sport] > .photo-hero__photo::after {
+    --cover-ground: 240 10% 6%;
+  }
+  .dark .photo-hero[data-hero-sport="run"]::after,
+  .dark .photo-hero[data-hero-sport="lift"]::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 100%;
+    right: calc(-1 * var(--cover-right, 0px));
+    left: calc(-1 * var(--cover-left, 0px));
+    height: 260px;
+    background: linear-gradient(
+      to bottom,
+      hsl(var(--cover-ground)) 0,
+      hsl(var(--cover-ground) / 0.55) 45%,
+      hsl(var(--cover-ground) / 0) 100%
+    );
+    pointer-events: none;
+  }
+}
 .photo-hero__photo img {
   position: absolute;
   inset: 0;

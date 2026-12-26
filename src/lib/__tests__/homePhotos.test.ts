@@ -200,6 +200,26 @@ function slid({ W, H, WORDS }: typeof HOME, cut: number): number {
 const SAFE_TOP = 47;
 const GROUND = [14, 14, 17];
 
+/** What the foot of Home's photograph fades to on the dark page, in the
+ *  session's colour (§14az), read from the stylesheet. */
+const TINTS = Object.fromEntries(
+  (["run", "lift"] as const).map((sport) => {
+    const [, h, sat, light] =
+      new RegExp(
+        `\\.dark \\.photo-hero\\[data-hero-sport="${sport}"\\] \\{\\s*--cover-ground: (\\d+) (\\d+)% (\\d+)%;`
+      ).exec(css) ?? [];
+    const [H, S, L] = [Number(h), Number(sat) / 100, Number(light) / 100];
+    const part = (n: number) => {
+      const k = (n + H / 30) % 12;
+      const a = S * Math.min(L, 1 - L);
+      return Math.round(
+        255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
+      );
+    };
+    return [sport, [part(0), part(8), part(4)]];
+  })
+);
+
 const channel = (v: number) => {
   const c = v / 255;
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -239,18 +259,17 @@ describe("the words on them", () => {
   const cardWords = CARD.H - CARD.WORDS;
   const briefWords = BRIEF.H - BRIEF.WORDS;
   const isLift = (size: typeof HOME) => LIFT_CARDS.includes(size);
-  const PAGES: [string, typeof HOME, Line[]][] = [
-    [
-      "Home",
-      HOME,
-      [
-        ["the date", white, 4.5, 86, 108, 16, 112],
-        ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
-        ["the facts", white, 4.5, homeWords - 1, homeWords + 22, 16, 360],
-        ["the title", white, 3, homeWords + 28, homeWords + 88, 16, 330],
-        ["the numbers", white, 4.5, homeWords + 90, homeWords + 140, 16, 300],
-      ],
-    ],
+  const onHome: Line[] = [
+    ["the date", white, 4.5, 86, 108, 16, 112],
+    ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
+    ["the facts", white, 4.5, homeWords - 1, homeWords + 22, 16, 360],
+    ["the title", white, 3, homeWords + 28, homeWords + 88, 16, 330],
+    ["the numbers", white, 4.5, homeWords + 90, homeWords + 140, 16, 300],
+  ];
+  const PAGES: [string, typeof HOME, Line[], number[]?][] = [
+    ["Home", HOME, onHome],
+    ["Home, on a dark run's red", HOME, onHome, TINTS.run],
+    ["Home, on a dark lift's purple", HOME, onHome, TINTS.lift],
     [
       "Train",
       CARD,
@@ -375,14 +394,22 @@ describe("the words on them", () => {
     }
   );
 
-  const cases = PAGES.flatMap(([page, size, lines]) =>
+  it("keeps the week's quiet letters readable on the session's colour", () => {
+    // `--muted-foreground` in dark, 240 5% 73%, straight on the page.
+    for (const tint of [TINTS.run, TINTS.lift])
+      expect(
+        contrast(luminance([183, 183, 190]), luminance(tint))
+      ).toBeGreaterThanOrEqual(4.5);
+  });
+
+  const cases = PAGES.flatMap(([page, size, lines, ground = GROUND]) =>
     files
       .filter((file) => !isLift(size) || cuts.has(name(file)))
-      .map((file) => [page, file, size, lines] as const)
+      .map((file) => [page, file, size, lines, ground] as const)
   );
   it.each(cases)(
     "on %s are readable over the brightest of %s",
-    async (page, file, size, lines) => {
+    async (page, file, size, lines, ground) => {
       const { W, H, WORDS } = size;
       const brief = isLift(size);
       const runUp = brief ? 84 : 150;
@@ -410,20 +437,30 @@ describe("the words on them", () => {
       for (const [what, colour, needs, y0, y1, x0, x1] of lines) {
         const under: number[] = [];
         for (let y = y0; y < y1; y += 1) {
-          const shades = [
-            alphaAt(
-              brief ? briefFoot : foot,
-              WORDS + runUp,
-              y - (H - WORDS - runUp)
-            ),
-            page === "Home" ? alphaAt(top, SAFE_TOP + 170, y) : 0,
+          // The words' shade, then the header's, each to its own dark.
+          const shades: [number, number[]][] = [
+            [
+              alphaAt(
+                brief ? briefFoot : foot,
+                WORDS + runUp,
+                y - (H - WORDS - runUp)
+              ),
+              ground,
+            ],
+            [
+              page.startsWith("Home") ? alphaAt(top, SAFE_TOP + 170, y) : 0,
+              GROUND,
+            ],
           ];
           for (let x = x0; x < x1; x += 1) {
             const i = (y * W + x) * 3;
             under.push(
               luminance(
-                GROUND.map((g, c) =>
-                  shades.reduce((v, a) => v * (1 - a) + g * a, data[i + c])
+                [0, 1, 2].map((c) =>
+                  shades.reduce(
+                    (v, [a, to]) => v * (1 - a) + to[c] * a,
+                    data[i + c]
+                  )
                 )
               )
             );
