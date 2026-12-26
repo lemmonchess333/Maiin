@@ -674,7 +674,13 @@ export const FEATURES: Feature[] = [
     id: "exercise-history",
     title: "An exercise's history (Bench Press)",
     needs: "signed-in",
-    sources: ["src/pages/ExerciseHistory.tsx", "src/lib/prTracking.ts"],
+    sources: [
+      "src/pages/ExerciseHistory.tsx",
+      "src/components/analytics/ExerciseProgressChart.tsx",
+      "src/lib/lineDrawing.ts",
+      "src/lib/setResult.ts",
+      "src/lib/prTracking.ts",
+    ],
     route: "/history/exercise/:name",
     /* The h1 is the URL's own name, so it draws on any name; the two
        cards below draw only from saved sessions (ExerciseHistory.tsx:
@@ -689,11 +695,17 @@ export const FEATURES: Feature[] = [
         see: { role: "heading", name: "Recent sessions", exact: true },
         timeoutMs: 30_000,
       },
-      { see: { text: /^4 × [\d.]+ kg × 8$/ } },
+      { see: { text: /^4\s?sets · [\d.]+\s?kg\s?×\s?8$/ } },
+      /* A tap on the middle of the line chooses the session there, and it
+         stays chosen: the way back to the latest is offered. */
+      { click: { css: '[data-testid="exercise-progress-scrub-surface"]' } },
+      { see: { role: "button", name: "Latest", exact: true } },
     ],
     expected:
-      "Bench Press's estimated max, its chart and recent sessions, one line " +
-      "each (4 × 60 kg × 8), with a gold Best on the one that stands.",
+      "Bench Press's estimated max on the session tapped in the middle of " +
+      "its line, that point ringed and lit with its date in a pill, the " +
+      "row under it naming the same day, and recent sessions, one line " +
+      "each (4 sets · 60 kg × 8), with a gold Best on the one that stands.",
   },
   {
     id: "form-guide",

@@ -298,10 +298,15 @@ Two pages that are all words, checking the inbox and the health agreement,
 have the purple behind their top (`page-light`). Never on a card of the
 person's data.
 
-**One figure has a light behind it** (§14bb): the body Progress opens with, soft
-and lilac (`story-light`), and only while its muscles are lit, so it says the
-body is showing something. It comes up with them and is never there while they
-wait. No other hero or figure takes one (DS6 stands).
+**Two things have a light behind them** (§14bb), soft and lilac: the body
+Progress opens with (`story-light`), only while its muscles are lit, and the one
+point chosen on a lift's line. Each says "this is what is being shown", so there
+is never one on something that waits, and never two on a screen. No other hero
+or figure takes one (DS6 stands).
+
+**A chosen point stays chosen** (§14bb). On a chart that opens what it draws, the
+page's own figure and words follow the point, nothing pops up beside the finger,
+and it is still chosen when the finger lifts.
 
 **A page of several reads shows each as it lands** (§14bb). Every row and card
 waits for its own data, in its own grey shape (`LineBar thin` on the flat page),

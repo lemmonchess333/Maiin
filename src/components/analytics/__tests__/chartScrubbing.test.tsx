@@ -30,6 +30,7 @@ vi.mock("recharts", () => {
   };
 });
 
+import { useState } from "react";
 import ExerciseProgressChart from "../ExerciseProgressChart";
 import PerformanceIndexChart from "../PerformanceIndexChart";
 
@@ -54,45 +55,131 @@ function mockBox(el: HTMLElement, width: number, height = 180) {
 }
 
 describe("thumb-free touch scrubbing on progress & score charts", () => {
-  it("ExerciseProgressChart pins date, value, delta, and Best chip on scrub with haptic ticks", () => {
-    render(
-      <ExerciseProgressChart
-        accent={THEME.lifting}
-        metricLabel="Max weight"
-        unit="kg"
-        data={[
-          { date: "2026-08-01", value: 80, isPR: false },
-          { date: "2026-08-08", value: 85, isPR: false },
-          { date: "2026-08-15", value: 90, isPR: true },
-        ]}
-      />
-    );
+  /* The one lift's chart chooses instead: what is chosen stays when the
+     finger lifts, and the page's own figure says it (owner, 26 December
+     2026, §14bb). */
+  describe("ExerciseProgressChart", () => {
+    const DATA = [
+      { id: "a", date: "2026-08-01", value: 80, isPR: false },
+      { id: "b", date: "2026-08-08", value: 85, isPR: false },
+      { id: "c", date: "2026-08-15", value: 90, isPR: true },
+      { id: "d", date: "2026-08-22", value: 88, isPR: false },
+      { id: "e", date: "2026-08-29", value: 89, isPR: false },
+    ];
+    function Chosen({ onChoose }: { onChoose?: (i: number) => void }) {
+      const [chosen, setChosen] = useState(DATA.length - 1);
+      return (
+        <ExerciseProgressChart
+          accent={THEME.lifting}
+          metricLabel="Max weight"
+          unit="kg"
+          data={DATA}
+          chosen={chosen}
+          onChoose={(i) => {
+            setChosen(i);
+            onChoose?.(i);
+          }}
+        />
+      );
+    }
+    const chosen = () =>
+      document
+        .querySelector("[data-chosen-point]")!
+        .getAttribute("data-chosen-point");
+    // The plot is 40 px in from the left and 14 from the right: 200 wide.
+    const surface = () => {
+      const el = screen.getByTestId("exercise-progress-scrub-surface");
+      mockBox(el, 254);
+      return el;
+    };
 
-    expect(screen.queryByTestId("exercise-scrub-readout")).toBeNull();
-    const surface = screen.getByTestId("exercise-progress-scrub-surface");
-    // Plot width = 252 - 40 - 12 = 200
-    mockBox(surface, 252);
+    it("follows a finger with a tick a session, and keeps the one it leaves on", () => {
+      const onChoose = vi.fn();
+      render(<Chosen onChoose={onChoose} />);
+      const el = surface();
+      fireEvent.pointerDown(el, {
+        clientX: 240,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      fireEvent.pointerMove(el, {
+        clientX: 190,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      expect(chosen()).toBe("d");
+      expect(hapticMock).toHaveBeenCalledWith("select");
+      fireEvent.pointerMove(el, {
+        clientX: 141,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      expect(chosen()).toBe("c");
+      fireEvent.pointerUp(el, {
+        clientX: 141,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      expect(chosen()).toBe("c");
+      expect(screen.getByTestId("chosen-date")).toHaveTextContent("15 Aug");
+      // Nothing is asked for twice.
+      expect(onChoose.mock.calls).toEqual([[3], [2]]);
+    });
 
-    // Drag to last point (PR, +10 kg vs start)
-    fireEvent.pointerDown(surface, { clientX: 240, clientY: 80, pointerId: 1 });
-    const readout = screen.getByTestId("exercise-scrub-readout");
-    expect(readout.textContent).toContain("90 kg");
-    expect(readout.textContent).toContain("+10 kg");
-    expect(readout.textContent).toContain("Best");
-    expect(hapticMock).toHaveBeenCalledWith("select");
+    it("chooses the nearest session on a tap", () => {
+      render(<Chosen />);
+      const el = surface();
+      fireEvent.pointerDown(el, {
+        clientX: 95,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      // Not yet: it may be the start of a scroll.
+      expect(chosen()).toBe("e");
+      fireEvent.pointerUp(el, {
+        clientX: 95,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      expect(chosen()).toBe("b");
+    });
 
-    // Drag back to first point (80 kg, no delta or Best)
-    fireEvent.pointerMove(surface, { clientX: 40, clientY: 80, pointerId: 1 });
-    expect(screen.getByTestId("exercise-scrub-readout").textContent).toContain(
-      "80 kg"
-    );
-    expect(
-      screen.getByTestId("exercise-scrub-readout").textContent
-    ).not.toContain("Best");
+    it("leaves the choice alone when the touch becomes a scroll", () => {
+      render(<Chosen />);
+      const el = surface();
+      fireEvent.pointerDown(el, {
+        clientX: 95,
+        clientY: 80,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      fireEvent.pointerMove(el, {
+        clientX: 96,
+        clientY: 95,
+        pointerId: 1,
+        isPrimary: true,
+      });
+      fireEvent.pointerCancel(el, { pointerId: 1, isPrimary: true });
+      expect(chosen()).toBe("e");
+      expect(hapticMock).not.toHaveBeenCalled();
+    });
 
-    // Release clears readout
-    fireEvent.pointerUp(surface, { pointerId: 1 });
-    expect(screen.queryByTestId("exercise-scrub-readout")).toBeNull();
+    it("keeps the gold best on the line while another is chosen", () => {
+      const { container } = render(<Chosen />);
+      expect(container.querySelector("[data-best-point]")).not.toBeNull();
+      fireEvent.change(screen.getByRole("slider"), { target: { value: "2" } });
+      expect(chosen()).toBe("c");
+      expect(screen.getByRole("slider")).toHaveAttribute(
+        "aria-valuetext",
+        "15 Aug, 90 kg, best"
+      );
+    });
   });
 
   it("PerformanceIndexChart pins weekly score and Lift/Run/Recovery breakdown while scrubbing", () => {

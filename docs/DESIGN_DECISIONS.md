@@ -1356,3 +1356,13 @@ The next five of the twenty-three agreed drawings: Progress with part of its dat
 - **A list that did not load is not a nought.** "This period" said "0 km run" and called a count of lifts "sessions" when the runs failed, and Lifetime said 0 km and 0 runs. Both show a dash and say which list they need; the training calendar says some days are blank; Fitness and form, which needs both lists, is not drawn.
 - **The numbers under the headline have a name**: "What went up" when they all did, "Then and now" when they did not, "Last time" and "So far" for someone away or in their first weeks.
 - **Kept, not drawn**: Performance with Score details and Fitness and form, This period and its ranges, the weekly review, the training calendar, Lifetime, Bests, All sessions, and day one.
+
+**Looking closely at one lift.**
+
+- **The chosen session stays.** A finger along the line, or a tap, chooses a session, and it is still chosen when the finger lifts. The page's big figure, the sentence under it and the row under the chart all follow it, so nothing pops up beside the finger (a small readout over the chart said it before, and went as the finger did). A light tick at each session crossed; the figure rolls. "Latest" goes back, and is there only once an older one is chosen.
+- **The point says which it is**: a dashed line, a ringed dot with a soft lilac light behind it, and its date in a pill on the axis. This is the second light behind data the owner allows (§14o); it is on the one chosen point. The gold best stays gold while another is chosen.
+- **The row under the chart is that session**: its workout, its day and "4 sets · 77.5 kg × 6", and it opens that workout by its id, so two sessions on one day are two points. Sets that were not equal read "5 sets · top 80 kg × 8", so the two never look the same. Recent sessions says it the same way.
+- **One session draws where the line will go**: "One session so far. Your next one starts the line." It is not called a best, there being nothing to beat.
+- **The movement stands beside its name** on the page, with no tile behind it; one with no drawing shows the muscles it works.
+- **Drawn by us, not by Recharts**, because the chosen point has to know where the line is (`lineDrawing.ts`). The line never bends past a session, so it cannot draw a best nobody lifted.
+- **Kept, not drawn**: Form and Leaderboard, the bests as the chart's switch, the ranges with their Pro locks, Bests by reps, Weights for your level, Recent sessions, the sentence a screen reader hears. A slider with a stop a session makes the same choice by keyboard or VoiceOver.
