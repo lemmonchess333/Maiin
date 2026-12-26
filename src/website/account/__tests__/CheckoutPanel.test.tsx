@@ -21,7 +21,8 @@ const unpaid = (over: Partial<State<"unpaid">>): State<"unpaid"> => ({
 const two = (over: Partial<State<"twoPlans">> = {}): State<"twoPlans"> => ({
   s: "twoPlans",
   here: until,
-  appStore: "2027-01-24T09:00:00.000Z",
+  // Noon where the test runs: the page gives the reader's own day.
+  appStore: new Date(2027, 0, 24, 12).toISOString(),
   payment: null,
   portal: true,
   ...over,

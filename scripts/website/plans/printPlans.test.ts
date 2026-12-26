@@ -72,8 +72,23 @@ const CHANGED =
 
 const KEYS: PlanKey[] = ["5k", "10k", "half", "marathon"];
 let seasons: Record<PlanKey, PrintedSeason>;
-/** The files checked so far and their text, for the tests after. */
-const written = new Map<string, string>([["types.ts", ""]]);
+/** Every file of figures and its text, worked out once however the tests are
+ *  ordered. */
+const print = {
+  week: once(() => weekFiles(seasons["10k"])),
+  plans: once(() => planFiles(seasons)),
+  planner: once(() => plannerFile(seasons)),
+  lists: once(() => listFiles()),
+};
+function once(make: () => Files): () => Promise<Files> {
+  let files: Promise<Files> | undefined;
+  return () => (files ??= formatFiles(make()));
+}
+const everyFile = async (): Promise<Files> =>
+  Object.assign(
+    {},
+    ...(await Promise.all(Object.values(print).map((f) => f())))
+  );
 
 beforeAll(() => {
   seasons = Object.fromEntries(KEYS.map((k) => [k, seasonOf(k)])) as Record<
@@ -82,10 +97,9 @@ beforeAll(() => {
   >;
 }, 120_000);
 
-async function check(files: Files) {
+function check(files: Files) {
   const changed: string[] = [];
-  for (const [name, text] of Object.entries(await formatFiles(files))) {
-    written.set(name, text);
+  for (const [name, text] of Object.entries(files)) {
     const path = resolve(DATA, name);
     if (PRINT) writeFileSync(path, text);
     else if (readFileSync(path, "utf8") !== text) changed.push(name);
@@ -95,26 +109,25 @@ async function check(files: Files) {
 
 describe("the website's figures are what the app prints", () => {
   it("the told week, its food and what comes up", async () => {
-    await check(weekFiles(seasons["10k"]));
+    check(await print.week());
   }, 120_000);
 
   it("the four plans", async () => {
-    await check(planFiles(seasons));
+    check(await print.plans());
   }, 120_000);
 
   it("the planner's sixteen weeks", async () => {
-    await check(plannerFile(seasons));
+    check(await print.planner());
   }, 120_000);
 
   it("paces, race day, races and counts", async () => {
-    await check(listFiles());
+    check(await print.lists());
   }, 120_000);
 
-  it("no figures file is left that nothing writes", () => {
-    // Only a run of the whole file has written them all.
-    if (written.size > 10)
-      expect(readdirSync(DATA).filter((f) => !written.has(f))).toEqual([]);
-  });
+  it("no figures file is left that nothing writes", async () => {
+    const known = new Set(["types.ts", ...Object.keys(await everyFile())]);
+    expect(readdirSync(DATA).filter((f) => !known.has(f))).toEqual([]);
+  }, 120_000);
 });
 
 const sessionsOf = (week: SiteWeek) => week.days.flatMap((d) => d.sessions);
@@ -199,12 +212,12 @@ describe("the figures read well and agree with each other", () => {
     expect(rest.every((d) => d.carbs < most.carbs)).toBe(true);
   });
 
-  it("nothing printed uses a word the site leaves out", () => {
-    for (const [name, text] of written) {
+  it("nothing printed uses a word the site leaves out", async () => {
+    for (const [name, text] of Object.entries(await everyFile())) {
       const words = [...text.matchAll(/(?:name|short|line|about): "([^"]*)"/g)]
         .map((m) => m[1])
         .join("\n");
       expect(words, name).not.toMatch(/taper|deload|!|—|\d(?:kg|km|min)\b/i);
     }
-  });
+  }, 120_000);
 });

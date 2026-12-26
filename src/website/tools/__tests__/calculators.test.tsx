@@ -1,12 +1,13 @@
 /**
- * The four calculators as a visitor meets them: a worked example in the
- * HTML, a link that carries its figures after the `#`, boxes that take a
- * keyboard, and the limits said where they apply.
+ * The four calculators as a visitor meets them: a link that carries its
+ * figures after the `#`, boxes that take a keyboard, and the limits said
+ * where they apply. Their HTML is read in `calculatorsHtml.test.tsx`: a page
+ * drawn for the server leaves its router behind for the next one drawn here.
  */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { restoreRealTimers } from "@/test/fakeTimers";
-import { renderPage } from "@/website/prerender";
 import CalorieTool from "@/website/tools/CalorieTool";
 import MaxTool from "@/website/tools/MaxTool";
 import PaceBelow from "@/website/tools/PaceBelow";
@@ -15,7 +16,7 @@ import PlateTool from "@/website/tools/PlateTool";
 
 const show = (tool: React.ReactElement, address = "") => {
   window.history.replaceState(null, "", `/tools${address}`);
-  return render(tool);
+  return render(<MemoryRouter>{tool}</MemoryRouter>);
 };
 /** The one answer a calculator announces. */
 const answer = () =>
@@ -27,34 +28,6 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   restoreRealTimers();
   window.history.replaceState(null, "", "/");
-});
-
-const text = (html: string) =>
-  html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ");
-
-describe("the page before any script", () => {
-  it.each([
-    ["/tools", ["55:00", "89 to 98 kg", "2,427 kcal", "82.5 kg"]],
-    ["/tools/pace-calculator", ["6:31 to 7:20 /km", "2:01:21"]],
-    ["/tools/one-rep-max", ["89 to 98 kg", "No estimate past 15 reps"]],
-    [
-      "/tools/calorie-calculator",
-      [
-        "2,427",
-        "For adults of 18 and over.",
-        "ask a doctor or dietitian",
-        "Mifflin-St Jeor",
-      ],
-    ],
-    ["/tools/plate-calculator", ["25, 5 and 1.25 kg", "42.5 kg × 5"]],
-  ])("%s holds a worked example", async (path, words) => {
-    restoreRealTimers();
-    const html = text(await renderPage(path));
-    for (const word of words) expect(html).toContain(word);
-  });
 });
 
 describe("the pace calculator", () => {
