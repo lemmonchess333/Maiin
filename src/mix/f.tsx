@@ -89,7 +89,7 @@ function Meal({ kind, name, kcal, meta, macros, last }: { kind: FoodArtKind; nam
     </div>
   );
 }
-const Log = ({ fri }: { fri?: boolean }) => (
+const Log = ({ fri, run }: { fri?: boolean; run?: boolean }) => (
   <>
     <div className="mt-6 flex items-baseline justify-between">
       <h2 className="text-[20px] font-bold">{fri ? "Friday’s log" : "Today’s log"}</h2>
@@ -100,6 +100,7 @@ const Log = ({ fri }: { fri?: boolean }) => (
     <div className="mt-1">
       {fri && <Meal kind="protein" name="Beef chilli and rice" kcal="735" meta="Dinner · 19:19" macros="55g P · 79g C · 22g F" />}
       <Meal kind="salad" name="Tuna and bean salad" kcal="575" meta="Lunch · 13:13" macros="38g P · 68g C · 17g F" />
+      {run && (
       <div className="flex items-center gap-3.5">
         <span className="flex size-[52px] shrink-0 items-center justify-center rounded-[14px] bg-running/15 text-running-strong">
           <RunIcon className="size-[26px]" />
@@ -115,24 +116,13 @@ const Log = ({ fri }: { fri?: boolean }) => (
           <ChevronRight className="size-5 text-muted-foreground" />
         </div>
       </div>
+      )}
       <Meal kind="bowl" name="Oats, whey and berries" kcal="585" meta="Breakfast · 07:10" macros="38g P · 70g C · 17g F" last />
     </div>
   </>
 );
 const Below = () => (
   <>
-    <Card className="mt-3 flex items-center gap-3 px-4 py-3.5">
-      <div className="flex-1">
-        <p className="whitespace-nowrap text-[17px] font-bold leading-snug">What fits the rest of today</p>
-        <p className="text-[14px] text-muted-foreground">3 foods you’ve logged before</p>
-      </div>
-      <span className="flex">
-        {(["eggs", "protein", "plate"] as const).map((k, i) => (
-          <Food key={k} kind={k} className={cn("size-[32px] rounded-full ring-2 ring-card", i > 0 && "-ml-2.5")} />
-        ))}
-      </span>
-      <ChevronRight className="size-5 text-muted-foreground" />
-    </Card>
     <Card className="mt-3 px-4 py-3.5">
       <div className="flex items-center gap-2">
         <WaterIcon filled className="size-[19px] text-teal" />
@@ -156,10 +146,10 @@ const Below = () => (
     </Card>
   </>
 );
-const Page = ({ fri }: { fri?: boolean }) => (
+const Page = ({ fri, run }: { fri?: boolean; run?: boolean }) => (
   <>
     <Top />
-    <Log fri={fri} />
+    <Log fri={fri} run={run} />
     <Below />
   </>
 );
@@ -170,8 +160,13 @@ export const SFtop = () => (
   </Shell>
 );
 export const SFlog = () => (
-  <Shell scroll={452}>
+  <Shell scroll={300}>
     <Page />
+  </Shell>
+);
+export const SFlogrun = () => (
+  <Shell scroll={392}>
+    <Page run />
   </Shell>
 );
 
@@ -237,7 +232,7 @@ const SheetHead = ({ title, sub }: { title: ReactNode; sub?: ReactNode }) => (
 );
 export const SFmine = () => (
   <Shell
-    scroll={516}
+    scroll={300}
     over={
       <>
         <SheetHead title="My foods and recipes" sub="Save a food or recipe once, then log it in one tap." />
