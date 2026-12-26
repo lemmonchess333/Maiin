@@ -38,3 +38,30 @@ export const SnowMap = () => {
   }, []);
   return <p>map</p>;
 };
+
+/** A clean map round the test run's start, 5.5 m to the pixel, for the zone. */
+export const SnowZone = () => {
+  useEffect(() => {
+    let gone = () => {};
+    void (async () => {
+      const maplibregl = await import("maplibre-gl");
+      await import("@/lib/maplibreWorker");
+      await import("maplibre-gl/dist/maplibre-gl.css");
+      const { basemapStyle, dressBasemap } = await import("@/lib/basemap");
+      const dark = document.documentElement.classList.contains("dark");
+      const at = pts[0] as { lat: number; lon: number };
+      const map = new maplibregl.Map({
+        container: document.getElementById("zone")!,
+        style: basemapStyle(dark),
+        center: [at.lon, at.lat],
+        zoom: Math.log2((78271.517 * Math.cos((at.lat * Math.PI) / 180)) / 5.5),
+        attributionControl: false,
+      });
+      dressBasemap(map, dark);
+      map.on("idle", () => ((window as unknown as { idle: boolean }).idle = true));
+      gone = () => map.remove();
+    })();
+    return () => gone();
+  }, []);
+  return <div id="zone" style={{ width: 720, height: 760 }} />;
+};
