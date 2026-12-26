@@ -6,6 +6,8 @@ import { BodyWeightIcon, StreakIcon, WaterIcon } from "@/components/icons/Tropos
 import { cn } from "@/lib/utils";
 import push from "@/assets/home/home-push-incline-press.webp";
 import run from "@/assets/home/home-run-city-night.webp";
+import underpass from "@/assets/welcome/welcome-5-underpass.webp";
+import pullUp from "@/assets/welcome/welcome-4-pull-up.webp";
 import { Card, Dial, Face, Macros, Pill, StatusBar, TabBar, Title } from "./kit";
 
 const light = () => !document.documentElement.classList.contains("dark");
@@ -68,45 +70,47 @@ function Second() {
   );
 }
 
+/* Their week card (the owner's pick, 26 December): a heading, the count
+   beside it, brighter bars and more air. Ours adds the split day. */
 const BAR: Record<string, string> = {
-  both: "bg-[linear-gradient(90deg,hsl(var(--lifting))_50%,hsl(var(--running))_50%)]",
-  lift: "bg-lifting",
-  run: "bg-running",
-  rest: "bg-muted track-cut",
-  nextlift: "border-2 border-lifting",
-  nextrun: "border-2 border-running/70",
+  both: "bg-[linear-gradient(90deg,var(--l)_50%,var(--r)_50%)]",
+  lift: "bg-(--l)",
+  run: "bg-(--r)",
+  rest: "bg-muted-foreground/22",
+  nextlift: "border-2 border-(--l) bg-background",
+  nextrun: "border-2 border-(--r) bg-background",
+  laterlift: "border-2 border-(--l)/65 bg-background",
+  laterrun: "border-2 border-(--r)/65 bg-background",
 };
-function Week({ two }: { two?: boolean }) {
-  const d = ["both", "rest", "lift", "run", "rest", two ? "two" : "nextlift", "nextrun"];
+function Week({ two, runDay }: { two?: boolean; runDay?: boolean }) {
+  const d = runDay
+    ? ["both", "rest", "lift", "run", "rest", "nextrun", "laterlift"]
+    : ["both", "rest", "lift", "run", "rest", two ? "two" : "nextlift", "laterrun"];
   return (
-    <Card className="px-4 pb-3 pt-3.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[17px]">
-          <b className="text-[24px] leading-none">4</b> <span className="text-muted-foreground">of {two ? 7 : 6} sessions</span>
-        </p>
-        <p className="text-right text-[16px] font-medium">Pull A on Monday</p>
+    <Card className="px-[18px] pb-4 pt-[18px] [--l:hsl(var(--lifting))] [--r:hsl(var(--running))] dark:[--l:#9484f6] dark:[--r:#ef8197]">
+      <div className="flex items-baseline justify-between">
+        <p className="text-[19px] font-bold leading-none">This week</p>
+        <p className="text-[16px] leading-none text-muted-foreground">4 of {two ? 7 : 6} sessions</p>
       </div>
-      <div className="mt-3 flex justify-between">
+      <div className="mt-4 flex justify-between">
         {["M", "T", "W", "T", "F", "S", "S"].map((l, i) => (
-          <span key={i} className="flex w-[41px] flex-col items-center gap-1.5 text-[15px] font-medium text-muted-foreground">
+          <span key={i} className="flex w-[42px] flex-col items-center gap-2 text-[16px] font-medium text-muted-foreground">
             <span className={cn("flex size-[27px] items-center justify-center", i === 5 && "rounded-full bg-foreground font-bold text-background")}>{l}</span>
             {d[i] === "two" ? (
-              <span className="flex h-[14px] w-full overflow-hidden rounded-full">
-                <span className="flex-1 rounded-l-full border-2 border-r-0 border-lifting" />
-                <span className="flex-1 rounded-r-full border-2 border-l-0 border-running" />
+              <span className="flex h-[15px] w-full">
+                <span className="flex-1 rounded-l-full border-2 border-r-0 border-(--l) bg-background" />
+                <span className="flex-1 rounded-r-full border-2 border-l-0 border-(--r) bg-background" />
               </span>
             ) : (
-              <span className={cn("h-[14px] w-full rounded-full", BAR[d[i]])} />
+              <span className={cn("h-[15px] w-full rounded-full", BAR[d[i]])} />
             )}
           </span>
         ))}
       </div>
-      <div className="mt-3 flex items-center justify-between border-t border-border pt-2.5 text-[16px]">
-        <span className="text-muted-foreground">
-          Food logged <b className="text-foreground">5</b> of 7 days
-        </span>
+      <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5 text-[16px]">
+        <span className="text-muted-foreground">Food logged on 5 days</span>
         <span className="flex items-center gap-1 font-semibold">
-          Weekly review <ChevronRight className="size-4" />
+          Weekly review <ChevronRight className="size-[18px]" />
         </span>
       </div>
     </Card>
@@ -239,7 +243,69 @@ function Home({ two, water, hidden, scroll = 0 }: { two?: boolean; water?: "half
   );
 }
 export const SHtop = () => <Home />;
-export const SHlow = () => <Home scroll={380} />;
+export const SHlow = () => <Home scroll={398} />;
 export const SHtwo = () => <Home two />;
-export const SHzero = () => <Home scroll={380} water="zero" hidden />;
-export const SHadded = () => <Home scroll={380} water="added" />;
+export const SHzero = () => <Home scroll={398} water="zero" hidden />;
+export const SHadded = () => <Home scroll={398} water="added" />;
+
+/* Light mode with daylight photographs (the Daylight brief). */
+type Day = { src: string; up: number; scale?: number; sport: "lift" | "run"; facts: string; name: string; size: number; line: string; sub: string; act: string };
+const EASY: Day = { src: underpass, up: 34, sport: "run", facts: "Run · about 30 min", name: "Easy run", size: 54, line: "5:49–6:33 /km", sub: "You can still talk", act: "Start run" };
+const PULL: Day = { src: pullUp, up: 62, sport: "lift", facts: "Back and biceps · about 48 min", name: "Pull B", size: 58, line: "Pull-Ups 3 × 8", sub: "↑ 1 rep more than last time", act: "Start workout" };
+
+function DayHero({ d }: { d: Day }) {
+  return (
+    <div className="relative overflow-hidden rounded-b-[28px] bg-white shadow-[0_1px_0_rgb(0_0_0/.05),0_14px_28px_-20px_rgb(24_24_44/.35)]" style={{ height: START + 20 }}>
+      <img src={d.src} alt="" className="absolute left-1/2 max-w-none -translate-x-1/2" style={{ top: -d.up, width: 393 * (d.scale ?? 1) }} />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(to bottom, rgb(255 255 255 / 0) 232px, rgb(255 255 255 / .3) 292px, rgb(255 255 255 / .68) 344px, rgb(255 255 255 / .88) 388px, rgb(255 255 255 / .97) 436px, #fff 480px), linear-gradient(to bottom, rgb(255 255 255 / .72) 0, rgb(255 255 255 / .5) 84px, rgb(255 255 255 / 0) 132px)",
+        }}
+      />
+      <div className="absolute inset-x-4 top-[56px] flex items-center gap-2">
+        <BrandMark className="h-[19px] text-foreground" />
+        <span className="flex-1 text-[17px] font-bold">Sat 26 Dec</span>
+        <span className="flex h-9 items-center gap-1.5 rounded-full bg-white/85 px-3 text-[16px] font-bold shadow-[0_0_0_.5px_rgb(0_0_0/.1)]">
+          <StreakIcon filled className="size-[18px] text-lifting" /> 12
+        </span>
+        <Face who="jo" className="size-9" />
+      </div>
+      <div className="absolute inset-x-4" style={{ bottom: 20 }}>
+        <p className="flex items-center gap-2 text-[17px] font-semibold">
+          <span className={cn("size-[9px] rounded-full", d.sport === "run" ? "bg-running" : "bg-lifting")} /> {d.facts}
+        </p>
+        <Title size={d.size} className="mt-2 !text-foreground">
+          {d.name}
+        </Title>
+        <p className="mt-3 text-[17px] font-bold">{d.line}</p>
+        <p className="mt-0.5 text-[16px] text-foreground/75">{d.sub}</p>
+        <div className="mt-4 flex gap-2.5">
+          <span className="flex h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-foreground text-[17px] font-semibold text-background">
+            <Play className="size-[17px] fill-current" /> {d.act}
+          </span>
+          <span className="flex size-[52px] items-center justify-center rounded-full bg-muted">
+            <List className="size-[22px]" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+const DayHome = ({ d, scroll = 0 }: { d: Day; scroll?: number }) => (
+  <div className="relative h-[852px] w-[393px] overflow-hidden bg-background text-foreground">
+    <StatusBar />
+    <div style={{ transform: `translateY(${-scroll}px)` }}>
+      <DayHero d={d} />
+      <div className="px-4 pt-4">
+        <Week runDay={d.sport === "run"} />
+        <FoodCard />
+        <Tiles />
+      </div>
+    </div>
+    <TabBar active={0} />
+  </div>
+);
+export const SHeasy = () => <DayHome d={EASY} />;
+export const SHpull = () => <DayHome d={PULL} />;
