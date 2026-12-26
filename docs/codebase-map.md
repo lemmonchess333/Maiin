@@ -123,7 +123,7 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsNutrition.tsx`       | `/settings/nutrition`              | Nutrition section — targets, adaptive TDEE, the way into Your pantry                        |
 | `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)                        |
 | `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)              |
-| `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                                     |
+| `settings/SettingsHealth.tsx`          | `/settings/health`                 | What Tropos reads from Health, and writes there; what is waiting (ADR-0007, §14ba)          |
 | `settings/SettingsWidgets.tsx`         | `/settings/widgets`                | Widgets — the three drawn from Home's last figures, and how to add one                      |
 | `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                               |
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)                    |

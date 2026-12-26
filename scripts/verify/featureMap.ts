@@ -160,7 +160,7 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "sign-in-form",
-    title: "Sign-in form",
+    title: "Sign-in form, and Forgot password over it",
     needs: "signed-out",
     sources: ["src/pages/Login.tsx", "src/components/auth/**"],
     route: "*",
@@ -175,10 +175,18 @@ export const FEATURES: Feature[] = [
       { see: { css: "#login-password" } },
       { see: { css: 'button[type="submit"]' } },
       { absent: { role: "button", name: /create account/i } },
+      { absent: { css: '[role="alert"]' } },
+      /* With no address typed it asks for one, on a screen of its own over
+         the form; nothing is sent. */
+      { click: { role: "button", name: "Forgot password?" } },
+      { see: { role: "heading", name: "Reset your password", level: 1 } },
+      { see: { css: "#reset-email" } },
     ],
     expected:
-      "The drawn lifter facing the reader, the email and password fields, " +
-      "and a Sign in button; no error text before anything is typed.",
+      "The drawn lifter facing the reader, the email and password fields " +
+      "and a Sign in button, with no error text before anything is typed. " +
+      "Then Forgot password’s own screen: Reset your password, one email " +
+      "field with the cursor in it, and Send reset link at the foot.",
   },
   {
     /* Get started opened a sign-up form until A6 (#3487, 2026-11-22): it

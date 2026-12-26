@@ -3,17 +3,22 @@ import {
   BodyWeightIcon,
   LiftIcon,
   RunIcon,
-  ThemeIcon,
 } from "@/components/icons/TroposIcons";
 import AccordionSection from "@/components/AccordionSection";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toggle } from "@/components/ui/Toggle";
 import HapticsGroup from "@/components/settings/HapticsGroup";
-import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import {
+  SettingsChoice,
+  SettingsGroup,
+  SettingsRow,
+} from "@/components/settings/SettingsList";
+import UnitsExample from "@/components/settings/UnitsExample";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
 import type { UserProfile } from "@/lib/auth";
 import type { ThemePreference } from "@/lib/themePreference";
+import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 
 interface UnitsAppearanceSectionProps {
@@ -33,12 +38,10 @@ interface UnitsAppearanceSectionProps {
   inline?: boolean;
 }
 
-/* Two-way switches show both options; body weight and theme offer three
-   options and take a slightly wider track so each touch target stays
-   comfortable. */
+/* Two-way switches show both options; body weight offers three and takes a
+   slightly wider track so each touch target stays comfortable. */
 const CONTROL = "w-[124px] shrink-0";
 const WEIGHT_CONTROL = "w-[156px] shrink-0";
-const THEME_CONTROL = "w-[196px] shrink-0";
 
 export default function UnitsAppearanceSection({
   profile,
@@ -57,14 +60,22 @@ export default function UnitsAppearanceSection({
       subtitle="Weight, distance, height, theme"
     >
       <div className="space-y-6">
-        <SettingsGroup title="Units">
+        <UnitsExample
+          distance={resolveDistanceUnit(profile.preferredDistanceUnit)}
+          load={liftUnit}
+        />
+        <SettingsGroup
+          title="Units"
+          footer="Only how figures read. Your sessions stay the same, and spoken cues follow Distance & pace."
+        >
           <SettingsRow
             icon={BodyWeightIcon}
+            tone="body"
             label="Body weight"
-            description="Weigh-ins and goal weight"
             trailing={
               <SegmentedControl
                 className={WEIGHT_CONTROL}
+                size="sm"
                 ariaLabel="Body weight unit"
                 options={[
                   { value: "kg", label: "kg" },
@@ -93,11 +104,12 @@ export default function UnitsAppearanceSection({
               how they read, and the plates the plan rounds to. */}
           <SettingsRow
             icon={LiftIcon}
-            label="Lifting loads"
-            description="Sets, targets, plates and bests"
+            tone="lifting"
+            label="Lifting weight"
             trailing={
               <SegmentedControl
                 className={CONTROL}
+                size="sm"
                 ariaLabel="Lifting load unit"
                 options={[
                   { value: "kg", label: "kg" },
@@ -118,11 +130,12 @@ export default function UnitsAppearanceSection({
           />
           <SettingsRow
             icon={RunIcon}
+            tone="running"
             label="Distance & pace"
-            description="Runs, splits, elevation and spoken cues"
             trailing={
               <SegmentedControl
                 className={CONTROL}
+                size="sm"
                 ariaLabel="Distance unit"
                 options={[
                   { value: "km", label: "km" },
@@ -150,6 +163,7 @@ export default function UnitsAppearanceSection({
             trailing={
               <SegmentedControl
                 className={CONTROL}
+                size="sm"
                 ariaLabel="Height unit"
                 options={[
                   { value: "cm", label: "cm" },
@@ -173,56 +187,52 @@ export default function UnitsAppearanceSection({
           />
         </SettingsGroup>
 
-        <SettingsGroup title="Appearance">
-          <SettingsRow
-            icon={ThemeIcon}
-            label="Theme"
-            trailing={
-              <SegmentedControl
-                className={THEME_CONTROL}
-                ariaLabel="Theme"
-                options={[
-                  { value: "dark", label: "Dark" },
-                  { value: "light", label: "Light" },
-                  { value: "system", label: "System" },
-                ]}
-                value={theme}
-                onChange={(next) => {
-                  if (next === theme) return;
-                  haptic("light");
-                  trackSettingsEvent("settings_toggle_changed", {
-                    toggle: "theme",
-                    value: next,
-                  });
-                  selectTheme(next);
-                }}
-              />
-            }
+        <SettingsChoice title="Appearance">
+          <SegmentedControl
+            size="sm"
+            ariaLabel="Theme"
+            options={[
+              { value: "system", label: "System" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ]}
+            value={theme}
+            onChange={(next) => {
+              if (next === theme) return;
+              haptic("light");
+              trackSettingsEvent("settings_toggle_changed", {
+                toggle: "theme",
+                value: next,
+              });
+              selectTheme(next);
+            }}
           />
-          {/* #984 "Hide the number" anti-anxiety mode. Hides the raw
+          <SettingsGroup>
+            {/* #984 "Hide the number" anti-anxiety mode. Hides the raw
               body-weight figure app-wide (home tile + Progress trend
               chart) and shows direction/trend + goal progress instead.
               OFF by default. */}
-          <SettingsRow
-            icon={EyeOff}
-            label="Hide weight number"
-            description="Show your trend, not the figure"
-            trailing={
-              <Toggle
-                label="Hide weight number"
-                checked={!!profile.hideWeightNumber}
-                onChange={() => {
-                  haptic("light");
-                  trackSettingsEvent("settings_toggle_changed", {
-                    toggle: "hide_weight_number",
-                    value: profile.hideWeightNumber ? "off" : "on",
-                  });
-                  toggleHideWeightNumber();
-                }}
-              />
-            }
-          />
-        </SettingsGroup>
+            <SettingsRow
+              icon={EyeOff}
+              label="Hide weight number"
+              description="Show your trend, not the figure"
+              trailing={
+                <Toggle
+                  label="Hide weight number"
+                  checked={!!profile.hideWeightNumber}
+                  onChange={() => {
+                    haptic("light");
+                    trackSettingsEvent("settings_toggle_changed", {
+                      toggle: "hide_weight_number",
+                      value: profile.hideWeightNumber ? "off" : "on",
+                    });
+                    toggleHideWeightNumber();
+                  }}
+                />
+              }
+            />
+          </SettingsGroup>
+        </SettingsChoice>
         <HapticsGroup />
       </div>
     </AccordionSection>

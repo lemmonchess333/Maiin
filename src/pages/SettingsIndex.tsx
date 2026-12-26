@@ -62,6 +62,7 @@ import { pageItemVariant } from "@/components/ui/pageMotion";
 import SettingsAvatar from "@/components/settings/SettingsAvatar";
 import SettingsOfflineBanner from "@/components/settings/SettingsOfflineBanner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import type { IconTone } from "@/components/ui/TintedIcon";
 import {
   NOTIFICATION_CATEGORIES,
   notificationEnabled,
@@ -80,8 +81,8 @@ interface SectionRow {
   slug: string;
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  /** Icon colour for a row that belongs to a sport or to food. */
-  tint?: string;
+  /** For a row that belongs to a sport or to food: its disc's tint. */
+  tone?: IconTone;
   /** Historical migration flag — every section is now migrated
    *  (all true). Kept so any future un-nested section is forced to
    *  make an explicit routing decision rather than silently 404ing. */
@@ -103,21 +104,21 @@ const GROUPS: SectionGroup[] = [
         slug: "lift-plan",
         label: "Lift plan",
         icon: LiftIcon,
-        tint: "text-lifting",
+        tone: "lifting",
         migrated: true,
       },
       {
         slug: "run-plan",
         label: "Run plan",
         icon: RunIcon,
-        tint: "text-running",
+        tone: "running",
         migrated: true,
       },
       {
         slug: "nutrition",
         label: "Nutrition",
         icon: FoodIcon,
-        tint: "text-nutrition",
+        tone: "nutrition",
         migrated: true,
       },
       {
@@ -381,7 +382,7 @@ export default function SettingsIndex() {
                 key={row.slug}
                 label={row.label}
                 icon={row.icon}
-                iconClassName={row.tint}
+                tone={row.tone}
                 value={rowValues[row.slug]}
                 onClick={() => navigate(`/settings/${row.slug}`)}
               />

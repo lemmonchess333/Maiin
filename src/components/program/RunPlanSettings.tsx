@@ -1800,7 +1800,7 @@ export default function RunPlanSettings({
             }
           >
             <SettingsRow
-              tone="destructive"
+              destructive
               label="Stop running"
               onClick={() =>
                 stopRefused ? setStopTried(true) : setConfirmStop(true)

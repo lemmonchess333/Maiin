@@ -9,6 +9,10 @@
  * alike. A destructive row is red text alone, no icon and no chevron (Set1:
  * "Delete account" at the foot of the Account page).
  *
+ * A row's icon stands on a small tinted disc (`TintedIcon`), its tint the
+ * row's domain and plain without one: the standard for every Settings page
+ * (owner, 26 December 2026, DESIGN_DECISIONS §14ba).
+ *
  * `SettingsItem` is the same row with nothing drawn in it, for a control
  * that needs the whole width: a segmented choice, a time, a field.
  *
@@ -23,9 +27,11 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import SectionHeading from "@/components/ui/SectionHeading";
+import TintedIcon, { type IconTone } from "@/components/ui/TintedIcon";
 
 export function SettingsGroup({
   title,
+  action,
   footer,
   compact = false,
   children,
@@ -33,6 +39,8 @@ export function SettingsGroup({
 }: {
   /** Sentence-case heading above the card. */
   title?: string;
+  /** Beside the heading, at its end: a state all its rows share. */
+  action?: ReactNode;
   /** A short note under the card. */
   footer?: ReactNode;
   /** The smaller, inset heading of a `compact` SettingsSection. */
@@ -46,25 +54,50 @@ export function SettingsGroup({
       {title && (
         <SectionHeading
           size={compact ? "compact" : "section"}
+          action={action}
           className={compact ? "px-1 leading-snug" : undefined}
         >
           {title}
         </SectionHeading>
       )}
-      <ul className="@container rounded-xl bg-card overflow-hidden surface-flat">
+      <ul
+        className={cn(
+          "@container overflow-hidden bg-card surface-flat",
+          compact ? "rounded-xl" : "rounded-2xl"
+        )}
+      >
         {children}
       </ul>
-      {footer && <p className="text-xs text-muted-foreground">{footer}</p>}
+      {footer && <p className="px-1 text-xs text-muted-foreground">{footer}</p>}
     </section>
   );
 }
 
-/* The line under a row starts where its words do: past the 16px edge, and
-   past the 20px icon and its 12px gap in a row that has one, until larger
-   text hides the icon. */
+/**
+ * One choice under its heading, on the page itself with no card round it:
+ * the theme, how much is felt. Its `SegmentedControl` is the whole width,
+ * so the options have room and the heading is their name.
+ */
+export function SettingsChoice({
+  title,
+  children,
+}: {
+  title: string;
+  /** The `SegmentedControl` (its `ariaLabel` names it), then any card of
+   *  rows that belongs with it. */
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <SectionHeading>{title}</SectionHeading>
+      {children}
+    </section>
+  );
+}
+
+/* The line under a row runs from one 16px edge to the other, under the
+   disc as well as the words, so a group reads as one card cut in rows. */
 const LINE = "row-divider [--row-start:16px]";
-const LINE_PAST_ICON =
-  "row-divider [--row-start:48px] @max-[14em]:[--row-start:16px]";
 
 /** A row that is all control: a segmented choice, a time, a field. */
 export function SettingsItem({
@@ -85,13 +118,16 @@ interface SettingsRowProps {
   /** One short line under the label. */
   description?: ReactNode;
   icon?: RowIcon;
-  /** Icon colour class, for a row that belongs to a sport or to food. */
-  iconClassName?: string;
+  /** What the row is about: the tint of its icon's disc. */
+  tone?: IconTone;
   /** The current value, right-aligned before the chevron. */
   value?: ReactNode;
-  /** An in-place control (Toggle, SegmentedControl). A row with one is
-   *  not itself a button. */
+  /** An in-place control (Toggle, SegmentedControl). */
   trailing?: ReactNode;
+  /** What a tap on the row does. With `trailing` too, the words are the
+   *  button, their chevron stands just before the control, and the control
+   *  keeps its own tap: a reminder's row opens its times, its switch turns
+   *  it off. */
   onClick?: () => void;
   /** Opens a page by its address, so the row is a link. */
   to?: string;
@@ -111,7 +147,7 @@ interface SettingsRowProps {
   expanded?: boolean;
   /** The smaller row of a `compact` SettingsSection. */
   compact?: boolean;
-  tone?: "default" | "destructive";
+  destructive?: boolean;
   disabled?: boolean;
 }
 
@@ -119,7 +155,7 @@ export function SettingsRow({
   label,
   description,
   icon: Icon,
-  iconClassName,
+  tone = "plain",
   value,
   trailing,
   onClick,
@@ -131,12 +167,10 @@ export function SettingsRow({
   chevron,
   expanded,
   compact = false,
-  tone = "default",
+  destructive = false,
   disabled,
 }: SettingsRowProps) {
-  const destructive = tone === "destructive";
-  const showChevron =
-    chevron ?? ((!!onClick || !!to) && !trailing && !destructive);
+  const showChevron = chevron ?? ((!!onClick || !!to) && !destructive);
   const chevronMark =
     showChevron &&
     (expanded === undefined ? (
@@ -153,40 +187,26 @@ export function SettingsRow({
         aria-hidden="true"
       />
     ));
-  const body = (
+  const words = (
     <>
-      {/* The icon sits bare at 20px, with no chip behind it,
-          and gives its room to the label once the row is under 14em
+      {/* The icon gives its room to the label once the row is under 14em
           (larger text on the phone): beside it "Programme" and
           "Subscription" broke mid-word. */}
       {Icon && !destructive && (
-        <Icon
-          className={cn(
-            compact ? "size-[18px]" : "size-[20px]",
-            "shrink-0 text-muted-foreground @max-[14em]:hidden",
-            iconClassName
-          )}
-          aria-hidden="true"
-        />
+        <TintedIcon icon={Icon} tone={tone} className="@max-[14em]:hidden" />
       )}
-      {/* A row with a control wraps: once the label would be narrower than
-          4em (double text on a 320px phone, beside a switch or a 124px
-          two-way control) the control drops under it, at the right, rather
-          than leaving a column too narrow for "milestones". At the designed
-          size the label has 76px or more beside the widest control, so the
-          row is one line as before. Under 13em of row (larger text) the
-          label asks for 8em, so a switch no longer leaves it a word a
-          line. Beside a value it is never narrower than its longest word:
-          the value goes under it instead ("Experience" broke before its
-          last letter beside "Intermediate" at 320px). */}
+      {/* A row with a control or a value wraps: the label is never narrower
+          than its longest word, and what stands beside it drops under it, at
+          the right, instead ("Experience" broke before its last letter beside
+          "Intermediate" at 320px, and "Distance & pace" beside km and mi).
+          Under 13em of row (larger text) the label asks for 8em, so a switch
+          no longer leaves it a word a line. */}
       <span
         className={cn(
           "flex-1",
-          trailing
-            ? "min-w-[min(100%,4em)] @max-[13em]:min-w-[min(100%,8em)]"
-            : value !== undefined
-              ? "min-w-min @max-[13em]:min-w-[min(100%,8em)]"
-              : "min-w-0"
+          trailing || value !== undefined
+            ? "min-w-min @max-[13em]:min-w-[min(100%,8em)]"
+            : "min-w-0"
         )}
       >
         {/* Hyphenates a word wider than the room left (only "Subscription"
@@ -196,7 +216,7 @@ export function SettingsRow({
         <span
           className={cn(
             compact ? "text-sm" : "text-base",
-            "block font-medium break-words hyphens-auto [-webkit-hyphenate-limit-before:5] [hyphenate-limit-chars:12]",
+            "block font-semibold break-words hyphens-auto [-webkit-hyphenate-limit-before:5] [hyphenate-limit-chars:12]",
             destructive ? "text-destructive-strong" : "text-foreground"
           )}
         >
@@ -211,6 +231,11 @@ export function SettingsRow({
         )}
         {children}
       </span>
+    </>
+  );
+  const body = (
+    <>
+      {words}
       {value !== undefined && (
         /* Shrinks to its longest word and wraps, rather than taking the
            label's room: at larger text "Trial · 12 days left" left
@@ -237,13 +262,12 @@ export function SettingsRow({
   // and accessory are: in rem they doubled at the largest text sizes and
   // broke "Notifications" mid-word on a 320pt phone.
   const rowClass = cn(
-    "w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left",
+    "w-full px-[16px] py-3 flex items-center gap-3 text-left",
+    // A row with an icon is 68px: its disc, and the air the drawings give it.
+    Icon && !destructive ? "min-h-[68px]" : "min-h-[52px]",
     (trailing || value !== undefined) && "flex-wrap gap-y-2"
   );
-  const line = cn(
-    Icon && !destructive ? LINE_PAST_ICON : LINE,
-    !divider && "after:hidden!"
-  );
+  const line = cn(LINE, !divider && "after:hidden!");
   const pressClass = cn(
     rowClass,
     "hover:bg-muted/30 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-colors disabled:opacity-50"
@@ -275,7 +299,38 @@ export function SettingsRow({
     );
   }
 
-  if (onClick && !trailing) {
+  if (onClick && trailing) {
+    /* Two controls in one row, side by side: a button inside a button is
+       neither. The words keep the row's own rule for narrow rows, so the
+       switch drops under them at the largest text. */
+    return (
+      <li className={line}>
+        <div className="flex flex-wrap items-center">
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={ariaLabel}
+            onClick={() => {
+              haptic();
+              onClick();
+            }}
+            className={cn(
+              pressClass,
+              "w-auto min-w-[min(100%,10em)] flex-1 flex-nowrap pr-[10px]"
+            )}
+          >
+            {words}
+            {chevronMark}
+          </button>
+          <span className="ml-auto flex shrink-0 py-[8px] pr-[16px]">
+            {trailing}
+          </span>
+        </div>
+      </li>
+    );
+  }
+
+  if (onClick) {
     return (
       <li className={line}>
         <button

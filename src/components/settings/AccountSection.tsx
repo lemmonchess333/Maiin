@@ -449,7 +449,7 @@ function AccountSectionContent({
         <div id={DELETE_ACCOUNT_ANCHOR} className="pt-6">
           <SettingsGroup>
             <SettingsRow
-              tone="destructive"
+              destructive
               label="Delete account"
               disabled={busy || accountDeleted}
               onClick={() => {

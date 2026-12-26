@@ -82,6 +82,6 @@ describe("SettingsSection — back-arrow behaviour", () => {
   it("back button meets the 44px touch-target floor", () => {
     renderWith(<SettingsSection title="Training">child</SettingsSection>);
     const btn = screen.getByRole("button", { name: /Back to settings/i });
-    expect(btn.className).toContain("min-h-[44px]");
+    expect(btn.className).toContain("size-[44px]");
   });
 });

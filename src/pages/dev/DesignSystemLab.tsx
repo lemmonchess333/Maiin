@@ -584,7 +584,7 @@ export default function DesignSystemLab() {
             </div>
             <div>
               <SectionLabel>Rows (row-divider)</SectionLabel>
-              {["Body weight", "Lifting loads", "Height"].map((row) => (
+              {["Body weight", "Lifting weight", "Height"].map((row) => (
                 <p key={row} className="row-divider py-3 text-base">
                   {row}
                 </p>

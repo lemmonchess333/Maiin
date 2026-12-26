@@ -16,8 +16,9 @@ interface RollingNumberProps {
  * - Renders plain text on initial mount (zero extra DOM nodes, no entrance roll).
  * - When `value` changes, right-aligns the previous and next formatted strings
  *   and rolls ONLY the digits that actually changed (`ds-digit-up` /
- *   `ds-digit-down`, transform + opacity only, 180 ms `--ease-out`, gated on
- *   `prefers-reduced-motion: no-preference`).
+ *   `ds-digit-down`, transform only, 260 ms `--ease-out`, gated on
+ *   `prefers-reduced-motion: no-preference`), each pushed in by the one
+ *   before it leaving.
  * - Mounts a single node per character slot so `textContent` and screen readers
  *   always read the exact figure once.
  */
@@ -79,14 +80,23 @@ export function RollingNumber({
     return (
       <span
         key={`d-${fromRight}-${tracker.step}`}
-        className={cn("inline-block", animClass)}
+        className="ds-digit-slot inline-block"
       >
-        {ch}
+        <span
+          data-from={prevCh !== undefined && /\d/.test(prevCh) ? prevCh : ""}
+          className={cn("relative inline-block", animClass)}
+        >
+          {ch}
+        </span>
       </span>
     );
   });
 
-  return className ? <span className={className}>{content}</span> : <>{content}</>;
+  return className ? (
+    <span className={className}>{content}</span>
+  ) : (
+    <>{content}</>
+  );
 }
 
 export default RollingNumber;

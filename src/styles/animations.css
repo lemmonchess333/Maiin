@@ -252,27 +252,61 @@
 }
 
 /* ─── ROLLING DIGIT SLOTS (RollingNumber) ─────────────────────
-   Each changed digit rolls vertically into its slot over 180 ms on
-   `--ease-out`; unchanged digits and punctuation stay still. Transform
-   and opacity only (§14h). Under Reduce Motion the digit simply updates. */
+   Each changed digit rolls into its slot over 260 ms on `--ease-out`,
+   with the digit it replaces rolling out ahead of it (§14ba): the old one
+   is drawn from `data-from` by a pseudo-element, so a screen reader and
+   `textContent` only ever have the new figure. Unchanged digits and
+   punctuation stay still. Transform only (§14h). Under Reduce Motion the
+   digit simply updates. */
 @keyframes ds-digit-up {
   from {
-    transform: translateY(35%);
-    opacity: 0.35;
+    transform: translateY(100%);
   }
   to {
     transform: translateY(0);
-    opacity: 1;
   }
 }
 @keyframes ds-digit-down {
   from {
-    transform: translateY(-35%);
-    opacity: 0.35;
+    transform: translateY(-100%);
   }
   to {
     transform: translateY(0);
-    opacity: 1;
+  }
+}
+
+/* ─── A UNIT AS IT CHANGES (UnitsExample) ─────────────────────
+   Its sport's colour, fading back to the quiet grey it rests in. */
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+@keyframes place-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes auth-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes unit-lit-run {
+  0%,
+  40% {
+    color: hsl(var(--running-strong));
+  }
+}
+@keyframes unit-lit-lift {
+  0%,
+  40% {
+    color: hsl(var(--lifting-strong));
   }
 }
 
@@ -411,11 +445,48 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  /* The slot is what clips, by `clip-path`: `overflow` would move the
+     digit's baseline off its neighbours'. */
+  .ds-digit-slot {
+    clip-path: inset(0);
+  }
   .ds-digit-up {
-    animation: ds-digit-up 180ms var(--ease-out) both;
+    animation: ds-digit-up 260ms var(--ease-out) both;
   }
   .ds-digit-down {
-    animation: ds-digit-down 180ms var(--ease-out) both;
+    animation: ds-digit-down 260ms var(--ease-out) both;
+  }
+  .ds-digit-up::before,
+  .ds-digit-down::before {
+    content: attr(data-from) / "";
+    position: absolute;
+    inset-inline: 0;
+    text-align: center;
+  }
+  .ds-digit-up::before {
+    top: -100%;
+  }
+  .ds-digit-down::before {
+    top: 100%;
+  }
+  /* A waiting card's mark turning to its tick. */
+  .tick-in {
+    animation: tick-in 240ms var(--ease-out) both;
+  }
+  /* A file's place filling from its left as the file is read. */
+  .place-in {
+    animation: place-in 240ms var(--ease-out) both;
+    transform-origin: left;
+  }
+  /* A screen opening over the one that asked for it. */
+  .auth-overlay {
+    animation: auth-overlay-in 240ms var(--ease-out) both;
+  }
+  .unit-lit-run {
+    animation: unit-lit-run 700ms var(--ease-out);
+  }
+  .unit-lit-lift {
+    animation: unit-lit-lift 700ms var(--ease-out);
   }
   .ds-stepper-tick-up-a {
     animation: ds-stepper-tick-up-a 120ms var(--ease-out) both;

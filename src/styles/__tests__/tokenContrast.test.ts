@@ -1156,3 +1156,41 @@ describe("light: every data colour reads on every ground it stands on", () => {
       ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 });
+
+/* The disc behind a settings row's icon and an attention card's (§14ba):
+   its mark reads on the wash at 3:1 or more, a graphic's floor. Read from
+   the component, so a tone added with too strong a wash fails here. */
+describe("TintedIcon: every tone's mark on its own disc", () => {
+  const tones = [
+    ...readFile("src/components/ui/TintedIcon.tsx").matchAll(
+      /^\s+(\w+): "bg-([a-z-]+)\/(\d+) text-([a-z-]+)"/gm
+    ),
+  ].map(([, tone, wash, alpha, ink]) => ({
+    tone,
+    wash,
+    alpha: Number(alpha) / 100,
+    ink,
+  }));
+
+  it("reads every tone but plain", () => {
+    expect(tones.map((t) => t.tone).sort()).toEqual([
+      "body",
+      "done",
+      "lifting",
+      "nutrition",
+      "running",
+      "waiting",
+    ]);
+  });
+
+  it.each(
+    tones.flatMap((t) =>
+      (["light", "dark"] as const).map((theme) => ({ theme, ...t }))
+    )
+  )("$tone in $theme", ({ theme, wash, alpha, ink }) => {
+    const block = theme === "light" ? lightBlock() : darkBlock();
+    const card = tokenRgb(block, "card")!;
+    const disc = over(tokenRgb(block, wash)!, card, alpha);
+    expect(contrast(tokenRgb(block, ink)!, disc)).toBeGreaterThanOrEqual(3);
+  });
+});

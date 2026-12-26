@@ -1,18 +1,13 @@
-/** Apple Health nested settings page: steps, runs added from Health, and
- *  Watch runs and export in a build with connected training. */
+/** Apple Health nested settings page: what Tropos reads from Health, and
+ *  what it writes there in a build with connected training. */
 import SettingsSection from "@/components/settings/SettingsSection";
 import HealthSection from "@/components/settings/HealthSection";
-import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 
 export default function SettingsHealth() {
   return (
     <SettingsSection
       title="Apple Health"
-      subtitle={
-        CONNECTED_TRAINING_RELEASED
-          ? "Steps, runs, Apple Watch, workout export"
-          : "Steps, and runs from Apple Health"
-      }
+      subtitle="Tropos reads only what you turn on here."
       section="health"
     >
       <HealthSection inline />

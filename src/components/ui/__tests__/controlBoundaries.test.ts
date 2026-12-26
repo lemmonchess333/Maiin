@@ -268,26 +268,27 @@ describe("a picked chip's fill is its state, at 3:1", () => {
     expect(ratio(darkCard, darkMuted)).toBeLessThan(1.3);
   });
 
-  /* On a track the picked segment is iOS's: a raised plate, white in light,
-     where a plate and its track part at about 1.2:1. So the plate is not
-     what tells which is picked: the label is the one in bold and in the
-     text colour, and both of those are held here. */
-  it("on a track, the picked label reads on its plate and is the bold one", () => {
+  /* On a track the picked segment is a solid pill of the theme's ink (owner,
+     26 December 2026, DESIGN_DECISIONS §14ba), so its fill alone tells which
+     is picked, in both themes, and every label is one weight. A quiet pill
+     (the second track on a page) is told by its label: the text colour
+     where the others are the secondary grey. */
+  it("on a track, the picked pill clears 3:1 beside the track and its label reads on it", () => {
     for (const [theme, block] of Object.entries(THEMES)) {
-      const plate = readHsl(block, "segment-thumb");
+      const pill = readHsl(block, "segment-thumb");
       const label = readHsl(block, "segment-thumb-foreground");
-      expect(ratio(label, plate), theme).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(label, pill), theme).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(pill, readHsl(block, "muted")), theme).toBeGreaterThan(3);
+      const quiet = over(
+        readHsl(block, "foreground"),
+        readHsl(block, "muted"),
+        0.15
+      );
+      expect(
+        ratio(readHsl(block, "foreground"), quiet),
+        `quiet, ${theme}`
+      ).toBeGreaterThanOrEqual(4.5);
     }
-    // Dark's plate is told from its track by its fill too.
-    expect(
-      ratio(
-        readHsl(THEMES.dark, "segment-thumb"),
-        readHsl(THEMES.dark, "muted")
-      )
-    ).toBeGreaterThanOrEqual(3);
-    const src = read("src/components/ui/SegmentedControl.tsx");
-    expect(src).toContain("font-bold dark:font-semibold");
-    expect(src).toContain("font-medium dark:font-semibold");
   });
 
   it("SegmentedControl uses the neutral pairs, with no sport fill", () => {

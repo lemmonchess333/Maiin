@@ -49,16 +49,14 @@ describe("the haptics choice", () => {
   it("says what each level plays", () => {
     render(<HapticsGroup />);
     expect(
-      screen.getByText("Buttons, sets, rests and rewards")
+      screen.getByText("Buttons, sets, rests and rewards.")
     ).toBeInTheDocument();
     choose("Key moments");
     expect(
       screen.getByText(/^Sets, rests, splits and new bests/)
     ).toBeInTheDocument();
     choose("Off");
-    expect(
-      screen.getByText("Nothing is felt on this phone")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Nothing is felt.")).toBeInTheDocument();
   });
 
   it("plays each sample as asked for, even turned off", () => {

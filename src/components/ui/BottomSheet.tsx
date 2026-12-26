@@ -11,8 +11,10 @@
  *                     (default 85vh); `sheet-surface` is the lit rim along
  *                     the top on dark (DS6, components.css)
  *   - Drag handle:   centred 40×4 pill, `sheet-handle`
- *   - Header:        `px-4 pb-3 border-b border-border/30` rendering
- *                    Drawer.Title (aria-labelledby is wired by vaul)
+ *   - Header:        the title at a group heading's size and a round
+ *                    close button, with no line under them (§14ba); the
+ *                    title is Drawer.Title (aria-labelledby is wired by
+ *                    vaul)
  *
  * vaul already provides the heavy lifting (focus trap, escape-to-
  * close, backdrop dismiss, body scroll lock, drag-to-dismiss). The
@@ -195,9 +197,9 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                <div className="flex items-start justify-between gap-[8px] px-[16px] pb-3 border-b border-border/30">
-                  <div className="min-w-0 flex-1 pt-1">
-                    <Drawer.Title className="text-base font-semibold text-foreground break-words hyphens-auto">
+                <div className="flex items-start justify-between gap-[8px] px-[16px] pb-2">
+                  <div className="min-w-0 flex-1 pt-2">
+                    <Drawer.Title className="text-h3 font-bold text-foreground break-words hyphens-auto">
                       {title}
                     </Drawer.Title>
                     {description ? (
@@ -210,9 +212,14 @@ export function BottomSheet({
                     <IconButton
                       variant="ghost"
                       aria-label="Close sheet"
-                      icon={<X className="size-[18px]" />}
+                      /* A 36px disc in the 44px a finger needs. */
+                      icon={
+                        <span className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-muted">
+                          <X className="size-[18px]" strokeWidth={2.4} />
+                        </span>
+                      }
                       onClick={() => onOpenChange(false)}
-                      className="-mr-2 -mt-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                      className="-mr-[4px] text-muted-foreground hover:bg-transparent hover:text-foreground"
                     />
                   )}
                 </div>

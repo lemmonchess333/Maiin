@@ -98,6 +98,15 @@ describe("HealthConsentGate", () => {
       HEALTH_CONSENT_COPY.withdraw,
     ])
       expect(screen.getByText(line)).toBeInTheDocument();
+    // Each part under the heading that says what it is (§14ba).
+    for (const name of [
+      "What Tropos stores",
+      "How it’s used",
+      "How to withdraw",
+    ])
+      expect(
+        screen.getByRole("heading", { level: 2, name })
+      ).toBeInTheDocument();
     expect(button(HEALTH_CONSENT_COPY.agree)).toBeEnabled();
     expect(button(HEALTH_CONSENT_COPY.decline)).toBeEnabled();
     expect(agreeToHealthData).not.toHaveBeenCalled();

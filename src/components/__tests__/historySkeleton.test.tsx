@@ -240,7 +240,7 @@ describe("ProgressDayOneSkeleton", () => {
       "inline-flex",
       "items-center",
       "justify-center",
-      "rounded-xl",
+      "rounded-full",
       "font-semibold",
       "min-h-[44px]",
       "px-[16px]",

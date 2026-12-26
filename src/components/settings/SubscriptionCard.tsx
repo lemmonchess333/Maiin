@@ -39,7 +39,6 @@ export default function SubscriptionCard() {
     <SettingsGroup>
       <SettingsRow
         icon={Crown}
-        iconClassName="text-foreground"
         label={
           tier === "pro"
             ? trialEnds

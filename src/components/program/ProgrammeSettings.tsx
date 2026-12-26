@@ -1202,7 +1202,7 @@ export default function ProgrammeSettings({
           }
         >
           <SettingsRow
-            tone="destructive"
+            destructive
             label="Stop lifting"
             onClick={() =>
               stopRefused ? setStopTried(true) : setConfirmStop(true)
@@ -1223,7 +1223,7 @@ export default function ProgrammeSettings({
           }
         >
           <SettingsRow
-            tone="destructive"
+            destructive
             label="Reset programme"
             onClick={() => setConfirmReset(true)}
           />

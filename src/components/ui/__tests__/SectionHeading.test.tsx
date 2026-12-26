@@ -20,12 +20,12 @@ import SectionHeading from "../SectionHeading";
 afterEach(() => cleanup());
 
 describe("SectionHeading", () => {
-  it("renders an h2 at the section size, semibold, foreground, sentence case", () => {
+  it("renders an h2 at the section size, bold, foreground, sentence case", () => {
     render(<SectionHeading>This week</SectionHeading>);
     const el = screen.getByRole("heading", { level: 2, name: "This week" });
     const tokens = el.className.split(/\s+/);
     expect(tokens).toContain("text-h3");
-    expect(tokens).toContain("font-semibold");
+    expect(tokens).toContain("font-bold");
     expect(tokens).toContain("text-foreground");
     expect(tokens).not.toContain("uppercase");
     expect(tokens).not.toContain("tracking-widest");

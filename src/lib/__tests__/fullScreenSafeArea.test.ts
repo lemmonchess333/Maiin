@@ -113,13 +113,22 @@ describe("full-screen layers clear the status bar", () => {
         const start = m.index ?? 0;
         const window = text.slice(Math.max(0, start - 200), start + 900);
         const line = text.slice(0, start).split("\n").length;
+        // The signed-out screens' own page, laid over the form (Forgot
+        // password): the shell pads every side, as the next check holds.
+        const authShell = /"ds-auth-shell\b/.test(window);
         layers.push({
           where: `${relative(src, file)}:${line}`,
-          clears: !opaque || CLEARS_STATUS_BAR.test(window),
-          sides: /--safe-left/.test(cls) && /--safe-right/.test(cls),
+          clears: !opaque || authShell || CLEARS_STATUS_BAR.test(window),
+          sides:
+            authShell || (/--safe-left/.test(cls) && /--safe-right/.test(cls)),
         });
       }
     }
+    const shell = read("styles/components.css").match(
+      /\n\.ds-auth-shell \{([^}]*)\}/
+    )![1];
+    for (const side of ["top", "right", "bottom", "left"])
+      expect(shell).toContain(`var(--safe-${side})`);
     // Anchor: a scan that found nothing would pass whatever the layers did.
     expect(layers.length).toBeGreaterThanOrEqual(6);
     expect(layers.filter((l) => !l.clears).map((l) => l.where)).toEqual([]);

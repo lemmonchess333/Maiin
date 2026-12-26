@@ -450,8 +450,8 @@ export function CirclesCardSkeleton() {
         </div>
       </div>
       <div className="flex gap-2 @max-[18em]:flex-col">
-        <Bar className="h-[44px] flex-1 rounded-xl" />
-        <Bar className="h-[44px] flex-1 rounded-xl" />
+        <Bar className="h-[44px] flex-1 rounded-full" />
+        <Bar className="h-[44px] flex-1 rounded-full" />
       </div>
     </div>
   );
@@ -513,7 +513,7 @@ export function PeriodSummarySkeleton() {
 /** A segmented control's track: 44 px segments in a 0.25rem inset,
  *  which grows with the text size as the control's own does. */
 function TrackBar() {
-  return <Bar className="h-[calc(44px+0.5rem)] w-full rounded-xl" />;
+  return <Bar className="h-[calc(44px+0.5rem)] w-full rounded-full" />;
 }
 
 /** A row of N equal pills — tab strips, range selectors, chip rows. */
@@ -614,7 +614,7 @@ export function ProgressDayOneSkeleton() {
         {/* The button's box: 44 px, its insets and its label's type. */}
         <span
           aria-hidden
-          className="ds-skeleton inline-flex min-h-[44px] items-center justify-center rounded-xl bg-muted px-[16px] text-sm font-semibold text-transparent select-none dark:bg-muted/60"
+          className="ds-skeleton inline-flex min-h-[44px] items-center justify-center rounded-full bg-muted px-[16px] text-sm font-semibold text-transparent select-none dark:bg-muted/60"
         >
           {DAY_ONE_STAND_IN.action}
         </span>
@@ -787,7 +787,7 @@ export function SocialSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
       <div className="flex h-[44px] items-center gap-[12px]">
-        <Bar className="h-[36px] flex-1 rounded-xl" />
+        <Bar className="h-[36px] flex-1 rounded-full" />
         <Bar className="size-[24px] rounded-full" />
         <Bar className="size-[24px] rounded-full" />
       </div>

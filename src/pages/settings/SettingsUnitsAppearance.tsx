@@ -89,11 +89,7 @@ export default function SettingsUnitsAppearance() {
   if (!profile) return <SettingsSection title="Units & appearance" />;
 
   return (
-    <SettingsSection
-      title="Units & appearance"
-      subtitle="Weight, distance, height, theme"
-      section="units_appearance"
-    >
+    <SettingsSection title="Units & appearance" section="units_appearance">
       <UnitsAppearanceSection
         inline
         profile={profile}

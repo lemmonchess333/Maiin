@@ -27,7 +27,6 @@ export default function SettingsNotifications() {
     <SettingsSection
       title="Notifications"
       /* No push switch: the app picks how each reminder goes (App1 Q26). */
-      subtitle="Reminders and activity"
       section="notifications"
     >
       <NotificationsSection

@@ -988,13 +988,13 @@ export default function TrainingPlan() {
               />
               <SettingsRow
                 icon={LiftIcon}
-                iconClassName="text-lifting"
+                tone="lifting"
                 label="Lift plan"
                 to="/settings/lift-plan"
               />
               <SettingsRow
                 icon={RunIcon}
-                iconClassName="text-running"
+                tone="running"
                 label="Run plan"
                 to="/settings/run-plan"
               />

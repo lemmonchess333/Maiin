@@ -9425,3 +9425,34 @@ Measured in Chromium on the emulator; only a phone can say how it feels.
       With an address still unverified, nothing on Home moves after it is
       drawn, and the ask is there the next time Home is opened from a tab,
       or the app is left and opened again.
+
+## Settings and account, the first six screens (§14ba, 26 December 2026)
+
+Built and checked in a browser; these are what only an iPhone can answer.
+
+- [ ] **Reminders held, then back.** With meal and streak reminders on, turn
+      Tropos's notifications off in iPhone Settings and open Settings →
+      Notifications. Passing: "Reminders on hold", quiet switches, and Open
+      iPhone Settings lands on Tropos's page. Turn them on and come back.
+      Passing: the card ticks with one tap felt, names the next reminder at its
+      real time, and folds; that reminder arrives.
+- [ ] **The way to Health.** From Settings → Apple Health with no steps today,
+      follow the words on the card. Passing: searching iPhone Settings for
+      Health finds it, and Data Access & Devices, then Tropos, are there. Do it
+      on the oldest and the newest iOS to hand.
+- [ ] **Sleep and heart from Settings.** On Pro, tap Connect. Passing: Apple's
+      sheet asks for sleep and heart, the row then says it stays on this phone,
+      and Home's readiness reads them without asking again.
+- [ ] **Runs waiting for Health** (a build with connected training). Refuse
+      writing in Apple's sheet, record a run, open Settings → Apple Health.
+      Passing: "1 run waiting"; allow it in iPhone Settings and come back, and
+      the run goes by itself, once.
+- [ ] **Ten run files from the Files app**, a bike ride among them. Passing: the
+      sheet rises as they are read, every place fills, the ride has its reason,
+      and See your runs opens on the days they were run.
+- [ ] **Forgot password with the keyboard up.** Tap it with no address typed.
+      Passing: the field has the cursor, Send reset link stands above the
+      keyboard, and the keyboard's own Send works. The email arrives.
+- [ ] **VoiceOver on the four.** Passing: a reminder's row and its switch are two
+      stops, "On hold" is heard, the import reads out how it went, and Check
+      your inbox is read from its heading.

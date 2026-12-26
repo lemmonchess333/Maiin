@@ -1063,14 +1063,79 @@ select.ds-input:focus {
   backdrop-filter: none;
 }
 
-/* A SegmentedControl's thumb: a white plate with a contact shadow in
-   light, a grey one with a lit rim on dark. `segment-chip-surface` is a
-   picked chip that stands with no track round it: grey in both themes, so
-   it takes dark's rim and, in light, nothing. */
-.segment-pill-surface {
-  box-shadow: var(--ds-shadow-thumb);
+/* The one light a card may carry: a soft wash from its top right corner,
+   behind the words, saying what the card is about. Purple for a card that
+   shows the app at work, amber for one that is waiting for the person
+   (`AttentionCard`). One lit card a screen (DESIGN_GUIDE §4, §14ba). */
+.card-light {
+  --light: var(--lifting);
+  background-image: radial-gradient(
+    130% 150% at 85% 0%,
+    hsl(var(--light) / 0.16),
+    transparent 62%
+  );
+  pointer-events: none;
 }
-.dark .segment-pill-surface,
+.card-light-waiting {
+  --light: var(--warning);
+  background-image: radial-gradient(
+    130% 150% at 85% 0%,
+    hsl(var(--light) / 0.2),
+    transparent 62%
+  );
+}
+
+/* The app's lilac behind the top of a page that is all words: checking the
+   inbox, the health agreement (§14ba). It scrolls away with nothing of its
+   own on it, and is not used behind a figure. */
+.page-light {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 360px;
+  background-image: radial-gradient(
+    120% 100% at 70% 0%,
+    hsl(var(--lifting) / 0.2),
+    transparent 70%
+  );
+  pointer-events: none;
+}
+/* The large mark on it, with its own light behind. */
+.reset-mark {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-block: 18px;
+}
+.reset-mark::before {
+  content: "";
+  position: absolute;
+  inset: -30px 0;
+  margin-inline: auto;
+  width: 300px;
+  max-width: 100%;
+  background-image: radial-gradient(
+    closest-side,
+    hsl(var(--lifting) / 0.34),
+    transparent
+  );
+}
+.reset-mark > * {
+  position: relative;
+}
+
+/* Something left out, in a row of things that went in: amber, and hatched
+   so that it is told from the green beside it without its colour. */
+.hatch-waiting {
+  background-image: repeating-linear-gradient(
+    135deg,
+    hsl(var(--warning)) 0 3px,
+    hsl(var(--warning) / 0.3) 3px 6px
+  );
+}
+
+/* A picked chip that stands with no track round it: grey in both themes,
+   with a lit rim on dark and, in light, nothing. A SegmentedControl's pill
+   is solid ink and needs no edge of its own. */
 .dark .segment-chip-surface {
   box-shadow:
     inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
@@ -1966,6 +2031,7 @@ html.launching [data-brand-mark] {
   --color-segment-selected: hsl(var(--segment-selected));
   --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
   --color-segment-thumb: hsl(var(--segment-thumb));
+  --color-segment-thumb-quiet: hsl(var(--foreground) / 0.15);
   --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
   --color-track: hsl(var(--track-fill));
   --color-control-edge: hsl(var(--control-edge));

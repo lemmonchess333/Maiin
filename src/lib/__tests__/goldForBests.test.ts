@@ -69,6 +69,9 @@ describe("success green is a tick beside neutral words", () => {
   it("no success chip or tint, and no PR in green", () => {
     for (const f of globSync("src/**/*.{ts,tsx}")) {
       if (f.includes("__tests__") || f.includes("/dev/")) continue;
+      // The disc behind the tick itself, when what was waiting came right
+      // (`AttentionCard`, §14ba); the words beside it stay neutral.
+      if (f.endsWith("ui/TintedIcon.tsx")) continue;
       expect(read(f), f).not.toMatch(/bg-success\/\d+ text-success-strong/);
     }
     expect(read("DESIGN_GUIDE.md")).not.toMatch(/Positive \(streak, PR/);

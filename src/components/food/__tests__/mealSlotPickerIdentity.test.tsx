@@ -51,7 +51,10 @@ describe("the meal is chosen in neutral controls", () => {
       (f) => !f.includes("__tests__")
     );
     const users = files.filter((f) =>
-      /emphasis="solid"|tone="nutrition"/.test(readFileSync(f, "utf8"))
+      // A settings row's food icon has a tone too; this is the control's.
+      /emphasis="solid"|<SegmentedControl\b[^>]*tone="nutrition"/.test(
+        readFileSync(f, "utf8")
+      )
     );
     expect(users).toEqual([]);
   });

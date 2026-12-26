@@ -100,7 +100,7 @@ export default function SettingsSection({
   const rhythm = compact ? "space-y-4" : "space-y-6";
 
   return (
-    <div className={cn("space-y-4 pb-8", compact && "compact-type")}>
+    <div className={cn(rhythm, "pb-8", compact && "compact-type")}>
       {/* Sticky frosted iOS-style pushed nav bar: back control stays pinned
           above scrolling content and reveals the centered compact title once
           the large H1 scrolls off-screen. */}
@@ -113,8 +113,7 @@ export default function SettingsSection({
         style={{ top: "var(--safe-top)" }}
       >
         <BackButton
-          quiet
-          label={backLabel}
+          round
           aria-label={`Back to ${backLabel.toLowerCase()}`}
           onClick={() => {
             haptic();
@@ -129,7 +128,7 @@ export default function SettingsSection({
         </span>
         {/* Centres the title, and gives way to it first: at larger text it
             cut "Lift plan" short with room to its right. */}
-        <span className="w-16 min-w-0 shrink-[999]" aria-hidden="true" />
+        <span className="w-[44px] min-w-0 shrink-[999]" aria-hidden="true" />
       </div>
 
       <header className="@container space-y-1">

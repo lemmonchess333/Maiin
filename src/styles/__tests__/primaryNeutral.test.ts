@@ -57,8 +57,9 @@ describe("--primary is the text colour, in both themes", () => {
 });
 
 describe("one selected state everywhere", () => {
-  it("the segmented control fills a selected option grey, whatever its sport", () => {
+  it("the segmented control fills a selected option with ink, whatever its sport", () => {
     const src = read("src/components/ui/SegmentedControl.tsx");
+    expect(src).toContain("bg-segment-thumb");
     expect(src).toContain("bg-segment-selected");
     expect(src).not.toMatch(/bg-(lifting|running)(-fill)?\b/);
     expect(src).not.toMatch(/\btone\??:/);
@@ -124,11 +125,14 @@ describe("purple text is lifting's, not the chrome's", () => {
      a lift’s own word, label or icon (a lift’s card, a set’s chip, a done
      set in the workout’s chip row, the
      lift plan's headings, the recap's kg lifted, a lift's bar in Progress's
-     first week, "stronger" in the story Progress opens with). A link or a text button written in it would
+     first week, "stronger" in the story Progress opens with, the disc a
+     lifting row's icon stands on and the load in Units' example, both the
+     owner's of 26 December 2026; and theirs too, the Pro pill, and the marks
+     and links of the two lilac-lit pages, `LIT_PAGE_INK`). A link or a text button written in it would
      raise the number, and the author has to look at the site and give it
      `text-foreground` instead. The developer labs under pages/dev are not
      the app: production builds leave them out. */
-  it("text-lifting-strong is used on at most 42 lines of the app", () => {
+  it("text-lifting-strong is used on at most 46 lines of the app", () => {
     const n = globSync("src/**/*.{ts,tsx}")
       .filter(
         (f) =>
@@ -141,6 +145,6 @@ describe("purple text is lifting's, not the chrome's", () => {
           sum + (read(f).match(/\btext-lifting-strong\b/g) ?? []).length,
         0
       );
-    expect(n).toBeLessThanOrEqual(42);
+    expect(n).toBeLessThanOrEqual(46);
   });
 });

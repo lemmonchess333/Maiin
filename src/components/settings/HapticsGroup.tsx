@@ -3,8 +3,8 @@ import { Play } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
+  SettingsChoice,
   SettingsGroup,
-  SettingsItem,
   SettingsRow,
 } from "@/components/settings/SettingsList";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -27,7 +27,7 @@ const LEVELS: { value: HapticsLevel; label: string }[] = [
 const FELT: Record<HapticsLevel, string> = {
   all: "Buttons, sets, rests and rewards",
   key: "Sets, rests, splits and new bests, and when something goes wrong",
-  off: "Nothing is felt on this phone",
+  off: "Nothing is felt",
 };
 
 /** What the phone plays for a value moving is UIKit's own tick, which has no
@@ -196,28 +196,31 @@ function SampleRow({
 export default function HapticsGroup() {
   const [level, setLevel] = useHapticsLevel();
   return (
-    <SettingsGroup title="Haptics" footer="Kept on this phone.">
-      <SettingsItem className="space-y-3">
-        <SegmentedControl
-          ariaLabel="Haptics"
-          layout="fill-wrap"
-          options={LEVELS}
-          value={level}
-          onChange={(next) => {
-            setLevel(next);
-            trackSettingsEvent("settings_toggle_changed", {
-              toggle: "haptics",
-              value: next,
-            });
-          }}
-        />
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {FELT[level]}
-        </p>
-      </SettingsItem>
-      {SAMPLES.map((sample) => (
-        <SampleRow key={sample.name} {...sample} />
-      ))}
-    </SettingsGroup>
+    <SettingsChoice title="Haptics">
+      <SegmentedControl
+        ariaLabel="Haptics"
+        size="sm"
+        options={LEVELS}
+        value={level}
+        onChange={(next) => {
+          setLevel(next);
+          trackSettingsEvent("settings_toggle_changed", {
+            toggle: "haptics",
+            value: next,
+          });
+        }}
+      />
+      <SettingsGroup
+        footer={
+          <>
+            <span aria-live="polite">{FELT[level]}.</span> Kept on this phone.
+          </>
+        }
+      >
+        {SAMPLES.map((sample) => (
+          <SampleRow key={sample.name} {...sample} />
+        ))}
+      </SettingsGroup>
+    </SettingsChoice>
   );
 }

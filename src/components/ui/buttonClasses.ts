@@ -84,7 +84,9 @@ const BASE_CLASSES = [
   // layout
   "inline-flex items-center justify-center",
   // shape + typography
-  "rounded-xl font-semibold select-none",
+  // A full round (owner, 26 December 2026, §14ba). A label that wraps to two
+  // lines at larger text keeps it: the ends are half circles at any height.
+  "rounded-full font-semibold select-none",
   PRESS_BUTTON,
   // disabled state
   // A plain grey plate with grey words, whatever the variant. At half

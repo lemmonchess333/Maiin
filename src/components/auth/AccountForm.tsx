@@ -14,6 +14,9 @@ import type { AccountFormMessage } from "@/components/auth/AccountFormLead";
 import { readLastSignInMethod, type SignInMethod } from "@/lib/signInMethod";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import ForgotPassword, {
+  type ForgotPasswordStep,
+} from "@/components/auth/ForgotPassword";
 import { INLINE_LINK } from "@/components/auth/inlineLink";
 
 /** The mark on the way in this phone last used (Polish2 call 3): with Hide
@@ -116,10 +119,9 @@ export default function AccountForm({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  // Neutral confirmation for the password-reset flow (shown in a calm banner,
-  // not the destructive error one).
-  const [notice, setNotice] = useState("");
-  const shownNotice = notice || (!isSignUp && standingNotice) || "";
+  // Whether the page's own notice still stands: until the form has an
+  // answer of its own.
+  const shownNotice = (!isSignUp && standingNotice) || "";
   const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
   const isLoading = loadingAction !== null;
   /* A message stays until the next answer replaces it. Clearing it as a
@@ -130,20 +132,10 @@ export default function AccountForm({
   const [answer, setAnswer] = useState(0);
   const showError = (message: string) => {
     haptic("error");
-    setNotice("");
     setError(message);
     setAnswer((n) => n + 1);
   };
-  const showNotice = (message: string) => {
-    haptic("success");
-    setError("");
-    setNotice(message);
-    setAnswer((n) => n + 1);
-  };
-  const clearMessages = () => {
-    setError("");
-    setNotice("");
-  };
+  const clearMessages = () => setError("");
   const legalLink = () => onLegalLink?.(email);
   // Switching between making an account and signing in starts the form's
   // messages afresh; the email stays.
@@ -151,7 +143,6 @@ export default function AccountForm({
   if (shownMode !== mode) {
     setShownMode(mode);
     setError("");
-    setNotice("");
   }
 
   /* The message goes to the page, which draws it under its heading. A
@@ -168,22 +159,18 @@ export default function AccountForm({
   // Gone with the form, so a page that draws it again starts with none.
   useLayoutEffect(() => () => onMessage(null), [onMessage]);
 
-  const handleForgotPassword = async () => {
-    if (!email.trim()) {
-      // The message heads the form, above the field it asks for, so it
-      // names no direction, and the field takes the cursor.
-      showError("Enter your email, then tap Forgot password");
-      document.getElementById("login-email")?.focus();
-      return;
-    }
-    setLoadingAction("reset");
-    // Sends a set-password link regardless of how the account was created.
-    // The server callable (sendPasswordResetLinkCallable) mints the link via
-    // the Admin SDK, which works for OAuth-only accounts too — completing it
-    // adds a password provider. This matches Spotify / MyFitnessPal: forgot-
-    // password always emails a link.
+  /** The forgotten-password screen, open over this form. */
+  const [reset, setReset] = useState<ForgotPasswordStep | null>(null);
+
+  /* Asks for the link, and answers with what went wrong, in words, or null.
+     Sends a set-password link regardless of how the account was created.
+     The server callable (sendPasswordResetLinkCallable) mints the link via
+     the Admin SDK, which works for OAuth-only accounts too — completing it
+     adds a password provider. This matches Spotify / MyFitnessPal: forgot-
+     password always emails a link. */
+  const sendResetLink = async (address: string): Promise<string | null> => {
     try {
-      await resetPassword(email.trim());
+      await resetPassword(address);
     } catch (err: unknown) {
       // Swallow user-not-found so the flow can't enumerate registered
       // emails; any OTHER failure (network, bad email format) is worth
@@ -194,21 +181,32 @@ export default function AccountForm({
       if (
         !message.includes("user-not-found") &&
         !message.includes("invalid-credential")
-      ) {
-        showError(
-          message.startsWith("Too many")
-            ? message
-            : friendlyAuthError(message, "Couldn’t send the link. Try again.")
-        );
-        setLoadingAction(null);
-        return;
-      }
+      )
+        return message.startsWith("Too many")
+          ? message
+          : friendlyAuthError(message, "Couldn’t send the link. Try again.");
     }
-    // Same neutral message whether or not the account exists.
-    showNotice(
-      `If an account exists for ${email.trim()}, a reset link is on its way.`
-    );
+    // The same answer whether or not the account exists.
+    return null;
+  };
+
+  const handleForgotPassword = async () => {
+    if (!email.trim()) {
+      haptic("light");
+      clearMessages();
+      setReset("ask");
+      return;
+    }
+    setLoadingAction("reset");
+    const problem = await sendResetLink(email.trim());
     setLoadingAction(null);
+    if (problem) {
+      showError(problem);
+      return;
+    }
+    haptic("success");
+    clearMessages();
+    setReset("sent");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -423,9 +421,10 @@ export default function AccountForm({
           </div>
 
           {/* Forgot password — sign-in only. Sends a reset link to the
-              address typed above; the flow shows a neutral "if an account
-              exists…" message either way so it can't be used to
-              enumerate emails. */}
+              address typed above and opens its own screen
+              (`ForgotPassword`), which says the same either way so it
+              can't be used to enumerate emails. With nothing typed, that
+              screen asks for the address. */}
           {!isSignUp && (
             <div className="-my-2 text-right">
               <button
@@ -476,6 +475,19 @@ export default function AccountForm({
         </Link>
         .
       </p>
+
+      {/* Outside the form above: a form cannot hold another. */}
+      {reset && (
+        <ForgotPassword
+          step={reset}
+          email={email.trim()}
+          send={sendResetLink}
+          onClose={(address) => {
+            setEmail(address);
+            setReset(null);
+          }}
+        />
+      )}
     </>
   );
 }

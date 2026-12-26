@@ -40,7 +40,6 @@ export default function AiUsageSection() {
         <SettingsGroup>
           <SettingsRow
             icon={Sparkles}
-            iconClassName="text-foreground"
             label="AI usage"
             description={
               <>
@@ -68,7 +67,6 @@ export default function AiUsageSection() {
     <SettingsGroup>
       <SettingsRow
         icon={Sparkles}
-        iconClassName="text-foreground"
         label="AI food logging"
         description="Logging a meal from a photo or a sentence is part of Pro"
         aria-label="AI food logging is part of Pro. See Pro"
