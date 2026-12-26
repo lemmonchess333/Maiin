@@ -1244,6 +1244,15 @@ select.ds-input:focus {
   );
   transition: opacity 160ms var(--ease-out);
 }
+/* Under a daylight photograph the cover is the light page's. */
+:root[data-cover][data-cover-tone="light"] .ds-safe-top-occluder {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--background) / 0.86) 0%,
+    hsl(var(--background) / 0.86) calc(100% - 12px),
+    hsl(var(--background) / 0) 100%
+  );
+}
 :root[data-cover="top"] .ds-safe-top-occluder {
   opacity: 0;
 }
@@ -1686,10 +1695,11 @@ html.launching [data-brand-mark] {
    is behind it. The photograph had round corners of its own at its foot,
    which left it hanging above a page it never met. */
 @media (max-width: 767px) {
-  :root:not(.dark) .photo-hero:not(.photo-hero--card) {
+  :root:not(.dark) .photo-hero:not(.photo-hero--card, .photo-hero--light) {
     --cover-foot: 28px;
   }
-  :root:not(.dark) .photo-hero:not(.photo-hero--card)::after {
+  :root:not(.dark)
+    .photo-hero:not(.photo-hero--card, .photo-hero--light)::after {
     content: "";
     position: absolute;
     z-index: -1;
@@ -1815,6 +1825,30 @@ html.launching [data-brand-mark] {
     hsl(var(--cover-ground) / 0) 0,
     hsl(var(--cover-ground) / 0.6) 80px,
     hsl(var(--cover-ground) / 0.84) 150px,
+    hsl(var(--cover-ground)) 100%
+  );
+}
+/* A daylight photograph on the light page: it fades into the page itself,
+   as the dark ones do into the dark page, and its words are the page's. */
+.photo-hero--light {
+  --cover-ground: 240 12% 95.5%;
+  padding-bottom: 4px;
+}
+.photo-hero--light > .photo-hero__photo::after {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.86) 0,
+    hsl(var(--cover-ground) / 0.7) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+.photo-hero--light > .photo-hero__photo::before {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.24) 60px,
+    hsl(var(--cover-ground) / 0.72) 140px,
+    hsl(var(--cover-ground) / 0.9) 200px,
     hsl(var(--cover-ground)) 100%
   );
 }

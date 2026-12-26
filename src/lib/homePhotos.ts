@@ -166,3 +166,8 @@ export function liftBestPhoto(exercise: {
 export function runBestPhoto(kind: "distance" | "speed"): string {
   return kind === "distance" ? runLong : runTempo;
 }
+
+/** Each photograph's partner for the light page: the same kind of session in
+ *  daylight. `PhotoHeroFrame` swaps them, so everything that asks for a
+ *  session's photograph asks once. */
+export const LIGHT_PHOTO: Readonly<Record<string, string>> = {};

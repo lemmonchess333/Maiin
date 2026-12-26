@@ -14,7 +14,8 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { usePhotoCover } from "@/hooks/usePhotoCover";
 import { cn } from "@/lib/utils";
 import type { HeroLine } from "@/lib/homeHero";
-import { CARD_CUT } from "@/lib/homePhotos";
+import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
+import { CARD_CUT, LIGHT_PHOTO } from "@/lib/homePhotos";
 import "@/styles/archivo-cover.css";
 
 export type HeroSport = "lift" | "run" | "rest";
@@ -277,7 +278,7 @@ let lastCardPhoto: string | null = null;
 const KEEP_LAST_MS = 400;
 
 export function PhotoHeroFrame({
-  photo,
+  photo: darkPhoto,
   card = false,
   brief = false,
   short = false,
@@ -295,6 +296,12 @@ export function PhotoHeroFrame({
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
+  /* The light page has photographs of its own, taken in daylight, which fade
+     into it and carry dark words. One with no partner keeps the dark look in
+     both themes. */
+  const isDark = useIsDarkTheme();
+  const daylight = !isDark && darkPhoto ? LIGHT_PHOTO[darkPhoto] : undefined;
+  const photo = daylight ?? darkPhoto;
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
@@ -318,7 +325,7 @@ export function PhotoHeroFrame({
       }, KEEP_LAST_MS);
     };
   }, [card, shown]);
-  usePhotoCover(ref, words, card);
+  usePhotoCover(ref, words, card, !!daylight);
   /** A lift's photograph on its short card, slid to its own cut. */
   const cut = (src: string): { className?: string; style?: CSSProperties } =>
     brief && src in CARD_CUT
@@ -334,7 +341,8 @@ export function PhotoHeroFrame({
         "photo-hero",
         card && "photo-hero--card",
         brief && "photo-hero--brief",
-        short && "photo-hero--short"
+        short && "photo-hero--short",
+        daylight && "photo-hero--light"
       )}
       {...rest}
     >
@@ -375,7 +383,10 @@ export function PhotoHeroFrame({
       {preview}
       <div
         ref={words}
-        className="photo-hero__words dark on-photo pointer-events-none @container"
+        className={cn(
+          "photo-hero__words pointer-events-none @container",
+          !daylight && "dark on-photo"
+        )}
       >
         {children}
       </div>

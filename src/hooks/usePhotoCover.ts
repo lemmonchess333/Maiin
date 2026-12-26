@@ -46,7 +46,9 @@ export function usePhotoIsCard(): boolean {
 export function usePhotoCover(
   ref: RefObject<HTMLElement | null>,
   words: RefObject<HTMLElement | null>,
-  card = false
+  card = false,
+  /** A daylight photograph: the clock over it is dark (`systemChrome.ts`). */
+  daylight = false
 ): void {
   useLayoutEffect(() => {
     const hero = ref.current;
@@ -63,6 +65,8 @@ export function usePhotoCover(
           : window.scrollY > 4
             ? "under"
             : "top";
+      if (daylight && next) root.dataset.coverTone = "light";
+      else delete root.dataset.coverTone;
       if (next === null) delete root.dataset.cover;
       else if (root.dataset.cover !== next) root.dataset.cover = next;
     };
@@ -102,7 +106,10 @@ export function usePhotoCover(
       observer?.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", mark);
-      if (!card) delete root.dataset.cover;
+      if (!card) {
+        delete root.dataset.cover;
+        delete root.dataset.coverTone;
+      }
     };
-  }, [ref, words, card]);
+  }, [ref, words, card, daylight]);
 }

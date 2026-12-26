@@ -75,7 +75,8 @@ function syncSystemChrome(): void {
   const lightText = root.dataset.launch
     ? root.dataset.launch === "dark"
     : dark ||
-      root.dataset.cover !== undefined ||
+      (root.dataset.cover !== undefined &&
+        root.dataset.coverTone !== "light") ||
       root.dataset.stage !== undefined;
   if (lightText === lastLightText) return;
   lastLightText = lightText;
@@ -95,7 +96,13 @@ export function startSystemChromeSync(): () => void {
   const observer = new MutationObserver(syncSystemChrome);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["class", "data-cover", "data-stage", "data-launch"],
+    attributeFilter: [
+      "class",
+      "data-cover",
+      "data-cover-tone",
+      "data-stage",
+      "data-launch",
+    ],
   });
   return () => observer.disconnect();
 }

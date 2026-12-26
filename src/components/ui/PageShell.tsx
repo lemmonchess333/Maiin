@@ -45,6 +45,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
+import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { usePhotoIsCard } from "@/hooks/usePhotoCover";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
@@ -138,6 +139,7 @@ export default function PageShell({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
   const prefersReducedMotion = useReducedMotion();
+  const isDark = useIsDarkTheme();
   const photoIsCard = usePhotoIsCard();
 
   useEffect(() => {
@@ -276,7 +278,9 @@ export default function PageShell({
       {banner}
       <m.header
         variants={pageItemVariant}
-        className={overPhoto && !photoIsCard ? "dark on-photo" : undefined}
+        className={
+          overPhoto && !photoIsCard && isDark ? "dark on-photo" : undefined
+        }
       >
         {/* The title's column is never narrower than its longest word,
             and the row wraps: at large text, actions that no longer fit
