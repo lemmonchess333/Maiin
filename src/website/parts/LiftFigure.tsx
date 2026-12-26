@@ -19,8 +19,9 @@ const SIZE = {
  * The app's drawn man under a bar, cut out of his form guide. He stands
  * until `rep` changes, then does one squat (`useSetLog` counts them).
  * Decoration beside words that say what the lift is. The pictures he moves
- * through are fetched a screen before he is reached, and never with Reduce
- * Motion.
+ * through are fetched most of a screen before he is reached, and never with
+ * Reduce Motion: a whole screen before is the top of Home on a computer,
+ * where nobody has gone to him yet.
  */
 export default function LiftFigure({
   rep = 0,
@@ -43,7 +44,7 @@ export default function LiftFigure({
         watch.disconnect();
         setNear(true);
       },
-      { rootMargin: "100% 0px" }
+      { rootMargin: "85% 0px" }
     );
     watch.observe(figure.current!);
     return () => watch.disconnect();

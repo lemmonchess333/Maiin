@@ -23,7 +23,10 @@ import type { ScreenName } from "./names";
 import { screen, type SiteScreen } from "./screen";
 
 export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
-  "home-today": HOME_TODAY,
+  "home-today": {
+    ...HOME_TODAY,
+    alt: `${HOME_TODAY.alt} Below it, the week’s two lifts and three runs.`,
+  },
   "train-week": screen(
     trainWeek,
     "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A, about 49 minutes, and the first of its four exercises: the barbell squat at 52.5 kg, the bench press at 30 kg and pull-ups."
