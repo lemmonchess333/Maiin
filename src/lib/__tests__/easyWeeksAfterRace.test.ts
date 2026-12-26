@@ -46,7 +46,7 @@ describe("Train's banner", () => {
     expect(easyWeeksBanner(planOf(), "2027-03-17")).toEqual({
       title: "Building back from your marathon",
       description:
-        "Easy runs only this week, longer than the recovery's. The plan for your next race carries on from Monday 22 March.",
+        "Easy runs only this week, longer than the recovery’s. The plan for your next race carries on from Monday 22 March.",
     });
     expect(easyWeeksBanner(planOf(), "2027-03-22")).toBeNull();
   });
