@@ -82,7 +82,7 @@ function Barbell({ side, fresh = -1, into = 1 }: { side: string[]; fresh?: numbe
   );
 }
 /* Each digit turns to its new value; the ones that stay, stay. */
-function Roll({ from, to, s }: { from: string; to: string; s: number }) {
+export function Roll({ from, to, s }: { from: string; to: string; s: number }) {
   return (
     <span className="inline-flex tabular-nums">
       {[...to].map((c, i) =>
