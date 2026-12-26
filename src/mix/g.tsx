@@ -1,6 +1,6 @@
 /** Mockup only: Finding GPS (study 84), ours and theirs together. */
 import type { ReactNode } from "react";
-import { ChevronRight, MapPinOff, Play, X } from "lucide-react";
+import { Flag, LocateFixed, Lock, MapPinOff, Pause, Pin, Play, RotateCw, X } from "lucide-react";
 import { TreadmillIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import dark from "./assets/gps-dark.png";
@@ -25,37 +25,45 @@ function Signal({ m }: { m: number | null }) {
     </span>
   );
 }
-/* The circle is the accuracy, drawn to the map: it tightens as the signal does. */
-function Place({ m, found = 0, beat = 0.45, y }: { m: number | null; found?: number; beat?: number; y: number }) {
-  const r = m === null ? 0 : (m * 1.9) * (1 - found) + 22 * found;
+/* The circle is always the real accuracy, drawn to the map, and eases from one
+   reading to the next. The breathing is round the dot and never the circle,
+   and with no position there are neutral rings and no dot at all. */
+function Place({ m, found = 0, beat = 0.45, pulse = 0, y }: { m: number | null; found?: number; beat?: number; pulse?: number; y: number }) {
+  if (m === null)
+    return (
+      <span className="absolute left-1/2" style={{ top: y }}>
+        {[0, 1, 2].map((i) => {
+          const at = (beat + i / 3) % 1;
+          return (
+            <span
+              key={i}
+              className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-foreground"
+              style={{ width: 50 + 110 * at, height: 50 + 110 * at, opacity: 0.5 * (1 - at) }}
+            />
+          );
+        })}
+        <LocateFixed className="absolute size-8 -translate-x-1/2 -translate-y-1/2 text-foreground/80" />
+      </span>
+    );
+  const r = m * 1.9 * (1 - found) + 22 * found;
+  const breath = 0.5 - 0.5 * Math.cos(2 * Math.PI * beat);
   return (
     <span className="absolute left-1/2" style={{ top: y }}>
-      {m === null &&
-        [56, 40, 26].map((x, i) => (
-          <span key={x} className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-running" style={{ width: 2 * x, height: 2 * x, opacity: 0.25 + 0.25 * i }} />
-        ))}
-      {m !== null && found < 1 && (
-        <span
-          className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-running"
-          style={{ width: 2 * r * (1 + beat * 0.55), height: 2 * r * (1 + beat * 0.55), opacity: 0.45 * (1 - beat) * (1 - found) }}
-        />
+      <span className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-running/80 bg-running/20" style={{ width: 2 * r, height: 2 * r, opacity: 1 - found * 0.35 }} />
+      <span className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-running" style={{ width: 30 + 16 * breath, height: 30 + 16 * breath, opacity: (0.34 - 0.18 * breath) * (1 - found) }} />
+      {pulse > 0 && pulse < 1 && (
+        <span className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-running" style={{ width: 24 + 96 * pulse, height: 24 + 96 * pulse, opacity: 0.9 * (1 - pulse) }} />
       )}
-      {m !== null && <span className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-running/80 bg-running/20" style={{ width: 2 * r, height: 2 * r }} />}
-      {m !== null && (
-        <span
-          className="absolute -left-3 -top-3 size-[24px] rounded-full border-[4px] border-white bg-running shadow-[0_2px_8px_rgb(0_0_0/.4)]"
-          style={{ opacity: 0.55 + 0.45 * found, transform: `scale(${0.8 + 0.3 * found})` }}
-        />
-      )}
+      <span className="absolute -left-3 -top-3 size-[24px] rounded-full border-[4px] border-white bg-running shadow-[0_2px_8px_rgb(0_0_0/.4)]" style={{ transform: `scale(${0.85 + 0.2 * found})` }} />
     </span>
   );
 }
-function Screen({ m, found, beat, off, children, h = 852, min }: { m: number | null; found?: number; beat?: number; off?: boolean; children: ReactNode; h?: number; min?: number }) {
+function Screen({ m, found, beat, pulse, off, children, h = 852, min, live = 0 }: { m: number | null; found?: number; beat?: number; pulse?: number; live?: number; off?: boolean; children: ReactNode; h?: number; min?: number }) {
   /* You are in the middle of the map that shows, whatever the phone. */
-  const y = h < 750 ? 146 : 236;
+  const y = (h < 750 ? 132 : 224) - 40 * live;
   return (
     <div className="relative w-full overflow-hidden bg-background text-foreground" style={{ height: h }}>
-      <img src={light() ? bright : dark} alt="" className={cn("absolute left-1/2 top-0 w-[500px] max-w-none -translate-x-1/2", (off || m === null) && "opacity-40 grayscale")} style={{ marginTop: y - 236 }} />
+      <img src={light() ? bright : dark} alt="" className={cn("absolute left-1/2 top-0 w-[500px] max-w-none -translate-x-1/2", (off || m === null) && "opacity-40 grayscale")} style={{ marginTop: y - 252 }} />
       <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background/80 to-transparent" />
       <StatusBar />
       {off ? (
@@ -63,15 +71,18 @@ function Screen({ m, found, beat, off, children, h = 852, min }: { m: number | n
           <MapPinOff className="size-8 text-muted-foreground" />
         </span>
       ) : (
-        <Place m={m} found={found} beat={beat} y={y} />
+        <Place m={m} found={found} beat={beat} pulse={pulse} y={y} />
       )}
-      <span className="chip-edge absolute left-4 top-[56px] flex size-11 items-center justify-center rounded-full bg-card">
+      <span className="chip-edge absolute left-4 top-[56px] flex size-11 items-center justify-center rounded-full bg-card" style={{ opacity: 1 - live }}>
         <X className="size-[21px]" />
       </span>
-      <div className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-background px-4 pb-[26px] pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/.12),0_-10px_30px_rgb(0_0_0/.18)]" style={{ minHeight: min }}>
+      <div className="absolute inset-x-0 bottom-0 z-10 px-4 pb-[26px] pt-2.5" style={{ minHeight: min }}>
+        <span className="absolute inset-0 rounded-t-[28px] bg-background shadow-[inset_0_1px_0_rgb(255_255_255/.12)]" style={{ zIndex: -1 }} />
+        {/* The map runs into the sheet; the roads stay clear above it. */}
+        <span className="pointer-events-none absolute inset-x-0 -top-14 h-20 bg-gradient-to-t from-background/75 to-transparent dark:from-background" style={{ zIndex: -1 }} />
         {/* The map's credit stays on every map. */}
         <span className="absolute -top-9 left-4 flex size-[22px] items-center justify-center rounded-full bg-foreground text-[15px] font-bold leading-none text-background">i</span>
-        <span className="mx-auto mb-4 block h-[5px] w-10 rounded-full bg-muted-foreground/45" />
+        <span className="relative mx-auto mb-4 block h-[5px] w-10 rounded-full bg-muted-foreground/45" />
         {children}
       </div>
     </div>
@@ -91,23 +102,38 @@ function Words({ tip }: { tip: string }) {
     </>
   );
 }
-const Under = ({ children }: { children: ReactNode }) => <p className="mt-2 text-center text-[15px] leading-snug text-muted-foreground">{children}</p>;
-const CLOCK = "Time starts now, distance once GPS finds you.";
-const Tread = ({ last = true }: { last?: boolean }) => <Row lead={<Disc tone="run" I={TreadmillIcon} />} title="On a treadmill" go last={last} />;
-const NoGps = () => <Row lead={<Disc tone="run" I={MapPinOff} />} title="Track without GPS" sub="Time now, type the distance in after" go />;
+const Under = ({ children }: { children: ReactNode }) => <p className="mt-2 text-center text-[14px] leading-snug text-muted-foreground">{children}</p>;
+const CLOCK = "Time starts now. Distance starts when GPS connects.";
+const Tread = ({ last = true }: { last?: boolean }) => <Row lead={<Disc tone="run" I={TreadmillIcon} />} title="On a treadmill" sub="Record an indoor run." go last={last} />;
+const NoGps = ({ last = true }: { last?: boolean }) => <Row lead={<Disc tone="run" I={MapPinOff} />} title="Track without GPS" sub="Record time and enter distance afterwards." go last={last} />;
+/* The 15-second option opens into room that was kept for it from the start,
+   under the choice that was there, so nothing on the sheet ever moves. */
+const ROW = 79;
+function Ways({ late }: { late: number }) {
+  return (
+    <div className="mt-4" style={{ minHeight: 62 + ROW }}>
+      <Card className="overflow-hidden" style={{ height: 62 + ROW * late }}>
+        <Tread last={late === 0} />
+        <div style={{ opacity: late }}>{late > 0 && <NoGps />}</div>
+      </Card>
+    </div>
+  );
+}
 type P = { h?: number };
 const Early = ({ m = 45, beat, late = 0, h, title = "Finding GPS" }: P & { m?: number | null; beat?: number; late?: number; title?: string }) => (
   <Screen m={m} beat={beat} h={h}>
     <Title right={<Signal m={m} />}>{title}</Title>
     <Words tip="Stand in the open, away from buildings." />
-    <Btn kind={late ? "run" : "quiet"} className="mt-5">
-      <Play className="size-[17px] fill-current" /> Start now
-    </Btn>
+    <div className="relative mt-5">
+      <Btn kind="quiet">
+        <Play className="size-[17px] fill-current" /> Start now
+      </Btn>
+      <Btn kind="run" className="absolute inset-0" style={{ opacity: late }}>
+        <Play className="size-[17px] fill-current" /> Start now
+      </Btn>
+    </div>
     <Under>{CLOCK}</Under>
-    <Card className="mt-4">
-      {late > 0 && <NoGps />}
-      <Tread />
-    </Card>
+    <Ways late={late} />
   </Screen>
 );
 export const SGearly = () => <Early />;
@@ -119,38 +145,87 @@ export const SGoff = () => (
     <p className="mt-2.5 text-[17px] leading-snug text-muted-foreground">Turn it on in Settings and this run records your route, distance and pace.</p>
     <Btn className="mt-5">Open Settings</Btn>
     <Card className="mt-4">
-      <NoGps />
+      <NoGps last={false} />
       <Tread />
     </Card>
   </Screen>
 );
 export const SGsmall = () => <Early late={1} title="Still looking" h={693} />;
-/* The moving picture: 45 m, 26 m, then a fix. */
+/* Our live run, as it is today: the sheet grows into it on the same map. */
+function Live({ secs, show }: { secs: number; show: number }) {
+  const six = [
+    ["0.00", "km"],
+    ["–:––", "Pace /km"],
+    ["–:––", "Average"],
+    ["–:––", "Last km"],
+    ["0", "Climb"],
+    ["0", "kcal"],
+  ];
+  return (
+    <div style={{ opacity: show }}>
+      <p className="text-center text-[88px] font-bold leading-none tabular-nums text-running">0:0{secs}</p>
+      <p className="mt-2 flex items-center justify-center gap-1.5 text-[15px] text-muted-foreground">
+        <Pin className="size-4" /> Time
+      </p>
+      <div className="mt-4 grid grid-cols-3 gap-y-3 text-center">
+        {six.map(([v, n]) => (
+          <span key={n}>
+            <span className="block text-[29px] font-bold leading-none tabular-nums">{v}</span>
+            <span className="mt-1 block text-[14px] text-muted-foreground">{n}</span>
+          </span>
+        ))}
+      </div>
+      <div className="mt-5 flex gap-2.5">
+        {(
+          [
+            [Lock, "Lock"],
+            [RotateCw, "Lap"],
+            [Flag, "Finish"],
+          ] as const
+        ).map(([I, n]) => (
+          <span key={n} className="chip-edge flex h-[50px] flex-1 items-center justify-center gap-2 rounded-full bg-card text-[16px] font-semibold">
+            <I className="size-[18px]" /> {n}
+          </span>
+        ))}
+      </div>
+      <Btn className="mt-3 !h-[58px]">
+        <Pause className="size-5 fill-current" /> Pause
+      </Btn>
+    </div>
+  );
+}
+/* The moving picture: 45 m, 26 m, a fix, and into the run. */
+const ME = 398;
 export const SGmove = () => {
   const t = useT();
   const A = 1500,
-    B = 2700;
+    B = 2700,
+    C = 3350;
   const m = t < A ? 45 : t < B ? 45 - 19 * spring(t - A) : 26 - 14 * spring(t - B);
-  const f = spring(t - B);
-  const beat = (Math.max(0, t) % 1400) / 1400;
+  const beat = (Math.max(0, t) % 1600) / 1600;
   if (t < B) return <Early m={m} beat={beat} />;
-  const go = ease(t - B, 200);
+  const live = spring(t - C);
   return (
-    <Screen m={m} found={f} beat={1} min={341}>
-      <Title right={<Signal m={m} />}>GPS found</Title>
-      <p className="mt-2.5 text-[17px] font-medium leading-snug">Go. Your run has started.</p>
-      <div className="mt-9 flex" style={{ opacity: go, transform: `translateY(${12 * (1 - go)}px)` }}>
-        {[
-          [`0:0${Math.min(9, Math.max(0, Math.floor((t - B) / 1000)))}`, "Time"],
-          ["0.00", "km"],
-          ["–:––", "/km"],
-        ].map(([v, n]) => (
-          <div key={n} className="flex-1 text-center">
-            <p className="text-[40px] font-bold leading-none tabular-nums">{v}</p>
-            <p className="mt-1.5 text-[15px] text-muted-foreground">{n}</p>
-          </div>
-        ))}
-      </div>
+    <Screen m={m} found={spring(t - B)} beat={beat} pulse={ease(t - B, 600)} live={live} min={ME + (456 - ME) * live}>
+      {t < C ? (
+        <>
+          <Title right={<Signal m={m} />}>GPS found</Title>
+          <p className="mt-2.5 text-[17px] font-medium leading-snug">Go. Your run has started.</p>
+        </>
+      ) : (
+        <Live secs={Math.min(9, Math.floor((t - B) / 1000))} show={ease(t - C, 260)} />
+      )}
     </Screen>
   );
+};
+export const SGlive = () => (
+  <Screen m={9} found={1} live={1} min={456}>
+    <Live secs={8} show={1} />
+  </Screen>
+);
+/* 15 seconds: only the colour changes, and the new row opens below. */
+export const SGturn = () => {
+  const t = useT();
+  const s = spring(t - 1200);
+  return <Early beat={(Math.max(0, t) % 1600) / 1600} late={t < 1200 ? 0 : Math.min(1, s)} title={t < 1200 ? "Finding GPS" : "Still looking"} />;
 };

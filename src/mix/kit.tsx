@@ -248,13 +248,16 @@ export function Btn({
   children,
   kind = "main",
   className,
+  style,
 }: {
   children: ReactNode;
   kind?: "main" | "quiet" | "food" | "run" | "text";
   className?: string;
+  style?: CSSProperties;
 }) {
   return (
     <div
+      style={style}
       className={cn(
         "flex h-[52px] items-center justify-center gap-2 rounded-full text-[17px] font-semibold",
         kind === "main" && "bg-foreground text-background",
