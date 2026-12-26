@@ -2,7 +2,10 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { firstPaintFontPreloads } from "./first-paint-fonts";
+import {
+  WEBSITE_FIRST_PAINT_FONTS,
+  firstPaintFontPreloads,
+} from "./first-paint-fonts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -83,6 +86,30 @@ describe("first-paint font preloads", () => {
       String(t.attrs?.href).replace(/^\//, "")
     );
     expect(preloaded).toEqual(latin);
+  });
+
+  it("asks the website only for faces the website loads", () => {
+    /* The Hosting build holds the faces of the stylesheets its entry
+       imports, and a preload for any other fails it. Home's title face did,
+       and no pull request check builds the website. */
+    const main = readFileSync(resolve(root, "src/website/main.tsx"), "utf8");
+    const emitted = [...main.matchAll(/import "@\/styles\/([\w-]+\.css)";/g)]
+      .flatMap(([, file]) => [
+        ...readFileSync(resolve(root, "src/styles", file), "utf8").matchAll(
+          /assets\/fonts\/([\w-]+)\.woff2/g
+        ),
+      ])
+      .map(([, name]) => `assets/${name}-HASHHASH.woff2`);
+    expect(
+      firstPaintFontPreloads(emitted, "/", WEBSITE_FIRST_PAINT_FONTS).map(
+        (t) => t.attrs?.href
+      )
+    ).toEqual(
+      [400, 500, 600, 700].map(
+        (weight) =>
+          `/assets/barlow-latin-${String(weight)}-normal-HASHHASH.woff2`
+      )
+    );
   });
 
   it("ships our own build in every face, and asks for no size adjustment", () => {

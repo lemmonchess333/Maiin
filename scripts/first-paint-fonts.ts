@@ -27,6 +27,12 @@ export const FIRST_PAINT_FONTS = [
   /^assets\/archivo-cover-latin-900-italic-[\w-]+\.woff2$/,
 ] as const;
 
+/** The website's (troposfit.com, `src/website/main.tsx`): Barlow alone. It
+ *  loads no other face, and asking for Home's title face there failed its
+ *  build. */
+export const WEBSITE_FIRST_PAINT_FONTS: readonly RegExp[] =
+  FIRST_PAINT_FONTS.slice(0, 4);
+
 /**
  * One preload tag per first-paint font, from the emitted file names.
  * Throws when any is missing, so a renamed font file fails the
@@ -37,9 +43,10 @@ export const FIRST_PAINT_FONTS = [
  */
 export function firstPaintFontPreloads(
   emittedFiles: readonly string[],
-  base: string
+  base: string,
+  fonts: readonly RegExp[] = FIRST_PAINT_FONTS
 ): HtmlTagDescriptor[] {
-  return FIRST_PAINT_FONTS.map((pattern) => {
+  return fonts.map((pattern) => {
     const file = emittedFiles.find((name) => pattern.test(name));
     if (!file)
       throw new Error(
