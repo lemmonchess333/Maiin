@@ -17,10 +17,11 @@ import * as K from "./k";
 import * as N from "./n";
 import * as P from "./p";
 import * as V from "./v";
+import * as Inbox from "./i";
 import { SnowMap, SnowShare, SnowZone } from "./now";
 const q = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", q.get("t") !== "light");
-const all = { ...A, ...B, ...C, ...F, ...L, ...W, ...Y, ...G, ...Q, ...K, ...N, ...P, ...V, SnowShare, SnowMap, SnowZone } as unknown as Record<string, () => React.ReactNode>;
+const all = { ...A, ...B, ...C, ...F, ...L, ...W, ...Y, ...G, ...Q, ...K, ...N, ...P, ...V, ...Inbox, SnowShare, SnowMap, SnowZone } as unknown as Record<string, () => React.ReactNode>;
 const Any = HealthConsentGate as unknown as (p: Record<string, unknown>) => React.ReactNode;
 all.S0 = () => (
   <MemoryRouter>
