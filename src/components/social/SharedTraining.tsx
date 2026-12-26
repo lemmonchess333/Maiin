@@ -64,7 +64,7 @@ function Row({ session, from }: { session: SharedSession; from: string }) {
             </span>
           </span>
           {figure && (
-            <span className="ml-auto whitespace-nowrap text-base font-bold tabular-nums text-foreground">
+            <span className="ml-auto whitespace-nowrap text-base font-bold font-mono tabular-nums text-foreground">
               {figure}
             </span>
           )}
@@ -111,7 +111,7 @@ function Shell({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby="shared-training" className="space-y-2.5">
+    <section aria-labelledby="shared-training" className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <div>
           <SectionHeading id="shared-training">Shared training</SectionHeading>

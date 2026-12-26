@@ -1,3 +1,4 @@
+import { usePresence } from "framer-motion";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Trophy, X } from "lucide-react";
@@ -151,6 +152,8 @@ export default function StreakScreen({
   } = useStreaks();
   const known = !loading && !loadFailed;
   const titleId = useId();
+  // Closed, it leaves the way it came (Home's `AnimatePresence`).
+  const [present, left] = usePresence();
   const monthId = useId();
   const standing = streakStanding(
     currentStreak,
@@ -236,7 +239,13 @@ export default function StreakScreen({
   const badgeEarned = standing.next?.earned ?? standing.lastTier?.earned;
 
   return (
-    <OverlayScreen labelledBy={titleId} onClose={onClose} lit>
+    <OverlayScreen
+      labelledBy={titleId}
+      onClose={onClose}
+      lit
+      leaving={!present}
+      onLeft={left}
+    >
       <div className="relative mx-auto flex min-h-full w-full max-w-md flex-col pt-[calc(var(--safe-top)+8px)] pr-[calc(var(--safe-right)+16px)] pb-[calc(var(--safe-bottom)+16px)] pl-[calc(var(--safe-left)+16px)]">
         <header className="flex min-h-[44px] items-center gap-1">
           <IconButton
@@ -425,7 +434,7 @@ export default function StreakScreen({
                         onKeyDown={onKeyDown}
                         style={{ height: ROW }}
                         className={cn(
-                          "relative flex w-full items-center justify-center rounded-lg text-[min(0.9375rem,7.4cqw)] font-semibold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                          "relative flex w-full items-center justify-center rounded-lg text-[min(0.9375rem,7.4cqw)] font-semibold font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                           plain && !day.isToday
                             ? "text-muted-foreground"
                             : "text-foreground"

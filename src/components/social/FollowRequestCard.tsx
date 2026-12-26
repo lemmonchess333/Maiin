@@ -88,7 +88,8 @@ export default function FollowRequestCard({
           uid={request.uid}
           photoURL={request.photoURL}
           displayName={name}
-          className="size-[44px] text-[17px]"
+          size="lg"
+          className="size-[44px]"
         />
         <span className="min-w-0 flex-1">
           <span className="block text-base font-bold leading-snug text-foreground break-words">
@@ -142,7 +143,7 @@ export default function FollowRequestCard({
         {accepted && (
           <span
             data-testid="request-saved"
-            className="answer-saved absolute inset-y-0 left-0 flex w-full items-center justify-center rounded-[24px] bg-success/20 text-success-strong"
+            className="answer-saved absolute inset-y-0 left-0 flex w-full items-center justify-center rounded-full bg-success/12 text-success-strong"
           >
             <Check
               aria-hidden="true"

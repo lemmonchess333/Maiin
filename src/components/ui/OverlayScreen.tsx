@@ -5,12 +5,15 @@
  * `BottomSheet`, a question a `Dialog`.
  *
  * It is a modal dialog: focus goes in and comes back, Escape and Android's
- * back close it, and the page behind does not scroll. Inside
- * `AnimatePresence` it leaves the way it came.
+ * back close it, and the page behind does not scroll.
+ *
+ * To leave the way it came, a host inside `AnimatePresence` passes what
+ * `usePresence` tells it (`leaving`, `onLeft`). It is not asked for here:
+ * sign-in opens on this screen's frame, and the animation library would
+ * come with it (`eagerGraph.test.ts`).
  */
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { usePresence } from "framer-motion";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -23,6 +26,8 @@ export default function OverlayScreen({
   labelledBy,
   onClose,
   lit = false,
+  leaving = false,
+  onLeft,
   className,
   children,
 }: {
@@ -31,10 +36,13 @@ export default function OverlayScreen({
   onClose: () => void;
   /** The app's lilac behind its top (`page-light`, DESIGN_GUIDE §4). */
   lit?: boolean;
+  /** On its way out: it slides away, then calls `onLeft`. */
+  leaving?: boolean;
+  onLeft?: () => void;
   className?: string;
   children: ReactNode;
 }) {
-  const [present, remove] = usePresence();
+  const present = !leaving;
   const reduced = useReducedMotion();
   const trap = useFocusTrap<HTMLDivElement>(present, "overlay");
   useBackDismiss(present, onClose);
@@ -52,13 +60,13 @@ export default function OverlayScreen({
       document.body.style.overflow = overflow;
     };
   }, [present]);
-  const leave = useRef(remove);
+  const left = useRef(onLeft);
   useEffect(() => {
-    leave.current = remove;
+    left.current = onLeft;
   });
   useEffect(() => {
     if (present) return;
-    const timer = setTimeout(() => leave.current?.(), reduced ? 0 : OUT_MS);
+    const timer = setTimeout(() => left.current?.(), reduced ? 0 : OUT_MS);
     return () => clearTimeout(timer);
   }, [present, reduced]);
 

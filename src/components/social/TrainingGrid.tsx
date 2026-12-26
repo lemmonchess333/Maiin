@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 
 /** Monday first; every other day is named, as the rows are 18px apart. */
 const DAYS = ["M", "", "W", "", "F", "", "S"];
-/** The day letters' column, and its gap. */
+/** The day letters' column, its gap included, and a day's row. */
 const LETTERS = 20;
+const ROW = 18;
 
 /**
  * Weeks of training a column each, a mark a day, with one of them chosen: a
@@ -41,16 +42,27 @@ export default function TrainingGrid({
       className="flex cursor-pointer touch-pan-y select-none"
       {...surface}
     >
-      <div
+      {/* The days, as the drawing's own axis: its rows do not grow with the
+          text, so neither do these. */}
+      <svg
         aria-hidden="true"
-        className="mr-[6px] flex w-[14px] flex-col py-[6px] text-[11px] font-medium text-muted-foreground"
+        width={LETTERS}
+        height={12 + 7 * ROW}
+        className="shrink-0 fill-muted-foreground"
       >
         {DAYS.map((day, i) => (
-          <span key={i} className="flex h-[18px] items-center leading-none">
+          <text
+            key={i}
+            x={0}
+            y={6 + (i + 0.5) * ROW}
+            dominantBaseline="central"
+            fontSize={12}
+            fontWeight={500}
+          >
             {day}
-          </span>
+          </text>
         ))}
-      </div>
+      </svg>
       <div className="relative flex min-w-0 flex-1">
         {weeks.map((week, i) => (
           <div

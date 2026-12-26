@@ -6,8 +6,8 @@ import {
 } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
+import RangeInput from "@/components/ui/RangeInput";
 import { useSlideChoice } from "@/hooks/useSlideChoice";
-import { haptic } from "@/lib/haptic";
 import { monotonePath, niceAxis } from "@/lib/lineDrawing";
 import { cn } from "@/lib/utils";
 
@@ -381,19 +381,15 @@ export default function ExerciseProgressChart({
       {/* The same choice for a screen reader and a keyboard: a slider with a
           stop a session. */}
       {
-        <input
-          type="range"
-          className="sr-only"
+        <RangeInput
+          className="sr-only w-px"
           aria-label="Session"
           min={0}
           max={last}
           step={1}
           value={on}
           aria-valuetext={`${formatDayMonth(day(data[on].date))}, ${formatValue(data[on].value, unit, true)}${on === bestAt ? ", best" : ""}`}
-          onChange={(e) => {
-            haptic("select");
-            onChoose(Number(e.target.value));
-          }}
+          onChange={(e) => onChoose(Number(e.target.value))}
         />
       }
     </div>

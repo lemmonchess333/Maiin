@@ -47,8 +47,10 @@ describe("success green is a tick beside neutral words", () => {
   /* Every use is a tick beside its words, a done set's box or the shoe
      wear bar's first step. A word, a chip or a tint written in it would
      raise the number: give the words the text colour and put a tick
-     beside them instead. */
-  it("success classes appear on at most 15 lines of the app", () => {
+     beside them instead. The one exception is the owner's (26 December
+     2026, §14bb): Accept in the inbox turns into a green tick across the
+     card for 1.2 seconds, over "Follows you now" in green. */
+  it("success classes appear on at most 17 lines of the app", () => {
     const lines = globSync("src/**/*.tsx")
       .filter(
         (f) =>
@@ -63,7 +65,7 @@ describe("success green is a tick beside neutral words", () => {
             /\b(text-success(-strong)?|bg-success(\/\d+)?)\b/.test(l)
           )
       );
-    expect(lines.length).toBeLessThanOrEqual(15);
+    expect(lines.length).toBeLessThanOrEqual(17);
   });
 
   it("no success chip or tint, and no PR in green", () => {
@@ -72,6 +74,8 @@ describe("success green is a tick beside neutral words", () => {
       // The disc behind the tick itself, when what was waiting came right
       // (`AttentionCard`, §14ba); the words beside it stay neutral.
       if (f.endsWith("ui/TintedIcon.tsx")) continue;
+      // Accept's own tick, gone in 1.2 seconds (§14bb).
+      if (f.endsWith("social/FollowRequestCard.tsx")) continue;
       expect(read(f), f).not.toMatch(/bg-success\/\d+ text-success-strong/);
     }
     expect(read("DESIGN_GUIDE.md")).not.toMatch(/Positive \(streak, PR/);

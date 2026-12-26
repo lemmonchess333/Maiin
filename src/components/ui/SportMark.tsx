@@ -43,7 +43,7 @@ export default function SportMark({
     >
       {both && (
         <span
-          className="block rotate-45 rounded-[1.5px] bg-lifting shadow-[0_0_0_1.5px_hsl(var(--card))]"
+          className="block rotate-45 rounded-[2px] bg-lifting ring-[1.5px] ring-card"
           style={{ width: size * 0.55, height: size * 0.55 }}
         />
       )}

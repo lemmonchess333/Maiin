@@ -586,7 +586,7 @@ function ProfileContent({
               <section
                 aria-labelledby="profile-highlights"
                 data-testid="profile-highlights"
-                className="@container space-y-2.5"
+                className="@container space-y-3"
               >
                 <SectionHeading id="profile-highlights">
                   Shared highlights
@@ -603,7 +603,7 @@ function ProfileContent({
                     <Link
                       to={`/activity/${encodeURIComponent(highlights.run.postId)}`}
                       state={{ from: location.pathname }}
-                      className="rounded-xl bg-card surface-flat border border-transparent dark:border-border/50 p-3.5 space-y-1.5 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-2xl bg-card surface-flat border border-transparent dark:border-border/50 p-4 space-y-2 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -635,7 +635,7 @@ function ProfileContent({
                     <Link
                       to={`/activity/${encodeURIComponent(highlights.lift.postId)}`}
                       state={{ from: location.pathname }}
-                      className="rounded-xl bg-card surface-flat border border-transparent dark:border-border/50 p-3.5 space-y-1.5 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-2xl bg-card surface-flat border border-transparent dark:border-border/50 p-4 space-y-2 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">

@@ -85,7 +85,8 @@ export default function InboxRow({
               uid={item.fromUserId}
               photoURL={photo}
               displayName={item.fromName}
-              className="size-[44px] text-[17px]"
+              size="lg"
+              className="size-[44px]"
             />
             <span
               data-sport={about?.sport}
