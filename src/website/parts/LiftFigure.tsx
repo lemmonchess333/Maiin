@@ -1,6 +1,7 @@
 import "./LiftFigure.css";
 import { useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
+import { whenWanted } from "@/website/parts/later";
 import stand from "@/website/home/art/squat-1.webp";
 import lower from "@/website/home/art/squat-2.webp";
 import low from "@/website/home/art/squat-3.webp";
@@ -19,9 +20,9 @@ const SIZE = {
  * The app's drawn man under a bar, cut out of his form guide. He stands
  * until `rep` changes, then does one squat (`useSetLog` counts them).
  * Decoration beside words that say what the lift is. The pictures he moves
- * through are fetched most of a screen before he is reached, and never with
- * Reduce Motion: a whole screen before is the top of Home on a computer,
- * where nobody has gone to him yet.
+ * through are fetched as somebody comes near him, and never with Reduce
+ * Motion. Nearness alone is not enough: on a tall screen he is near the
+ * moment Home opens.
  */
 export default function LiftFigure({
   rep = 0,
@@ -38,16 +39,7 @@ export default function LiftFigure({
       !window.matchMedia("(prefers-reduced-motion: no-preference)").matches
     )
       return;
-    const watch = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        watch.disconnect();
-        setNear(true);
-      },
-      { rootMargin: "85% 0px" }
-    );
-    watch.observe(figure.current!);
-    return () => watch.disconnect();
+    return whenWanted(figure.current!, () => setNear(true));
   }, []);
   return (
     <div

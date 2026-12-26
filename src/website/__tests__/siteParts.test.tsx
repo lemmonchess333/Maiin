@@ -6,11 +6,18 @@
  */
 import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { PRO_PLANS } from "@/lib/proPlans";
 import Choice from "@/website/parts/Choice";
 import CoverWord from "@/website/parts/CoverWord";
+import LiftFigure from "@/website/parts/LiftFigure";
 import PriceCard from "@/website/parts/PriceCard";
 import Questions from "@/website/parts/Questions";
 import Segmented from "@/website/parts/Segmented";
@@ -18,7 +25,36 @@ import Segmented from "@/website/parts/Segmented";
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("the drawn squat", () => {
+  it("fetches its moving pictures once somebody is there, not as the page opens", () => {
+    let see: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
+    const observe = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof see) {
+          see = callback;
+        }
+        observe = observe;
+        disconnect = () => undefined;
+      }
+    );
+    const { container } = render(<LiftFigure />);
+    // A tall screen has him near from the first moment.
+    expect(observe).not.toHaveBeenCalled();
+    fireEvent.scroll(window);
+    expect(observe).toHaveBeenCalledOnce();
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    act(() => see([{ isIntersecting: true }]));
+    expect(container.querySelectorAll("img")).toHaveLength(4);
+  });
+});
 
 describe("choices", () => {
   it("are radios in a named group, each named by its choice", () => {

@@ -21,7 +21,7 @@ const SOMEBODY = [
 
 /** Calls `go` once: after the first sign of a person, when the part is
  *  within a screen or so. Returns the way to stop waiting. */
-function whenWanted(part: Element, go: () => void) {
+export function whenWanted(part: Element, go: () => void) {
   const stop = new AbortController();
   const watch = new IntersectionObserver(
     (seen) => {
