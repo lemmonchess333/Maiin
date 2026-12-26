@@ -7293,7 +7293,7 @@ Only a phone says how they behave outside.
       the tap, "Go!" is spoken once, and nothing happens a second later.
 - [ ] **The countdown, cold.** With the phone just unlocked and no app
       having used location for a while, tap Start at once. Passing: the
-      countdown, then "Finding GPS" with Start anyway, exactly as before;
+      countdown, then "Finding GPS" with Start now, exactly as before;
       "Go!" and 0:00 come with the first good fix. Note how often a cold
       start's fix arrives during the three seconds, so no "Finding GPS"
       shows at all.
@@ -7346,7 +7346,7 @@ fix within 20 m, and how soon.
 - [ ] **A cold start.** Outdoors in the open, with the phone just
       unlocked and no app having used location for a while: open Tropos,
       go straight to a run's card or Home's Start, and tap Start. Passing:
-      the screen says "Finding GPS" with Start anyway; within about 5 to
+      the screen says "Finding GPS" with Start now; within about 5 to
       30 s it goes by itself to the run, "Go!" is spoken, and the clock
       reads 0:00 then counts. The saved run's start time (the finish
       screen's "07:42–08:23") is when "Go!" was spoken, not when Start was
@@ -7363,10 +7363,10 @@ fix within 20 m, and how soon.
       "On a treadmill", or a planned run started there): Passing: never
       "Finding GPS"; the treadmill screen and its clock start at once. An
       outdoor run started indoors waits on "Finding GPS" (indoor fixes are
-      rarely within 20 m), and its Start anyway, Track without GPS (after
+      rarely within 20 m), and its Start now, Track without GPS (after
       15 s) and On a treadmill all work.
-- [ ] **Start anyway under trees.** Under tree cover or between tall
-      buildings, start a run, and on "Finding GPS" tap Start anyway at
+- [ ] **Start now under trees.** Under tree cover or between tall
+      buildings, start a run, and on "Finding GPS" tap Start now at
       once. Passing: the clock starts at the tap; the distance reads
       0.00 km until the phone has a fix within 150 m, then counts from
       there; the map's chip reads "Acquiring GPS" until then. The run
@@ -7377,7 +7377,7 @@ fix within 20 m, and how soon.
       at the tap. The Health workout's start is "Go!".
 - [ ] **Location off.** With location turned off for Tropos, tap Start.
       Passing: "Location is off for Tropos", Open settings, Track without
-      GPS, On a treadmill and Cancel, as before; no Start anyway.
+      GPS, On a treadmill and Cancel, as before; no Start now.
 - [ ] **No location indicator behind your back.** Open a run's card, then
       leave the app for the home screen without starting. Passing: the
       location arrow goes from the status bar within a few seconds, and no

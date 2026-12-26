@@ -275,6 +275,40 @@
   }
 }
 
+/* Finding GPS (§14bc): the dot breathes while the phone looks, dashed rings
+   go out from the middle while it has no place at all, and one pulse says
+   it is found. */
+@keyframes gps-breath {
+  from {
+    opacity: 0.36;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0.14;
+    transform: scale(1.25);
+  }
+}
+@keyframes gps-search {
+  from {
+    opacity: 0.55;
+    transform: scale(0.34);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes gps-found {
+  from {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
 /* ─── A UNIT AS IT CHANGES (UnitsExample) ─────────────────────
    Its sport's colour, fading back to the quiet grey it rests in. */
 @keyframes tick-in {
@@ -506,6 +540,24 @@
   /* A run still going, on the bar over the tabs: its icon breathes. */
   .session-breath {
     animation: session-breath 1.5s ease-in-out infinite;
+  }
+  .gps-place::before {
+    animation: gps-breath 1.6s ease-in-out infinite alternate;
+  }
+  .gps-search > span {
+    animation: gps-search 2.4s linear infinite;
+  }
+  .gps-search > span:nth-child(2) {
+    animation-delay: -0.8s;
+  }
+  .gps-search > span:nth-child(3) {
+    animation-delay: -1.6s;
+  }
+  .gps-found {
+    animation: gps-found 700ms var(--ease-out) both;
+  }
+  .gps-ways li:nth-child(2) {
+    animation: part-in 260ms var(--ease-out) both;
   }
   /* Accept turning into its tick, out over the button beside it (the
      inbox, §14bb). */

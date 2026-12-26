@@ -291,7 +291,7 @@ function open(url = "/run") {
   );
 }
 
-async function tap(name: string) {
+async function tap(name: string | RegExp) {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
   });
@@ -359,9 +359,7 @@ describe(
       await tap("Easy run");
       await tap("Start now");
       expect(screen.getByText("Finding GPS")).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Start anyway" })
-      ).toBeVisible();
+      expect(screen.getByRole("button", { name: "Start now" })).toBeVisible();
       wait(8000);
       expect(clock()).toBeNull();
       expect(storedStart()).toBeUndefined();
@@ -407,7 +405,7 @@ describe(
       await tap("Easy run");
       await tap("Start now");
       wait(5000);
-      await tap("Start anyway");
+      await tap("Start now");
       expect(screen.queryByText("Finding GPS")).toBeNull();
       expect(clock()).toBe("0:00");
       wait(2000);
@@ -544,7 +542,7 @@ describe(
       await tap("Start on the treadmill");
       await tap("Start now");
       expect(screen.queryByText("Finding GPS")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Start anyway" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
       expect(screen.getByLabelText("Elapsed time")).toBeInTheDocument();
       expect(storedStart()).toBe(T0);
       wait(20_000);
@@ -569,9 +567,9 @@ describe(
         screen.getByText("Location is off for Tropos")
       ).toBeInTheDocument();
       expect(screen.queryByText("Finding GPS")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Start anyway" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Start now" })).toBeNull();
       expect(
-        screen.getByRole("button", { name: "Track without GPS" })
+        screen.getByRole("button", { name: /^Track without GPS/ })
       ).toBeInTheDocument();
       wait(30_000);
       expect(clock()).toBeNull();
@@ -664,7 +662,9 @@ describe(
    carries on as above; a run with no GPS starts its clock. */
 describe("the countdown before the clock (Run27 (1))", () => {
   const countdown = () =>
-    screen.queryByRole("button", { name: "Start now" })?.textContent ?? null;
+    // Not by its name: Finding GPS has a "Start now" of its own.
+    screen.queryByText("Tap to start now")?.closest("button")?.textContent ??
+    null;
 
   it("counts 3, 2, 1 with nothing running, and the clock starts at Go from 0:00", async () => {
     open();
@@ -749,7 +749,7 @@ describe("the countdown before the clock (Run27 (1))", () => {
     wait(100);
     expect(countdown()).toBeNull();
     expect(screen.getByText("Finding GPS")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start anyway" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Start now" })).toBeVisible();
     expect(clock()).toBeNull();
     expect(storedStart()).toBeUndefined();
     expect(h.spoken).toEqual([]);

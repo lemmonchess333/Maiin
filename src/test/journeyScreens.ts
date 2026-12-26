@@ -172,8 +172,8 @@ export const RUN = {
   /** The question a first run asks (`CoachVoiceSheet`), and its button. */
   coachQuestion: "Who’s coaching you?",
   coachStart: "Start run",
-  /** A button on the GPS screen (`Run`). */
-  gpsTreadmill: "On a treadmill",
+  /** A row on the GPS screen (`FindingGps`), read out with its line. */
+  gpsTreadmill: /^On a treadmill/,
   customise: "Customise",
   /** The setup's run type, by the type's name ("Easy run"). */
   runType: (typeName: string) =>

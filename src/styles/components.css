@@ -2191,6 +2191,11 @@ html.launching [data-brand-mark] {
   --color-achievement-strong: hsl(var(--achievement-strong));
   --color-achievement-bg: hsl(var(--achievement-bg));
 }
+/* The run's stage, dark in both themes with no photograph under it
+   (Finding GPS): the dark page's own quiet grey. */
+.dark.on-photo.on-stage {
+  --muted-foreground: 240 5% 73%;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .photo-hero__photo img {
@@ -2294,4 +2299,64 @@ html.launching [data-brand-mark] {
 .ds-cv-exercise-row {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
+}
+
+/* ─── FINDING GPS ─────────────────────────────────────────────
+   On the run's own map, which is dark in both themes (`FindingGps`,
+   `RunMap`'s `place`, §14bc). The accuracy circle is the map's; these are
+   the dot in the middle of it, the pulse as a fix comes, and the rings
+   while there is no place to mark. Under Reduce Motion the dot, the halo
+   and the rings stand still. */
+.gps-place {
+  width: 24px;
+  height: 24px;
+  border: 4px solid #fff;
+  border-radius: 50%;
+  background: hsl(var(--running));
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+.gps-place::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12px;
+  border-radius: 50%;
+  background: hsl(var(--running));
+  opacity: 0.25;
+}
+.gps-found {
+  position: absolute;
+  inset: -34px;
+  border: 3px solid hsl(var(--running));
+  border-radius: 50%;
+  pointer-events: none;
+}
+.gps-search {
+  position: absolute;
+  color: hsl(var(--foreground));
+}
+.gps-search > span {
+  position: absolute;
+  inset: -76px;
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+  opacity: 0.3;
+}
+.gps-search > span:nth-child(2) {
+  inset: -52px;
+}
+.gps-search > span:nth-child(3) {
+  inset: -30px;
+}
+.gps-search > svg {
+  position: absolute;
+  inset: -16px;
+  width: 32px;
+  height: 32px;
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gps-search > span:nth-child(n) {
+    inset: -76px;
+  }
 }

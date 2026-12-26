@@ -85,6 +85,9 @@ interface RunBottomSheetProps {
   /** How much of the screen's foot the panel covers once it settles, in px,
    *  so the map keeps the runner in the part still showing. */
   onCoverChange?: (px: number) => void;
+  /** The height, in px, of the sheet this one takes over from (Finding
+   *  GPS): the panel grows from there instead of being there at once. */
+  riseFrom?: number;
   /** Bumped by a tap on the map: the panel rises to full. */
   expandRequest?: number;
   elapsed: number;
@@ -527,6 +530,7 @@ function FigureText({
 // ── Main component ────────────────────────────────────────────────────────────
 export default function RunBottomSheet({
   onCoverChange,
+  riseFrom = 0,
   expandRequest = 0,
   elapsed,
   distance,
@@ -635,18 +639,23 @@ export default function RunBottomSheet({
       }),
     [vh, contentH]
   );
-  const top = useMotionValue(snapTops[snapIdx]);
-  // The first measurement places the panel; only later ones move it.
-  const placedRef = useRef(false);
+  const top = useMotionValue(riseFrom > 0 ? vh - riseFrom : snapTops[snapIdx]);
+  // The first measurement places the panel; only later ones move it. One
+  // that rises from another sheet is moved by every one.
+  const placedRef = useRef(riseFrom > 0);
   useLayoutEffect(() => {
     if (placedRef.current || contentH === null) return;
     placedRef.current = true;
     top.jump(snapTops[snapIdx]);
   }, [contentH, snapIdx, snapTops, top]);
   const covered = Math.round(vh - snapTops[snapIdx]);
+  /* Not before the open panel is measured: it stands at its tallest until
+     then, and the map would start for the top of the screen and come back. */
+  const measuring =
+    snapIdx === 2 && contentH === null && typeof ResizeObserver !== "undefined";
   useEffect(() => {
-    onCoverChange?.(covered);
-  }, [covered, onCoverChange]);
+    if (!measuring) onCoverChange?.(covered);
+  }, [covered, measuring, onCoverChange]);
   const draggingRef = useRef(false);
   const dragStartY = useRef(0);
   const dragStartTop = useRef(0);

@@ -23,8 +23,10 @@ interface GPSState {
    *  memoize without O(N) array cloning on every GPS fix. */
   pointsVersion: number;
   currentPoint: GPSPoint | null;
-  /** Latest location received during the pre-run warm watch, used to centre
-   *  the launch map without touching the recording trace (`points` / `currentPoint`). */
+  /** Latest location received before the trace has a point: from the
+   *  pre-run warm watch, and while a run waits for the fix that starts it.
+   *  The launch map and Finding GPS show it, with its accuracy, without
+   *  touching the recording trace (`points` / `currentPoint`). */
   warmPoint: GPSPoint | null;
   distance: number;
   isTracking: boolean;
@@ -343,8 +345,26 @@ export function useGPS(elapsedSeconds = 0) {
         // that being evidence about reception.
         latestFixRef.current = latestFixOf(pos, arrivedAt);
         const quality = getSignalQuality(accuracy);
+        // Until the trace has its first point, where the phone thinks it is
+        // is what the map shows, with how sure it is. It joins no trace.
+        const around =
+          pointsRef.current.length === 0
+            ? {
+                warmPoint: {
+                  lat: latitude,
+                  lon: longitude,
+                  altitude,
+                  accuracy,
+                  speed,
+                  timestamp: arrivedAt,
+                  rawLat: latitude,
+                  rawLon: longitude,
+                },
+              }
+            : null;
         setState((s) => ({
           ...s,
+          ...around,
           gpsAccuracy: accuracy,
           signalQuality: quality,
           lastFixAt: arrivedAt,

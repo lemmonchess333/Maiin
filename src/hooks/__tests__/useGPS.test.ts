@@ -356,6 +356,9 @@ describe("useGPS — the first point a run's clock starts on", () => {
     expect(result.current.points).toEqual([]);
     // Not the run's yet, so not counted against its route.
     expect(result.current.getRejectedFixCount()).toBe(0);
+    // But it is where the phone thinks it is, which Finding GPS shows.
+    expect(result.current.warmPoint).toMatchObject({ accuracy: 40 });
+    expect(result.current.currentPoint).toBeNull();
     vi.setSystemTime(T0 + 6200);
     act(() => h.watchOnFix?.(geoPos(north(2), -0.12, 18, T0 + 6000)));
     expect(result.current.points).toHaveLength(1);
