@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { rangeFillPct } from "@/lib/rangeFill";
-import { WEIGHT_TREND } from "@/website/data/food";
+import { WEIGHT_TREND } from "@/website/data/foodPage";
 import { useInBrowser } from "@/website/parts/useInBrowser";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 

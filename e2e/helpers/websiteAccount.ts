@@ -23,7 +23,8 @@ import {
   estimateRunCalories,
   totalElevationGain,
 } from "../../src/lib/gps";
-import { FOOD_LOG, WEIGHT_TREND } from "../../src/website/data/food";
+import { FOOD_LOG } from "../../src/website/data/food";
+import { WEIGHT_TREND } from "../../src/website/data/foodPage";
 import { FOOD_TARGET } from "../../src/website/data/week";
 import { EXAMPLE } from "../../src/website/data/example";
 import { RACE_DAY } from "../../src/website/data/raceDay";
@@ -78,7 +79,7 @@ const daysFrom = (date: string, days: number) =>
 const SLOTS = {
   Breakfast: "breakfast",
   Lunch: "lunch",
-  Snack: "snacks",
+  Snacks: "snacks",
   Dinner: "dinner",
 } as const;
 
@@ -86,10 +87,7 @@ function mealDoc(date: string, meal: SiteMeal): DocumentData {
   const { Timestamp } = emulatorAdmin();
   return {
     date,
-    // The app reads a row's drawing from its name, and the almonds in
-    // "Yoghurt, berries and almonds" draw biscuits, so the snack goes in
-    // under its first food.
-    foodName: meal.slot === "Snack" ? meal.items[0].name : meal.name,
+    foodName: meal.name,
     meal: SLOTS[meal.slot as keyof typeof SLOTS],
     totalCalories: meal.kcal,
     totalProtein: meal.protein,

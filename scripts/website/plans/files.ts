@@ -452,6 +452,9 @@ export function weekFiles(ten: PrintedSeason): Files {
           "What the app suggests for the rest of that evening, from foods logged the week before.",
         value: whatFits(target, eaten),
       },
+    ]),
+    // Food's page alone: Home and Pro read the day above and not these.
+    "foodPage.ts": source(typesFrom("SiteMeal"), [
       {
         name: "TYPED_EXAMPLES",
         type: "readonly SiteMeal[]",

@@ -8,13 +8,35 @@ import { useRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { MEAL_LABELS } from "@/components/food/mealConstants";
+import { FOOD_LOG } from "@/website/data/food";
+import { TYPED_EXAMPLES } from "@/website/data/foodPage";
 import Closer from "@/website/home/Closer";
 import { listed, NEXT_MONDAY, sessionOn } from "@/website/home/facts";
+import Friday from "@/website/home/Friday";
 import Home from "@/website/pages/Home";
 import SetLogger from "@/website/parts/SetLogger";
 import { useSetLog } from "@/website/parts/useSetLog";
 
 afterEach(cleanup);
+
+describe("Friday's food log", () => {
+  it("lists the latest meal first, as the app does", () => {
+    render(<Friday />, { wrapper: MemoryRouter });
+    const log = screen.getByText("Food log").closest(".site-card");
+    expect(
+      [...log!.querySelectorAll("li")].map(
+        (meal) => meal.textContent.match(/\d\d:\d\d/)?.[0]
+      )
+    ).toEqual(["19:31", "16:20", "13:13", "07:40"]);
+  });
+
+  it("names a meal's slot as the app does", () => {
+    const slots = Object.values(MEAL_LABELS);
+    for (const meal of [...FOOD_LOG, ...TYPED_EXAMPLES])
+      expect(slots).toContain(meal.slot);
+  });
+});
 
 describe("the set log", () => {
   const squat = sessionOn("mon").exercises![0];

@@ -101,8 +101,10 @@ export const foodDay = () => [
   ),
   meal(
     "greek yoghurt with berries, 30g almonds",
-    "Yoghurt, berries and almonds",
-    "Snack",
+    // Named by its first food, as the pictures of the app have it: the app
+    // draws a row from its name, and "almonds" draws biscuits.
+    "Greek yoghurt with berries",
+    "Snacks",
     "16:20"
   ),
   meal(
@@ -123,7 +125,7 @@ export const typedExamples = () => [
     "12:45"
   ),
   meal("tuna pasta", "Tuna pasta", "Dinner", "18:50"),
-  meal("an apple and a banana", "An apple and a banana", "Snack", "16:20"),
+  meal("an apple and a banana", "An apple and a banana", "Snacks", "16:20"),
 ];
 
 /** "What fits", asked of the app on Friday evening for someone who has
@@ -137,7 +139,7 @@ export function whatFits(target: SiteMacros, day: SiteMacros) {
   const meals: Meal[] = Array.from({ length: 8 }, (_, i) => {
     const date = dayAfter(DAY, -1 - i);
     return usual.map(([typed, slot], n): Meal => {
-      const read = meal(typed, typed, "Snack", "20:00");
+      const read = meal(typed, typed, "Snacks", "20:00");
       return {
         id: `${date}-${String(n)}`,
         date,

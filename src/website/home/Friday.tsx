@@ -20,13 +20,16 @@ import { usePlayOnce } from "@/website/parts/usePlayOnce";
 const DRAWN: Record<string, string> = {
   Breakfast: "bowl",
   Lunch: "protein",
-  Snack: "fruit",
+  Snacks: "fruit",
   Dinner: "plate",
 };
 
 const FIRST_MS = 500;
 const MEAL_MS = 850;
 const BEATS = FOOD_LOG.map((_, i) => FIRST_MS + i * MEAL_MS);
+
+/** The log as the app lists it, the latest meal first. */
+const LATEST_FIRST = [...FOOD_LOG].reverse();
 
 /** What the target has left after the first `meals` of the log. */
 function leftAfter(meals: number): SiteMacros {
@@ -178,11 +181,20 @@ export default function Friday() {
                   <h4 className="text-base text-muted-foreground">Food log</h4>
                   <PlayAgain part={part} />
                 </div>
-                <ul className="food-log">
-                  {FOOD_LOG.map((meal, i) => (
+                <ul
+                  className="food-log"
+                  style={
+                    {
+                      "--to-come": FOOD_LOG.length - part.beat,
+                    } as CSSProperties
+                  }
+                >
+                  {LATEST_FIRST.map((meal, i) => (
                     <li
                       key={meal.slot}
-                      data-off={i < part.beat ? undefined : ""}
+                      data-off={
+                        i < FOOD_LOG.length - part.beat ? "" : undefined
+                      }
                     >
                       <img
                         src={`/food-art/${DRAWN[meal.slot]}.webp`}

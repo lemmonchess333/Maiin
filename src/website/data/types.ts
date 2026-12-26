@@ -165,7 +165,7 @@ export interface SiteMeal extends SiteMacros {
   typed: string;
   /** Its name in the log. */
   name: string;
-  slot: "Breakfast" | "Lunch" | "Snack" | "Dinner";
+  slot: "Breakfast" | "Lunch" | "Snacks" | "Dinner";
   time: string;
   items: readonly ({ name: string } & SiteMacros)[];
 }

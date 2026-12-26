@@ -403,13 +403,15 @@
     gap: 14px;
     font-size: 17px;
     line-height: 23px;
+    /* Up a row for each meal still to come, so the first one logged stands
+       by the top and the next moves it down. */
+    translate: 0 calc(var(--to-come) * -60px);
     transition:
       opacity var(--site-swap) var(--site-ease),
       translate var(--site-swap) var(--site-ease);
   }
   .food-log li[data-off] {
     opacity: 0;
-    translate: 0 -10px;
   }
 
   /* ─── Saturday ─────────────────────────────────────────────── */
