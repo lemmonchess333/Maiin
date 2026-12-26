@@ -13,7 +13,7 @@ import { Btn, Card, Dial, Face, Macros, Move, Pill, StatusBar, TabBar, Title } f
 const light = () => !document.documentElement.classList.contains("dark");
 const START = 560;
 
-function Hero({ h = START, going }: { h?: number; going?: boolean }) {
+function Hero({ h = START, going, days = 12 }: { h?: number; going?: boolean; days?: number }) {
   return (
     <div className={cn("relative", light() && "overflow-hidden rounded-b-[28px]")} style={{ height: h + 20 }}>
       <div className="absolute inset-0 bg-[#0e0e11]" />
@@ -29,7 +29,7 @@ function Hero({ h = START, going }: { h?: number; going?: boolean }) {
         <BrandMark className="h-[19px] text-white" />
         <span className="flex-1 text-[17px] font-bold">Sat 26 Dec</span>
         <span className="flex h-9 items-center gap-1.5 rounded-full border border-white/12 bg-black/45 px-3 text-[16px] font-bold">
-          <StreakIcon filled className="size-[18px] text-[#9b93ee]" /> 12
+          <StreakIcon filled className="size-[18px] text-[#9b93ee]" /> {days}
         </span>
         <Face who="jo" className="size-9" />
       </div>
@@ -254,12 +254,12 @@ function Phone({ children, onPhoto, scroll = 0 }: { children: ReactNode; onPhoto
     </div>
   );
 }
-export function Home({ two, water, hidden, going, over, scroll = 0 }: { going?: boolean; over?: ReactNode; two?: boolean; water?: "half" | "zero" | "added"; hidden?: boolean; scroll?: number }) {
+export function Home({ two, water, hidden, going, over, scroll = 0, days }: { days?: number; going?: boolean; over?: ReactNode; two?: boolean; water?: "half" | "zero" | "added"; hidden?: boolean; scroll?: number }) {
   return (
     <Phone onPhoto scroll={scroll}>
       <div className="relative">
         {!light() && <div className="absolute inset-x-0 top-[580px] h-[260px] bg-gradient-to-b from-[hsl(250_24%_9%)] to-transparent" />}
-        <Hero going={going} />
+        <Hero going={going} days={days} />
         <div className={cn("relative px-4", light() ? "pt-4" : "pt-1")}>
           {two && <Second />}
           <Week two={two} />

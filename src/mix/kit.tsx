@@ -286,13 +286,13 @@ export function Seg({
   small?: boolean;
 }) {
   return (
-    <div className={cn("flex rounded-full bg-muted p-1 track-cut", className)}>
+    <div className={cn("flex flex-wrap rounded-[24px] bg-muted p-1 track-cut", className)}>
       {options.map((o, i) => (
         <span
           key={i}
           className={cn(
             "flex flex-1 items-center justify-center whitespace-nowrap rounded-full font-semibold",
-            small ? "h-[34px] px-3 text-[15px]" : "h-[42px] text-[16px]",
+            small ? "min-h-[34px] px-3 text-[0.9375rem]" : "min-h-[42px] text-[1rem]",
             i === on ? "bg-foreground text-background" : "text-muted-foreground"
           )}
         >

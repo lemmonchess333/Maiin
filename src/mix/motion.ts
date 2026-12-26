@@ -28,3 +28,5 @@ export const ease = (ms: number, over: number) => {
 };
 /** Down to 0.95 under the finger, and back as it lifts. */
 export const press = (t: number, down: number, up: number) => (t < down ? 0 : t < up ? ease(t - down, 90) : 1 - ease(t - up, 140));
+/** ?tall=1 lets the page run its whole length, for the large-text pictures. */
+export const TALL = new URLSearchParams(location.search).has("tall");
