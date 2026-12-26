@@ -63,6 +63,9 @@ export const AMOUNT_STEP: Record<AmountUnit, number> = {
   servings: 0.5,
 };
 
+/** Portions people weigh out: a scoop, a bowl of cereal, a pot, a plate. */
+export const GRAM_PRESETS = ["30", "50", "100", "200"] as const;
+
 /** A typed amount, or null while it is blank, zero or not a number.
  *  A comma reads as a decimal point ("1,5"). */
 export function parseAmount(text: string): number | null {

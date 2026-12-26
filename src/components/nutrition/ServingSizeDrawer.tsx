@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { OFF_CREDIT } from "@/lib/offNutrition";
-import { parseAmount } from "@/lib/mealPortion";
+import { GRAM_PRESETS, parseAmount } from "@/lib/mealPortion";
 import PortionAmountField from "./PortionAmountField";
 import PortionFigures from "./PortionFigures";
 import PortionLeftLine from "./PortionLeftLine";
@@ -93,29 +92,6 @@ export function ServingSizeDrawer({
           </p>
         </div>
 
-        {/* F2 low-confidence banner. OFF responses without a real
-            serving_size field fall back to per-100g macro values —
-            the numbers above are then per 100g of the product, not
-            per a typical serving. Surface this explicitly so users
-            don't unknowingly log 100g as a serving. */}
-        {food.unitConfidence === "low" && (
-          <div
-            className="mb-4 flex items-start gap-2 rounded-lg bg-nutrition/10 px-3 py-2 text-xs text-nutrition-strong"
-            role="status"
-          >
-            <AlertTriangle
-              aria-hidden="true"
-              className="size-3.5 shrink-0 mt-0.5"
-            />
-            <p>
-              <span className="font-semibold">Per-100g data only.</span>{" "}
-              <span className="text-foreground">
-                Confirm your actual serving size before saving.
-              </span>
-            </p>
-          </div>
-        )}
-
         {/* What this amount holds, as an entry's sheet and Quick add say
             it: the calories large, then the three macros under them. Four
             tinted tiles gave the calories and the fat one weight. */}
@@ -137,11 +113,15 @@ export function ServingSizeDrawer({
         />
 
         {/* Quantity — typeable, with the unit named beside it. */}
-        <div className="pt-4">
+        <div className="space-y-3 pt-5">
+          <p className="text-base font-semibold text-foreground">
+            How much did you eat?
+          </p>
           <PortionAmountField
             unit={perHundred ? "grams" : "servings"}
             value={qty}
             onChange={setQty}
+            presets={perHundred ? GRAM_PRESETS : undefined}
           />
         </div>
 
@@ -155,7 +135,7 @@ export function ServingSizeDrawer({
           onClick={() => onConfirm(servings)}
           disabled={!valid}
         >
-          Log food
+          {perHundred && valid ? `Log ${qty.trim()}g` : "Log food"}
         </Button>
 
         {/* The food is an Open Food Facts search result (Food opens this

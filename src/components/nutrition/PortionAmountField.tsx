@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Minus, Plus } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { stepAmount, type AmountUnit } from "@/lib/mealPortion";
 
@@ -15,6 +16,8 @@ interface Props {
    *  (the items of one entry): it goes into each control's name, so a
    *  screen reader hears "Grams of Rice" rather than "Grams" three times. */
   itemName?: string;
+  /** Usual amounts, one tap each, under the field. */
+  presets?: readonly string[];
 }
 
 /**
@@ -34,6 +37,7 @@ export default function PortionAmountField({
   onChange,
   disabled = false,
   itemName,
+  presets,
 }: Props) {
   const id = useId();
   const grams = unit === "grams";
@@ -84,6 +88,19 @@ export default function PortionAmountField({
       <p className="mt-0.5 text-center text-sm text-muted-foreground">
         {grams ? "grams" : value.trim() === "1" ? "serving" : "servings"}
       </p>
+      {presets && (
+        <SegmentedControl
+          ariaLabel={`Usual amounts${of}`}
+          className="mt-3"
+          value={presets.includes(value.trim()) ? value.trim() : null}
+          options={presets.map((preset) => ({
+            value: preset,
+            label: grams ? `${preset}g` : `${preset}×`,
+            disabled,
+          }))}
+          onChange={onChange}
+        />
+      )}
     </div>
   );
 }

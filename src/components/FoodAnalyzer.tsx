@@ -50,6 +50,8 @@ import FoodCameraModal, {
   type ScanMode,
 } from "./FoodCameraModal";
 import PortionAmountField from "./nutrition/PortionAmountField";
+import { GRAM_PRESETS } from "@/lib/mealPortion";
+import SegmentedControl from "@/components/ui/SegmentedControl";
 import PortionFigures from "./nutrition/PortionFigures";
 import PortionLeftLine from "./nutrition/PortionLeftLine";
 import type { DayBudget } from "@/lib/portionLeft";
@@ -534,6 +536,11 @@ export default function FoodAnalyzer({
      the whole analysis. */
   const allRemoved = isMultiItem && activeItems.length === 0;
 
+  /** How much of a photo's one food was eaten: a plate of several says it
+   *  item by item. */
+  const eaten =
+    !isBarcode && !isMultiItem ? (itemEdits[0]?.multiplier ?? 1) : 1;
+
   /* Display totals.
      - Multi-item AI: sum of (item × per-item multiplier) over active items.
      - Single-item AI: pass-through totals × 1 (current behaviour).
@@ -563,10 +570,10 @@ export default function FoodAnalyzer({
     if (!isBarcode && activeResult.items.length === 1) {
       const only = activeResult.items[0];
       return {
-        calories: modelNumber(only.calories),
-        protein: modelNumber(only.protein),
-        carbs: modelNumber(only.carbs),
-        fat: modelNumber(only.fat),
+        calories: modelNumber(only.calories) * eaten,
+        protein: modelNumber(only.protein) * eaten,
+        carbs: modelNumber(only.carbs) * eaten,
+        fat: modelNumber(only.fat) * eaten,
       };
     }
     const factor = isBarcode ? servings : 1;
@@ -576,7 +583,24 @@ export default function FoodAnalyzer({
       carbs: modelNumber(activeResult.totalCarbs) * factor,
       fat: modelNumber(activeResult.totalFat) * factor,
     };
-  }, [activeResult, activeItems, isMultiItem, isBarcode, servings]);
+  }, [activeResult, activeItems, isMultiItem, isBarcode, servings, eaten]);
+
+  /** One answer for the whole photo: every item takes it, and a plate's
+   *  items can still be changed one by one below. */
+  const setEatenShare = (share: number) => {
+    setItemEdits((prev) =>
+      Object.fromEntries(
+        (activeResult?.items ?? []).map((_, i) => [
+          i,
+          { multiplier: share, removed: prev[i]?.removed ?? false },
+        ])
+      )
+    );
+  };
+  const shares = isMultiItem ? activeItems.map((i) => i.multiplier) : [eaten];
+  const eatenShare = shares.every((share) => share === shares[0])
+    ? (shares[0] ?? null)
+    : null;
 
   const setItemMultiplier = (i: number, next: number) => {
     setItemEdits((prev) => ({
@@ -666,7 +690,7 @@ export default function FoodAnalyzer({
        typed amount" behaviour. For multi-item AI we use the per-item
        multiplier edits and skip removed items entirely. The two paths
        converge on the same persisted shape. */
-      const s = isBarcode ? servings : 1;
+      const s = isBarcode ? servings : eaten;
 
       const scaleOpt = (
         val: unknown,
@@ -1424,7 +1448,7 @@ export default function FoodAnalyzer({
                   <p className="text-sm break-words text-muted-foreground">
                     {isBarcode
                       ? (activeResult.brand ?? "From its barcode")
-                      : "AI estimate · check the portions"}
+                      : "AI estimate"}
                   </p>
                 </div>
               </div>
@@ -1449,6 +1473,26 @@ export default function FoodAnalyzer({
                 />
               </div>
 
+              {/* A photo's one question: how much of what is in it was
+                  eaten. */}
+              {!isBarcode && !allRemoved && (
+                <div className="space-y-2">
+                  <p className="text-base font-semibold text-foreground">
+                    How much did you eat?
+                  </p>
+                  <SegmentedControl
+                    ariaLabel="How much did you eat?"
+                    value={eatenShare}
+                    options={[
+                      { value: 0.5, label: "Half" },
+                      { value: 1, label: "All of it" },
+                      { value: 1.5, label: "One and a half" },
+                    ]}
+                    onChange={(share) => setEatenShare(share)}
+                  />
+                </div>
+              )}
+
               {/* The amount, typed, with the same control as the search
                   result's sheet. */}
               {isBarcode && (
@@ -1457,6 +1501,7 @@ export default function FoodAnalyzer({
                   value={amountText}
                   onChange={setAmountText}
                   disabled={saving || saved}
+                  presets={amountUnit === "grams" ? GRAM_PRESETS : undefined}
                 />
               )}
 

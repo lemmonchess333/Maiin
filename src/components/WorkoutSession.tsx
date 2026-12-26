@@ -2638,12 +2638,16 @@ export default function WorkoutSession({
     );
 
   /** Finish's one answer about today's swaps, then the save. */
-  const decideSwaps = async (keep: boolean) => {
-    const asked = new Set(swapsToAsk(prescription).map((swap) => swap.index));
+  const decideSwaps = async (keep: boolean[]) => {
+    const answers = new Map(
+      swapsToAsk(prescription).map((swap, i) => [swap.index, keep[i] ?? false])
+    );
     const decided: SessionPrescription = {
       ...prescription,
       swaps: (prescription.swaps ?? []).map((swap) =>
-        asked.has(swap.index) ? { ...swap, keep } : swap
+        answers.has(swap.index)
+          ? { ...swap, keep: answers.get(swap.index) === true }
+          : swap
       ),
     };
     setPrescription(decided);
@@ -2703,7 +2707,9 @@ export default function WorkoutSession({
         open: true,
         swaps: asks.map((swap) => ({
           today: day.exercises[swap.index]?.name ?? "",
+          todayId: day.exercises[swap.index]?.exerciseId ?? "",
           planned: plannedAt(swap.index)?.name ?? "",
+          plannedId: plannedAt(swap.index)?.exerciseId ?? "",
         })),
       });
       return;

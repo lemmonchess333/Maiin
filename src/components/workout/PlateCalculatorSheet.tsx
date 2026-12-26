@@ -49,60 +49,32 @@ interface PlateCalculatorSheetProps {
   onApplyWeight?: (weightKg: number) => void;
 }
 
-/** Visual plate geometry (height, width, and opacity step in the lifting hue)
- *  proportional to plate weight so a 20/45 dwarfs a 2.5/5 at a glance. */
-function plateStyle(plate: number, unit: LiftUnit) {
+/** A plate from the side, in px: as tall against the others as the real one
+ *  is (a 25 and a 20 are one size, a 1.25 a third of it), and wide enough
+ *  for its number. */
+function plateSize(plate: number, unit: LiftUnit) {
   const ratio = unit === "lbs" ? plate / 45 : plate / 25;
-  if (ratio >= 0.95) return { h: 66, w: 12, opacity: 1 };
-  if (ratio >= 0.72) return { h: 62, w: 11, opacity: 0.88 };
-  if (ratio >= 0.5) return { h: 52, w: 10, opacity: 0.76 };
-  if (ratio >= 0.34) return { h: 42, w: 9, opacity: 0.66 };
-  if (ratio >= 0.16) return { h: 32, w: 8, opacity: 0.56 };
-  return { h: 24, w: 7, opacity: 0.46 };
+  if (ratio >= 0.95) return { h: 124, w: 26, disc: 48 };
+  if (ratio >= 0.72) return { h: 120, w: 24, disc: 47 };
+  if (ratio >= 0.5) return { h: 106, w: 22, disc: 45 };
+  if (ratio >= 0.34) return { h: 90, w: 20, disc: 43 };
+  if (ratio >= 0.16) return { h: 66, w: 16, disc: 41 };
+  if (ratio >= 0.08) return { h: 54, w: 16, disc: 39 };
+  return { h: 46, w: 16, disc: 38 };
 }
 
-/** Lay out expanded per-side plates left-to-right from `startX`, with a stable
- *  per-denomination occurrence key so adding one plate slides only the new
- *  plate onto the sleeve. */
-function layoutPlates(
-  perSide: readonly PlateCount[],
-  unit: LiftUnit,
-  startX: number,
-  maxSleeveRight: number
-) {
-  const plates: Array<{
-    key: string;
-    plate: number;
-    idx: number;
-    x: number;
-    h: number;
-    w: number;
-    opacity: number;
-  }> = [];
-  let cursor = startX;
-  let idx = 0;
-  for (const { plate, count } of perSide) {
-    const geom = plateStyle(plate, unit);
-    for (let occ = 0; occ < count; occ++) {
-      plates.push({
-        key: `${plate}-${occ}`,
-        plate,
-        idx,
-        x: cursor,
-        ...geom,
-      });
-      cursor += geom.w + 3;
-      idx += 1;
-    }
-  }
-  const scaleX =
-    cursor > maxSleeveRight ? (maxSleeveRight - startX) / (cursor - startX) : 1;
-  return { plates, scaleX };
-}
+const BAR_W = 360;
+const BAR_H = 128;
+const MID = BAR_W / 2;
+/** Half the shaft between the collars, and where a sleeve starts and ends,
+ *  all from the middle of the bar. */
+const COLLAR = 64;
+const SLEEVE = 73;
+const SLEEVE_END = 178;
 
-/** Half-barbell sleeve diagram showing one side's loaded plates sliding onto
- *  the sleeve in weight order (heaviest closest to the collar). */
-function BarbellSleeveDiagram({
+/** The whole bar, as it stands in the rack: both sides loaded, heaviest
+ *  plate against the collar, each with its number on it. */
+function LoadedBar({
   perSide,
   unit,
   barKey,
@@ -112,87 +84,118 @@ function BarbellSleeveDiagram({
   barKey: string;
 }) {
   const reducedMotion = useReducedMotion();
-  // Fit generously on the sleeve; cap visual width so extreme stacks never clip.
-  const startX = 62;
-  const { plates, scaleX } = layoutPlates(perSide, unit, startX, 236);
-
+  const loaded: Array<{
+    key: string;
+    plate: number;
+    x: number;
+    w: number;
+    h: number;
+  }> = [];
+  const row = perSide.flatMap(({ plate, count }) =>
+    Array.from({ length: count }, (_, occ) => ({ plate, occ }))
+  );
+  const wide = row.reduce((sum, p) => sum + plateSize(p.plate, unit).w + 2, 0);
+  // A bar too full for its sleeve draws thinner plates, never past its end.
+  const squeeze = Math.min(1, (SLEEVE_END - SLEEVE - 10) / Math.max(wide, 1));
+  let cursor = SLEEVE + 1;
+  for (const { plate, occ } of row) {
+    const size = plateSize(plate, unit);
+    const w = size.w * squeeze;
+    loaded.push({ key: `${plate}-${occ}`, plate, x: cursor, w, h: size.h });
+    cursor += w + 2 * squeeze;
+  }
+  const steel = (alpha: number) => `hsl(var(--muted-foreground) / ${alpha})`;
   return (
-    <div
+    <svg
       data-testid="barbell-sleeve-diagram"
-      className="flex items-center justify-center rounded-xl bg-card surface-flat px-3 py-2"
       aria-hidden="true"
+      viewBox={`0 0 ${BAR_W} ${BAR_H}`}
+      className="mx-auto block w-full max-w-[360px]"
     >
-      <svg
-        viewBox="0 0 260 80"
-        className="h-16 w-full max-w-[260px] overflow-visible"
-      >
-        {/* Inner shaft */}
-        <rect
-          x="8"
-          y="36"
-          width="38"
-          height="8"
-          rx="2"
-          fill="hsl(var(--muted-foreground) / 0.38)"
-        />
-        {/* Collar */}
-        <rect
-          x="46"
-          y="28"
-          width="11"
-          height="24"
-          rx="3"
-          fill="hsl(var(--muted-foreground) / 0.6)"
-        />
-        {/* Loading sleeve */}
-        <rect
-          x="57"
-          y="34"
-          width="191"
-          height="12"
-          rx="4"
-          fill="hsl(var(--muted-foreground) / 0.28)"
-        />
-        {/* Plates sliding onto the sleeve from the right */}
-        <g
-          key={barKey}
-          transform={
-            scaleX < 1
-              ? `translate(${startX}, 0) scale(${scaleX}, 1) translate(${-startX}, 0)`
-              : undefined
-          }
-        >
-          {plates.map(({ key, idx, x, h, w, opacity }) => (
-            <m.g
-              key={key}
-              initial={reducedMotion ? false : { x: 22, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={
-                reducedMotion
-                  ? { duration: 0 }
-                  : {
-                      duration: DURATION_BASE,
-                      delay: Math.min(idx * 0.025, 0.15),
-                      ease: EASE_OUT,
+      <rect
+        x={MID - COLLAR}
+        y={BAR_H / 2 - 4}
+        width={COLLAR * 2}
+        height={8}
+        fill={steel(0.5)}
+      />
+      {([-1, 1] as const).map((side) => {
+        const at = (x: number, w: number) =>
+          side === 1 ? MID + x : MID - x - w;
+        return (
+          <g key={side}>
+            <rect
+              x={at(SLEEVE, SLEEVE_END - SLEEVE)}
+              y={BAR_H / 2 - 8}
+              width={SLEEVE_END - SLEEVE}
+              height={16}
+              rx={3}
+              fill={steel(0.35)}
+            />
+            <rect
+              x={at(COLLAR, SLEEVE - COLLAR)}
+              y={BAR_H / 2 - 16}
+              width={SLEEVE - COLLAR}
+              height={32}
+              rx={2.5}
+              fill={steel(0.75)}
+            />
+            <g key={barKey}>
+              {loaded.map(({ key, plate, x, w, h }, idx) => {
+                const left = at(x, w);
+                const upright = w < 18;
+                return (
+                  <m.g
+                    key={key}
+                    initial={
+                      reducedMotion ? false : { x: 26 * side, opacity: 0 }
                     }
-              }
-            >
-              <rect
-                x={x}
-                y={(80 - h) / 2}
-                width={w}
-                height={h}
-                rx="3"
-                fill="hsl(var(--lifting))"
-                fillOpacity={opacity}
-                stroke="hsl(var(--card))"
-                strokeWidth="1"
-              />
-            </m.g>
-          ))}
-        </g>
-      </svg>
-    </div>
+                    animate={{ x: 0, opacity: 1 }}
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : {
+                            duration: DURATION_BASE,
+                            delay: Math.min(idx * 0.025, 0.15),
+                            ease: EASE_OUT,
+                          }
+                    }
+                  >
+                    <rect
+                      x={left}
+                      y={(BAR_H - h) / 2}
+                      width={w}
+                      height={h}
+                      rx={4}
+                      fill="hsl(var(--lifting-fill))"
+                    />
+                    {w >= 13 && (
+                      <text
+                        x={left + w / 2}
+                        y={BAR_H / 2}
+                        transform={
+                          upright
+                            ? `rotate(-90 ${left + w / 2} ${BAR_H / 2})`
+                            : undefined
+                        }
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className="font-figure"
+                        fontSize={upright ? 12 : 14}
+                        fontWeight={700}
+                        fill="#fff"
+                      >
+                        {plate}
+                      </text>
+                    )}
+                  </m.g>
+                );
+              })}
+            </g>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
@@ -295,33 +298,63 @@ export default function PlateCalculatorSheet({
     breakdown: platesInKit(set.weight, unit, kitOptions),
   }));
 
+  /* The figure is always what the picture holds: the closest load when the
+     set's own can't be made with these plates. */
+  const shown =
+    builtTotalUnit !== null
+      ? formatLoad(activeWeightKg, unit)
+      : baseBreakdown
+        ? `${baseBreakdown.loadable} ${label}`
+        : formatLoad(weightKg, unit);
+  const [figure, figureUnit] = shown.split(" ");
+  const sideTotal = (activePerSide ?? []).reduce(
+    (sum, { plate, count }) => sum + plate * count,
+    0
+  );
+  const offKit =
+    !isCustom &&
+    Boolean(baseBreakdown) &&
+    baseBreakdown!.loadable !== parseFloat(formatLoad(weightKg, unit));
+  const under = isCustom
+    ? `Your set is ${formatLoad(weightKg, unit)}`
+    : offKit
+      ? `The closest you can load to ${formatLoad(weightKg, unit)}`
+      : activePerSide && activePerSide.length > 0
+        ? `${Math.round(sideTotal * 1000) / 1000} ${label} on each side`
+        : null;
+
   return (
     <BottomSheet
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title={`Plate up ${formatLoad(activeWeightKg, unit)}`}
-      description={`${bar} ${label} bar · per side${smallPlates ? " · small plates" : ""}`}
+      title="Load the bar"
     >
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-4">
-        <SegmentedControl
-          ariaLabel="Bar weight"
-          value={useLightBar ? "light" : "standard"}
-          options={[
-            { value: "standard", label: `${standardBar} ${label} bar` },
-            { value: "light", label: `${lightBar} ${label} bar` },
-          ]}
-          onChange={(value) => setUseLightBar(value === "light")}
-        />
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-3">
+        <div className="space-y-3">
+          <div className="text-center">
+            <p>
+              <span className="font-figure text-display font-bold text-foreground">
+                {figure}
+              </span>{" "}
+              <span className="text-base text-muted-foreground">
+                {figureUnit}
+              </span>
+            </p>
+            {under && (
+              <p className="mt-1 text-sm text-muted-foreground">{under}</p>
+            )}
+          </div>
 
-        {activePerSide !== null && (
-          <BarbellSleeveDiagram
-            perSide={activePerSide}
-            unit={unit}
-            barKey={`${bar}-${unit}-${smallPlates}`}
-          />
-        )}
+          {activePerSide !== null && (
+            <LoadedBar
+              perSide={activePerSide}
+              unit={unit}
+              barKey={`${bar}-${unit}-${smallPlates}`}
+            />
+          )}
+        </div>
 
         {activePerSide === null && (
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -330,60 +363,13 @@ export default function PlateCalculatorSheet({
           </p>
         )}
 
-        {activePerSide !== null && activePerSide.length === 0 && (
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Just the bar.
-          </p>
-        )}
-
-        {activePerSide !== null && activePerSide.length > 0 && (
-          <div
-            role="group"
-            aria-label="Loaded plates per side"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {activePerSide.map(({ plate, count }) => (
-              <Button
-                key={plate}
-                variant="lifting-tinted"
-                size="md"
-                aria-label={`Remove one ${plate} ${label} plate per side`}
-                onClick={() => handleRemovePlate(plate)}
-                className="min-h-11 gap-1.5 whitespace-nowrap px-3 text-sm"
-              >
-                {/* One run of text, so a space and not a flex gap sits
-                    between the plate and its unit. */}
-                <span>
-                  <span>
-                    {count} × {plate}
-                  </span>{" "}
-                  {label}
-                </span>
-                <Minus
-                  className="size-3 shrink-0 opacity-65"
-                  aria-hidden="true"
-                />
-              </Button>
-            ))}
-          </div>
-        )}
-
-        {!isCustom && baseBreakdown && baseBreakdown.remainder > 0 && (
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            <span>{formatLoad(weightKg, unit)}</span> can’t be loaded with{" "}
-            {smallPlates ? "this plate set" : "standard plates"}. Nearest:{" "}
-            <span className="text-foreground">
-              {baseBreakdown.loadable} {label}
+        {/* The rack, drawn by size: a tap puts one on each side. */}
+        <div className="space-y-2">
+          <div className="flex min-h-11 items-center justify-between gap-2">
+            <span className="text-base font-semibold text-foreground">
+              Add to both sides
             </span>
-            .
-          </p>
-        )}
-
-        {/* Interactive reverse plate rack: tap any plate to slide it onto each side. */}
-        <div className="space-y-2 border-t border-border/50 pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-muted-foreground">Add per side</span>
-            <div className="-mr-2 -my-2 flex">
+            <div className="-mr-2 flex">
               {isCustom && (
                 <Button
                   variant="ghost"
@@ -407,22 +393,61 @@ export default function PlateCalculatorSheet({
           <div
             role="group"
             aria-label="Add plate per side"
-            className="grid grid-cols-4 gap-1.5"
+            className="flex flex-wrap items-center justify-between gap-y-2"
           >
             {denominations.map((plate) => (
-              <Button
+              <button
                 key={plate}
-                variant="secondary"
-                size="md"
+                type="button"
                 aria-label={`Add ${plate} ${label} plate per side`}
                 onClick={() => handleAddPlate(plate)}
-                className="min-h-11 px-2 text-sm"
+                style={{
+                  width: plateSize(plate, unit).disc,
+                  height: plateSize(plate, unit).disc,
+                }}
+                className="relative flex shrink-0 items-center justify-center rounded-full border-[3px] border-lifting bg-card font-figure text-micro font-bold text-foreground transition-transform before:absolute before:-inset-1.5 before:content-[''] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                +{plate}
-              </Button>
+                {plate}
+              </button>
             ))}
           </div>
         </div>
+
+        {activePerSide !== null && activePerSide.length > 0 && (
+          <div
+            role="group"
+            aria-label="Loaded plates per side"
+            className="flex flex-wrap items-center gap-2"
+          >
+            <span className="mr-1 text-sm text-muted-foreground">Take off</span>
+            {activePerSide.map(({ plate, count }) => (
+              <Button
+                key={plate}
+                variant="lifting-tinted"
+                size="md"
+                aria-label={`Remove one ${plate} ${label} plate per side`}
+                onClick={() => handleRemovePlate(plate)}
+                className="min-h-11 gap-1.5 whitespace-nowrap px-3 text-sm"
+              >
+                <span>{count > 1 ? `${count} × ${plate}` : plate}</span>
+                <Minus
+                  className="size-3 shrink-0 opacity-65"
+                  aria-hidden="true"
+                />
+              </Button>
+            ))}
+          </div>
+        )}
+
+        <SegmentedControl
+          ariaLabel="Bar weight"
+          value={useLightBar ? "light" : "standard"}
+          options={[
+            { value: "standard", label: `${standardBar} ${label} bar` },
+            { value: "light", label: `${lightBar} ${label} bar` },
+          ]}
+          onChange={(value) => setUseLightBar(value === "light")}
+        />
 
         {warmupSteps.length > 0 && (
           <div className="border-t border-border/50 pt-3 space-y-2">
@@ -479,7 +504,8 @@ export default function PlateCalculatorSheet({
             </Collapse>
           </div>
         )}
-
+      </div>
+      <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-4">
         {canApplyCustom ? (
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={onClose}>
