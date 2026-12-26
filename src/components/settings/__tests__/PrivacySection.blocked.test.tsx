@@ -60,10 +60,6 @@ function renderSignedIn() {
       privacyZones={[]}
       addZone={vi.fn().mockResolvedValue(undefined)}
       removeZone={vi.fn().mockResolvedValue(undefined)}
-      newZoneName=""
-      setNewZoneName={vi.fn()}
-      newZoneRadius={200}
-      setNewZoneRadius={vi.fn()}
     />
   );
 }

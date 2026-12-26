@@ -28,6 +28,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import BadgeShelf from "../features/streaks/BadgeShelf";
 import { BADGES_ALL, BADGES_PARAM } from "@/lib/badgeShelfLink";
 import {
+  ChevronLeft,
   MoreHorizontal,
   Ban,
   Flag,
@@ -40,6 +41,10 @@ import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
 import { cn } from "@/lib/utils";
+import MapDisc from "@/components/run/MapDisc";
+import { HeroTitle, PhotoHeroFrame } from "@/components/home/SessionHero";
+import ProfileSharedWeeks from "@/components/social/ProfileSharedWeeks";
+import { postPhotosOf } from "@/lib/postPhotos";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import Avatar from "../components/Avatar";
 import ReportModal from "../components/social/ReportModal";
@@ -48,12 +53,10 @@ import { distanceValue, paceMinSec } from "@/lib/runLabels";
 import { distanceUnitLabel, paceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
-import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
+import { liftVolumeIn } from "@/lib/liftLoad";
 import { useUserProfileData } from "@/hooks/useUserProfileData";
 import { useMenuButton } from "@/hooks/useMenuButton";
-import { profileWeek } from "@/lib/profileWeek";
 import {
-  profileHybridWeekSplit,
   profileSharedDotMatrix,
   profileSharedHighlights,
   profileSportIdentity,
@@ -311,9 +314,7 @@ function ProfileContent({
     adjustFollowers,
     adjustFollowing,
   } = useUserProfileData(uid, viewerUid);
-  const week = useMemo(() => profileWeek(posts), [posts]);
   const sportIdentity = useMemo(() => profileSportIdentity(posts), [posts]);
-  const weekSplit = useMemo(() => profileHybridWeekSplit(posts), [posts]);
   const dotMatrix = useMemo(() => profileSharedDotMatrix(posts), [posts]);
   const highlights = useMemo(() => profileSharedHighlights(posts), [posts]);
   const [sessionFilter, setSessionFilter] = useState<"all" | "lifts" | "runs">(
@@ -431,187 +432,284 @@ function ProfileContent({
           ? "bg-running"
           : null;
 
-  return (
-    <div className="space-y-4">
-      {back}
+  /* Mockup: the newest photo they put on a session they shared with you
+     heads the page, as a Space's does. No photo, the head stays the card. */
+  const headPhoto = youBlockedThem
+    ? null
+    : (posts.flatMap((post) => postPhotosOf(post.activity?.photos))[0]?.url ??
+      null);
 
-      {/* Editorial Athlete Hero Card */}
-      <Card tone="flat" className="space-y-3" data-testid="profile-hero-card">
-        <div className="flex flex-wrap items-center gap-4">
-          {/* No photo or sport ring for someone you blocked. */}
-          <div
-            data-testid="profile-avatar-ring"
-            data-sport-identity={showHybridRing ? sportIdentity : "none"}
-            className={cn(
-              "shrink-0 rounded-full p-[2.5px]",
-              avatarRing ?? "border border-border/60 p-0"
-            )}
-          >
-            <div className="rounded-full bg-card p-[2px]">
-              <Avatar
-                photoURL={youBlockedThem ? null : identity.photoURL}
-                displayName={name}
-                size="xl"
-                className="size-[68px] text-2xl"
-              />
-            </div>
-          </div>
-          <div className="min-w-[min(100%,10rem)] flex-1">
-            {/* Two lines, then an ellipsis: the name is how a reader knows
-                whose profile this is, and one line cut a long one to
-                "Christopher Ale…" at 320px. */}
-            <h1
-              dir="auto"
-              className="text-left text-h2 font-extrabold line-clamp-2 break-words"
-            >
-              {name}
-            </h1>
-            {countsFailed ? (
-              <p className="mt-1 text-small text-muted-foreground">
-                Couldn’t load follower counts.
-              </p>
-            ) : isOwnProfile ? (
-              /* Your own counts open your lists (Mob2 call 7). Anyone
-                 else's stay plain text: their lists are theirs. While the
-                 counts are read the line is already here, with a place
-                 for each figure (`FollowFigure`). */
-              <p
-                aria-busy={countsLoading || undefined}
-                className="mt-1 flex flex-wrap items-center gap-x-1 text-small text-muted-foreground"
-              >
-                <Link
-                  to="/followers"
-                  className="inline-flex min-h-[44px] items-center hover:text-foreground"
-                >
-                  <span>
-                    <FollowFigure value={followers} />{" "}
-                    {followersWord(followers)}
-                  </span>
-                </Link>
-                <span aria-hidden="true"> · </span>
-                <Link
-                  to="/following"
-                  className="inline-flex min-h-[44px] items-center hover:text-foreground"
-                >
-                  <span>
-                    <FollowFigure value={followingCount} /> following
-                  </span>
-                </Link>
-              </p>
-            ) : (
-              <p
-                aria-busy={countsLoading || undefined}
-                className="mt-1 text-small text-muted-foreground"
-              >
-                <FollowFigure value={followers} /> {followersWord(followers)}
-                <span aria-hidden="true"> · </span>
-                <FollowFigure value={followingCount} /> following
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* The race chip under the header row, across the card. Hidden while
-            empty: the chip shows nothing for a race that has passed. */}
-        {trainingForSpaceId && !youBlockedThem && (
-          <div className="empty:hidden">
-            <TrainingForChip spaceId={trainingForSpaceId} />
-          </div>
-        )}
-
-        {isOwnProfile ? (
-          <div className="space-y-2">
-            <Link
-              to="/settings/profile"
-              className={buttonClasses({
-                variant: "secondary",
-                fullWidth: true,
-              })}
-            >
-              Edit profile
-            </Link>
-          </div>
-        ) : (
-          <>
-            <FollowRequestBanner
-              requesterUid={uid}
-              name={name}
-              onAccepted={() => adjustFollowing(1)}
-            />
-            <div className="flex items-center gap-2">
-              {youBlockedThem ? (
-                <Button
-                  variant="secondary"
-                  className="flex-1 text-sm"
-                  onClick={() => void handleUnblock()}
-                >
-                  Unblock
-                </Button>
-              ) : (
-                <FollowButton
-                  targetUid={uid}
-                  className="flex-1 text-sm"
-                  onFollowChange={(now, before) => {
-                    // A request is not a follower yet.
-                    if (now === "following") adjustFollowers(1);
-                    else if (before === "following") adjustFollowers(-1);
-                  }}
-                />
-              )}
-              <div className="relative">
-                {/* A menu button (`useMenuButton`): it says it opens a menu,
+  const moreMenu = (
+    <div className="relative">
+      {/* A menu button (`useMenuButton`): it says it opens a menu,
                     the menu takes focus and arrow keys, and Escape puts
                     focus back here. A tap outside closes it, on a backdrop
                     that is not a control of its own, since a screen-sized
                     "Close menu" button would be a stop for every reader
                     and every Tab. */}
-                <IconButton
-                  aria-label="More options"
-                  {...menuButtonProps}
-                  icon={<MoreHorizontal />}
-                  className="bg-muted hover:bg-muted/80 text-muted-foreground"
+      {headPhoto ? (
+        <MapDisc
+          aria-label="More options"
+          {...menuButtonProps}
+          icon={MoreHorizontal}
+        />
+      ) : (
+        <IconButton
+          aria-label="More options"
+          {...menuButtonProps}
+          icon={<MoreHorizontal />}
+          className="bg-muted hover:bg-muted/80 text-muted-foreground"
+        />
+      )}
+      {menuOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-10"
+            aria-hidden="true"
+            onClick={closeMenu}
+          />
+          <div
+            {...menuProps}
+            className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-transparent dark:border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+          >
+            <button
+              type="button"
+              {...menuItemProps}
+              onClick={chooseFromMenu(() => setShowReport(true))}
+              className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+            >
+              <Flag className="size-4" />
+              Report user
+            </button>
+            {!youBlockedThem && (
+              <button
+                type="button"
+                {...menuItemProps}
+                onClick={chooseFromMenu(() => setShowBlockConfirm(true))}
+                className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+              >
+                <Ban className="size-4" />
+                Block user
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const counts = (
+    <>
+      <FollowFigure value={followers} /> {followersWord(followers)}
+      <span aria-hidden="true"> · </span>
+      <FollowFigure value={followingCount} /> following
+    </>
+  );
+
+  const photoHead = headPhoto && (
+    <div className="pb-2">
+      <div className="relative z-20 flex items-center justify-between">
+        <MapDisc
+          icon={ChevronLeft}
+          aria-label="Back"
+          onClick={() => {
+            haptic("light");
+            goBackOr(navigate, "/social");
+          }}
+        />
+        {!isOwnProfile && moreMenu}
+      </div>
+      <PhotoHeroFrame photo={headPhoto} short>
+        <div className="space-y-3 pt-6 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+          <div className="@container">
+            <HeroTitle as="h1" title={name} />
+          </div>
+          <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "shrink-0 rounded-full p-[2.5px]",
+                avatarRing ?? "p-0"
+              )}
+            >
+              <Avatar
+                photoURL={identity.photoURL}
+                displayName={name}
+                size="lg"
+              />
+            </div>
+            <p className="min-w-0 flex-1 text-sm font-medium text-white">
+              {countsFailed ? "Couldn’t load follower counts." : counts}
+            </p>
+            {isOwnProfile ? (
+              <Link
+                to="/settings/profile"
+                className={buttonClasses({ variant: "secondary" })}
+              >
+                Edit profile
+              </Link>
+            ) : (
+              <FollowButton
+                targetUid={uid}
+                className="w-auto px-4 text-sm font-semibold"
+                onFollowChange={(now, before) => {
+                  if (now === "following") adjustFollowers(1);
+                  else if (before === "following") adjustFollowers(-1);
+                }}
+              />
+            )}
+          </div>
+        </div>
+      </PhotoHeroFrame>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {photoHead || back}
+
+      {photoHead && !isOwnProfile && (
+        <FollowRequestBanner
+          requesterUid={uid}
+          name={name}
+          onAccepted={() => adjustFollowing(1)}
+        />
+      )}
+      {photoHead && trainingForSpaceId && (
+        <div className="empty:hidden">
+          <TrainingForChip spaceId={trainingForSpaceId} />
+        </div>
+      )}
+
+      {/* Editorial Athlete Hero Card */}
+      {!photoHead && (
+        <Card tone="flat" className="space-y-3" data-testid="profile-hero-card">
+          <div className="flex flex-wrap items-center gap-4">
+            {/* No photo or sport ring for someone you blocked. */}
+            <div
+              data-testid="profile-avatar-ring"
+              data-sport-identity={showHybridRing ? sportIdentity : "none"}
+              className={cn(
+                "shrink-0 rounded-full p-[2.5px]",
+                avatarRing ?? "border border-border/60 p-0"
+              )}
+            >
+              <div className="rounded-full bg-card p-[2px]">
+                <Avatar
+                  photoURL={youBlockedThem ? null : identity.photoURL}
+                  displayName={name}
+                  size="xl"
+                  className="size-[68px] text-2xl"
                 />
-                {menuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      aria-hidden="true"
-                      onClick={closeMenu}
-                    />
-                    <div
-                      {...menuProps}
-                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-transparent dark:border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
-                    >
-                      <button
-                        type="button"
-                        {...menuItemProps}
-                        onClick={chooseFromMenu(() => setShowReport(true))}
-                        className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
-                      >
-                        <Flag className="size-4" />
-                        Report user
-                      </button>
-                      {!youBlockedThem && (
-                        <button
-                          type="button"
-                          {...menuItemProps}
-                          onClick={chooseFromMenu(() =>
-                            setShowBlockConfirm(true)
-                          )}
-                          className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
-                        >
-                          <Ban className="size-4" />
-                          Block user
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
               </div>
             </div>
-          </>
-        )}
-      </Card>
+            <div className="min-w-[min(100%,10rem)] flex-1">
+              {/* Two lines, then an ellipsis: the name is how a reader knows
+                whose profile this is, and one line cut a long one to
+                "Christopher Ale…" at 320px. */}
+              <h1
+                dir="auto"
+                className="text-left text-h2 font-extrabold line-clamp-2 break-words"
+              >
+                {name}
+              </h1>
+              {countsFailed ? (
+                <p className="mt-1 text-small text-muted-foreground">
+                  Couldn’t load follower counts.
+                </p>
+              ) : isOwnProfile ? (
+                /* Your own counts open your lists (Mob2 call 7). Anyone
+                 else's stay plain text: their lists are theirs. While the
+                 counts are read the line is already here, with a place
+                 for each figure (`FollowFigure`). */
+                <p
+                  aria-busy={countsLoading || undefined}
+                  className="mt-1 flex flex-wrap items-center gap-x-1 text-small text-muted-foreground"
+                >
+                  <Link
+                    to="/followers"
+                    className="inline-flex min-h-[44px] items-center hover:text-foreground"
+                  >
+                    <span>
+                      <FollowFigure value={followers} />{" "}
+                      {followersWord(followers)}
+                    </span>
+                  </Link>
+                  <span aria-hidden="true"> · </span>
+                  <Link
+                    to="/following"
+                    className="inline-flex min-h-[44px] items-center hover:text-foreground"
+                  >
+                    <span>
+                      <FollowFigure value={followingCount} /> following
+                    </span>
+                  </Link>
+                </p>
+              ) : (
+                <p
+                  aria-busy={countsLoading || undefined}
+                  className="mt-1 text-small text-muted-foreground"
+                >
+                  <FollowFigure value={followers} /> {followersWord(followers)}
+                  <span aria-hidden="true"> · </span>
+                  <FollowFigure value={followingCount} /> following
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* The race chip under the header row, across the card. Hidden while
+            empty: the chip shows nothing for a race that has passed. */}
+          {trainingForSpaceId && !youBlockedThem && (
+            <div className="empty:hidden">
+              <TrainingForChip spaceId={trainingForSpaceId} />
+            </div>
+          )}
+
+          {isOwnProfile ? (
+            <div className="space-y-2">
+              <Link
+                to="/settings/profile"
+                className={buttonClasses({
+                  variant: "secondary",
+                  fullWidth: true,
+                })}
+              >
+                Edit profile
+              </Link>
+            </div>
+          ) : (
+            <>
+              <FollowRequestBanner
+                requesterUid={uid}
+                name={name}
+                onAccepted={() => adjustFollowing(1)}
+              />
+              <div className="flex items-center gap-2">
+                {youBlockedThem ? (
+                  <Button
+                    variant="secondary"
+                    className="flex-1 text-sm"
+                    onClick={() => void handleUnblock()}
+                  >
+                    Unblock
+                  </Button>
+                ) : (
+                  <FollowButton
+                    targetUid={uid}
+                    className="flex-1 text-sm"
+                    onFollowChange={(now, before) => {
+                      // A request is not a follower yet.
+                      if (now === "following") adjustFollowers(1);
+                      else if (before === "following") adjustFollowers(-1);
+                    }}
+                  />
+                )}
+                {moreMenu}
+              </div>
+            </>
+          )}
+        </Card>
+      )}
 
       {/* Someone you blocked: the name and the way back, and nothing
           they have shared, so the promise in the Block dialog holds. */}
@@ -626,133 +724,22 @@ function ProfileContent({
           {/* This week, from what they shared: all a profile can read, and
           the label says so. Replaced two lifetime-looking pills that
           summed the last ten shared posts. */}
-          <Card tone="flat" className="@container">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {!postsLoading && !postsFailed && dotMatrix.activeDays > 0 ? (
+            <ProfileSharedWeeks posts={posts} matrix={dotMatrix} />
+          ) : (
+            <Card tone="flat" className="@container">
               <SectionLabel>Shared this week</SectionLabel>
-            </div>
-            {postsLoading ? (
-              <WeekFiguresLoading label="Loading this week’s shared sessions" />
-            ) : postsFailed ? (
-              <WeekWords>Couldn’t load this week’s sessions.</WeekWords>
-            ) : week.sessions > 0 ? (
-              <>
-                <div className={WEEK_FIGURES}>
-                  <StatFigure
-                    value={String(week.sessions)}
-                    unit={plural(week.sessions, "session", "sessions")}
-                  />
-                  <StatFigure
-                    value={distanceValue(week.distanceM, unit, 1)}
-                    unit={`${distanceUnitLabel(unit)} run`}
-                  />
-                  <StatFigure
-                    value={Math.round(
-                      liftVolumeIn(week.volumeKg, liftUnit)
-                    ).toLocaleString()}
-                    unit={`${liftUnitLabel(liftUnit)} lifted`}
-                  />
-                </div>
-                {(weekSplit.liftCount > 0 || weekSplit.runCount > 0) && (
-                  <div
-                    data-testid="profile-week-split"
-                    className="mt-3 space-y-1"
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full track-cut"
-                    >
-                      {weekSplit.liftPct > 0 && (
-                        <div
-                          className="h-full bg-lifting"
-                          style={{ width: `${weekSplit.liftPct}%` }}
-                        />
-                      )}
-                      {weekSplit.runPct > 0 && (
-                        <div
-                          className="h-full bg-running"
-                          style={{ width: `${weekSplit.runPct}%` }}
-                        />
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>
-                        {weekSplit.liftCount > 0
-                          ? `${weekSplit.liftCount} ${plural(weekSplit.liftCount, "lift", "lifts")}`
-                          : "No lifts"}
-                      </span>
-                      <span>
-                        {weekSplit.runCount > 0
-                          ? `${weekSplit.runCount} ${plural(weekSplit.runCount, "run", "runs")}`
-                          : "No runs"}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <WeekWords>Nothing yet.</WeekWords>
-            )}
-
-            {/* Compact 12-week shared hybrid dot matrix (strictly from shared
-                posts, never private sessions). */}
-            {!postsLoading && !postsFailed && dotMatrix.activeDays > 0 && (
-              <div
-                data-testid="profile-hybrid-matrix"
-                className="mt-3.5 border-t border-border/60 pt-3 space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="font-semibold">Shared · last 12 weeks</span>
-                  <span className="inline-flex items-center gap-2.5">
-                    {dotMatrix.hasLift && (
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-lifting"
-                        />
-                        Lift
-                      </span>
-                    )}
-                    {dotMatrix.hasRun && (
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-running"
-                        />
-                        Run
-                      </span>
-                    )}
-                  </span>
-                </div>
-                <div
-                  role="img"
-                  aria-label={`${dotMatrix.activeDays} shared active ${plural(dotMatrix.activeDays, "day", "days")} in the last 12 weeks`}
-                  className="grid grid-cols-12 gap-1"
-                >
-                  {dotMatrix.weeks.map((col, wIdx) => (
-                    <div key={wIdx} className="flex flex-col gap-1">
-                      {col.map((cell) => (
-                        <span
-                          key={cell.dateKey}
-                          className={cn(
-                            "block h-2 rounded-[2.5px]",
-                            cell.inFuture &&
-                              "opacity-25 bg-muted-foreground/15 dark:bg-muted",
-                            !cell.inFuture &&
-                              cell.kind === "none" &&
-                              "bg-muted-foreground/15 dark:bg-muted",
-                            cell.kind === "lift" && "bg-lifting",
-                            cell.kind === "run" && "bg-running",
-                            cell.kind === "both" &&
-                              "bg-[linear-gradient(135deg,hsl(var(--lifting))_50%,hsl(var(--running))_50%)]"
-                          )}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
+              {postsLoading ? (
+                <WeekFiguresLoading label="Loading this week’s shared sessions" />
+              ) : (
+                <WeekWords>
+                  {postsFailed
+                    ? "Couldn’t load this week’s sessions."
+                    : "Nothing yet."}
+                </WeekWords>
+              )}
+            </Card>
+          )}
 
           {/* One calm milestone shelf: recent badges (and on your own profile,
               "See all" opens the full collection in place). */}

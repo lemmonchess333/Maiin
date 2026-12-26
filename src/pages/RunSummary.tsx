@@ -188,6 +188,8 @@ import {
   AlertCircle,
   Pencil,
   Share,
+  Clock,
+  X,
 } from "lucide-react";
 import PaceLegend from "@/components/run/PaceLegend";
 import MapDisc from "@/components/run/MapDisc";
@@ -953,6 +955,7 @@ export default function RunSummary() {
     starterDoneKey(profile?.starterGoal?.startedOn ?? "")
   );
   const nextId = useId();
+  const planQuestionId = useId();
 
   // Pace insight — reuse the already-fetched history. The just-saved run
   // is the candidate that can cross the threshold; dedupe it out of the
@@ -2105,6 +2108,111 @@ export default function RunSummary() {
     ]);
   })();
 
+  /* Mockup: a run that wasn't the one planned asks what becomes of the
+     planned one, on the first screen, where the week stands once it is
+     answered. The conditions are the ones the card under the fold had: the
+     run is saved and valid, it was not the planned run, and that run is
+     still waiting to be done. */
+  const planQuestion = (() => {
+    if (!saved || isInvalid || reconciliation !== "pending") return null;
+    const m = runConfig?.planMetadata;
+    if (!m || m.planMode === "freeform" || !m.offPlan) return null;
+    const refKey = m.scheduledRunId ?? m.plannedRunDayIndex;
+    if (refKey === null || refKey === undefined) return null;
+    const runDay = programState?.runDays?.find((rd) =>
+      typeof refKey === "string" ? rd.id === refKey : rd.dayIndex === refKey
+    );
+    if (runDay?.status && runDay.status !== "planned") return null;
+    const template = RUN_TEMPLATES.find((t) => t.id === m.plannedTemplateId);
+    const answer = async (
+      write: () => Promise<Parameters<typeof changeStands>[0] | undefined>,
+      done: "completed" | "skipped"
+    ) => {
+      if (reconciliationBusyRef.current) return;
+      reconciliationBusyRef.current = true;
+      setReconciliationBusy(true);
+      haptic("light");
+      try {
+        const outcome = await write();
+        if (outcome && changeStands(outcome)) setReconciliation(done);
+      } catch (err) {
+        logger.warn("[RunSummary] the planned run's answer failed:", err);
+        toast.error("Couldn’t update your plan. Try again.");
+      } finally {
+        reconciliationBusyRef.current = false;
+        setReconciliationBusy(false);
+      }
+    };
+    const options = [
+      {
+        Icon: Check,
+        label: "Yes, tick it off",
+        detail: "Today’s planned run is done",
+        onClick: () =>
+          void answer(async () => {
+            const id = typeof refKey === "string" ? refKey : runDay?.id;
+            return id ? markManualComplete(id) : undefined;
+          }, "completed"),
+      },
+      {
+        Icon: X,
+        label: "No, skip it",
+        detail: "It’s marked as skipped",
+        onClick: () => void answer(() => skipRunDay(refKey), "skipped"),
+      },
+      {
+        Icon: Clock,
+        label: "Not yet",
+        detail: "It stays on your plan",
+        onClick: () => {
+          haptic("light");
+          setReconciliation("dismissed");
+          if (savedRunId)
+            writeString(`tropos:reconcileDismissed:${savedRunId}`, "1");
+        },
+      },
+    ];
+    return (
+      <section
+        aria-labelledby={planQuestionId}
+        className="mt-5 w-full text-left"
+      >
+        <SectionHeading id={planQuestionId}>
+          Count it as today’s planned run?
+        </SectionHeading>
+        {template && (
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Planned: {runTemplateName(template.name, unit)}
+          </p>
+        )}
+        <ul className="mt-3 overflow-hidden rounded-2xl bg-card surface-flat">
+          {options.map(({ Icon, label, detail, onClick }) => (
+            <li key={label} className="row-divider [--row-start:64px]">
+              <button
+                type="button"
+                disabled={reconciliationBusy}
+                onClick={onClick}
+                className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+                  <Icon className="size-[18px]" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-base font-semibold text-foreground">
+                    {label}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {detail}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  })();
+
   return (
     <div
       className="min-h-screen bg-background text-foreground"
@@ -2250,7 +2358,7 @@ export default function RunSummary() {
                 week={
                   /* As on a lift's finish: the week, with what comes next as
                      its caption. A finished plan shows its own weeks. */
-                  doneShown && !finishPlan ? (
+                  doneShown && !finishPlan && !planQuestion ? (
                     <OptionalSummaryBoundary>
                       <Suspense fallback={<div className="h-[76px]" />}>
                         <RunFinishWeek
@@ -2262,6 +2370,7 @@ export default function RunSummary() {
                   ) : null
                 }
               />
+              {planQuestion}
               {planReward && (
                 <div className="mt-5 min-h-8 w-full">
                   <OptionalSummaryBoundary>
@@ -2374,156 +2483,6 @@ export default function RunSummary() {
             </OptionalSummaryBoundary>
           )}
 
-          {/* P3-1: save-time mismatch reconciliation.
-          Fires only when the saved run is off-plan AND points at a
-          still-planned scheduled slot. A run that matches its planned
-          day completes it through the claims (useClaimMapForProgram), with no
-          write here; this is the "you did something else, what should
-          the scheduled slot do?" dialog. State is local to this
-          RunSummary mount.
-
-          Conditions for the card to appear:
-            - run was saved successfully (saved === true)
-            - run is valid (the invalid-save banner handles those)
-            - planMetadata indicates a real plan context (mode !== freeform,
-              scheduledRunId or plannedRunDayIndex present)
-            - planMetadata.offPlan === true (mismatch occurred)
-            - the scheduled run is still in `planned` status (no point
-              reconciling a terminal-state day)
-            - the user hasn't picked an option yet (reconciliation
-              still 'pending') */}
-          {saved &&
-            !isInvalid &&
-            reconciliation === "pending" &&
-            (() => {
-              const m = runConfig?.planMetadata;
-              if (!m) return null;
-              if (m.planMode === "freeform") return null;
-              if (!m.offPlan) return null;
-              const refKey = m.scheduledRunId ?? m.plannedRunDayIndex;
-              if (refKey === null || refKey === undefined) return null;
-              // Resolve current scheduled-run status from programState. If
-              // the runDay is already terminal (completed / skipped / etc.)
-              // there's nothing to reconcile — the user must have already
-              // resolved it elsewhere (Week tab overflow, for instance).
-              const runDay = programState?.runDays?.find((rd) =>
-                typeof refKey === "string"
-                  ? rd.id === refKey
-                  : rd.dayIndex === refKey
-              );
-              if (runDay && runDay.status && runDay.status !== "planned")
-                return null;
-
-              const plannedTypeLabel = m.plannedTemplateType ?? "planned run";
-
-              return (
-                <div className="mx-4 mb-4 p-4 rounded-2xl border border-border bg-muted space-y-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">
-                      Off-plan save
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {`This didn’t match today’s ${plannedTypeLabel}. What should happen to the planned run?`}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2">
-                    <Button
-                      variant="sport-tinted"
-                      fullWidth
-                      disabled={reconciliationBusy}
-                      onClick={async () => {
-                        if (reconciliationBusyRef.current) return;
-                        reconciliationBusyRef.current = true;
-                        setReconciliationBusy(true);
-                        haptic("light");
-                        try {
-                          // PR-J Q2 chunk B2: reconciliation now writes
-                          // to manualCompletions (Q2 P11) instead of
-                          // setting status=completed_exact. The slot's ✅
-                          // derives from the OR over (saved-run match,
-                          // manual map, legacy status) per Q1 P27.
-                          // `refKey` is the runDay.id when present; the
-                          // dayIndex fallback was a pre-PR-J overload, so a
-                          // legacy key completes the slot this card found.
-                          // "Marked complete" only when it was: a refusal
-                          // (a race completes by logging it) is said by the
-                          // writer, and the card stays.
-                          const runDayId =
-                            typeof refKey === "string" ? refKey : runDay?.id;
-                          if (!runDayId) return;
-                          const outcome = await markManualComplete(runDayId);
-                          if (changeStands(outcome))
-                            setReconciliation("completed");
-                        } catch (err) {
-                          logger.warn(
-                            "[RunSummary] reconciliation: markManualComplete failed:",
-                            err
-                          );
-                          toast.error("Couldn’t update your plan. Try again.");
-                        } finally {
-                          reconciliationBusyRef.current = false;
-                          setReconciliationBusy(false);
-                        }
-                      }}
-                    >
-                      Mark scheduled run complete
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      fullWidth
-                      disabled={reconciliationBusy}
-                      onClick={async () => {
-                        if (reconciliationBusyRef.current) return;
-                        reconciliationBusyRef.current = true;
-                        setReconciliationBusy(true);
-                        haptic("light");
-                        try {
-                          const outcome = await skipRunDay(refKey);
-                          if (changeStands(outcome))
-                            setReconciliation("skipped");
-                        } catch (err) {
-                          logger.warn(
-                            "[RunSummary] reconciliation: skipRunDay failed:",
-                            err
-                          );
-                          toast.error("Couldn’t update your plan. Try again.");
-                        } finally {
-                          reconciliationBusyRef.current = false;
-                          setReconciliationBusy(false);
-                        }
-                      }}
-                    >
-                      Skip scheduled run
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      fullWidth
-                      disabled={reconciliationBusy}
-                      onClick={() => {
-                        haptic("light");
-                        setReconciliation("dismissed");
-                        // Persist so re-mounts of this same saved run
-                        // don't re-prompt. Same key the dismissal read
-                        // above uses.
-                        // Storage unavailable — the dismissal still
-                        // sticks for this mount via React state; it just
-                        // won't survive a re-mount. Acceptable degraded
-                        // mode.
-                        if (savedRunId) {
-                          writeString(
-                            `tropos:reconcileDismissed:${savedRunId}`,
-                            "1"
-                          );
-                        }
-                      }}
-                    >
-                      Leave open (decide later)
-                    </Button>
-                  </div>
-                </div>
-              );
-            })()}
-
           {/* P3-1: post-reconciliation confirmation pill. Replaces the
           prompt once the user picks an option so they get clear
           feedback that the choice landed. Auto-fades visually by
@@ -2540,8 +2499,8 @@ export default function RunSummary() {
                 }}
               >
                 {reconciliation === "completed"
-                  ? "Scheduled run marked complete."
-                  : "Scheduled run skipped."}
+                  ? "Today’s planned run is ticked off."
+                  : "Today’s planned run is skipped."}
               </div>
             )}
 

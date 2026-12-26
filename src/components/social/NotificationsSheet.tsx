@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   MessageCircle,
@@ -27,7 +27,12 @@ import type {
 import { notificationTarget } from "@/lib/notificationTarget";
 import { useFollowRequests } from "@/hooks/useFollowRequests";
 import FollowRequestAnswer from "@/components/social/FollowRequestAnswer";
-import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { PRESS_CARD, SHEET_TILE } from "@/components/ui/buttonClasses";
+import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
+import SectionHeading from "@/components/ui/SectionHeading";
+import { localDateString } from "@/lib/dateHelpers";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 
 /**
@@ -127,6 +132,79 @@ function fallbackMessage(n: NotificationItem): string {
   }
 }
 
+/** The photo of everyone who did something in the tray, from their public
+ *  profile: one read a person, while the tray is open (mockup). */
+function useFaces(uids: string[]): Record<string, string | undefined> {
+  const [faces, setFaces] = useState<Record<string, string | undefined>>({});
+  const key = uids.join(",");
+  useEffect(() => {
+    let live = true;
+    void Promise.all(
+      key
+        .split(",")
+        .filter(Boolean)
+        .map(async (uid) => {
+          const snap = await getDoc(
+            doc(db, "users", uid, "public", "profile")
+          ).catch(() => null);
+          const url: unknown = snap?.data()?.photoURL;
+          return [uid, typeof url === "string" ? url : undefined] as const;
+        })
+    ).then((found) => {
+      if (live) setFaces(Object.fromEntries(found));
+    });
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return faces;
+}
+
+/** Who did it, by face, with what they did in its corner. From the app and
+ *  not a person, the icon alone on a disc the same size. */
+function Actor({
+  item,
+  photoURL,
+  children,
+}: {
+  item: NotificationItem;
+  photoURL: string | undefined;
+  children: ReactNode;
+}) {
+  if (!item.fromUserId)
+    return (
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted [&_svg]:size-5">
+        {children}
+      </span>
+    );
+  return (
+    <span className="relative shrink-0">
+      <BlockAwareAvatar
+        uid={item.fromUserId}
+        photoURL={photoURL}
+        displayName={item.fromName}
+        size="lg"
+      />
+      <span className="absolute -bottom-1 -right-1 flex size-[22px] items-center justify-center rounded-full bg-card shadow-[var(--ds-shadow-pill)] dark:bg-muted [&_svg]:size-3.5">
+        {children}
+      </span>
+    </span>
+  );
+}
+
+/** The line, with the name it opens on in bold: it is what is looked for. */
+function Line({ item }: { item: NotificationItem }) {
+  const text = item.message || fallbackMessage(item);
+  const who = item.fromName;
+  if (!who || !text.startsWith(who)) return <>{text}</>;
+  return (
+    <>
+      <span className="font-semibold">{who}</span>
+      {text.slice(who.length)}
+    </>
+  );
+}
+
 export default function NotificationsSheet({
   open,
   onOpenChange,
@@ -155,6 +233,30 @@ export default function NotificationsSheet({
   const [answered, setAnswered] = useState<
     Record<string, "Accepted" | "Declined">
   >({});
+  /* Mockup: what waits for an answer first, then the rest by day. */
+  const requests = items.filter(
+    (n) =>
+      n.type === "follow_request" &&
+      (waiting.has(n.fromUserId) || answered[n.fromUserId])
+  );
+  const today = localDateString();
+  const rest = items.filter((n) => !requests.includes(n));
+  const isToday = (n: NotificationItem) =>
+    !n.createdAt || localDateString(n.createdAt) === today;
+  const groups = [
+    { title: "Follow requests", items: requests },
+    { title: "Today", items: rest.filter(isToday) },
+    { title: "Earlier", items: rest.filter((n) => !isToday(n)) },
+  ].filter((g) => g.items.length > 0);
+  const faces = useFaces(
+    useMemo(
+      () =>
+        open
+          ? [...new Set(items.map((n) => n.fromUserId).filter(Boolean))]
+          : [],
+      [open, items]
+    )
+  );
   const answer = async (uid: string, accept: boolean) => {
     const done = accept
       ? await followRequests.accept(uid)
@@ -194,74 +296,72 @@ export default function NotificationsSheet({
             sub="Props and comments on your sessions, and news from your circles and spaces, show up here."
           />
         ) : (
-          <ul>
-            {items.map((n) => {
-              const { Icon, color } = TYPE_ICON[n.type] ?? {
-                Icon: Bell,
-                color: THEME.chrome.muted,
-              };
-              const asker = n.type === "follow_request" ? n.fromUserId : "";
-              const said = asker ? answered[asker] : undefined;
-              return (
-                /* The answers sit beside the row's button, never in it;
-                   at large text they wrap under it. */
-                <li
-                  key={n.id}
-                  className="row-divider flex flex-wrap items-center gap-x-3 [--row-start:32px] [--row-end:0px]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptic();
-                      onOpenChange(false);
-                      const target = notificationTarget(n);
-                      if (target?.state) {
-                        navigate(target.to, { state: target.state });
-                      } else if (target) {
-                        navigate(target.to);
-                      }
-                    }}
-                    className={cn(
-                      "flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left",
-                      PRESS_CARD
-                    )}
-                  >
-                    <Icon
-                      className="size-5 shrink-0"
-                      style={{ color }}
-                      aria-hidden="true"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground leading-snug">
-                        {n.message || fallbackMessage(n)}
-                      </p>
-                      {n.createdAt && (
-                        <p className="text-micro text-muted-foreground mt-0.5">
-                          {getTimeAgo(n.createdAt)}
-                        </p>
-                      )}
-                    </div>
-                  </button>
-                  {said ? (
-                    <p className="ml-auto py-2 text-sm text-muted-foreground">
-                      {said}
-                    </p>
-                  ) : (
-                    asker &&
-                    waiting.has(asker) && (
-                      <div className="ml-auto py-2">
-                        <FollowRequestAnswer
-                          name={n.fromName || "Someone"}
-                          onAccept={() => void answer(asker, true)}
-                          onDecline={() => void answer(asker, false)}
-                        />
-                      </div>
-                    )
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <div className="space-y-5 pt-4">
+            {groups.map((group) => (
+              <section key={group.title} className="space-y-2">
+                <SectionHeading size="compact">{group.title}</SectionHeading>
+                <ul className={cn("overflow-hidden rounded-2xl", SHEET_TILE)}>
+                  {group.items.map((n) => {
+                    const { Icon, color } = TYPE_ICON[n.type] ?? {
+                      Icon: Bell,
+                      color: THEME.chrome.muted,
+                    };
+                    const asker = group.items === requests ? n.fromUserId : "";
+                    const said = asker ? answered[asker] : undefined;
+                    return (
+                      <li key={n.id} className="row-divider [--row-start:72px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptic();
+                            onOpenChange(false);
+                            const target = notificationTarget(n);
+                            if (target?.state) {
+                              navigate(target.to, { state: target.state });
+                            } else if (target) {
+                              navigate(target.to);
+                            }
+                          }}
+                          className={cn(
+                            "flex min-h-[44px] w-full items-center gap-3 px-4 py-3 text-left",
+                            PRESS_CARD
+                          )}
+                        >
+                          <Actor item={n} photoURL={faces[n.fromUserId]}>
+                            <Icon style={{ color }} aria-hidden="true" />
+                          </Actor>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm leading-snug text-foreground">
+                              <Line item={n} />
+                            </p>
+                            {n.createdAt && (
+                              <p className="mt-0.5 text-micro text-muted-foreground">
+                                {getTimeAgo(n.createdAt)}
+                              </p>
+                            )}
+                          </div>
+                          {said && (
+                            <span className="text-sm text-muted-foreground">
+                              {said}
+                            </span>
+                          )}
+                        </button>
+                        {asker && !said && (
+                          <div className="px-4 pb-4 [&>div>button]:flex-1">
+                            <FollowRequestAnswer
+                              name={n.fromName || "Someone"}
+                              onAccept={() => void answer(asker, true)}
+                              onDecline={() => void answer(asker, false)}
+                            />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
       </div>
     </BottomSheet>

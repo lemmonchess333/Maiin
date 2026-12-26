@@ -61,10 +61,6 @@ function renderSection(removeZone: (id: string) => Promise<void>) {
       privacyZones={[ZONE]}
       addZone={vi.fn().mockResolvedValue(undefined)}
       removeZone={removeZone}
-      newZoneName=""
-      setNewZoneName={vi.fn()}
-      newZoneRadius={200}
-      setNewZoneRadius={vi.fn()}
     />
   );
 }

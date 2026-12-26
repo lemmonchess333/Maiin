@@ -1,11 +1,10 @@
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { haptic } from "@/lib/haptic";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { Users, Trash2, Plus, Shield } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
-import Select from "@/components/ui/Select";
 import { toast } from "@/lib/toast";
 import { deleteField, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -13,6 +12,7 @@ import { setDocGuarded } from "@/lib/firestoreWrite";
 import { getBlockedUsers, unblockUser } from "@/lib/socialApi";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import AccordionSection from "@/components/AccordionSection";
+import PrivacyZoneSheet from "@/components/settings/PrivacyZoneSheet";
 import ShareDefaultsRow from "@/components/settings/ShareDefaultsRow";
 import {
   SettingsGroup,
@@ -47,10 +47,6 @@ interface PrivacySectionProps {
   privacyZones: PrivacyZone[];
   addZone: (zone: Omit<PrivacyZone, "id">) => Promise<void>;
   removeZone: (id: string) => Promise<void>;
-  newZoneName: string;
-  setNewZoneName: (v: string) => void;
-  newZoneRadius: number;
-  setNewZoneRadius: (v: number) => void;
   inline?: boolean;
 }
 
@@ -62,17 +58,11 @@ export default function PrivacySection({
   privacyZones,
   addZone,
   removeZone,
-  newZoneName,
-  setNewZoneName,
-  newZoneRadius,
-  setNewZoneRadius,
   inline = false,
 }: PrivacySectionProps) {
   const [pendingZoneRemoval, setPendingZoneRemoval] =
     useState<PrivacyZone | null>(null);
-  const [addingZone, setAddingZone] = useState(false);
-  const [zoneNameMissing, setZoneNameMissing] = useState(false);
-  const zoneErrorId = useId();
+  const [zoneOpen, setZoneOpen] = useState(false);
   const { removeBlocked } = useBlockedUsers();
   const [blockedUsersList, setBlockedUsersList] = useState<
     { uid: string; displayName: string | null }[]
@@ -194,7 +184,7 @@ export default function PrivacySection({
           {/* Privacy zones */}
           <SettingsRow
             label="Privacy zones"
-            description="Hide where a route starts and ends near saved locations"
+            description="Leave the part of a run near home, work or anywhere else off its map"
             divider={privacyZones.length > 0}
           />
           {privacyZones.map((z) => (
@@ -215,98 +205,18 @@ export default function PrivacySection({
               }
             />
           ))}
-          <SettingsItem
-            className={privacyZones.length > 0 ? "space-y-3" : "space-y-3 pt-0"}
-          >
-            {/* The radius goes under the name once the name field would be
-             narrower than 8em (double text): a text field's natural width
-             alone had pushed the radius off the screen at larger text. */}
-            <div className="flex flex-wrap gap-2">
-              <input
-                type="text"
-                aria-label="Privacy zone name"
-                aria-invalid={zoneNameMissing || undefined}
-                aria-describedby={zoneNameMissing ? zoneErrorId : undefined}
-                value={newZoneName}
-                onChange={(e) => {
-                  setZoneNameMissing(false);
-                  setNewZoneName(e.target.value);
-                }}
-                placeholder="Zone name (e.g. Home)"
-                className="ds-input min-w-[min(100%,8em)] flex-1"
-              />
-              <Select
-                aria-label="Privacy zone radius"
-                value={newZoneRadius}
-                onChange={(e) => setNewZoneRadius(Number(e.target.value))}
-                className="w-auto max-w-full"
-              >
-                <option value={200}>200 m</option>
-                <option value={500}>500 m</option>
-                <option value={750}>750 m</option>
-                <option value={1000}>1 km</option>
-              </Select>
-            </div>
-            {zoneNameMissing && (
-              <p
-                id={zoneErrorId}
-                role="alert"
-                className="text-xs text-destructive-strong"
-              >
-                Enter a zone name
-              </p>
-            )}
+          <SettingsItem className={privacyZones.length > 0 ? "" : "pt-0"}>
+            {/* Mockup: a zone is placed on a map, not typed blind. */}
             <Button
               variant="secondary"
               fullWidth
-              loading={addingZone}
               leftIcon={<Plus className="size-3.5" />}
-              onClick={async () => {
-                if (addingZone) return;
-                if (!newZoneName.trim()) {
-                  setZoneNameMissing(true);
-                  return;
-                }
-                setAddingZone(true);
-                try {
-                  let pos: GeolocationPosition;
-                  try {
-                    if (!navigator.geolocation) {
-                      throw new Error("Geolocation unavailable");
-                    }
-                    pos = await new Promise<GeolocationPosition>(
-                      (resolve, reject) =>
-                        navigator.geolocation.getCurrentPosition(
-                          resolve,
-                          reject,
-                          {
-                            enableHighAccuracy: true,
-                            timeout: 10000,
-                          }
-                        )
-                    );
-                  } catch {
-                    toast.error("Couldn’t get your location");
-                    return;
-                  }
-                  try {
-                    await addZone({
-                      name: newZoneName.trim(),
-                      lat: pos.coords.latitude,
-                      lon: pos.coords.longitude,
-                      radiusMeters: newZoneRadius,
-                    });
-                    setNewZoneName("");
-                    toast.success("Privacy zone added");
-                  } catch {
-                    toast.error("Couldn’t save privacy zone. Try again.");
-                  }
-                } finally {
-                  setAddingZone(false);
-                }
+              onClick={() => {
+                haptic("light");
+                setZoneOpen(true);
               }}
             >
-              Add current location
+              Add a zone
             </Button>
           </SettingsItem>
         </SettingsGroup>
@@ -455,6 +365,16 @@ export default function PrivacySection({
           />
         </SettingsGroup>
       </AccordionSection>
+
+      {zoneOpen && (
+        <PrivacyZoneSheet
+          open={zoneOpen}
+          onOpenChange={setZoneOpen}
+          uid={user?.uid ?? null}
+          zones={privacyZones}
+          addZone={addZone}
+        />
+      )}
 
       <ConfirmDialog
         open={pendingZoneRemoval !== null}

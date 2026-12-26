@@ -29,7 +29,7 @@ export default function FollowRequestAnswer({
         Accept
       </Button>
       <Button
-        variant="ghost"
+        variant="secondary"
         aria-label={`Decline ${name}`}
         onClick={() => {
           haptic("light");
