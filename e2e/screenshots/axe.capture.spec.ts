@@ -623,7 +623,10 @@ test.describe("axe, other accounts", () => {
       return;
     }
     await manage.click();
-    await settle(page, page.getByText("Manage run", { exact: true }));
+    await settle(
+      page,
+      page.getByRole("heading", { name: "This run", exact: true })
+    );
     await check(page, "run-session", found);
     expect(unaccepted(found)).toEqual([]);
   });

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import PageShell from "@/components/ui/PageShell";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
-import DayActionContent from "@/components/program/DayActionContent";
+import RunSessionContent from "@/components/program/RunSessionContent";
 import { ProgramSkeleton } from "@/components/LoadingSkeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
@@ -37,11 +37,11 @@ function trainFor(dateKey: string): string {
 }
 
 /**
- * A run's own page (`/program/run/:date`, TrainWk1 call 2): what the
- * day's sheet held for it, as a page. The run and how it should feel, why
- * it is in the week, change it for this day, mark it done, skip it, move
- * it, restore a skipped one. Train's run card opens it from its ⋯; an
- * action that lands goes back there, once, as the sheet closed.
+ * A run's own page (`/program/run/:date`, TrainWk1 call 2): the run on its
+ * photograph with Start, the session in its parts and why it is in the
+ * week, then change it for this day, mark it done, skip it, move it,
+ * restore a skipped one (`RunSessionContent`). Train's run card opens it
+ * from its ⋯; an action that lands goes back there, once.
  *
  * It reads the engine Train holds (`useProgramEngine`), so it opens with
  * the plan on screen and a change made here is the one Train shows.
@@ -64,9 +64,7 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
     overrideRunDay,
     markManualComplete,
     skipRunDay,
-    skipWorkoutDay,
     restoreRunDay,
-    restoreWorkoutDay,
     moveRunDay,
     carryRunToMonday,
     undoCarriedRun,
@@ -124,9 +122,9 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
 
   return (
     <PageShell
-      /* The day's header below names the page, as the sheet's did: an h1
-         for a reader landing here. */
-      title={`Manage ${dayLabel}`}
+      /* The run's name is on its photograph; a reader landing here gets the
+         day too. */
+      title={`Run on ${dayLabel}`}
       titleHidden
       banner={<ProgramOfflineBanner />}
       eyebrow={
@@ -141,12 +139,10 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
         />
       }
     >
-      <div className="space-y-4">
-        {/* The run alone: Train's run card is run-scoped, and the lift
-            has its own page. */}
-        <DayActionContent
+      <div className="space-y-6">
+        {/* The run alone: the lift has its own page. */}
+        <RunSessionContent
           dateKey={dateKey}
-          scope="run"
           profile={profile}
           programState={programState}
           claimMap={claimMap}
@@ -154,9 +150,7 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
           overrideRunDay={overrideRunDay}
           markManualComplete={markManualComplete}
           skipRunDay={skipRunDay}
-          skipWorkoutDay={skipWorkoutDay}
           restoreRunDay={restoreRunDay}
-          restoreWorkoutDay={restoreWorkoutDay}
           moveRunDay={moveRunDay}
           longRunOffer={longRunOffer}
           carryRunToMonday={carryRunToMonday}

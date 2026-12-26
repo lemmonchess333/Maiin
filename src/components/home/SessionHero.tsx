@@ -258,6 +258,25 @@ export function HeroTitle({
   );
 }
 
+/** A session's name, with an interval run's repeats drawn at the end of its
+ *  line where the name leaves them the room. */
+export function HeroName({
+  title,
+  repeats,
+}: {
+  title: string;
+  repeats: number | null;
+}) {
+  if (!repeats || title.length > NAME_BESIDE_BARS)
+    return <HeroTitle title={title} />;
+  return (
+    <div className="flex items-end justify-between gap-2.5">
+      <HeroTitle title={title} shared />
+      <RunShapeBars repeats={repeats} />
+    </div>
+  );
+}
+
 /**
  * The hero's frame: a photograph from the top of the screen down to the
  * foot of the hero, behind the page's header, with the words on its dark
@@ -287,7 +306,8 @@ export function PhotoHeroFrame({
 }: {
   photo: string | null;
   card?: boolean;
-  /** The card of a lift, whose exercises are listed under it. */
+  /** The card with its session listed under it: a lift's on Train, and the
+   *  head of a run's own page. */
   brief?: boolean;
   /** The head of a page that is read under it (a Space), so its content
    *  starts on the first screen. */
@@ -319,7 +339,7 @@ export function PhotoHeroFrame({
     };
   }, [card, shown]);
   usePhotoCover(ref, words, card);
-  /** A lift's photograph on its short card, slid to its own cut. */
+  /** A photograph on the short card, slid to its own cut. */
   const cut = (src: string): { className?: string; style?: CSSProperties } =>
     brief && src in CARD_CUT
       ? {
@@ -508,14 +528,7 @@ export default function SessionHero({
         }
         sport={sport}
       />
-      {repeats && title.length <= NAME_BESIDE_BARS ? (
-        <div className="flex items-end justify-between gap-2.5">
-          <HeroTitle title={title} shared />
-          <RunShapeBars repeats={repeats} />
-        </div>
-      ) : (
-        <HeroTitle title={title} />
-      )}
+      <HeroName title={title} repeats={repeats} />
       {description && (
         <p className="mt-2 text-base font-medium text-foreground/80">
           {description}

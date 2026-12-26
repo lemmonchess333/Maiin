@@ -1700,6 +1700,9 @@ describe("an action takes its domain's colour wherever it appears", () => {
     "src/components/home/LiftCTACard.tsx Start workout",
     "src/components/home/RunCTACard.tsx Start run",
     "src/components/home/FirstMealCard.tsx Log a meal",
+    // The head of a run's own page, the same run on the same photograph
+    // (owner, 25 December 2026, §14ba).
+    "src/components/program/RunSessionCard.tsx Start run",
   ]);
   function neutralMain(c: Control): boolean {
     return (

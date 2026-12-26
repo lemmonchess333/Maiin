@@ -98,6 +98,26 @@ export function Select({
   );
 }
 
+type UnseenSelectProps = Omit<
+  SelectHTMLAttributes<HTMLSelectElement>,
+  "className" | "multiple" | "size"
+> & {
+  "aria-label": string;
+};
+
+/** The real control, laid unseen over whatever shows what is picked: its
+ *  nearest positioned parent. */
+function UnseenSelect({ children, ...rest }: UnseenSelectProps) {
+  return (
+    <select
+      {...rest}
+      className="peer absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0 disabled:cursor-not-allowed"
+    >
+      {children}
+    </select>
+  );
+}
+
 /**
  * The same phone picker behind a plate that says what is picked: a filter
  * beside a search, where an outlined field would mean "type here" (§14al).
@@ -133,19 +153,36 @@ export function SelectPlate<T extends string>({
     >
       <span aria-hidden="true">{value}</span>
       <ChevronDown className="size-4 shrink-0 opacity-70" aria-hidden="true" />
-      <select
+      <UnseenSelect
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value as T)}
-        className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
       >
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
           </option>
         ))}
-      </select>
+      </UnseenSelect>
     </span>
+  );
+}
+
+/**
+ * The same phone picker over a whole row that says what it is for ("Swap
+ * for another run"): one tap anywhere on the row opens it, and VoiceOver and
+ * a keyboard meet the real control. It lies over a `SettingsRow` with
+ * nothing else to press, and draws the row's focus ring.
+ */
+export function SelectOver(props: UnseenSelectProps) {
+  return (
+    <>
+      <UnseenSelect {...props} />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-primary"
+      />
+    </>
   );
 }
 

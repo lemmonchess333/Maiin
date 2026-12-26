@@ -8,7 +8,7 @@ import DayActionContent, {
 
 export interface DayActionSheetProps extends Omit<
   DayActionContentProps,
-  "dateKey" | "showClose"
+  "dateKey"
 > {
   open: boolean;
   /** Local "YYYY-MM-DD" of the day being managed. Required only
@@ -19,7 +19,8 @@ export interface DayActionSheetProps extends Omit<
 /**
  * Home's day sheet (DayPeekCard's "Manage day"): one day's training to
  * manage (`DayActionContent`) in a bottom sheet, closed once an action
- * lands. Train's run card opens the same content as the run's own page.
+ * lands. Train's run card opens the run's own page, which has the same day
+ * and the same rows.
  */
 export default function DayActionSheet({
   open,
@@ -42,12 +43,7 @@ export default function DayActionSheet({
       <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-3 space-y-4">
         {/* Drag handle */}
         <div className="w-10 h-1 rounded-full sheet-handle mx-auto" />
-        <DayActionContent
-          {...content}
-          dateKey={dateKey}
-          onClose={onClose}
-          showClose
-        />
+        <DayActionContent {...content} dateKey={dateKey} onClose={onClose} />
       </div>
     </BottomSheet>
   );

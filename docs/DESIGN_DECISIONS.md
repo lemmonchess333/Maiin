@@ -311,8 +311,8 @@ Primitives (all in `src/components/program/`, fed by the pure view model in
   `extras-pill-v1` coachmark went with it (the capture rigs' pre-dismissals
   of that key are now inert).
 - **`DayActionSheet`** — per-day command sheet (run + lift blocks of equal
-  visual weight), Home's. Its content (`DayActionContent`) is also a run's
-  own page, run block only, opened from Train's run card. Race-day detection is by template **type** (`type ===
+  visual weight), Home's. A run's own page draws the same day and the same
+  rows with its session above them (§14ba). Race-day detection is by template **type** (`type ===
 "race"`), never `templateId === "race"` (race ids are `5k_race` …
   `marathon_race`). Template swap is scoped per-day ("Changes this day
   only.").
@@ -1324,3 +1324,16 @@ Asked whether anything else in the second set of mockups was better than ours (�
 The owner sent a second set of mockups; eight ideas from it were drawn beside the app's own screens, and the owner took seven. The welcome screen's headline was the eighth: the owner found the mockup's lettering odd, so the welcome keeps its own.
 
 - **The logo is rounded.** Same T, same chevron, same box: the bar's corners go from a radius of 20 to 60, the stem's foot matches them, and the notch and the point are eased. The Watch app had kept the hexagon that DS7 retired, because no generator wrote its icon; `gen-app-icon.mjs` does now, and `BrandMark.test.tsx` holds the two icons equal. The site's press files are copies and change with the site.
+
+### 14ba. A run's own page is the session first (owner, 25 December 2026)
+
+The page of a planned run (`/program/run/:date`) was a form: a line about how the run feels, a "Template" field and a stack of buttons, the red one largest. In the second set of mockups (§14az) a run opened on what it is. Shown ours with that beside it, the owner said to build it.
+
+- **The run's photograph is its head**, on the short card (`photo-hero--brief`): the day, the minutes and the pace, the name, an interval run's repeats beside it, and one button. It is the picture Home and Train show for the same run.
+- **The button is Train's for the same day.** Today's run starts. Another day's is a quiet "Set up run", which opens the run screen with it ready. A race plan that waits on Pro offers a free run and Pro. A run under way offers Resume, since the bar that says so elsewhere stays off Train's pages. A finished run opens as it was saved, and a skipped one is restored from the card.
+- **"Session plan" is read from the steps the run screen plays** (`plannedSessionSegments`, `runSessionPlan`), so the page cannot promise a session the run does not hold. What is repeated is one card, with the hard part, the easy part and a bar for each as wide as the time it takes. A run that is one effort shows its distance, minutes, pace and heart rate, and no steps.
+- **What can be changed is a list of rows** ("This run"): move, swap, mark as done or count another day's run, skip. A row that opens under itself has a chevron; one that acts at once has none. Skip is not red: it can be undone here.
+- **Home's day sheet takes the rows and keeps its words** (`DayActionContent`). It opens over Home, whose hero is the same photograph, and it holds the day's lift beside the run. Both read the day from one hook (`useRunDay`).
+- **A run that cannot be swapped has no swap row.** A finished, a skipped and a race day had the field, greyed. A race says that it keeps its template.
+- **Repeats have one pace everywhere** (`plannedRunPace`). Train's card and the sheet gave hills, pick-ups and race-pace repeats the interval band, which the run itself never asks for.
+- **Not taken from the mockup:** a chevron on every row, and "Walk or jog" for the cool-down, which the run calls easy jogging.

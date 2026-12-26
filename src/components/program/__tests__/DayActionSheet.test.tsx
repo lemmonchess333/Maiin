@@ -6,13 +6,11 @@
  * Week-tab-only pre-PR-1 and mounts from Home + Programme Run rows.
  *
  * Pinned here:
- *   - Planned run renders the template select (enabled), "Mark
- *     complete (manual)", and "Skip this run".
+ *   - Planned run renders the swap picker, "Mark as done" and "Skip
+ *     this run", as rows (`RunDayRows`, which the run's own page
+ *     draws too: `RunSession.test.tsx`).
  *   - Terminal runs (completed_* / skipped / race_no_show) render
- *     a locked status badge and a disabled select; no Skip/Complete
- *     buttons.
- *   - race_completed_unlinked renders passive copy with no
- *     interactive controls (template select hidden, no buttons).
+ *     their status and no swap picker, Skip or Mark as done.
  *   - Planned lift renders the "Skip this lift" button; completed/
  *     skipped lifts render a status badge with no action.
  *   - Action callbacks fire with the id-preferring overload
@@ -400,7 +398,7 @@ describe("DayActionSheet — planned run", () => {
     };
     const own = renderStage("run_walk_5");
     fireEvent.click(
-      screen.getByRole("button", { name: "Repeat last session" })
+      screen.getByRole("button", { name: /^Repeat last session/ })
     );
     expect(own.callbacks.overrideRunDay).toHaveBeenCalledWith(
       "runday_ladder",
@@ -416,7 +414,9 @@ describe("DayActionSheet — planned run", () => {
     expect(new Set(options).size).toBe(options.length);
     own.unmount();
     const swapped = renderStage("run_walk_4");
-    fireEvent.click(screen.getByRole("button", { name: "Back to Run-walk 5" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Back to Run-walk 5/ })
+    );
     expect(swapped.callbacks.overrideRunDay).toHaveBeenCalledWith(
       "runday_ladder",
       "run_walk_5"
@@ -425,7 +425,7 @@ describe("DayActionSheet — planned run", () => {
     // The first has nothing before it, and another run isn't the ladder's.
     renderStage("easy_30");
     expect(
-      screen.queryByRole("button", { name: "Repeat last session" })
+      screen.queryByRole("button", { name: /^Repeat last session/ })
     ).toBeNull();
   });
 
@@ -1028,6 +1028,35 @@ describe("DayActionSheet — planned run", () => {
     }
   });
 
+  it("offers the day's own extra run before one from earlier in the week", () => {
+    // Thursday 10 September 2026: an unplanned run on Monday, and one today.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 10, 12, 0, 0));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { profile, programState, callbacks, runDay } = setup();
+    const on = (date: string): [string, SavedRunDoc[]] => [
+      date,
+      [savedRun({ id: `run-${date}`, date, distance: 2000 })],
+    ];
+    render(
+      <DayActionSheet
+        open={true}
+        onClose={() => {}}
+        dateKey={todayKey()}
+        profile={profile}
+        programState={programState}
+        claimMap={emptyClaimMap}
+        unclaimedByDate={new Map([on("2026-09-07"), on("2026-09-10")])}
+        {...callbacks}
+      />
+    );
+    expect(screen.queryByText(/^Count Monday/)).toBeNull();
+    fireEvent.click(screen.getByText("Mark as done"));
+    expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id);
+  });
+
   it("RUN-RESCHEDULE-01: a planned run offers Move to another day → 7-day picker; picking a day calls moveRunDay(id, dayIndex)", () => {
     // A Wednesday: on a Sunday no day of the week is left to move to.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -1296,7 +1325,7 @@ describe("DayActionSheet — planned run", () => {
       expect(
         screen.queryByRole("button", { name: "Move to another day" })
       ).toBeNull();
-      await press("Put Monday’s easy run back");
+      await press(/^Put Monday’s easy run back/);
       expect(callbacks.undoCarriedRun).toHaveBeenCalledWith("long");
     });
   });
@@ -1369,14 +1398,14 @@ describe("DayActionSheet — terminal run states locked", () => {
     };
   }
 
-  it("completed_exact (legacy doc): select disabled, no Skip / Complete buttons, 'Completed' badge", () => {
+  it("completed_exact (legacy doc): no swap, no Skip / Complete rows, 'Completed' badge", () => {
     // PR-J chunk B3d — the resolver now derives `run.isCompleted`
     // from the claim map. For legacy completed_* docs the claim
     // map carries `legacyCompleted: true` (which `computeClaims`
     // sets from `isLegacyStatus(rd.status)`); the badge surfaces
-    // through that path. The status-driven select-disabled +
-    // isStartable gating still keys off `getScheduledRunStatus`
-    // — completed_* status means !isStartable means no buttons.
+    // through that path. The status-driven isStartable gating still
+    // keys off `getScheduledRunStatus` — completed_* status means
+    // !isStartable means nothing to change.
     const { profile, programState, callbacks, runDay } = setupWithStatus(
       "completed_exact",
       true
@@ -1393,11 +1422,10 @@ describe("DayActionSheet — terminal run states locked", () => {
         {...callbacks}
       />
     );
-    const select = screen.getByRole("combobox") as HTMLSelectElement;
-    expect(select.disabled).toBe(true);
+    expect(screen.getByText(/Completed/i)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Skip this run/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Completed/i)).toBeInTheDocument();
   });
 
   it("manual completion on planned runDay surfaces 'Marked complete' badge AND hides Mark/Skip buttons (PR-J chunks B3d + B3k)", () => {
@@ -1435,6 +1463,8 @@ describe("DayActionSheet — terminal run states locked", () => {
     // Sanity — the bare "Completed" label is the real-source copy
     // and should NOT appear for a manual completion.
     expect(screen.queryByText(/^Completed$/)).not.toBeInTheDocument();
+    // Its status is still "planned", and a run marked done is not swapped.
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Skip this run/i)).not.toBeInTheDocument();
   });
@@ -1466,7 +1496,7 @@ describe("DayActionSheet — terminal run states locked", () => {
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
   });
 
-  it("skipped: select disabled, no Skip / Complete, 'Skipped' badge, but a Restore action (SESSION-RESTORE-01)", () => {
+  it("skipped: no swap, no Skip / Complete, 'Skipped' badge, but a Restore action (SESSION-RESTORE-01)", () => {
     const { profile, programState, callbacks } = setupWithStatus("skipped");
     render(
       <DayActionSheet
@@ -1480,8 +1510,7 @@ describe("DayActionSheet — terminal run states locked", () => {
         {...callbacks}
       />
     );
-    const select = screen.getByRole("combobox") as HTMLSelectElement;
-    expect(select.disabled).toBe(true);
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Skip this run/i)).not.toBeInTheDocument();
     // The "Skipped" badge is the run-section status indicator.
@@ -2147,7 +2176,8 @@ describe("DayActionSheet — lift section", () => {
   });
 });
 
-describe("DayActionSheet — scope (Run tab shows run only)", () => {
+/* The run alone is the run's own page: `RunSession.test.tsx`. */
+describe("DayActionSheet — a day with both", () => {
   // A hybrid day: today has BOTH a planned run and a planned lift.
   function setupHybrid() {
     const profile = makeProfile(
@@ -2172,7 +2202,7 @@ describe("DayActionSheet — scope (Run tab shows run only)", () => {
     };
   }
 
-  it("default (day) scope on a hybrid day shows BOTH run and lift", () => {
+  it("shows BOTH run and lift", () => {
     const { profile, programState, callbacks, lift } = setupHybrid();
     render(
       <DayActionSheet
@@ -2190,31 +2220,6 @@ describe("DayActionSheet — scope (Run tab shows run only)", () => {
     expect(screen.getByText("Manage day")).toBeInTheDocument();
     expect(screen.getByText(/Skip this run/i)).toBeInTheDocument();
     expect(screen.getByText(/Skip this lift/i)).toBeInTheDocument();
-  });
-
-  it('scope="run" on the same hybrid day shows ONLY the run block', () => {
-    const { profile, programState, callbacks, lift } = setupHybrid();
-    render(
-      <DayActionSheet
-        open={true}
-        onClose={() => {}}
-        dateKey={todayKey()}
-        scope="run"
-        profile={profile}
-        programState={programState}
-        lift={lift}
-        claimMap={emptyClaimMap}
-        unclaimedByDate={emptyUnclaimed}
-        {...callbacks}
-      />
-    );
-    // Run-scoped header + run actions present…
-    expect(screen.getByText("Manage run")).toBeInTheDocument();
-    expect(screen.getByText(/Skip this run/i)).toBeInTheDocument();
-    // …and the lift block is fully suppressed (no "Skip this lift", no
-    // workout name) so the Run tab stays sport-consistent.
-    expect(screen.queryByText(/Skip this lift/i)).not.toBeInTheDocument();
-    expect(screen.queryByText("Push")).not.toBeInTheDocument();
   });
 });
 
@@ -2242,7 +2247,7 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
     return callbacks;
   }
 
-  it("a planned race locks the template select and hides Mark as done", () => {
+  it("a planned race has no swap, says why, and hides Mark as done", () => {
     renderSheet(
       makeRunDay({
         id: "runday_race",
@@ -2254,9 +2259,7 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
         type: "race",
       })
     );
-    const select = screen.getByRole("combobox") as HTMLSelectElement;
-    expect(select.disabled).toBe(true);
-    expect(select.getAttribute("aria-label")).toMatch(/template locked/i);
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.getByText(/keeps its template/i)).toBeInTheDocument();
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
   });
@@ -2276,8 +2279,10 @@ describe("DayActionSheet — RUN-RACE-GUARD-01 (race identity immutable)", () =>
         type: "race",
       })
     );
-    const select = screen.getByRole("combobox") as HTMLSelectElement;
-    expect(select.disabled).toBe(true);
+    // Still a race: its two ways not to be run, and no swap.
+    expect(screen.getByText(/DNS: didn’t start/)).toBeInTheDocument();
+    expect(screen.getByText(/keeps its template/i)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByText(/Mark as done/i)).not.toBeInTheDocument();
   });
 

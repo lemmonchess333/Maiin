@@ -1194,7 +1194,10 @@ test.describe("large text", () => {
         )
       ) {
         await manage.click();
-        await ready(page, page.getByText("Manage run", { exact: true }));
+        await ready(
+          page,
+          page.getByRole("heading", { name: "This run", exact: true })
+        );
         await measure(page, "run-session", width, found);
       } else {
         test.info().annotations.push({

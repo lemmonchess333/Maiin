@@ -188,7 +188,16 @@ const LIFT_CARDS = [
   DUO_STEP,
 ];
 
-/** How far up a lift's photograph is slid on the card, px: the stylesheet's
+/* The head of a run's own page, as it was measured there (`RunSessionCard`):
+   a name on two or three lines on a 390 pt phone, and on the smallest one
+   the facts on two lines, alone and over a name on two. */
+const RUN_NAME = { W: 358, H: 270, WORDS: 194 };
+const RUN_FACTS = { W: 288, H: 240, WORDS: 167 };
+const RUN_BOTH = { W: 288, H: 273, WORDS: 217 };
+const RUN_CARDS = [RUN_NAME, RUN_FACTS, RUN_BOTH];
+const isRunPhoto = (file: string) => file.startsWith("home-run-");
+
+/** How far up a photograph is slid on the short card, px: the stylesheet's
  *  `object-position` beside `--card-cut`. */
 function slid({ W, H, WORDS }: typeof HOME, cut: number): number {
   const picture = W * 1.4;
@@ -258,7 +267,8 @@ describe("the words on them", () => {
   const homeWords = HOME.H - HOME.WORDS;
   const cardWords = CARD.H - CARD.WORDS;
   const briefWords = BRIEF.H - BRIEF.WORDS;
-  const isLift = (size: typeof HOME) => LIFT_CARDS.includes(size);
+  const isBrief = (size: typeof HOME) =>
+    LIFT_CARDS.includes(size) || RUN_CARDS.includes(size);
   const onHome: Line[] = [
     ["the date", white, 4.5, 86, 108, 16, 112],
     ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
@@ -296,6 +306,23 @@ describe("the words on them", () => {
           ["the facts", white, 4.5, words - 1, words + 22, 16, 300],
           ["the title", white, 3, words + 28, words + 86, 16, 342],
           ["the step", quiet, 4.5, words + 90, size.H - 76, 16, 342],
+        ],
+      ];
+    }),
+    ...(
+      [
+        ["a name on two lines", RUN_NAME, 23, 118],
+        ["the facts on two lines", RUN_FACTS, 49, 91],
+        ["both on two lines", RUN_BOTH, 49, 141],
+      ] as const
+    ).map(([what, size, facts, title]): [string, typeof HOME, Line[]] => {
+      const words = size.H - size.WORDS;
+      return [
+        `a run's page, ${what}`,
+        size,
+        [
+          ["the facts", white, 4.5, words - 1, words + facts, 16, size.W - 16],
+          ["the name", white, 3, words + facts + 6, words + title, 16, size.W],
         ],
       ];
     }),
@@ -394,6 +421,22 @@ describe("the words on them", () => {
     }
   );
 
+  it.each(RUN_CARDS)(
+    "keeps the runner's face above the words on a run's page of $W by $H px",
+    (size) => {
+      const runners = Object.entries(FACES).filter(([p]) => isRunPhoto(p));
+      expect(runners).toHaveLength(8);
+      for (const [photo, [brow, mouth]] of runners) {
+        const picture = size.W * 1.4;
+        const up = slid(size, cuts.get(name(`${photo}.webp`))!);
+        expect(mouth * picture - up, `${photo}: the mouth`).toBeLessThan(
+          size.H - size.WORDS + 5
+        );
+        expect(brow * picture - up, `${photo}: the brow`).toBeGreaterThan(-2);
+      }
+    }
+  );
+
   it("keeps the week's quiet letters readable on the session's colour", () => {
     // `--muted-foreground` in dark, 240 5% 73%, straight on the page.
     for (const tint of [TINTS.run, TINTS.lift])
@@ -404,14 +447,15 @@ describe("the words on them", () => {
 
   const cases = PAGES.flatMap(([page, size, lines, ground = GROUND]) =>
     files
-      .filter((file) => !isLift(size) || cuts.has(name(file)))
+      .filter((file) => !isBrief(size) || cuts.has(name(file)))
+      .filter((file) => !RUN_CARDS.includes(size) || isRunPhoto(file))
       .map((file) => [page, file, size, lines, ground] as const)
   );
   it.each(cases)(
     "on %s are readable over the brightest of %s",
     async (page, file, size, lines, ground) => {
       const { W, H, WORDS } = size;
-      const brief = isLift(size);
+      const brief = isBrief(size);
       const runUp = brief ? 84 : 150;
       const image = sharp(resolve(DIR, file));
       const { width, height } = await image.metadata();

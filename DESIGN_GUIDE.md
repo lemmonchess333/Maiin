@@ -250,7 +250,8 @@ of the card's edge. Together's lists keep a line from edge to edge
 A Settings page is groups of rows and nothing else (`SettingsGroup`,
 `SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
 row that opens a page of ours has a chevron right; one that opens under itself
-has a chevron down; one that leaves the app has none. What a page is for comes
+has a chevron down; one that leaves the app, or acts at once (a run's "Skip
+this run"), has none. What a page is for comes
 first and largest. A mistake is said under its field, not in a toast
 (`settingsRows.test.ts`).
 
