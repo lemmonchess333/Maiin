@@ -390,7 +390,7 @@ describe("the featured monthly challenge", () => {
     const join = await screen.findByRole("button", {
       name: "Join challenge",
     });
-    expect(join.className).toContain("bg-muted");
+    expect(join.className).toContain("bg-[var(--quiet-fill)]");
     expect(join.className).not.toContain("bg-primary-strong");
   });
 

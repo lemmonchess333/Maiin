@@ -63,7 +63,7 @@ const LIFT: ShareCardRenderData = {
   liftUnit: "lbs",
   template: "lift",
   format: "square",
-  background: "dark",
+  background: "transparent",
   handle: "Sam Rivers",
   date: "22 Nov 2026",
   hiddenStats: new Set(["prs"]),
@@ -193,7 +193,7 @@ describe("the page reads what the server writes", () => {
     expect(view!.card).toEqual({
       template: "lift",
       format: "square",
-      background: "dark",
+      background: "transparent",
       unit: "mi",
       liftUnit: "lbs",
       handle: "Sam",

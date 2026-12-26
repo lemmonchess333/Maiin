@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
 import { useUid } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { localDateString } from "@/lib/dateHelpers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import FigureField, { FigureTrio } from "@/components/food/FigureField";
 import { Toggle } from "@/components/ui/Toggle";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import { useFoodFavourites } from "@/hooks/useFoodFavourites";
@@ -71,6 +72,18 @@ export function ManualFoodLogger({
      via inline toast — they never reach this prompt. */
   const [warnTitle, setWarnTitle] = useState<string | null>(null);
   const [warnDescription, setWarnDescription] = useState<string>("");
+
+  /* Quick add opens on its one figure, ready to type. A product opens on
+     nothing: its name comes from the pack first. */
+  const caloriesRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open || barcode) return;
+    // After the sheet has taken focus itself.
+    const frame = requestAnimationFrame(() =>
+      caloriesRef.current?.focus({ preventScroll: true })
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [open, barcode]);
 
   const performSave = async (entry: FoodEntry) => {
     if (!uid) return;
@@ -206,6 +219,30 @@ export function ManualFoodLogger({
     await performSave(entry);
   };
 
+  const nameField = (
+    <div className="space-y-1">
+      <label
+        htmlFor="manual-food-name"
+        className="block text-sm text-muted-foreground"
+      >
+        {barcode ? "Product name" : "Name (optional)"}
+      </label>
+      <input
+        id="manual-food-name"
+        type="text"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        aria-label={barcode ? "Product name" : "Meal name"}
+        className="ds-input"
+      />
+      {barcode && (
+        <p className="text-xs text-muted-foreground">
+          Per serving, from the pack.
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <>
       <BottomSheet
@@ -215,68 +252,46 @@ export function ManualFoodLogger({
         maxHeight="max-h-[85dvh]"
       >
         <div className="min-h-0 overflow-y-auto px-4 py-4">
-          {/* Meal name input, optional outside a product's form */}
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={barcode ? "Product name" : "Name (optional)"}
-            aria-label={barcode ? "Product name" : "Meal name"}
-            className="ds-input px-3 py-3 text-base"
-          />
-          {barcode && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Per serving, from the pack.
-            </p>
-          )}
-
-          {/* Macro input grid */}
-          <div className="grid grid-cols-2 gap-3 mt-4">
-            {[
-              {
-                label: "Calories",
-                value: calories,
-                set: setCalories,
-                unit: CALORIE_UNIT,
-              },
-              { label: "Protein", value: protein, set: setProtein, unit: "g" },
-              { label: "Carbs", value: carbs, set: setCarbs, unit: "g" },
-              { label: "Fat", value: fat, set: setFat, unit: "g" },
-            ].map((field) => (
-              <div key={field.label} className="min-w-0 space-y-2">
-                <label
-                  htmlFor={`manual-macro-${field.label.toLowerCase()}`}
-                  className="text-sm font-medium text-muted-foreground"
-                >
-                  {field.label}
-                </label>
-                <div className="relative">
-                  <input
-                    id={`manual-macro-${field.label.toLowerCase()}`}
-                    type="number"
-                    inputMode="decimal"
-                    step="1"
-                    min="0"
-                    aria-label={`${field.label} (${field.unit})`}
-                    value={field.value}
-                    onChange={(e) => field.set(e.target.value)}
-                    placeholder="0"
-                    className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-                  >
-                    {field.unit}
-                  </span>
-                </div>
-              </div>
-            ))}
+          {/* A product is named before it is measured: the pantry files it
+              under its name. Quick add is a number first, so its name comes
+              last and is optional. */}
+          {barcode && nameField}
+          <div className={barcode ? "mt-4" : undefined}>
+            <FigureField
+              id="manual-macro-calories"
+              label="Calories"
+              unit={CALORIE_UNIT}
+              large
+              ariaLabel={`Calories (${CALORIE_UNIT})`}
+              value={calories}
+              onChange={setCalories}
+              inputRef={caloriesRef}
+            />
           </div>
+          <div className="mt-3">
+            <FigureTrio>
+              {[
+                { label: "Protein", value: protein, set: setProtein },
+                { label: "Carbs", value: carbs, set: setCarbs },
+                { label: "Fat", value: fat, set: setFat },
+              ].map((field) => (
+                <FigureField
+                  key={field.label}
+                  id={`manual-macro-${field.label.toLowerCase()}`}
+                  label={field.label}
+                  unit="g"
+                  ariaLabel={`${field.label} (g)`}
+                  value={field.value}
+                  onChange={field.set}
+                />
+              ))}
+            </FigureTrio>
+          </div>
+          {!barcode && <div className="mt-3">{nameField}</div>}
           {barcode && (
             <div className="mt-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm text-foreground">Add to your pantry</p>
+                <p className="text-sm text-foreground">Save to My foods</p>
                 <p className="text-xs text-muted-foreground">
                   The next scan of this barcode finds it.
                 </p>
@@ -284,7 +299,7 @@ export function ManualFoodLogger({
               <Toggle
                 checked={addToPantry}
                 onChange={() => setAddToPantry((on) => !on)}
-                label="Add to your pantry"
+                label="Save to My foods"
               />
             </div>
           )}

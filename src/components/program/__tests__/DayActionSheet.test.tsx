@@ -26,7 +26,7 @@
  * queries the entire document) or `document.querySelector` for
  * raw element access.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import {
   render,
   screen,
@@ -52,8 +52,9 @@ import { APPLIED } from "@/features/program/programOutcome";
    keeps the blast radius at one symbol: a bare factory mock of `auth` would
    leave its other exports undefined and fail at some unrelated call site.
    Metric is the app default, so the existing assertions are unaffected. */
+const readersUnit = vi.hoisted(() => ({ value: "km" as "km" | "mi" }));
 vi.mock("@/hooks/useDistanceUnit", () => ({
-  useDistanceUnit: () => "km" as const,
+  useDistanceUnit: () => readersUnit.value,
 }));
 
 const emptyClaimMap: Map<string, ClaimState> = new Map();
@@ -491,6 +492,39 @@ describe("DayActionSheet — planned run", () => {
     confirmed.unmount();
     sheet(undefined);
     expect(metaLine()).not.toMatch(/min/);
+  });
+
+  it("gives a long run's distance in miles to a runner on miles", () => {
+    const { profile, callbacks } = setup();
+    const runDay = makeRunDay({
+      id: "runday_long",
+      dayIndex: todayDow(),
+      date: todayKey(),
+      weekKey: todayWeekKey(),
+      templateId: "long_15k",
+      status: "planned",
+    });
+    readersUnit.value = "mi";
+    onTestFinished(() => {
+      readersUnit.value = "km";
+    });
+    render(
+      <DayActionSheet
+        open={true}
+        onClose={() => {}}
+        dateKey={todayKey()}
+        profile={profile}
+        programState={makeProgramState([runDay])}
+        claimMap={emptyClaimMap}
+        unclaimedByDate={emptyUnclaimed}
+        {...callbacks}
+      />
+    );
+    const lines = Array.from(document.querySelectorAll("p"), (el) =>
+      (el.textContent ?? "").trim()
+    );
+    expect(lines.some((text) => /^9\.3 mi\b/.test(text))).toBe(true);
+    expect(lines.some((text) => /^15 km\b/.test(text))).toBe(false);
   });
 
   it("Run21 (3): says what the run is with no plan to give a reason", () => {

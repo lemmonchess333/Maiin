@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import FigureField, { FigureTrio } from "./FigureField";
+import FoodNameField from "./FoodNameField";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { validateFoodEntry } from "@/lib/foodValidation";
-import { FOOD_NAME_MAX } from "@/lib/mealEntry";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import type { CustomFoodInput, FoodFavourite } from "@/hooks/useFoodFavourites";
 
@@ -53,6 +54,11 @@ export default function CustomFoodSheet({
     initial?.fiber != null ? formatMacroInput(initial.fiber) : ""
   );
   const [saving, setSaving] = useState(false);
+  /* Why the figures cannot be saved, said under them rather than in a
+     toast over them. */
+  const [blocked, setBlocked] = useState<string | null>(null);
+  /* The name the last save was refused for. */
+  const [taken, setTaken] = useState<string | null>(null);
   const [warnPending, setWarnPending] = useState<{
     title: string;
     description: string;
@@ -91,9 +97,7 @@ export default function CustomFoodSheet({
       const handler = andLog && onSaveAndLog ? onSaveAndLog : onSave;
       const result = await handler(input);
       if (result === "taken") {
-        toast.error(`${input.name} is already in your pantry.`, {
-          id: "custom-food-name-taken",
-        });
+        setTaken(input.name);
         return;
       }
       if (result === "failed") {
@@ -125,7 +129,7 @@ export default function CustomFoodSheet({
     };
     const verdict = validateFoodEntry(input);
     if (verdict.kind === "blocked") {
-      toast.error(verdict.reason, { id: "custom-food-validation-error" });
+      setBlocked(verdict.reason);
       return;
     }
     if (verdict.kind === "warn") {
@@ -140,6 +144,26 @@ export default function CustomFoodSheet({
     await commitSave(input, andLog);
   };
 
+  const figureField = ({ key, label, unit }: (typeof MACRO_FIELDS)[number]) => (
+    <FigureField
+      key={key}
+      id={`custom-food-${key}`}
+      type="text"
+      large={key === "calories"}
+      label={label}
+      unit={unit}
+      ariaLabel={`${label} (${unit})`}
+      value={figures[key]}
+      invalid={parsed[key] === null}
+      describedBy={invalid || blocked ? "custom-food-error" : undefined}
+      disabled={saving}
+      onChange={(value) => {
+        setBlocked(null);
+        setFigures((prev) => ({ ...prev, [key]: value }));
+      }}
+    />
+  );
+
   return (
     <>
       <BottomSheet
@@ -151,34 +175,24 @@ export default function CustomFoodSheet({
         description={
           initial
             ? initial.name
-            : "Saved in your pantry so you can log it in a tap."
+            : "Saved in My foods so you can log it in a tap."
         }
         dismissible={!saving}
         maxHeight="max-h-[85dvh]"
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          <div className="space-y-2">
-            <label
-              htmlFor="custom-food-name"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Name
-            </label>
-            <input
-              id="custom-food-name"
-              type="text"
-              value={name}
-              placeholder="e.g. Protein oats"
-              maxLength={FOOD_NAME_MAX}
-              disabled={saving}
-              onChange={(e) => setName(e.target.value)}
-              className="ds-input px-3 py-3 text-base"
-            />
-          </div>
-          <div className="space-y-2">
+          <FoodNameField
+            id="custom-food-name"
+            value={name}
+            onChange={setName}
+            taken={taken}
+            placeholder="e.g. Protein oats"
+            disabled={saving}
+          />
+          <div className="space-y-1">
             <label
               htmlFor="custom-food-serving"
-              className="text-sm font-medium text-muted-foreground"
+              className="block text-sm text-muted-foreground"
             >
               Serving
             </label>
@@ -193,88 +207,49 @@ export default function CustomFoodSheet({
               className="ds-input px-3 py-3 text-base"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {MACRO_FIELDS.map(({ key, label, unit }) => (
-              <div key={key} className="min-w-0 space-y-2">
-                <label
-                  htmlFor={`custom-food-${key}`}
-                  className="text-sm font-medium text-muted-foreground"
-                >
-                  {label}
-                </label>
-                <div className="relative">
-                  <input
-                    id={`custom-food-${key}`}
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={`${label} (${unit})`}
-                    aria-invalid={parsed[key] === null || undefined}
-                    value={figures[key]}
-                    placeholder="0"
-                    disabled={saving}
-                    onChange={(e) =>
-                      setFigures((prev) => ({ ...prev, [key]: e.target.value }))
-                    }
-                    className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-                  >
-                    {unit}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="space-y-2">
-            <label
-              htmlFor="custom-food-fiber"
-              className="text-sm font-medium text-muted-foreground"
+          {MACRO_FIELDS.slice(0, 1).map(figureField)}
+          <FigureTrio>{MACRO_FIELDS.slice(1).map(figureField)}</FigureTrio>
+          <FigureField
+            id="custom-food-fiber"
+            type="text"
+            label="Fibre (optional)"
+            ariaLabel="Fibre (g)"
+            unit="g"
+            placeholder=""
+            value={fiberRaw}
+            invalid={parsedFiber === null}
+            describedBy={invalid || blocked ? "custom-food-error" : undefined}
+            disabled={saving}
+            onChange={(value) => {
+              setBlocked(null);
+              setFiberRaw(value);
+            }}
+          />
+          {(invalid || blocked) && (
+            <p
+              id="custom-food-error"
+              role="alert"
+              className="text-sm text-destructive-strong"
             >
-              Fibre (optional)
-            </label>
-            <div className="relative">
-              <input
-                id="custom-food-fiber"
-                type="text"
-                inputMode="decimal"
-                aria-label="Fibre (g)"
-                aria-invalid={parsedFiber === null || undefined}
-                value={fiberRaw}
-                placeholder="Optional"
-                disabled={saving}
-                onChange={(e) => setFiberRaw(e.target.value)}
-                className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
-              />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-              >
-                g
-              </span>
-            </div>
-          </div>
-          {invalid && (
-            <p role="alert" className="text-sm text-destructive-strong">
-              Enter 0 or more.
+              {invalid ? "Enter 0 or more." : blocked}
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Figures are for one serving. Custom foods stay in your pantry and
-            are never pruned.
+            Figures are for one serving. Custom foods stay in My foods and are
+            never pruned.
           </p>
           {onDelete && (
             <Button
-              variant="destructive"
+              variant="ghost"
               fullWidth
+              className="text-destructive-strong"
               disabled={saving}
               onClick={() => {
                 haptic("light");
                 onDelete();
               }}
             >
-              Remove from pantry
+              Remove from My foods
             </Button>
           )}
         </div>

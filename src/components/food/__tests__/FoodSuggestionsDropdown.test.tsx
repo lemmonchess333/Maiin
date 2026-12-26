@@ -47,7 +47,7 @@ function makePantry(over: Partial<PantrySuggestion> = {}): PantrySuggestion {
 }
 
 describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
-  it("renders the 'Your pantry' header + items at the top when pantryResults is non-empty", () => {
+  it("renders the 'My foods' header + items at the top when pantryResults is non-empty", () => {
     render(
       <FoodSuggestionsDropdown
         suggestions={[]}
@@ -61,11 +61,11 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         onLogManually={vi.fn()}
       />
     );
-    expect(screen.getByText(/your pantry/i)).toBeInTheDocument();
+    expect(screen.getByText(/^my foods$/i)).toBeInTheDocument();
     expect(screen.getByText("Greek yoghurt")).toBeInTheDocument();
   });
 
-  it("does NOT render the 'Your pantry' header when pantryResults is empty", () => {
+  it("does NOT render the 'My foods' header when pantryResults is empty", () => {
     render(
       <FoodSuggestionsDropdown
         suggestions={[
@@ -88,7 +88,7 @@ describe("FoodSuggestionsDropdown — pantry section (PR 4)", () => {
         onLogManually={vi.fn()}
       />
     );
-    expect(screen.queryByText(/your pantry/i)).toBeNull();
+    expect(screen.queryByText(/^my foods$/i)).toBeNull();
   });
 
   it("fires onSelectPantry with the picked item", () => {
@@ -281,7 +281,7 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
     });
     const row = screen.getByRole("button", { name: /protein shake/i });
     expect(row).toHaveAccessibleName(
-      `Protein Shake 1 bottle · 250 ${CALORIE_UNIT} Log`
+      `Protein Shake 1 bottle\u00A0· 250 ${CALORIE_UNIT} Log`
     );
     expect(row.querySelector("img")).toHaveAttribute("aria-hidden", "true");
     expect(row.lastElementChild).toHaveTextContent(/^Log$/);

@@ -25,8 +25,8 @@ const CLEAN = {
   avgPace: 312,
   muscleGroups: ["horizontal_push", "arms_triceps"],
   exercises: [
-    { name: "Bench press", summary: "3×8×60 kg", setCount: 3 },
-    { name: "Dips", summary: "3×10 BW" },
+    { name: "Bench press", summary: "3 × 60 kg × 8", setCount: 3 },
+    { name: "Dips", summary: "3 × 10 BW" },
   ],
 };
 
@@ -67,7 +67,7 @@ describe("objectionableActivityField", () => {
 
   it("reads each exercise row's name and summary, in every stored shape", () => {
     for (const exercises of [
-      [{ name: "shit head", summary: "3×8" }],
+      [{ name: "shit head", summary: "3 × 8" }],
       [{ name: "Bench press", summary: "shit head" }],
       [{ name: "Squat", sets: 3, reps: 5, weightKg: 100 }, { name: "shit" }],
       ["shit head"],
@@ -142,7 +142,7 @@ describe("flaggedActivityField", () => {
     exercises: Array.from({ length: 50 }, (_, i) => ({
       name: `Single-arm dumbbell row variation ${i}`,
       exerciseId: `single-arm-dumbbell-row-variation-${i}`,
-      summary: "3×10×32.5 kg",
+      summary: "3 × 32.5 kg × 10",
       setCount: 3,
       targetReps: 10,
       targetWeightKg: 32.5,

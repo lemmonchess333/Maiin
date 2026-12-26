@@ -27,7 +27,10 @@ export default function WeekAheadRows({
   weeks: ReadonlyArray<{ weekKey: string; lighter: boolean; holds: WeekHolds }>;
 }) {
   return (
-    <ol aria-label="The weeks ahead" className="mt-2 divide-y divide-border">
+    <ol
+      aria-label="The weeks ahead"
+      className="mt-2 *:row-divider *:[--row-end:0px]"
+    >
       {weeks.map((week) => (
         <li key={week.weekKey} className="py-2">
           <p className="text-xs text-muted-foreground">

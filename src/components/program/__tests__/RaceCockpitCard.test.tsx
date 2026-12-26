@@ -37,6 +37,12 @@ function renderCard(
         currentWeek={0}
         totalWeeks={20}
         phaseLabel="Base"
+        phaseWeeks={[
+          { label: "Base", weeks: 9 },
+          { label: "Build", weeks: 7 },
+          { label: "Taper", weeks: 3 },
+          { label: "Race", weeks: 1 },
+        ]}
         inTaper={false}
         compressed={false}
         onEdit={() => {}}
@@ -57,7 +63,8 @@ describe("RaceCockpitCard", () => {
   it("shows the human date and days-out countdown", () => {
     renderCard();
     expect(screen.getByText(/17 Oct 2026/)).toBeInTheDocument();
-    expect(screen.getByText(/140 days out/)).toBeInTheDocument();
+    expect(screen.getByText("140")).toHaveClass("text-4xl");
+    expect(screen.getByText("days to go")).toBeInTheDocument();
   });
 
   /* The week is on the date line and the phase on the rail. Week and
@@ -68,7 +75,7 @@ describe("RaceCockpitCard", () => {
     // Each fact is its own unbreakable span, so the line breaks at a
     // middot on a narrow card, never inside "week 1 of 20".
     const line = screen.getByText("17 Oct 2026").closest("p")!;
-    expect(line.textContent).toBe("17 Oct 2026 · 140 days out · week 1 of 20");
+    expect(line.textContent).toBe("17 Oct 2026 · week 1 of 20");
     expect(screen.queryByText("1 / 20")).not.toBeInTheDocument();
     expect(screen.queryByText("Week")).not.toBeInTheDocument();
     expect(screen.queryByText("Phase")).not.toBeInTheDocument();
@@ -83,17 +90,14 @@ describe("RaceCockpitCard", () => {
      MetaLine. */
   it("never opens a wrapped date line on a separator", () => {
     renderCard({ eventName: "Bournemouth Half Marathon" });
-    const line = screen.getByText(/days out/).closest("p")!;
-    expect(line.textContent).toBe(
-      "Marathon · 17 Oct 2026 · 140 days out · week 1 of 20"
-    );
+    const line = screen.getByText("17 Oct 2026").closest("p")!;
+    expect(line.textContent).toBe("Marathon · 17 Oct 2026 · week 1 of 20");
     expect(line).toHaveClass("overflow-hidden");
     expect(line.firstElementChild).toHaveClass("-ml-[0.6em]", "block");
     const facts = line.querySelectorAll(":scope > span > .whitespace-nowrap");
     expect([...facts].map((f) => f.textContent)).toEqual([
       "Marathon",
       "· 17 Oct 2026",
-      "· 140 days out",
       "· week 1 of 20",
     ]);
     for (const fact of facts) {
@@ -103,12 +107,24 @@ describe("RaceCockpitCard", () => {
     }
   });
 
-  it("sizes the progress bar from (currentWeek + 1) / totalWeeks", () => {
+  it("draws the season a week at a time, each phase as wide as its weeks", () => {
     const { container } = renderCard({ currentWeek: 4, totalWeeks: 20 });
-    // (4 + 1) / 20 = 25%.
-    const fill = container.querySelector(".h-full.rounded-full") as HTMLElement;
-    expect(fill).not.toBeNull();
-    expect(fill.style.width).toBe("25%");
+    const weeks = [...container.querySelectorAll("[data-season-week]")];
+    expect(weeks).toHaveLength(20);
+    expect(weeks.map((w) => w.getAttribute("data-season-week"))).toEqual([
+      ...Array<string>(4).fill("done"),
+      "now",
+      ...Array<string>(15).fill("ahead"),
+    ]);
+    expect(
+      screen.getByText("Taper").parentElement!.querySelectorAll("span")
+    ).toHaveLength(3);
+  });
+
+  it("says today on the day", () => {
+    renderCard({ daysToRace: 0 });
+    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.queryByText(/to go/)).toBeNull();
   });
 
   it("hides the week and the rail when there are no week counters", () => {
@@ -218,7 +234,7 @@ describe("RaceCockpitCard", () => {
     const onAdjustWeek = vi.fn();
     renderCard({ onAdjustWeek });
     const row = screen.getByRole("button", { name: "Adjust this week" });
-    expect(row.className).toContain("min-h-[44px]");
+    expect(row.className).toContain("min-h-[52px]");
     expect(row.textContent).not.toContain("›");
     fireEvent.click(row);
     expect(onAdjustWeek).toHaveBeenCalledTimes(1);
@@ -249,7 +265,7 @@ describe("RaceCockpitCard", () => {
   it("Train together is a neutral row, not a coral button", () => {
     renderCard();
     const row = screen.getByRole("button", { name: "Train together" });
-    expect(row.className).toContain("bg-muted/60");
+    expect(row.className).toContain("text-foreground");
     expect(row.className).not.toMatch(/running/);
   });
 
@@ -318,7 +334,7 @@ describe("RaceCockpitCard", () => {
     }
   });
 
-  it("omits social rows and week count when configured for Train, and wires Race pacing & fueling", () => {
+  it("omits social rows and week count when configured for Train, and wires Race pacing & fuelling", () => {
     const onRaceStrategy = vi.fn();
     renderCard({
       raceSpaceId: "london-marathon",
@@ -335,7 +351,7 @@ describe("RaceCockpitCard", () => {
     expect(screen.queryByText(/week 1 of 20/)).not.toBeInTheDocument();
 
     const pacingRow = screen.getByRole("button", {
-      name: "Race pacing & fueling",
+      name: "Race pacing & fuelling",
     });
     fireEvent.click(pacingRow);
     expect(onRaceStrategy).toHaveBeenCalledTimes(1);
@@ -344,9 +360,24 @@ describe("RaceCockpitCard", () => {
 
 describe("the first week back from a break (A2)", () => {
   it("says so in place of the taper's week", () => {
-    renderCard({ inTaper: true, returning: true, daysToRace: 12 });
-    expect(screen.getByText(/First week back/).textContent).toBe(
-      "First week back · race in 12 days"
+    renderCard({
+      inTaper: true,
+      returning: true,
+      daysToRace: 12,
+      onAdjustWeek: vi.fn(),
+    });
+    expect(screen.getByText("First week back")).toBeInTheDocument();
+    // With the week's place in the plan, not alone under the card's actions.
+    expect(
+      screen
+        .getByText("First week back")
+        .compareDocumentPosition(
+          screen.getByRole("button", { name: "Adjust this week" })
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // How long is left stands at the card's head, taper or not.
+    expect(screen.getByText("days to go").previousSibling).toHaveTextContent(
+      /^12$/
     );
     expect(screen.queryByText(/Taper week/)).not.toBeInTheDocument();
   });

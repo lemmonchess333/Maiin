@@ -13,21 +13,18 @@ const OPTIONS: ChoiceRadioOption<Activity>[] = [
     label: "Run + strength",
     desc: "Lifts and runs in one week",
     art: { kind: "hybrid" },
-    tone: "neutral",
   },
   {
     value: "running",
     label: "Running first",
     desc: "Runs only. Add lifting any time",
     art: { kind: "run", pose: "run-easy" },
-    tone: "running",
   },
   {
     value: "lifting",
     label: "Strength first",
     desc: "Lifts only. Add runs any time",
     art: { kind: "exercise", id: "bench-press" },
-    tone: "lifting",
   },
 ];
 
@@ -91,29 +88,27 @@ describe("ChoiceRadioGroup", () => {
     expect(onChange).toHaveBeenLastCalledWith("both");
   });
 
-  it("applies sport-coded and neutral selected rings per option tone", () => {
-    const { rerender } = render(
-      <ChoiceRadioGroup
-        ariaLabel="Training activities"
-        options={OPTIONS}
-        value="running"
-        onChange={() => {}}
-      />
-    );
-    expect(
-      screen.getByRole("radio", { name: "Running first" }).className
-    ).toMatch(/border-running/);
-
-    rerender(
-      <ChoiceRadioGroup
-        ariaLabel="Training activities"
-        options={OPTIONS}
-        value="both"
-        onChange={() => {}}
-      />
-    );
-    expect(
-      screen.getByRole("radio", { name: "Run + strength" }).className
-    ).toMatch(/border-foreground/);
+  it("draws a picked option one way whatever its sport: an ink edge and a filled mark", () => {
+    const classes = (["running", "both"] as const).map((value) => {
+      const { unmount } = render(
+        <ChoiceRadioGroup
+          ariaLabel="Training activities"
+          options={OPTIONS}
+          value={value}
+          onChange={() => {}}
+        />
+      );
+      const picked = screen.getByRole("radio", { checked: true });
+      expect(picked.className).toMatch(/(^| )border-primary( |$)/);
+      expect(picked.className).not.toMatch(/border-(running|lifting)/);
+      // The tick is the mark's; an option not picked has the empty ring.
+      expect(picked.querySelectorAll("svg.lucide-check")).toHaveLength(1);
+      for (const other of screen.getAllByRole("radio", { checked: false }))
+        expect(other.querySelector("svg.lucide-check")).toBeNull();
+      const { className } = picked;
+      unmount();
+      return className;
+    });
+    expect(classes[0]).toBe(classes[1]);
   });
 });

@@ -71,6 +71,9 @@ test.describe("lose fat with a goal weight", () => {
       await page.getByRole("button", { name: "None", exact: true }).click();
       await next();
       await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Goal weight tester");
+      await page
         .getByRole("textbox", { name: "Weight (kg)", exact: true })
         .fill("80");
       await page
@@ -97,9 +100,6 @@ test.describe("lose fat with a goal weight", () => {
         await review.locator("p", { hasText: /kcal$/ }).textContent()
       );
       expect(reviewTarget).toBeGreaterThan(1000);
-      await page
-        .getByRole("textbox", { name: "Your public display name" })
-        .fill("Goal weight tester");
       await page
         .getByRole("button", { name: SETUP.saveNext, exact: true })
         .click();

@@ -685,6 +685,31 @@ describe("NutritionSection — target drift notice", () => {
     ).toBeInTheDocument();
   });
 
+  it("ends the status line with the target in use when the sum is not it", () => {
+    /* The sum is worked out for today's body; Food and Home count down from
+       the stored one, so the two screens disagreed about one number. */
+    renderDrift({});
+    const status = screen.getByText(/^Formula estimate/);
+    expect(status.textContent).toContain(`In use now: ${group(HELD)} kcal.`);
+    expect(document.getElementById("calorie-targets")!.textContent).toContain(
+      group(driftedTdee.targetCalories)
+    );
+  });
+
+  it("names no second target when the sum is the one in use, or the person's own", () => {
+    renderDrift({ targetCalories: driftedTdee.targetCalories });
+    expect(screen.queryByText(/In use now/)).toBeNull();
+    cleanup();
+    renderDrift({ customCalorieTarget: 1900 });
+    expect(screen.queryByText(/In use now/)).toBeNull();
+  });
+
+  it("calls a pace of nothing a steady weight, not 0.00 kg", () => {
+    renderDrift({ weeklyRateKg: 0 });
+    const notice = screen.getByText(/Your body has changed since this target/);
+    expect(notice.textContent).toContain("not the steady weight you picked");
+  });
+
   it("offers a recalculation that fires the owner's persist recipe", () => {
     /* The button must not write targets itself — SettingsNutrition owns the
        payload, so a recalculation and an ordinary edit cannot drift apart. */
@@ -864,7 +889,7 @@ describe("NutritionSection — manual target naming and the infeasible notice", 
 
   it("keeps the goal's offset label when no override is set", () => {
     renderWith({}, { ...DEFAULT_TDEE, deficit: 550 });
-    expect(screen.getByText("Lean Bulk offset")).toBeInTheDocument();
+    expect(screen.getByText("Lean bulk offset")).toBeInTheDocument();
     expect(screen.queryByText("Paused by manual target")).toBeNull();
   });
 

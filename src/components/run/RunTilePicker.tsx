@@ -21,7 +21,7 @@ import HeatPanel from "./HeatPanel";
 import { haptic } from "@/lib/haptic";
 import type { CoachedRun } from "@/lib/coachedRun";
 import type { CoachVoice } from "@/lib/coachVoice";
-import { formatDuration } from "@/utils/formatters";
+import { formatDuration, joinFacts } from "@/utils/formatters";
 import {
   ACTIVITY_TYPES,
   DIRECT_LAUNCH_TYPES,
@@ -109,9 +109,6 @@ export default function RunTilePicker({
   );
   const selectedOpt = tiles.find((t) => t.type === selectedType) ?? tiles[0];
   const selectedBand = chooserPaceFor(selectedOpt.type, paceTable, unit);
-  const repeatOpt = repeatType
-    ? ACTIVITY_TYPES.find((a) => a.type === repeatType)
-    : undefined;
 
   const handleStart = () => {
     haptic();
@@ -134,26 +131,20 @@ export default function RunTilePicker({
       onHelp={onHelp}
     >
       <div className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h1 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-              Start a run
-            </h1>
-            <span className="text-xs font-semibold text-running-strong">
-              {coached ? (
-                formatDuration(coached.minutes * 60)
-              ) : selectedBand ? (
-                <span className="font-mono tabular-nums">{selectedBand}</span>
-              ) : (
-                selectedOpt.cardDescription
-              )}
-            </span>
-          </div>
-          {repeatOpt && (
-            <p className="text-xs text-muted-foreground">
-              Usually {repeatOpt.name.toLowerCase()}
-            </p>
-          )}
+        {/* The run that Start starts, by its name, and how it should feel.
+            The title said "Start a run" over a button saying Start run,
+            with the pace alone at the far end in 12 px. */}
+        <div>
+          <h1 className="text-h1 font-extrabold text-foreground">
+            {selectedOpt.name}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {joinFacts([
+              coached ? formatDuration(coached.minutes * 60) : selectedBand,
+              selectedOpt.cardDescription,
+              repeatType === selectedType && "Your usual",
+            ])}
+          </p>
         </div>
 
         <SegmentedControl
@@ -182,7 +173,7 @@ export default function RunTilePicker({
 
         {effectivePlace === "outdoor" && ghostOffer}
 
-        <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent">
+        <div className="*:row-divider *:[--row-start:16px] overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
           <CoachedRunRow
             value={coached?.id}
             onChange={onCoachedChange}

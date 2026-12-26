@@ -3435,7 +3435,7 @@ export default function Run() {
                   location is turned back on, so it gets its own words.
                   Otherwise the run is waiting for the fix its clock starts
                   on (Run25 call 2). */}
-                  <p className="text-white font-semibold text-lg mb-1">
+                  <p className="text-white text-h3 font-semibold mb-1">
                     {locationDenied
                       ? "Location is off for Tropos"
                       : "Finding GPS"}

@@ -63,7 +63,7 @@ for (const { id, dimensions, cardWidth } of [
           )
           .toEqual(dimensions);
         await expect(guide.locator("p[aria-live]")).toContainText(
-          `${index + 1}/6`
+          `Step ${index + 1} of 6`
         );
         await expect(page.locator('button[aria-current="step"]')).toContainText(
           beat.cue

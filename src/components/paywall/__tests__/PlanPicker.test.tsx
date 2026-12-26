@@ -28,6 +28,8 @@ describe("PlanPicker — the chosen plan", () => {
     const [yearly, monthly] = renderPicker(PRO_PLANS);
     expect(yearly).toBeChecked();
     expect(yearly).toHaveClass("bg-card", "border-primary", "ring-primary");
+    // Both plans are outlined, with a radio that fills (owner, 25 December
+    // 2026), not setup's option tile.
     expect(monthly).toHaveClass("bg-card", "border-border");
     expect(yearly.className).not.toMatch(/bg-primary\//);
     // The empty radio reads 3:1 on the card; the hairline did not.

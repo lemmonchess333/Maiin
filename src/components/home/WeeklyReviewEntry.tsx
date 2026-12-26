@@ -12,7 +12,8 @@ import { haptic } from "@/lib/haptic";
  * supersedes it. On a typical week it is gone within a day or two of
  * Sunday, and the heading carries no action in between.
  *
- * It is known a moment after the week card is drawn, so it takes no
+ * The first time a week's review is ready it is known a moment after the
+ * week card is drawn (after that the phone remembers), so it takes no
  * height of its own: its 44px target reaches past the line it sits on
  * (`-my-3`, which leaves one line of its text), and the card is the same
  * height with it as without. At its full 44px it grew the row 24px when

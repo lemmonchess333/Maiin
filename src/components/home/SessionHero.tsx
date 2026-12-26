@@ -1,18 +1,20 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
-  CalendarDays,
-  Dumbbell,
-  Equal,
-  Footprints,
-} from "lucide-react";
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { ArrowDown, ArrowUp, Equal } from "lucide-react";
+import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
+import RunShapeBars from "@/components/home/RunShapeBars";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { usePhotoCover } from "@/hooks/usePhotoCover";
 import { cn } from "@/lib/utils";
 import type { HeroLine } from "@/lib/homeHero";
+import { CARD_CUT } from "@/lib/homePhotos";
 import "@/styles/archivo-cover.css";
 
 export type HeroSport = "lift" | "run" | "rest";
@@ -37,10 +39,10 @@ function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
         : line.mark === "same"
           ? Equal
           : line.mark === "run"
-            ? Footprints
+            ? RunIcon
             : sport === "rest"
-              ? CalendarDays
-              : Dumbbell;
+              ? RestIcon
+              : LiftIcon;
   return (
     <Icon
       aria-hidden="true"
@@ -66,12 +68,26 @@ export function HeroLineRow({
   sport,
   onWash = false,
   className,
+  oneLine = false,
 }: {
   line: HeroLine;
   sport: HeroSport;
   onWash?: boolean;
   className?: string;
+  /** A run's two facts on one line ("6 × 1K · 3 min easy between"). */
+  oneLine?: boolean;
 }) {
+  if (oneLine)
+    return (
+      <p
+        className={cn(
+          "min-w-0 text-base font-medium leading-snug text-foreground",
+          className
+        )}
+      >
+        <InlineNumerals>{`${line.title} · ${line.detail}`}</InlineNumerals>
+      </p>
+    );
   return (
     <div className={cn("min-w-0", className)}>
       <p className="text-base font-bold leading-snug text-foreground">
@@ -90,12 +106,42 @@ export function HeroLineRow({
   );
 }
 
+/** One fact. One with a figure stays whole ("about 45 min"); one as long as a
+ *  heart rate zone may break after its first word ("Z5" over "166–184 bpm")
+ *  where it is wider than its line, at the largest text on a small phone. It
+ *  takes a line of its own first. */
+function HeroFact({ fact }: { fact: string }) {
+  if (!/\d/.test(fact))
+    return (
+      <span className="min-w-0">
+        <InlineNumerals>{fact}</InlineNumerals>
+      </span>
+    );
+  const space = fact.length < 14 ? -1 : fact.indexOf(" ");
+  if (space < 0)
+    return (
+      <span className="whitespace-nowrap">
+        <InlineNumerals>{fact}</InlineNumerals>
+      </span>
+    );
+  return (
+    <span className="min-w-0">
+      <InlineNumerals>{fact.slice(0, space + 1)}</InlineNumerals>
+      <span className="whitespace-nowrap">
+        <InlineNumerals>{fact.slice(space + 1)}</InlineNumerals>
+      </span>
+    </span>
+  );
+}
+
 /**
  * Hero metadata facts ("Back, biceps and more · about 45 min") where text
  * facts may wrap naturally while numeric facts stay whole, and a wrapped
  * item never starts its line with an orphan leading middle dot. Mirrors
  * MetaLine's clipped-gutter pattern while allowing item 0 to wrap across
- * lines at large Dynamic Type without clipping its left edge.
+ * lines at large Dynamic Type without clipping its left edge. Its gaps are
+ * a hair tighter than MetaLine's: a push day's facts ("Chest, shoulders and
+ * triceps · about 58 min") then keep to one line on a 390 px phone.
  */
 export function HeroMeta({
   items,
@@ -105,7 +151,7 @@ export function HeroMeta({
   sport: HeroSport;
 }) {
   return (
-    <div className="flex items-baseline gap-2">
+    <div className="flex items-baseline gap-1.5">
       <span
         aria-hidden="true"
         className={cn(
@@ -118,15 +164,11 @@ export function HeroMeta({
         )}
       />
       <p className="min-w-0 overflow-hidden text-base font-semibold leading-snug text-foreground">
-        <span className="-ml-[0.85em] flex flex-wrap items-baseline gap-y-0.5">
+        <span className="-ml-[0.72em] flex flex-wrap items-baseline gap-y-0.5">
           {items.map((item, i) =>
             i === 0 ? (
-              <span key={item} className="max-w-full pl-[0.85em]">
-                <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
-                >
-                  <InlineNumerals>{item}</InlineNumerals>
-                </span>
+              <span key={item} className="max-w-full pl-[0.72em]">
+                <HeroFact fact={item} />
               </span>
             ) : (
               <span
@@ -136,15 +178,11 @@ export function HeroMeta({
                 <span
                   aria-hidden="true"
                   data-meta-separator=""
-                  className="inline-block w-[0.85em] shrink-0 whitespace-pre text-center"
+                  className="inline-block w-[0.72em] shrink-0 whitespace-pre text-center"
                 >
                   {" · "}
                 </span>
-                <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : "min-w-0"}
-                >
-                  <InlineNumerals>{item}</InlineNumerals>
-                </span>
+                <HeroFact fact={item} />
               </span>
             )
           )}
@@ -153,6 +191,11 @@ export function HeroMeta({
     </div>
   );
 }
+
+/** The longest pair of facts drawn on one line; a longer pair keeps two. */
+const ONE_LINE = 42;
+/** The longest name that leaves its line room for the bars beside it. */
+const NAME_BESIDE_BARS = 9;
 
 /** The title's size by its length, px at the standard text size: a short
  *  name fills the line, a long one takes two. */
@@ -165,12 +208,35 @@ function titleSize(title: string): number {
 
 /** The title, in the display face. It grows with the text size to a third
  *  over, and its longest word always fits the line: a letter of the cut is
- *  about 0.76 em wide. */
-export function HeroTitle({ title }: { title: string }) {
-  const size = titleSize(title);
-  const longest = Math.max(...title.split(/\s+/).map((w) => w.length), 1);
+ *  about 0.76 em wide, and a W or an M a third of one more ("Women’s" ran
+ *  2px past its line). */
+export function HeroTitle({
+  title: name,
+  as: Tag = "h2",
+  shared = false,
+}: {
+  title: string;
+  /** Something stands at the end of its line (`RunShapeBars`). */
+  shared?: boolean;
+  /** `h1` where the photograph's name is the page's own title (a Space). */
+  as?: "h1" | "h2";
+}) {
+  /* A distance stays with its unit: a long run in miles broke after
+     "12.4". */
+  const title = name.replace(/(\d) (km|mi)\b/g, "$1\u00a0$2");
+  const size = shared
+    ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
+    : titleSize(title);
+  /* A day's letter stays with its name: at larger text "Push A" broke into
+     "Push" and an "A" alone on the line under it. */
+  const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
+  const words = held ? [...head.trim().split(" "), held] : title.split(" ");
+  const longest = Math.max(
+    ...words.map((w) => w.length + 0.3 * (w.match(/[mw]/gi)?.length ?? 0)),
+    1
+  );
   return (
-    <h2
+    <Tag
       className="photo-hero__title mt-1.5 text-foreground text-balance"
       style={
         {
@@ -180,8 +246,15 @@ export function HeroTitle({ title }: { title: string }) {
         } as CSSProperties
       }
     >
-      {title}
-    </h2>
+      {held ? (
+        <>
+          {head}
+          <span className="whitespace-nowrap">{held}</span>
+        </>
+      ) : (
+        title
+      )}
+    </Tag>
   );
 }
 
@@ -196,29 +269,86 @@ export function HeroTitle({ title }: { title: string }) {
  * while the plan is read, so nothing under it moves when the session
  * lands.
  */
+/** Train's day card draws a run and a lift from two places, so a tap from
+ *  one to the other puts up a new card. This is the photograph the card
+ *  before it left on screen, for the new one to come in over. */
+let lastCardPhoto: string | null = null;
+/** Past the tap that changed the day, so a card opened later starts clean. */
+const KEEP_LAST_MS = 400;
+
 export function PhotoHeroFrame({
   photo,
   card = false,
+  brief = false,
+  short = false,
   preview,
   children,
   ...rest
 }: {
   photo: string | null;
   card?: boolean;
+  /** The card of a lift, whose exercises are listed under it. */
+  brief?: boolean;
+  /** The head of a page that is read under it (a Space), so its content
+   *  starts on the first screen. */
+  short?: boolean;
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
+  /* A card whose day changes keeps the photograph it had under the new one
+     until that has faded in: gone at once, it left a black card for a
+     sixth of a second at every tap on the week. */
+  const [under, setUnder] = useState<string | null>(() =>
+    card && lastCardPhoto !== photo ? lastCardPhoto : null
+  );
+  const [drawn, setDrawn] = useState(photo);
+  if (drawn !== photo) {
+    setDrawn(photo);
+    if (card) setUnder(shown);
+  }
+  useEffect(() => {
+    if (!card || !shown) return;
+    lastCardPhoto = shown;
+    return () => {
+      window.setTimeout(() => {
+        if (lastCardPhoto === shown) lastCardPhoto = null;
+      }, KEEP_LAST_MS);
+    };
+  }, [card, shown]);
   usePhotoCover(ref, words, card);
+  /** A lift's photograph on its short card, slid to its own cut. */
+  const cut = (src: string): { className?: string; style?: CSSProperties } =>
+    brief && src in CARD_CUT
+      ? {
+          className: "photo-hero__cut",
+          style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
+        }
+      : {};
   return (
     <div
       ref={ref}
-      className={cn("photo-hero", card && "photo-hero--card")}
+      className={cn(
+        "photo-hero",
+        card && "photo-hero--card",
+        brief && "photo-hero--brief",
+        short && "photo-hero--short"
+      )}
       {...rest}
     >
       <div aria-hidden="true" className="photo-hero__photo">
+        {photo && under && under !== photo && (
+          <img
+            key={`under-${under}`}
+            src={under}
+            {...cut(under)}
+            alt=""
+            draggable={false}
+            data-shown=""
+          />
+        )}
         {photo && (
           <img
             key={photo}
@@ -228,6 +358,7 @@ export function PhotoHeroFrame({
               if (img?.complete && img.naturalWidth > 0) setShown(photo);
             }}
             src={photo}
+            {...cut(photo)}
             alt=""
             draggable={false}
             decoding="async"
@@ -235,6 +366,8 @@ export function PhotoHeroFrame({
             width={1200}
             height={1680}
             data-shown={shown === photo ? "" : undefined}
+            data-over={under && under !== photo ? "" : undefined}
+            onAnimationEnd={() => setUnder(null)}
             onLoad={() => setShown(photo)}
           />
         )}
@@ -277,6 +410,7 @@ export default function SessionHero({
   line,
   action,
   preview,
+  repeats = null,
 }: {
   sport: HeroSport;
   /** `compact`: the second session of a day with two. */
@@ -295,13 +429,24 @@ export default function SessionHero({
   line?: HeroLine | null;
   /** The action row: Start, Resume, or the day's status. */
   action?: ReactNode;
-  preview?: { label: string; onOpen: () => void } | null;
+  preview?: {
+    label: string;
+    onOpen: () => void;
+    /** The action has a button of its own for this (`HeroActions`), so the
+     *  area behind the words is a larger target for a finger and nothing
+     *  to a screen reader or a keyboard, which would meet it twice. */
+    hasButton?: boolean;
+  } | null;
+  /** An interval run's repeats, drawn at the end of a short name's line. */
+  repeats?: number | null;
 }) {
   const previewButton = preview && (
     <button
       type="button"
       onClick={preview.onOpen}
       aria-label={preview.label}
+      aria-hidden={preview.hasButton || undefined}
+      tabIndex={preview.hasButton ? -1 : undefined}
       className={cn(
         "absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
         variant === "compact" &&
@@ -363,14 +508,29 @@ export default function SessionHero({
         }
         sport={sport}
       />
-      <HeroTitle title={title} />
+      {repeats && title.length <= NAME_BESIDE_BARS ? (
+        <div className="flex items-end justify-between gap-2.5">
+          <HeroTitle title={title} shared />
+          <RunShapeBars repeats={repeats} />
+        </div>
+      ) : (
+        <HeroTitle title={title} />
+      )}
       {description && (
         <p className="mt-2 text-base font-medium text-foreground/80">
           {description}
         </p>
       )}
       {line && (
-        <HeroLineRow line={line} sport={sport} onWash className="mt-2" />
+        <HeroLineRow
+          line={line}
+          sport={sport}
+          onWash
+          oneLine={
+            sport === "run" && line.title.length + line.detail.length < ONE_LINE
+          }
+          className="mt-2"
+        />
       )}
       {action && <div className="mt-4">{action}</div>}
     </PhotoHeroFrame>

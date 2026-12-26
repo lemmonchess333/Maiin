@@ -123,7 +123,7 @@ describe("SessionMuscleMapCard", () => {
     expect(screen.queryByText(/this week/)).toBeNull();
   });
 
-  it("shows six muscles and the rest behind Show N more", () => {
+  it("shows three muscles and the rest behind Show all", () => {
     const model = buildSessionMuscleMap([
       { exerciseId: "squat", exerciseName: "Squat", sets: working(3) },
       RDL,
@@ -144,13 +144,13 @@ describe("SessionMuscleMapCard", () => {
         sets: working(3),
       },
     ]);
-    expect(model.rows.length).toBeGreaterThan(6);
+    expect(model.rows.length).toBeGreaterThan(4);
     render(
       <SessionMuscleMapCard model={model} week={{ status: "unavailable" }} />
     );
 
     const more = screen.getByRole("button", {
-      name: `Show ${model.rows.length - 6} more`,
+      name: `Show all ${model.rows.length} muscles`,
     });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);

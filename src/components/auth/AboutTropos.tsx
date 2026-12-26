@@ -11,7 +11,7 @@ export default function AboutTropos({ line = false }: { line?: boolean }) {
   }
   return (
     <div>
-      <h2 className="text-lg font-bold leading-snug text-foreground text-balance">
+      <h2 className="text-h3 font-bold text-foreground text-balance">
         Your training and food, planned together
       </h2>
       <p className="mt-1.5 text-sm text-muted-foreground">

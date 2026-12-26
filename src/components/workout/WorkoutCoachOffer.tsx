@@ -25,7 +25,7 @@ export default function WorkoutCoachOffer({
       <div
         role="group"
         aria-label="Coach"
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-2 @max-[16em]:hidden"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 @max-[16em]:hidden"
       >
         <p className="min-w-[min(100%,9em)] flex-1 text-sm leading-snug text-foreground">
           <span className="font-semibold">Hear your next set</span>

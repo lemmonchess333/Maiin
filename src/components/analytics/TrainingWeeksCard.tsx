@@ -242,15 +242,28 @@ export default function TrainingWeeksCard({
         <ChartReading line={verdict} className="mt-1" />
       </div>
 
-      {/* Three across while 17em of card allows, one per row below that,
+      {/* Three across while 16em of card allows, one per row below that,
           as PeriodSummaryCard does: at larger text "52.8k" was wider than
           a third of the card. Wide-first. */}
       <div className="@container">
-        <div className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-2">
+        <div className="grid grid-cols-[repeat(3,auto)] @max-[16em]:grid-cols-1 gap-2">
           {figures.map((f) => (
             <div key={f.label} className="min-w-0">
-              <span className="block whitespace-nowrap text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">
-                {f.value}
+              <span className="block whitespace-nowrap text-h2 font-extrabold font-figure text-foreground">
+                {/* A time's units are words, so they step back from its
+                    figures. */}
+                {f.value.split(/( ?(?:h|min)\b ?)/).map((part, i) =>
+                  i % 2 ? (
+                    <span
+                      key={i}
+                      className="font-sans text-sm font-normal text-muted-foreground"
+                    >
+                      {part}
+                    </span>
+                  ) : (
+                    part
+                  )
+                )}
               </span>
               <span className="block text-sm text-muted-foreground truncate">
                 {f.label}
@@ -383,7 +396,7 @@ export default function TrainingWeeksCard({
                      dates ran past the card and the page scrolled sideways
                      at larger text. */
                   className={cn(
-                    "min-w-0 leading-tight",
+                    "min-w-0",
                     span.align === "left" && "text-left",
                     span.align === "center" && "text-center",
                     span.align === "right" && "text-right",
@@ -405,7 +418,7 @@ export default function TrainingWeeksCard({
               need more card before each is named (`binAxis`): six weeks,
               on a Monday, need more than five. Wide-first. */}
           <div
-            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs leading-tight text-muted-foreground`}
+            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs text-muted-foreground`}
             data-testid="axis-ends"
             aria-hidden="true"
           >

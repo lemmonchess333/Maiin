@@ -19,7 +19,7 @@
  */
 
 import { useCallback, useState } from "react";
-import { ArrowLeft, Play, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, Play, Plus, Trash2 } from "lucide-react";
 import { formatClock, formatDuration } from "@/utils/formatters";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
@@ -193,7 +193,7 @@ export default function RunResumePrompt({
               fullWidth
               onClick={onBack}
               className="text-stage-foreground hover:bg-stage-foreground/10"
-              leftIcon={<ArrowLeft size={16} />}
+              leftIcon={<ChevronLeft size={16} />}
             >
               Back to run
             </Button>

@@ -7,13 +7,7 @@ import PhotoChoiceCards, {
 
 const OPTIONS: PhotoChoice<"lifting" | "running" | "both">[] = [
   { value: "lifting", label: "Lifting", fact: "Lifts only", photo: "a.webp" },
-  {
-    value: "running",
-    label: "Running",
-    fact: "Runs only",
-    photo: "b.webp",
-    tone: "running",
-  },
+  { value: "running", label: "Running", fact: "Runs only", photo: "b.webp" },
   { value: "both", label: "Both", fact: "Lifts and runs", photo: "c.webp" },
 ];
 
@@ -24,7 +18,6 @@ function draw(
   render(
     <PhotoChoiceCards
       ariaLabel="Training activities"
-      tone="lifting"
       options={OPTIONS}
       value={value}
       onChange={onChange}
@@ -41,7 +34,7 @@ describe("PhotoChoiceCards", () => {
     expect(card).toHaveAttribute("aria-checked", "false");
   });
 
-  it("rings the chosen card in the group's tone", () => {
+  it("rings the chosen card as every other choice is, never in a sport's colour", () => {
     draw("lifting");
     const card = screen.getByRole("radio", { name: "Lifting" });
     expect(card).toHaveAttribute("aria-checked", "true");
@@ -49,15 +42,8 @@ describe("PhotoChoiceCards", () => {
     // :focus:not(:focus-visible) takes any outline off it, so the chosen
     // card drew no edge on a phone.
     expect(card.className).toMatch(/(^| )ring-2( |$)/);
-    expect(card.className).toMatch(/(^| )ring-lifting( |$)/);
+    expect(card.className).toMatch(/(^| )ring-primary( |$)/);
     expect(card.className).not.toMatch(/(^| )outline/);
-  });
-
-  it("lets one card carry its own tone among the group's", () => {
-    draw("running");
-    expect(screen.getByRole("radio", { name: "Running" }).className).toMatch(
-      /(^| )ring-running( |$)/
-    );
   });
 
   it("says a new choice, and not the one already made", () => {

@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
 import { formatDayMonthLong, formatWeekdayDayMonth } from "@/utils/formatters";
 
 /**
- * The week on a lift's finish screen (owner, 29 November 2026, from the
- * moments canvas): Home's seven segments for the week the lift was done
+ * The week on a finish screen, a lift's (owner, 29 November 2026, from the
+ * moments canvas) and a run's (`RunFinishWeek`): Home's seven segments for the week it was done
  * in, under the session's figure and line, with what the week holds and
  * what comes next as their caption ("Lifts 3 of 3 · Runs 2", "Next: Push
  * A"). Ladder's weekly card and Runna's week put the week on the finish
@@ -36,12 +36,15 @@ export default function FinishWeek({
   read,
   sessionDay,
   next,
+  sport = "lift",
 }: {
   read: Exclude<SessionWeekRead, { status: "failed" }>;
   /** The day the session counts for, "yyyy-MM-dd": its segment fills. */
   sessionDay: string;
   /** What comes next ("Next: Push A"), or null. */
   next: string | null;
+  /** Whose colour the session's day holds while the week is read. */
+  sport?: "lift" | "run";
 }) {
   const reduce = useReducedMotion();
   const week = read.status === "ready" ? read.week : null;
@@ -95,7 +98,9 @@ export default function FinishWeek({
                     className={cn(
                       "h-3.5 w-full rounded-full",
                       isSessionDay
-                        ? "bg-lifting/45"
+                        ? sport === "run"
+                          ? "bg-running/45"
+                          : "bg-lifting/45"
                         : "bg-muted/60 motion-safe:animate-pulse"
                     )}
                   />

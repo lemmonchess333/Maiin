@@ -109,7 +109,9 @@ async function expectTrainExplains(
         name: new RegExp(`^(${TRAIN.trainingWeek}|${TRAIN.runWeek})$`),
       })
       .getByRole("tab", {
-        name: new RegExp(`^${day}, .*${escapeRegExp(sessionTitle)}.*, today$`),
+        name: new RegExp(
+          `^\\w+ ${day} \\w+, .*${escapeRegExp(sessionTitle)}.*, today$`
+        ),
       })
   ).toBeVisible();
   const card = page.getByRole("region", {

@@ -137,42 +137,55 @@ test("running feedback follows edits and opens a reversible easier-week preview"
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signInAsTestUser(page, { email, password });
   await page.goto("program?tab=run");
-  const review = page.getByRole("button", {
+  // The offer is one row; its sheet holds the reason and the choices.
+  const offer = page.getByRole("button", {
+    name: "Take this week easier?",
+    exact: true,
+  });
+  const reason = page.getByRole("dialog", {
+    name: "Take this week easier?",
+    exact: true,
+  });
+  const review = reason.getByRole("button", {
     name: "Review easier week",
     exact: true,
   });
   // Advice also waits for the runs query's server snapshot, which may
   // arrive after the profile and programme on a busy emulator runner.
-  await expect(review).toBeVisible({ timeout: 20_000 });
+  await expect(offer).toBeVisible({ timeout: 20_000 });
+  await offer.click();
+  await expect(review).toBeVisible();
   await page.getByRole("button", { name: "See runs", exact: true }).click();
   await expect(
     page.getByRole("link", { name: /10 min \/ 20 min/ })
   ).toHaveCount(2);
-  const card = review.locator("../..");
   for (const dark of [false, true]) {
     await page.evaluate(
       (value) => document.documentElement.classList.toggle("dark", value),
       dark
     );
     await settleImages(page);
-    await card.screenshot({
+    await reason.screenshot({
       path: `screenshots/run-coaching-${dark ? "dark" : "light"}.png`,
       animations: "disabled",
     });
   }
-  // Remote edits and deletions must invalidate an already mounted card.
+  // Remote edits and deletions must invalidate an already mounted offer,
+  // its open sheet included.
   await db.doc(`users/${uid}/runs/short-b`).update({ duration: 1800 });
   await expect(review).toHaveCount(0);
+  await expect(offer).toHaveCount(0);
   await db.doc(`users/${uid}/runs/short-b`).update({ duration: 600 });
-  await expect(review).toBeVisible();
+  await expect(offer).toBeVisible();
   await db.doc(`users/${uid}/runs/short-b`).delete();
-  await expect(review).toHaveCount(0);
+  await expect(offer).toHaveCount(0);
   const first = (await db.doc(`users/${uid}/runs/short-a`).get()).data();
   await db.doc(`users/${uid}/runs/short-b`).set(first);
-  await expect(review).toBeVisible();
+  await expect(offer).toBeVisible();
   const before = (
     await db.doc(`users/${uid}/programState/current`).get()
   ).data();
+  await offer.click();
   await review.click();
   const sheet = page.getByRole("dialog", {
     name: "Adjust this week",
@@ -194,7 +207,7 @@ test("running feedback follows edits and opens a reversible easier-week preview"
   ]);
   expect(applied.ok()).toBe(true);
   await expect(sheet).toHaveCount(0);
-  await expect(review).toHaveCount(0);
+  await expect(offer).toHaveCount(0);
   await expect
     .poll(
       async () =>

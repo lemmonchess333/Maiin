@@ -327,8 +327,11 @@ describe("FoodTimeline — portion identity", () => {
 });
 
 describe("FoodTimeline — the portion on each row", () => {
+  // The dot is tied to the fact before it (`joinFacts`), by a no-break space.
   const caption = (name: string) =>
-    rowFor(name)?.querySelector("p.text-micro")?.textContent ?? null;
+    rowFor(name)
+      ?.querySelector("p.text-micro")
+      ?.textContent?.replace(/\u00a0/g, " ") ?? null;
   const one = (portionSize: string) => [
     {
       name: "Food",

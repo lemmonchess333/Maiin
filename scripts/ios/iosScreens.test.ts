@@ -195,7 +195,7 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
   "All sessions": { file: "src/pages/History.tsx", drawn: ["All sessions"] },
   "Lift(,? .*)?": {
     file: "src/pages/TrainingHistory.tsx",
-    drawn: ['session.kind === "lift" ? "Lift" : "Run"', 'label: "Lifts"'],
+    drawn: ['kind === "lift" ? "Lift" : "Run"', 'label: "Lifts"'],
   },
 };
 

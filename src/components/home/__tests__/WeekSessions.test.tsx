@@ -22,6 +22,23 @@ describe("the week's count over its days", () => {
     );
   });
 
+  it("keeps the height it last had until the sessions are counted", () => {
+    const line = (counted: boolean) => (
+      <WeekSessions
+        done={1}
+        of={6}
+        extra={{ lifts: 0, runs: 1 }}
+        counted={counted}
+        next="Pull A on Sunday"
+        heldHeight={50}
+      />
+    );
+    const { container, rerender } = render(line(false));
+    expect(container.firstElementChild).toHaveStyle({ minHeight: "50px" });
+    rerender(line(true));
+    expect(container.firstElementChild).not.toHaveStyle({ minHeight: "50px" });
+  });
+
   it("names each sport done beyond the plan", () => {
     const { container } = render(
       <WeekSessions done={6} of={6} extra={{ lifts: 1, runs: 2 }} next={null} />

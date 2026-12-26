@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Moon } from "lucide-react";
+import { RestIcon } from "@/components/icons/TroposIcons";
 import rigatoniUrl from "@/assets/pro-demo/rigatoni.webp";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import type { ProExamples } from "@/lib/proExamples";
@@ -89,7 +89,7 @@ function Drawing({ job, examples }: { job: ProJob; examples: ProExamples }) {
 function Nights() {
   return (
     <>
-      <Moon className="absolute right-[8px] top-[8px] size-[12px] text-muted-foreground" />
+      <RestIcon className="absolute right-[8px] top-[8px] size-[14px] text-muted-foreground" />
       <Columns>
         {[20, 24, 17, 22, 13, 19, 26].map((height, i) => (
           <span

@@ -34,16 +34,8 @@ import { useMemo, useRef, useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
 import Select from "@/components/ui/Select";
-import {
-  Footprints,
-  Dumbbell,
-  Check,
-  X,
-  TriangleAlert,
-  RotateCcw,
-  CalendarDays,
-} from "lucide-react";
-import { THEME } from "@/lib/theme";
+import { Check, X, TriangleAlert, RotateCcw, CalendarDays } from "lucide-react";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import {
   RUN_TEMPLATES,
@@ -317,7 +309,8 @@ export default function DayActionContent({
         runDoseLine(
           selectedRunTemplate,
           longRunPaceSPerKm(profile, programState?.runPlan),
-          plannedIntervalPaceSPerKm(profile?.runFitness)
+          plannedIntervalPaceSPerKm(profile?.runFitness),
+          unit
         ),
         ...(selectedRunPace ? [selectedRunPace] : []),
       ].join(" · ")
@@ -457,13 +450,13 @@ export default function DayActionContent({
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1 basis-40">
               <div className="flex items-center gap-1.5">
-                <Footprints
+                <RunIcon
                   className="size-4 text-running shrink-0"
                   aria-hidden="true"
                 />
                 <SectionLabel>Run</SectionLabel>
               </div>
-              <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
+              <p className="text-h3 font-bold text-foreground text-balance mt-0.5">
                 {runSessionName(selectedRunTemplate, selectedRacePace, unit)}
               </p>
               {/* Run21 (2): the session's one feel line. Its shape is
@@ -506,7 +499,9 @@ export default function DayActionContent({
                   size="xs"
                   className="mt-2"
                   items={[
-                    ...(selectedRunMeta ? [selectedRunMeta] : []),
+                    // Fact by fact: as one item the line could not break, and at
+                    // larger text the pace ran out of the card.
+                    ...(selectedRunMeta?.split(/\s*·\s*/) ?? []),
                     ...selectedRunHr,
                   ]}
                 />
@@ -791,21 +786,18 @@ export default function DayActionContent({
                                   className={cn(
                                     "min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-transform",
                                     opt.available
-                                      ? "bg-background border border-border active:scale-[0.95]"
+                                      ? "bg-card border border-transparent surface-flat dark:border-border dark:bg-background active:scale-[0.95]"
                                       : "bg-muted/40 text-muted-foreground cursor-not-allowed"
                                   )}
                                   style={
                                     opt.warning
-                                      ? { borderColor: THEME.warning }
+                                      ? { borderColor: "hsl(var(--warning))" }
                                       : undefined
                                   }
                                 >
                                   <span>{label}</span>
                                   {opt.warning && (
-                                    <TriangleAlert
-                                      className="size-3"
-                                      style={{ color: THEME.warning }}
-                                    />
+                                    <TriangleAlert className="size-3 text-warning" />
                                   )}
                                 </button>
                               );
@@ -855,13 +847,13 @@ export default function DayActionContent({
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <Dumbbell
+                <LiftIcon
                   className="size-4 text-lifting shrink-0"
                   aria-hidden="true"
                 />
                 <SectionLabel>Lift</SectionLabel>
               </div>
-              <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
+              <p className="text-h3 font-bold text-foreground text-balance mt-0.5">
                 {liftDayNameIn(
                   (programState?.workouts ?? []).map((w) => w.dayName),
                   lift.index,

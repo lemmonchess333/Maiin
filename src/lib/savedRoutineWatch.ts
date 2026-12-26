@@ -71,15 +71,15 @@ export function isExternalRoutineSource(
 /** Strip the weight from a summary recap. Summaries with no weight token
  *  pass through untouched (blueprint summaries carry cues — "3×1 (45s
  *  holds)" — that a rebuild would destroy). Weight-bearing structured
- *  entries rebuild as "sets×reps"; legacy freeform summaries ("5×5×100kg")
- *  have the weight token removed. */
+ *  entries rebuild as "sets × reps"; one with no figures behind it
+ *  ("5×5×100kg", "5 × 100 kg × 5") has the weight token removed. */
 function redactedSummary(ex: SavedRoutineExercise): string {
   const summary = ex.summary || "";
   if (!/\d+(?:\.\d+)?\s*kg/i.test(summary)) return summary;
   if (ex.setCount > 0 && ex.targetReps > 0) {
-    return `${ex.setCount}×${ex.targetReps}`;
+    return `${ex.setCount} × ${ex.targetReps}`;
   }
-  return summary.replace(/×\d+(?:\.\d+)?\s*kg/gi, "").trim();
+  return summary.replace(/\s*×\s*\d+(?:\.\d+)?\s*kg/gi, "").trim();
 }
 
 export function redactExternalRoutineExercises(

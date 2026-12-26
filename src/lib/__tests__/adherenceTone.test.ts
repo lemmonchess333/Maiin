@@ -42,15 +42,15 @@ describe("adherenceTone", () => {
     }
     // Stated positively for the band that had the identity, so this
     // cannot pass by the colour simply having moved somewhere else.
-    // The reliable band is the text colour on the chrome's tint: green is
-    // a tick, not a word (DS10 call 4).
+    // The reliable band is the text colour: green is a tick, not a word
+    // (DS10 call 4).
     expect(adherenceTone(85).color).toBe("hsl(var(--foreground))");
   });
 
   it("keeps the alpha concat on a hex, where it is valid", () => {
-    // `${var(--x)}1A` would be invalid CSS. Only the two washed bands
-    // have a tint; the muted band is transparent.
-    expect(adherenceTone(85).bg).toBe(THEME.chrome.tint);
+    // `${var(--x)}1A` would be invalid CSS. Only the thin record has a
+    // wash; the others are a line of words, not a second range control.
+    expect(adherenceTone(85).bg).toBe("transparent");
     expect(adherenceTone(20).bg).toBe(`${THEME.amberLight}1A`);
     expect(adherenceTone(65).bg).toBe("transparent");
   });

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { ComponentProps } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 
 // framer-motion → render the actual element synchronously so tests
 // can observe the banner DOM without waiting on AnimatePresence.
@@ -36,6 +36,12 @@ vi.mock("@/hooks/useReducedMotion", () => ({
   useReducedMotion: () => false,
 }));
 
+// The sheet, drawn in place while it is open.
+vi.mock("@/components/ui/BottomSheet", () => ({
+  BottomSheet: ({ open, children }: any) =>
+    open ? <div role="dialog">{children}</div> : null,
+}));
+
 vi.mock("@/lib/haptic", () => ({
   haptic: vi.fn(),
 }));
@@ -46,6 +52,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/logger", () => ({ logger: mocks.logger }));
 
 import DeloadBanner from "../DeloadBanner";
+
+/** The offer is one row; its reason and its answers are in the sheet. */
+const openOffer = () =>
+  fireEvent.click(
+    screen.getByRole("button", { name: "Consider a lighter week" })
+  );
+const notThisWeek = () => {
+  openOffer();
+  fireEvent.click(screen.getByRole("button", { name: "Not this week" }));
+};
 
 describe("DeloadBanner", () => {
   beforeEach(() => {
@@ -64,8 +80,9 @@ describe("DeloadBanner", () => {
   it("renders the locked copy when visible and not dismissed", () => {
     render(<DeloadBanner visible weekKey="w14" />);
     expect(screen.getByText(/Consider a lighter week/i)).toBeInTheDocument();
+    openOffer();
     expect(
-      screen.getByLabelText(/Dismiss the lighter week suggestion/i)
+      screen.getByRole("button", { name: "Not this week" })
     ).toBeInTheDocument();
   });
 
@@ -79,13 +96,17 @@ describe("DeloadBanner", () => {
     const { unmount } = render(
       <DeloadBanner visible weekKey="w14" reason={reason} />
     );
+    openOffer();
     expect(screen.getByText(reason)).toBeInTheDocument();
     expect(screen.queryByText(/running load/i)).toBeNull();
     expect(screen.queryByText(/deload/i)).toBeNull();
     unmount();
-    // Without a reason the offer is its title and button alone.
+    // Without a reason the offer is its title and answers alone.
     render(<DeloadBanner visible weekKey="w14" />);
-    expect(screen.getByText(/Consider a lighter week/i)).toBeInTheDocument();
+    openOffer();
+    expect(
+      screen.getByRole("button", { name: "Not this week" })
+    ).toBeInTheDocument();
     expect(screen.queryByText(/running load/i)).toBeNull();
   });
 
@@ -99,9 +120,7 @@ describe("DeloadBanner", () => {
 
   it("fires programme_deload_banner_action with action='dismissed' on dismiss tap", () => {
     render(<DeloadBanner visible weekKey="w14" />);
-    fireEvent.click(
-      screen.getByLabelText(/Dismiss the lighter week suggestion/i)
-    );
+    notThisWeek();
     const dismissed = mocks.logger.log.mock.calls.filter(
       (c) =>
         String(c[0]).includes("programme_deload_banner_action") &&
@@ -112,9 +131,7 @@ describe("DeloadBanner", () => {
 
   it("persists dismissal in localStorage per-week and stays hidden on re-mount", () => {
     const { unmount } = render(<DeloadBanner visible weekKey="w14" />);
-    fireEvent.click(
-      screen.getByLabelText(/Dismiss the lighter week suggestion/i)
-    );
+    notThisWeek();
     unmount();
 
     render(<DeloadBanner visible weekKey="w14" />);
@@ -123,9 +140,7 @@ describe("DeloadBanner", () => {
 
   it("reopens on a new weekKey even if the prior week was dismissed", () => {
     const { unmount } = render(<DeloadBanner visible weekKey="w14" />);
-    fireEvent.click(
-      screen.getByLabelText(/Dismiss the lighter week suggestion/i)
-    );
+    notThisWeek();
     unmount();
 
     render(<DeloadBanner visible weekKey="w15" />);
@@ -144,9 +159,7 @@ describe("DeloadBanner", () => {
         onDismiss={onDismiss}
       />
     );
-    fireEvent.click(
-      screen.getByLabelText(/Dismiss the lighter week suggestion/i)
-    );
+    notThisWeek();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     // Still up: the page has not said so yet.
     expect(screen.getByText(/Consider a lighter week/i)).toBeInTheDocument();
@@ -160,6 +173,7 @@ describe("DeloadBanner", () => {
 
   it("shows the Apply CTA only when onApply is provided", () => {
     const { unmount } = render(<DeloadBanner visible weekKey="w14" />);
+    openOffer();
     expect(
       screen.queryByRole("button", { name: /Take a lighter week/i })
     ).toBeNull();
@@ -172,49 +186,46 @@ describe("DeloadBanner", () => {
         onApply={() => Promise.resolve(true)}
       />
     );
+    openOffer();
     expect(
       screen.getByRole("button", { name: /Take a lighter week/i })
     ).toBeInTheDocument();
   });
 
   it("fires action='applied' only when onApply resolves true", async () => {
-    let resolveWith = true;
+    let resolveWith = false;
     const onApply = vi.fn(() => Promise.resolve(resolveWith));
     render(<DeloadBanner visible weekKey="w14" onApply={onApply} />);
+    const applied = () =>
+      mocks.logger.log.mock.calls.filter(
+        (c) =>
+          String(c[0]).includes("programme_deload_banner_action") &&
+          (c[1] as Record<string, unknown>)?.action === "applied"
+      );
+    const take = async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: /Take a lighter week/i })
+      );
+      await act(async () => {});
+    };
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Take a lighter week/i })
-    );
-    await screen.findByRole("button", { name: /Take a lighter week/i });
-    let applied = mocks.logger.log.mock.calls.filter(
-      (c) =>
-        String(c[0]).includes("programme_deload_banner_action") &&
-        (c[1] as Record<string, unknown>)?.action === "applied"
-    );
+    // A failed apply fires nothing, and the sheet stays for another try.
+    openOffer();
+    await take();
     expect(onApply).toHaveBeenCalledTimes(1);
-    expect(applied).toHaveLength(1);
+    expect(applied()).toHaveLength(0);
 
-    // A failed apply must NOT fire the telemetry.
-    mocks.logger.log.mockClear();
-    resolveWith = false;
-    fireEvent.click(
-      screen.getByRole("button", { name: /Take a lighter week/i })
-    );
-    await screen.findByRole("button", { name: /Take a lighter week/i });
-    applied = mocks.logger.log.mock.calls.filter(
-      (c) =>
-        String(c[0]).includes("programme_deload_banner_action") &&
-        (c[1] as Record<string, unknown>)?.action === "applied"
-    );
-    expect(applied).toHaveLength(0);
+    resolveWith = true;
+    await take();
+    expect(onApply).toHaveBeenCalledTimes(2);
+    expect(applied()).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("deloadActive renders the calm active state: no Apply, no Dismiss, overrides dismissal", () => {
     // Dismiss the recommendation first…
     const { unmount } = render(<DeloadBanner visible weekKey="w14" />);
-    fireEvent.click(
-      screen.getByLabelText(/Dismiss the lighter week suggestion/i)
-    );
+    notThisWeek();
     unmount();
 
     // …then an applied deload still shows the active confirmation.
@@ -231,7 +242,7 @@ describe("DeloadBanner", () => {
       screen.queryByRole("button", { name: /Take a lighter week/i })
     ).toBeNull();
     expect(
-      screen.queryByLabelText(/Dismiss the lighter week suggestion/i)
+      screen.queryByRole("button", { name: "Consider a lighter week" })
     ).toBeNull();
   });
 

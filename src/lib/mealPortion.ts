@@ -193,11 +193,14 @@ export function describePortion(
 
 /** The diary caption's portion for a meal: its one item's portion, or
  *  null when it has none or several (a multi-item entry has no one
- *  portion to name). */
+ *  portion to name). "1 serving" is what a row that names no portion is,
+ *  and saying it on most rows pushed the meal and its time to a line of
+ *  their own; any other amount is still said. */
 export function mealPortionCaption(meal: Pick<Meal, "items">): string | null {
   const items = meal.items ?? [];
   if (items.length !== 1) return null;
-  return describePortion(items[0].portionSize);
+  const portion = describePortion(items[0].portionSize);
+  return portion === "1 serving" ? null : portion;
 }
 
 export interface EntryPortion {

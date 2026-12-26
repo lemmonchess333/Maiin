@@ -1,7 +1,7 @@
 import { DURATION_SLOW, EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useId } from "react";
 import { m } from "framer-motion";
-import { cn } from "@/lib/utils";
+import { useStreaks } from "@/features/streaks/useStreaks";
 import {
   flamePaletteFor,
   type FlamePalette,
@@ -30,32 +30,44 @@ interface StreakFlameProps {
  * it means a new best.
  */
 
+/** The flame's two shapes on a 24 grid: one tip with a lick beside it, and
+ *  a drop for its heart. The box is cropped to the body, so in the pill the
+ *  flame stands as far from its edge as the number does from the other. */
+const FLAME_BOX = "4.2 1.5 15.6 21.5";
+const FLAME_BODY =
+  "M13.2 1.5c.3 3.3 1.7 5.1 3.4 7 1.7 1.9 3.2 3.9 3.2 6.7a7.8 7.8 0 0 1-15.6 0c0-3.1 1.6-5.3 3.7-6.8.1 1.3.3 2.1.8 2.7.1-3.8 1.4-7.2 4.5-9.6Z";
+const FLAME_HEART =
+  "M12 12.7c-1.9 1.5-3.1 2.7-3.1 4.5a3.1 3.1 0 0 0 6.2 0c0-1.8-1.2-3-3.1-4.5Z";
+
+function FlameShape({ body, heart }: { body: string; heart: string }) {
+  return (
+    <>
+      <path d={FLAME_BODY} fill={body} />
+      <path d={FLAME_HEART} fill={heart} />
+    </>
+  );
+}
+
+const FLAME_SVG = {
+  viewBox: FLAME_BOX,
+  width: 13,
+  height: 18,
+  className: "block shrink-0",
+  "aria-hidden": true,
+} as const;
+
 /**
- * Two-layer flame SVG — outer body gradient + inner core gradient.
- * Looks like a proper coloured flame emoji without depending on platform
- * emoji rendering. Each path has its own vertical linearGradient so the
- * base-to-tip shift between ramp steps reads at the 18px render size.
+ * The lit flame: body and heart each take a gradient from base to tip, so
+ * the step between ramp colours reads at 18 px.
  */
-function FlameSvg({
-  palette,
-  size = 18,
-}: {
-  palette: FlamePalette;
-  size?: number;
-}) {
+function FlameSvg({ palette }: { palette: FlamePalette }) {
   // useId so multiple streak chips on the same page don't collide on
   // gradient <defs> ids (would cause the last-rendered chip's palette to
   // win for everyone).
   const id = useId().replace(/:/g, "");
 
   return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      style={{ display: "block", overflow: "visible" }}
-      aria-hidden="true"
-    >
+    <svg {...FLAME_SVG}>
       <defs>
         <linearGradient
           id={`flame-body-${id}`}
@@ -78,18 +90,48 @@ function FlameSvg({
           <stop offset="100%" stopColor={palette.coreTip} />
         </linearGradient>
       </defs>
-      {/* Outer flame body — loosely the lucide Flame silhouette, padded
-          a touch for weight at small sizes. */}
-      <path
-        d="M12 2c-1.5 2.3-3 3.8-3 6 0 1.3.4 2 .8 2.6.4.6.2 1.4-.5 1.7-1.2.5-2 1.6-2 3.2a6.7 6.7 0 0 0 13.4 0c0-2.2-1.2-3.9-2.7-5.5-1.8-1.8-3-4.1-3.5-6.5-.4.8-1 1.5-1.5 2z"
-        fill={`url(#flame-body-${id})`}
-      />
-      {/* Inner core — smaller, sits in the lower half of the body. */}
-      <path
-        d="M12 11c-.6 1.1-1.4 2-1.4 3.3a3 3 0 0 0 2.8 3 2.7 2.7 0 0 0 2-4.3c-.7-.9-1.1-1.7-1.4-2.8-.4.5-.7 1-1 1.3-.3-.2-.6-.3-1-.5z"
-        fill={`url(#flame-core-${id})`}
+      <FlameShape
+        body={`url(#flame-body-${id})`}
+        heart={`url(#flame-core-${id})`}
       />
     </svg>
+  );
+}
+
+/* A neutral edge, with no tier colour in it, so the only warm thing on the
+   chip is the flame. Light: a soft drop and a faint outline. Dark: the
+   chip's fill is 1.06:1 against the page it sits on and a dark shadow
+   cannot show there, so it takes the lit edge via --ds-shadow-pill. Its
+   fill is the DS3 card's (`--frost`), not the lighter card of 29 November
+   2026: Home's header stays as it was, and the long streaks' flames hold
+   their 3:1 on it. */
+const PILL =
+  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[hsl(var(--frost))] shadow-[var(--ds-shadow-pill)]";
+const COUNT =
+  "text-sm font-bold font-mono tabular-nums leading-none text-foreground";
+
+/**
+ * No streak: the same pill with the flame unlit, in grey, and 0. The button
+ * around it was there with nothing drawn in it, so a new or lapsed person
+ * had no way to know a streak exists. Nothing urgent about it (Streak1).
+ *
+ * The count is 0 while the record is still loading and after a read that
+ * failed, which is not this person's streak, so nothing is drawn until the
+ * record says 0.
+ */
+function UnlitStreak() {
+  const { loading, loadFailed } = useStreaks();
+  if (loading || loadFailed) return null;
+  return (
+    <span className={PILL} data-streak="none">
+      <svg {...FLAME_SVG}>
+        <FlameShape
+          body="hsl(var(--muted-foreground) / 0.75)"
+          heart="hsl(var(--frost))"
+        />
+      </svg>
+      <span className={COUNT}>0</span>
+    </span>
   );
 }
 
@@ -104,7 +146,7 @@ export function StreakFlame({
   // (DESIGN_GUIDE §14h: one per surface) on a chip seen on every visit,
   // running on the main thread. Bounce and celebrate stay: brief
   // one-shots that mark a change.
-  if (streak <= 0) return null;
+  if (streak <= 0) return <UnlitStreak />;
 
   const palette = flamePaletteFor(streak);
 
@@ -116,25 +158,10 @@ export function StreakFlame({
       transition={
         celebrate ? { duration: DURATION_SLOW, ease: EASE_OUT } : SPRING_POP
       }
-      // A neutral edge, with no tier colour in it, so the only warm thing
-      // on the chip is the flame. Light: a soft drop and a faint outline.
-      // Dark: the chip's fill is 1.06:1 against the page it sits on and a
-      // dark shadow cannot show there, so it takes the lit edge via
-      // --ds-shadow-pill. Its fill is the DS3 card's (`--frost`), not the
-      // lighter card of 29 November 2026: Home's header stays as it was, and
-      // the long streaks' flames hold their 3:1 on it.
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[hsl(var(--frost))] shadow-[var(--ds-shadow-pill)]"
+      className={PILL}
     >
-      <span style={{ display: "inline-flex" }}>
-        <FlameSvg palette={palette} size={18} />
-      </span>
-      <span
-        className={cn(
-          "text-sm font-bold font-mono tabular-nums leading-none text-foreground"
-        )}
-      >
-        {display ?? streak}
-      </span>
+      <FlameSvg palette={palette} />
+      <span className={COUNT}>{display ?? streak}</span>
     </m.div>
   );
 }
