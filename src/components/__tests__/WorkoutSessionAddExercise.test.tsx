@@ -141,9 +141,9 @@ const lift = (over: Partial<ProgramExercise>) =>
     ...over,
   }) as ProgramExercise;
 
-/** Start fresh deletes the kept sets, so it is asked twice. */
+/** Discard deletes the kept sets, so it is asked twice. */
 function startFresh() {
-  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
   fireEvent.click(
     screen.getByRole("button", { name: "Delete and start fresh" })
   );

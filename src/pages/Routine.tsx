@@ -62,7 +62,7 @@ function RoutineContent() {
   const liftingWeightUnit = useProfileSelector((p) => p?.liftingWeightUnit);
   const weightKg = useProfileSelector((p) => p?.weightKg);
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
-     with the routine's draft without asking "Resume workout?" again. Read
+     with the routine's draft without asking "Resume Push A?" again. Read
      as the page opens; the flag then comes off the address, so a reload
      or a Back to this page asks. */
   const [searchParams, setSearchParams] = useSearchParams();
@@ -341,6 +341,7 @@ function RoutineContent() {
         onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
         completionExtras={templateSyncNotice}
         resumeDraft={resumeOnOpen}
+        onResumeOther={(target) => navigate(target, { replace: true })}
       />
     </WorkoutRise>
   );

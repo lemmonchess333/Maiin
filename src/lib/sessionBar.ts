@@ -85,6 +85,7 @@ function draftBar(
     progress: sets.length > 0 ? done / sets.length : null,
   });
   const name =
+    draft.dayLabel ||
     liftDayTitle(draft.prescription?.dayName ?? "").title ||
     "Workout in progress";
   const empty = emptyWorkoutDraftSession(draft);

@@ -77,7 +77,7 @@ describe("RunCTACard — the run's photograph", () => {
         }}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Resume Free run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
     expect(trackHomeEvent).toHaveBeenCalledWith("home_card_tapped", {
       card: "today_run",
       action: "resume",

@@ -29,7 +29,7 @@ import {
   type LiftFinishEvent,
 } from "@/lib/liftFinish";
 import { holdSessionsInFlight } from "@/lib/sessionsInFlightHold";
-import { formatClock, formatDayMonthYear } from "@/utils/formatters";
+import { formatDayMonthYear } from "@/utils/formatters";
 import {
   showsRpeByDefault,
   toExperience,
@@ -106,11 +106,7 @@ import RestAnnouncer, {
 } from "@/components/workout/RestAnnouncer";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import { sessionRecords } from "@/features/program/sessionRecords";
-import {
-  ConfirmDialog,
-  ConfirmDialogActions,
-} from "@/components/ui/ConfirmDialog";
-import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { m, AnimatePresence } from "framer-motion";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
 import {
@@ -208,6 +204,7 @@ import {
   computeDraftIdentity,
   createWorkoutCompletionId,
   draftLayout,
+  removeWorkoutDraft,
 } from "@/hooks/useWorkoutDraft";
 import { logger } from "@/lib/logger";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
@@ -249,13 +246,17 @@ import { nothingToLoad } from "@/lib/homeHero";
 import { liftUnitLabel, loadIn, loadToKg, type LiftUnit } from "@/lib/liftLoad";
 import { sessionWork, workFigure } from "@/lib/liftFigures";
 import {
-  formatKitLoad,
   formatTargetLoad,
   kitLoadIn,
   kitLoadToKg,
   loadGridFor,
   targetLoadKg,
 } from "@/features/program/loadSteps";
+import { nextSetLoad } from "@/features/program/setLoad";
+import ResumeWorkoutSheet, {
+  OtherWorkoutSheet,
+} from "@/components/workout/ResumeWorkoutSheet";
+import { otherUnfinished, unfinishedWorkout } from "@/lib/unfinishedWorkout";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
 import { useWatchLiftCompanion } from "@/hooks/useWatchLiftCompanion";
@@ -404,27 +405,6 @@ function targetLoad(
   return bodyweight ? " · Bodyweight" : "";
 }
 
-/** A set as the rest band names what comes next, in the lifter's unit:
- *  "15 kg × 10", "+10 kg × 8" on a bodyweight lift with load added,
- *  "12 reps" with no load, "30 s" for a hold. */
-function nextSetLoad(
-  set: { weight: number; reps: number; noReps?: boolean },
-  exercise: Pick<ProgramExercise, "exerciseId" | "repUnit">,
-  unit: LiftUnit
-): string {
-  // An emptied field is no count yet; a 0 typed is one (H5).
-  if (set.reps === 0 && !set.noReps) return "";
-  const count =
-    exercise.repUnit === "seconds"
-      ? `${set.reps} s`
-      : set.weight > 0
-        ? `${set.reps}`
-        : `${set.reps} ${set.reps === 1 ? "rep" : "reps"}`;
-  if (set.weight <= 0) return count;
-  const added = isBodyweightExerciseId(exercise.exerciseId) ? "+" : "";
-  return `${added}${formatKitLoad(set.weight, unit, exercise.exerciseId)} × ${count}`;
-}
-
 /** What a set's weight is checked against before it logs (Lift16): today's
  *  plan, or a heavier weight already said yes to for this lift today, so
  *  the second set at a confirmed weight doesn't ask again. */
@@ -522,6 +502,9 @@ interface Props {
   /** Opened from a Resume tap (the In progress strip): a draft found for
    *  this session carries on without asking "Resume workout?" again. */
   resumeDraft?: boolean;
+  /** Opens another workout left unfinished, at its own address. Without it
+   *  the session does not ask about one. */
+  onResumeOther?: (target: string) => void;
   /** Optional prefilled exercises (e.g. Repeat workout from WorkoutDetail)
    *  used only when no draft exists yet, keeping the caller's draft identity
    *  stable so resuming from SessionsInFlight continues the session cleanly. */
@@ -555,6 +538,7 @@ export default function WorkoutSession({
   hardRunBefore,
   weekOffers,
   resumeDraft = false,
+  onResumeOther,
   initialExercises,
   initialDayName,
   completionExtras,
@@ -689,12 +673,11 @@ export default function WorkoutSession({
   const [showResumePrompt, setShowResumePrompt] = useState(
     initialDraft !== null && !initialDraft.completionPending && !resumeDraft
   );
-  /* Start fresh deletes every set logged so far, so it asks first: one tap
-     beside Resume threw a whole workout away (owner, 26 December 2026). */
-  const [askStartFresh, setAskStartFresh] = useState(false);
-  const focusOnShow = useCallback(
-    (button: HTMLButtonElement | null) => button?.focus(),
-    []
+  /* Another workout with sets done, asked about before this one starts. */
+  const [other, setOther] = useState(() =>
+    initialDraft || resumeDraft || !onResumeOther
+      ? null
+      : otherUnfinished(user?.uid, draftIdentity)
   );
   const resumeCursor = initialDraft
     ? nextIncompleteSet(initialDraft.setLogs, initialDraft.currentExIndex)
@@ -1153,6 +1136,7 @@ export default function WorkoutSession({
       const stored = saveDraft({
         dayIndex,
         dayName: day.dayName,
+        ...(dayLabel ? { dayLabel } : {}),
         setLogs,
         exerciseNotes,
         elapsedSeconds: elapsedSecondsSince(sessionStartedAt),
@@ -1193,6 +1177,7 @@ export default function WorkoutSession({
     currentExIndex,
     dayIndex,
     day.dayName,
+    dayLabel,
     saveDraft,
     prescription,
     initialDay.exercises.length,
@@ -1235,8 +1220,6 @@ export default function WorkoutSession({
       flushPendingDraft();
     };
   }, [flushPendingDraft]);
-
-  const formatElapsed = formatClock;
 
   /* Leaving keeps a workout that has a draft, and Home and Train offer it
      back with Resume, so every way out says so, once, and a close does not
@@ -2728,6 +2711,7 @@ export default function WorkoutSession({
       const recoveryStored = saveDraft({
         dayIndex,
         dayName: day.dayName,
+        ...(dayLabel ? { dayLabel } : {}),
         setLogs,
         exerciseNotes,
         elapsedSeconds: sessionDurationMinutes * 60,
@@ -2864,6 +2848,15 @@ export default function WorkoutSession({
       // it) is not left running: it waits for a retry.
       if (finishRef.current.kind === "saving") sendFinish({ type: "failed" });
     }
+  };
+
+  /** This workout starts with another one left as it is, or deleted: its
+   *  clock is from now, not from when the question came up. */
+  const startOverOther = () => {
+    const now = Date.now();
+    setSessionStartedAt(now);
+    setOriginalStartedAt(now);
+    setOther(null);
   };
 
   const handleStartFresh = () => {
@@ -3045,13 +3038,6 @@ export default function WorkoutSession({
     );
   }
 
-  const draftCompletedSets = initialDraft
-    ? initialDraft.setLogs.reduce(
-        (sum, exSets) => sum + exSets.filter((s) => s.completed).length,
-        0
-      )
-    : 0;
-
   // The guide's first-set hint (FV1): an account's first workout, before
   // any set is done, while nothing sits over the rows.
   const anySetDone = setLogs.some((sets) => sets.some((set) => set.completed));
@@ -3105,6 +3091,7 @@ export default function WorkoutSession({
             menuFor === null &&
             !showFormGuide &&
             !showResumePrompt &&
+            !other &&
             !editingSet &&
             (!rest || setHelpRequest > 0)
           }
@@ -3146,77 +3133,34 @@ export default function WorkoutSession({
           />
         )}
         {showResumePrompt && initialDraft && (
-          <Dialog
-            open
-            // Backing out of the question is back to Resume, never a delete.
-            onClose={askStartFresh ? () => setAskStartFresh(false) : onClose}
-            role={askStartFresh ? "alertdialog" : "dialog"}
-            title={askStartFresh ? "Delete this workout?" : "Resume workout?"}
-            description={
-              askStartFresh
-                ? draftCompletedSets > 0
-                  ? `The ${draftCompletedSets === 1 ? "set" : `${draftCompletedSets} sets`} you logged will be deleted. This can’t be undone.`
-                  : "What you entered will be deleted. This can’t be undone."
-                : "You left this workout in progress earlier."
+          <ResumeWorkoutSheet
+            workout={{
+              ...unfinishedWorkout(initialDraft),
+              name: dayLabel ?? liftDayLine(sessionName),
+            }}
+            unit={liftUnit}
+            onResume={() => setShowResumePrompt(false)}
+            onDiscard={handleStartFresh}
+            onClose={onClose}
+          />
+        )}
+        {other && user && onResumeOther && (
+          <OtherWorkoutSheet
+            uid={user.uid}
+            workout={other}
+            unit={liftUnit}
+            starting={
+              dayLabel ??
+              (source === "free" ? "a new workout" : liftDayLine(sessionName))
             }
-            size="md"
-            position="bottom"
-            overlayClassName="z-[60]"
-            className="z-[60] max-h-[calc(100dvh-2rem)] overflow-y-auto"
-          >
-            {askStartFresh ? (
-              <ConfirmDialogActions
-                cancelRef={focusOnShow}
-                cancelLabel="Keep workout"
-                confirmLabel="Delete and start fresh"
-                destructive
-                onCancel={() => setAskStartFresh(false)}
-                onConfirm={() => {
-                  setAskStartFresh(false);
-                  handleStartFresh();
-                }}
-              />
-            ) : (
-              <>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>
-                    <span className="font-mono tabular-nums">
-                      {draftCompletedSets}
-                    </span>{" "}
-                    sets logged
-                  </span>
-                  <span>·</span>
-                  <span>
-                    <span className="font-mono tabular-nums">
-                      {formatElapsed(initialDraft.elapsedSeconds)}
-                    </span>{" "}
-                    elapsed
-                  </span>
-                </div>
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                  <Button
-                    className="flex-1"
-                    onClick={() => {
-                      haptic("light");
-                      setShowResumePrompt(false);
-                    }}
-                  >
-                    Resume
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    className="flex-1"
-                    onClick={() => {
-                      haptic("light");
-                      setAskStartFresh(true);
-                    }}
-                  >
-                    Start fresh
-                  </Button>
-                </div>
-              </>
-            )}
-          </Dialog>
+            onResume={() => onResumeOther(other.resumeTarget)}
+            onStart={startOverOther}
+            onDiscard={() => {
+              removeWorkoutDraft(user.uid, other.draft.identity);
+              startOverOther();
+            }}
+            onClose={onClose}
+          />
         )}
 
         {/* Top Bar — the day named as Train names it ("Pull B"), with Finish

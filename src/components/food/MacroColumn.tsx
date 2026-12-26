@@ -97,11 +97,7 @@ const barClass = (size: MacroSize) =>
     size === "tile" ? "h-1.5 mt-2.5" : "h-1 mt-auto"
   );
 const iconClass = (size: MacroSize) =>
-  size === "row"
-    ? "size-4"
-    : size === "compact"
-      ? "size-[14px]"
-      : "size-6";
+  size === "row" ? "size-4" : size === "compact" ? "size-[14px]" : "size-6";
 /** The line's name, over its figure. */
 const nameClass = (size: MacroSize) =>
   cn(

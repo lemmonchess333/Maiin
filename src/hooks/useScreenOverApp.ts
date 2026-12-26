@@ -14,7 +14,7 @@ import { useEffect } from "react";
  *
  * It stops at the root, and leaves `<body>`'s own children alone: they are
  * the layers drawn over the app (dialogs, sheets, hints), and the surface
- * opens some of its own as it mounts. The workout's "Resume workout?" and
+ * opens some of its own as it mounts. The workout's "Resume Push A?" and
  * its first-set hint are both there before this runs, and an inert one
  * cannot be pressed. The toasts are left alone too, wherever they are: an
  * Undo on a toast must stay reachable.

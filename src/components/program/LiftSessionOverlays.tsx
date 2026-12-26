@@ -184,6 +184,10 @@ export default function LiftSessionOverlays({
                   navigate(recoveryFoodPath("lift"));
                 }}
                 resumeDraft={session.resumeOnOpen}
+                onResumeOther={(target) => {
+                  closeSession();
+                  navigate(target);
+                }}
               />
             </WorkoutRise>
           );
