@@ -7,6 +7,8 @@ import { useRef, useState } from "react";
 import { FileJson, Upload } from "lucide-react";
 import type { User } from "firebase/auth";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
+import ImportResultsSheet, { type ImportResults } from "./ImportResultsSheet";
+import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import type { DistanceUnit } from "@/lib/distanceUnits";
@@ -42,6 +44,7 @@ export default function DataImportSection({
   const [weightStatus, setWeightStatus] = useState<string | null>(null);
   const [nutritionStatus, setNutritionStatus] = useState<string | null>(null);
   const [archiveStatus, setArchiveStatus] = useState<string | null>(null);
+  const [results, setResults] = useState<ImportResults | null>(null);
   const gpxInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
   const weightInputRef = useRef<HTMLInputElement>(null);
@@ -107,37 +110,47 @@ export default function DataImportSection({
     try {
       const { GpxImportError, importRunFile } = await import("@/lib/gpxImport");
       let imported = 0;
-      let skipped = 0;
+      let from: string | undefined;
+      const skipped: ImportResults["skipped"] = [];
 
       for (let i = 0; i < files.length; i += 1) {
         const file = files[i];
         setGpxStatus(formatProgress("Importing", i + 1, files.length));
         if (file.size > MAX_GPX_BYTES) {
-          skipped += 1;
+          skipped.push({
+            name: file.name,
+            reason: "This file is too large to import.",
+          });
           continue;
         }
         try {
           const xml = await file.text();
-          await importRunFile(user.uid, xml, {
+          const run = await importRunFile(user.uid, xml, {
             weightKg,
             maxHr: maxHeartRate ?? undefined,
             age,
           });
           imported += 1;
+          if (!from || run.date < from) from = run.date;
         } catch (err) {
-          skipped += 1;
-          if (!(err instanceof GpxImportError)) {
-            logger.error(err);
-          }
+          const known = err instanceof GpxImportError;
+          skipped.push({
+            name: file.name,
+            reason: known ? err.message : "Couldn’t read this file.",
+          });
+          if (!known) logger.error(err);
         }
       }
 
-      if (imported === 0) {
-        toast.error("Couldn’t import any of these run files.");
+      /* All of them in: a line is enough. Any left out are named, each
+         with its own reason, which the toast had no room for. */
+      if (skipped.length === 0) {
+        toast.success(
+          `Imported ${imported} ${imported === 1 ? "run" : "runs"}`
+        );
       } else {
-        const unit = imported === 1 ? "run" : "runs";
-        const suffix = skipped > 0 ? ` (${skipped} skipped)` : "";
-        toast.success(`Imported ${imported} ${unit}${suffix}`);
+        haptic(imported > 0 ? "success" : "error");
+        setResults({ imported, from, skipped });
       }
     } catch (err) {
       toast.error("Couldn’t import these run files. Try again.");
@@ -313,6 +326,14 @@ export default function DataImportSection({
 
   return (
     <SettingsGroup title="Import">
+      <ImportResultsSheet
+        results={results}
+        onClose={() => setResults(null)}
+        onChooseOthers={() => {
+          setResults(null);
+          gpxInputRef.current?.click();
+        }}
+      />
       <input
         ref={gpxInputRef}
         type="file"

@@ -78,6 +78,9 @@ interface Props {
   onStart?: () => void;
   /** It closed or failed, after `onStart`; the person is still signed out. */
   onStopped?: () => void;
+  /** A reset link was asked for, for this address: the page shows where to
+   *  look for it in place of the form. */
+  onResetSent?: (email: string) => void;
   /** What the form has to say, or null: the page draws it in place of the
    *  line under its heading (`AccountFormLead`), so the first message
    *  moves no way in and no field. Called before the page is painted. */
@@ -98,6 +101,7 @@ export default function AccountForm({
   onLegalLink,
   onStart,
   onStopped,
+  onResetSent,
   onMessage,
 }: Props) {
   const {
@@ -203,6 +207,12 @@ export default function AccountForm({
         setLoadingAction(null);
         return;
       }
+    }
+    if (onResetSent) {
+      haptic("success");
+      setLoadingAction(null);
+      onResetSent(email.trim());
+      return;
     }
     // Same neutral message whether or not the account exists.
     showNotice(

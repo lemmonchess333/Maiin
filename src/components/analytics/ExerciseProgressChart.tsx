@@ -1,19 +1,11 @@
+import { ResponsiveContainer, LineChart, Line, XAxis, YAxis } from "recharts";
+import { useMemo, useRef, type PointerEvent } from "react";
 import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from "recharts";
-import { useMemo, useRef, useState, type PointerEvent } from "react";
-import {
-  CHART_TOOLTIP_STYLE,
   CHART_AXIS_TICK,
   CHART_TOP_ROOM,
   CHART_Y_AXIS_PROPS,
 } from "./chartStyles";
-import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
+import { formatDayMonth } from "@/utils/formatters";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { haptic } from "@/lib/haptic";
@@ -31,6 +23,12 @@ interface Props {
   accent: string;
   metricLabel: string;
   unit: string;
+  /** The session the page is showing, and a tap or a drag that picks
+   *  another. It stays picked when the finger lifts: the page's figure and
+   *  the way to that workout are the readout, so nothing is drawn over the
+   *  line. */
+  pickedIndex?: number;
+  onPick?: (index: number) => void;
 }
 
 const HAPTIC_COOLDOWN_MS = 60;
@@ -48,14 +46,26 @@ function formatValue(value: number, unit: string, spoken = false) {
 // Custom dot factory: one larger gold point on the standing best, a small
 // dot in the line's colour on the rest. Recharts passes cx/cy already adjusted to the chart
 // coordinate system, so the drawing code here is geometry-only.
-function dotRenderer(accent: string) {
+function dotRenderer(accent: string, pickedDate: string | undefined) {
   return (props: {
     cx?: number;
     cy?: number;
-    payload?: { isPR?: boolean };
+    payload?: { isPR?: boolean; date?: string };
   }) => {
     const { cx, cy, payload } = props;
     if (cx == null || cy == null) return <g />;
+    if (payload?.date === pickedDate) {
+      return (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={6.5}
+          fill="hsl(var(--background))"
+          stroke={payload?.isPR ? "hsl(var(--achievement))" : accent}
+          strokeWidth={3.5}
+        />
+      );
+    }
     if (payload?.isPR) {
       // Gold means a best across Tropos (DS3). The ring is the page's own
       // colour, which lifts the point off the line it sits on.
@@ -79,6 +89,8 @@ export default function ExerciseProgressChart({
   accent,
   metricLabel,
   unit,
+  pickedIndex = data.length - 1,
+  onPick,
 }: Props) {
   /* One formatter for every date axis in the app. This copy was
      CORRECT — the "T12:00:00" suffix forced a local parse to match the
@@ -86,7 +98,11 @@ export default function ExerciseProgressChart({
      hand-rolled copies of the same three lines is how one of them
      drifts. `chartGranularityUsage.test.ts` bans new copies. */
   const tickFormatter = (v: string) => formatBinLabel(v, "daily");
-  const DotFn = useMemo(() => dotRenderer(accent), [accent]);
+  const pickedDate = data.length > 1 ? data[pickedIndex]?.date : undefined;
+  const DotFn = useMemo(
+    () => dotRenderer(accent, pickedDate),
+    [accent, pickedDate]
+  );
   /* The line draws from the first session to the last, then its dots
      land, once a visit; a metric or a range chosen afterwards redraws it
      where it stands. Recharts' own entrance stays off on the line
@@ -95,7 +111,6 @@ export default function ExerciseProgressChart({
     ready: data.length > 0,
   });
 
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const draggingRef = useRef(false);
   const lastIndexRef = useRef<number | null>(null);
   const lastHapticAtRef = useRef(0);
@@ -123,21 +138,8 @@ export default function ExerciseProgressChart({
   const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}.${best ? ` Best: ${formatValue(best.value, unit, true)}, on ${formatDayMonth(new Date(best.date + "T12:00:00"))}.` : ""}`;
 
   const canScrub = data.length >= 2;
-  const active =
-    canScrub &&
-    scrubIndex != null &&
-    scrubIndex >= 0 &&
-    scrubIndex < data.length
-      ? data[scrubIndex]
-      : null;
-  const activeDelta =
-    active && scrubIndex != null && scrubIndex > 0
-      ? Math.round((active.value - data[0].value) * 100) / 100
-      : null;
-  const scrubFraction =
-    active && scrubIndex != null && data.length > 1
-      ? scrubIndex / (data.length - 1)
-      : 0;
+  const active = canScrub ? (data[pickedIndex] ?? null) : null;
+  const scrubFraction = active ? pickedIndex / (data.length - 1) : 0;
 
   const updateScrub = (e: PointerEvent<HTMLDivElement>) => {
     if (!canScrub) return;
@@ -156,14 +158,12 @@ export default function ExerciseProgressChart({
       lastHapticAtRef.current = now;
       haptic("select");
     }
-    setScrubIndex(nextIdx);
+    onPick?.(nextIdx);
   };
 
-  const clearScrub = () => {
+  const endScrub = () => {
     draggingRef.current = false;
-    if (lastIndexRef.current === null && scrubIndex === null) return;
     lastIndexRef.current = null;
-    setScrubIndex(null);
   };
 
   return (
@@ -195,37 +195,17 @@ export default function ExerciseProgressChart({
             }
           : undefined
       }
-      onPointerUp={canScrub ? clearScrub : undefined}
-      onPointerCancel={canScrub ? clearScrub : undefined}
+      onPointerUp={canScrub ? endScrub : undefined}
+      onPointerCancel={canScrub ? endScrub : undefined}
     >
-      {/* Thumb-free pinned scrub readout at the top of the plot while dragging
-          so fingers never obscure the session value, delta, or PR tag. */}
       {active && (
-        <div
+        <span
           aria-hidden="true"
-          data-testid="exercise-scrub-readout"
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border elevated-shadow"
-        >
-          <span className="truncate text-muted-foreground">
-            {formatDayMonthYear(new Date(active.date + "T12:00:00"))}
-          </span>
-          <span className="flex items-center gap-1.5 shrink-0">
-            <span className="font-mono tabular-nums font-semibold text-foreground">
-              {formatValue(active.value, unit)}
-            </span>
-            {activeDelta !== null && activeDelta !== 0 && (
-              <span className="font-mono tabular-nums text-muted-foreground">
-                ({activeDelta > 0 ? "+" : "−"}
-                {formatValue(Math.abs(activeDelta), unit)})
-              </span>
-            )}
-            {active.isPR && (
-              <span className="rounded-full bg-achievement/15 px-1.5 py-0.5 text-xs font-semibold text-achievement-strong">
-                Best
-              </span>
-            )}
-          </span>
-        </div>
+          className="pointer-events-none absolute top-1 bottom-7 border-l border-dashed border-muted-foreground/70"
+          style={{
+            left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
+          }}
+        />
       )}
 
       <ResponsiveContainer width="100%" height={200}>
@@ -256,60 +236,17 @@ export default function ExerciseProgressChart({
             tickLine={false}
           />
           <YAxis {...CHART_Y_AXIS_PROPS} width={40} domain={["auto", "auto"]} />
-          <Tooltip
-            cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
-            content={(props) => {
-              // Suppress floating Recharts tooltip while touch-scrubbing so
-              // the pinned header readout stays clean and thumb-free.
-              if (active || !props.active || !props.payload?.length)
-                return null;
-              const point = props.payload[0].payload as ExerciseProgressPoint;
-              const label = formatDayMonthYear(
-                new Date(point.date + "T12:00:00")
-              );
-              // Container style comes from the shared token so this
-              // chart's tooltip matches the other analytics charts — it
-              // had drifted into a fourth bespoke treatment (bordered,
-              // shadowed, different padding).
-              return (
-                <div style={CHART_TOOLTIP_STYLE}>
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                    {label}
-                  </div>
-                  <div className="font-mono tabular-nums font-semibold text-foreground">
-                    {formatValue(point.value, unit)}
-                    {point.isPR && (
-                      <span className="ml-1.5 text-xs font-bold text-achievement-strong">
-                        Best
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            }}
-          />
           <Line
             type="monotone"
             dataKey="value"
             stroke={accent}
             strokeWidth={2.5}
             dot={DotFn}
-            activeDot={{ r: 5 }}
+            activeDot={false}
             isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>
-
-      {active && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-7 bottom-7 w-[1.5px] -translate-x-1/2 opacity-75"
-          style={{
-            left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
-            background: accent,
-          }}
-        />
-      )}
     </div>
   );
 }

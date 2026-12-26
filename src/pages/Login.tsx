@@ -8,8 +8,9 @@ import {
 import { readString, remove } from "@/lib/localStore";
 import { cancelSetupSave } from "@/lib/setupSave";
 import { pendingEmailChange } from "@/lib/emailChangeNote";
-import { hasSignedInOnThisDevice } from "@/lib/auth";
-import { CheckCircle2 } from "lucide-react";
+import { hasSignedInOnThisDevice, useAuth } from "@/lib/auth";
+import { toast } from "@/lib/toast";
+import { CheckCircle2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import BackButton from "@/components/ui/BackButton";
 import { INLINE_LINK } from "@/components/auth/inlineLink";
@@ -56,6 +57,7 @@ function takeLoginForm(): { view: View; email: string } | null {
 
 export default function Login() {
   const navigate = useNavigate();
+  const { resetPassword } = useAuth();
   /* An email change, once confirmed, signs this phone out; say so, and
      offer the new address (emailChangeNote.ts). */
   const [changedEmail] = useState(() => pendingEmailChange());
@@ -96,6 +98,36 @@ export default function Login() {
   // Opening a legal page keeps the form for the way back.
   const keepForm = (email = "") => {
     writeSessionJson(LOGIN_FORM_KEY, { view, email });
+  };
+  /* The address a reset link was asked for: the screen says where to look
+     until the person goes back to the form, their address still in it. */
+  const [resetSentTo, setResetSentTo] = useState<string | null>(null);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resending, setResending] = useState(false);
+  const leaveReset = (email: string) => {
+    setResetEmail(email);
+    setResetSentTo(null);
+  };
+  const sendAgain = async (email: string) => {
+    setResending(true);
+    try {
+      await resetPassword(email);
+      toast.success("Sent again");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "";
+      // An address with no account answers as one with an account does.
+      if (message.includes("user-not-found")) {
+        toast.success("Sent again");
+        return;
+      }
+      toast.error(
+        message.startsWith("Too many")
+          ? message
+          : "Couldn’t send the link. Try again."
+      );
+    } finally {
+      setResending(false);
+    }
   };
   const startSetup = () => navigate(SETUP_PATH);
 
@@ -172,6 +204,81 @@ export default function Login() {
     );
   }
 
+  if (resetSentTo) {
+    return (
+      <div className="ds-auth-shell">
+        <div className="ds-auth-page ds-page-stack">
+          <div className="signin-head">
+            <div className="mb-1">
+              <BackButton
+                aria-label="Back to sign in"
+                onClick={() => leaveReset(resetSentTo)}
+              />
+            </div>
+            <div className="signin-row">
+              <AuthLockup />
+              <SignInFigure />
+              <h1 className="signin-heading text-h1 font-extrabold text-foreground text-balance">
+                Check your inbox
+              </h1>
+            </div>
+            {/* The same words whether or not there is an account. */}
+            <p className="mt-2 text-sm text-muted-foreground">
+              If there’s an account for this address, a link to set a new
+              password is on its way.
+            </p>
+          </div>
+
+          <div className="flex min-h-[56px] items-center gap-3 rounded-2xl bg-card pl-4 pr-2 surface-flat">
+            <Mail
+              className="size-5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 text-base font-semibold text-foreground [overflow-wrap:anywhere]">
+              {resetSentTo}
+            </span>
+            <Button
+              variant="ghost"
+              aria-label="Edit email"
+              onClick={() => {
+                leaveReset(resetSentTo);
+                requestAnimationFrame(() =>
+                  document.getElementById("login-email")?.focus()
+                );
+              }}
+            >
+              Edit
+            </Button>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Give it a few minutes, and check your spam.
+          </p>
+
+          <div className="space-y-3">
+            <Button
+              variant="neutral"
+              size="lg"
+              fullWidth
+              onClick={() => leaveReset(resetSentTo)}
+            >
+              Back to sign in
+            </Button>
+            <Button
+              variant="ghost"
+              size="lg"
+              fullWidth
+              loading={resending}
+              onClick={() => void sendAgain(resetSentTo)}
+            >
+              Send it again
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="ds-auth-shell">
       <div className="ds-auth-page ds-page-stack">
@@ -199,7 +306,8 @@ export default function Login() {
 
         <AccountForm
           mode="signIn"
-          initialEmail={returning?.email || changedEmail || ""}
+          initialEmail={resetEmail || returning?.email || changedEmail || ""}
+          onResetSent={setResetSentTo}
           standingNotice={
             changedEmail
               ? `Changing your email signs you out once the change is confirmed. Sign in with ${changedEmail}.`

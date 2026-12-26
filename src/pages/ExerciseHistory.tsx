@@ -12,7 +12,11 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { EXERCISES } from "@/lib/exercises";
 import { epley1RMExact } from "@/lib/analytics";
-import { formatDayMonth, joinFacts } from "@/utils/formatters";
+import {
+  formatDayMonth,
+  formatWeekdayDayMonth,
+  joinFacts,
+} from "@/utils/formatters";
 import { createdAtMs } from "@/lib/activityFeedItem";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn, wholeLoadIn } from "@/lib/liftLoad";
@@ -40,6 +44,8 @@ import {
 } from "@/lib/dateHelpers";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { isTimedExerciseId } from "@/features/program/repUnits";
+import { workoutTitle } from "@/lib/workoutLabels";
+import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { bestSetsByReps } from "@/lib/repBuckets";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
 import { exerciseProgressReading } from "@/lib/historyReadings";
@@ -72,6 +78,8 @@ type Metric = "1RM" | "Max Weight" | "Volume";
 interface SessionSummary {
   /** The saved workout this session is part of: its row opens it. */
   workoutId: string;
+  /** The session's name, as its own page heads it. */
+  title: string;
   date: string;
   loggedAtMs: number;
   sets: { reps: number; weightKg: number }[];
@@ -126,6 +134,8 @@ export default function ExerciseHistory() {
   // all-time bests above the chart stay free.
   const { isPro } = useSubscription();
   const [metric, setMetric] = useState<Metric>("1RM");
+  /* The session picked on the chart; none picked is the latest. */
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const [showLoads, setShowLoads] = useState(false);
   // Top-level tab: "progress" (chart + sessions), "form" (muscle
   // diagrams + instructions) or, on a barbell lift, "board" (the heaviest
@@ -211,6 +221,7 @@ export default function ExerciseHistory() {
       }
       out.push({
         workoutId: w.id,
+        title: workoutTitle(w),
         date: w.date,
         loggedAtMs: createdAtMs(w.createdAt),
         sets,
@@ -339,13 +350,24 @@ export default function ExerciseHistory() {
     [filteredSessions, displayMetric, bestSessionId, valueOf]
   );
 
-  /* The chart's first point in the range against its latest, under the
-     latest's own figure: "99 kg", "Up 15 kg since 19 Aug." */
-  const progressText = exerciseProgressReading(
-    chartData,
-    chartUnit,
-    parseLocalDate(todayKey)
+  const latestIndex = filteredSessions.length - 1;
+  const foundIndex = filteredSessions.findIndex(
+    (s) => s.workoutId === pickedId
   );
+  const pickedIndex = foundIndex === -1 ? latestIndex : foundIndex;
+  /* The session the figure, its line and the row under the chart are about. */
+  const shown = filteredSessions[pickedIndex] ?? allSessions.at(-1);
+
+  /* The chart's first point in the range against the session shown, under
+     that session's own figure: "99 kg", "Up 15 kg since 19 Aug." */
+  const progressText =
+    pickedIndex === 0 && filteredSessions.length > 1
+      ? "Where this chart starts."
+      : exerciseProgressReading(
+          chartData.slice(0, pickedIndex + 1),
+          chartUnit,
+          parseLocalDate(todayKey)
+        );
   const progressReading = progressText
     ? { text: progressText, waiting: false }
     : null;
@@ -378,7 +400,9 @@ export default function ExerciseHistory() {
 
   const hasNoSessions = allSessions.length === 0;
   const hasOnlyOneSession = allSessions.length === 1;
-  const latest = allSessions.at(-1);
+  const shownLine =
+    shown?.topSet &&
+    sessionSetsLine(shown.sets, shown.topSet, isTimed, liftUnit, exercise?.id);
   const unitOf = (of: Metric) =>
     isTimed ? "s" : isBodyweight && of !== "Volume" ? "reps" : unitLabel;
   const figure = (of: Metric, value: number) => (
@@ -473,26 +497,38 @@ export default function ExerciseHistory() {
               has done since the start of the range, and the line it drew.
               On the page itself, with no card. */}
           <section aria-label="Progress" className="space-y-3">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">
-                {metricLabel}
-                {latest && `, ${formatDayMonth(parseLocalDate(latest.date))}`}
-              </p>
-              <p
-                className="mt-1 text-display font-extrabold font-figure text-foreground"
-                data-testid="exercise-figure"
-              >
-                {(latest ? valueOf(latest, displayMetric) : 0).toLocaleString()}
-                {/* The space is the unit's size, not the figure's. */}
-                <span className="font-sans text-h3 font-semibold text-muted-foreground">
-                  {" "}
-                  {chartUnit}
-                </span>
-              </p>
-              <ChartReading
-                line={progressReading}
-                className="mt-1 text-base text-lifting-strong"
-              />
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0" aria-live="polite">
+                <p className="text-sm font-medium text-muted-foreground">
+                  {metricLabel}
+                  {shown && `, ${formatDayMonth(parseLocalDate(shown.date))}`}
+                  {/* Gold text alone, as a best is said everywhere else. */}
+                  {shown?.workoutId === bestSessionId && (
+                    <span className="font-semibold text-achievement-strong">
+                      {" "}
+                      · Best
+                    </span>
+                  )}
+                </p>
+                <p
+                  className="mt-1 text-display font-extrabold font-figure text-foreground"
+                  data-testid="exercise-figure"
+                >
+                  {(shown ? valueOf(shown, displayMetric) : 0).toLocaleString()}
+                  {/* The space is the unit's size, not the figure's. */}
+                  <span className="font-sans text-h3 font-semibold text-muted-foreground">
+                    {" "}
+                    {chartUnit}
+                  </span>
+                </p>
+                <ChartReading
+                  line={progressReading}
+                  className="mt-1 text-base text-lifting-strong"
+                />
+              </div>
+              {exercise && (
+                <ExerciseThumb exerciseId={exercise.id} className="size-28" />
+              )}
             </div>
 
             {hasOnlyOneSession ? (
@@ -510,8 +546,40 @@ export default function ExerciseHistory() {
                   accent={dataColour("lifting")}
                   metricLabel={metricLabel}
                   unit={chartUnit}
+                  pickedIndex={pickedIndex}
+                  onPick={(index) =>
+                    setPickedId(filteredSessions[index]?.workoutId ?? null)
+                  }
                 />
               </Suspense>
+            )}
+
+            {/* The session the figure is about, and the way to it. */}
+            {shown && (
+              <Link
+                to={`/workout/${encodeURIComponent(shown.workoutId)}`}
+                onClick={() => haptic("light")}
+                className="flex min-h-[56px] items-center gap-3 rounded-2xl bg-card px-4 py-3 surface-flat transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold text-foreground">
+                    {shown.title}
+                  </span>
+                  <span className="block text-sm text-muted-foreground">
+                    {formatWeekdayDayMonth(parseLocalDate(shown.date))}
+                  </span>
+                </span>
+                {shownLine && (
+                  <span className="text-sm font-semibold text-foreground">
+                    <span aria-hidden="true">{shownLine.shown}</span>
+                    <span className="sr-only">{shownLine.spoken}</span>
+                  </span>
+                )}
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              </Link>
             )}
 
             {/* ── The all-time bests, which are also the chart's switch.

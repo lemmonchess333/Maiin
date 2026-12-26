@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Palette, Ruler, EyeOff } from "lucide-react";
 import {
   BodyWeightIcon,
@@ -12,9 +13,16 @@ import HapticsGroup from "@/components/settings/HapticsGroup";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
+import { keepTogether } from "@/utils/formatters";
 import type { UserProfile } from "@/lib/auth";
 import type { ThemePreference } from "@/lib/themePreference";
 import { resolveLiftUnit } from "@/lib/liftLoad";
+import { useWorkouts } from "@/hooks/useWorkouts";
+import { useSavedRuns } from "@/hooks/useSavedRuns";
+import { formatBodyWeight } from "@/lib/weightUnits";
+import { formatHeight } from "@/lib/bodyMetrics";
+import { formatKitLoad } from "@/features/program/loadSteps";
+import { distanceLabel, paceLabel } from "@/lib/runLabels";
 
 interface UnitsAppearanceSectionProps {
   profile: UserProfile;
@@ -40,6 +48,14 @@ const CONTROL = "w-[124px] shrink-0";
 const WEIGHT_CONTROL = "w-[156px] shrink-0";
 const THEME_CONTROL = "w-[196px] shrink-0";
 
+/* One of the person's own figures, in the unit picked beside it: what the
+   switch changes is the line under its name. */
+function Example({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-sm font-medium text-foreground">{children}</span>
+  );
+}
+
 export default function UnitsAppearanceSection({
   profile,
   toggleUnit,
@@ -49,6 +65,29 @@ export default function UnitsAppearanceSection({
   inline = false,
 }: UnitsAppearanceSectionProps) {
   const liftUnit = resolveLiftUnit(profile.liftingWeightUnit);
+  const { workouts } = useWorkouts();
+  const { runs } = useSavedRuns({ latest: 1 });
+  const distanceUnit = profile.preferredDistanceUnit;
+  /* The heaviest working set of the last workout, and the last run. Before
+     there is either, a 60 kg bar and an easy 5 km. */
+  const lift = workouts[0]?.exercises
+    ?.flatMap((entry) =>
+      (entry.sets ?? [])
+        .filter((set) => set.type !== "warmup" && set.weightKg > 0)
+        .map((set) => ({
+          name: entry.exerciseName,
+          id: entry.exerciseId,
+          kg: set.weightKg,
+        }))
+    )
+    .reduce<{
+      name: string;
+      id: string | undefined;
+      kg: number;
+    } | null>((top, set) => (!top || set.kg > top.kg ? set : top), null);
+  const run = runs[0];
+  const metres = run?.distance || 5000;
+  const pace = run?.duration ? run.duration / (metres / 1000) : 360;
   return (
     <AccordionSection
       inline={inline}
@@ -61,7 +100,18 @@ export default function UnitsAppearanceSection({
           <SettingsRow
             icon={BodyWeightIcon}
             label="Body weight"
-            description="Weigh-ins and goal weight"
+            description={
+              profile.hideWeightNumber ? (
+                "Weigh-ins and goal weight"
+              ) : (
+                <Example>
+                  {formatBodyWeight(
+                    profile.weightKg,
+                    profile.preferredWeightUnit
+                  )}
+                </Example>
+              )
+            }
             trailing={
               <SegmentedControl
                 className={WEIGHT_CONTROL}
@@ -94,7 +144,13 @@ export default function UnitsAppearanceSection({
           <SettingsRow
             icon={LiftIcon}
             label="Lifting loads"
-            description="Sets, targets, plates and bests"
+            description={
+              <Example>
+                {lift
+                  ? `${lift.name} ${keepTogether(formatKitLoad(lift.kg, liftUnit, lift.id))}`
+                  : formatKitLoad(60, liftUnit, undefined)}
+              </Example>
+            }
             trailing={
               <SegmentedControl
                 className={CONTROL}
@@ -119,7 +175,12 @@ export default function UnitsAppearanceSection({
           <SettingsRow
             icon={RunIcon}
             label="Distance & pace"
-            description="Runs, splits, elevation and spoken cues"
+            description={
+              <Example>
+                {keepTogether(distanceLabel(metres, distanceUnit))} at{" "}
+                {keepTogether(paceLabel(pace, distanceUnit))}
+              </Example>
+            }
             trailing={
               <SegmentedControl
                 className={CONTROL}
@@ -147,6 +208,11 @@ export default function UnitsAppearanceSection({
           <SettingsRow
             icon={Ruler}
             label="Height"
+            description={
+              <Example>
+                {formatHeight(profile.heightCm, profile.preferredHeightUnit)}
+              </Example>
+            }
             trailing={
               <SegmentedControl
                 className={CONTROL}
