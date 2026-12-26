@@ -19,10 +19,12 @@ import * as P from "./p";
 import * as V from "./v";
 import * as Inbox from "./i";
 import * as O from "./o";
+import * as Z from "./z";
+import * as U from "./u";
 import { SnowMap, SnowShare, SnowZone } from "./now";
 const q = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", q.get("t") !== "light");
-const all = { ...A, ...B, ...C, ...F, ...L, ...W, ...Y, ...G, ...Q, ...K, ...N, ...P, ...V, ...Inbox, ...O, SnowShare, SnowMap, SnowZone } as unknown as Record<string, () => React.ReactNode>;
+const all = { ...A, ...B, ...C, ...F, ...L, ...W, ...Y, ...G, ...Q, ...K, ...N, ...P, ...V, ...Inbox, ...O, ...Z, ...U, SnowShare, SnowMap, SnowZone } as unknown as Record<string, () => React.ReactNode>;
 const Any = HealthConsentGate as unknown as (p: Record<string, unknown>) => React.ReactNode;
 all.S0 = () => (
   <MemoryRouter>

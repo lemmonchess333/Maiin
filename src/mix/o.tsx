@@ -5,15 +5,20 @@ import { LiftIcon, RaceIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import dark from "./assets/post-dark.jpg";
 import bright from "./assets/post-light.jpg";
-import { Btn, Card, Face, Seg, StatusBar, TabBar } from "./kit";
+import { Card, Face, Seg, StatusBar, TabBar } from "./kit";
 import { Roll } from "./l";
-import { ease, press, spring, useT } from "./motion";
+import { ease, spring, useT } from "./motion";
 
 /* Twelve weeks, Monday first. R run, L lift, B both, . nothing shared. */
-const WEEKS = ["R..L...", "..L...R", ".R..L..", "L...R..", "..R..B.", "R.L....", ".L..R.R", "L.R....", "..L.R.R", "R..L..R", "L.R.B.R", "R.L.R.."];
+const WEEKS = ["R..L...", "..L...R", ".R..L..", "L...R..", "..R..B.", "R.L....", ".L..R.R", ".......", "..L.R.R", "R..L..R", "L.R.B.R", "R.L.R.."];
 type Wk = { when: string; n: string; km: string; kg: string; rows: [("run" | "lift"), string, string, string][] };
 const NOW: Wk = { when: "21–27 December", n: "3", km: "13.2", kg: "4,860", rows: [["run", "Easy run", "Fri 25 Dec", "6.2 km"], ["lift", "Push day", "Wed 23 Dec", "4,860 kg"], ["run", "Tempo run", "Mon 21 Dec", "7.0 km"]] };
 const BEFORE: Wk = { when: "14–20 December", n: "5", km: "27.4", kg: "9,120", rows: [["run", "Long run", "Sun 20 Dec", "14.2 km"], ["lift", "Leg day", "Fri 18 Dec", "7,300 kg"], ["run", "Easy run", "Fri 18 Dec", "5.2 km"], ["run", "Intervals", "Wed 16 Dec", "8.0 km"], ["lift", "Pull day", "Mon 14 Dec", "1,820 kg"]] };
+const NINE: Wk = { when: "7–13 December", n: "3", km: "18.6", kg: "5,240", rows: [["run", "Long run", "Sun 13 Dec", "13.0 km"], ["lift", "Push day", "Thu 10 Dec", "5,240 kg"], ["run", "Easy run", "Mon 7 Dec", "5.6 km"]] };
+const EIGHT: Wk = { when: "30 Nov – 6 Dec", n: "3", km: "16.9", kg: "4,980", rows: [["run", "Long run", "Sun 6 Dec", "11.7 km"], ["run", "Easy run", "Fri 4 Dec", "5.2 km"], ["lift", "Pull day", "Wed 2 Dec", "4,980 kg"]] };
+/* A week with nothing shared: they may well have trained. */
+const NONE: Wk = { when: "23–29 November", n: "0", km: "0", kg: "0", rows: [] };
+const OF: Record<number, Wk> = { 11: NOW, 10: BEFORE, 9: NINE, 8: EIGHT, 7: NONE };
 /* A shape for each sport, so the weeks read without colour. */
 function Mark({ k, s = 13 }: { k: string; s?: number }) {
   if (k === ".") return <span className="size-[4px] rounded-full bg-muted-foreground/35" />;
@@ -45,7 +50,7 @@ function Grid({ at }: { at: number }) {
             ))}
           </div>
         ))}
-        <span className="absolute inset-y-0 left-0 rounded-full border-2 border-foreground" style={{ width: `${100 / 12}%`, transform: `translateX(${at * 100}%)` }} />
+        <span className="absolute inset-y-0 left-0 rounded-full border-2 border-foreground bg-foreground/8" style={{ width: `${100 / 12}%`, transform: `translateX(${at * 100}%)` }} />
       </div>
     </div>
   );
@@ -57,8 +62,8 @@ const Arrow = ({ I, off, down = 0 }: { I: typeof ChevronLeft; off?: boolean; dow
 );
 function Weeks({ wk, from, s = 1, at, down, first }: { wk: Wk; from?: Wk; s?: number; at: number; down?: number; first?: boolean }) {
   const fig = (k: "n" | "km" | "kg", unit: string) => (
-    <div className="flex-1 text-center">
-      <p className="flex justify-center text-[24px] font-bold leading-none">{from ? <Roll from={from[k]} to={wk[k]} s={s} /> : wk[k]}</p>
+    <div className="flex-1 text-center [&+div]:border-l [&+div]:border-border">
+      <p className="flex justify-center text-[24px] font-bold leading-none tabular-nums">{from ? <Roll from={from[k]} to={wk[k]} s={s} /> : wk[k]}</p>
       <p className="mt-1.5 text-[14px] text-muted-foreground">{unit}</p>
     </div>
   );
@@ -75,6 +80,7 @@ function Weeks({ wk, from, s = 1, at, down, first }: { wk: Wk; from?: Wk; s?: nu
         {fig("km", "km run")}
         {fig("kg", "kg lifted")}
       </div>
+      {wk.rows.length === 0 && <p className="border-t border-border py-5 text-center text-[16px] text-muted-foreground">No sessions shared this week</p>}
       <div style={{ opacity: from ? ease(s * 100, 100) : 1 }}>
         {wk.rows.map(([sport, name, day, big]) => {
           const I = sport === "run" ? RunIcon : LiftIcon;
@@ -107,25 +113,32 @@ const Who = ({ blocked }: { blocked?: boolean }) => (
       </span>
     </div>
     <div className="mt-3 flex items-center gap-4">
-      {/* Ours: the ring is what they train, half and half for both. */}
-      <span className={cn("rounded-full p-[3px]", !blocked && "bg-[conic-gradient(from_180deg,hsl(var(--lifting))_0deg_180deg,hsl(var(--running))_180deg_360deg)]")}>
-        {blocked ? (
-          <span className="flex size-[78px] items-center justify-center rounded-full bg-muted text-[30px] font-bold text-muted-foreground">N</span>
-        ) : (
-          <Face who="nina" className="size-[78px] border-[3px] border-background" />
+      {/* Ours: the ring is what they train, half and half for both, and a very
+          soft light of the same two colours behind it. */}
+      <span className="relative">
+        {!blocked && (
+          <span
+            className="absolute -inset-[58px] opacity-35 dark:opacity-45"
+            style={{ background: "radial-gradient(circle at 34% 50%, hsl(var(--lifting) / .55), transparent 62%), radial-gradient(circle at 66% 50%, hsl(var(--running) / .5), transparent 62%)", maskImage: "radial-gradient(circle, #000 30%, transparent 70%)" }}
+          />
         )}
+        <span className={cn("relative block rounded-full p-[3px]", !blocked && "bg-[conic-gradient(from_180deg,hsl(var(--lifting))_0deg_180deg,hsl(var(--running))_180deg_360deg)]")}>
+          {blocked ? (
+            <span className="flex size-[78px] items-center justify-center rounded-full bg-muted text-[30px] font-bold text-muted-foreground">N</span>
+          ) : (
+            <Face who="nina" className="size-[78px] border-[3px] border-background" />
+          )}
+        </span>
       </span>
-      <div className="min-w-0 flex-1">
-        <h1 className="text-[29px] font-bold leading-tight">Nina Falk</h1>
-        <p className="mt-0.5 text-[15px] text-muted-foreground">
+      <div className="relative min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <h1 className="text-[27px] font-bold leading-tight">Nina Falk</h1>
+          <span className="chip-edge flex h-10 items-center rounded-full bg-muted px-4 text-[15px] font-semibold">{blocked ? "Unblock" : "Following"}</span>
+        </div>
+        <p className="mt-1 text-[15px] text-muted-foreground">
           <b className="text-foreground">48</b> followers · <b className="text-foreground">61</b> following
         </p>
       </div>
-    </div>
-    <div className="mt-3.5 flex items-center gap-2.5">
-      <Btn kind="quiet" className="!h-[46px] flex-1">
-        {blocked ? "Unblock" : "Following"}
-      </Btn>
     </div>
     {!blocked && (
       <p className="mt-3 inline-flex min-h-[34px] items-center gap-1.5 rounded-[17px] bg-running/12 px-3 py-1.5 text-[14px] leading-snug font-semibold text-running-strong">
@@ -135,8 +148,11 @@ const Who = ({ blocked }: { blocked?: boolean }) => (
   </>
 );
 const Head = () => (
-  <div className="mb-2.5 mt-5 flex items-baseline justify-between">
-    <h2 className="text-[20px] font-bold">Shared weeks</h2>
+  <div className="mb-2.5 mt-5 flex items-end justify-between">
+    <div>
+      <h2 className="text-[20px] font-bold leading-tight">Shared training</h2>
+      <p className="text-[14px] text-muted-foreground">Last 12 weeks</p>
+    </div>
     <span className="flex items-center gap-1.5 text-[14px] text-muted-foreground">
       <Mark k="R" s={10} /> Run <span className="w-1" /> <Mark k="L" s={11} /> Lift
     </span>
@@ -208,14 +224,14 @@ export const SOnow = () => (
   </Shell>
 );
 export const SObefore = () => (
-  <Shell scroll={150}>
+  <Shell scroll={110}>
     <Who />
     <Head />
     <Weeks wk={BEFORE} at={10} />
   </Shell>
 );
 export const SOrest = () => (
-  <Shell scroll={700}>
+  <Shell scroll={650}>
     <Who />
     <Head />
     <Weeks wk={NOW} at={11} first />
@@ -241,19 +257,42 @@ export const SOsmall = () => (
     <Weeks wk={NOW} at={11} first />
   </Shell>
 );
-/* The moving picture: one week back. */
+export const SOempty = () => (
+  <Shell>
+    <Who />
+    <Head />
+    <Weeks wk={NONE} at={7} />
+  </Shell>
+);
+/* The moving picture: a finger slides back three weeks, then a tap on one. */
 export const SOmove = () => {
   const t = useT();
-  const A = 1100,
-    B = 2900;
-  const back = t >= A && t < B;
-  const s = t < A ? 1 : t < B ? spring(t - A) : spring(t - B);
-  const at = t < B ? 11 - spring(t - A) : 10 + spring(t - B);
+  const steps: [number, number][] = [
+    [1000, 10],
+    [1350, 9],
+    [1700, 8],
+    [3300, 10],
+  ];
+  let i = 11,
+    was = 11,
+    s = 1,
+    at = 11;
+  for (const [ms, to] of steps)
+    if (t >= ms) {
+      was = i;
+      i = to;
+      s = spring(t - ms);
+      at += (to - was) * s;
+    }
+  const finger = t > 850 && t < 2300 ? Math.min(1, (t - 850) / 120) * (t > 2150 ? 1 - (t - 2150) / 150 : 1) : 0;
   return (
     <Shell>
       <Who />
       <Head />
-      <Weeks wk={back ? BEFORE : NOW} from={t < A ? undefined : back ? NOW : BEFORE} s={s} at={at} first={!back} down={press(t, A - 90, A)} />
+      <div className="relative">
+        <Weeks wk={OF[i]} from={i === 11 ? undefined : OF[was]} s={s} at={at} first={i === 11} />
+        <span className="absolute top-[98px] size-[44px] rounded-full bg-foreground/25 ring-1 ring-foreground/40" style={{ left: 32 + (at + 0.5) * 25.4 - 22, opacity: finger }} />
+      </div>
     </Shell>
   );
 };
