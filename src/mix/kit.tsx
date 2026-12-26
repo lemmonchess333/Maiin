@@ -420,7 +420,7 @@ export function Dial({
   return (
     <div className="relative shrink-0" style={{ width: size, height: size * 0.9 }}>
       <svg viewBox="0 0 200 180" className="absolute inset-0 h-full w-full" fill="none" strokeLinecap="round">
-        <path d={arc(r, A, B)} stroke="hsl(var(--track-fill))" strokeWidth={w} />
+        <path d={arc(r, A, B)} stroke="hsl(var(--muted-foreground) / .27)" strokeWidth={w} />
         <path d={arc(r, A, at)} stroke="hsl(var(--nutrition))" strokeWidth={w} />
         {ticks &&
           Array.from({ length: 25 }, (_, i) => {
