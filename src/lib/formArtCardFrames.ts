@@ -51,6 +51,7 @@ export const CARD_FRAMES: Readonly<Record<string, number>> = {
   "front-squat": 4,
   "glute-bridge": 3,
   "glute-ham-raise": 4,
+  "goblet-box-squat": 3,
   "goblet-squat": 4,
   "hack-squat": 3,
   "hammer-curl": 3,

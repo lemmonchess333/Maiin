@@ -38,7 +38,14 @@ hand showed its palm side again; it is
 the Pendlay row's [near hand](releases/2026-12-25-pendlay-hand/README.md), which was a
 second right hand.
 
-All **152 sets** are owner releases with findings
+The Goblet Squat to Bench got its first drawings the next day, and three sets
+had their purple put right before their videos were made
+([records](releases/2026-12-25-bench-squat-and-colours/README.md)). The last hands
+that were the wrong hand, or had no thumb, were found by looking at every hand
+of every lift, and redrawn: [two](releases/2026-12-25-curl-and-row-hands/README.md) in the
+next batch of videos and [six](releases/2026-12-25-six-hands/README.md) elsewhere.
+
+All **153 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
 nobody has signed the eleven strict checks on the new files. A later strict
 approval of a set takes over from its owner release.
@@ -218,7 +225,9 @@ before its own review date. An ordinary owner record without this field
 cannot withdraw approval. Equal eligible decision timestamps are rejected.
 Every historical approval is still validated and preserved. A later genuine
 strict approval takes the row back. Until then the generated row is the newest
-such owner release, with its status. Owner authorization does not certify any
+such owner release, with its status. A set that has never had a strict
+approval has nothing to supersede: its owner record says
+`withoutPriorApproval: true` instead, and is refused if an approval exists. Owner authorization does not certify any
 of the eleven strict review checks.
 
 ## Production commands
