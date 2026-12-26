@@ -73,6 +73,11 @@ export interface WorkoutExercise {
    *  group, 2 for its second. Absent for an exercise done on its own, and
    *  on every workout before supersets. */
   superset?: number;
+  /** The lift's own weight, where the plan had it lighter that day (a
+   *  lighter week, a race's weeks, an easier session): what a later swap
+   *  or Add reads instead of the lighter one (`fullLoadOf`). Absent for a
+   *  lift asked for at its own weight. */
+  lighterThan?: import("@/features/program/fullLoad").LighterThan;
 
   caloriesBurned: number;
   // Cardio-specific (optional)
@@ -159,6 +164,10 @@ export type WorkoutWindow =
   | { since: string; until?: string; cap?: number }
   | { latest: number; before?: string }
   | { all: true };
+
+/** The newest workouts, as the screens that need the latest state read them
+ *  (`useWorkouts`' "recent"). One object, so they share one stream. */
+export const RECENT_WORKOUTS: WorkoutWindow = { latest: 50 };
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 

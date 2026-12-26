@@ -128,6 +128,15 @@ describe("pullUpBar (Lift4 (11))", () => {
   });
 });
 
+describe("pullUps (H5)", () => {
+  it("keeps 0, 1 or 5, and drops anything else", () => {
+    for (const pullUps of [0, 1, 5])
+      expect(sanitizeProfileData({ pullUps })).toEqual({ pullUps });
+    for (const pullUps of [3, "5", null, true, -1])
+      expect(sanitizeProfileData({ pullUps })).toEqual({});
+  });
+});
+
 describe("raceLegTrim (Lift4 (10))", () => {
   it("keeps a yes or a no, and drops anything else", () => {
     expect(sanitizeProfileData({ raceLegTrim: true })).toEqual({
@@ -458,11 +467,13 @@ describe("sanitizeProfileData — enum fields", () => {
     const out = sanitizeProfileData({
       sex: "male",
       activityLevel: "moderate",
+      activityLevelSource: "plan",
       preferredWeightUnit: "kg",
       runMode: "race_prep",
     });
     expect(out.sex).toBe("male");
     expect(out.activityLevel).toBe("moderate");
+    expect(out.activityLevelSource).toBe("plan");
     expect(out.preferredWeightUnit).toBe("kg");
     expect(out.runMode).toBe("race_prep");
   });
@@ -471,11 +482,13 @@ describe("sanitizeProfileData — enum fields", () => {
     const out = sanitizeProfileData({
       sex: "non-binary",
       activityLevel: "olympic",
+      activityLevelSource: "coach",
       preferredWeightUnit: "stones",
       runMode: "freestyle",
     });
     expect(out.sex).toBeUndefined();
     expect(out.activityLevel).toBeUndefined();
+    expect(out.activityLevelSource).toBeUndefined();
     expect(out.preferredWeightUnit).toBeUndefined();
     expect(out.runMode).toBeUndefined();
   });

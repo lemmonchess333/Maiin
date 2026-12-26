@@ -47,6 +47,7 @@ function shapeOf(
     ...slot,
     liftMinutes: minutes(i)[0],
     runMinutes: minutes(i)[1],
+    runKm: minutes(i)[1] / 6,
     liftSessions: 3,
     runs: 4,
     longKm: 10,

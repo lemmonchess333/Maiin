@@ -113,6 +113,7 @@ export default function AddLiftingFlow({
   const [pullUpBar, setPullUpBar] = useState(
     profile.pullUpBar ?? pullUpBarWhenChosen(profile.equipment)
   );
+  const [pullUps, setPullUps] = useState(profile.pullUps);
   const [smallPlates, setSmallPlates] = useState(
     programState?.settings?.smallPlates === true
   );
@@ -140,6 +141,7 @@ export default function AddLiftingFlow({
             equipment,
             barbellAtHome,
             pullUpBar,
+            pullUps,
             smallPlates,
             experience,
             injuries,
@@ -157,6 +159,7 @@ export default function AddLiftingFlow({
       equipment,
       barbellAtHome,
       pullUpBar,
+      pullUps,
       smallPlates,
       experience,
       injuries,
@@ -288,6 +291,8 @@ export default function AddLiftingFlow({
             onBarbellAtHomeChange={setBarbellAtHome}
             pullUpBar={pullUpBar}
             onPullUpBarChange={setPullUpBar}
+            pullUps={pullUps}
+            onPullUpsChange={setPullUps}
             smallPlates={smallPlates}
             onSmallPlatesChange={setSmallPlates}
             liftUnit={liftUnit}

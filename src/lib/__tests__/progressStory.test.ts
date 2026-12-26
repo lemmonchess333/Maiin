@@ -107,6 +107,44 @@ describe("stronger", () => {
     );
   });
 
+  it("counts no lift as stronger for climbing back after a marathon", () => {
+    // Half in race week and the week after, then up to the old weight.
+    const held = (daysAgo: number, share: number) => {
+      const workout = lifted(
+        daysAgo,
+        BASE.map(([name, kg, reps]) => [name, kg * share, reps] as const)
+      );
+      return {
+        ...workout,
+        exercises: workout.exercises!.map((ex, i) => ({
+          ...ex,
+          lighterThan: { weightKg: BASE[i][1], reps: BASE[i][2] },
+        })),
+      };
+    };
+    const told = (back: Sets) =>
+      story({
+        workouts: [
+          ...daysOn(83, 56, THREE).map((n) => lifted(n, BASE)),
+          ...daysOn(55, 28, THREE).map((n) => held(n, 0.5)),
+          ...daysOn(27, 14, THREE).map((n) => held(n, 0.9)),
+          ...daysOn(13, 0, THREE).map((n) => lifted(n, back)),
+        ],
+      })!;
+    const back = told(BASE);
+    expect(back.kind).not.toBe("stronger");
+    expect(back.liftsUp).toBe(0);
+    // And none as down on the way there.
+    expect(
+      story({
+        workouts: [
+          ...daysOn(83, 28, THREE).map((n) => lifted(n, BASE)),
+          ...daysOn(27, 0, THREE).map((n) => held(n, 0.9)),
+        ],
+      })!.lifts.filter((l) => l.direction !== "level")
+    ).toEqual([]);
+  });
+
   it("lights only the muscles of the lifts that went up", () => {
     const s = story({ workouts: months(BASE, UP) })!;
     const lit =

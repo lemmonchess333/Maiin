@@ -37,6 +37,7 @@ import {
   isRollingGoal,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
+import type { PullUps } from "@/features/program/programLabels";
 import { MAX_RACE_CLIMB_M } from "@/features/program/runPlanTiming";
 import { logger } from "@/lib/logger";
 import { readString, remove, writeJson } from "@/lib/localStore";
@@ -213,6 +214,8 @@ export interface OnboardingDraft {
   /** A pull-up bar beside a home gym's, a minimal or a no-equipment
    *  setup's kit (Lift4 (11)). */
   pullUpBar?: boolean;
+  /** How many pull-ups they can do (H5); absent until answered. */
+  pullUps?: PullUps;
   smallPlates?: boolean;
   /** The days that usually suit them (Eng1 call 2), 0 = Sunday to 6 =
    *  Saturday: the week is laid on these. Absent or empty: "Lay it out for
@@ -338,6 +341,7 @@ export function isValidDraft(
       oneOf(DRAFT_SESSION_MINUTES, d.sessionMinutes)) &&
     (d.barbellAtHome === undefined || typeof d.barbellAtHome === "boolean") &&
     (d.pullUpBar === undefined || typeof d.pullUpBar === "boolean") &&
+    (d.pullUps === undefined || oneOf([0, 1, 5], d.pullUps)) &&
     (d.smallPlates === undefined || typeof d.smallPlates === "boolean") &&
     (d.raceLegTrim === undefined || typeof d.raceLegTrim === "boolean") &&
     (d.trainingDays === undefined ||

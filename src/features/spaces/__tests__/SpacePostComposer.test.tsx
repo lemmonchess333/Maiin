@@ -26,6 +26,11 @@ import {
 
 const h = vi.hoisted(() => ({
   profile: { displayName: "Sam", uid: "viewer" } as Record<string, unknown>,
+  user: {
+    uid: "viewer",
+    emailVerified: true,
+    providerData: [{ providerId: "password" }],
+  },
 }));
 
 vi.mock("firebase/firestore");
@@ -40,7 +45,7 @@ vi.mock("@/lib/toast", () => ({
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
-    user: { uid: "viewer", emailVerified: true },
+    user: h.user,
     profile: h.profile,
   }),
   useUid: () => "viewer",
@@ -244,6 +249,34 @@ describe("SpacePostComposer — a run's route", () => {
     const post = await postAndRead();
     expect(post.activity).toMatchObject({ type: "run", distance: 10000 });
     expect(post.activity).not.toHaveProperty("routePreview");
+  });
+});
+
+describe("SpacePostComposer — a post that is refused", () => {
+  afterEach(() => {
+    h.user.emailVerified = true;
+  });
+
+  // The rules refuse a non-member and an unverified address alike. Verified,
+  // it is the Space; unverified, only while the launch is still checking.
+  it.each([
+    [
+      "permission-denied",
+      true,
+      "Couldn’t post. Check you’ve joined the space.",
+    ],
+    ["permission-denied", false, "Couldn’t post. Try again."],
+    ["unavailable", true, "Couldn’t post. Try again."],
+  ])("%s, verified %s: %s", async (code, verified, message) => {
+    h.user.emailVerified = verified;
+    failNextFirestore("addDoc", { code });
+    renderComposer({ sessions: [] });
+    fireEvent.change(screen.getByPlaceholderText(/share|mind|write/i), {
+      target: { value: "Hello" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Post to space" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(unfiredFailures()).toEqual([]);
   });
 });
 

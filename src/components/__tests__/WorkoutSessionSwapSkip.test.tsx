@@ -498,6 +498,37 @@ describe("Swap for today", () => {
     });
   });
 
+  /* Race week had the dumbbells at half. Saved as their own weight, the
+     next swap took them for it, and a lighter slot a share of them. */
+  it("starts a lift last done in a lighter week from its own weight", async () => {
+    h.user = { uid: "race-user" };
+    seedFirestore({
+      "users/race-user/workouts/last": {
+        completionId: "last",
+        date: "2026-09-01",
+        createdAt: { seconds: 1, nanoseconds: 0 },
+        exercises: [
+          {
+            exerciseId: "db-bench",
+            exerciseName: "Dumbbell Bench Press",
+            sets: [1, 2].map(() => ({ weightKg: 16, reps: 8 })),
+            lighterThan: { weightKg: 32, reps: 8 },
+          },
+        ],
+      },
+    });
+    openSession(60);
+    await vi.waitFor(() =>
+      expect(readsAt("users/race-user/workouts").length).toBeGreaterThan(0)
+    );
+    await swapBench();
+    expect(
+      screen
+        .getAllByRole("spinbutton", { name: /weight$/ })
+        .map((field) => (field as HTMLInputElement).value)
+    ).toContain("32");
+  });
+
   /* Audit H18: the swapped-in lift's weight, moved to the slot's reps,
      lands on the lifter's own kit. An lb lifter with no body weight on
      their profile had it on kg steps: 40 lb x 5 for 8 reps came in at

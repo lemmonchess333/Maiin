@@ -34,6 +34,15 @@ describe("validateSet — reps", () => {
     if (!r.ok) expect(r.message).toContain("at least one rep");
   });
 
+  it("takes zero reps on a bodyweight lift alone, load added or not (H5)", () => {
+    for (const weight of [0, 10, ""])
+      expect(validateSet({ reps: 0, weight, isBodyweight: true }).ok).toBe(
+        true
+      );
+    for (const equipment of ["Barbell", "Dumbbells", "Cable Machine"])
+      expect(validateSet({ reps: 0, weight: 20, equipment }).ok).toBe(false);
+  });
+
   it("blocks reps > 100", () => {
     const r = validateSet({ reps: 200, weight: 50 });
     expect(r.ok).toBe(false);

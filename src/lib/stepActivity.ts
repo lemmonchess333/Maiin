@@ -25,6 +25,10 @@
  *     walking and running, never lifting, so a week of lifting with few
  *     steps says nothing about whether the stored level is too high.
  *     A move up is always offered: steps only ever undercount.
+ *   - Never a level below the one the plan's own training works out at
+ *     (`trainingActivityLevel.ts`). That level counts the plan's running,
+ *     and the plan's offer would ask for it back: the two would trade
+ *     places each Monday.
  *   - "Keep" hides the offer for `STEP_OFFER_DISMISS_DAYS`.
  *
  * Steps never become a kcal figure here (ADR-0007): they choose a level,
@@ -84,7 +88,7 @@ export const STEP_OFFER_DISMISS_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /** The words the offer uses for each level. Settings' longer labels
- *  (`ACTIVITY_LABELS`) describe training days, not steps. */
+ *  (`ACTIVITY_LABELS`) describe training, not steps. */
 export const ACTIVITY_SHORT_NAMES: Readonly<Record<ActivityLevel, string>> = {
   sedentary: "Sedentary",
   light: "Light",
@@ -205,6 +209,8 @@ export function stepActivityOffer(input: {
   liftDays: readonly string[];
   dismissedAtMs: number | null | undefined;
   nowMs: number;
+  /** The level the plan's training works out at; absent with no plan. */
+  planLevel?: ActivityLevel | null;
 }): StepActivityOffer | null {
   if (isStepOfferDismissed(input.dismissedAtMs, input.nowMs)) return null;
   const week = lastFullStepWeek(input.todayKey);
@@ -213,6 +219,12 @@ export function stepActivityOffer(input: {
   const from = input.storedLevel ?? "moderate";
   if (stepsAgreeWith(from, avg.average)) return null;
   const to = activityLevelForSteps(avg.average);
+  if (
+    input.planLevel &&
+    ACTIVITY_LEVEL_ORDER.indexOf(to) <
+      ACTIVITY_LEVEL_ORDER.indexOf(input.planLevel)
+  )
+    return null;
   const direction =
     ACTIVITY_LEVEL_ORDER.indexOf(to) > ACTIVITY_LEVEL_ORDER.indexOf(from)
       ? "up"
@@ -231,19 +243,23 @@ export function stepActivityOffer(input: {
   };
 }
 
+/** The words on the activity level offer's card, whether the steps ask
+ *  (`stepActivityOfferWords`) or the plan (`planLevelOfferWords`). */
+export interface ActivityOfferWords {
+  heading: string;
+  line: string;
+  target: string | null;
+  caveat: string | null;
+  accept: string;
+  keep: string;
+}
+
 /** The card's words, apart from its drawing so each case is tested. */
 export function stepActivityOfferWords(
   offer: StepActivityOffer,
   targets: { now: number; next: number },
   format: { steps: (n: number) => string; kcal: (n: number) => string }
-): {
-  heading: string;
-  line: string;
-  target: string;
-  caveat: string | null;
-  accept: string;
-  keep: string;
-} {
+): ActivityOfferWords {
   const from = ACTIVITY_SHORT_NAMES[offer.from];
   const to = ACTIVITY_SHORT_NAMES[offer.to];
   const diff = Math.round(targets.next - targets.now);

@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { THEME } from "@/lib/theme";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
+import { needsEmailVerification } from "@/lib/emailVerificationGate";
 import VerifyEmailNotice from "@/components/social/VerifyEmailNotice";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
@@ -231,9 +232,19 @@ export default function SpacePostComposer({
     try {
       await write;
       finish("Posted");
-    } catch {
+    } catch (err) {
       haptic("error");
-      toast.error("Couldn’t post. Check you’ve joined the space.");
+      // The rules refuse someone who has not joined and someone unverified
+      // alike, and the gate lets the second through while the launch is still
+      // checking the account. Anything else is not about the Space.
+      const notJoined =
+        (err as { code?: unknown } | null)?.code === "permission-denied" &&
+        !needsEmailVerification(user);
+      toast.error(
+        notJoined
+          ? "Couldn’t post. Check you’ve joined the space."
+          : "Couldn’t post. Try again."
+      );
     } finally {
       setBusy(false);
     }

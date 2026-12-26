@@ -77,4 +77,11 @@ describe("a bodyweight lift on a fixed target", () => {
     expect(out.reps).toBe(20);
     expect(out.notes).toMatch(/add load/i);
   });
+
+  it("asks for the top once every set did it or more, not what it asked before (H4)", () => {
+    for (const done of [20, 21, 30])
+      expect(session(pullUps(), Array(4).fill(done)).reps, String(done)).toBe(
+        20
+      );
+  });
 });

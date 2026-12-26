@@ -110,13 +110,13 @@ export function weekRoleNote(
   }
 
   if (week.lighter && week.runStepBack && hasLift && hasRun) {
-    return "Step-back week: half lifting sets and lighter running to absorb recent load.";
+    return "Step-back week: fewer lifting sets and lighter running to absorb recent load.";
   }
 
   if (week.lighter && hasLift) {
     return hasRun
-      ? "Lighter lifting week: half sets at working weights while running stays on track."
-      : "Lighter week: half sets at working weights to clear fatigue and lock in strength.";
+      ? "Lighter lifting week: fewer sets at working weights while running stays on track."
+      : "Lighter week: fewer sets at working weights to clear fatigue and lock in strength.";
   }
 
   if (week.runStepBack && hasRun) {

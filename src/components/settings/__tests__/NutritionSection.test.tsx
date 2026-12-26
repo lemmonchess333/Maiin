@@ -20,7 +20,10 @@ import {
 import NutritionSection from "../NutritionSection";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ActivityLevel } from "@/lib/tdee";
-import type { GoalWeightPlan } from "@/lib/goalWeightPlan";
+import {
+  buildActivityLevelPersistPayload,
+  type GoalWeightPlan,
+} from "@/lib/goalWeightPlan";
 import { calculateTDEE } from "@/lib/tdee";
 import {
   offsetFromWeeklyRate,
@@ -37,6 +40,14 @@ const goalPlan: GoalWeightPlan = {
   dailyOffset: 550,
   effectiveRateKgPerWeek: 0.5,
 } as GoalWeightPlan;
+
+const training = vi.hoisted(() => ({ planned: null as unknown }));
+vi.mock("@/hooks/usePlannedTraining", () => ({
+  usePlannedTraining: () => ({ planned: training.planned, pending: false }),
+}));
+afterEach(() => {
+  training.planned = null;
+});
 
 const DEFAULT_TDEE: TDEEResult = {
   bmr: 1600,
@@ -254,6 +265,96 @@ function renderSection(
   );
   return { setWeeklyRateKg };
 }
+
+describe("NutritionSection — whose activity level it is (G1)", () => {
+  const RUNNER = {
+    uid: "u-1",
+    weightKg: 62,
+    heightCm: 165,
+    birthYear: 1993,
+    sex: "female",
+    activityLevel: "light",
+    activityLevelSource: "chosen",
+  };
+  const planned = { runs: 5, runKm: 45, liftDays: 0, sessionMinutes: null };
+
+  function setup(profile: object, activityLevel: ActivityLevel) {
+    training.planned = planned;
+    const updateProfile = vi.fn(
+      async (_data: Partial<UserProfile>) =>
+        ({ ok: true }) as UpdateProfileResult
+    );
+    render(
+      <NutritionSection
+        profile={profile as UserProfile}
+        age={33}
+        setAge={vi.fn()}
+        activityLevel={activityLevel}
+        setActivityLevel={vi.fn()}
+        currentKg={62}
+        goalWeightKg={62}
+        setGoalWeightKg={vi.fn()}
+        weeklyRateKg={0.5}
+        setWeeklyRateKg={vi.fn()}
+        goalPlan={goalPlan}
+        tdee={DEFAULT_TDEE}
+        updateProfile={updateProfile}
+        inline
+      />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Daily burn calculator/ })
+    );
+    return updateProfile;
+  }
+
+  it("says what a level from the plan was set for, with nothing to press", () => {
+    setup({ ...RUNNER, activityLevelSource: "plan" }, "moderate");
+    expect(
+      screen.getByText("Set for 5 runs a week, about 45 km.")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Use my plan’s level" })
+    ).toBeNull();
+  });
+
+  it("says a picked level is theirs, and gives the plan's back in one tap", async () => {
+    const updateProfile = setup(RUNNER, "light");
+    expect(
+      screen.getByText(
+        "You chose this level. Your plan has 5 runs a week, about 45 km, which works out at Moderate."
+      )
+    ).toBeInTheDocument();
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Use my plan’s level" })
+      )
+    );
+    // The target goes with it in one save, so nothing stands between the two
+    // for the drift notice to read as a change of body.
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(updateProfile).toHaveBeenCalledWith(
+      buildActivityLevelPersistPayload(RUNNER as never, "moderate", "plan")
+        .payload
+    );
+  });
+
+  it("a level picked here is the person's from then on", async () => {
+    const updateProfile = setup(
+      { ...RUNNER, activityLevelSource: "plan" },
+      "moderate"
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
+    );
+    expect(updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        activityLevel: "active",
+        activityLevelSource: "chosen",
+      })
+    );
+  });
+});
 
 describe("NutritionSection — calories read as the rest of the app writes them", () => {
   it("prints the target chain in kcal with thousands grouped, like Home's target line", () => {

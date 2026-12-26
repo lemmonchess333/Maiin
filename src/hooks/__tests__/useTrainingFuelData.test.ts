@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { Timestamp } from "firebase/firestore";
+import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import { useTrainingFuelData } from "../useTrainingFuelData";
 import {
   flushSnapshots,
@@ -56,7 +57,9 @@ it("shares its subscriptions and live corrections until the last consumer leaves
   seedFirestore({ [WORKOUT]: { date: TODAY, totalCalories: 175 } });
   const reopened = renderHook(() => useTrainingFuelData("u1", TODAY));
   await flushSnapshots();
-  expect(subscriptions()).toHaveLength(8);
+  // The session streams outlive their last reader for a few minutes, live,
+  // so only the plan is opened again and the correction is already here.
+  expect(subscriptions()).toHaveLength(5);
   expect(reopened.result.current.workouts[0].totalCalories).toBe(175);
   expect(writeLog()).toEqual([]);
 });
@@ -74,11 +77,13 @@ it("clears account data on sign-out and refreshes the rolling window on a new da
   await flushSnapshots();
   expect(view.result.current.workouts).toHaveLength(2);
   view.rerender({ uid: null, today: TODAY });
+  act(() => dropLingeringStreams(null));
   expect(view.result.current.workouts).toEqual([]);
   expect(view.result.current.program).toBeNull();
   expect(view.result.current.workoutsLoaded).toBe(false);
   expect(subscriptions()).toHaveLength(4);
 
+  act(() => dropLingeringStreams("u2"));
   view.rerender({ uid: "u2", today: TODAY });
   await flushSnapshots();
   expect(view.result.current.workouts).toEqual([
@@ -86,6 +91,7 @@ it("clears account data on sign-out and refreshes the rolling window on a new da
   ]);
   expect(view.result.current.program).toBeNull();
 
+  act(() => dropLingeringStreams("u1"));
   view.rerender({ uid: "u1", today: "2026-09-16" });
   await flushSnapshots();
   expect(view.result.current.workouts).toEqual([

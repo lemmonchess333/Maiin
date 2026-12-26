@@ -172,6 +172,36 @@ describe("a swap at Finish", () => {
     }
   });
 
+  /* Its weight and its way back stay, and the slot has been trained in: the
+     next stand-in there goes on from the last one, not from the start. */
+  it("only ends the rest a lift was down for, when a set was done", () => {
+    const state = plan();
+    const lowered = {
+      exerciseId: "bench-press",
+      from: 110,
+      unit: "kg" as const,
+      target: 5,
+      shown: true as const,
+    };
+    state.workouts[0].exercises[0] = {
+      ...bench(state),
+      lowered: { ...lowered, rested: "race" },
+    };
+    const swaps = [{ index: 0, keep: false }];
+    const done = session(state, swaps);
+    expect(bench(applySessionProgression(state, 0, done))).toEqual({
+      ...bench(state),
+      // Lifted since, and still climbing back to where it was.
+      lowered: { ...lowered, rested: "race", lifted: true },
+    });
+    // Not with nothing lifted, nor in a lighter week, as the lift's own
+    // session wouldn't there.
+    const idle = { ...done, setLogs: [[], done.setLogs[1]] };
+    expect(bench(applySessionProgression(state, 0, idle))).toBe(bench(state));
+    const light = { ...state, currentPhase: "deload" };
+    expect(bench(applySessionProgression(light, 0, done))).toBe(bench(state));
+  });
+
   it("puts a kept swap in the lift's place, moved by today's sets", () => {
     const state = plan();
     const next = applySessionProgression(

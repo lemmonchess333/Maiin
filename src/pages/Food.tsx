@@ -12,6 +12,8 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import GuideHint from "@/components/guide/GuideHint";
 import { useGuideHint } from "@/hooks/useGuideHint";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
+import type { TrainingTimelineSession } from "@/lib/foodTimelineSessions";
 import { foodComposerBody, hintDue } from "@/lib/firstGuide";
 import { useDailyLogs } from "@/hooks/useFirestore";
 import { useAuth, useUid } from "@/lib/auth";
@@ -36,6 +38,7 @@ const ManualFoodLogger = lazyRetry(() =>
     default: m.ManualFoodLogger,
   }))
 );
+import { recentMealsWindow } from "@/lib/recentMealsWindow";
 import { useMeals, type Meal, type MealItem } from "@/hooks/useMeals";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useDaySwipe } from "@/hooks/useDaySwipe";
@@ -278,7 +281,7 @@ export default function Food() {
     }
     return todayStr;
   }, [searchParams, minDateStr, todayStr]);
-  const setSelectedDate = (next: string) => {
+  const setSelectedDate = useLatestCallback((next: string) => {
     setSearchParams(
       (params) => {
         const updated = new URLSearchParams(params);
@@ -288,7 +291,7 @@ export default function Food() {
       },
       { replace: true }
     );
-  };
+  });
   const [scanOpen, setScanOpen] = useState(false);
   /* Each Scan tap starts a fresh scanner session. The analyzer stays
      mounted after its camera is closed with the X, so a tap that toggled
@@ -352,6 +355,10 @@ export default function Food() {
   // sheet is a drill-down for review, not an editing surface.
   const [heroSheetOpen, setHeroSheetOpen] = useState(false);
   const [heroSheetUsed, setHeroSheetUsed] = useState(false);
+  const openHeroSheet = useCallback(() => {
+    setHeroSheetUsed(true);
+    setHeroSheetOpen(true);
+  }, []);
   /* Fetch the tap-opened sheets once the page is up (see their loaders). */
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -466,7 +473,6 @@ export default function Food() {
   >(() => new Map());
 
   const [offResults, setOffResults] = useState<OFFResult[]>([]);
-  const [, setOffLoading] = useState(false);
   /* OFF API outcome for the most recent query — surfaces inline
      fallback states in the suggestions dropdown so the user
      understands "we searched and there's nothing" vs "you haven't
@@ -581,10 +587,7 @@ export default function Food() {
     addDays(parseLocalDate(weekStartKey), -1),
     "yyyy-MM-dd"
   );
-  const recentMealsFrom = format(
-    addDays(parseLocalDate(todayStr), -30),
-    "yyyy-MM-dd"
-  );
+  const recentMealsFrom = recentMealsWindow(todayStr).from;
   const mealsFrom =
     dayBeforeWeek < recentMealsFrom ? dayBeforeWeek : recentMealsFrom;
   const {
@@ -676,7 +679,10 @@ export default function Food() {
     trackFoodEvent("food_initial_render_ms", { durationMs: Math.round(ms) });
     renderReportedRef.current = true;
   }, [mealsLoading]);
-  const todaysMeals = getMealsForDate(selectedDate);
+  const todaysMeals = useMemo(
+    () => getMealsForDate(selectedDate),
+    [getMealsForDate, selectedDate]
+  );
 
   const [prevDate, setPrevDate] = useState(selectedDate);
   const [dateDir, setDateDir] = useState<-1 | 0 | 1>(0);
@@ -999,7 +1005,6 @@ export default function Food() {
     setOffFailure(null);
     if (offSearchQuery === null) {
       setOffResults([]);
-      setOffLoading(false);
       /* Reset the inline empty state when the query clears so a
          stale "No matches" doesn't linger after the user has
          deleted their input. */
@@ -1017,7 +1022,6 @@ export default function Food() {
     const controller = new AbortController();
     if (offDebounceRef.current) clearTimeout(offDebounceRef.current);
     offDebounceRef.current = setTimeout(async () => {
-      setOffLoading(true);
       try {
         const res = await fetch(
           `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(offSearchQuery)}&search_simple=1&action=process&json=1&page_size=4&fields=product_name,brands,nutriments,serving_size&lc=en&countries_tags_contains=en`,
@@ -1075,7 +1079,6 @@ export default function Food() {
         setOffEmpty(false);
         setOffFailure("failed");
       }
-      if (!cancelled) setOffLoading(false);
     }, 400);
     return () => {
       cancelled = true;
@@ -1763,6 +1766,20 @@ export default function Food() {
       duration: MEAL_UNDO_WINDOW_MS,
     });
   };
+
+  /* The diary's three handlers, each one function for the page's life, so a
+     letter typed in the box does not draw the day's rows again. */
+  const deleteDiaryRow = useLatestCallback(handleDeleteMeal);
+  const repeatDiaryRow = useLatestCallback(
+    (group: { id: string; foodName: string; meals: Meal[] }) =>
+      void handleRepeatMealGroup(group)
+  );
+  const openDiarySession = useLatestCallback(
+    (session: TrainingTimelineSession) =>
+      void navigate(
+        session.kind === "run" ? `/run/${session.id}` : `/workout/${session.id}`
+      )
+  );
 
   // Merged Quick Add source, for the meal being added to (Food11 call 7).
   //
@@ -2547,16 +2564,8 @@ export default function Food() {
             selectedDate={selectedDate}
             isToday={isToday}
             dailyTargets={dailyTargets}
-            dailyTotals={{
-              calories: dailyTotals.calories,
-              protein: dailyTotals.protein,
-              carbs: dailyTotals.carbs,
-              fat: dailyTotals.fat,
-            }}
-            onTapDrillDown={() => {
-              setHeroSheetUsed(true);
-              setHeroSheetOpen(true);
-            }}
+            dailyTotals={dailyTotals}
+            onTapDrillDown={openHeroSheet}
           />
           {/* Isolated as Home's strip is: a bad day's data costs the strip,
               not the diary under it. Not inside the hero: that is remounted
@@ -2575,11 +2584,7 @@ export default function Food() {
               key={`macros-${selectedDate}`}
               drawIn={heroDrawIn}
               dailyTargets={dailyTargets}
-              dailyTotals={{
-                protein: dailyTotals.protein,
-                carbs: dailyTotals.carbs,
-                fat: dailyTotals.fat,
-              }}
+              dailyTotals={dailyTotals}
             />
           )}
         </m.div>
@@ -3018,20 +3023,12 @@ export default function Food() {
             meals={visibleTodaysMeals}
             sessions={dayTrainingSessions}
             distanceUnit={distanceUnit}
-            onOpenSession={(session) =>
-              navigate(
-                session.kind === "run"
-                  ? `/run/${session.id}`
-                  : `/workout/${session.id}`
-              )
-            }
+            onOpenSession={openDiarySession}
             openRowId={openRowId}
             setOpenRowId={setOpenRowId}
-            onDelete={handleDeleteMeal}
+            onDelete={deleteDiaryRow}
             onEdit={setEditingGroup}
-            onRepeat={(group) => {
-              void handleRepeatMealGroup(group);
-            }}
+            onRepeat={repeatDiaryRow}
             isToday={isToday}
           />
         </div>

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { SettingsRow } from "@/components/settings/SettingsList";
 import { useSubscription } from "@/lib/subscription";
 import { useAuth } from "@/lib/auth";
+import { profileAge } from "@/lib/age";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
@@ -40,6 +41,8 @@ import { computeWeeklyCalorieBank } from "@/lib/weeklyCalorieBank";
 import { haptic } from "@/lib/haptic";
 
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
+/** Reads the plan, and is drawn only on a day with something burned. */
+const TrainingInTargetLine = lazyRetry(() => import("./TrainingInTargetLine"));
 
 interface DailyTotals {
   calories: number;
@@ -262,9 +265,11 @@ export default function HeroDrillDownSheet({
   const { isPro } = useSubscription();
   const { profile } = useAuth();
   const micros = resolveMicroTargets(profile?.sex, dailyTargets.finalTarget);
+  const age = profileAge(profile);
   const athleteTargets = useMemo(
-    () => resolveAthleteMicroTargets(profile?.sex, dailyTargets.finalTarget),
-    [profile?.sex, dailyTargets.finalTarget]
+    () =>
+      resolveAthleteMicroTargets(profile?.sex, dailyTargets.finalTarget, age),
+    [profile?.sex, dailyTargets.finalTarget, age]
   );
   const athleteMicroSummary = useMemo(
     () => (meals ? summarizeDayAthleteMicros(meals) : null),
@@ -722,9 +727,16 @@ export default function HeroDrillDownSheet({
                     </span>
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground leading-relaxed pt-1">
-                  Already counted in your target. No need to eat it back.
-                </p>
+                <Suspense
+                  fallback={
+                    <p
+                      aria-hidden="true"
+                      className="min-h-[1lh] text-xs leading-relaxed pt-1"
+                    />
+                  }
+                >
+                  <TrainingInTargetLine targets={dailyTargets} />
+                </Suspense>
               </div>
             </section>
           )}

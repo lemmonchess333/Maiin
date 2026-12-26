@@ -123,6 +123,43 @@ beforeEach(() => {
 afterEach(() => online.mockRestore());
 
 describe("liftWorkoutExercises", () => {
+  it("keeps the lift's own weight where the plan had it lighter", () => {
+    const own = (ran: ProgramExercise, planned?: ProgramExercise) =>
+      liftWorkoutExercises(
+        [ran],
+        [[done(8, ran.weight)]],
+        undefined,
+        undefined,
+        planned && [planned]
+      )[0].lighterThan;
+    // Race week, or a lighter week.
+    expect(own(exercise({ weight: 30, preDeloadWeight: 60 }))).toEqual({
+      weightKg: 60,
+      reps: 8,
+    });
+    // On its way back after a race or a break.
+    const lowered = {
+      exerciseId: "bench-press",
+      from: 60,
+      unit: "kg" as const,
+      target: 8,
+    };
+    expect(
+      own(exercise({ weight: 55, lowered: { ...lowered, rested: "race" } }))
+    ).toEqual({ weightKg: 60, reps: 8, climbing: true });
+    // "Easier today" is lighter than the plan's copy of the lift.
+    expect(own(exercise({ weight: 50 }), BENCH)).toEqual({
+      weightKg: 60,
+      reps: 8,
+      easier: true,
+    });
+    // Two misses say what the person can lift, and so does the plan.
+    expect(own(exercise({ weight: 55, lowered }))).toBeUndefined();
+    expect(own(BENCH, BENCH)).toBeUndefined();
+    // Another lift's weight says nothing of this one.
+    expect(own(BENCH, exercise({ ...CURL, weight: 90 }))).toBeUndefined();
+  });
+
   it("records the sets done against the prescription, and how many were planned", () => {
     const [bench, curl] = liftWorkoutExercises(
       [BENCH, CURL],
@@ -369,6 +406,24 @@ describe("completeLift", () => {
     expect(
       allPaths().filter((path) => path.includes("/workouts/"))
     ).toHaveLength(1);
+  });
+
+  it("keeps a lighter lift's own weight in the queue, on the phone's list and in the save", async () => {
+    online.mockReturnValue(false);
+    await completeLift(
+      routineLift({ ran: [{ ...BENCH, preDeloadWeight: 120 }, CURL] })
+    );
+    const own = [{ lighterThan: { weightKg: 120, reps: 8 } }, {}];
+    const { withQueuedWorkouts } = await import("@/lib/savedWorkouts");
+    expect(withQueuedWorkouts("lifter", [], { all: true })).toMatchObject([
+      { exercises: own },
+    ]);
+    online.mockReturnValue(true);
+    const { flushQueue } = await import("@/lib/offlineQueue");
+    await flushQueue({} as Firestore, "lifter");
+    expect(readDoc("users/lifter/workouts/routine-c1")).toMatchObject({
+      exercises: own,
+    });
   });
 
   it("retains the exact payload before an online transaction can finish", async () => {

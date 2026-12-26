@@ -235,11 +235,13 @@ describe("DeloadBanner", () => {
     ).toBeNull();
   });
 
-  it("active copy describes the one recipe: half the sets, same weights", () => {
+  it("active copy describes the one recipe: fewer sets, same weights", () => {
     render(<DeloadBanner visible weekKey="w20" deloadActive />);
     expect(
-      screen.getByText(/Half the sets this week, at the same weights/i)
+      screen.getByText(/Fewer sets this week, at the same weights/i)
     ).toBeInTheDocument();
+    // Three sets become two: no lighter week takes half.
+    expect(screen.queryByText(/half the sets/i)).toBeNull();
     expect(screen.queryByText(/lighter weights/i)).toBeNull();
   });
 
@@ -335,7 +337,7 @@ describe("DeloadBanner — the race's final weeks", () => {
     expect(screen.getByRole("region", { name: "Taper" })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Half the sets this week, at the same weights, so you reach the race fresh."
+        "Fewer sets this week, at the same weights, so you start the race fresh."
       )
     ).toBeInTheDocument();
   });
@@ -357,7 +359,73 @@ describe("DeloadBanner — the race's final weeks", () => {
         "One short session this week, with nothing heavy for your legs, at least three days before the race."
       )
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Half the sets/)).toBeNull();
+    expect(screen.queryByText(/Fewer sets/)).toBeNull();
+  });
+
+  it("says how long the legs have nothing heavy after a long race", () => {
+    const { rerender } = render(
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        legFree="Nothing heavy for your legs in the five days after a marathon."
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week while you recover from the race. Nothing heavy for your legs in the five days after a marathon. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
+    rerender(
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week while you recover from the race. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("says the legs are lighter in a taper soon after a long race", () => {
+    render(
+      <DeloadBanner
+        visible={false}
+        weekKey="w43"
+        deloadActive
+        raceWeek="taper"
+        legsBack
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week so you start the race fresh, with your leg lifts a little lighter after your last race."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("calls a run-only week the taper it is for a race two weeks off", () => {
+    const week = (nextRaceIn: number | null) => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        sport="run"
+        nextRaceIn={nextRaceIn}
+      />
+    );
+    const { rerender } = render(week(2));
+    expect(screen.getByRole("region", { name: "Taper" })).toBeInTheDocument();
+    rerender(week(null));
+    expect(
+      screen.getByRole("region", { name: "Recovery" })
+    ).toBeInTheDocument();
   });
 
   it("says why nothing is left to lift on the race's rest days", () => {
@@ -399,6 +467,31 @@ describe("DeloadBanner — the race's final weeks", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/while you recover from the race/)
+    ).toBeInTheDocument();
+  });
+
+  it("claims no more of the race than the plan knows", () => {
+    const week = (lastRace: "past" | "not-run") => (
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        lastRace={lastRace}
+      />
+    );
+    const { rerender } = render(week("past"));
+    expect(
+      screen.getByText(
+        "Fewer sets this week, after your race day. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
+    rerender(week("not-run"));
+    expect(
+      screen.getByRole("region", { name: "Lighter week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Fewer sets this week. The full plan is back next week.")
     ).toBeInTheDocument();
   });
 

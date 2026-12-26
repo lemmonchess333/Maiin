@@ -8,8 +8,10 @@
  * every mounted copy of the hook, keyed by user and Space, so the Feed,
  * the Together directory and People open at once read each Space once,
  * and changing a filter does not reload interest counts. The share empties
- * when the last copy unmounts, so coming back to Social reads afresh; a
- * join or leave (`invalidateSpacesDirectory`) and `refresh()` clear it too.
+ * when the last copy unmounts; a join or leave (`invalidateSpacesDirectory`)
+ * and `refresh()` clear it too. Social itself stays mounted behind the other
+ * tabs, so a copy coming back keeps the answers it is showing for a few
+ * minutes (`keptRead`): each look at Social read every Space's membership.
  *
  * `includeRaces`: the Together directory lists race Spaces. The Feed and
  * People pass it too, for the joined ids only: a race Space you joined
@@ -19,6 +21,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -31,6 +34,7 @@ import {
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { localDateString } from "@/lib/dateHelpers";
+import { keptRead, type KeptRead } from "@/lib/keptRead";
 import {
   filterRaceDefs,
   UK_RACE_FILTERS,
@@ -171,8 +175,15 @@ export function useSpacesDirectory(
     };
   }, []);
 
+  const answered = useRef<KeptRead | null>(null);
   useEffect(() => {
     if (!uid || !enabled) return;
+    /* Asked of the share itself, not `nonce`: a store that changed behind a
+       hidden tab does not draw it again when it comes back, so a join made
+       on another page would still be the old number here. */
+    const asOf = currentGeneration();
+    const asked = [uid, asOf, defs, skipCounts];
+    if (keptRead(answered.current, asked)) return;
     let cancelled = false;
     (async () => {
       const values = await Promise.all(
@@ -181,13 +192,23 @@ export function useSpacesDirectory(
             [def.id, await readMembership(uid, def, skipCounts)] as const
         )
       );
-      if (!cancelled)
-        setLoaded({
-          uid,
-          nonce,
-          values: Object.fromEntries(values),
-          done: true,
-        });
+      if (cancelled) return;
+      // A read that failed has left the share, and shows as not joined:
+      // that one is asked again at the next look.
+      const whole = defs.every((def) => {
+        const key = `${uid}:${def.id}`;
+        return (
+          sharedMemberships.has(key) &&
+          (skipCounts || def.kind === "race" || sharedCounts.has(key))
+        );
+      });
+      answered.current = whole ? { asked, at: Date.now() } : null;
+      setLoaded({
+        uid,
+        nonce: asOf,
+        values: Object.fromEntries(values),
+        done: true,
+      });
     })();
     return () => {
       cancelled = true;
