@@ -38,7 +38,7 @@ export default function OverlayScreen({
   lit?: boolean;
   /** On its way out: it slides away, then calls `onLeft`. */
   leaving?: boolean;
-  onLeft?: () => void;
+  onLeft?: (() => void) | null;
   className?: string;
   children: ReactNode;
 }) {
