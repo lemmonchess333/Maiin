@@ -2675,7 +2675,8 @@ export default function ProgrammeRunSection({
                             : selectedDay.scheduleType === "lift"
                               ? runsOff
                                 ? "No run on this day."
-                                : "Head out for a free run if you like."
+                                : (selectedRestLine ??
+                                  "Head out for a free run if you like.")
                               : runsOff
                                 ? "Nothing to do today."
                                 : (selectedRestLine ??
