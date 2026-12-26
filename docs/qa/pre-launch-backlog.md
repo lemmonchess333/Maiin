@@ -9376,6 +9376,11 @@ colour is measured by tests; daylight and a real screen are not.
       then log a set. Passing: nothing is felt when a page opens, a light
       tap is on the segment and a firmer one on the set. With Haptics off in
       Units & appearance, none of them is felt.
+- [ ] **Key moments, and the four to feel.** In Settings → Units &
+      appearance → Haptics, tap each play button at Off, Key moments and
+      All. Passing: each is felt at every level and beats with its bars.
+      Then, at Key moments, tick a chip, switch a toggle and log a set.
+      Passing: only the set is felt.
 
 ## The workout in progress (24 December 2026)
 

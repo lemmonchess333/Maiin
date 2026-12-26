@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import {
@@ -66,6 +66,19 @@ function DayBars({
     </span>
   );
 }
+
+/**
+ * A day of the draft: a capsule in its session's own fill, a day with both
+ * half and half, a rest day the quiet one (§14az), so the week's rhythm
+ * reads before any of its letters. Tapping one opens it below; moving a
+ * day is the question before this.
+ */
+const CAPSULE: Record<ScheduleDay["type"], string> = {
+  lift: "bg-lifting-fill text-white hover:bg-lifting-fill",
+  run: "bg-running-fill text-white hover:bg-running-fill",
+  both: "bg-[linear-gradient(180deg,hsl(var(--lifting-fill))_50%,hsl(var(--running-fill))_50%)] text-white hover:text-white",
+  rest: "bg-muted text-muted-foreground hover:bg-muted",
+};
 
 export default function WeekPreview({
   schedule,
@@ -178,7 +191,12 @@ export default function WeekPreview({
           a day out of sight. A day too narrow for its three letters shows
           the first, and its place in the week tells the S's and T's apart.
           The icons are px, so larger text does not widen them. */}
-      <div className="grid grid-cols-7 gap-[2px] -mx-2">
+      <div
+        className={cn(
+          "grid grid-cols-7",
+          draft ? "gap-[4px] -mx-1 py-1" : "gap-[2px] -mx-2"
+        )}
+      >
         {orderedDays.map(({ day, type }, index) => (
           <Button
             key={day}
@@ -193,9 +211,18 @@ export default function WeekPreview({
               )
             }
             className={cn(
-              "@container w-full min-w-0 min-h-[64px] px-0 flex-col gap-1 text-micro",
-              !draft && "gap-1.5 px-[4px] py-2",
-              selected === day && "bg-muted ring-1 ring-primary"
+              "@container w-full min-w-0 px-0 flex-col text-micro",
+              draft
+                ? cn(
+                    "min-h-[84px] gap-2 rounded-full font-semibold",
+                    CAPSULE[type],
+                    selected === day &&
+                      "ring-2 ring-primary ring-offset-2 ring-offset-card"
+                  )
+                : cn(
+                    "min-h-[64px] gap-1.5 px-[4px] py-2",
+                    selected === day && "bg-muted ring-1 ring-primary"
+                  )
             )}
           >
             <span className="@max-[2.75em]:hidden">{DAY_LABELS[day]}</span>
@@ -204,17 +231,21 @@ export default function WeekPreview({
             </span>
             {draft ? (
               <span
-                className="flex min-h-[20px] flex-wrap items-center justify-center gap-[2px]"
+                className={cn(
+                  "flex min-h-[20px] flex-col items-center justify-center",
+                  // Each half's own mark, on its own half.
+                  type === "both" ? "gap-[6px]" : "gap-[2px]"
+                )}
                 aria-hidden="true"
               >
                 {(type === "lift" || type === "both") && (
-                  <LiftIcon className="size-[16px] text-lifting-strong" />
+                  <LiftIcon className="size-[18px]" />
                 )}
                 {(type === "run" || type === "both") && (
-                  <RunIcon className="size-[16px] text-running-strong" />
+                  <RunIcon className="size-[18px]" />
                 )}
                 {type === "rest" && (
-                  <RestIcon className="size-[16px] text-muted-foreground" />
+                  <span className="h-[2px] w-[12px] rounded-full bg-current" />
                 )}
               </span>
             ) : (

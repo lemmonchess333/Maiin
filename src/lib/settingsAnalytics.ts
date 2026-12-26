@@ -42,7 +42,7 @@ export type SettingsToggle =
   /** Whether the coach speaks on a run, and in a workout. */
   | "run_cues"
   | "lift_cues"
-  /** Taps felt, on or off, on this phone. */
+  /** How much is felt on this phone: `"off"`, `"key"` or `"all"`. */
   | "haptics"
   /** Sends the share TYPE ("run" | "workout") as `value`, like `theme`
    *  does. Replaces the retired `auto_post_runs` / `auto_post_workouts`

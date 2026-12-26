@@ -325,7 +325,7 @@ durations (pinned by `motionCurves.test.ts`):
 
 - Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"setLogged"`, `"newBest"`, `"restOver"`, `"finish"`). Never pass raw millisecond numbers or arrays.
 - `light` is for a value that changed or a thing that was saved. A tap that opens another page is silent, whatever its call site asks for (`haptic.ts` drops it): the page arriving is the answer.
-- The person can turn haptics off (`hapticsPreference.ts`), and nothing plays then.
+- The person chooses how much plays (`hapticsPreference.ts`): all of it, the key moments (every shape in `SIGNATURES`, and `"error"`), or nothing. So a moment that must be felt has a shape there, and is not a `"success"` or a press.
 - Native iOS pre-warms `light` and `selection` UIKit generators on plugin load.
 
 ---

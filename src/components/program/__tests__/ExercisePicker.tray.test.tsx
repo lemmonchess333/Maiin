@@ -57,8 +57,9 @@ describe("the picked exercises", () => {
     [late, early, middle].forEach((e) => tick(e.name));
     fireEvent.click(screen.getByRole("button", { name: "Add 3 exercises" }));
     await waitFor(() => expect(onMultiSelect).toHaveBeenCalledTimes(1));
-    expect(onMultiSelect.mock.calls[0][0].map((e: { id: string }) => e.id)) //
-      .toEqual([late.id, early.id, middle.id]);
+    expect(
+      onMultiSelect.mock.calls[0][0].map((e: { id: string }) => e.id)
+    ).toEqual([late.id, early.id, middle.id]);
   });
 
   it("come out with a tap, and the row in the list unticks", () => {

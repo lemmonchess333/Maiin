@@ -1,4 +1,4 @@
-import { Palette, Ruler, EyeOff, Vibrate } from "lucide-react";
+import { Palette, Ruler, EyeOff } from "lucide-react";
 import {
   BodyWeightIcon,
   LiftIcon,
@@ -8,10 +8,10 @@ import {
 import AccordionSection from "@/components/AccordionSection";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toggle } from "@/components/ui/Toggle";
+import HapticsGroup from "@/components/settings/HapticsGroup";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
-import { useHapticsEnabled } from "@/lib/hapticsPreference";
 import type { UserProfile } from "@/lib/auth";
 import type { ThemePreference } from "@/lib/themePreference";
 import { resolveLiftUnit } from "@/lib/liftLoad";
@@ -48,7 +48,6 @@ export default function UnitsAppearanceSection({
   toggleHideWeightNumber,
   inline = false,
 }: UnitsAppearanceSectionProps) {
-  const [haptics, setHaptics] = useHapticsEnabled();
   const liftUnit = resolveLiftUnit(profile.liftingWeightUnit);
   return (
     <AccordionSection
@@ -223,30 +222,8 @@ export default function UnitsAppearanceSection({
               />
             }
           />
-          {/* Kept on this phone, like the sound switches: an iPhone and an
-              iPad on one account can differ. */}
-          <SettingsRow
-            icon={Vibrate}
-            label="Haptics"
-            description="A tap you feel on buttons, sets and rewards"
-            trailing={
-              <Toggle
-                label="Haptics"
-                checked={haptics}
-                onChange={() => {
-                  const next = !haptics;
-                  setHaptics(next);
-                  // Felt only as it comes on, which is the switch working.
-                  haptic("light");
-                  trackSettingsEvent("settings_toggle_changed", {
-                    toggle: "haptics",
-                    value: next ? "on" : "off",
-                  });
-                }}
-              />
-            }
-          />
         </SettingsGroup>
+        <HapticsGroup />
       </div>
     </AccordionSection>
   );
