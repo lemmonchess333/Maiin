@@ -15,7 +15,10 @@ type ShortSessions = Extract<
   { trigger: "short_sessions" }
 >;
 interface Props {
-  trigger: "harder_ratings" | "pace_misses" | "short_sessions";
+  trigger: Extract<EaseWeekNudgeResult, { show: true }>["trigger"];
+  /** E2: the week can be done again, which the card offers in place of an
+   *  easier one. */
+  repeat?: boolean;
   count: number;
   total: number;
   evidence?: ShortSessions["evidence"];
@@ -24,9 +27,11 @@ interface Props {
   onDismiss: () => void;
 }
 
-/** Evidence-first suggestion. Only the existing preview's Apply changes a plan. */
+/** Evidence-first suggestion. An easier week changes nothing until its
+ *  preview's Apply; a repeat says beside its button what it does. */
 export default function EaseWeekNudgeCard({
   trigger,
+  repeat = false,
   count,
   total,
   evidence,
@@ -38,7 +43,7 @@ export default function EaseWeekNudgeCard({
   const [expanded, setExpanded] = useState(false);
   return (
     <OfferRow
-      title="Take this week easier?"
+      title={repeat ? "Repeat this week?" : "Take this week easier?"}
       sport="run"
       open={open}
       onOpenChange={setOpen}
@@ -57,6 +62,8 @@ export default function EaseWeekNudgeCard({
               <span className="font-mono">{total}</span> judged tempo sessions
               were slower than their pace window.
             </>
+          ) : trigger === "stopped_early" ? (
+            "You stopped a run early this week."
           ) : (
             <>
               <span className="font-mono">{count}</span> of your last{" "}
@@ -65,6 +72,7 @@ export default function EaseWeekNudgeCard({
               could all play a part.
             </>
           )}
+          {repeat && " Next week can be the same runs again."}
         </p>
         {evidence?.length ? (
           <Button
@@ -122,7 +130,7 @@ export default function EaseWeekNudgeCard({
             onEase();
           }}
         >
-          Review easier week
+          {repeat ? "Repeat this week" : "Review easier week"}
         </Button>
         <Button
           variant="outline"

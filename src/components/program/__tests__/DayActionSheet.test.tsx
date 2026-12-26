@@ -26,15 +26,25 @@
  * queries the entire document) or `document.querySelector` for
  * raw element access.
  */
-import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
+import { STARTER } from "@/test/journeyScreens";
 import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  onTestFinished,
+} from "vitest";
+import {
+  act,
   render,
   screen,
   fireEvent,
   cleanup,
   within,
 } from "@testing-library/react";
-import DayActionSheet from "../DayActionSheet";
+import DayActionSheet, { type DayActionSheetProps } from "../DayActionSheet";
 import type { UserProfile } from "@/lib/auth";
 import type {
   ProgramState,
@@ -175,6 +185,10 @@ function commonCallbacks() {
     restoreWorkoutDay: vi.fn(async () => APPLIED),
     // RUN-RESCHEDULE-01
     moveRunDay: vi.fn(async () => APPLIED),
+    // D4
+    carryRunToMonday: vi.fn(async () => APPLIED),
+    undoCarriedRun: vi.fn(async () => APPLIED),
+    longRunOffer: null as DayActionSheetProps["longRunOffer"],
   };
 }
 
@@ -287,6 +301,132 @@ describe("DayActionSheet — planned run", () => {
     renderRun("run_walk_1");
     expect(metaLine()).toMatch(/^29 min\b/);
     expect(metaLine()).not.toMatch(/\/km/);
+  });
+
+  it("F3: the first hard session back from three weeks off shows no pace", () => {
+    const weekKey = todayWeekKey();
+    const renderTempo = (back: boolean) => {
+      const { profile, callbacks } = setup();
+      const state = makeProgramState([
+        makeRunDay({
+          id: "runday_tempo",
+          dayIndex: todayDow(),
+          date: todayKey(),
+          weekKey,
+          templateId: "tempo_20",
+          type: "tempo",
+          status: "planned",
+        }),
+      ]);
+      if (back)
+        state.runPlan = {
+          mode: "race_prep",
+          raceGoal: { distance: "10k", targetDate: "2099-04-18" },
+          totalWeeks: 12,
+          currentWeek: 5,
+          comingBack: {
+            lastRun: "2020-01-01",
+            back: "2020-02-01",
+            daysOff: 31,
+            before: {
+              longestKm: 14,
+              longestMinutes: 80,
+              otherMinutes: 90,
+              ranHard: true,
+              backToBack: false,
+            },
+          },
+        } as ProgramState["runPlan"];
+      return render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{
+            ...profile,
+            runFitness: {
+              benchmark: { distanceM: 5000, timeS: 25 * 60 },
+              vdot: 38.3,
+              source: "manual",
+              updatedAt: "2026-09-01T00:00:00.000Z",
+              pendingConfirmation: false,
+            },
+          }}
+          programState={state}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+    };
+    const steady = renderTempo(false);
+    expect(document.body.textContent).toMatch(/\d:\d\d.*\/km/);
+    steady.unmount();
+    renderTempo(true);
+    expect(document.body.textContent).toContain(
+      "Your first harder run since your break. Go by feel, with no pace to hit."
+    );
+    expect(document.body.textContent).not.toMatch(/\d:\d\d \/km/);
+  });
+
+  it("E2: offers the last session first, its own back, and the ladder's sessions before the rest", () => {
+    const weekKey = todayWeekKey();
+    const renderStage = (templateId: string) => {
+      const { profile, callbacks } = setup();
+      const runDay = makeRunDay({
+        id: "runday_ladder",
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey,
+        templateId,
+        status: "planned",
+      });
+      const view = render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{ ...profile, runMode: "starter" }}
+          programState={{
+            ...makeProgramState([runDay]),
+            runPlan: { mode: "starter", stage: 5, stageWeekKey: weekKey },
+          }}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      return { ...view, callbacks };
+    };
+    const own = renderStage("run_walk_5");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Repeat last session" })
+    );
+    expect(own.callbacks.overrideRunDay).toHaveBeenCalledWith(
+      "runday_ladder",
+      "run_walk_4"
+    );
+    expect(document.body).toHaveTextContent(
+      "Run-walk 4 in place of Run-walk 5. It doesn’t count towards moving on."
+    );
+    const options = Array.from(document.querySelectorAll("option")).map(
+      (o) => o.value
+    );
+    expect(options.slice(0, 2)).toEqual(["run_walk_1", "run_walk_2"]);
+    expect(new Set(options).size).toBe(options.length);
+    own.unmount();
+    const swapped = renderStage("run_walk_4");
+    fireEvent.click(screen.getByRole("button", { name: "Back to Run-walk 5" }));
+    expect(swapped.callbacks.overrideRunDay).toHaveBeenCalledWith(
+      "runday_ladder",
+      "run_walk_5"
+    );
+    swapped.unmount();
+    // The first has nothing before it, and another run isn't the ladder's.
+    renderStage("easy_30");
+    expect(
+      screen.queryByRole("button", { name: "Repeat last session" })
+    ).toBeNull();
   });
 
   // Run24 (4): no pace on a time trial; the run is how it is found.
@@ -794,6 +934,39 @@ describe("DayActionSheet — planned run", () => {
     expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id);
   });
 
+  it("asks whether all of a run-walk session was run, and marks it with the answer (E1)", () => {
+    for (const [label, ranAll] of [
+      ["Yes", "all"],
+      ["Walked some", "some"],
+      ["Stopped early", "short"],
+    ]) {
+      const { profile, callbacks, runDay } = setup();
+      const programState = makeProgramState([
+        { ...runDay, templateId: "run_walk_3" },
+      ]);
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      fireEvent.click(screen.getByText(STARTER.markDone));
+      expect(callbacks.markManualComplete).not.toHaveBeenCalled();
+      expect(screen.getByText(STARTER.ranAll)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id, {
+        ranAll,
+      });
+      cleanup();
+    }
+  });
+
   it("offers an unplanned run from earlier in the week in place of Mark as done (Eng2 call 2)", () => {
     // Thursday 10 September 2026, with a run on Monday that filled no plan.
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -856,6 +1029,9 @@ describe("DayActionSheet — planned run", () => {
   });
 
   it("RUN-RESCHEDULE-01: a planned run offers Move to another day → 7-day picker; picking a day calls moveRunDay(id, dayIndex)", () => {
+    // A Wednesday: on a Sunday no day of the week is left to move to.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 4, 20, 12));
     const { profile, programState, callbacks } = setup();
     render(
       <DayActionSheet
@@ -893,6 +1069,236 @@ describe("DayActionSheet — planned run", () => {
       ).mock.calls[0];
       expect(typeof targetIdx).toBe("number");
     }
+    vi.useRealTimers();
+  });
+
+  describe("swaps and Sunday's long run (D4)", () => {
+    // Mon 18 to Sun 24 May 2026.
+    const day = (date: number) => `2026-05-${String(date)}`;
+    const planned = (
+      id: string,
+      date: number,
+      over: Partial<ScheduledRunDay> = {}
+    ): ScheduledRunDay =>
+      makeRunDay({
+        id,
+        date: day(date),
+        weekKey: date < 25 ? day(18) : day(25),
+        dayIndex: new Date(2026, 4, date).getDay(),
+        ...over,
+      });
+    const long = planned("long", 24, { templateId: "long_12k", type: "long" });
+    const open = (
+      date: number,
+      runDays: ScheduledRunDay[],
+      over: Partial<ReturnType<typeof commonCallbacks>> &
+        Partial<Pick<DayActionSheetProps, "longRunOffer">> = {},
+      /** The plan's lifts, Monday one of their days. */
+      workouts: ProgramState["workouts"] = []
+    ) => {
+      vi.setSystemTime(new Date(2026, 4, date, 12));
+      const callbacks = { ...commonCallbacks(), ...over };
+      render(
+        <DayActionSheet
+          open
+          onClose={() => {}}
+          dateKey={day(date)}
+          profile={
+            {
+              ...setup().profile,
+              weekSchedule: [
+                { day: 1, type: workouts.length > 0 ? "both" : "run" },
+                { day: 4, type: workouts.length > 0 ? "lift" : "rest" },
+              ],
+            } as UserProfile
+          }
+          programState={{ ...makeProgramState(runDays), workouts }}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      return callbacks;
+    };
+    const press = (name: string | RegExp) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("offers a taken day as a swap, in words, with its trade-off", async () => {
+      const callbacks = open(20, [
+        planned("wed", 20),
+        planned("thu", 21, { templateId: "tempo_20", type: "tempo" }),
+        planned("sat", 23, { templateId: "long_12k", type: "long" }),
+      ]);
+      await press("Move to another day");
+      expect(
+        within(
+          screen.getByRole("group", { name: /Move to which day/ })
+        ).getByRole("button", { name: "Thursday, unavailable" })
+      ).toBeDisabled();
+      await press("Swap with Thursday’s tempo");
+      expect(callbacks.moveRunDay).toHaveBeenCalledWith("wed", 4);
+      expect(
+        screen.getByRole("button", { name: "Swap with Saturday’s long run" })
+      ).toBeInTheDocument();
+    });
+
+    it("on Sunday, offers the long run tomorrow and no dead days", async () => {
+      const callbacks = open(24, [long], {
+        longRunOffer: {
+          run: long,
+          when: "tomorrow",
+          comesOut: null,
+          lighter: [],
+          alreadyRun: false,
+        },
+      });
+      await press("Move to another day");
+      expect(screen.queryByRole("group", { name: /Move to/ })).toBeNull();
+      expect(
+        screen.getByText(/^Monday’s own run comes out/)
+      ).toBeInTheDocument();
+      await press("Tomorrow");
+      expect(callbacks.carryRunToMonday).toHaveBeenCalledWith("long");
+    });
+
+    const lift = (dayName: string, movementCategory: string) =>
+      ({
+        dayName,
+        dayType: "",
+        completed: false,
+        exercises: [{ movementCategory }],
+      }) as unknown as ProgramState["workouts"][number];
+    const fullBody = [
+      lift("Full Body — Squat Focus", "knee_dominant"),
+      lift("Full Body — Deadlift Focus", "hip_dominant"),
+    ];
+    const split = [
+      lift("Lower — Squat Focus", "knee_dominant"),
+      lift("Upper — Chest & Back", "horizontal_push"),
+    ];
+
+    it("names Monday's lift where it works the legs, before the person agrees", async () => {
+      const offer = {
+        longRunOffer: {
+          run: long,
+          when: "tomorrow" as const,
+          comesOut: null,
+          lighter: [],
+          alreadyRun: false,
+        },
+      };
+      open(24, [long], offer, fullBody);
+      await press("Move to another day");
+      expect(
+        screen.getByText(
+          "Monday’s own run comes out, and next week’s other runs are lighter."
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Monday’s lift stays: Full Body A, which works your legs."
+        )
+      ).toBeInTheDocument();
+      cleanup();
+      open(24, [long], offer, split);
+      await press("Move to another day");
+      expect(
+        screen.getByText(
+          "Monday’s lift becomes Upper, and Lower moves later in the week."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("says once it is on Monday that the run takes a run's place, not the lift's", () => {
+      open(
+        24,
+        [{ ...long, date: day(25), dayIndex: 1, carried: { from: day(24) } }],
+        {},
+        fullBody
+      );
+      expect(
+        screen.getByText(
+          "Long 12K takes the place of any run planned for Monday, and next week’s other runs are lighter for it. Monday’s lift stays: Full Body A, which works your legs."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("on Monday, names the lift beside the offer", () => {
+      const mon = planned("mon", 25);
+      open(
+        25,
+        [mon],
+        {
+          longRunOffer: {
+            run: long,
+            when: "today",
+            comesOut: mon,
+            lighter: [],
+            alreadyRun: false,
+          },
+        },
+        fullBody
+      );
+      expect(
+        screen.getByText(
+          "Long 12K is still to do. Monday’s easy run comes out. Monday’s lift stays: Full Body A, which works your legs."
+        )
+      ).toBeInTheDocument();
+    });
+
+    it("says on Sunday's page that it is tomorrow, with the way back", async () => {
+      const callbacks = open(24, [
+        { ...long, date: day(25), dayIndex: 1, carried: { from: day(24) } },
+      ]);
+      expect(screen.getByText("Your long run is tomorrow")).toBeInTheDocument();
+      expect(screen.queryByText(/scheduled for this day/)).toBeNull();
+      await press("Move it back to today");
+      expect(callbacks.undoCarriedRun).toHaveBeenCalledWith("long");
+    });
+
+    it("on Monday, offers it over Monday's run", async () => {
+      const mon = planned("mon", 25);
+      const callbacks = open(25, [mon], {
+        longRunOffer: {
+          run: long,
+          when: "today",
+          comesOut: mon,
+          lighter: [],
+          alreadyRun: false,
+        },
+      });
+      expect(
+        screen.getByText(/Monday’s easy run comes out\./)
+      ).toBeInTheDocument();
+      await press("Do Sunday’s long run today");
+      expect(callbacks.carryRunToMonday).toHaveBeenCalledWith("long");
+    });
+
+    it("once there, goes back or stays", async () => {
+      const callbacks = open(25, [
+        {
+          ...long,
+          date: day(25),
+          dayIndex: 1,
+          weekKey: day(25),
+          carried: { from: day(24), inPlaceOf: planned("mon", 25) },
+        },
+      ]);
+      expect(
+        screen.queryByRole("button", { name: "Move to another day" })
+      ).toBeNull();
+      await press("Put Monday’s easy run back");
+      expect(callbacks.undoCarriedRun).toHaveBeenCalledWith("long");
+    });
   });
 
   it("Skip this run calls skipRunDay with the runDay's id", () => {

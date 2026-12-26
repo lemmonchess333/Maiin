@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { RunIcon } from "@/components/icons/TroposIcons";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -10,13 +11,14 @@ import {
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
+import PlanCardRow from "./PlanCardRow";
 import RollingWeeksAhead from "./RollingWeeksAhead";
 
 /**
  * A plan with no race date on Train's Run tab (Run24 (3), deep dive D7),
  * opening on the chosen goal's editorial photograph just as `RaceCockpitCard`
  * opens on its race cover: the goal, what its weeks hold in a line, and the
- * weeks ahead (`RollingWeeksAhead`).
+ * weeks ahead (`RollingWeeksAhead`), and the way to change this one.
  */
 export default function RollingPlanCard({
   goal,
@@ -25,6 +27,7 @@ export default function RollingPlanCard({
   recentLayoff,
   recentRuns,
   today,
+  onAdjustWeek,
 }: {
   goal: RollingGoal;
   profile: UserProfile;
@@ -33,6 +36,8 @@ export default function RollingPlanCard({
   recentRuns?: readonly DatedRun[] | null;
   /** Local "YYYY-MM-DD". */
   today: string;
+  /** Opens Adjust this week, as the race card's row does (D1). */
+  onAdjustWeek: () => void;
 }) {
   const cover = resolveRunCoverPhoto({ rollingGoal: goal });
   return (
@@ -74,6 +79,13 @@ export default function RollingPlanCard({
         recentRuns={recentRuns}
         today={today}
       />
+      <div className="-mx-4">
+        <PlanCardRow
+          icon={SlidersHorizontal}
+          label="Adjust this week"
+          onClick={onAdjustWeek}
+        />
+      </div>
     </Card>
   );
 }

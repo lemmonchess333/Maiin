@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
   active: new Set<string>(),
   bridged: [] as string[],
   rested: [] as string[],
+  held: [] as string[],
   plan: false,
   today: "2026-10-27",
 }));
@@ -37,6 +38,7 @@ vi.mock("../useStreaks", async (importOriginal) => ({
     activeDates: h.active,
     bridgedDates: h.bridged,
     restDates: h.rested,
+    heldDates: h.held,
     coversRestDays: h.plan,
   }),
 }));
@@ -68,6 +70,7 @@ beforeEach(() => {
   );
   h.bridged = ["2026-10-26"];
   h.rested = [];
+  h.held = [];
   h.plan = false;
   h.today = "2026-10-27";
 });
@@ -149,6 +152,32 @@ describe("StreakSheet", () => {
     expect(
       screen.getByRole("link", { name: "See your badges" })
     ).toHaveAttribute("href", "/user/me?badges=all");
+  });
+
+  it("marks a day off for being ill or hurt as held, and says it doesn't count", () => {
+    const line =
+      "A day off because you’re ill or hurt doesn’t break the streak, and doesn’t count towards it.";
+    open();
+    expect(screen.queryByText("Held")).toBeNull();
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    h.plan = true;
+    h.streak = 9;
+    h.active = new Set(
+      Array.from({ length: 9 }, (_, i) => `2026-10-${16 + i}`)
+    );
+    h.bridged = [];
+    h.held = ["2026-10-27", "2026-10-26", "2026-10-25"];
+    open();
+    const month = screen.getByRole("list", { name: "October 2026" });
+    expect(
+      within(month).getByText("Sunday 25 October, held")
+    ).toBeInTheDocument();
+    expect(
+      within(month).getByText("Tuesday 27 October, today, held")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Held")).toBeInTheDocument();
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it("rings the plan's rest days as covered, with no line of reassurance (App1 Q32)", () => {

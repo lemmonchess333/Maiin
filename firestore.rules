@@ -655,7 +655,7 @@ service cloud.firestore {
     /* healthDataConsent (Priv1 call 1): the person's agreement to Tropos
        storing their health details, and when they gave it. An account set
        up before setup asked is asked once on its next open, and agreeing
-       there writes exactly { at: request.time, version: 1 }: the server's
+       there writes exactly { at: request.time, version: 2 }: the server's
        time, the wording asked now (src/lib/healthConsent.ts, pinned to the
        version here by healthConsent.cross.test.ts). Setup's agreement is
        written by completeOnboarding with the Admin SDK. A create never
@@ -668,7 +668,7 @@ service cloud.firestore {
         && consent.keys().hasAll(['at', 'version'])
         && consent.at == request.time
         && consent.version is int
-        && consent.version == 1;
+        && consent.version == 2;
     }
 
     function healthDataConsentUnchangedOrValid() {

@@ -52,7 +52,7 @@ import {
 } from "@/lib/workoutTemplates";
 import {
   comingBackOn,
-  returnWeeks,
+  weeksOfReturn,
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
@@ -64,6 +64,7 @@ import {
 } from "./runPlanTiming";
 import { longRunKmHeld } from "./runningBaseline";
 import { raceBlockWeek, type RaceBlockWeek } from "./weekPrescription";
+import { asIfBetter } from "./pausedRunWeek";
 import { nextRunWeek } from "./weekRollover";
 
 /** Two years of weeks: a race further out shows its first two years. */
@@ -278,7 +279,8 @@ function walkRaceWeeks({
       longRun: longRunSizeOf(programState.runDays ?? []),
     });
   }
-  let state: ProgramState = programState;
+  // D2: a paused plan's weeks, as if it were better on Monday.
+  let state: ProgramState = asIfBetter(programState, today, recentRuns);
   while (weeks.length < MAX_WEEKS_AHEAD) {
     const monday = addLocalDays(parseLocalDate(week), 7);
     const next = {
@@ -385,7 +387,7 @@ export function raceLongRunReach(
   const fullWeeks =
     getRaceMinWeeks(goal.distance) +
     2 +
-    (comingBack ? returnWeeks(comingBack.daysOff) : 0);
+    (comingBack ? weeksOfReturn(comingBack) : 0);
   const { km: fullKm } = longestLongRun({
     ...input,
     profile: {

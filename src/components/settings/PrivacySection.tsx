@@ -134,7 +134,7 @@ export default function PrivacySection({
             users/{uid}/public/profile. */}
           <SettingsRow
             label="Show streak on public profile"
-            description="Off by default. When on, people who view your profile can see your active streak."
+            description="Off by default. When on, people who view your profile can see your active streak. It doesn’t show that you’ve been ill or hurt, so it can differ from the one you see."
             trailing={
               <Toggle
                 checked={profile?.showStreakOnProfile === true}

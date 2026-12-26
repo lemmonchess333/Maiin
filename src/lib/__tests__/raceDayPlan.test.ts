@@ -238,3 +238,54 @@ describe("a runner just back from a break (A2)", () => {
     expect(JSON.stringify(back)).not.toMatch(/recent running/);
   });
 });
+
+describe("buildRaceDayPlan — after a break (F3)", () => {
+  const predicted = predictedRaceTimesFromFitness(fitness)!;
+
+  it("says the time is from before the break and paces the slower plan", () => {
+    const vm = buildRaceDayPlan({
+      distance: "10k",
+      runFitness: fitness,
+      afterBreak: true,
+    })!;
+    expect(vm.goals.map((g) => g.detail).slice(0, 2)).toEqual([
+      "Eased for your break",
+      "From before your break",
+    ]);
+    expect(vm.planTimeS).toBe(Math.round(predicted["10k"] * 1.025));
+    expect(vm.splits.at(-1)?.cumulativeS).toBe(vm.planTimeS);
+    expect(vm.goals[1].label).toBe(raceTimeLabel(predicted["10k"]));
+    expect(JSON.stringify(vm)).not.toMatch(/recent running/);
+    expect(vm.note).not.toMatch(/Marathoners/);
+  });
+
+  it("puts a goal slower than the old fitness first, and one quicker second", () => {
+    const at = (targetTimeS: number) =>
+      buildRaceDayPlan({
+        distance: "half",
+        targetTimeS,
+        runFitness: fitness,
+        afterBreak: true,
+      })!;
+    const slower = at(Math.round(predicted.half + 300));
+    expect(slower.goals[0].detail).toBe("Your goal");
+    expect(slower.paceSource).toBe("target");
+    const quicker = at(Math.round(predicted.half - 100));
+    expect(quicker.goals.map((g) => g.detail).slice(0, 2)).toEqual([
+      "From before your break",
+      "Your goal",
+    ]);
+    expect(quicker.planTimeS).toBe(predicted.half);
+  });
+
+  it("tells a marathoner what a break often costs", () => {
+    const vm = buildRaceDayPlan({
+      distance: "marathon",
+      runFitness: fitness,
+      afterBreak: true,
+    })!;
+    expect(vm.note).toContain(
+      "Marathoners with a week or more off before the race often finish slower."
+    );
+  });
+});

@@ -100,13 +100,26 @@ function _accountStartKey(profile) {
   return localDateKeyInTz(began, profile.timezone) || utcDateString(began);
 }
 
+/** A run the person took off the week themselves (D3): skipped on the day,
+ *  or taken out of a crowded week (D1). Neither is a run missed. */
+function _setAside(rd) {
+  return rd.status === "skipped";
+}
+
 /** Pure: the runs a week planned, counted from the day the account began
  *  when it began that week (F16b). A plan made partway through a week plans
  *  no run before that day (Run19), so the full weekly target read a
- *  Thursday start as behind on its first Monday. The week's run days, while
- *  the plan still holds them; for an account that began that week, the
- *  schedule's run days from then if not; null otherwise, and the weekly
- *  target stands. */
+ *  Thursday start as behind on its first Monday. The week's run days, from
+ *  the plan while it holds them, or from the week as the rollover kept it
+ *  (`runWeekHistory`), which the app has already written for anyone who
+ *  opened it on their Monday before this runs; for an account that began
+ *  that week, the schedule's run days from then if not; null otherwise, and
+ *  the weekly target stands. A run the person took off the week (D3) is not
+ *  one it planned, whether they skipped it on the day or cut a crowded week
+ *  (D1): someone ill who skipped all four runs by hand was told on Monday
+ *  "0 of 4 runs", and someone who cut a week to two runs and did both was
+ *  told that it didn't go to plan. A week whose every run was set aside
+ *  planned none, and is not graded. */
 function _plannedRunsInWeek(profile, programState, weekKey) {
   if (typeof weekKey !== "string") return null;
   const weekStart = parseUtcDate(weekKey);
@@ -118,15 +131,40 @@ function _plannedRunsInWeek(profile, programState, weekKey) {
   const weekEnd = utcDateString(dayOf(6));
   const start = _accountStartKey(profile);
   const from = start && start > weekKey && start <= weekEnd ? start : weekKey;
-  const runDays = (programState && programState.runDays) || [];
-  const planned = runDays.filter(
-    (rd) =>
-      rd &&
-      typeof rd.date === "string" &&
-      rd.date >= weekKey &&
-      rd.date <= weekEnd
-  );
-  if (planned.length > 0) return planned.filter((rd) => rd.date >= from).length;
+  const inWeek = (runDays) =>
+    (Array.isArray(runDays) ? runDays : []).filter(
+      (rd) =>
+        rd &&
+        typeof rd.date === "string" &&
+        rd.date >= weekKey &&
+        rd.date <= weekEnd
+    );
+  const live = inWeek(programState && programState.runDays);
+  const kept = programState && programState.runWeekHistory;
+  const ended = Array.isArray(kept)
+    ? kept.find((week) => week && week.weekKey === weekKey)
+    : null;
+  const planned = live.length > 0 ? live : inWeek(ended && ended.runDays);
+  // D4: the week's one run was Sunday's, put on Monday. It is this week's
+  // now, still to do, and the week it left planned nothing to be behind on.
+  const carriedOut = (programState && programState.runDays) || [];
+  if (
+    planned.length === 0 &&
+    Array.isArray(carriedOut) &&
+    carriedOut.some(
+      (rd) =>
+        rd &&
+        rd.carried &&
+        rd.carried.from >= weekKey &&
+        rd.carried.from <= weekEnd
+    )
+  ) {
+    return 0;
+  }
+  if (planned.length > 0) {
+    return planned.filter((rd) => rd.date >= from && !_setAside(rd))
+      .length;
+  }
   if (from === weekKey) return null;
   const schedule = Array.isArray(profile && profile.weekSchedule)
     ? profile.weekSchedule
@@ -187,6 +225,26 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
   // missing those isn't fell-behind territory.
   const runPlan = (programState && programState.runPlan) || null;
   if (runPlan && runPlan.phase === "recovery") {
+    return null;
+  }
+
+  // Gate 2a — something hurts, or the person is ill, and said so (D2,
+  // `runPlan.pause`): the plan eased the runs or took them off, so there is
+  // nothing to have fallen behind on, whichever week it was said in. Nor in
+  // a week it was still so (`comingBack.pausedFrom`, a return from a pause, on
+  // its day `back`). The reason is a health detail: it is read here as
+  // "paused" and goes no further.
+  if (runPlan && runPlan.pause) {
+    return null;
+  }
+  const back = (runPlan && runPlan.comingBack) || null;
+  if (
+    back &&
+    back.pausedFrom &&
+    typeof back.back === "string" &&
+    typeof priorWeekKey === "string" &&
+    back.back >= priorWeekKey
+  ) {
     return null;
   }
 
@@ -259,10 +317,14 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
 
 /** Pure decision function for the fell-behind flag. Returns
  *  `{ payload, action }` where `action` is one of:
- *    - "set": new fell-behind state → write flag
- *    - "clear": previously fell-behind but this week clears it →
- *      delete the flag (write `null`)
+ *    - "set": the week graded fell behind → write the flag
+ *    - "clear": it did not, or there was nothing to grade, and a flag for
+ *      it or an older week still stands → delete it
  *    - "noop": nothing to do this week
+ *  The app owns the answer to a flag while its week is the one just ended,
+ *  and this check owns its end (D3): closing the sheet without choosing left
+ *  the flag for the app to clear, so "Last week didn't go to plan" showed
+ *  four weeks later, after three full weeks done.
  *  Easy to test exhaustively without Firestore. */
 function _decideFellBehindFlag(
   profile,
@@ -276,14 +338,23 @@ function _decideFellBehindFlag(
     priorWeekRuns,
     priorWeekKey
   );
-  // No prescriptive target (freeform / recovery / target<1) → nothing to do.
-  if (!status) {
-    return { action: "noop" };
-  }
-  const { completedRatio, realRunCount, weeklyTarget, fellBehind } = status;
-
   const existingFlag =
     (programState && programState.pendingFellBehindPrompt) || null;
+  // A flag for this week or one before it is over; one for a later week (a
+  // timezone changed between two checks) is not this check's to end.
+  const flagIsOver =
+    !!existingFlag &&
+    !(
+      typeof existingFlag.weekKey === "string" &&
+      typeof priorWeekKey === "string" &&
+      existingFlag.weekKey > priorWeekKey
+    );
+  const settled = flagIsOver
+    ? { action: "clear", payload: { pendingFellBehindPrompt: null } }
+    : { action: "noop" };
+  // Nothing to grade: free running, recovery, a pause, every run set aside.
+  if (!status) return settled;
+  const { completedRatio, realRunCount, weeklyTarget, fellBehind } = status;
 
   if (fellBehind) {
     // Idempotent: if the same flag is already present (re-firing on
@@ -308,18 +379,7 @@ function _decideFellBehindFlag(
     };
   }
 
-  // Not fell-behind this week. If a flag for an OLDER week is still
-  // present (user dismissed the previous one slowly), leave it —
-  // the client owns the dismissal. Only clear if the flag belongs
-  // to THIS evaluation's week (defensive — caller shouldn't have
-  // re-evaluated the same week twice, but be safe).
-  if (existingFlag && existingFlag.weekKey === priorWeekKey) {
-    return {
-      action: "clear",
-      payload: { pendingFellBehindPrompt: null },
-    };
-  }
-  return { action: "noop" };
+  return settled;
 }
 
 module.exports = {

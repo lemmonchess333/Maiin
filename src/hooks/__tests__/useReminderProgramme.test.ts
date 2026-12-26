@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { doc, setDoc } from "firebase/firestore";
-import { useNextLiftName } from "../useNextLiftName";
+import { useReminderProgramme } from "../useReminderProgramme";
 import {
   seedFirestore,
   resetFirestore,
@@ -36,20 +36,20 @@ beforeEach(() => {
   mockUid = "u1";
 });
 
-describe("useNextLiftName", () => {
+describe("useReminderProgramme", () => {
   it("names the programme's next workout, and the one after once it is done", async () => {
     seedFirestore({
       "users/u1/programState/current": { workouts: workouts(false) },
     });
-    const { result } = renderHook(() => useNextLiftName());
-    await waitFor(() => expect(result.current).toBe("Upper A"));
+    const { result } = renderHook(() => useReminderProgramme());
+    await waitFor(() => expect(result.current.liftName).toBe("Upper A"));
 
     await act(async () => {
       await setDoc(doc({} as never, "users", "u1", "programState", "current"), {
         workouts: workouts(true),
       });
     });
-    await waitFor(() => expect(result.current).toBe("Lower A"));
+    await waitFor(() => expect(result.current.liftName).toBe("Lower A"));
   });
 
   it("is null for an account with no programme, never the last account's name", async () => {
@@ -57,21 +57,43 @@ describe("useNextLiftName", () => {
       "users/u1/programState/current": { workouts: workouts(false) },
       "users/u2": { displayName: "B" },
     });
-    const { result, rerender } = renderHook(() => useNextLiftName());
+    const { result, rerender } = renderHook(() => useReminderProgramme());
     // Anchored on the first account's name, so the switch is what is read.
-    await waitFor(() => expect(result.current).toBe("Upper A"));
+    await waitFor(() => expect(result.current.liftName).toBe("Upper A"));
     mockUid = "u2";
     rerender();
-    expect(result.current).toBeNull();
+    expect(result.current.liftName).toBeNull();
     await act(async () => {
       await flushSnapshots();
     });
-    expect(result.current).toBeNull();
+    expect(result.current.liftName).toBeNull();
+  });
+
+  it("says the runs are off while it hurts to run, and not once they are back", async () => {
+    const current = doc({} as never, "users", "u1", "programState", "current");
+    const plan = (kind: string | null) => ({
+      workouts: workouts(false),
+      runPlan: kind
+        ? { pause: { kind, since: "2026-10-05", askedWeek: "2026-10-05" } }
+        : {},
+    });
+    seedFirestore({ "users/u1/programState/current": plan("stopped") });
+    const { result } = renderHook(() => useReminderProgramme());
+    await waitFor(() => expect(result.current.runsOff).toBe(true));
+    // Something sore keeps its easy runs, and their reminders.
+    await act(async () => {
+      await setDoc(current, plan("sore"));
+    });
+    await waitFor(() => expect(result.current.runsOff).toBe(false));
+    await act(async () => {
+      await setDoc(current, plan(null));
+    });
+    expect(result.current.runsOff).toBe(false);
   });
 
   it("is null signed out", () => {
     mockUid = null;
-    const { result } = renderHook(() => useNextLiftName());
-    expect(result.current).toBeNull();
+    const { result } = renderHook(() => useReminderProgramme());
+    expect(result.current.liftName).toBeNull();
   });
 });

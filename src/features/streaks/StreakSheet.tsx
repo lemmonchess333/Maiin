@@ -22,10 +22,12 @@ import {
 const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /** A day's circle: the logged days filled in the flame's purple, a
- *  covered day ringed in it, the rest plain. */
+ *  covered day ringed in it, a held day in a dashed grey ring, the rest
+ *  plain. */
 const DAY_CLASSES: Record<StreakDayState, string> = {
   logged: "bg-lifting/30 text-foreground",
   covered: "border-2 border-lifting text-foreground",
+  held: "border-2 border-dashed border-muted-foreground text-foreground",
   none: "text-muted-foreground",
   ahead: "text-muted-foreground",
   unread: "text-muted-foreground",
@@ -39,7 +41,9 @@ const DAY_CLASSES: Record<StreakDayState, string> = {
  * month goes back as far as the streak reads (`STREAK_WINDOW_DAYS`).
  * Covered is a day grace forgave or one of the plan's rest days the
  * streak counts (App1 Q32); the line of reassurance is for the first
- * alone, since a rest day is the plan's and needs none.
+ * alone, since a rest day is the plan's and needs none. A day off for being
+ * ill or hurt is held (D2): it has its own mark and one line saying what it
+ * does, and only a streak that holds one shows either.
  */
 export default function StreakSheet({
   open,
@@ -59,6 +63,7 @@ export default function StreakSheet({
     activeDates,
     bridgedDates,
     restDates,
+    heldDates,
     coversRestDays,
     loading,
     loadFailed,
@@ -84,7 +89,8 @@ export default function StreakSheet({
     activeDates,
     [...bridgedDates, ...restDates],
     todayKey,
-    streakReadFrom(todayKey, STREAK_WINDOW_DAYS)
+    streakReadFrom(todayKey, STREAK_WINDOW_DAYS),
+    heldDates
   );
   const reassurance = coveredDayLine(bridgedDates, currentStreak, todayKey);
   return (
@@ -202,12 +208,27 @@ export default function StreakSheet({
             />
             Covered
           </li>
+          {heldDates.length > 0 && (
+            <li className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="size-4 shrink-0 rounded-full border-2 border-dashed border-muted-foreground"
+              />
+              Held
+            </li>
+          )}
         </ul>
         <p className="text-sm text-muted-foreground">
           {coversRestDays
             ? "A workout, a run or a meal logged keeps the streak going, and so do your plan’s rest days. One other day off in any seven is covered."
             : "A workout, a run or a meal logged keeps the streak going. One rest day in any seven is covered."}
         </p>
+        {heldDates.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            A day off because you’re ill or hurt doesn’t break the streak, and
+            doesn’t count towards it.
+          </p>
+        )}
 
         <Link
           to={badgesTo}

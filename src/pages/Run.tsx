@@ -1,11 +1,13 @@
 import { LockOpen } from "lucide-react";
+import { hillsOver } from "@/lib/workHills";
+import { firstHardBack } from "@/features/program/returnWeek";
 import { localDateString } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
   runSessionPresentation,
   weekHoldsQuality,
 } from "@/lib/runSessionExplainer";
-import { runSessionName } from "@/lib/runSessionAbout";
+import { runSessionName, WALK_BREAKS_AT_START } from "@/lib/runSessionAbout";
 import {
   useState,
   useEffect,
@@ -39,6 +41,7 @@ import {
 import { getDistanceTargetMeters } from "../lib/runConfigUnits";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
 } from "../lib/runPaces";
 import {
@@ -52,7 +55,12 @@ import RunSetupModal, {
   type ProgramContextStrip,
 } from "../components/run/RunSetupModal";
 import { deriveStrip } from "../lib/runContextStrip";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import {
+  FIRST_HARD_BACK_WHY,
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import RunLaunchCard from "../components/run/RunLaunchCard";
 import RunTilePicker from "../components/run/RunTilePicker";
 import { useLastRunType } from "../hooks/useLastRunType";
@@ -912,6 +920,8 @@ export default function Run() {
     // A run adjusted for heat shows its eased band (heatAdjustment.ts).
     const type = runConfig?.activityType;
     if (type !== "intervals" && type !== "tempo") return undefined;
+    // F3: the first hard session back goes by feel.
+    if (runConfig?.byFeel) return undefined;
     // Run24 (4): no pace on a time trial, an interval-type session. Its
     // step refuses the band itself (`noPace`); this holds for a trial
     // started before its steps said so, resumed.
@@ -927,6 +937,7 @@ export default function Run() {
     return table ? resolveSessionPaces(type, table).band : undefined;
   }, [
     runConfig?.activityType,
+    runConfig?.byFeel,
     runConfig?.heatAdjustment,
     runConfig?.planMetadata,
     profile?.runFitness,
@@ -1024,9 +1035,27 @@ export default function Run() {
         strip: null as ProgramContextStrip | null,
       };
     }
+    // F3: the first hard session back from three weeks off has no pace to
+    // hit, unless it is a tempo at the runner's own goal pace.
+    const prefill = result.prefill as Partial<RunConfig>;
+    const pinnedDay = result.metadata.matchedPlanExact
+      ? programState?.runDays?.find(
+          (d) => d.id === result.metadata.scheduledRunId
+        )
+      : undefined;
+    const byFeel =
+      pinnedWorkPace(prefill.segments) === null &&
+      firstHardBack(
+        {
+          runPlan: programState?.runPlan,
+          runDays: programState?.runDays,
+          runWeekHistory: programState?.runWeekHistory,
+        },
+        pinnedDay
+      );
     return {
       metadata: result.metadata,
-      prefill: result.prefill as Partial<RunConfig>,
+      prefill: byFeel ? { ...withoutPaceTargets(prefill), byFeel } : prefill,
       strip: deriveStrip(result.metadata, programState?.runPlan, unit),
     };
   }, [
@@ -1035,6 +1064,7 @@ export default function Run() {
     profileRunMode,
     programState?.runPlan,
     programState?.runDays,
+    programState?.runWeekHistory,
     urlTemplateId,
     urlType,
     urlScheduledRunId,
@@ -1095,6 +1125,8 @@ export default function Run() {
     () => prescriptivePaceTableFromFitness(profile?.runFitness ?? null),
     [profile?.runFitness]
   );
+  /** What easy running asks of this runner (F2). */
+  const easyAdvice = easyRunAdvice(paceTable);
   // RUN-04: the tile picker's "Repeat <type>" recognition row — non-null when
   // the user's two most recent volume-eligible runs share a direct-launch type.
   const repeatType = useLastRunType();
@@ -1151,7 +1183,7 @@ export default function Run() {
         ? returnRunWhy(
             day,
             programState?.runDays,
-            programState?.runPlan?.comingBack,
+            returnSpokenOf(programState?.runPlan),
             unit
           )
         : null,
@@ -1159,7 +1191,7 @@ export default function Run() {
   }, [
     planDecision.metadata.scheduledRunId,
     programState?.runDays,
-    programState?.runPlan?.comingBack,
+    programState?.runPlan,
     unit,
   ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's
@@ -1227,6 +1259,7 @@ export default function Run() {
         : null,
     [launchWorkout, heat.weather, measuredMaxHr, hrLive]
   );
+  const plannedByFeel = planDecision.prefill.byFeel === true;
   const heatPrefill = useMemo(() => {
     if (!heatOffer || !launchWorkout) return null;
     const result = computePlanMetadata({
@@ -1248,9 +1281,11 @@ export default function Run() {
     // The same session as the plan's, or nothing to adjust.
     if (result.metadata.actualTemplateId !== launchWorkout.id) return null;
     const prefill = result.prefill as Partial<RunConfig>;
+    if (plannedByFeel) return { ...withoutPaceTargets(prefill), byFeel: true };
     return heatOffer.effortOnly ? withoutPaceTargets(prefill) : prefill;
   }, [
     heatOffer,
+    plannedByFeel,
     launchWorkout,
     unit,
     profileRunMode,
@@ -1285,9 +1320,10 @@ export default function Run() {
             ),
           } as const);
     }
-    if (!paceTable) return null;
+    // F2: a run that goes by feel has no easy pace to ease.
+    if (!paceTable || easyRunAdvice(paceTable) === "by_feel") return null;
     const eased = heatEasedPaceTable(paceTable, heatOffer);
-    return eased
+    return eased && easyRunAdvice(eased) !== "by_feel"
       ? ({ kind: "easyLimit", pace: paceLabel(eased.easy[0], unit) } as const)
       : ({ kind: "none" } as const);
   }, [heatOffer, launchWorkout, planDecision.prefill, paceTable, unit]);
@@ -2222,7 +2258,10 @@ export default function Run() {
       hr.bpm != null && !adjustedForHeat
         ? easyHeartRateCeiling(hr.maxHr, hr.maxHrSource === "measured")
         : 0;
-    if (!hrGoverns && !runWalkSession && judgingEasy) {
+    // F2: nor on a run whose easy band could only be walked. It goes by
+    // feel, heart rate included, with talking as its target.
+    const easyByFeel = easyRunAdvice(easyTable) === "by_feel";
+    if (!hrGoverns && !runWalkSession && judgingEasy && !easyByFeel) {
       if (hr.bpm != null && easyHrCeiling > 0) {
         audioCues.checkEasyHeartRate(hr.bpm, easyHrCeiling, seconds);
       } else if (easyFastEdge) {
@@ -2704,6 +2743,11 @@ export default function Run() {
         resumedRef.current || requiresManualDistance(runConfig)
           ? null
           : player.workPortion(clockAtFinish, gps.distance),
+      // F3: the hills in that work, which the summary judges a tempo by.
+      workHills:
+        resumedRef.current || requiresManualDistance(runConfig)
+          ? null
+          : hillsOver(points, player.workRanges(gps.distance)),
       ...(lapSplits.length > 0 ? { lapSplits } : {}),
     };
     const previousRevision = watchRevisionRef.current;
@@ -2771,6 +2815,7 @@ export default function Run() {
         // unverifiable resume (`resumedRef`) or when only the final whole-run distance
         // is known. Manual step completion is not a measured work distance.
         workPortion: finish.workPortion,
+        workHills: finish.workHills,
         lapSplits: finish.lapSplits,
       },
     });
@@ -3169,6 +3214,7 @@ export default function Run() {
                 workout={launchWorkout}
                 racePace={launchRacePace}
                 timedForNow={launchTimedLongRun}
+                easyAdvice={easyAdvice}
                 purpose={
                   runSessionPresentation({
                     type: launchWorkout.type,
@@ -3183,7 +3229,9 @@ export default function Run() {
                     racePace: launchRacePace?.kind,
                     inRecovery: launchInRecovery,
                     rolling: launchRolling,
-                    returning: launchReturning,
+                    returning: plannedByFeel
+                      ? FIRST_HARD_BACK_WHY
+                      : launchReturning,
                   }).purpose
                 }
                 prefill={planDecision.prefill}
@@ -3347,6 +3395,14 @@ export default function Run() {
         {phase === "countdown" && (
           <StartCountdown
             seconds={countdown.seconds ?? 1}
+            note={
+              easyAdvice !== "run" &&
+              (runConfig?.activityType === "easy" ||
+                runConfig?.activityType === "long") &&
+              !runWalkSession
+                ? WALK_BREAKS_AT_START
+                : null
+            }
             onSkip={countdown.skip}
           />
         )}

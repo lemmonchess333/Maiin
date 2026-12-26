@@ -49,6 +49,13 @@ import {
   type RouteQuality,
 } from "../lib/routeQuality";
 import { useProfileSelector, useUid } from "../lib/auth";
+import { runTemplateIdOf } from "../lib/runPlanMetadata";
+import {
+  asksRanAll,
+  asRanAll,
+  RAN_ALL_QUESTION,
+} from "@/features/program/ranAllOfIt";
+import type { RanAll } from "@/types/run";
 import {
   isOutdoorGpsRun,
   isTreadmillRun,
@@ -173,6 +180,16 @@ function effortLine(relativeEffort: unknown): string | null {
   }
 }
 
+/** The answer to "Did you run all of it?", as the run's page states it. */
+function ranAllLine(ranAll: RanAll | null): string | null {
+  if (ranAll === null) return null;
+  if (ranAll === "all") return "Ran all of it";
+  return ranAll === "some" ? "Walked some" : "Stopped early";
+}
+
+const textOf = (value: unknown) =>
+  typeof value === "string" && value ? value : null;
+
 function asRelativeEffort(
   value: unknown
 ): "easier" | "matched" | "harder" | null {
@@ -209,6 +226,10 @@ function RunDetailContent() {
   const hideSharedRouteEnds = useProfileSelector((p) => p?.hideSharedRouteEnds);
   const profileWeightKg = useProfileSelector((p) => p?.weightKg);
   const profileDisplayName = useProfileSelector((p) => p?.displayName);
+  // The day a running starter goal began, null for anyone not on one.
+  const starterSince = useProfileSelector((p) =>
+    p?.runMode === "starter" ? (p.starterGoal?.startedOn ?? null) : null
+  );
   // The basemap follows the theme on screen, not the profile field.
   const darkTheme = useIsDarkTheme();
   const shareRouteWithPrivacy = useShareRoute();
@@ -239,6 +260,7 @@ function RunDetailContent() {
     doc: Record<string, unknown>;
     notes: string | null;
     relativeEffort: "easier" | "matched" | "harder" | null;
+    ranAll?: RanAll | null;
   } | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const [cropWanted, setCropWanted] = useState(false);
@@ -510,7 +532,25 @@ function RunDetailContent() {
       : typeof run.notes === "string"
         ? run.notes.trim()
         : "";
-  const feltLine = effortLine(currentRelativeEffort);
+  /* "Did you run all of it?": asked of a run-walk or non-stop session, and
+     of any run of a running starter goal, whose stages it is weighed by. */
+  const currentRanAll =
+    reflectionOverride?.doc === run && reflectionOverride.ranAll !== undefined
+      ? reflectionOverride.ranAll
+      : asRanAll(run.ranAll);
+  const asksIfRanAll =
+    isVolumeEligible(run) &&
+    asksRanAll(
+      runTemplateIdOf({
+        actualTemplateId: textOf(run.actualTemplateId),
+        plannedTemplateId: textOf(run.plannedTemplateId),
+      }),
+      !!starterSince && typeof run.date === "string" && run.date >= starterSince
+    );
+  const feltLine =
+    [ranAllLine(currentRanAll), effortLine(currentRelativeEffort)]
+      .filter(Boolean)
+      .join(" · ") || null;
   const notes = currentNotes;
 
   const formatTime = (secs: number): string => {
@@ -1105,16 +1145,22 @@ function RunDetailContent() {
             </Button>
           )}
           <SettingsGroup>
-            {uid && runId && !feltLine && !notes && (
-              <SettingsRow
-                icon={Pencil}
-                label="Add notes or effort"
-                onClick={() => {
-                  setNotesWanted(true);
-                  setNotesOpen(true);
-                }}
-              />
-            )}
+            {uid &&
+              runId &&
+              ((asksIfRanAll && !currentRanAll) || (!feltLine && !notes)) && (
+                <SettingsRow
+                  icon={Pencil}
+                  label={
+                    asksIfRanAll && !currentRanAll
+                      ? RAN_ALL_QUESTION
+                      : "Add notes or effort"
+                  }
+                  onClick={() => {
+                    setNotesWanted(true);
+                    setNotesOpen(true);
+                  }}
+                />
+              )}
             {hasGpsTrace && (
               <SettingsRow
                 icon={Bookmark}
@@ -1254,11 +1300,13 @@ function RunDetailContent() {
             runId={runId}
             initialNotes={notes}
             initialEffort={currentRelativeEffort}
+            {...(asksIfRanAll ? { initialRanAll: currentRanAll } : {})}
             onSaved={(next) =>
               setReflectionOverride({
                 doc: run,
                 notes: next.notes,
                 relativeEffort: next.relativeEffort,
+                ...(next.ranAll !== undefined ? { ranAll: next.ranAll } : {}),
               })
             }
           />

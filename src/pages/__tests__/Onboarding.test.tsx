@@ -110,7 +110,7 @@ const draft: OnboardingDraft = {
   runConfirmed: true,
   displayName: "Test athlete",
   // Agreed on its step (Priv1 call 1).
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 function LocationProbe() {
   const location = useLocation();

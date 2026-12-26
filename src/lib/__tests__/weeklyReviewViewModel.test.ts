@@ -323,6 +323,25 @@ describe("verdict templates (no AI)", () => {
   });
 });
 
+/* D3: a week whose only missed runs were skipped is a choice, not a miss. */
+describe("a week that missed only runs the person skipped", () => {
+  const base = { delta: 0, loadBand: null, deloadRecommended: false };
+  it("says the plan has moved on", () => {
+    expect(verdictFor({ ...base, runsSkipped: true })).toBe(
+      "A quieter week. The plan has moved on."
+    );
+    expect(verdictFor({ ...base, planMissed: true, runsSkipped: true })).toBe(
+      "A quieter week. The plan has moved on."
+    );
+  });
+  it("gives way to a bigger week than usual, and to a lighter week due", () => {
+    for (const over of [{ trainedMore: true }, { deloadRecommended: true }])
+      expect(verdictFor({ ...base, ...over, runsSkipped: true })).toBe(
+        verdictFor({ ...base, ...over })
+      );
+  });
+});
+
 describe("training lanes", () => {
   it("takes the runs from the week's counts, the longest from the runs that count", () => {
     const r = buildWeeklyReview(

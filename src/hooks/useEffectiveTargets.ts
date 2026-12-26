@@ -4,6 +4,7 @@ import {
   useTrainingTimelineSessions,
 } from "./useTrainingFuelData";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import { layoutWithRunsOff, offOn } from "@/lib/runPause";
 import { useAuth } from "@/lib/auth";
 import {
   getAdjustedTargets,
@@ -211,13 +212,15 @@ function computePlannedTargets(
   program: ProgramState | undefined,
   intensity: DayIntensity
 ): PlannedTargets {
-  const schedule =
+  const schedule = layoutWithRunsOff(
     profile?.weekSchedule && profile.weekSchedule.length === 7
       ? profile.weekSchedule
       : generateSchedule(
           profile?.weeklyWorkoutsTarget || 3,
           getWeeklyRunTarget(profile) || 2
-        );
+        ),
+    offOn(program, localDateString(date))
+  );
 
   const dayType = getDayTypeForDate(date, schedule);
   const isRunDay = dayType === "run" || dayType === "both";
@@ -312,7 +315,10 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     // planned + learned-TDEE macro paths. runDays are joined by local date.
     const realWeekSchedule =
       profile?.weekSchedule && profile.weekSchedule.length === 7
-        ? profile.weekSchedule
+        ? layoutWithRunsOff(
+            profile.weekSchedule,
+            offOn(programForNutrition, localDateString(targetDate))
+          )
         : undefined;
     const intensity = classifyDayIntensity({
       date: targetDate,

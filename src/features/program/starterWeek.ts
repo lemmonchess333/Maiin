@@ -5,11 +5,15 @@ import { rebuiltWeekFromToday } from "./racePlanContinuation";
 import { scheduleStarterWeek } from "./runScheduler";
 import { clampStarterStage, weekKeyAfter } from "./starterPlan";
 
+/** What a starter plan carries besides its stage (E2). */
+export type StarterCarry = Pick<RunPlan, "repeatWeek" | "leftOff">;
+
 /** A starter plan at `stage` for the week starting `weekKey`. */
 export function starterRunPlan(
   stage: number,
   weekKey: string,
-  stageStartedWeek?: string
+  stageStartedWeek?: string,
+  carry: StarterCarry = {}
 ): RunPlan {
   return {
     mode: "starter",
@@ -18,6 +22,8 @@ export function starterRunPlan(
     ...(stageStartedWeek && stageStartedWeek < weekKey
       ? { stageStartedWeek }
       : {}),
+    ...(carry.repeatWeek ? { repeatWeek: carry.repeatWeek } : {}),
+    ...(carry.leftOff ? { leftOff: carry.leftOff } : {}),
   };
 }
 
@@ -35,6 +41,7 @@ export function starterWeekFrom(input: {
   stageStartedWeek?: string;
   today: string;
   prior?: readonly ScheduledRunDay[];
+  carry?: StarterCarry;
 }): { runDays: ScheduledRunDay[]; runPlan: RunPlan } {
   const weekKey = localWeekKey(parseLocalDate(input.today));
   const runDays = rebuiltWeekFromToday(
@@ -50,7 +57,12 @@ export function starterWeekFrom(input: {
   if (runDays.length > 0)
     return {
       runDays,
-      runPlan: starterRunPlan(input.stage, weekKey, input.stageStartedWeek),
+      runPlan: starterRunPlan(
+        input.stage,
+        weekKey,
+        input.stageStartedWeek,
+        input.carry
+      ),
     };
   const next = weekKeyAfter(weekKey, 1);
   return {
@@ -59,6 +71,11 @@ export function starterWeekFrom(input: {
       weekStart: next,
       stage: input.stage,
     }),
-    runPlan: starterRunPlan(input.stage, next, input.stageStartedWeek),
+    runPlan: starterRunPlan(
+      input.stage,
+      next,
+      input.stageStartedWeek,
+      input.carry
+    ),
   };
 }

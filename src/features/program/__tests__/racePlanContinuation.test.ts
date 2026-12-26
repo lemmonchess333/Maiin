@@ -8,8 +8,9 @@ import {
   continuedBlockWeeks,
   continuingRacePlan,
   rebuiltWeekFromToday,
+  keptInFirstWeek,
 } from "../racePlanContinuation";
-import type { ScheduledRunDay } from "../programTypes";
+import type { RunPlan, ScheduledRunDay } from "../programTypes";
 
 const goal = { distance: "marathon" as const, targetDate: "2026-11-29" };
 const base: PlanBuilderInput = {
@@ -456,5 +457,29 @@ describe("a race plan saved before its week has rolled", () => {
       true
     );
     expect(saved.liftWeekKey).toBe("2026-10-05");
+  });
+});
+
+describe("keptInFirstWeek", () => {
+  it("says whether the plan the days come from goes on", () => {
+    const [planned, out, skipped] = [
+      { status: "planned" },
+      { status: "skipped", skipReason: "crowded" },
+      { status: "skipped" },
+    ] as unknown as ScheduledRunDay[];
+    const manualCompletions = {};
+    const existing = {
+      runDays: [planned, out, skipped],
+      manualCompletions,
+    };
+    expect(keptInFirstWeek(existing, {} as RunPlan)).toEqual(existing);
+    expect(keptInFirstWeek(existing, undefined)).toEqual({
+      ...existing,
+      isNewPlan: true,
+    });
+    expect(keptInFirstWeek(null, undefined)).toEqual({
+      runDays: [],
+      isNewPlan: true,
+    });
   });
 });

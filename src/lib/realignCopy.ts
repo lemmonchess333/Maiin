@@ -28,9 +28,15 @@ const DISTANCE_LABEL: Record<RaceDistance, string> = {
 export function realignResultMessage(input: {
   timing: RaceTiming;
   distance: RaceDistance;
-  totalWeeks: number;
+  /** The weeks to the race from today's, race week included
+   *  (`raceTrainingWeeks`), never the length of the block: in week 9 of 16
+   *  the message said "16 weeks to your half marathon" (D1). */
+  weeksLeft: number;
 }): string {
   const dist = DISTANCE_LABEL[input.distance];
+  const planned = `Re-planned from today. ${input.weeksLeft} ${
+    input.weeksLeft === 1 ? "week" : "weeks"
+  } to your ${dist}.`;
   switch (input.timing) {
     case "below-floor":
       // Fixed honest below-floor message (locked 2026-05-29; label renamed
@@ -40,9 +46,9 @@ export function realignResultMessage(input: {
       // word only (Run21 (4)).
       return `Not enough weeks for a full ${dist} build, so your plan is now mostly-easy: all easy runs, no quality sessions. Aim to finish strong, not to PR.`;
     case "compressible":
-      return `Plan realigned: ${input.totalWeeks} weeks to your ${dist}. It’s a tighter build, so expect fewer easy weeks.`;
+      return `${planned} It’s a tighter build, so expect fewer easy weeks.`;
     case "healthy":
     default:
-      return `Plan realigned to today: ${input.totalWeeks} weeks to your ${dist}.`;
+      return planned;
   }
 }

@@ -27,6 +27,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "./dateHelpers";
+import type { DatedRun } from "@/features/program/layoffDetection";
 import { starterGoalReached } from "@/features/program/starterProgress";
 import type { PlanWeekFacts } from "./postMoments";
 import { racePlanWeek, type RacePlanWeekArgs } from "./racePlanWeek";
@@ -169,8 +170,8 @@ export function runPlanFacts({
  * Whether this run finished its plan (owner, 29 November 2026): the goal
  * race run (`isGoalRaceRun`, the server's rule for the race), or the run
  * that reached the starter goal, 30 minutes without stopping, whose last
- * stage it completed (`starterGoalReached`: reached with this run's day
- * among the runs, and not without it). A goal finished before is not
+ * stage it completed (`starterGoalReached`: reached with this run among the
+ * runs, and not without it), so once the runner says they ran all of it. A goal finished before is not
  * finished again. Against the whole history only, as the post's moments
  * are claimed; nothing while it is unknown.
  */
@@ -178,26 +179,25 @@ export function runPlanFinished({
   goalRace,
   profile,
   programState,
-  earlierRunDays,
-  runDay,
+  earlierRuns,
+  run,
   counts,
 }: {
   /** This run is the goal race. */
   goalRace: boolean;
   profile: Parameters<typeof starterGoalReached>[0];
   programState: Parameters<typeof starterGoalReached>[1];
-  /** The days of the runner's other saved runs; null while unknown. */
-  earlierRunDays: readonly string[] | null;
-  /** This run's day. */
-  runDay: string;
+  /** The runner's other saved runs; null while unknown. */
+  earlierRuns: readonly DatedRun[] | null;
+  run: DatedRun;
   /** A run that counts nowhere finishes nothing. */
   counts: boolean;
 }): boolean {
   if (!counts) return false;
   if (goalRace) return true;
-  if (!earlierRunDays) return false;
+  if (!earlierRuns) return false;
   return (
-    !starterGoalReached(profile, programState, earlierRunDays) &&
-    starterGoalReached(profile, programState, [...earlierRunDays, runDay])
+    !starterGoalReached(profile, programState, earlierRuns) &&
+    starterGoalReached(profile, programState, [...earlierRuns, run])
   );
 }

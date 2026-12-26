@@ -68,10 +68,13 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
     restoreRunDay,
     restoreWorkoutDay,
     moveRunDay,
+    carryRunToMonday,
+    undoCarriedRun,
   } = useProgramEngine();
   const { profile } = useAuth();
   const todayKey = useLocalDateKey();
-  const { claimMap, unclaimedByDate } = useClaimMapForProgram(programState);
+  const { claimMap, unclaimedByDate, longRunOffer } =
+    useClaimMapForProgram(programState);
   // A plan with no race date's weeks: the run's reason in the plan's terms
   // (Run24 (3)), as Train's card gives it.
   const rollingContexts = useRollingSessionContexts({
@@ -155,6 +158,9 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
           restoreRunDay={restoreRunDay}
           restoreWorkoutDay={restoreWorkoutDay}
           moveRunDay={moveRunDay}
+          longRunOffer={longRunOffer}
+          carryRunToMonday={carryRunToMonday}
+          undoCarriedRun={undoCarriedRun}
           rollingContexts={rollingContexts}
           onClose={back}
         />

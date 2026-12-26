@@ -32,6 +32,8 @@ const loadGymSheet = () => import("@/components/program/GymProfileSheet");
 const GymProfileSheet = lazyRetry(loadGymSheet);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
+import RunPauseBanner from "@/components/program/RunPauseBanner";
+import { ADJUST_WEEK_PATH, liftsWait } from "@/lib/runPause";
 import {
   generatedDayType,
   liftDayNameIn,
@@ -222,6 +224,8 @@ export default function LiftSessionView({
     restoreRemovedExercise,
   } = program;
   const { user, profile, refreshProfile } = useAuth();
+  const pause = programState.runPlan?.pause;
+  const waits = liftsWait(pause);
   useCustomExercises(user?.uid);
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
@@ -508,6 +512,13 @@ export default function LiftSessionView({
     cursor: isSelectedToday,
   });
   const missed = status === "missed";
+  /** The day can be started here: it is the one up next, still to do, and no
+   *  illness has the lifts waiting (D2). Every way in asks this. */
+  const startable =
+    status === "today" &&
+    !!selectedWorkout &&
+    !selectedWorkout.completed &&
+    !waits;
 
   // Session metadata. Every estimate here prices the rests the session's
   // timer will run (`restSecondsFor`): the person's fixed rest, or the
@@ -631,11 +642,7 @@ export default function LiftSessionView({
      session. */
   const liftAdvice = pickLiftAdvice({
     deload: weekAdvice,
-    easier:
-      status === "today" &&
-      !!selectedWorkout &&
-      !selectedWorkout.completed &&
-      !!easierRecommendation?.recommended,
+    easier: startable && !!easierRecommendation?.recommended,
   });
 
   // What the session card says under the day's name, for a day still to
@@ -670,6 +677,14 @@ export default function LiftSessionView({
   return (
     <>
       <div className="space-y-3" {...pagerProps}>
+        {/* D2: the lifts wait for someone ill, as the runs do. */}
+        {pause && waits && !isViewingHistory && !secondarySession && (
+          <RunPauseBanner
+            pause={pause}
+            today={todayKey}
+            onAsk={() => navigate(ADJUST_WEEK_PATH)}
+          />
+        )}
         {/* Each block's key is its own: two siblings keyed `idx` both, and
             React never took the first one away, so every day tapped left
             the last day's card above the new one (the owner's recording,
@@ -731,7 +746,7 @@ export default function LiftSessionView({
                    History weeks are records, not prescriptions — the same
                    gate the row used. */
                 primaryActionLabel={
-                  status === "today" && !selectedWorkout.completed
+                  startable
                     ? "Start workout"
                     : status === "upcoming" && !isViewingHistory
                       ? "Make this next"
@@ -776,7 +791,7 @@ export default function LiftSessionView({
                         haptic("light");
                         void setNextWorkout(idx);
                       }
-                    : status === "today" && !selectedWorkout.completed
+                    : startable
                       ? () => {
                           haptic("light");
                           // Begin means begin (operator call: the every-tap
@@ -795,7 +810,7 @@ export default function LiftSessionView({
                 }
               />
 
-              {usualPlan && !selectedWorkout.completed && !missed && (
+              {usualPlan && !waits && !selectedWorkout.completed && !missed && (
                 <p className="px-3 text-xs text-muted-foreground leading-relaxed">
                   Start uses your usual session time.{" "}
                   {usualPlan.trim.droppedExercises.length > 0 ||
@@ -1346,61 +1361,56 @@ export default function LiftSessionView({
         maxHeight="max-h-[82dvh]"
       >
         <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
-          {status === "today" &&
-            selectedWorkout &&
-            !selectedWorkout.completed && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  haptic("light");
-                  setShowSessionOptions(false);
-                  session.openChooser(idx);
-                }}
-                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <Clock
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-foreground">
-                    Short on time?
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Run a 30 or 45 min version, or go easier today
-                  </span>
+          {startable && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                setShowSessionOptions(false);
+                session.openChooser(idx);
+              }}
+              className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+            >
+              <Clock
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Short on time?
                 </span>
-              </Button>
-            )}
-          {status === "today" &&
-            selectedWorkout &&
-            !selectedWorkout.completed &&
-            session.startWithGymProfile && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  haptic("light");
-                  setShowSessionOptions(false);
-                  setShowGymProfileSheet(true);
-                }}
-                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <Building2
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-foreground">
-                    Switch gym
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Adapt exercises to different equipment today
-                  </span>
+                <span className="block text-xs text-muted-foreground">
+                  Run a 30 or 45 min version, or go easier today
                 </span>
-              </Button>
-            )}
+              </span>
+            </Button>
+          )}
+          {startable && session.startWithGymProfile && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                setShowSessionOptions(false);
+                setShowGymProfileSheet(true);
+              }}
+              className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+            >
+              <Building2
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Switch gym
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Adapt exercises to different equipment today
+                </span>
+              </span>
+            </Button>
+          )}
           {onStartReorder && !isViewingHistory && (
             <Button
               variant="ghost"

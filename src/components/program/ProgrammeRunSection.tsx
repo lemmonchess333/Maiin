@@ -1,6 +1,11 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
-import { returnWeekOf } from "@/features/program/returnWeek";
-import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
+import { firstHardBack, returnWeekOf } from "@/features/program/returnWeek";
+import {
+  FIRST_HARD_BACK_LINE,
+  isTimedLongRun,
+  returnRunWhy,
+  returnSpokenOf,
+} from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import {
@@ -127,6 +132,7 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   getScheduledRunStatus,
   isScheduledRunStartable,
+  skippedRunLabel,
 } from "@/lib/scheduledRunStatus";
 import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
@@ -135,6 +141,7 @@ import { getFreeformCadence } from "@/lib/freeformCadence";
 import { resolveRunContextualPrompt } from "@/lib/runContextualPrompt";
 import { realignResultMessage } from "@/lib/realignCopy";
 import type {
+  PauseOutcome,
   ProgramOutcome,
   RealignOutcome,
 } from "@/features/program/programOutcome";
@@ -145,6 +152,7 @@ import { unlockSpeech } from "@/lib/speechUnlock";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
@@ -152,12 +160,24 @@ import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
+import { keepsEasyFirst } from "@/features/program/crowdedRunWeeks";
+import {
+  takenBack,
+  type RunPauseChange,
+} from "@/features/program/runPauseChange";
+import { ADJUST_WEEK_PARAM, runsAreOff } from "@/lib/runPause";
 import AdjustWeekSheet from "./AdjustWeekSheet";
 import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
 import {
   evaluateEaseWeekNudge,
   evaluatePostEaseBounce,
+  type EaseWeekNudgeInput,
 } from "@/lib/easeWeekNudge";
+import {
+  canRepeatWeek,
+  stoppedEarlyThisWeek,
+  weekRepeats,
+} from "@/features/program/ladderChoice";
 import {
   getLastShownAt,
   setLastShownAt,
@@ -181,9 +201,11 @@ import { useDismissOnce } from "@/hooks/useDismissOnce";
 import RaceDayPlanCard from "./RaceDayPlanCard";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
+import RunPauseBanner from "./RunPauseBanner";
 import RollingPlanCard from "./RollingPlanCard";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import {
-  returnWeeks,
+  weeksOfReturn,
   type DatedRun,
   type LayoffClass,
 } from "@/features/program/layoffDetection";
@@ -224,6 +246,30 @@ import {
 } from "@/lib/runProgrammeViewModel";
 import { withStartOnArrival } from "@/features/run/startOnArrival";
 import { runSessionPath } from "@/lib/sessionPages";
+import {
+  EASY_RACE_SAVED,
+  EASY_RACE_UNDONE,
+  easyRaceChosen,
+} from "@/lib/easyRace";
+import {
+  PLAN_STARTS_HERE,
+  WEEK_STAYS,
+  currentFellBehindPrompt,
+} from "@/lib/fellBehindPrompt";
+import { plannedDaysCopy, plannedDaysOffer } from "@/lib/plannedDaysOffer";
+import {
+  NEAR_RACE_PARAM,
+  nearRaceAfterBreak,
+  nearRaceNote,
+  raceIsInLine,
+  SYMPTOM_FREE_DAYS,
+} from "@/features/program/nearRace";
+import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import { useMondayLiftLine } from "@/features/program/useMondayLiftLine";
+import { movedToTomorrow } from "@/features/program/carriedRun";
+import EasyRaceCard from "./EasyRaceCard";
+import LongRunNotice from "./LongRunNotice";
+import NearRaceSheet from "./NearRaceSheet";
 import { resolveTrainingWindow } from "@/lib/trainingResolver";
 import { Banner } from "@/components/ui/Banner";
 import { IconButton } from "@/components/ui/IconButton";
@@ -268,6 +314,16 @@ interface ProgrammeRunSectionProps {
     swaps: ReadonlyArray<{ key: string | number; toTemplateId: string }>
   ) => Promise<number | null>;
   revertEaseWeek: () => Promise<{ ok: boolean; message?: string }>;
+  /** D1: the runs that don't fit a crowded week, taken out in one command,
+   *  and put back. */
+  applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
+  /** D4: Sunday's long run on the Monday after, and back. */
+  carryRunToMonday: (runDayId: string) => Promise<ProgramOutcome>;
+  undoCarriedRun: (runDayId: string) => Promise<ProgramOutcome>;
+  revertCrowdedWeek: () => Promise<ProgramOutcome>;
+  /** D2: save that something hurts, that the person is ill, or that it is
+   *  better, in one write. */
+  changeRunPause: (change: RunPauseChange) => Promise<PauseOutcome>;
   /** PR-C + Run9 ENG(j): atomic writer to exit the recovery phase
    *  early. Resolves the exit via `resolveRecoveryExit` — the race is
    *  done, so the user returns to FREEFORM (plan + raceGoal cleared),
@@ -281,6 +337,10 @@ interface ProgrammeRunSectionProps {
    *  toast the finish-safely / compressed / healthy copy; a refusal is
    *  said by the writer. */
   realignRacePlan: () => Promise<RealignOutcome>;
+  /** D3: say the race ahead will be run easy, or take that back. */
+  setRaceEasy: (easy: boolean) => Promise<ProgramOutcome>;
+  /** E2: do this week again, or take that back. */
+  repeatRunWeek: (repeat: boolean) => Promise<ProgramOutcome>;
   /** Clears `pendingFellBehindPrompt` without a plan change — used by the
    *  in-tab "My race moved →" path before routing to the date editor. */
   dismissFellBehindPrompt: () => Promise<ProgramOutcome>;
@@ -315,6 +375,8 @@ interface ProgrammeRunSectionProps {
   /** In unified mode on a lift-only or rest day, let Program.tsx own the
    *  day's card rather than rendering a duplicate Lift day / Rest day run card. */
   hideNonRunDayCard?: boolean;
+  /** The page has said the runs are off over the day's own card. */
+  pauseSaidAbove?: boolean;
   /** A lift leads above: draw the run's card small, with a secondary Start,
    *  so one photograph and one primary button lead the screen. */
   secondarySession?: boolean;
@@ -335,9 +397,16 @@ export default function ProgrammeRunSection({
   runsTarget,
   applyEaseWeek,
   revertEaseWeek,
+  applyCrowdedWeek,
+  carryRunToMonday,
+  undoCarriedRun,
+  revertCrowdedWeek,
+  changeRunPause,
   skipRecoveryEarly,
   realignRacePlan,
   dismissFellBehindPrompt,
+  setRaceEasy,
+  repeatRunWeek,
   recentLayoff,
   recentRuns,
   lighterWeekNotice = null,
@@ -346,10 +415,16 @@ export default function ProgrammeRunSection({
   controlledDateKey = null,
   unifiedMode = false,
   hideNonRunDayCard = false,
+  pauseSaidAbove = false,
   secondarySession = false,
 }: ProgrammeRunSectionProps) {
   const navigate = useNavigate();
   const todayKeyDerivation = useLocalDateKey();
+  const mondayLift = useMondayLiftLine(
+    programState,
+    profile,
+    todayKeyDerivation
+  );
   // A run's own page (TrainWk1 call 2): the run, why it is in the week,
   // change it for the day, move, skip, mark as done. Opened from the card's
   // ⋯, where the day's sheet opened, and back to this tab and day.
@@ -396,6 +471,20 @@ export default function ProgrammeRunSection({
   const unit = useDistanceUnit();
   const [showCrossTraining, setShowCrossTraining] = useState(false);
   const [showRaceStrategy, setShowRaceStrategy] = useState(false);
+  const [nearRaceOpen, setNearRaceOpen] = useState(false);
+  const nearRaceAsked = searchParams.has(NEAR_RACE_PARAM);
+  const closeNearRace = () => {
+    setNearRaceOpen(false);
+    if (nearRaceAsked)
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete(NEAR_RACE_PARAM);
+          return next;
+        },
+        { replace: true }
+      );
+  };
   const { sessions: crossTrainingSessions } =
     useCrossTrainingSessions(storageUid);
   const weekCrossTraining = useMemo(() => {
@@ -424,8 +513,11 @@ export default function ProgrammeRunSection({
   // from the plan Train already holds: the old wrapper called
   // useProgram() again, which started a second engine, empty, beside
   // Train's. The extras a day's run did not claim are its page's.
-  const { claimMap, refresh: refreshClaimMap } =
-    useClaimMapForProgram(programState);
+  const {
+    claimMap,
+    longRunOffer,
+    refresh: refreshClaimMap,
+  } = useClaimMapForProgram(programState);
 
   useEffect(() => {
     if (!refreshRef) return;
@@ -457,6 +549,21 @@ export default function ProgrammeRunSection({
   const raceElapsedDismissKey = `${storageUid}:tropos.dismiss.raceElapsed.${thisWeekKeyForDismissal}`;
   // Run13 (RUN-02): the proactive Adjust-this-week sheet.
   const [adjustOpen, setAdjustOpen] = useState(false);
+  // Home's card for eased or absent runs opens it by link; the parameter
+  // goes as the sheet closes.
+  const adjustAsked = searchParams.has(ADJUST_WEEK_PARAM);
+  const closeAdjust = () => {
+    setAdjustOpen(false);
+    if (!adjustAsked) return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete(ADJUST_WEEK_PARAM);
+        return next;
+      },
+      { replace: true }
+    );
+  };
   // The running form guide, opened from under the day's run.
   const [runFormOpen, setRunFormOpen] = useState(false);
   const runFormLink = (
@@ -637,15 +744,83 @@ export default function ProgrammeRunSection({
   // later slice). Run9 phase-3 (Slice DE): fell-behind now feeds the real
   // server flag — the in-tab Realign action lands below so the prompt is
   // actionable.
-  const pendingFellBehind = !!programState?.pendingFellBehindPrompt;
+  // D2: something hurts, or the person is ill: the plan is easing the runs
+  // or has taken them off, so nothing here asks for the missed ones or
+  // offers to ease the week again.
+  const pause = programState?.runPlan?.pause ?? null;
+  const takesBack =
+    !!programState &&
+    takenBack(programState, {
+      today: todayKeyDerivation,
+      recentLayoff,
+      recentRuns: recentRuns ?? null,
+    }) !== null;
+  // D3: only while the flag is about the week just ended.
+  const pendingFellBehind = !!currentFellBehindPrompt(
+    programState,
+    todayKeyDerivation
+  );
+  /** D3: back from a break with no build week left. */
+  const nearRace = useMemo(
+    () =>
+      nearRaceAfterBreak({
+        profile,
+        programState,
+        recentRuns,
+        today: todayKeyDerivation,
+      }),
+    [profile, programState, recentRuns, todayKeyDerivation]
+  );
+  /** D3: "Plan for three?", once a block, for any plan with run days. */
+  const daysOffer = useMemo(
+    () =>
+      plannedDaysOffer({
+        profile,
+        programState,
+        recentRuns,
+        today: todayKeyDerivation,
+      }),
+    [profile, programState, recentRuns, todayKeyDerivation]
+  );
+  const { dismissed: daysAnswered, dismiss: answerDays } = useDismissOnce(
+    daysOffer?.dismissKey ?? "tropos-planned-days:none"
+  );
+  const plannedDays = daysOffer !== null && !daysAnswered;
   const contextualPrompt =
     currentMode === "race_prep" && raceGoal
       ? resolveRunContextualPrompt({
           isNoShow,
           recoveryEnded,
-          pendingFellBehind,
+          // Not until the runs are read: with a race close, the notice under
+          // it is another one, and the first drew for a moment.
+          pendingFellBehind: pendingFellBehind && recentRuns !== null,
+          nearRace: nearRace !== null,
+          plannedDays,
         })
-      : null;
+      : plannedDays
+        ? "plan-days"
+        : null;
+  /** D3: whether a realign would give this week other runs. */
+  const realignChanges = useMemo(
+    () =>
+      contextualPrompt !== "fell-behind" ||
+      rebuildChangesWeek({
+        profile,
+        programState,
+        recentLayoff,
+        recentRuns,
+        today: todayKeyDerivation,
+      }),
+    [
+      contextualPrompt,
+      profile,
+      programState,
+      recentLayoff,
+      recentRuns,
+      todayKeyDerivation,
+    ]
+  );
+  const raceIsEasy = easyRaceChosen(programState, raceGoal?.targetDate);
   const recoveryDaysLeft = useMemo(() => {
     if (!inRecovery || !recoveryEndDate) return 0;
     // Recovery ends on a local date; DST days need not last 24 hours.
@@ -688,16 +863,18 @@ export default function ProgrammeRunSection({
   const allRunsDone =
     currentMode !== "freeform" &&
     runDaysFromThisWeek.length > 0 &&
-    !nextStartable;
+    !nextStartable &&
+    // Runs taken off are not runs done.
+    !runsAreOff(programState?.runPlan?.pause);
 
-  // Run9's starter goal: where it stands this week, weighed by the days of
-  // the saved runs as the rollover weighs them, and whether it is reached.
-  const savedRunDays = useMemo(() => runs.map(runEvidenceDate), [runs]);
+  // Run9's starter goal: where it stands this week, weighed by the saved
+  // runs as the rollover weighs them, and whether it is reached.
+  const savedRuns = useMemo(() => datedRuns(runs), [runs]);
   const starterView =
     currentMode === "starter"
-      ? starterProgress(programState, profile.starterGoal, savedRunDays)
+      ? starterProgress(programState, profile.starterGoal, savedRuns)
       : null;
-  const starterDone = starterGoalReached(profile, programState, savedRunDays);
+  const starterDone = starterGoalReached(profile, programState, savedRuns);
   // Done's answer, held here as well as by the card: while Done shows, it
   // is the next goal on offer, and the race prompt waits.
   const starterDoneAnswer = useDismissOnce(
@@ -762,7 +939,7 @@ export default function ProgrammeRunSection({
   const firstWeekBack = returnWeek?.week === 1 && returnWeek.hard === 0;
   // Their recent running is from before the break, for as long as the plan
   // holds the return.
-  const easedBack = !!comingBack && returnWeeks(comingBack.daysOff) > 1;
+  const easedBack = !!comingBack && weeksOfReturn(comingBack) > 1;
   const raceCockpitVM = useMemo(
     () =>
       buildRaceCockpitViewModel({
@@ -836,33 +1013,75 @@ export default function ProgrammeRunSection({
     () => ({ km: heldLongKm, minutes: heldLongMinutes }),
     [heldLongKm, heldLongMinutes]
   );
+  // D1: what a crowded week's cut is read with. A run a saved run covers is
+  // done, whatever its own status says; and the weeks back from ten days off
+  // or more are already cut by the plan. A week back that is about its full
+  // length can still be a crowded one: the week after one with a single run
+  // in it is such a week, and the choice was gone when it was wanted again.
+  const crowdedWeek = useMemo(
+    () => ({
+      isDone: (runDayId: string) => isRunDayComplete(runDayId, claimMap),
+      returning:
+        recentLayoff === "detrained" ||
+        (returnWeekOf(
+          programState?.runPlan?.comingBack,
+          localWeekKey(parseLocalDate(todayKeyDerivation))
+        )?.of ?? 0) > 1,
+      easyFirst: keepsEasyFirst(
+        programState?.runWeekHistory,
+        localWeekKey(parseLocalDate(todayKeyDerivation))
+      ),
+    }),
+    [
+      claimMap,
+      recentLayoff,
+      programState?.runPlan?.comingBack,
+      programState?.runWeekHistory,
+      todayKeyDerivation,
+    ]
+  );
   // Eng1 call 17: every plan with runs can be eased, not only a race plan.
   const hasRunPlan =
     (currentMode === "race_prep" && !!raceGoal && !raceElapsed) ||
     currentMode === "rolling" ||
     currentMode === "starter";
-  const easeNudge = useMemo(
-    () =>
-      evaluateEaseWeekNudge({
-        hasRunPlan,
-        runs: coachingReady ? coachingRuns : [],
-        today: todayKeyDerivation,
-        // Never tell a tapering / racing / recovering runner to ease more.
-        phaseSuppressed:
-          inRecovery ||
-          recoveryEnded ||
-          raceCockpitVM?.phaseLabel === "Taper" ||
-          raceCockpitVM?.phaseLabel === "Race",
-        // Nothing left to ease this week ⇒ already eased (or no quality
-        // runs remain) — no persisted flag needed.
-        weekAlreadyEased:
-          planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil, heldLong)
-            .length === 0,
-        fellBehindPending: contextualPrompt === "fell-behind",
-        dismissedWeekKey: getDismissedWeekKey(profile.uid),
-        lastShownAt: getLastShownAt(profile.uid),
-      }),
+  // E2: a new runner's week can be done again, where there is nothing to
+  // ease, and that is what the card offers them.
+  const repeats = weekRepeats(programState, todayKeyDerivation);
+  const canRepeat =
+    !repeats && canRepeatWeek(programState, profile, todayKeyDerivation);
+  const easeInput = useMemo(
+    (): EaseWeekNudgeInput => ({
+      hasRunPlan,
+      runs: coachingReady ? coachingRuns : [],
+      today: todayKeyDerivation,
+      // Never tell a tapering / racing / recovering runner to ease more.
+      phaseSuppressed:
+        inRecovery ||
+        recoveryEnded ||
+        raceCockpitVM?.phaseLabel === "Taper" ||
+        raceCockpitVM?.phaseLabel === "Race",
+      // Nothing left to ease this week ⇒ already eased (or no quality
+      // runs remain) — no persisted flag needed.
+      weekAlreadyEased:
+        repeats ||
+        planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil, heldLong)
+          .length === 0,
+      canRepeat,
+      stoppedEarly: stoppedEarlyThisWeek(
+        savedRuns,
+        programState,
+        todayKeyDerivation
+      ),
+      fellBehindPending: contextualPrompt === "fell-behind",
+      dismissedWeekKey: getDismissedWeekKey(profile.uid),
+      lastShownAt: getLastShownAt(profile.uid),
+    }),
     [
+      repeats,
+      canRepeat,
+      savedRuns,
+      programState,
       hasRunPlan,
       coachingRuns,
       coachingReady,
@@ -877,9 +1096,34 @@ export default function ProgrammeRunSection({
       profile.uid,
     ]
   );
+  const easeNudge = useMemo(
+    () => evaluateEaseWeekNudge(easeInput),
+    [easeInput]
+  );
+  // The starter goal's card keeps the offer once the notice has been closed
+  // or has had its turn.
+  const repeatOffered = useMemo(
+    () =>
+      canRepeat &&
+      evaluateEaseWeekNudge({
+        ...easeInput,
+        dismissedWeekKey: null,
+        lastShownAt: null,
+      }).show,
+    [canRepeat, easeInput]
+  );
+  const repeatWeek = async (repeat: boolean) => {
+    if ((await repeatRunWeek(repeat)).status !== "applied") return;
+    toast.success(
+      repeat
+        ? "Next week is this week again."
+        : "Next week moves on as planned."
+    );
+  };
   const dismissalScope = `${profile.uid}:${localWeekKey(parseLocalDate(todayKeyDerivation))}`;
   const easeNudgeVisible =
     easeNudge.show &&
+    !pause &&
     easeNudgeDismissed !== dismissalScope &&
     // One advice notice at a time: the lighter week shortens the runs too.
     !lighterWeekOffered;
@@ -892,14 +1136,18 @@ export default function ProgrammeRunSection({
       ? easeNudge.harderCount
       : easeNudge.trigger === "short_sessions"
         ? easeNudge.shortCount
-        : easeNudge.slowCount;
+        : easeNudge.trigger === "stopped_early"
+          ? 0
+          : easeNudge.slowCount;
   const easeNudgeTotal = !easeNudge.show
     ? 0
     : easeNudge.trigger === "harder_ratings"
       ? easeNudge.ratedCount
       : easeNudge.trigger === "short_sessions"
         ? easeNudge.comparedCount
-        : easeNudge.judgedCount;
+        : easeNudge.trigger === "stopped_early"
+          ? 0
+          : easeNudge.judgedCount;
   // Record the 14-day cooldown + fire analytics the first render the card
   // is visible. The pure module treats "shown today" as still-showable
   // (sinceShown === 0), so writing the marker here never self-suppresses.
@@ -1066,6 +1314,11 @@ export default function ProgrammeRunSection({
     profile,
     programState?.runPlan
   );
+  // F3: the first hard session back from three weeks off is run by feel. A
+  // tempo at the goal pace keeps the goal's.
+  const selectedByFeel =
+    selectedRacePace?.kind !== "tempo" &&
+    firstHardBack(programState, selectedRun.runDay);
   const selectedName = runSessionName(selectedTemplate, selectedRacePace, unit);
   const selectedPurpose =
     selectedTemplate && selectedRun.runDay
@@ -1090,8 +1343,9 @@ export default function ProgrammeRunSection({
           returning: returnRunWhy(
             selectedRun.runDay,
             runDays,
-            programState?.runPlan?.comingBack,
-            unit
+            returnSpokenOf(programState?.runPlan),
+            unit,
+            selectedByFeel
           ),
         })
       : { purpose: null, weekLabel: null };
@@ -1109,9 +1363,13 @@ export default function ProgrammeRunSection({
   // benchmark (the run then shows distance/type only, as before), for
   // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
   // run is how its pace is found (Run24 (4)).
+  const easyAdvice = easyRunAdvice(
+    prescriptivePaceTableFromFitness(profile.runFitness)
+  );
   const selectedPaceLabel: string | null = (() => {
     if (
       !selectedTemplate ||
+      selectedByFeel ||
       isRunWalkTemplateId(selectedTemplate.id) ||
       isTimeTrialTemplateId(selectedTemplate.id)
     )
@@ -1139,7 +1397,8 @@ export default function ProgrammeRunSection({
   // (mirrors DayActionSheet). Measured max, else the age estimate; null when
   // neither, so the card just shows pace/type as before.
   const selectedHrItems: string[] = (() => {
-    if (!selectedTemplate) return [];
+    // The first hard run back is by feel: no pace, and no heart rate.
+    if (!selectedTemplate || selectedByFeel) return [];
     const { maxHr } = profileMaxHr(profile);
     return targetHeartRateItems(selectedTemplate.type, maxHr, {
       raceDistanceKm: selectedTemplate.config.targetDistanceKm,
@@ -1284,7 +1543,7 @@ export default function ProgrammeRunSection({
           realignResultMessage({
             timing: result.timing,
             distance: raceGoal.distance as RaceDistance,
-            totalWeeks: result.totalWeeks,
+            weeksLeft: result.weeksLeft,
           })
         );
       }
@@ -1303,12 +1562,58 @@ export default function ProgrammeRunSection({
   // removed, `currentMode` (the last-saved profile.runMode) is the
   // only source of truth for reads on this page.
 
+  /** D3: run the race ahead easy, or take that back. */
+  async function saveRaceEasy(easy: boolean): Promise<boolean> {
+    if ((await setRaceEasy(easy)).status !== "applied") return false;
+    toast.success(easy ? EASY_RACE_SAVED : EASY_RACE_UNDONE);
+    return true;
+  }
+
+  /** The race card's and the ongoing plan's "Adjust this week". */
+  function openAdjustWeek(): void {
+    if (contextualPrompt === "fell-behind") void dismissFellBehindPrompt();
+    // Opens on the intent chooser, not the nudge's preselected easier
+    // preview.
+    setAdjustInitialIntent(undefined);
+    trackProgram("adjust_week_opened", { source: "cockpit" });
+    setAdjustOpen(true);
+  }
+
+  // D2: what the plan is doing about something that hurts, or an illness,
+  // until the person says it is better. Over the session card while the runs
+  // are off, when there is no session to lead with; under it otherwise.
+  const pauseNotice = pause && hasRunPlan && (
+    <RunPauseBanner
+      pause={pause}
+      today={todayKeyDerivation}
+      onAsk={openAdjustWeek}
+    />
+  );
+  const runsOff = runsAreOff(pause);
+  const onLadder = pause?.kind === "ladder";
+
   // The week's notices, drawn under the session card in every mode (DS4).
   const weekNotices = (
     <>
       {/* The lighter-week offer, the one decision for both sports (Q11):
           a week-level warning, so first. */}
       {lighterWeekNotice}
+
+      {!runsOff && pauseNotice}
+
+      {/* D4: Sunday's long run, for today; on Sunday, the way back once it
+          is on tomorrow. Draws nothing on any other day, and offers nothing
+          on a plan that waits on Pro. */}
+      {hasRunPlan && (
+        <LongRunNotice
+          offer={planLocked ? null : longRunOffer}
+          moved={movedToTomorrow(programState, todayKeyDerivation)}
+          liftLine={mondayLift}
+          unit={unit}
+          onCarry={carryRunToMonday}
+          onUndo={undoCarriedRun}
+        />
+      )}
 
       {/* Run7 Q6 + Q10: the banners, in severity-urgency order (warnings
           before info), on the shared <Banner> primitive — info = coral 6%,
@@ -1502,15 +1807,41 @@ export default function ProgrammeRunSection({
         <Banner
           variant="info"
           title="Last week didn’t go to plan"
-          description="Realign keeps your race date and re-plans the remaining weeks from today."
+          description={
+            realignChanges
+              ? "Realign keeps your race date and re-plans the remaining weeks from today."
+              : recentLayoff === "detrained" || returnWeek
+                ? PLAN_STARTS_HERE
+                : WEEK_STAYS
+          }
           action={
             <div className="flex flex-col gap-2">
               {/* Tinted, not filled: the session card's Start is the
                   screen's one filled button (DS4, §14m rule 21; §14i's
                   tinted run action). */}
-              <Button variant="sport-tinted" fullWidth onClick={handleRealign}>
-                Realign my plan
-              </Button>
+              {realignChanges && (
+                <Button
+                  variant="sport-tinted"
+                  fullWidth
+                  onClick={handleRealign}
+                >
+                  Realign my plan
+                </Button>
+              )}
+              {!realignChanges &&
+                recentLayoff !== "detrained" &&
+                !returnWeek && (
+                  <Button
+                    variant="sport-tinted"
+                    fullWidth
+                    onClick={() => {
+                      haptic();
+                      openAdjustWeek();
+                    }}
+                  >
+                    Make this week easier
+                  </Button>
+                )}
               <Button
                 variant="secondary"
                 fullWidth
@@ -1523,6 +1854,64 @@ export default function ProgrammeRunSection({
                 }}
               >
                 My race moved →
+              </Button>
+            </div>
+          }
+        />
+      )}
+
+      {/* D3: back from a break with every week left a taper week. The sheet
+          asks whether they have been ill before it offers a thing. */}
+      {contextualPrompt === "near-race" && nearRace && (
+        <Banner
+          variant="info"
+          title={raceIsInLine(nearRace.daysToRace).replace(/\.$/, "")}
+          description={nearRaceNote(nearRace)}
+          action={
+            <Button
+              variant="sport-tinted"
+              onClick={() => {
+                haptic();
+                setNearRaceOpen(true);
+              }}
+            >
+              Decide about the race
+            </Button>
+          }
+        />
+      )}
+
+      {/* D3: "Plan for three?" Taking it opens the run plan on that many
+          days, and nothing changes until it is saved. */}
+      {contextualPrompt === "plan-days" && daysOffer && (
+        <Banner
+          variant="info"
+          title={plannedDaysCopy(daysOffer).title}
+          description={plannedDaysCopy(daysOffer).body}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="sport-tinted"
+                className={ACTION_PAIR}
+                onClick={() => {
+                  haptic();
+                  answerDays();
+                  navigate(plannedDaysCopy(daysOffer).path, {
+                    state: { backTo: "/program", backLabel: "Train" },
+                  });
+                }}
+              >
+                {plannedDaysCopy(daysOffer).accept}
+              </Button>
+              <Button
+                variant="ghost"
+                className={ACTION_PAIR}
+                onClick={() => {
+                  haptic("light");
+                  answerDays();
+                }}
+              >
+                Not now
               </Button>
             </div>
           }
@@ -1949,6 +2338,8 @@ export default function ProgrammeRunSection({
             />
           )}
 
+          {runsOff && !pauseSaidAbove && pauseNotice}
+
           {/* The selected-day command card. Suppressed only when a race
               state-overlay hero (race-today / race-recent) already owns
               today's slot AND today is selected — the selector still lets
@@ -2007,14 +2398,17 @@ export default function ProgrammeRunSection({
                         description={
                           selectedLocked
                             ? "Your race plan is part of Pro. Race day and the runs you record stay free."
-                            : selectedTemplate
-                              ? runSessionAbout(selectedTemplate, {
-                                  racePace: selectedRacePace,
-                                  timedForNow: isTimedLongRun(
-                                    selectedRun?.runDay
-                                  ),
-                                }).feel
-                              : undefined
+                            : selectedByFeel
+                              ? FIRST_HARD_BACK_LINE
+                              : selectedTemplate
+                                ? runSessionAbout(selectedTemplate, {
+                                    racePace: selectedRacePace,
+                                    timedForNow: isTimedLongRun(
+                                      selectedRun?.runDay
+                                    ),
+                                    easyAdvice,
+                                  }).feel
+                                : undefined
                         }
                         /* No plan position ("Base · week 1 of 10"): the page
                      header, the race card's date line and its rail say
@@ -2106,6 +2500,7 @@ export default function ProgrammeRunSection({
                               )
                             }
                             racePace={selectedRacePace}
+                            easyAdvice={easyAdvice}
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
@@ -2123,6 +2518,7 @@ export default function ProgrammeRunSection({
                               )
                             }
                             racePace={selectedRacePace}
+                            easyAdvice={easyAdvice}
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
@@ -2188,7 +2584,7 @@ export default function ProgrammeRunSection({
                         selectedRun.isCompleted
                           ? "Done"
                           : selectedRun.status === "skipped"
-                            ? "Skipped"
+                            ? skippedRunLabel(selectedRun.runDay)
                             : selectedDateLabel
                       }
                       title={
@@ -2207,11 +2603,19 @@ export default function ProgrammeRunSection({
                           : selectedRun.status === "skipped"
                             ? "You can still head out."
                             : selectedDay.scheduleType === "lift"
-                              ? "Head out for a free run if you like."
-                              : "Head out whenever you like."
+                              ? runsOff
+                                ? "No run on this day."
+                                : "Head out for a free run if you like."
+                              : runsOff
+                                ? "Nothing to do today."
+                                : "Head out whenever you like."
                       }
                       meta={[]}
-                      primaryActionLabel="Start free run"
+                      primaryActionLabel={
+                        runsOff && !selectedRun.isCompleted
+                          ? undefined
+                          : "Start free run"
+                      }
                       primaryActionVariant={
                         secondarySession ? "secondary" : undefined
                       }
@@ -2264,7 +2668,18 @@ export default function ProgrammeRunSection({
           {weekNotices}
 
           {/* The starter goal's week, where a race plan has its card. */}
-          {starterView && <StarterGoalCard progress={starterView} />}
+          {starterView && (
+            <StarterGoalCard
+              progress={starterView}
+              paused={!!pause}
+              repeat={
+                repeats || (repeatOffered && !easeNudgeVisible)
+                  ? (repeat) => void repeatWeek(repeat)
+                  : null
+              }
+              onAdjustWeek={openAdjustWeek}
+            />
+          )}
 
           {/* Run24 (3): a plan with no race date's card, where a race plan
               has its own, with the weeks ahead. */}
@@ -2276,6 +2691,7 @@ export default function ProgrammeRunSection({
               recentLayoff={recentLayoff}
               recentRuns={recentRuns}
               today={todayKeyDerivation}
+              onAdjustWeek={openAdjustWeek}
             />
           )}
 
@@ -2288,12 +2704,14 @@ export default function ProgrammeRunSection({
               eventName={raceCockpitVM.eventName ?? undefined}
               targetDate={raceCockpitVM.targetDate}
               daysToRace={raceCockpitVM.daysToRace}
-              currentWeek={raceCockpitVM.currentWeek}
-              totalWeeks={raceCockpitVM.totalWeeks}
-              phaseLabel={raceCockpitVM.phaseLabel}
-              phaseWeeks={raceCockpitVM.phaseWeeks}
-              inTaper={raceCockpitVM.inTaper}
-              returning={firstWeekBack}
+              // On the ladder the plan's weeks stand still: which one it is
+              // says nothing of the runs.
+              currentWeek={onLadder ? null : raceCockpitVM.currentWeek}
+              totalWeeks={onLadder ? null : raceCockpitVM.totalWeeks}
+              phaseLabel={onLadder ? null : raceCockpitVM.phaseLabel}
+              phaseWeeks={onLadder ? undefined : raceCockpitVM.phaseWeeks}
+              inTaper={raceCockpitVM.inTaper && !runsOff}
+              returning={firstWeekBack && !runsOff}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work
@@ -2312,6 +2730,7 @@ export default function ProgrammeRunSection({
               hideWeekCount={unifiedMode}
               onRaceStrategy={
                 unifiedMode &&
+                !raceIsEasy &&
                 currentMode === "race_prep" &&
                 raceGoal &&
                 isRoadDistance(raceGoal.distance)
@@ -2337,20 +2756,7 @@ export default function ProgrammeRunSection({
                    a pending fell-behind prompt first (Run9c, one primary
                    action). */
               onAdjustWeek={
-                !inRecovery && !recoveryEnded
-                  ? () => {
-                      if (contextualPrompt === "fell-behind") {
-                        void dismissFellBehindPrompt();
-                      }
-                      // Opens on the intent chooser, not the nudge's
-                      // preselected easier preview.
-                      setAdjustInitialIntent(undefined);
-                      trackProgram("adjust_week_opened", {
-                        source: "cockpit",
-                      });
-                      setAdjustOpen(true);
-                    }
-                  : undefined
+                !inRecovery && !recoveryEnded ? openAdjustWeek : undefined
               }
               onEdit={() => {
                 haptic();
@@ -2369,11 +2775,18 @@ export default function ProgrammeRunSection({
               doesn't carry it). */}
           {/* Run26 (2): an ultra or a trail race is run by effort, so it
               gets no pace table. */}
+          {/* D3: a race to be run easy has its own card in the plan's place. */}
+          {currentMode === "race_prep" && raceIsEasy && !raceElapsed && (
+            <EasyRaceCard onRaceIt={() => void saveRaceEasy(false)} />
+          )}
           {currentMode === "race_prep" &&
+            !raceIsEasy &&
             raceGoal &&
             isRoadDistance(raceGoal.distance) &&
             !sizesLongRunsInTime(raceGoal) &&
             !raceElapsed &&
+            // Nothing to pace or pack for until the runs are back.
+            !runsOff &&
             raceCockpitVM && (
               <RaceDayPlanCard
                 distance={raceGoal.distance}
@@ -2412,6 +2825,7 @@ export default function ProgrammeRunSection({
           {easeNudgeVisible && easeNudgeTrigger && (
             <EaseWeekNudgeCard
               trigger={easeNudgeTrigger}
+              repeat={canRepeat}
               count={easeNudgeCount}
               total={easeNudgeTotal}
               evidence={
@@ -2423,6 +2837,10 @@ export default function ProgrammeRunSection({
               onEase={() => {
                 haptic();
                 trackProgram("ease_week_nudge_applied");
+                if (canRepeat) {
+                  void repeatWeek(true);
+                  return;
+                }
                 setAdjustInitialIntent("easier");
                 setAdjustOpen(true);
               }}
@@ -2433,6 +2851,22 @@ export default function ProgrammeRunSection({
                 trackProgram("ease_week_nudge_dismissed");
               }}
             />
+          )}
+
+          {/* E2: the starter goal's own card says this for its plan. */}
+          {repeats && !starterView && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-card px-4 py-1 surface-flat">
+              <p className="py-2 text-sm text-foreground">
+                Next week is this week again.
+              </p>
+              <Button
+                variant="ghost"
+                className="-mx-4"
+                onClick={() => void repeatWeek(false)}
+              >
+                Move on instead
+              </Button>
+            </div>
           )}
 
           {allRunsDone && (
@@ -2513,24 +2947,46 @@ export default function ProgrammeRunSection({
 
       {/* Run13 (RUN-02): proactive week-adjustment sheet. Eng1 call 17:
           a plan with no race date and the starter goal open it from the
-          ease-week nudge too, for the easier week alone. */}
+          ease-week nudge too. D1: a plan with no race date has its own row
+          for it, since a week is crowded with or without a race. */}
       {(raceGoal || hasRunPlan) && (
         <AdjustWeekSheet
-          open={adjustOpen}
+          open={adjustOpen || adjustAsked}
           unit={unit}
-          onClose={() => setAdjustOpen(false)}
+          onClose={closeAdjust}
           newRunnerUntil={newRunnerUntil}
           heldLong={heldLong}
           initialIntent={adjustInitialIntent}
           runDays={runDays}
-          raceGoal={
-            currentMode === "race_prep" && raceGoal
-              ? {
-                  distance: raceGoal.distance as RaceDistance,
-                  targetDate: raceGoal.targetDate,
-                }
-              : null
+          hasRace={currentMode === "race_prep" && !!raceGoal}
+          crowdedWeek={crowdedWeek}
+          weekSchedule={profile.weekSchedule ?? []}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
+          pause={pause}
+          changeRunPause={changeRunPause}
+          takesBack={takesBack}
+          askedReason={
+            searchParams.get(ADJUST_WEEK_PARAM) === "ill" && !pause
+              ? "ill"
+              : undefined
           }
+          // D3: in race week the race is the next question, whether the runs
+          // have just come off or just come back.
+          onRunPauseChanged={(change) => {
+            const isRaceWeek =
+              !!raceGoal &&
+              differenceInCalendarDays(
+                parseLocalDate(raceGoal.targetDate),
+                parseLocalDate(todayKeyDerivation)
+              ) <= SYMPTOM_FREE_DAYS;
+            if (
+              isRaceWeek &&
+              (change.kind === "better" ||
+                (change.kind === "pause" && runsAreOff({ kind: change.pause })))
+            )
+              setNearRaceOpen(true);
+          }}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
           // The snapshot's own week guard is the truth about whether Undo
@@ -2541,9 +2997,27 @@ export default function ProgrammeRunSection({
           // quiet week held the number and kept the old Undo, and "Start
           // next week" moved it and lost this week's (`reductionWeek.ts`).
           easedThisWeek={!!programState && easeIsThisWeeks(programState)}
-          realignRacePlan={realignRacePlan}
           // A6's eased-week marker is the sheet's own job, keyed by uid.
           uid={profile.uid}
+        />
+      )}
+      {nearRace && (
+        <NearRaceSheet
+          open={nearRaceOpen || nearRaceAsked}
+          onClose={closeNearRace}
+          race={nearRace}
+          onRunEasy={async () => {
+            if (!(await saveRaceEasy(true)))
+              throw new Error("The race wasn’t set to easy");
+          }}
+          onEditPlan={(path) => {
+            if (pendingFellBehind) void dismissFellBehindPrompt();
+            navigate(path, {
+              state: { backTo: "/program", backLabel: "Train" },
+            });
+          }}
+          onNotNow={async () => {}}
+          surface={null}
         />
       )}
       <RunFormSheet open={runFormOpen} onOpenChange={setRunFormOpen} />

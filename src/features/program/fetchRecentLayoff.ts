@@ -49,13 +49,14 @@ export function datedRuns(saved: readonly SavedRun[]): DatedRun[] {
     ...(run.activityType ? { activityType: run.activityType } : {}),
     ...(run.templateId ? { templateId: run.templateId } : {}),
     ...(run.workPacePinned ? { workPacePinned: true } : {}),
+    ...(run.ranAll ? { ranAll: run.ranAll } : {}),
   }));
 }
 
 /**
  * What the plan reads of the recent runs: how long the runner has been away,
- * and the runs themselves, dated. A starter week is weighed by the days they
- * fall on (`nextStarterStage`), and a running starting point climbs from
+ * and the runs themselves, dated. A starter week is weighed by the ones
+ * run in full (`nextStarterStage`), and a running starting point climbs from
  * what they say was done (`runningClimb`). `runs` is null when they could
  * not be read, so a starter's stage holds rather than read a week as empty,
  * and a start climbs by the calendar.

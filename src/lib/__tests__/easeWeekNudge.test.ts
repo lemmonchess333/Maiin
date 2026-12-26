@@ -36,6 +36,45 @@ function base(overrides: Partial<EaseWeekNudgeInput> = {}): EaseWeekNudgeInput {
   };
 }
 
+/* E2: a beginner's week is all easy, so it read as eased already and the card
+   never showed, on 9 of 9 starter weeks and 10 of 10 of a 5K plan's. */
+describe("evaluateEaseWeekNudge — a week that can be done again", () => {
+  const hard = [run("2026-07-11", "harder"), run("2026-07-09", "harder")];
+  const beginner = (overrides: Partial<EaseWeekNudgeInput> = {}) =>
+    evaluateEaseWeekNudge(
+      base({ weekAlreadyEased: true, canRepeat: true, ...overrides })
+    );
+
+  it("shows on two harder ratings, with nothing to ease", () => {
+    expect(beginner({ runs: hard })).toMatchObject({
+      show: true,
+      trigger: "harder_ratings",
+    });
+    expect(beginner({ runs: hard, canRepeat: false }).show).toBe(false);
+  });
+
+  it("shows on a run stopped early, only where the week can repeat", () => {
+    expect(beginner({ stoppedEarly: true })).toEqual({
+      show: true,
+      trigger: "stopped_early",
+    });
+    expect(evaluateEaseWeekNudge(base({ stoppedEarly: true })).show).toBe(
+      false
+    );
+    expect(beginner().show).toBe(false);
+  });
+
+  it("keeps the card's other limits", () => {
+    for (const limit of [
+      { phaseSuppressed: true },
+      { fellBehindPending: true },
+      { dismissedWeekKey: "2026-07-06" },
+      { lastShownAt: "2026-07-05" },
+    ])
+      expect(beginner({ runs: hard, ...limit }).show).toBe(false);
+  });
+});
+
 describe("evaluateEaseWeekNudge — trigger", () => {
   it("does not use invalid saved runs as evidence for an easier week", () => {
     const invalid = [
@@ -213,7 +252,7 @@ describe("evaluateEaseWeekNudge — scope + suppression", () => {
 describe("A6 — pace-miss trigger", () => {
   const tempo = (
     date: string,
-    tone: "on" | "fast" | "slow" | "heat" | null
+    tone: "on" | "fast" | "slow" | "heat" | "hills" | null
   ): EaseWeekNudgeRun => ({
     date,
     relativeEffort: null,
@@ -277,6 +316,25 @@ describe("A6 — pace-miss trigger", () => {
         ])
       ).show
     ).toBe(false);
+  });
+
+  it("F3: a tempo over hills is no miss, and leaves the sessions before it as they were", () => {
+    const shown = (...runs: EaseWeekNudgeRun[]) =>
+      evaluateEaseWeekNudge(base(runs)).show;
+    expect(
+      shown(tempo("2026-07-10", "slow"), tempo("2026-07-03", "slow")),
+      "the control: two slow tempos ask"
+    ).toBe(true);
+    expect(
+      shown(tempo("2026-07-10", "hills"), tempo("2026-07-03", "hills"))
+    ).toBe(false);
+    expect(
+      shown(
+        tempo("2026-07-10", "hills"),
+        tempo("2026-07-07", "slow"),
+        tempo("2026-07-03", "slow")
+      )
+    ).toBe(true);
   });
 
   it("Pgm8 (E8): a tempo run on a hot day is no miss, and leaves the recent judged sessions as they were", () => {

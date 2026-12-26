@@ -471,6 +471,95 @@ describe("useClaimMap", () => {
  * The fake answers a listener synchronously on subscribe, so the switch
  * case records every render: `result.current` alone only shows the last.
  */
+/* Red before: the offer was made from the phone's copy, and nothing on the
+   server refuses a long run already run on another device. */
+describe("Sunday's long run, offered on Monday (D4)", () => {
+  const LAST = "2026-05-18";
+  const SUNDAY = "2026-05-24";
+  const MONDAY = "2026-05-25";
+  const planned = (id: string, date: string, templateId: string) => ({
+    id,
+    date,
+    dayIndex: new Date(`${date}T12:00:00Z`).getUTCDay(),
+    weekKey: date <= SUNDAY ? LAST : MONDAY,
+    templateId,
+    type: templateId.split("_")[0],
+    completed: false,
+    status: "planned",
+  });
+  const run = (id: string, day: string, data: Record<string, unknown>) => ({
+    id,
+    data: {
+      date: day,
+      avgPace: 360,
+      completedAt: Timestamp.fromDate(new Date(`${day}T08:00:00Z`)),
+      ...data,
+    },
+  });
+  beforeEach(() => {
+    resetFirestore();
+    currentUser = mockUser;
+    mockProgramState = {
+      runPlan: {
+        mode: "race_prep",
+        currentWeek: 5,
+        totalWeeks: 12,
+        raceGoal: { distance: "half", targetDate: "2026-07-12" },
+      },
+      runDays: [
+        planned("mon", MONDAY, "easy_30"),
+        planned("wed", "2026-05-27", "tempo_20"),
+        planned("sun", "2026-05-31", "long_14k"),
+      ],
+      runWeekHistory: [
+        {
+          weekKey: LAST,
+          runDays: [
+            planned("tue", "2026-05-19", "easy_30"),
+            planned("long", SUNDAY, "long_12k"),
+          ],
+        },
+      ],
+    } as ProgramStateLike;
+    seedRuns([run("tuesday", "2026-05-19", { distance: 5000 })]);
+  });
+
+  it("waits for the server, and is not made for a run saved on another device", async () => {
+    setSnapshotMetadata(RUNS, { fromCache: true });
+    const { result } = renderHook(() => useClaimMap(MONDAY));
+    await flushSnapshots();
+    expect(result.current.loading).toBe(false);
+    expect(result.current.longRunOffer).toBeNull();
+    await act(async () => {
+      seedRuns([
+        run("sunday", SUNDAY, {
+          distance: 12000,
+          duration: 4400,
+          scheduledRunId: "long",
+        }),
+      ]);
+      setSnapshotMetadata(RUNS, { fromCache: false });
+    });
+    await flushSnapshots();
+    expect(result.current.evidenceReady).toBe(true);
+    expect(result.current.longRunOffer).toBeNull();
+  });
+
+  it("is made once the server says Sunday had no run", async () => {
+    setSnapshotMetadata(RUNS, { fromCache: true });
+    const { result } = renderHook(() => useClaimMap(MONDAY));
+    await flushSnapshots();
+    await act(async () => {
+      setSnapshotMetadata(RUNS, { fromCache: false });
+    });
+    await flushSnapshots();
+    expect(result.current.longRunOffer).toMatchObject({
+      when: "today",
+      run: { id: "long" },
+    });
+  });
+});
+
 describe("useClaimMap - account ownership", () => {
   beforeEach(() => {
     resetFirestore();

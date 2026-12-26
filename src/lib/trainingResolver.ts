@@ -58,6 +58,7 @@ import {
   parseLocalDate,
   addLocalDays,
 } from "@/lib/dateHelpers";
+import { runsOffInWeek, type RunPause } from "@/lib/runPause";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import {
   getScheduledRunStatus,
@@ -122,15 +123,26 @@ export interface ResolvedTrainingDay {
 /**
  * Whether the plan's runs for the week of `weekKey` are written: a run day
  * dated in that week, or an undated one keyed to it (or to no week, read as
- * the current one, as the resolver reads it). Free running writes none.
+ * the current one, as the resolver reads it). Free running writes none. A
+ * week whose runs are off (D2, "It hurts to run") is written with none: its
+ * run weekdays hold no run, rather than one still to be named.
  */
 export function runsWrittenForWeek(
-  runDays: readonly ScheduledRunDay[] | undefined,
+  plan:
+    | {
+        runDays?: readonly ScheduledRunDay[];
+        runPlan?: { pause?: RunPause };
+      }
+    | null
+    | undefined,
   weekKey: string,
   currentWeekKey: string
 ): boolean {
-  return (runDays ?? []).some(
+  if (runsOffInWeek(plan, weekKey)) return true;
+  return (plan?.runDays ?? []).some(
     (rd) =>
+      // D4: Sunday's long run, put on tomorrow, is on a week not built yet.
+      !(rd.carried && rd.weekKey !== weekKey) &&
       (rd.date
         ? localWeekKey(parseLocalDate(rd.date))
         : (rd.weekKey ?? currentWeekKey)) === weekKey

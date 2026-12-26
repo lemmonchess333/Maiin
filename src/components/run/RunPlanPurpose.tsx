@@ -2,6 +2,7 @@ import { format } from "date-fns";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import type { RacePaceWork } from "@/lib/racePace";
+import type { EasyRunAdvice } from "@/lib/runPaces";
 import { runSessionAbout } from "@/lib/runSessionAbout";
 import { adjacentDemandingRuns } from "@/lib/runSpacing";
 import type { RunTemplate } from "@/lib/workoutTemplates";
@@ -12,6 +13,7 @@ export default function RunPlanPurpose({
   purpose,
   template,
   racePace,
+  easyAdvice,
   run,
   runDays,
 }: {
@@ -20,6 +22,8 @@ export default function RunPlanPurpose({
   template?: RunTemplate | null;
   /** A long run's race-pace finish (`racePaceWorkFor`). */
   racePace?: RacePaceWork | null;
+  /** What easy running asks of this runner (`easyRunAdvice`). */
+  easyAdvice?: EasyRunAdvice;
   run: ScheduledRunDay | null | undefined;
   runDays: readonly ScheduledRunDay[];
 }) {
@@ -30,6 +34,7 @@ export default function RunPlanPurpose({
     ? runSessionAbout(template, {
         racePace,
         timedForNow: trainingBasis?.reason === "timed",
+        easyAdvice,
       })
     : null;
   if (!about && !purpose && !neighbours.length && !timeLimit && !trainingBasis)

@@ -61,6 +61,8 @@ interface DeloadBannerProps {
   /** How the week after that one starts, where it is not simply the plan
    *  again (`weekAfterNextLine`). */
   nextWeek?: string | null;
+  /** Whether a week to build in is left after it, in a race plan. */
+  buildsAgain?: boolean;
   /** In a taper, that the leg lifts are still a step back from the race
    *  before it (`legsComingBack`). */
   legsBack?: boolean;
@@ -142,6 +144,7 @@ export default function DeloadBanner({
   nextRaceIn = null,
   raceRest = false,
   returning = false,
+  buildsAgain = true,
   onApply,
   dismissed: dismissedProp,
   onDismiss,
@@ -171,7 +174,9 @@ export default function DeloadBanner({
     sport === "run" && returning && !raceRest && raceWeek !== "race"
       ? {
           title: "First week back",
-          body: "Every run is easy this week, and the plan builds again from here.",
+          body: buildsAgain
+            ? "No hard sessions this week, and the plan builds again from here."
+            : "No hard sessions this week.",
         }
       : sport === "run"
         ? raceRest && (raceWeek === "taper" || raceWeek === "race")

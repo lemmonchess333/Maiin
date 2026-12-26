@@ -37,7 +37,11 @@ import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import { buildWeeksLeft } from "@/features/program/nearRace";
+import { ADJUST_WEEK_PATH, liftsWait, runsAreOff } from "@/lib/runPause";
+import { returnSpokenOf } from "@/lib/returnRunWhy";
 import OpenDayCard from "@/components/program/OpenDayCard";
+import RunPauseBanner from "@/components/program/RunPauseBanner";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -149,9 +153,16 @@ function ProgramInner() {
     viewedWeekNumber,
     applyEaseWeek,
     revertEaseWeek,
+    applyCrowdedWeek,
+    revertCrowdedWeek,
+    carryRunToMonday,
+    undoCarriedRun,
+    changeRunPause,
     skipRecoveryEarly,
     realignRacePlan,
     dismissFellBehindPrompt,
+    setRaceEasy,
+    repeatRunWeek,
     recentLayoff,
     recentRuns,
     applyDeloadWeek,
@@ -959,6 +970,8 @@ function ProgramInner() {
     return runSessionName(tpl, rp, distanceUnit);
   };
 
+  const runPause = programState.runPlan?.pause;
+
   // Sticky compact CTA in the scrolled PageShell header bar so users inspecting
   // exercises below the fold can start/resume without scrolling back up.
   const compactAction = (() => {
@@ -995,7 +1008,8 @@ function ProgramInner() {
           </Button>
         );
       }
-      if (activeLiftIndex === todayIndex) {
+      // D2: with an illness the lifts wait, here as on the card below.
+      if (activeLiftIndex === todayIndex && !liftsWait(runPause)) {
         return (
           <Button
             variant="primary"
@@ -1015,16 +1029,19 @@ function ProgramInner() {
     return null;
   })();
 
+  // A runner's week whose runs are off has no taper or lighter week to speak
+  // of: its banner asked for short, easy runs in race week.
+  const noWeekToEase = liftDayCount === 0 && runsAreOff(runPause);
   const deloadBannerNode = (
     <TrackProgrammeSectionView section="deload_banner">
       <DeloadBanner
-        visible={showDeloadSuggest}
+        visible={showDeloadSuggest && !noWeekToEase}
         drawnBefore={rememberedOffer !== null}
         reason={shownOffer?.reason}
         dismissed={deloadNotice.dismissed}
         onDismiss={deloadNotice.dismiss}
         weekKey={`w${displayWeekNumber}`}
-        deloadActive={programState.currentPhase === "deload"}
+        deloadActive={programState.currentPhase === "deload" && !noWeekToEase}
         runsEased={deloadRunSwapCount(programState)}
         raceWeek={programState.raceWeek}
         lastRace={lastRaceWas(programState)}
@@ -1035,9 +1052,15 @@ function ProgramInner() {
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
         returning={
           returnWeekOf(
-            programState.runPlan?.comingBack,
+            returnSpokenOf(programState.runPlan),
             localWeekKey(parseLocalDate(todayKey))
           )?.hard === 0
+        }
+        // With the race's taper next there is no building left to do.
+        buildsAgain={
+          profile?.runMode !== "race_prep" ||
+          !profile.raceGoal ||
+          (buildWeeksLeft(profile.raceGoal, todayKey) ?? 1) > 0
         }
         sport={liftDayCount === 0 ? "run" : "lift"}
         onApply={handleApplyDeload}
@@ -1053,6 +1076,24 @@ function ProgramInner() {
   // lift days during a run-free recovery week.
   const explicitRunDeepLink =
     urlTab === "run" && chosenDate === null && chosenOverflowLift === null;
+  /** The runs are off and the day holds nothing else: said over its one rest
+   *  card, which stood twice with the reason between them. */
+  const pausedOnRest =
+    isRestDay &&
+    !!selectedLayoutDay &&
+    !isViewingHistory &&
+    runsAreOff(runPause)
+      ? runPause!
+      : null;
+  /** The page says it over the day's own card: the rest card, or a lift that
+   *  waits too (`LiftSessionView`). The run section then says it no second
+   *  time, and draws no card of its own for a day with no run. */
+  const pauseSaidAbove =
+    pausedOnRest !== null ||
+    (hasLiftOnView &&
+      !isViewingHistory &&
+      !liftSecondaryOnDoubleDay &&
+      liftsWait(runPause));
   const shouldMountRunSection =
     !isViewingHistory &&
     Boolean(profile) &&
@@ -1266,14 +1307,22 @@ function ProgramInner() {
           runsTarget={runsTarget}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
+          carryRunToMonday={carryRunToMonday}
+          undoCarriedRun={undoCarriedRun}
+          changeRunPause={changeRunPause}
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
+          setRaceEasy={setRaceEasy}
+          repeatRunWeek={repeatRunWeek}
           recentLayoff={recentLayoff}
           recentRuns={recentRuns}
           refreshRef={runSectionRefreshRef}
           controlledDateKey={selectedDate}
           unifiedMode
+          pauseSaidAbove={pauseSaidAbove}
         />
       )}
 
@@ -1366,6 +1415,13 @@ function ProgramInner() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
+          {pausedOnRest && (
+            <RunPauseBanner
+              pause={pausedOnRest}
+              today={todayKey}
+              onAsk={() => navigate(ADJUST_WEEK_PATH)}
+            />
+          )}
           <OpenDayCard
             day={selectedLayoutDay}
             workouts={recentWorkouts}
@@ -1383,6 +1439,7 @@ function ProgramInner() {
                 : null
             }
             onQuickStart={openQuickStart}
+            runsOff={runsAreOff(programState.runPlan?.pause)}
           />
           {!shouldMountRunSection && deloadBannerNode}
         </div>
@@ -1396,9 +1453,16 @@ function ProgramInner() {
           runsTarget={runsTarget}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
+          carryRunToMonday={carryRunToMonday}
+          undoCarriedRun={undoCarriedRun}
+          changeRunPause={changeRunPause}
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
+          setRaceEasy={setRaceEasy}
+          repeatRunWeek={repeatRunWeek}
           recentLayoff={recentLayoff}
           recentRuns={recentRuns}
           refreshRef={runSectionRefreshRef}
@@ -1408,8 +1472,10 @@ function ProgramInner() {
             runSecondaryOnDoubleDay || (hasLiftOnView && !hasRunOnView)
           }
           hideNonRunDayCard={
-            (hasLiftOnView || isRestDay) && !explicitRunDeepLink
+            (hasLiftOnView || isRestDay) &&
+            (!explicitRunDeepLink || pauseSaidAbove)
           }
+          pauseSaidAbove={pauseSaidAbove}
           lighterWeekNotice={!hasLiftOnView ? deloadBannerNode : null}
           lighterWeekOffered={deloadAdvice}
         />

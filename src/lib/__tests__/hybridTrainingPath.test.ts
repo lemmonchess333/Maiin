@@ -299,7 +299,48 @@ describe("buildWeekRhythm", () => {
 
     const model = buildWeekRhythm(days);
     expect(model.spacingInsight?.tone).toBe("warn");
-    expect(model.spacingInsight?.text).toMatch(/back to back/i);
+    expect(model.spacingInsight?.text).toMatch(/on days in a row/i);
+  });
+
+  it("judges the run on the day, not the one it was swapped for (D4)", () => {
+    const run = (dayIndex: number, day: Partial<ScheduledRunDay>) =>
+      [
+        {
+          id: `r${dayIndex}`,
+          kind: "run",
+          title: "Run",
+          meta: "Planned",
+          href: "/program?tab=run",
+          completed: false,
+          canMove: true,
+          runDay: { id: `r${dayIndex}`, dayIndex, completed: false, ...day },
+        },
+      ] as WorkspaceDay["activities"];
+    const week = (tuesday: Partial<ScheduledRunDay>) =>
+      buildWeekRhythm([
+        makeDay("2026-12-14", 1, {
+          activities: run(1, { templateId: "long_16k", type: "long" }),
+        }),
+        makeDay("2026-12-15", 2, { activities: run(2, tuesday) }),
+      ]);
+
+    // Sunday's long run done on Monday makes Tuesday's time trial easy. The
+    // stored type stays the time trial's.
+    const eased = week({
+      templateId: "easy_40",
+      userOverride: "easy_40",
+      type: "intervals",
+    });
+    expect(eased.spacingInsight?.tone).not.toBe("warn");
+    expect(eased.days[1].hasHardRun).toBe(false);
+
+    // And the other way: an easy run swapped for a tempo is a hard one.
+    const harder = week({
+      templateId: "tempo_30",
+      userOverride: "tempo_30",
+      type: "easy",
+    });
+    expect(harder.spacingInsight?.tone).toBe("warn");
   });
 
   it("collapses cleanly to lift-only spacing when no runs are scheduled", () => {

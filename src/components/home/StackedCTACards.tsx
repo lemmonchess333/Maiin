@@ -13,7 +13,7 @@ import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { heroLead, type HeroLine, type LastSetsOf } from "@/lib/homeHero";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 const stagger = {
   hidden: {},
@@ -33,7 +33,9 @@ const fadeUp = {
  * a session under way that is not today's leads on a strip of its own, so
  * it is the first thing seen; on a day with two sessions the second is a
  * compact card under the hero; a lifting day with no workout linked says
- * so. Water, weight and food live further down Home: they are the day's
+ * so. Under them, while something hurts or the person is ill (D2), what
+ * the plan is doing about the runs and the way to say how it is. Water,
+ * weight and food live further down Home: they are the day's
  * vitals, not its session.
  *
  * Which sessions show, and what each says, is decided by `todaySession`;
@@ -51,6 +53,7 @@ export default function StackedCTACards({
   runReadiness = null,
   lastSetsOf,
   isPro = false,
+  longRunNotice = null,
 }: {
   /** Today's session, as `todaySession` decided it. */
   session: TodaySession;
@@ -75,8 +78,11 @@ export default function StackedCTACards({
   lastSetsOf: LastSetsOf;
   /** Whether the user has Pro photo meal logging (FirstMealCard copy). */
   isPro?: boolean;
+  /** D4: Sunday's long run, offered on Monday, or the way back once it is
+   *  on tomorrow (`LongRunNotice`). */
+  longRunNotice?: ReactNode;
 }) {
-  const { lift, run, rest } = session;
+  const { lift, run, rest, pause } = session;
   // On a day with both, the run leads when running is the person's aim,
   // when the lift has no workout to draw, and when the lift is done and
   // the run is not (`heroLead`, which the label beside the date reads too).
@@ -96,6 +102,7 @@ export default function StackedCTACards({
         startTarget={run.startTarget}
         easyPaceSPerKm={run.easyPaceSPerKm}
         intervalPaceSPerKm={run.intervalPaceSPerKm}
+        firstHard={run.firstHard}
         freeLine={freeRunLine}
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
@@ -149,6 +156,30 @@ export default function StackedCTACards({
     </m.div>
   ) : null;
 
+  const pauseCard = pause && (
+    <m.div key="pause" variants={fadeUp}>
+      <Banner
+        variant="info"
+        // Over the hero, whose photograph runs up behind the header: a wash
+        // there was dark text on a dark picture in the light theme.
+        className={pause.race ? "bg-card" : undefined}
+        title={pause.title}
+        description={pause.body}
+        action={
+          <Button
+            variant="sport-tinted"
+            onClick={() => {
+              haptic();
+              navigate(pause.target);
+            }}
+          >
+            {pause.action}
+          </Button>
+        }
+      />
+    </m.div>
+  );
+
   return (
     <m.div
       className="space-y-3"
@@ -156,6 +187,8 @@ export default function StackedCTACards({
       animate="visible"
       variants={stagger}
     >
+      {/* D3: whether to race is said over the race's own Start. */}
+      {pause?.race && pauseCard}
       {session.inProgressElsewhere?.map((strip) => (
         <m.div key={`in-progress-${strip.sport}`} variants={fadeUp}>
           <InProgressStrip
@@ -222,8 +255,15 @@ export default function StackedCTACards({
               tomorrow={rest.tomorrow}
               navigate={navigate}
               todayKey={todayKey}
+              runsOff={pause?.off}
             />
           )}
+        </m.div>
+      )}
+      {!pause?.race && pauseCard}
+      {longRunNotice && (
+        <m.div key="long-run" variants={fadeUp}>
+          {longRunNotice}
         </m.div>
       )}
     </m.div>
