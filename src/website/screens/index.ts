@@ -26,7 +26,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   "home-today": HOME_TODAY,
   "train-week": screen(
     trainWeek,
-    "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A and its exercises."
+    "The Train page: the week from Monday 8 to Sunday 14 February with its lifts and runs marked, then today’s Full Body A, about 49 minutes, and the first of its four exercises: the barbell squat at 52.5 kg, the bench press at 30 kg and pull-ups."
   ),
   "set-log": screen(
     setLog,
@@ -38,7 +38,7 @@ export const SCREENS: Readonly<Record<ScreenName, SiteScreen>> = {
   ),
   "food-day": screen(
     foodDay,
-    `The Food page on Friday 12 February: 830 ${CALORIE_UNIT} left of 1,882, with 48g of protein, 99g of carbs and 26g of fat to go, a line to type a meal into, and the food log.`
+    `The Food page on Friday 12 February: 830 ${CALORIE_UNIT} left of 1,882, with 48g of protein, 99g of carbs and 26g of fat to go, a line to type a meal into, and the food log’s three meals, latest first: Greek yoghurt with berries at 16:20.`
   ),
   "run-detail": screen(
     runDetail,

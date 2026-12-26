@@ -39,6 +39,15 @@ design (#3937) merged in. Ten were taken again that evening, once training
 batch 4 (#3944) and the speed work (#3943) were in it: only `food-day` had
 changed, with the runner's new target. `run-detail` was taken last, on the
 example run's own trace: until then it showed another route, 1:45 quicker.
+
+All eleven were taken once more on 26 December 2026, with the design's last
+changes in. Seven came out the same to the byte and stay as they were. Four
+had changed: `home-today` has a round button beside Start workout,
+`train-week` a shorter photograph with three exercises under it, `food-day`
+its meals straight under the line to type into ("What fits the rest of
+today" is below them, off the picture), and `race-day` a hair's breadth in
+the dimmed page behind its sheet.
+
 A change to the drawings, the plan or a screen's layout means taking them
 again, then `pressScreens.ts` and
 `renderOgImages.ts lifting running food social press`, whose share pictures

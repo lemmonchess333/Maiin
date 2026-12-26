@@ -123,6 +123,11 @@ test.describe("the website's app screens", () => {
       timeout: 30_000,
     });
     await atTop(page);
+    // The empty field's words change every few seconds; the site's say it is
+    // a line to type a meal into.
+    await expect(page.getByPlaceholder("Describe a meal")).toBeVisible({
+      timeout: 15_000,
+    });
     await shoot(page, "food-day");
   });
 
