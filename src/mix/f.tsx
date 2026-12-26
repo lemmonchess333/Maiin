@@ -7,15 +7,16 @@ import type { FoodArtKind } from "@/lib/foodArt.data";
 import { cn } from "@/lib/utils";
 import { Card, Dial, Food, Macros, Pill, StatusBar, TabBar } from "./kit";
 
-export function Shell({ children, scroll = 0, over, dock }: { children: ReactNode; scroll?: number; over?: ReactNode; dock?: ReactNode }) {
+export function Shell({ children, scroll = 0, over, dock, top, lift = 0 }: { children: ReactNode; top?: ReactNode; lift?: number; scroll?: number; over?: ReactNode; dock?: ReactNode }) {
   return (
     <div className="relative h-[852px] w-[393px] overflow-hidden bg-background text-foreground">
-      <div className="px-4 pt-[56px]" style={{ transform: `translateY(${-scroll}px)` }}>
+      <div className="px-4" style={{ transform: `translateY(${-scroll}px)`, paddingTop: 56 + lift }}>
         {children}
         <div className="h-[130px]" />
       </div>
       {scroll > 0 && <div className="absolute inset-x-0 top-0 h-[60px] bg-gradient-to-b from-background from-80% to-transparent" />}
       <StatusBar />
+      {top}
       {dock}
       <TabBar active={2} />
       {over && (

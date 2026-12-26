@@ -254,7 +254,7 @@ function Phone({ children, onPhoto, scroll = 0 }: { children: ReactNode; onPhoto
     </div>
   );
 }
-function Home({ two, water, hidden, going, over, scroll = 0 }: { going?: boolean; over?: ReactNode; two?: boolean; water?: "half" | "zero" | "added"; hidden?: boolean; scroll?: number }) {
+export function Home({ two, water, hidden, going, over, scroll = 0 }: { going?: boolean; over?: ReactNode; two?: boolean; water?: "half" | "zero" | "added"; hidden?: boolean; scroll?: number }) {
   return (
     <Phone onPhoto scroll={scroll}>
       <div className="relative">

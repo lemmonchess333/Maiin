@@ -14,9 +14,10 @@ import * as Y from "./y";
 import * as G from "./g";
 import * as Q from "./q";
 import * as K from "./k";
+import * as N from "./n";
 const q = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", q.get("t") !== "light");
-const all = { ...A, ...B, ...C, ...F, ...L, ...W, ...Y, ...G, ...Q, ...K } as unknown as Record<string, () => React.ReactNode>;
+const all = { ...A, ...B, ...C, ...F, ...L, ...W, ...Y, ...G, ...Q, ...K, ...N } as unknown as Record<string, () => React.ReactNode>;
 const Any = HealthConsentGate as unknown as (p: Record<string, unknown>) => React.ReactNode;
 all.S0 = () => (
   <MemoryRouter>
