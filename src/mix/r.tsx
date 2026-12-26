@@ -7,12 +7,7 @@ import { Amber, R, Wide } from "./e";
 import { Card, Disc, StatusBar, Switch } from "./kit";
 import { ease, press, spring, TALL, useT } from "./motion";
 
-const Times = ({ children }: { children: ReactNode }) => (
-  <span className="inline-flex flex-wrap items-center gap-x-1 tabular-nums">
-    {children}
-    <ChevronRight className="size-[14px]" />
-  </span>
-);
+const Times = ({ children }: { children: ReactNode }) => <span className="tabular-nums">{children}</span>;
 /* A group; on hold its switches keep their place and go quiet. */
 function Group({ title, held = 0, note = "On hold", children, foot }: { title: string; held?: number; note?: string; children: ReactNode; foot?: string }) {
   return (
@@ -30,9 +25,13 @@ function Group({ title, held = 0, note = "On hold", children, foot }: { title: s
     </>
   );
 }
-const S = ({ on, held = 0 }: { on?: boolean; held?: number }) => (
-  <span style={{ opacity: 1 - 0.6 * held }}>
-    <Switch on={on} />
+/* The way to its times stands in one column, just before the switch. */
+const S = ({ on, held = 0, times }: { on?: boolean; held?: number; times?: boolean }) => (
+  <span className="flex items-center gap-2.5">
+    {times && <ChevronRight className="size-[18px] text-muted-foreground" />}
+    <span style={{ opacity: 1 - 0.6 * held }}>
+      <Switch on={on} />
+    </span>
   </span>
 );
 function Hold({ a = 0, done = 0, bare }: { a?: number; done?: number; bare?: boolean }) {
@@ -51,7 +50,7 @@ function Hold({ a = 0, done = 0, bare }: { a?: number; done?: number; bare?: boo
           </span>
           <div className="min-w-0 flex-1 @max-[9rem]:basis-full">
             <p className="text-[min(1.25rem,8.4vw)] font-bold leading-tight">{bare ? "Reminders are back on" : "Reminders on hold"}</p>
-            <p className="mt-0.5 text-[0.9375rem] leading-snug text-muted-foreground">{bare ? "Next: dinner at 18:30" : "Your times are kept"}</p>
+            <p className="mt-0.5 text-[0.9375rem] leading-snug text-muted-foreground">{bare ? "Next: dinner at 18:30" : "Your reminder times are saved."}</p>
           </div>
         </div>
         {!bare && (
@@ -79,9 +78,9 @@ function Page({ held = 0, top, off, h = 852, scroll = 0, over }: { held?: number
         <h1 className="mt-3 text-[min(1.9375rem,12.5vw)] font-bold leading-tight">Notifications</h1>
         {top && <div className="mt-4">{top}</div>}
         <Group title="Reminders" held={held}>
-          <R I={Utensils} tone="food" name="Meals" sub={off ? "Breakfast, lunch and dinner" : <Times>08:00, 12:30, 18:30</Times>} right={<S on={!off} {...q} />} />
-          <R I={LiftIcon} tone="lift" name="Workouts" sub={off ? "On training days" : <Times>18:00 on training days</Times>} right={<S on={!off} {...q} />} />
-          <R I={StreakIcon} tone="lift" name="Streak" sub={off ? "If you haven’t logged today" : <Times>20:00 if you haven’t logged</Times>} right={<S on={!off} {...q} />} />
+          <R I={Utensils} tone="food" name="Meals" sub={off ? "Breakfast, lunch and dinner" : <Times>08:00, 12:30, 18:30</Times>} right={<S times={!off} on={!off} {...q} />} />
+          <R I={LiftIcon} tone="lift" name="Workouts" sub={off ? "On training days" : <Times>18:00 on training days</Times>} right={<S times={!off} on={!off} {...q} />} />
+          <R I={StreakIcon} tone="lift" name="Streak" sub={off ? "If you haven’t logged today" : <Times>20:00 if you haven’t logged</Times>} right={<S times={!off} on={!off} {...q} />} />
           <R I={CalendarDays} tone="plain" name="Weekly review" sub="Monday at 09:00" right={<S on={!off} {...q} />} />
         </Group>
         <Group title="Badges and challenges" held={held}>
