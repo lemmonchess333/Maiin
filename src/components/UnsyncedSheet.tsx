@@ -246,7 +246,8 @@ export default function UnsyncedSheet({
         ]
       : failed.length > 0
         ? [
-            `${changesWords(total(failed))} couldn’t sync`,
+            // As many as the line over it says: those in both groups.
+            `${changesWords(total([...failed, ...refused]))} couldn’t sync`,
             `${one ? "It’s" : "They’re"} saved on this phone`,
           ]
         : isOnline
