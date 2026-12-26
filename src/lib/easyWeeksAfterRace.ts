@@ -86,7 +86,7 @@ export function easyWeeksBanner(
   if (steppingUp) {
     return {
       title: `Building back from your ${longRaceWord(steppingUp)}`,
-      description: `Easy runs only this week, longer than the recovery's. The plan for your next race carries on from ${dayWords(planCarriesOn(steppingUp, next)!.from)}.`,
+      description: `Easy runs only this week, longer than the recovery’s. The plan for your next race carries on from ${dayWords(planCarriesOn(steppingUp, next)!.from)}.`,
     };
   }
   const race = easingBackFrom(plan, weekKey);
@@ -157,7 +157,7 @@ export function easyWeekNote(
 ): string | null {
   const steppingUp = steppingUpFrom(plan, weekKey);
   if (steppingUp && hasRun)
-    return `Building back from the ${longRaceWord(steppingUp)}: easy runs only, longer than the recovery's.`;
+    return `Building back from the ${longRaceWord(steppingUp)}: easy runs only, longer than the recovery’s.`;
   const race = easingBackFrom(plan, weekKey);
   if (!race) return null;
   return hasRun
