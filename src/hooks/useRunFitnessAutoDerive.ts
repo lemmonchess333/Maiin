@@ -11,6 +11,7 @@ import {
   firstPacesEfforts,
   derivedFitness,
   heatHoldsBenchmark,
+  isOldRace,
   storedBenchmarkVdot,
   type BenchmarkEffort,
   type DerivedFitness,
@@ -31,7 +32,9 @@ import { logger } from "@/lib/logger";
  *  - only once the profile and the runs are loaded;
  *  - never over a benchmark the person set: setup's recent race time and
  *    Settings' entry are `source: "manual"`, and a derived one they accepted
- *    is theirs;
+ *    is theirs. A race they said was over three months old is the one
+ *    exception (C2, `isOldRace`): a newer effort takes its place, and with
+ *    none it stays;
  *  - writes at most once per mount (`firedRef`).
  *
  * A run on a hot or extreme day is an effort like any other, and may set
@@ -101,14 +104,20 @@ export function resolveAutoDerive(
   runs: readonly EffortRun[],
   now: Date
 ): AutoDerive | null {
-  if (fitness && !setByAnOldRule(fitness, runs)) return null;
+  const oldRace = isOldRace(fitness);
+  if (fitness && !oldRace && !setByAnOldRule(fitness, runs)) return null;
   // Eng3 call 4: no paces confirmed, so these are first paces, and a hot
   // time trial is read with the heat model's slowdown taken off.
   const best = bestEffort(firstPacesEfforts(benchmarkEfforts(runs)));
-  if (!best) return fitness ? { runFitness: null, effort: null } : null;
+  if (!best)
+    return fitness && !oldRace ? { runFitness: null, effort: null } : null;
   // Run27 (14): a run on a hot or extreme day never lowers a benchmark,
   // this one included.
-  if (fitness && heatHoldsBenchmark(best, storedBenchmarkVdot(fitness)))
+  if (
+    fitness &&
+    !oldRace &&
+    heatHoldsBenchmark(best, storedBenchmarkVdot(fitness))
+  )
     return null;
   return {
     runFitness: {

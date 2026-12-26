@@ -46,12 +46,15 @@ const EXPECTED: Record<string, string> = {
     "16 weeks recreational: +1.5–3 VDOT (§6.1), at the low end past 60",
   "sub-3-30":
     "+1.5–3 VDOT typical; sub-3:30 for 10–25% of runners whose 3:45 was their fitness",
+  "fit-short-runway": "the same runner in 11 weeks: +1–2 VDOT",
   "sick-six-weeks":
     "6 weeks off: −7% to −16% VO2max, rebuilt over about 6 weeks",
   "new-runner-marathon": "no evidence band: a marathon on one run a week",
   "freeform-runner": "steady easy running: little change",
   "year-out-marathon":
     "+2 to +5 VDOT over the year; finish about 3:45–3:50, 80% 3:35–4:10",
+  "half-after-marathon":
+    "a marathon, then a half: little change by the marathon on three hours a week",
   "hybrid-3-4-trim": "16 weeks recreational: +1.5–3 VDOT (§6.1)",
   "hybrid-3-4-no-trim": "16 weeks recreational: +1.5–3 VDOT (§6.1)",
   "hybrid-2-3-trim": "12 weeks novice-to-recreational: +1–3 VDOT (§6.1)",

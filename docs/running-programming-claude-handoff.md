@@ -375,6 +375,53 @@ marathon read whole derives a benchmark over 6 VDOT under them, no longer has
 its recovery runs called too fast (`easy-nag`). The pace grid,
 predictions and the race-goal feasibility read keep the full table.
 
+STATUS 2026-12-25 (batch 5, proposed: it waits for the owner's yes on its
+printed weeks): the two whole weeks after a marathon or longer stay easy
+when the next race is booked inside them. Booking took the plan from the
+recovery to the new race's block (Run9 R3), which put a fartlek three days
+after a marathon and a 3 km time trial ten days after one. The race just run
+is now kept on the new plan (`runPlan.recoveryRace`, `raceBehindPlan`), and
+`generateRacePlanV2` lays the recovery's own runs in the weeks up to
+`easyUntil`: the Monday past two whole weeks, so 15 to 21 days after the
+race. Those weeks are not weeks to build in, so a race close behind is told
+as one with less time, and a benchmark run waits for the plan's own weeks. A
+5K, 10K or half keeps its recovery until the next race is booked, as before.
+It lives in the race block and not beside it, so the save, the rollover, a
+changed layout and the preview all read one rule; dates stay the runs' own
+(ADR-0002). The week after them steps back up (`isStepUpWeek`): the plan's
+own run days, every run easy, each about halfway between the recovery's 30
+minutes and the plan's own, and one more such week after 50 miles or 100K. A
+step-up week comes only before the next race's taper; where the race is too
+close for one, the race editor says so. The plan's own weeks carry on after
+that (`planCarriesOn`). All of it needs the race to have been run: the plan in
+its recovery, the race's run day done, or any run saved that day
+(`raceVerdict`, the one rule C2 below reads too), never the date alone. Where
+nothing says so yet, the editor asks for the race to be logged before the save. A save with no race
+keeps the race just run on `recoveringFrom`, so changing your mind inside
+those weeks does not lose them. A goal with no race date still waits for the
+recovery to end. A break after those weeks climbs back towards the longest
+run of the month before it without the race in it (`runningBefore`): read as a
+long run, a 50K took the first Sunday back after eight days off from 12 km to 20.
+"Something hurts" for a week or more in these weeks comes back as the same
+days ill do (`asAfterDaysOff`, `comingBackFromPause`), never to more than double
+the longest run since: the plan had held the runs short itself, and a rung a
+week from its 30 minutes ended a marathon's build at 18 or 20 km where a week
+ill reached 24.
+With C2 (below) the plan already starts from half the running before the race,
+and its first weeks hold no hard run. These weeks sit over those: none, then
+short easy runs, then the step up, before the plan's own week. Once the race
+is more than 30 days behind, the long run goes no more than a rung past the
+longest of the 30 days before it (`withClimbSinceRace`): the start from half
+counts as run for the plan's first four weeks, which these are, and five weeks
+after 100K the long run went from 10 km to 18. The second step-up week asks
+for no shorter a long run than the first. Two weeks and the step up are Tropos heuristics. What was
+read, all as abstracts: a marker of muscle damage still raised five days after a marathon
+in 20 trained runners, in some past seven (James 2024, doi
+10.14814/phy2.70155); muscle fuel a third down at two days and back at seven
+(Asp 1997, doi 10.1152/jappl.1997.83.5.1482); jump power 12% down at five days
+(Petersen 2007, doi 10.1007/s00421-007-0504-x).
+None tested when to run hard again.
+
 > **Two run-relevant issues are ledgered on the LIFT side.** The Performance
 > Index is hybrid — run load is half its `loadScore` — and the deload it
 > recommends now has a run half (#1930), but neither appears anywhere in this
@@ -399,6 +446,25 @@ predictions and the race-goal feasibility read keep the full table.
 | RUN-EV-08 — P1, owner decision                | Benchmark-consent policy is inconsistent: qualifying GPS runs can auto-derive a benchmark while pace insight uses explicit acceptance. First trace: automatic fitness derivation, pace insight, and their tests.                                                                                                   | Choose whether automatic updates remain with clear provenance or all persisted benchmark changes require consent; test the selected policy.                                                                                                                         |
 | RUN-EV-09 — P1, investigation then correction | Planned-dose execution is not complete until the generated row survives launch, edits, saved completion, slot claim, history, analytics, and lifecycle effects. First trace: runPlanMetadata/template prefill, Run, RunLaunchCard, RunSummary, scheduledRunCompletion, and lifecycle writers.                      | Add journey tests across generated, custom, and modified completion; do not declare a scheduler helper complete on its own.                                                                                                                                         |
 | RUN-EV-10 — P2, owner decision                | Hard-session placement needs a documented cyclic and hybrid constraint model. First trace: runScheduler, week schedule, lifting overlap, and date-boundary tests.                                                                                                                                                  | When changing placement, test Saturday-to-Sunday and other adjacent hard/easy relationships plus heavy-lift stress. Flag conflicts and offer choices rather than silently deleting work.                                                                            |
+
+STATUS 2026-12-24 (C2, training build list): two starting points changed.
+A race the person types as over three months old is stored with
+`source: "manual"` and `pendingConfirmation: true` (`isOldRace`): it keeps
+its predictions and goals, gives no training pace, and any newer effort
+takes its place. And a new race, or one moved past four weeks, starts from
+the usual training week on record (`usualRunning.ts`, `newRaceStart`), not
+from the numbers typed at setup; a taper, race week and recovery are not a
+usual week, and neither is anything before a break of three weeks.
+
+STATUS 2026-12-25 (C2): a race with no run saved that day counts as run where
+the plan says so, by the rule the lifts go by (`raceStands` in
+`afterRace.ts`), so the next plan starts on a share of the usual week. Any
+run saved that day counts as the race, however short: a watch that died at 36
+km of a marathon left the next plan opening on a 20 km long run a week later.
+Such a run is not last week's training either (`lastWeekMinutes`). The weeks
+held easy after a race (`racedUntil`) still read saved runs alone, and know a
+race by its own template or a race tag, so a marathon a watch saved as an
+ordinary run is followed by a light fartlek in its first week.
 
 ## What Runna-like quality means in Tropos
 

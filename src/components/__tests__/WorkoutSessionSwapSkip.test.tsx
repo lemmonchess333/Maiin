@@ -4,21 +4,33 @@
  * What the plan does with the answer is `sessionSwapCompletion.test.ts`'s.
  */
 import {
+  deferReads,
   readsAt,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
 } from "@/test/firestoreHarness";
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
 import type { LiftCompletionReceipt } from "@/lib/liftCompletion";
@@ -200,6 +212,12 @@ function completeCurrent() {
   }
 }
 
+/* The finish screen loads beside the workout screen. Waited for here, so a
+   busy machine's first load of it is not a test's own second to find it. */
+beforeAll(async () => {
+  await import("@/components/workout/SessionCompleteScreen");
+  await import("@/components/workout/KeepSwapSheet");
+}, 60_000);
 beforeEach(() => {
   vi.clearAllMocks();
   h.user = null;
@@ -320,6 +338,144 @@ describe("Swap for today", () => {
     expect(complete.mock.calls[0][1].prescription!.swaps).toEqual([
       { index: 0, keep: true },
     ]);
+  });
+
+  /* Batch 5: a swap made three sessions running is asked about as a change
+     to the plan, once. */
+  describe("three sessions running", () => {
+    /** Saved sessions, newest first, with the dumbbells in bench's place. */
+    function seedSwaps(uid: string, swaps: Record<string, unknown>[]) {
+      h.user = { uid };
+      seedFirestore(
+        Object.fromEntries(
+          swaps.map((swap, i) => [
+            `users/${uid}/workouts/s${i}`,
+            {
+              date: `2026-09-${String(20 - i * 3).padStart(2, "0")}`,
+              completionId: `s${i}`,
+              exercises: [
+                {
+                  exerciseId: "db-bench",
+                  exerciseName: "Dumbbell Bench Press",
+                  sets: [{ weightKg: 20, reps: 8 }],
+                },
+              ],
+              programmeCompletion: {
+                context: {
+                  progression: {
+                    prescription: {
+                      exercises: [
+                        { exerciseId: "db-bench", instanceId: "bench-1" },
+                      ],
+                      progressionBaseline: [
+                        { exerciseId: "bench-press", instanceId: "bench-1" },
+                      ],
+                      swaps: [{ index: 0, keep: false, ...swap }],
+                    },
+                    setLogs: [
+                      {
+                        sets: [
+                          {
+                            weight: 20,
+                            reps: 8,
+                            completed: true,
+                            type: "working",
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+          ])
+        )
+      );
+    }
+    async function toFinish(uid: string, swaps: Record<string, unknown>[]) {
+      seedSwaps(uid, swaps);
+      const complete = openSession();
+      await vi.waitFor(() =>
+        expect(readsAt(`users/${uid}/workouts`).length).toBeGreaterThan(0)
+      );
+      await swapBench();
+      for (const field of screen.getAllByRole("spinbutton", {
+        name: /weight$/,
+      }) as HTMLInputElement[]) {
+        if (!field.value && !field.disabled)
+          fireEvent.change(field, { target: { value: "20" } });
+      }
+      completeCurrent();
+      completeCurrent();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Save workout" })
+      );
+      return complete;
+    }
+    const swapsSaved = (complete: ReturnType<typeof openSession>) =>
+      complete.mock.calls[0][1].prescription!.swaps;
+
+    it("asks to change the plan, says what changes, and puts the lift in it", async () => {
+      const complete = await toFinish("three-a", [{}, {}]);
+      expect(
+        await screen.findAllByText("Put Dumbbell Bench Press in your plan?")
+      ).not.toHaveLength(0);
+      expect(
+        screen.getByText(
+          "You’ve done it in place of Bench Press the last 3 times. Swapped for the day, it starts where you left it. In your plan, it moves up as you do."
+        )
+      ).toBeInTheDocument();
+      expect(complete).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /^Change my plan/ }));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([{ index: 0, keep: true }]);
+    });
+
+    it("Keep my plan saves the session and is stored with it", async () => {
+      const complete = await toFinish("three-b", [{}, {}]);
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^Keep my plan/ })
+      );
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([
+        { index: 0, keep: false, planKept: true },
+      ]);
+    });
+
+    it("saves with no question once the plan was kept", async () => {
+      const complete = await toFinish("three-c", [{ planKept: true }, {}, {}]);
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([
+        { index: 0, keep: false, planKept: true },
+      ]);
+      expect(screen.queryByText(/in your plan\?$/)).toBeNull();
+    });
+
+    // The saved sessions landed between the question and the tap, the
+    // question was worked out again, and "Just for today" was stored as
+    // "Keep my plan", for good.
+    it("answers the question on screen, whatever arrives while it is open", async () => {
+      seedSwaps("three-late", [{}, {}]);
+      deferReads();
+      const complete = openSession();
+      await swapBench();
+      await finish(complete);
+      releaseAllReads();
+      resumeReads();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      fireEvent.click(screen.getByRole("button", { name: /^Just for today/ }));
+      await vi.waitFor(() => expect(complete).toHaveBeenCalledOnce());
+      expect(swapsSaved(complete)).toEqual([{ index: 0, keep: false }]);
+    });
+
+    it("the second time asks the usual question", async () => {
+      await toFinish("three-d", [{}]);
+      expect(
+        await screen.findAllByText("Keep Dumbbell Bench Press in your plan?")
+      ).not.toHaveLength(0);
+    });
   });
 
   it("goes back to the planned exercise from the same menu", async () => {

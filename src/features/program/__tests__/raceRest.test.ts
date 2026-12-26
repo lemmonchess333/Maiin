@@ -59,6 +59,22 @@ describe("raceRestSkips", () => {
     ).toEqual([1, 3]);
   });
 
+  it("leaves the week after the race alone when it was started early", () => {
+    const targetDate = "2026-11-14";
+    expect(
+      raceRestSkips({ ...week([{}, {}]), raceWeek: "after" }, "2026-11-13")
+    ).toEqual([]);
+    expect(
+      raceRestSkips(
+        {
+          ...week([{}, {}]),
+          raceUnrun: { distance: "half", targetDate },
+        },
+        "2026-11-13"
+      )
+    ).toEqual([]);
+  });
+
   it("names none before the rest days, or when nothing is left", () => {
     expect(raceRestSkips(week([{}]), "2026-11-11")).toEqual([]);
     expect(

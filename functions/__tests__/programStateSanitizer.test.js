@@ -85,6 +85,40 @@ describe("sanitizeProgramState", () => {
     expect(value).toEqual(withOptionals);
   });
 
+  it("keeps what a race and what the person said leave on one plan", () => {
+    // The week after a marathon (H3), for someone who said they would run it
+    // easy (D3) and has been ill since (D2). One of these keys dropped and
+    // every command on their plan is refused.
+    const together = {
+      ...realProgramState,
+      currentPhase: "deload",
+      raceWeek: "after",
+      raceRun: { distance: "marathon", targetDate: "2026-05-31" },
+      easyRaceOn: "2026-05-31",
+      runsOff: [{ from: "2026-06-01", until: "2026-06-04", lifts: true }],
+      restedRunDays: ["2026-06-02"],
+      easingBack: { weeksLeft: 2 },
+      runWeekHistory: [{ weekKey: "2026-05-25", runDays: [] }],
+      // The next race, saved while they recover: ready for a short runway
+      // (B4), with a first build that waited for its runs (A3).
+      runPlan: {
+        ...realProgramState.runPlan,
+        blockInputs: {
+          readyShort: true,
+          runWalk: {
+            until: "2026-04-06",
+            stageStartedWeek: "2026-04-06",
+            weighedTo: "2026-05-25",
+            buildFrom: "2026-04-20",
+          },
+        },
+      },
+    };
+    const { value, dropped } = sanitizeProgramState(together);
+    expect(dropped).toEqual([]);
+    expect(value).toEqual(together);
+  });
+
   it("leaves nested values untouched (only top-level is allow-listed)", () => {
     const { value } = sanitizeProgramState({
       ...realProgramState,

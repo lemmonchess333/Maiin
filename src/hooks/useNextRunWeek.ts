@@ -5,11 +5,18 @@ import type { NextRunWeek } from "@/lib/raceBuildCut";
 import { logger } from "@/lib/logger";
 import type { RunRow } from "./useTrainingFuelData";
 
+export interface NextRunWeekView {
+  /** Null while it is worked out, and with no such week. */
+  week: NextRunWeek | null;
+  /** Not known yet: the plan or the runs are being read, or the walk runs. */
+  pending: boolean;
+}
+
 /**
  * The running next week's plan holds (`nextRunWeek`), for Food. The rollover
  * behind it is loaded in its own chunk after the first paint. The days run
  * lately say whether the runner has been away, since a week after a break
- * is planned smaller. Null while it is worked out, and with no such week.
+ * is planned smaller.
  */
 export function useNextRunWeek(
   profile: UserProfile | null | undefined,
@@ -17,7 +24,7 @@ export function useNextRunWeek(
   /** Null until they are read. */
   runs: readonly RunRow[] | null,
   today: string
-): NextRunWeek | null {
+): NextRunWeekView {
   const [worked, setWorked] = useState<{
     key: readonly unknown[];
     week: NextRunWeek | null;
@@ -45,14 +52,22 @@ export function useNextRunWeek(
           }),
         });
       })
-      .catch((err) => logger.error("[nextRunWeek] could not be read", err));
+      .catch((err) => {
+        logger.error("[nextRunWeek] could not be read", err);
+        // No week to say, rather than one still being worked out.
+        if (!cancelled)
+          setWorked({ key: [profile, program, runs, today], week: null });
+      });
     return () => {
       cancelled = true;
     };
   }, [profile, program, runs, today]);
 
   const current = [profile, program, runs, today];
-  return worked && worked.key.every((part, i) => part === current[i])
-    ? worked.week
-    : null;
+  const known =
+    worked !== null && worked.key.every((part, i) => part === current[i]);
+  return {
+    week: known ? worked.week : null,
+    pending: !!profile && !known,
+  };
 }

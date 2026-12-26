@@ -40,6 +40,7 @@ import {
 import type { PullUps } from "@/features/program/programLabels";
 import { MAX_RACE_CLIMB_M } from "@/features/program/runPlanTiming";
 import { logger } from "@/lib/logger";
+import { RACE_AGES, type RaceAge } from "@/lib/raceAge";
 import { readString, remove, writeJson } from "@/lib/localStore";
 import {
   DRAFT_VERSION,
@@ -82,6 +83,9 @@ export const ONBOARDING_STEP_IDS = [
   // DS12 call 2: Strength first, Running first or Run + strength, setup's
   // first question since 30 November 2026. Last for the same reason.
   "sport",
+  // The race or the ongoing plan, on its own screen since 24 December 2026,
+  // straight after how running fits in. Last for the same reason.
+  "run_plan",
 ] as const;
 
 /** The highest stored step number, which a resumed draft may not pass. */
@@ -92,6 +96,9 @@ export const HEALTH_CONSENT_STEP = ONBOARDING_STEP_IDS.indexOf("health");
 
 /** Setup's first question: which sport the plan starts from (DS12). */
 export const SPORT_STEP = ONBOARDING_STEP_IDS.indexOf("sport");
+
+/** The race or the ongoing plan someone chose on the running step. */
+export const RUN_PLAN_STEP = ONBOARDING_STEP_IDS.indexOf("run_plan");
 export const DRAFT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 const keyFor = (uid: string) => `tropos.onboarding.draft.${uid}`;
@@ -232,6 +239,8 @@ export interface OnboardingDraft {
   recentRaceHours?: string;
   recentRaceMinutes?: string;
   recentRaceSeconds?: string;
+  /** C2: how long ago it was; asked once there is a time. */
+  recentRaceAge?: RaceAge;
   /** R5: the running a race plan starts from, asked of someone who runs
    *  already: their minutes in a usual week and their longest run lately,
    *  as typed. How far that run was is optional (C1), in the unit they
@@ -361,6 +370,7 @@ export function isValidDraft(
       typeof d.recentRaceMinutes === "string") &&
     (d.recentRaceSeconds === undefined ||
       typeof d.recentRaceSeconds === "string") &&
+    (d.recentRaceAge === undefined || oneOf(RACE_AGES, d.recentRaceAge)) &&
     (d.runningWeekMinutes === undefined ||
       typeof d.runningWeekMinutes === "string") &&
     (d.runningLongestMinutes === undefined ||

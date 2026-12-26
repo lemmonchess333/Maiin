@@ -6,6 +6,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import { offOn, runsAreOff } from "@/lib/runPause";
 import { beforeStart } from "@/lib/startDay";
 import {
   dayTypeFor,
@@ -30,9 +31,17 @@ import {
  * the runs, pinned to their dates, so a run moved to another day, or a
  * taper week that drops one, leaves its old day at rest. The two days
  * before a race and race day hold no lifting (`isRaceRestDay`), so a lift
- * on one of them is the plan's rest too. A past week is read as the app
- * reads it everywhere (`trainingWeek.ts`): its runs from the pattern, since
- * the plan keeps only the current week's run days.
+ * on one of them is the plan's rest too. A past week's runs are read from
+ * the pattern, but for the run weekdays the plan gave no run on, which the
+ * rollover keeps (`ProgramState.restedRunDays`).
+ *
+ * A held day (D2) is one the plan asks nothing of because something hurts or
+ * the person is ill (`offOn`): every day of an illness, whose lifts wait too,
+ * and of runs taken off a plan with no lifts; on one that lifts, the run days
+ * alone, since its lifts are still asked for and its rest days still earned.
+ * The streak stands still over it: it is not broken and the day is not
+ * counted, where a rest day is. Counted, one log and "I'm ill" made a year's
+ * streak and its badge.
  *
  * Not a rest day:
  * - a planned session not done, skipped or not: a day off the plan is
@@ -56,6 +65,23 @@ export interface StreakPlan {
   /** The day the account began (`startDayKey`), null while not known. */
   startKey: string | null;
   programState: ProgramState | null | undefined;
+  /** Read as if nothing had been said to hurt and nobody were ill
+   *  (`withoutPause`). */
+  pauseUnsaid?: true;
+}
+
+/**
+ * The plan as other people's copy of the streak reads it: the days
+ * "Something hurts" or "I'm ill" took off are days of the usual week again,
+ * so nothing worked out from it says that anything was said. The same plan
+ * where nothing was.
+ */
+export function withoutPause(plan: StreakPlan): StreakPlan {
+  const state = plan.programState;
+  const pause = state?.runPlan?.pause;
+  return (pause && runsAreOff(pause)) || state?.runsOff?.length
+    ? { ...plan, pauseUnsaid: true }
+    : plan;
 }
 
 /** Whether the plan holds any session at all. */
@@ -65,15 +91,20 @@ export function planHoldsSessions(plan: StreakPlan): boolean {
   return weekScheduleFor(plan.profile).some((d) => d.type !== "rest");
 }
 
-/** Whether the plan holds `dateKey` as a rest day, read on `todayKey`. */
-export function isPlannedRestDay(
+/** A day the streak needs no log on: the plan's rest, which counts, or a day
+ *  held for being ill or hurt, which does not. */
+type QuietDay = "rest" | "held";
+
+/** What the plan makes of `dateKey`, read on `todayKey`; null for a day that
+ *  asks for a session. */
+export function quietDay(
   dateKey: string,
   plan: StreakPlan,
   todayKey: string
-): boolean {
+): QuietDay | null {
   const { profile, programState } = plan;
-  if (!profile || !planHoldsSessions(plan)) return false;
-  if (beforeStart(dateKey, plan.startKey)) return false;
+  if (!profile || !planHoldsSessions(plan)) return null;
+  if (beforeStart(dateKey, plan.startKey)) return null;
   const currentWeekKey = localWeekKey(parseLocalDate(todayKey));
   const resolved = resolveTrainingDayForDate({
     dateKey,
@@ -82,27 +113,48 @@ export function isPlannedRestDay(
     currentWeekKey,
     todayKey,
   });
-  const type = dayTypeFor(
-    resolved,
-    runsWrittenForWeek(
-      programState?.runDays,
-      localWeekKey(parseLocalDate(dateKey)),
-      currentWeekKey
-    )
-  );
-  if (type === "rest") return true;
+  const weekKey = localWeekKey(parseLocalDate(dateKey));
+  const off = offOn(programState, dateKey);
+  if (off.runs && !plan.pauseUnsaid) {
+    const lifts = !off.lifts && holdsLifts(profile);
+    if (!lifts || resolved.scheduleType === "run") return "held";
+  }
+  const heldNoRun = off.runs
+    ? // Read as if it had not been taken off: the usual week's day.
+      !plan.pauseUnsaid
+    : weekKey < currentWeekKey
+      ? programState?.restedRunDays?.includes(dateKey) === true
+      : runsWrittenForWeek(
+          plan.pauseUnsaid
+            ? {
+                runDays: programState?.runDays,
+                runPlan: {
+                  emptyRunWeekKey: programState?.runPlan?.emptyRunWeekKey,
+                },
+              }
+            : programState,
+          weekKey,
+          currentWeekKey
+        );
+  const type = dayTypeFor(resolved, heldNoRun);
+  if (type === "rest") return "rest";
   // A race's rest days hold no lifting, so a lift there is the plan's rest.
-  return type === "lift" && isRaceRestDay(programState?.runPlan, dateKey);
+  return type === "lift" && isRaceRestDay(programState?.runPlan, dateKey)
+    ? "rest"
+    : null;
 }
 
-/** The plan's rest days from `fromKey` to `toKey`, both included. */
-export function plannedRestDays(
+const holdsLifts = (profile: NonNullable<StreakPlan["profile"]>): boolean =>
+  weekScheduleFor(profile).some((d) => d.type === "lift" || d.type === "both");
+
+/** The plan's quiet days from `fromKey` to `toKey`, both included. */
+export function quietDays(
   plan: StreakPlan,
   fromKey: string,
   toKey: string,
   todayKey: string
-): Set<string> {
-  const out = new Set<string>();
+): { rest: Set<string>; held: Set<string> } {
+  const out = { rest: new Set<string>(), held: new Set<string>() };
   if (!planHoldsSessions(plan)) return out;
   for (
     let d = parseLocalDate(fromKey);
@@ -110,7 +162,8 @@ export function plannedRestDays(
     d = addLocalDays(d, 1)
   ) {
     const key = localDateString(d);
-    if (isPlannedRestDay(key, plan, todayKey)) out.add(key);
+    const quiet = quietDay(key, plan, todayKey);
+    if (quiet) out[quiet].add(key);
   }
   return out;
 }
@@ -119,12 +172,19 @@ export function plannedRestDays(
  *  no session, and is no plan. */
 const MAX_REST_RUN = 6;
 
+/** How far ahead held days are kept through: as far back as the streak reads.
+ *  They end when the person says it is better, which nothing can forecast, and
+ *  the evening nudge must not ask for a log meanwhile. */
+const HELD_AHEAD_DAYS = 90;
+
 /**
  * The last day a streak that ends on `endKey` is kept through without
- * another log: `endKey`, then each rest day straight after it. Days ahead
+ * another log: `endKey`, then each rest or held day straight after it. Days
+ * ahead
  * of today are read from the plan as it stands, so this is a forecast,
  * kept for the readers that cannot read a plan: the server's evening
- * nudge and other people reading a public profile.
+ * nudge, and other people reading a public profile, whose copy is worked
+ * out without a pause (`computePublicStreak`).
  */
 export function keptThroughAfter(
   endKey: string,
@@ -132,9 +192,12 @@ export function keptThroughAfter(
   todayKey: string
 ): string {
   let through = endKey;
-  for (let i = 0; i < MAX_REST_RUN; i++) {
+  let rests = 0;
+  for (let i = 0; i < HELD_AHEAD_DAYS; i++) {
     const next = localDateString(addLocalDays(parseLocalDate(through), 1));
-    if (!isPlannedRestDay(next, plan, todayKey)) break;
+    const quiet = quietDay(next, plan, todayKey);
+    rests = quiet === "rest" ? rests + 1 : 0;
+    if (!quiet || rests > MAX_REST_RUN) break;
     through = next;
   }
   return through;

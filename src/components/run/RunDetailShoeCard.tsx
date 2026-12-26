@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { Footprints } from "lucide-react";
+
+import { ShoeIcon } from "@/components/icons/TroposIcons";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import Select from "@/components/ui/Select";
@@ -101,7 +102,7 @@ export default function RunDetailShoeCard({
         value={currentShoeId ?? ""}
         disabled={saving}
         onChange={(e) => void handleChange(e.target.value)}
-        icon={<Footprints className="size-4" />}
+        icon={<ShoeIcon className="size-4" />}
       >
         <option value="">No shoe assigned</option>
         {activeShoes.map((shoe) => (

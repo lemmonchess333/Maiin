@@ -252,6 +252,53 @@ describe("training plan workspace", () => {
     expect(result.days[5].activities[0].title).toBe("Extra lift");
   });
 
+  it("says which run to keep: the long run, while others are still to do (D4)", () => {
+    const long = runDay({
+      id: "long",
+      date: "2026-11-01",
+      dayIndex: 0,
+      templateId: "long_12k",
+      type: "long",
+    });
+    const metas = (
+      over: Partial<Parameters<typeof buildTrainingPlanWorkspace>[0]>
+    ) =>
+      build(over).days.flatMap((day) =>
+        day.activities.filter((a) => a.runDay).map((a) => a.meta)
+      );
+    const kept = metas({
+      programState: programme({ runDays: [runDay(), long] }),
+    });
+    expect(kept.filter((meta) => meta.endsWith("· Keep this one"))).toEqual([
+      kept.at(-1),
+    ]);
+    // The one run left has no other to be kept over.
+    const alone = metas({
+      todayKey: "2026-10-31",
+      programState: programme({ runDays: [runDay(), long] }),
+    });
+    expect(alone.join()).not.toContain("Keep");
+    // Race week keeps the race.
+    const race = runDay({
+      id: "race",
+      date: "2026-11-01",
+      dayIndex: 0,
+      templateId: "10k_race",
+      type: "race",
+    });
+    expect(
+      metas({
+        programState: programme({
+          runDays: [
+            runDay(),
+            { ...long, date: "2026-10-30", dayIndex: 5 },
+            race,
+          ],
+        }),
+      }).join()
+    ).not.toContain("Keep");
+  });
+
   it("shows a moved run only on its instance date, leaving its old date empty", () => {
     const moved = runDay({
       date: "2026-10-31",
@@ -517,6 +564,26 @@ describe("training plan workspace", () => {
       runs: [savedRun({ day: "2026-10-31" })],
     });
     expect(result.days[5].activities[0].meta).toContain("3.1 mi");
+  });
+
+  it("names the time trial an easy run offers, as Home and Train do", () => {
+    const offers = runDay({
+      templateId: "easy_40",
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: "2026-10-26",
+        reason: "trialOffer",
+      },
+    });
+    const titles = (run: ScheduledRunDay) =>
+      build({ programState: programme({ runDays: [run] }) })
+        .days.flatMap((d) => d.activities)
+        .filter((a) => a.kind === "run")
+        .map((a) => a.title);
+    expect(titles(offers)).toEqual(["Easy 40 or 5K time trial"]);
+    expect(
+      titles({ ...offers, completed: true, status: "completed_exact" })
+    ).toEqual(["Easy 40"]);
   });
 
   it("converts the distance and title of a planned long run to the preferred unit", () => {

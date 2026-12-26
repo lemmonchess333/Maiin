@@ -95,13 +95,13 @@ describe("units", () => {
         seconds: 14_700,
         unit: "km",
       })[2]
-    ).toEqual({ value: "4h 5m", label: "time" });
+    ).toEqual({ value: "4 h 5 min", label: "time" });
   });
 
   it("gives time as hours and minutes, never a clock", () => {
-    expect(totalTimeLabel(43_500)).toBe("12h 5m");
-    expect(totalTimeLabel(2712)).toBe("45m");
-    expect(totalTimeLabel(0)).toBe("0m");
-    expect(totalTimeLabel(123 * 3600 + 1800)).toBe("123h");
+    expect(totalTimeLabel(43_500)).toBe("12 h 5 min");
+    expect(totalTimeLabel(2712)).toBe("45 min");
+    expect(totalTimeLabel(0)).toBe("0 min");
+    expect(totalTimeLabel(123 * 3600 + 1800)).toBe("123 h");
   });
 });

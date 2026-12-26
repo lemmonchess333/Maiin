@@ -15,6 +15,9 @@ import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
 import type { ProJob } from "./proIncludesCopy";
 
+/** Whole when the line wraps: "a day." stood alone under it. */
+const SCANS_A_DAY = keepTogether(`${DAILY_AI_LIMITS.pro} a day`);
+
 interface JobWords {
   /** The screen's heading when this job leads. */
   heading: string;
@@ -27,7 +30,7 @@ interface JobWords {
 export const PRO_JOB_WORDS: Record<ProJob, JobWords> = {
   ai_meals: {
     heading: "Log a meal from a photo",
-    sub: `Pro reads a meal from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`,
+    sub: `Pro reads a meal from a photo, a label or your own words, up to ${SCANS_A_DAY}.`,
     title: "Log a meal from a photo",
   },
   adaptive_target: {
@@ -68,7 +71,7 @@ export const SCORE_WORDS = {
 export function proJobLine(job: ProJob, examples: ProExamples): string {
   switch (job) {
     case "ai_meals":
-      return `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`;
+      return `A photo, a label or your own words, up to ${SCANS_A_DAY}.`;
     case "adaptive_target": {
       const target = examples.target;
       if (target?.personal != null)

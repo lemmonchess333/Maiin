@@ -8,10 +8,13 @@
  * each control to that boundary, so a revert to the hairline `--border`
  * (1.1–1.3:1) or a faint grip fails here rather than in a sweep.
  *
- * Two controls carry their state or their box another way, and are
- * measured on their own terms below: the segmented control's selected
- * segment is a filled pill (3:1 against its track), and the dark field is
- * a filled box with a hairline rim.
+ * Three controls carry their state or their box another way, and are
+ * measured on their own terms below: a segmented control's picked segment
+ * is the one bold label on a raised plate, a loose choice is a filled pill
+ * (3:1 against what is round it), and the dark field is a filled box with a
+ * hairline rim. A labelled button needs no edge at all: its word is what
+ * identifies it, so an outline is left to mean "type here". A workout is
+ * the exception: its buttons and its empty boxes keep their outline.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -86,10 +89,9 @@ describe("the shared control boundary measures 3:1", () => {
 
 describe("controls draw that boundary", () => {
   it("the shared class strings name it", () => {
-    expect(FIELD_EDGE).toContain("border-muted-foreground/80");
+    expect(FIELD_EDGE).toContain("border-control-edge");
     // Dark rests on the hairline, as the field primitive does.
-    expect(FIELD_EDGE).toContain("dark:border-border");
-    expect(SECONDARY_ON_CARD_EDGE).toContain("border-muted-foreground/80");
+    expect(THEMES.dark).toMatch(/--control-edge:\s*var\(--border\);/);
     expect(FIELD_FOCUS_RING).toContain("focus-visible:outline-primary!");
   });
 
@@ -113,27 +115,84 @@ describe("controls draw that boundary", () => {
     );
   });
 
-  it("Toggle's off track edge is the boundary in light", () => {
-    expect(read("src/components/ui/Toggle.tsx")).toMatch(
-      /bg-muted border border-muted-foreground\/80 dark:border-border/
-    );
+  it("Toggle's off track is a solid grey, 3:1 with no edge of its own", () => {
+    const src = read("src/components/ui/Toggle.tsx");
+    expect(src).toContain('"bg-switch-off justify-start"');
+    expect(src).not.toMatch(/\bborder-/);
+    for (const [theme, block] of Object.entries(THEMES)) {
+      for (const surface of ["card", "background"]) {
+        expect(
+          ratio(readHsl(block, "switch-off"), readHsl(block, surface)),
+          `--switch-off on --${surface} (${theme})`
+        ).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   it("the empty set check's box is the boundary in light, a filled square in dark", () => {
+    /* A grey tile with a grey tick stood here for two days; the owner chose
+       the empty box back on 25 December 2026. */
     const src = read("src/components/workout/SetCheck.tsx");
-    expect(src).toContain("rounded-lg border-2 border-muted-foreground/80");
-    expect(src).toContain("dark:border dark:border-border dark:bg-muted");
+    expect(src).toContain("rounded-lg border-2 border-control-edge");
+    expect(src).toContain("dark:border dark:bg-muted");
     expect(src).not.toContain("border-2 border-border");
   });
 
-  it("the set row's fields and pills take the shared edges", () => {
+  it("the control edge is 3:1 on every ground a workout stands on", () => {
+    /* The card, the page, the near-white fill inside a field, and the set
+       in hand's tint. */
+    const light = THEMES.light;
+    const edge = readHsl(light, "control-edge");
+    const card = readHsl(light, "card");
+    const fill = /@utility workout-screen \{[\s\S]*?--fill:\s*([^;]+);/.exec(
+      CSS
+    )?.[1];
+    const grounds: [string, Rgb][] = [
+      ["card", card],
+      ["background", readHsl(light, "background")],
+      ["the workout's fill", readHsl(`--fill: ${fill};`, "fill")],
+      ["the set in hand", over(readHsl(light, "lifting"), card, 0.1)],
+    ];
+    for (const [name, ground] of grounds)
+      expect(ratio(edge, ground), name).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the set row's fields and a workout's buttons take the shared edge, and no other button", () => {
+    /* A workout's buttons have the outline again (owner, 25 December
+       2026). */
     const src = read("src/components/WorkoutSession.tsx");
     expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
+    expect(SECONDARY_ON_CARD_EDGE).toContain("border border-control-edge");
     // Finish and Undo beside the table's three, and the import.
     expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(6);
     expect(read("src/components/workout/CompactRestTimer.tsx")).toContain(
       "SECONDARY_ON_CARD_EDGE"
     );
+    const quiet = read("src/components/ui/buttonClasses.ts").match(
+      /\n {2}(secondary|outline):\s*`([^`]*)`/g
+    );
+    expect(quiet?.length).toBe(2);
+    for (const classes of quiet ?? [])
+      // Dark keeps the outline variant's hairline.
+      expect(classes).not.toMatch(/(?<!dark:)border-(?!transparent)/);
+  });
+
+  it("a quiet button takes its plate from the ground, white on the page and grey on a card", () => {
+    /* Asked for at the call, half the sheets left it out: Share was white
+       after a lift and grey after a run. */
+    const css = read("src/index.css");
+    const plate = (selector: string) =>
+      css
+        .slice(css.indexOf(`\n${selector}`))
+        .match(/--quiet-fill:\s*([^;]+);/)?.[1];
+    expect(plate(":root,\n.bg-background {")).toBe("hsl(var(--card))");
+    expect(plate(".bg-card,\n")).toBe("hsl(var(--fill))");
+    expect(plate(".dark,\n.dark .bg-background,")).toBe("hsl(var(--fill))");
+    const classes = read("src/components/ui/buttonClasses.ts");
+    expect(classes).toContain(
+      '"bg-[var(--quiet-fill)] shadow-[var(--quiet-shadow)]"'
+    );
+    expect(read("src/components/ui/Button.tsx")).not.toMatch(/\bon\?:/);
   });
 
   it("the reorder grip is not faded under 3:1", () => {
@@ -152,7 +211,10 @@ describe("controls draw that boundary", () => {
   it("EditServingsSheet's fields keep a visible focus", () => {
     const src = read("src/components/food/EditServingsSheet.tsx");
     expect(src).not.toContain("focus:outline-none focus:border-border");
-    expect(src.match(/FIELD_FOCUS_RING/g)?.length).toBe(3);
+    // Its name's, drawn as a heading, and the import. Its numbers are
+    // FigureField, on the field every form uses.
+    expect(src.match(/FIELD_FOCUS_RING/g)?.length).toBe(2);
+    expect(read("src/components/food/FigureField.tsx")).toContain("ds-input");
   });
 
   it("the weight dial hides faint labels and floors the rest", () => {
@@ -163,12 +225,11 @@ describe("controls draw that boundary", () => {
   });
 });
 
-/* The selected segment is a filled pill under a white label, with no
-   outline. The fill is the state indicator, so it is what clears 3:1, and
-   against everything it can sit beside: the --muted track, Train's
-   lighter `bg-muted/50` track over the page, and (wrapped, no track) the
-   card, the page and the muted unselected pills. */
-describe("the selected segment's fill is its state, at 3:1", () => {
+/* A loose choice (a chip, a day, a pill with no track) is a filled pill
+   under a white label, with no outline. The fill is the state indicator, so
+   it is what clears 3:1, against everything it can sit beside: the card,
+   the page and the muted unselected pills. */
+describe("a picked chip's fill is its state, at 3:1", () => {
   const WHITE: Rgb = [1, 1, 1];
   const FILLS = ["segment-selected", "running-fill", "lifting-fill"];
   const neighbours = (block: string): [string, Rgb][] => [
@@ -207,9 +268,32 @@ describe("the selected segment's fill is its state, at 3:1", () => {
     expect(ratio(darkCard, darkMuted)).toBeLessThan(1.3);
   });
 
-  it("SegmentedControl's selected segment uses the neutral token pair with no sport fill", () => {
+  /* On a track the picked segment is iOS's: a raised plate, white in light,
+     where a plate and its track part at about 1.2:1. So the plate is not
+     what tells which is picked: the label is the one in bold and in the
+     text colour, and both of those are held here. */
+  it("on a track, the picked label reads on its plate and is the bold one", () => {
+    for (const [theme, block] of Object.entries(THEMES)) {
+      const plate = readHsl(block, "segment-thumb");
+      const label = readHsl(block, "segment-thumb-foreground");
+      expect(ratio(label, plate), theme).toBeGreaterThanOrEqual(4.5);
+    }
+    // Dark's plate is told from its track by its fill too.
+    expect(
+      ratio(
+        readHsl(THEMES.dark, "segment-thumb"),
+        readHsl(THEMES.dark, "muted")
+      )
+    ).toBeGreaterThanOrEqual(3);
     const src = read("src/components/ui/SegmentedControl.tsx");
-    expect(src).toContain("text-segment-selected-foreground");
+    expect(src).toContain("font-bold dark:font-semibold");
+    expect(src).toContain("font-medium dark:font-semibold");
+  });
+
+  it("SegmentedControl uses the neutral pairs, with no sport fill", () => {
+    const src = read("src/components/ui/SegmentedControl.tsx");
+    expect(src).toContain("text-segment-thumb-foreground");
+    expect(src).toContain("bg-segment-thumb");
     expect(src).toContain("bg-segment-selected");
     expect(src).not.toMatch(/bg-(running|lifting)-fill/);
     expect(src).not.toContain("border-muted-foreground");

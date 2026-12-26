@@ -28,11 +28,15 @@ import {
 import type { UserProfile } from "@/lib/auth";
 import { normalizeProgramState, type ProgramState } from "../programTypes";
 import { migrateProgramState } from "../migrations";
-import { advanceWeek } from "../programEngine";
+import { carriedToMonday } from "../carriedRun";
+import { keepPause } from "../pausedRunWeek";
+import { loadsTheLegs } from "../easierToday";
+import { advanceWeek, resetToBaseSets } from "../programEngine";
 import type { LayoffClass } from "../layoffDetection";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   MAX_ROLLOVER_WEEKS,
+  RACE_LET_GO,
   nextRunWeek,
   regenerateRacePlan,
   rollLiftWeeks,
@@ -199,7 +203,7 @@ const cases: {
     weeksBehind: 2,
     expected: [
       // From Wednesday: Thursday's light session and Sunday's long run are left; Tuesday's easy run has gone.
-      "run  moved 2 | week 2 progression | lifts 2026-09-21 | history 1 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
+      "run  moved 2 | week 2 progression | lifts 2026-09-21 | history 1 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
   {
@@ -208,7 +212,7 @@ const cases: {
     weeksBehind: 2,
     layoff: "detrained",
     expected: [
-      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 easy_30,long_6k | plan race_prep 2/13",
+      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 easy_30,long_6k | plan race_prep 2/13",
     ],
   },
   {
@@ -223,7 +227,7 @@ const cases: {
     edit: allDone,
     weeksBehind: 5,
     expected: [
-      "run  moved 5 | week 2 progression | lifts 2026-10-12 | history 1 | sets 41 load 2262.5 | runs 2026-10-12 hills_6x30s,easy_30_strides,long_20k | plan race_prep 5/17",
+      "run  moved 5 | week 2 progression | lifts 2026-10-12 | history 1 | sets 42 load 2227.5 | runs 2026-10-12 hills_6x30s,easy_30_strides,long_20k | plan race_prep 5/17",
     ],
   },
   {
@@ -258,7 +262,7 @@ const cases: {
     weeksBehind: 2,
     expected: [
       // From Wednesday: Thursday's light session and Sunday's long run are left; Tuesday's easy run has gone.
-      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 1/13",
+      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 1/13",
     ],
   },
   {
@@ -268,7 +272,7 @@ const cases: {
     weeksBehind: 2,
     expected: [
       // From Wednesday: Thursday's light session and Sunday's long run are left; Tuesday's easy run has gone.
-      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
+      "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 42 load 2227.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
 ];
@@ -368,16 +372,86 @@ describe("the rollover functions", () => {
         manualCompletions: { [first!.id!]: { completedAt: 1 } },
       },
     ]);
-    // Weeks on, the last two are kept: the review's week and the one
-    // before it.
+    // Weeks on, up to four are kept (D3): the review's week, and the three
+    // before it that "Plan for three?" counts with it.
     const caughtUp = onDay(later, () =>
       rollRunWeeks(marked, profile, weekOf(later), "none", null)
     );
     expect(caughtUp.weeks).toBe(3);
     expect(caughtUp.state.runWeekHistory?.map((w) => w.weekKey)).toEqual([
+      START,
       shift(START, 7),
       shift(START, 14),
     ]);
+    const muchLater = shift(START, 7 * 6);
+    const sixOn = onDay(muchLater, () =>
+      rollRunWeeks(marked, profile, muchLater, "none", null)
+    );
+    expect(sixOn.state.runWeekHistory?.map((w) => w.weekKey)).toEqual(
+      [2, 3, 4, 5].map((w) => shift(START, 7 * w))
+    );
+  });
+
+  it("lay Sunday's long run on the new week's Monday (D4)", () => {
+    const { state, profile } = runner();
+    const sunday = shift(START, 6);
+    const monday = shift(START, 7);
+    // The week's own long run, wherever the schedule put it.
+    const long = state.runDays!.find((rd) => rd.type === "long")!;
+    const week = state.runDays!.map((rd) =>
+      rd === long ? { ...rd, date: sunday, dayIndex: 0 } : rd
+    );
+    const carried = carriedToMonday(
+      { ...state, runDays: week },
+      long.id!,
+      sunday,
+      profile.weekSchedule ?? []
+    )!;
+    const plain = onDay(monday, () =>
+      rollRunWeeks({ ...state, runDays: week }, profile, monday, "none", null)
+    ).state;
+    const moved = onDay(monday, () =>
+      rollRunWeeks(carried, profile, monday, "none", null)
+    ).state;
+    const own = plain.runDays!.filter((rd) => rd.date !== monday);
+    expect(moved.runDays!.map((rd) => rd.id)).toEqual([
+      long.id,
+      ...own.map((rd) => rd.id),
+    ]);
+    expect(moved.runDays![0]).toMatchObject({
+      date: monday,
+      weekKey: monday,
+      carried: { from: sunday },
+    });
+    expect(moved.runWeekHistory![0].runDays.map((rd) => rd.id)).toEqual(
+      week.filter((rd) => rd.id !== long.id).map((rd) => rd.id)
+    );
+    // Opened a week later still, it is where it was planned: no Monday of
+    // that run's was ever lived in the app.
+    const late = shift(START, 14);
+    const after = onDay(late, () =>
+      rollRunWeeks(moved, profile, late, "none", null)
+    ).state;
+    expect(after.runDays!.some((rd) => rd.carried)).toBe(false);
+    // Runs off that week: back on its Sunday, not lost.
+    const paused = onDay(monday, () =>
+      rollRunWeeks(
+        {
+          ...carried,
+          runPlan: {
+            ...carried.runPlan!,
+            pause: { kind: "ill", since: sunday, askedWeek: START },
+          } as ProgramState["runPlan"],
+        },
+        profile,
+        monday,
+        "none",
+        null
+      )
+    ).state;
+    expect(
+      paused.runWeekHistory![0].runDays.find((rd) => rd.id === long.id)
+    ).toMatchObject({ date: sunday, weekKey: START });
   });
 
   it("move a plan the same way every time, reading the clock only for updatedAt", () => {
@@ -667,6 +741,100 @@ describe("after race day, the race plan waits for the race's own ending", () => 
     );
     expect(next.runPlan?.phase).toBe("recovery");
     expect(next.runPlan?.recoveryEndDate).toBe(shift(raceDay, 7));
+  });
+
+  it("gives the plan's own lifts after a race let go on the run and walk (D2, G2)", () => {
+    const { state, profile } = build({
+      daysPerWeek: 3,
+      runFrequency: "regular",
+      runMode: "race_prep",
+      weeklyRunDays: 3,
+      raceDistance: "marathon",
+      raceTargetDate: raceDay,
+    });
+    const raceWeek = weekOf(raceDay);
+    const built = onDay(raceWeek, () =>
+      rollRunWeeks(state, profile, raceWeek, "none", null)
+    ).state;
+    const paused = keepPause(
+      built,
+      {
+        kind: "ladder",
+        since: raceWeek,
+        askedWeek: raceWeek,
+        stage: 4,
+        stageStartedWeek: raceWeek,
+      },
+      { from: raceWeek, weekSchedule: profile.weekSchedule! }
+    );
+    expect(paused.raceWeek).toBe("race");
+    const rolled = onDay(mondayAfter, () =>
+      rollRunWeeks(paused, profile, mondayAfter, "none", [])
+    );
+    // The race's goal is off the plan and the run and walk goes on.
+    expect(rolled.isRaceLetGo).toBe(true);
+    const after = rolled.state;
+    expect(after.runPlan).toMatchObject({
+      mode: "rolling",
+      pause: { kind: "ladder" },
+    });
+    expect(after.runPlan?.raceGoal).toBeUndefined();
+    // On Tuesday, Thursday and Sunday, all three of the plan’s run days: none
+    // is the day after another.
+    expect(
+      after.runDays!.map((run) => [
+        parseLocalDate(run.date!).getDay(),
+        run.templateId,
+      ])
+    ).toEqual([
+      [2, "run_walk_4"],
+      [4, "run_walk_4"],
+      [0, "run_walk_4"],
+    ]);
+    // On the run and walk on race day with no run saved: the race wasn't run,
+    // and the week after it is the plan's own.
+    const own = new Map(
+      resetToBaseSets(state.workouts).flatMap((d) =>
+        d.exercises.map((e) => [`${d.dayName} ${e.exerciseId}`, e] as const)
+      )
+    );
+    const legsOf = (plan: ProgramState) =>
+      plan.workouts.flatMap((d) =>
+        d.exercises.filter(loadsTheLegs).map((leg) => ({
+          leg,
+          plan: own.get(`${d.dayName} ${leg.exerciseId}`)!,
+        }))
+      );
+    expect(after.raceWeek).toBeUndefined();
+    expect(after.raceRun).toBeUndefined();
+    expect(after.currentPhase).toBe("progression");
+    expect(legsOf(after).length).toBeGreaterThan(4);
+    for (const { leg, plan } of legsOf(after)) {
+      expect(leg.weight, leg.exerciseId).toBe(plan.weight);
+      expect(leg.sets, leg.exerciseId).toBe(plan.sets);
+    }
+    // And the week after that, with the run and walk still on.
+    const free = { ...profile, ...RACE_LET_GO } as UserProfile;
+    const next = onDay(shift(mondayAfter, 7), () =>
+      rollRunWeeks(after, free, shift(mondayAfter, 7), "none", [])
+    ).state;
+    expect(next.raceWeek).toBeUndefined();
+    expect(next.runPlan?.pause?.kind).toBe("ladder");
+
+    // Any run saved on race day says it was run, whatever was said before.
+    const ran = onDay(mondayAfter, () =>
+      rollRunWeeks(paused, profile, mondayAfter, "none", [
+        { date: raceDay, distance: 42_300, duration: 5 * 3600 },
+      ])
+    ).state;
+    expect(ran.raceWeek).toBe("after");
+    expect(ran.raceRun).toEqual({
+      distance: "marathon",
+      targetDate: raceDay,
+      saved: true,
+    });
+    for (const { leg, plan } of legsOf(ran))
+      expect(leg.weight, leg.exerciseId).toBeLessThanOrEqual(plan.weight * 0.6);
   });
 
   it("rolls on through a week off after a marathon (D10)", () => {

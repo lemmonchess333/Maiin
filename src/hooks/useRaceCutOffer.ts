@@ -3,6 +3,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
 import { setDocGuarded } from "@/lib/firestoreWrite";
+import { subscribeProgramState } from "@/lib/programStateStore";
 import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
@@ -22,6 +23,7 @@ import type { EffectiveTargets } from "./useEffectiveTargets";
 import { goalFieldsBefore } from "./activityLevelSave";
 import { useLocalDateKey } from "./useLocalDateKey";
 import { useNextRunWeek } from "./useNextRunWeek";
+import { usePlannedTraining } from "./usePlannedTraining";
 import { useTrainingFuelData } from "./useTrainingFuelData";
 
 /** `users/{uid}/settings/{this}` (`RaceCutAnswers`). */
@@ -29,6 +31,12 @@ export const RACE_CUT_SETTINGS_DOC = "raceCut";
 
 export interface UseRaceCutOffer {
   offer: RaceCutOffer | null;
+  /** There may be an ask: next week or the plan is still being worked out,
+   *  or what was answered before read. */
+  reading: boolean;
+  /** The question is this race's, whether it is being worked out, asked or
+   *  answered, so nothing else asks about the same pace beside it. */
+  owns: boolean;
   accept: () => Promise<void>;
   keep: () => Promise<void>;
 }
@@ -61,10 +69,16 @@ export function useRaceCutOffer(
   const slowedUntil = rate === SLOWED_RATE_KG ? race : null;
 
   const { program, runs, runsLoaded } = useTrainingFuelData(
-    building ? uid : null,
+    building || slowed ? uid : null,
     today
   );
-  const next = useNextRunWeek(
+  // Going back is weighed against the plan the person has after the race.
+  const { planned, pending } = usePlannedTraining(
+    slowed ? profile : null,
+    program,
+    today
+  );
+  const { week: next, pending: nextPending } = useNextRunWeek(
     building ? profile : null,
     program,
     runsLoaded ? runs : null,
@@ -87,11 +101,26 @@ export function useRaceCutOffer(
     [building, profile, target, learned, today, next]
   );
 
+  /** Whether they are ill or something hurts (`resumeCutOffer`), for the
+   *  account it was read of. Unknown until the plan has been read. */
+  const [pause, setPause] = useState<{ uid: string; on: boolean } | null>(null);
+  useEffect(() => {
+    if (!slowed || !uid) return;
+    return subscribeProgramState(uid, ({ data, exists, fromCache }) => {
+      // This phone holding no plan yet is not the account having none.
+      if (!exists && fromCache) return;
+      setPause({ uid, on: !!data?.runPlan?.pause });
+    });
+  }, [slowed, uid]);
+  const paused = pause && pause.uid === uid ? pause.on : null;
+
   /** What was answered before. Read only with something to ask. */
   const [stored, setStored] = useState<{
     uid: string;
     answers: RaceCutAnswers;
   } | null>(null);
+  /** The account whose answers could not be read. */
+  const [unreadFor, setUnreadFor] = useState<string | null>(null);
   const reads = slow !== null || slowed || slowedUntil !== null;
   useEffect(() => {
     if (!reads || !uid) return;
@@ -107,6 +136,7 @@ export function useRaceCutOffer(
       .catch((err) => {
         // Unknown whether it was answered: say nothing.
         logger.error("[raceCut] settings read failed", err);
+        if (alive) setUnreadFor(uid);
       });
     return () => {
       alive = false;
@@ -118,10 +148,29 @@ export function useRaceCutOffer(
     if (!answers || !profile) return null;
     if (slow)
       return answers.kept === keptKey(slow.race, slow.from) ? null : slow;
-    return slowed
-      ? resumeCutOffer({ profile, target, learned, today, answers })
+    return slowed && !pending && paused !== null
+      ? resumeCutOffer({
+          profile,
+          target,
+          learned,
+          today,
+          answers,
+          planned,
+          paused,
+        })
       : null;
-  }, [answers, profile, slow, slowed, target, learned, today]);
+  }, [
+    answers,
+    profile,
+    slow,
+    slowed,
+    pending,
+    paused,
+    target,
+    learned,
+    today,
+    planned,
+  ]);
 
   /** Answered on this screen, so the card goes at once. */
   const [answered, setAnswered] = useState<string | null>(null);
@@ -220,6 +269,15 @@ export function useRaceCutOffer(
 
   return {
     offer: offer && key !== answered ? offer : null,
+    reading:
+      nextPending ||
+      (reads && answers === null && unreadFor !== uid) ||
+      // A way back is stored, and is weighed against the plan as it is now.
+      (slowed &&
+        typeof answers?.slowedFrom === "number" &&
+        (pending || paused === null)),
+    // `next` is null until next week is worked out.
+    owns: building && (next === null || slow !== null),
     accept,
     keep,
   };

@@ -1,3 +1,4 @@
+import { RAN_ALL_OPTIONS } from "../ranAllOfIt";
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 
@@ -7,7 +8,11 @@ import {
   transitionStatus,
 } from "@/features/program/programTypes";
 import { workoutDaySignature } from "@/features/program/programCommandPrecondition";
-import type { ScheduledRunDay } from "@/features/program/programTypes";
+import type {
+  ProgramState,
+  ScheduledRunDay,
+} from "@/features/program/programTypes";
+import { withCalfRaiseChoice } from "@/features/program/calfRaise";
 import {
   getScheduledRunStatus,
   isScheduledRunEditable,
@@ -24,13 +29,27 @@ import type { AnyScheduledRunStatus } from "@/lib/scheduledRunStatus";
  */
 const require = createRequire(import.meta.url);
 const cf = require("../../../../functions/lib/programCommands") as {
+  assertClientProgramCommand: (command: unknown) => { ranAll?: string };
   transitionStatus: (from: string, to: string) => boolean;
   getScheduledRunStatus: (rd: unknown) => string;
   isScheduledRunEditable: (status: string) => boolean;
   workoutDaySignature: (day: unknown) => string;
   normalizeForReducer: (state: unknown) => { workouts: unknown[] };
   legacyInstanceId: (d: number, i: number, exerciseId: string) => string;
+  applyProgramCommand: (args: {
+    state: unknown;
+    profile: unknown;
+    command: unknown;
+    now: number;
+  }) => { state: ProgramState };
 };
+const { sanitizeProgramState } =
+  require("../../../../functions/lib/programStateSanitizer") as {
+    sanitizeProgramState: (state: unknown) => {
+      value: ProgramState;
+      dropped: string[];
+    };
+  };
 
 const STATUSES: AnyScheduledRunStatus[] = [
   "planned",
@@ -42,6 +61,99 @@ const STATUSES: AnyScheduledRunStatus[] = [
 ];
 
 describe("CF reducer ↔ client parity", () => {
+  it('takes every answer to "Did you run all of it?" the client offers', () => {
+    for (const { value } of RAN_ALL_OPTIONS)
+      expect(
+        cf.assertClientProgramCommand({
+          kind: "setManualRunCompletion",
+          commandId: "00000000-0000-4000-8000-000000000001",
+          runDayId: "run-1",
+          completed: true,
+          ranAll: value,
+        }).ranAll
+      ).toBe(value);
+  });
+
+  it("remembers a calf raise taken out, and forgets once one is back", () => {
+    let state = {
+      goal: "maintenance",
+      primaryGoal: "general",
+      currentPhase: "progression",
+      splitType: "full_body",
+      weekNumber: 3,
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      workouts: [
+        {
+          dayName: "Full Body A",
+          exercises: [
+            { instanceId: "sq", exerciseId: "squat" },
+            { instanceId: "calf", exerciseId: "calf-raise" },
+          ].map((ex) => ({
+            ...ex,
+            name: ex.exerciseId,
+            sets: 3,
+            reps: 8,
+            weight: 40,
+          })),
+        },
+      ],
+      updatedAt: 0,
+    } as unknown as ProgramState;
+    let n = 0;
+    const did = (command: Record<string, unknown>) => {
+      const before = state;
+      const after = cf.applyProgramCommand({
+        state: before,
+        profile: {},
+        command: {
+          commandId: `cmd_abcdef012345678${n++}`,
+          dayIndex: 0,
+          expectedWeekNumber: 3,
+          expectedDaySignature: workoutDaySignature(before.workouts[0]),
+          ...command,
+        },
+        now: 1_000,
+      }).state;
+      // What this phone shows until the server answers.
+      const { calfRaiseOut: _out, ...bare } = after;
+      expect(
+        withCalfRaiseChoice(before, {
+          ...bare,
+          ...(before.calfRaiseOut ? { calfRaiseOut: true as const } : {}),
+        }).calfRaiseOut
+      ).toBe(after.calfRaiseOut);
+      const kept = sanitizeProgramState(after);
+      expect(kept.dropped).toEqual([]);
+      expect(kept.value.calfRaiseOut).toBe(after.calfRaiseOut);
+      state = after;
+      return state.calfRaiseOut;
+    };
+    expect(
+      did({ kind: "removeExercise", exerciseInstanceId: "sq" })
+    ).toBeUndefined();
+    expect(did({ kind: "removeExercise", exerciseInstanceId: "calf" })).toBe(
+      true
+    );
+    expect(did({ kind: "restoreExercise" })).toBeUndefined();
+    expect(
+      did({
+        kind: "replaceExercise",
+        oldInstanceId: "calf",
+        replacementExerciseId: "leg-press",
+      })
+    ).toBe(true);
+    expect(
+      did({ kind: "addExercises", exercises: [{ exerciseId: "bench-press" }] })
+    ).toBe(true);
+    expect(
+      did({
+        kind: "addExercises",
+        exercises: [{ exerciseId: "seated-calf-raise" }],
+      })
+    ).toBeUndefined();
+  });
+
   it("transitionStatus agrees across every from×to pair", () => {
     for (const from of STATUSES) {
       for (const to of STATUSES) {

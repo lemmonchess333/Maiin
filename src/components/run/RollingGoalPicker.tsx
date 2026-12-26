@@ -1,9 +1,10 @@
 import PhotoChoiceCards, {
   type PhotoChoice,
 } from "@/components/program/PhotoChoiceCards";
+import { rollingPlanLine } from "@/features/program/keepFitHold";
+import type { RunningBaseline } from "@/features/program/runningBaseline";
 import {
   ROLLING_GOALS,
-  ROLLING_GOAL_LINES,
   ROLLING_GOAL_NAMES,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
@@ -12,13 +13,16 @@ import {
   ROLLING_GOAL_PHOTOS,
 } from "@/lib/planPhotos";
 
-const CHOICES: PhotoChoice<RollingGoal>[] = ROLLING_GOALS.map((goal) => ({
-  value: goal,
-  label: ROLLING_GOAL_NAMES[goal],
-  fact: ROLLING_GOAL_LINES[goal],
-  photo: ROLLING_GOAL_PHOTOS[goal],
-  focus: ROLLING_GOAL_PHOTO_FOCUS[goal],
-}));
+const choicesFor = (
+  runningBaseline: RunningBaseline | null
+): PhotoChoice<RollingGoal>[] =>
+  ROLLING_GOALS.map((goal) => ({
+    value: goal,
+    label: ROLLING_GOAL_NAMES[goal],
+    fact: rollingPlanLine(goal, runningBaseline),
+    photo: ROLLING_GOAL_PHOTOS[goal],
+    focus: ROLLING_GOAL_PHOTO_FOCUS[goal],
+  }));
 
 /**
  * The goals of a plan with no race date (Run24 (3), deep dive D7), one
@@ -29,17 +33,20 @@ const CHOICES: PhotoChoice<RollingGoal>[] = ROLLING_GOALS.map((goal) => ({
  */
 export default function RollingGoalPicker({
   value,
+  runningBaseline,
   onChange,
 }: {
   value: RollingGoal;
+  /** The running the plan would start from: Keep fit says what it does
+   *  without any (`rollingPlanLine`). */
+  runningBaseline: RunningBaseline | null;
   onChange: (goal: RollingGoal) => void;
 }) {
   return (
     <PhotoChoiceCards<RollingGoal>
       ariaLabel="Plan goal"
       selectionRole="button"
-      tone="running"
-      options={CHOICES}
+      options={choicesFor(runningBaseline)}
       value={value}
       onChange={onChange}
     />

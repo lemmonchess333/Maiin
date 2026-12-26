@@ -33,6 +33,7 @@ import {
   addLocalDays,
   parseLocalDate,
   weekPosition,
+  dateForDayOfWeek,
 } from "@/lib/dateHelpers";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "../programTypes";
 import { regenerateRacePlan } from "../weekRollover";
@@ -838,6 +839,41 @@ describe("PR-0b-ii — useProgram writers swap V1 → V2", () => {
     expect(lastWrite.trainingBlock).toEqual(block);
   });
 
+  it("regenerateProgram keeps the days the plan held off, which the streak reads (D2)", async () => {
+    mockProfile = raceProfile(raceHalfAYearOut());
+    const record = {
+      runsOff: [{ from: "2026-05-01", until: "2026-05-08", lifts: true }],
+      restedRunDays: ["2026-04-28"],
+    };
+    seedProgram({
+      goal: "recomp",
+      currentPhase: "base",
+      weekNumber: 5,
+      splitType: "ppl",
+      workouts: [],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      runDays: [],
+      runPlan: { mode: "race_prep" },
+      ...record,
+    } as ProgramState);
+
+    const { result } = mountProgram();
+    await waitFor(() => expect(result.current.loading).toBe(false), {
+      timeout: 2000,
+    });
+    markWrites();
+
+    await act(async () => {
+      await result.current.regenerateProgram();
+    });
+
+    const lastWrite = setDocCalls()[setDocCalls().length - 1]
+      .data as ProgramState;
+    expect(lastWrite).toMatchObject(record);
+  });
+
   // The other direction, so the carry can't be "always write something".
   it("regenerateProgram writes no block when there was none", async () => {
     mockProfile = raceProfile(raceHalfAYearOut());
@@ -1411,6 +1447,8 @@ describe("H9 — a change of lift days keeps the run plan where it is", () => {
     expect(saved.runPlan?.blockInputs?.heldLongKm).toBeGreaterThanOrEqual(16);
     expect(saved.runPlan?.completedRaces).toEqual(completedRaces);
     const long = saved.runDays!.find((d) => d.type === "long");
+    // B6 counts the race-pace long runs back from the race, past the time
+    // trials' weeks: week 10 holds one, 16 km either way.
     expect(long?.templateId).toBe("long_16k_hmp");
     const tuesday = saved.runDays!.find((d) => d.dayIndex === 2);
     expect(tuesday?.userOverride).toBe("easy_40");
@@ -2298,6 +2336,69 @@ describe("PR-E — recovery phase emits all easy_30 templates", () => {
     });
     expect(result.current.programState?.workouts[0].skipped).toBeFalsy();
     expect(raceRestSkipsSent()).toEqual([]);
+  });
+
+  // The week was laid on its Monday, and a session has been missed since.
+  it("the week before race week is laid again on the day it is opened", async () => {
+    const monday = addLocalDays(parseLocalDate(localWeekKey()), 7);
+    // The Wednesday of race week, so the light days start this Friday.
+    const targetDate = localDateString(addLocalDays(monday, 2));
+    const light =
+      localDateString() >= localDateString(addLocalDays(monday, -3));
+    mockProfile = raceProfile(targetDate);
+    seedProgram({
+      goal: "recomp",
+      currentPhase: "deload",
+      raceWeek: "taper",
+      weekNumber: 6,
+      splitType: "full_body",
+      workouts: [
+        {
+          dayName: "Legs",
+          dayType: "legs",
+          completed: false,
+          exercises: [
+            {
+              exerciseId: "deadlift",
+              name: "Deadlift",
+              sets: 2,
+              reps: 5,
+              // As laid for the other side of that Friday.
+              ...(light
+                ? { weight: 100 }
+                : { weight: 50, preDeloadWeight: 100 }),
+            },
+          ],
+        },
+      ],
+      updatedAt: Date.now(),
+      settings: { autoProgression: true, smallPlates: false },
+      weekHistory: [],
+      programSchemaVersion: CURRENT_PROGRAM_SCHEMA_VERSION,
+      liftWeekKey: localWeekKey(),
+      runDays: [],
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: { distance: "10k", targetDate },
+        currentWeek: 2,
+        totalWeeks: 4,
+        emptyRunWeekKey: localWeekKey(),
+      },
+    } as unknown as ProgramState);
+    const { result } = mountProgram();
+    const deadlift = () =>
+      result.current.programState?.workouts[0].exercises[0].weight;
+    // The first plan it shows is already light, and it is stored so.
+    await waitFor(() => expect(deadlift()).toBeDefined());
+    expect(deadlift()).toBe(light ? 50 : 100);
+    await waitFor(
+      () =>
+        expect(
+          (readDoc(PROGRAM) as unknown as ProgramState).workouts[0].exercises[0]
+            .weight
+        ).toBe(light ? 50 : 100),
+      { timeout: 2000 }
+    );
   });
 
   it("Lift4 (10) — advanceToNextWeek into a build week trims the legs on a yes at race setup", async () => {
@@ -3821,13 +3922,44 @@ describe("RUN-RESCHEDULE-01 — moveRunDay", () => {
     expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
   });
 
-  it("refuses to double-book an occupied day", async () => {
-    await run(
-      [plannedToday(), plannedToday({ id: "other", dayIndex: target })],
-      (api) => api.moveRunDay("runday_move_1", target)
-    );
-    expect(setDocCalls().length).toBe(0);
-    expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+  describe("onto a day with a run on it (D4)", () => {
+    const week = localWeekKey();
+    // The week's Monday, so its Wednesday and Friday are both to come.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${week}T12:00:00`));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const on = (day: number, over: Partial<ScheduledRunDay> = {}) =>
+      plannedToday({
+        dayIndex: day,
+        date: dateForDayOfWeek(week, day),
+        ...over,
+      });
+
+    it("names the run it swaps with, never doubling a day", async () => {
+      await run([on(3), on(5, { id: "other" })], (api) =>
+        api.moveRunDay("runday_move_1", 5)
+      );
+      expect(sentCommands.find((c) => c.kind === "moveRunDay")).toMatchObject({
+        runDayId: "runday_move_1",
+        targetDayIndex: 5,
+        swapWithId: "other",
+      });
+    });
+
+    it("refuses a run already done there", async () => {
+      await run(
+        [
+          on(3),
+          on(5, { id: "other", completed: true, status: "completed_exact" }),
+        ],
+        (api) => api.moveRunDay("runday_move_1", 5)
+      );
+      expect(sentCommands.filter((c) => c.kind === "moveRunDay")).toEqual([]);
+    });
   });
 
   it("sends the reviewed precondition without a client-authored run patch", async () => {
@@ -4874,7 +5006,7 @@ describe("#2422 — an action computed before another write landed still commits
     expect(caught).toBeUndefined();
     expect(outcome?.status).toBe("applied");
     expect(
-      outcome?.status === "applied" ? outcome.totalWeeks : 0
+      outcome?.status === "applied" ? outcome.weeksLeft : 0
     ).toBeGreaterThan(0);
 
     const stored = readDoc(PROGRAM) as unknown as ProgramState;

@@ -30,7 +30,12 @@ describe("StepsPrimingModal", function () {
     });
     expect(onDismiss).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    // Both buttons wait until Connect has answered.
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    await waitFor(function () {
+      expect(notNow).toBeEnabled();
+    });
+    fireEvent.click(notNow);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 

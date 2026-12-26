@@ -33,7 +33,7 @@ export function ProgressRing({
         cy={size / 2}
         r={r}
         fill="none"
-        stroke={`${color}26`}
+        stroke={`color-mix(in srgb, ${color} 15%, transparent)`}
         strokeWidth={strokeWidth}
       />
       <circle

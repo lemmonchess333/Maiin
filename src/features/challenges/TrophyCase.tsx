@@ -12,6 +12,7 @@ import {
   medalFace,
   type Medal,
 } from "./medals";
+import { joinFacts } from "@/utils/formatters";
 
 /** Medals the case shows before "See all": two rows of three. */
 export const TROPHY_CASE_SHOWN = 6;
@@ -90,7 +91,7 @@ export default function TrophyCase({
           <li key={medal.challengeId} className="min-w-0">
             <Button
               variant="ghost"
-              className="w-full h-full flex-col items-center justify-start gap-1.5 rounded-2xl bg-card surface-flat border border-border/50 px-2 py-3 font-normal transition-transform duration-150 motion-safe:hover:-translate-y-0.5 active:scale-[0.97]"
+              className="w-full h-full flex-col items-center justify-start gap-1.5 rounded-2xl bg-card surface-flat px-2 py-3 font-normal"
               onClick={() => setOpen(medal)}
             >
               <MedalArt
@@ -99,12 +100,12 @@ export default function TrophyCase({
               />
               <span
                 dir="auto"
-                className="w-full text-xs font-semibold text-foreground text-center leading-tight break-words line-clamp-2"
+                className="w-full text-xs font-semibold text-foreground text-center break-words line-clamp-2"
               >
                 {medal.name}
               </span>
-              <span className="w-full text-micro text-muted-foreground text-center leading-tight break-words">
-                {MEDAL_TIER_LABEL[medal.tier]} · {medalEdition(medal)}
+              <span className="w-full text-micro text-muted-foreground text-center break-words">
+                {joinFacts([MEDAL_TIER_LABEL[medal.tier], medalEdition(medal)])}
               </span>
             </Button>
           </li>

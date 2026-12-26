@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   streak: 0,
+  isPro: true,
   profile: null as any,
   programState: null as any,
   workouts: [] as Array<{ id: string; date: string; exercises: unknown[] }>,
@@ -42,6 +43,10 @@ const h = vi.hoisted(() => ({
   unclaimedByDate: new Map(),
   /* Every saved run, as the claim hook reads them. */
   runs: [] as Array<Record<string, unknown>>,
+  /* Sunday's long run, as the claim hook offers it (D4). */
+  longRunOffer: null as unknown,
+  carryRunToMonday: vi.fn(async () => undefined),
+  undoCarriedRun: vi.fn(async () => undefined),
   refreshProfile: vi.fn(async () => undefined),
   refreshWorkouts: vi.fn(),
   refreshMeals: vi.fn(),
@@ -129,9 +134,14 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isPro: true, isInTrial: false, trialDaysLeft: 0 }),
+  useSubscription: () => ({
+    isPro: h.isPro,
+    isInTrial: false,
+    trialDaysLeft: 0,
+  }),
   isCheckoutTrialEligible: () => false,
 }));
 vi.mock("@/hooks/useWorkouts", () => ({
@@ -201,6 +211,8 @@ vi.mock("@/features/program/useHomeProgram", () => ({
     restoreRunDay: vi.fn(),
     restoreWorkoutDay: vi.fn(),
     moveRunDay: vi.fn(),
+    carryRunToMonday: h.carryRunToMonday,
+    undoCarriedRun: h.undoCarriedRun,
     dismissFellBehindPrompt: vi.fn(),
     realignRacePlan: vi.fn(),
   }),
@@ -208,6 +220,7 @@ vi.mock("@/features/program/useHomeProgram", () => ({
 vi.mock("@/hooks/useClaimMapForProgram", () => ({
   useClaimMapForProgram: () => ({
     claimMap: h.claimMap,
+    longRunOffer: h.longRunOffer,
     unclaimedByDate: h.unclaimedByDate,
     runs: h.runs,
     today: "",
@@ -222,6 +235,7 @@ vi.mock("@/features/streaks/useStreaks", () => ({
     activeDates: new Set<string>(),
     bridgedDates: [],
     restDates: [],
+    heldDates: [],
     coversRestDays: false,
     newBadge: null,
     dismissNewBadge: vi.fn(),
@@ -467,6 +481,7 @@ const WEDNESDAY = new Date(2026, 8, 30, 12, 0, 0);
 
 beforeEach(() => {
   h.streak = 0;
+  h.isPro = true;
   h.profile = profileWith({});
   h.programState = programStateWith();
   h.workouts = [];
@@ -478,6 +493,7 @@ beforeEach(() => {
   h.claimMap = new Map();
   h.unclaimedByDate = new Map();
   h.runs = [];
+  h.longRunOffer = null;
 });
 
 afterEach(() => {
@@ -508,6 +524,85 @@ describe("Home — tells the launch animation when its content is in", () => {
   });
 });
 
+describe("Home — Sunday's long run (D4)", () => {
+  const long = runDay(SUNDAY, {
+    id: "long",
+    templateId: "long_12k",
+    type: "long",
+  });
+  const MONDAY = addLocalDays(SUNDAY, 1);
+  const press = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }));
+    });
+
+  it("offers it on Monday, and not on a plan that waits on Pro", async () => {
+    pinClock(MONDAY);
+    h.longRunOffer = {
+      run: long,
+      when: "today",
+      comesOut: runDay(MONDAY),
+      lighter: [],
+      alreadyRun: false,
+    };
+    const plan = (distance: string) =>
+      programStateWith({
+        runDays: [runDay(MONDAY)],
+        runPlan: {
+          mode: "race_prep",
+          raceGoal: { distance, targetDate: "2026-12-06" },
+          totalWeeks: 14,
+          currentWeek: 3,
+        },
+      });
+    h.programState = plan("10k");
+    const open = renderHome();
+    await press("Do Sunday’s long run today");
+    expect(h.carryRunToMonday).toHaveBeenCalledWith("long");
+    open.unmount();
+    h.isPro = false;
+    h.profile = {
+      ...profileWith({}),
+      raceGoal: { distance: "marathon", targetDate: "2026-12-06" },
+    };
+    h.programState = plan("marathon");
+    renderHome();
+    expect(screen.queryByText("Sunday’s long run")).toBeNull();
+  });
+
+  it("says on Sunday that it is tomorrow, with the way back", async () => {
+    pinClock(SUNDAY);
+    h.profile = profileWith({ 1: "lift", 4: "lift" });
+    const legs = (dayName: string) => ({
+      ...workoutDay(dayName),
+      exercises: [{ exerciseId: "squat", movementCategory: "knee_dominant" }],
+    });
+    h.programState = programStateWith({
+      workouts: [
+        legs("Full Body — Squat Focus"),
+        legs("Full Body — Deadlift Focus"),
+      ],
+      runDays: [
+        {
+          ...long,
+          date: localDateString(MONDAY),
+          dayIndex: 1,
+          carried: { from: localDateString(SUNDAY) },
+        },
+      ],
+    });
+    renderHome();
+    expect(screen.getByText("Your long run is tomorrow")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Monday’s lift stays: Full Body A, which works your legs\.$/
+      )
+    ).toBeInTheDocument();
+    await press("Move it back to today");
+    expect(h.undoCarriedRun).toHaveBeenCalledWith("long");
+  });
+});
+
 describe("Home — the date follows the clock", () => {
   it("names the new day once the app comes back after midnight", () => {
     const lateSunday = new Date(2026, 8, 27, 23, 59, 30);
@@ -529,6 +624,19 @@ describe("Home — the date follows the clock", () => {
     expect(
       screen.queryByText(formatShortWeekdayDayMonth(lateSunday))
     ).toBeNull();
+  });
+
+  /* At large text on a narrow phone a two-figure streak left the mark on a
+     line of its own above the date. */
+  it("keeps the mark and the date on one line", () => {
+    const { container } = renderHome();
+    const mark = container.querySelector("[data-brand-mark]")!;
+    const together = mark.parentElement!;
+    expect(together.className.split(" ")).toContain("whitespace-nowrap");
+    expect(together.className).not.toContain("flex-wrap");
+    expect(together.textContent).toContain(
+      formatShortWeekdayDayMonth(new Date())
+    );
   });
 
   it("shows the new day's food once the app comes back after midnight", () => {

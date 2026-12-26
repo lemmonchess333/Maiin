@@ -158,6 +158,9 @@ describe("liftRules", () => {
       "at least three days before the race: the two days before it have no lifting"
     );
     expect(rule(racing, "race")).toContain(
+      "In the five days before the race, leg lifts are at about half weight."
+    );
+    expect(rule(racing, "race")).toContain(
       "or five after a marathon or longer. After a marathon or longer your leg lifts then start 10% lighter, and each session with every set inside its rep range closes half the gap to the weight you had before the race."
     );
     expect(rule(intermediate, "race")).toBe("");

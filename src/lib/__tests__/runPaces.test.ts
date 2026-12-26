@@ -7,6 +7,7 @@ import {
   trainingBands,
   paceTableFromFitness,
   resolveSessionPaces,
+  easyRunAdvice,
   bestEffort,
   derivedFitness,
   effortVdot,
@@ -19,8 +20,11 @@ import {
   prescriptivePaceTableFromFitness,
   raceTargetBand,
   benchmarkFromRaceTime,
+  isOldRace,
   manualRunFitness,
+  planningEasyPaceSPerKm,
 } from "../runPaces";
+import { raceIsOld } from "../raceAge";
 
 describe("vdotFromRace", () => {
   it("matches the known Daniels value for a 20:00 5K (~49.8)", () => {
@@ -162,6 +166,41 @@ describe("resolveSessionPaces", () => {
     expect(r.targetPace).toBeUndefined();
     expect(r.workPace).toBeUndefined();
     expect(r.band).toEqual(table.easy);
+  });
+});
+
+/* F2: people change from walking to running at about 8:13 /km, so an easy
+   band slower than that is part walking, and one past 10:00 /km all of it. */
+describe("easyRunAdvice", () => {
+  const table = (minutes: number) =>
+    paceTableFromFitness({
+      benchmark: { distanceM: 5000, timeS: minutes * 60 },
+      vdot: null,
+    })!;
+
+  it("offers walk breaks from a 34:00 5K, and goes by feel past 42:00", () => {
+    expect([20, 33, 34, 35, 42, 43, 45].map((m) => easyRunAdvice(table(m))))
+      // prettier-ignore
+      .toEqual([
+        "run",
+        "run",
+        "walk_breaks",
+        "walk_breaks",
+        "walk_breaks",
+        "by_feel",
+        "by_feel",
+      ]);
+    expect(easyRunAdvice(null)).toBe("run");
+  });
+
+  it("gives a run by feel no easy window, and keeps the others' paces", () => {
+    for (const type of ["easy", "long"] as const) {
+      expect(resolveSessionPaces(type, table(45))).toEqual({});
+      expect(resolveSessionPaces(type, table(34)).band).toEqual(table(34).easy);
+    }
+    expect(resolveSessionPaces("tempo", table(45)).targetPace).toBeGreaterThan(
+      0
+    );
   });
 });
 
@@ -389,6 +428,52 @@ describe("benchmarkFromRaceTime and manualRunFitness", () => {
       benchmark: { distanceM: 5000, timeS: 2700 },
       vdot: 18.7,
     });
+  });
+
+  /* C2: a race from last spring is not today's fitness. It keeps its
+     predictions and gives no pace to run at. */
+  it("gives an old race no training pace, and keeps its predictions", () => {
+    const entry = benchmarkFromRaceTime("10k", "48:00");
+    if ("error" in entry) throw new Error("48:00 reads as a 10K");
+    const now = new Date("2026-10-08T07:00:00.000Z");
+    const recent = manualRunFitness(entry, now);
+    const old = manualRunFitness(entry, now, raceIsOld("3_to_12_months"));
+    expect(raceIsOld("last_3_months")).toBe(false);
+    expect(raceIsOld("longer_ago")).toBe(true);
+    expect(isOldRace(recent)).toBe(false);
+    expect(isOldRace(old)).toBe(true);
+    expect(prescriptivePaceTableFromFitness(recent)).not.toBeNull();
+    expect(prescriptivePaceTableFromFitness(old)).toBeNull();
+    expect(planningEasyPaceSPerKm(old)).toBeNull();
+    expect(predictedRaceTimesFromFitness(old)).toEqual(
+      predictedRaceTimesFromFitness(recent)
+    );
+    // A benchmark the app derived waits too, and is not an old race.
+    expect(isOldRace({ source: "derived", pendingConfirmation: true })).toBe(
+      false
+    );
+  });
+
+  it("lets a newer effort set the first paces over an old race, a hot one too", () => {
+    const old = manualRunFitness(
+      { benchmark: { distanceM: 10000, timeS: 2400 }, vdot: 51.9 },
+      new Date("2026-10-08T07:00:00.000Z"),
+      true
+    );
+    const hotTrial = {
+      kind: "race" as const,
+      distanceM: 3000,
+      timeS: 780,
+      hotDay: true,
+    };
+    expect(resolveFirstPaces(old, [hotTrial])).toMatchObject({
+      direction: "first",
+      suggested: { benchmark: { distanceM: 3000, timeS: 780 } },
+    });
+    // The app's own unconfirmed reading is still held (Run27 (14)).
+    expect(
+      resolveFirstPaces({ ...old, source: "derived" }, [hotTrial])
+    ).toBeNull();
   });
 
   it("stores a typed benchmark as the person's own, never pending (RUN-EV-08)", () => {

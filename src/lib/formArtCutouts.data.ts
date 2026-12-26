@@ -14,6 +14,10 @@ export interface FormArtCutout {
   source: string;
   sourceSha256: string;
   sha256: string;
+  /** Where the drawing meets the ground, as shares of its width: the
+   *  middle, and how wide. `FinishFigure` lays its shadow there. */
+  floorX: number;
+  floorW: number;
 }
 
 export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
@@ -26,6 +30,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "454f988208372b5b15f6d4459852dd2ba656a86439b8900b3612a75ebead3be5",
     sha256: "56aeaf662252d9bf1de4fff54d15b24498c1f1270a8cab9b527a8cb69b0811d7",
+    floorX: 0.49,
+    floorW: 0.93,
   },
   "arnold-press": {
     src: "form-art/arnold-press.webp",
@@ -36,6 +42,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "ea0291f899a1ccee223ff8a88e77705be43e962e6bd8cfb0c4736f66bbfa13ab",
     sha256: "b523848bbc682b84452b204f847cff9d8e8b11a03371e9c58e84fafccbb2eaa8",
+    floorX: 0.48,
+    floorW: 0.84,
   },
   "assault-bike": {
     src: "form-art/assault-bike.webp",
@@ -46,6 +54,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "c3c8f07793815e3729e250ff309b5b51aa415c9ce04bc971f27a8f131786c9b4",
     sha256: "5fa95f73e3fb0313487f9f2fe7b0e2da3d8bee0065a163d23ea2f7f54113b496",
+    floorX: 0.56,
+    floorW: 0.78,
   },
   "barbell-curl": {
     src: "form-art/barbell-curl.webp",
@@ -56,6 +66,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "755664fec15da0409905b8674a00a0295970cb3e00a2f6ed2f0df23aaee41388",
     sha256: "d9dc030f9a5b03cc6828e84d7e35758e6ab7e469f67f0c66dc44e0f7c693a739",
+    floorX: 0.48,
+    floorW: 0.47,
   },
   "barbell-floor-press": {
     src: "form-art/barbell-floor-press.webp",
@@ -66,6 +78,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "451f1596631bc6725baa2bb60028dc3d7d5750744b73d22532ddaa02c053fbaf",
     sha256: "293dc74b46bff1867553aa3ab897ffdde01e4d52296abe0c5c9ccf77cfb9ebe5",
+    floorX: 0.49,
+    floorW: 0.95,
   },
   "barbell-row": {
     src: "form-art/barbell-row.webp",
@@ -76,6 +90,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4c2c053dbf47804f070e3a7807b63245e91691cb05f423bae9cc9203c41907c5",
     sha256: "2f515c53e5b0e6592741e13023bd2dcc530438f340e7e52fae4253a7493bcec2",
+    floorX: 0.45,
+    floorW: 0.37,
   },
   "barbell-shrug": {
     src: "form-art/barbell-shrug.webp",
@@ -86,6 +102,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "6c60efecacdb98f033fb9dcf181d5055a031c670ee869df6d914ee9e97e4debc",
     sha256: "cd02405961b1340dc69050def91c80159274428d5a03683ce100013896b516a8",
+    floorX: 0.47,
+    floorW: 0.47,
   },
   "barbell-step-ups": {
     src: "form-art/barbell-step-ups.webp",
@@ -96,6 +114,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "63538d00cbdd53ecef576fac7d0b875f2e5ae349c16a49399f9f12e88137b78f",
     sha256: "8d47013a36d6b88a72821575a9933443e417ca29a83907f1bb510c2d244fe428",
+    floorX: 0.64,
+    floorW: 0.62,
   },
   "barbell-upright-row": {
     src: "form-art/barbell-upright-row.webp",
@@ -106,6 +126,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a6ccf7e76d03c4aa465edcf633508903da88a5c1f3ee54bc78ac89ae516a70ad",
     sha256: "72a0e7e9bc336de6411186df7d753aee637c22ec861fd9d9ac534c16e71005a0",
+    floorX: 0.5,
+    floorW: 0.31,
   },
   "battle-ropes": {
     src: "form-art/battle-ropes.webp",
@@ -116,6 +138,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "3615e582627301e1b2d993039a79b9c815200929b771030f15847b56630eace4",
     sha256: "ba3530dc3b4b6436cda2856130d8362269b7823994ea5e0dc17325e6aac390ee",
+    floorX: 0.51,
+    floorW: 0.95,
   },
   "bayesian-cable-curl": {
     src: "form-art/bayesian-cable-curl.webp",
@@ -126,6 +150,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "d377d1f2cf121abf91ed0d581c3b8870865a769c8c0f9313164359aa81729a0e",
     sha256: "d44a05131aea407b9ce217caae5207c675202af16de9ff7ecd761ab96be336ba",
+    floorX: 0.49,
+    floorW: 0.93,
   },
   "bench-dips": {
     src: "form-art/bench-dips.webp",
@@ -136,6 +162,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "df8f18ad9c01c943f15d717388e830994deeda2e844e353b8d9544336d11a42f",
     sha256: "346a1cc17d26a33b7b6a2068a1c7993839e39b4858d084585ce08311aa13ba55",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "bench-press": {
     src: "form-art/bench-press.webp",
@@ -146,6 +174,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5c8c24581812ced2febc6dd25e65232f304aff4d1987cb1b20e41b92f4825ab8",
     sha256: "5bab43471ee80cce5ff050c40fabceb413ec49d16ed8fbfb80a5e840758cdec4",
+    floorX: 0.51,
+    floorW: 0.95,
   },
   "bicycle-crunch": {
     src: "form-art/bicycle-crunch.webp",
@@ -156,6 +186,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "3b553bb2e6aeeaaa6cf5696f2ac9c944bc7bcc8453dba6210355b11f676b5377",
     sha256: "b9bd8bf6cee6159d5f68ae5aa7a438588fbba7b968200612de194617e5c91a73",
+    floorX: 0.49,
+    floorW: 0.95,
   },
   bike: {
     src: "form-art/bike.webp",
@@ -166,6 +198,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b28d94d6f7f744ba69a3decb314b9ad661934cf188d7ab76458c1889f0a2366d",
     sha256: "2d1f8e03332e192482aca4513618d20182a65b9f6978c899ddc277467d698e3e",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "bodyweight-lunge": {
     src: "form-art/bodyweight-lunge.webp",
@@ -176,6 +210,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0fd89e727a28f62d59f8f2dedcb2aebb022317940dd90b9596734a41b2dfac7d",
     sha256: "d82f437e177f916b81cae55661cf92126583d259888f8e16b5a94b78ad5c7da1",
+    floorX: 0.49,
+    floorW: 0.97,
   },
   "bodyweight-squat": {
     src: "form-art/bodyweight-squat.webp",
@@ -186,6 +222,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0b475a7c01f2459e33f193f2f05f69105c2e95c3d45b19ae4111106c3a88bb59",
     sha256: "194da1b7f70d89a0d67f40efe890d681bb8a9c8491f841ef62553fa7e8ab625f",
+    floorX: 0.62,
+    floorW: 0.57,
   },
   "box-jumps": {
     src: "form-art/box-jumps.webp",
@@ -196,6 +234,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "488980fab129edab99abc22e016dd691b22cdf61d3f47afb6912dffb20463cbb",
     sha256: "a84ee8327b97ed57a91d0f6eb46ed8d7c90b86f312cb576aae3365609692913b",
+    floorX: 0.65,
+    floorW: 0.58,
   },
   "bulgarian-split": {
     src: "form-art/bulgarian-split.webp",
@@ -206,6 +246,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "31a37c61968cf5e7f421b403ef189117ee161bd609bf2860b1f1fa73c3786202",
     sha256: "ab0d38ad025f2437edeb7b9985340695adfaa66493e22d25a9e7377ee43650ac",
+    floorX: 0.52,
+    floorW: 0.88,
   },
   burpees: {
     src: "form-art/burpees.webp",
@@ -216,6 +258,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5a8935e699f9092b74f1be5e76013f9b7eb277fce9e915acb324a07a5817af78",
     sha256: "781827b6eb182d591c2fcee9dd625611c210c012ad4ffa57bbaeb7a9c75e62c5",
+    floorX: 0.46,
+    floorW: 0.77,
   },
   "cable-crossover": {
     src: "form-art/cable-crossover.webp",
@@ -226,6 +270,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f32bff8a849398a6cb06c6534693251a53c36c7b55fc4287d7821384687ca315",
     sha256: "ef8b08dc45a9d063ca73aadd29c37d73d6c5b3eb0e768194c9b41ee30f5a2d4c",
+    floorX: 0.5,
+    floorW: 0.99,
   },
   "cable-crunch": {
     src: "form-art/cable-crunch.webp",
@@ -236,6 +282,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "fd616c4669b39bc17d3769129341984515ff3068f567a4f649e61a0d0c92c8aa",
     sha256: "318a8b0cf9cb32d670736d0b44ffd030d12f10ceda214ad682cf5f7f37633308",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "cable-curl": {
     src: "form-art/cable-curl.webp",
@@ -246,6 +294,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "d1b121cd59164eed83e05cb865f9c6c2fd449107d7158522c812a4b63707e87f",
     sha256: "67a9e28778bc91c48a8aac72a0477e560cc31415de803e7e6bc912308c7ddf8f",
+    floorX: 0.5,
+    floorW: 0.91,
   },
   "cable-fly": {
     src: "form-art/cable-fly.webp",
@@ -256,6 +306,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "3a2b6431f8a3be4671551232a8ef10925578ca401ada6bd8b5ff828c663de87e",
     sha256: "b15d5e5d391f251a3cb1ec5ab2debe19bb8b2fc264d7f3afca3978a0e55c8020",
+    floorX: 0.5,
+    floorW: 0.18,
   },
   "cable-glute-kickback": {
     src: "form-art/cable-glute-kickback.webp",
@@ -266,6 +318,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "da384b9b740afc9fc0247b564d1a69a8937f7bc178b6b91e372056288832dd73",
     sha256: "7ed64284c27b75aba1ca49d2d8e5d7d00a86e4954606379f57df17f5fc94da04",
+    floorX: 0.47,
+    floorW: 0.87,
   },
   "cable-lateral-raise": {
     src: "form-art/cable-lateral-raise.webp",
@@ -276,6 +330,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "1169a0fcc9b3253efe350d6a385a403dc7a455ed2d16292e493d95d6fb0856ef",
     sha256: "08b2c8bbb6c278bb8288d9033be7fe171d3ecde0ea0d9494716d45e8f5be8c0c",
+    floorX: 0.33,
+    floorW: 0.64,
   },
   "cable-woodchopper": {
     src: "form-art/cable-woodchopper.webp",
@@ -286,6 +342,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5f87f7061f2322d4cc32fadeaac73d26e77fb865c182e7741ac2cf161b1492ef",
     sha256: "6a9403cffd340ac2bbfd3471178b0ad28f1ed0b53494932127c8700a3636fe24",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "calf-raise": {
     src: "form-art/calf-raise.webp",
@@ -296,6 +354,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa",
     sha256: "5c3485a828eb7e90374579d4a4a39eb25aa57d96657d3003816007394bf51f31",
+    floorX: 0.71,
+    floorW: 0.49,
   },
   "chest-press-machine": {
     src: "form-art/chest-press-machine.webp",
@@ -306,6 +366,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e454fb195aff1a78213b4b838a9d54bb26a79bc64722cf84aec41c6d3ff3e6d6",
     sha256: "ddbd105c183279939ca36be07f36663fd5e370f5c1290a7b5fcf48cfc8d41df6",
+    floorX: 0.72,
+    floorW: 0.48,
   },
   "chest-supported-db-row": {
     src: "form-art/chest-supported-db-row.webp",
@@ -316,6 +378,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "53d4ea895f4d0dbe93c98c0264a11c5f17ecc1e4504f763dc54e19eb1e92c7ca",
     sha256: "e681a6b93b7eeb9195ed4e1fec55f3f4d7b63dd57f58f4519647ebac67cb6ff2",
+    floorX: 0.49,
+    floorW: 0.93,
   },
   "chin-ups": {
     src: "form-art/chin-ups.webp",
@@ -326,6 +390,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e733bc748475494161aff9574f8ad99c50a82a19cc7eb16135f149715d546636",
     sha256: "0d92383ca9b38dbe9ccf2a02cf5f7247fe37cfe08bc65ae943458a808b8bdbc4",
+    floorX: 0.49,
+    floorW: 0.13,
   },
   "clean-and-press": {
     src: "form-art/clean-and-press.webp",
@@ -336,6 +402,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e873844ef8a8bddda53e62b061e9211c9fe27a392360edf2c68c84ae2793011b",
     sha256: "1effd88f9e4411bba682895e262e623d872b915d116fd9aecdfec9df32263cf1",
+    floorX: 0.53,
+    floorW: 0.3,
   },
   "close-grip-bench": {
     src: "form-art/close-grip-bench.webp",
@@ -346,6 +414,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e01dc4ebbd1e5812664cb76717580d688e269aab9baa4bd5609bc61cd1a57fd3",
     sha256: "1cd199bd96cc1dec0ca58c29c8bab778a84ddb409e20a1db6a509e7b468dd86b",
+    floorX: 0.78,
+    floorW: 0.36,
   },
   "concentration-curl": {
     src: "form-art/concentration-curl.webp",
@@ -356,6 +426,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f7cbba7550c68502b5f160b54538f028c8951dcf0a6d3b4ba9473b1849b2cd90",
     sha256: "0dbdd4c506766fde510b9b6d77080ca23877628f29775c81ef554e3d6c34ba77",
+    floorX: 0.58,
+    floorW: 0.79,
   },
   "cross-body-hammer-curl": {
     src: "form-art/cross-body-hammer-curl.webp",
@@ -366,6 +438,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4580adaa322ddcc6fccb3efe990c99bc9b7cd0d3c53a3ca102057f8464a93f12",
     sha256: "37b58bb3ee9cba57bcdf700a46265ed6c2a76fe4c6908f63233e840e2fdba565",
+    floorX: 0.54,
+    floorW: 0.71,
   },
   crunches: {
     src: "form-art/crunches.webp",
@@ -376,6 +450,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "9aee1abaf95c25b91ec34615e8a280f58eab0f88a519af3c52e8f1143108a675",
     sha256: "f3d6f2cb01a9c64f8fd073ed1676f6aa89e95e7595ea054eee58d5f4ee281b5e",
+    floorX: 0.6,
+    floorW: 0.8,
   },
   "cuban-press": {
     src: "form-art/cuban-press.webp",
@@ -386,6 +462,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "2bd0f9a46a07d3b81f02a4dfa0964a4b5678d2e1270a61cc9e0d3cb21e9d0742",
     sha256: "68acd8855eba15001a129b55c2989b0a7f65dc061e88d113e8549efab8f1c168",
+    floorX: 0.48,
+    floorW: 0.56,
   },
   "db-bench": {
     src: "form-art/db-bench.webp",
@@ -396,6 +474,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a9c77b2132311bbb1d9d24bf08dbd173fb42154d89df656df51a93228aa4a5be",
     sha256: "a73b990ec841c0e54b0c4f6401dadaaa84eb8b0a6039ab29b97b6258271ff3bf",
+    floorX: 0.76,
+    floorW: 0.4,
   },
   "db-curl": {
     src: "form-art/db-curl.webp",
@@ -406,6 +486,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "7d179fb0664407a0913d36bc98ed9c7c2e8429366b32d2542c5a0a77fcd7714d",
     sha256: "508b4f58fa9dd968412a5c2572dbf0ab0d703cf360f3670b5649346ef5b48803",
+    floorX: 0.56,
+    floorW: 0.66,
   },
   "db-flyes": {
     src: "form-art/db-flyes.webp",
@@ -416,6 +498,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e93d32951601d65bd165f3d7283a17ffe0f24723e7ebde7b23b0a2a345fabe40",
     sha256: "ec88168db98cccafe12c5bc90363242a84ede2c8a0ff765f0e3d8914d4ccc2b3",
+    floorX: 0.54,
+    floorW: 0.86,
   },
   "db-rdl": {
     src: "form-art/db-rdl.webp",
@@ -426,6 +510,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "ef26a30291f07f6662d238f759e0ff8092d1b8ef99eb2b9ee4bc2a4721813a63",
     sha256: "eb821726ca29b3fde6680cc2a2435f77b175563edb8e94ff296efeaab95c9a0d",
+    floorX: 0.49,
+    floorW: 0.57,
   },
   "db-row": {
     src: "form-art/db-row.webp",
@@ -436,6 +522,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4515b992e6f4a89734e2ece0cb4d5b0d4a2a4743e3a8877591f9680ec0e458cb",
     sha256: "51402dd2478457df1b55bb9519c0bfc2f4324edfd5f956fad629a29e5d02fb44",
+    floorX: 0.52,
+    floorW: 0.94,
   },
   "db-shoulder-press": {
     src: "form-art/db-shoulder-press.webp",
@@ -446,6 +534,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "82d820d1c0da99589cb1bb1187c3cf2753b9027ae18066057e155afe8b4323da",
     sha256: "b1d37541bc66ef971f4cd0292d52914b01fdac614a3190ea3327985c13fc3136",
+    floorX: 0.34,
+    floorW: 0.58,
   },
   "dead-bug": {
     src: "form-art/dead-bug.webp",
@@ -456,6 +546,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0a34ccc03dc404817f4ecb1f77ffca1bd30d178d936944cb2533091bf366ead4",
     sha256: "b7eb45f2f5b30d87cb21258b12d5a3098ae64cf05256d0a5f6661977ea80b5af",
+    floorX: 0.5,
+    floorW: 0.97,
   },
   deadlift: {
     src: "form-art/deadlift.webp",
@@ -466,6 +558,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "476c5088a44b3f17ec3eaa94b003f659116db1b80b6c6ae4ac3165a524e5c2dc",
     sha256: "ec9340485a24b71eed8a513da74f1c18fb5eaa28f93e2eaf65abd6b12f6c80cb",
+    floorX: 0.36,
+    floorW: 0.66,
   },
   "decline-bench": {
     src: "form-art/decline-bench.webp",
@@ -476,6 +570,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e89dd210381a0e0255995e9849757d5539c6dfe058db17c49814fe50ba39c82f",
     sha256: "9445a4e3102d2fe0de8de84f4bbe806a66d7d56425e31d5e4e12e42974ecf41c",
+    floorX: 0.45,
+    floorW: 0.68,
   },
   "decline-db-press": {
     src: "form-art/decline-db-press.webp",
@@ -486,6 +582,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b53d47e7f43ae5cb3c2c26a2bfd3568e436d0e5f984ac64256c86bead6b1dd3f",
     sha256: "d1f66152007cfc4cf8e094b60e32c32d6805377986e8e9e10376a4d5bd24efc5",
+    floorX: 0.14,
+    floorW: 0.18,
   },
   "decline-sit-up": {
     src: "form-art/decline-sit-up.webp",
@@ -496,6 +594,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a127cc9ce480d8152804bb3077bdf0b6345af0054ec317b4faa1cab52940f16d",
     sha256: "f73ae6bf27fc1396ed3de39eb7e7ff73f5de67dd077fb0d7e2e80ab9111f8adb",
+    floorX: 0.5,
+    floorW: 0.91,
   },
   "diamond-push-ups": {
     src: "form-art/diamond-push-ups.webp",
@@ -506,6 +606,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b51d6341ea90a7230550bacd169b4c2d1f320a91982efeef6bfb017000901fa3",
     sha256: "36b0546c24870ec8534c2ef076929471af30ab320573730d988ab41b6844f4d7",
+    floorX: 0.53,
+    floorW: 0.82,
   },
   dips: {
     src: "form-art/dips.webp",
@@ -516,6 +618,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "ab064b59cac8f490d93e0080b449ffa9e460fcbcde9ad3c7d3ea1a88a40e2589",
     sha256: "cb8f7aa91feb361ff73088230c3d69af376066f0c59fdf62961546eef99114a7",
+    floorX: 0.39,
+    floorW: 0.68,
   },
   "donkey-calf-raise": {
     src: "form-art/donkey-calf-raise.webp",
@@ -526,6 +630,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "553f586e1048eb32ad952ba56399e283a0b1a9a2d5e17d3107b8fd43dc3c4abd",
     sha256: "8abd221f6cfbc2173b100a96a1d334d194195ad806227f44e1b140d19e5d4c46",
+    floorX: 0.5,
+    floorW: 0.94,
   },
   "dragon-flag": {
     src: "form-art/dragon-flag.webp",
@@ -536,6 +642,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f945e340d10d902c55632663c099f938ae2c466e9721540a52587c6d37834810",
     sha256: "d891b4bd0e33ce92ec8c50ece0a9a0e110fba68f5e8ccf7d49d224b9cc653d1f",
+    floorX: 0.51,
+    floorW: 0.89,
   },
   elliptical: {
     src: "form-art/elliptical.webp",
@@ -546,6 +654,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0c279abe464c618e16497a39a49fe45531661e1153eb2ba3e2948d990a27df25",
     sha256: "b0f11dbc1ccfe722faa86553f747d0402ae97daeee2e0f3e21ce516ff8e2f095",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "ez-bar-curl": {
     src: "form-art/ez-bar-curl.webp",
@@ -556,6 +666,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f53e9a71ad738c7705dde44eeacd209a53f4d0f409d619ad2a53d1ea7915ecb6",
     sha256: "a38c23df0e413a8aa7988f5777c7baf774d5a60e1a0f3ec132fef7d385543e34",
+    floorX: 0.48,
+    floorW: 0.46,
   },
   "face-pulls": {
     src: "form-art/face-pulls.webp",
@@ -566,6 +678,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "6ba03b90246680abdbbaf9756691f00f2bce000c0903c16e8f006abbb6f1a90e",
     sha256: "867d9b94e387d7f996ef51b6e4745d526e9f2ca9d3613f23b1bb40afec0c1c07",
+    floorX: 0.54,
+    floorW: 0.86,
   },
   "farmers-carry": {
     src: "form-art/farmers-carry.webp",
@@ -576,6 +690,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f532228d0fb03498f676d3ab9a270b812ed0c44c158d84c310928dd7481034ee",
     sha256: "8e86126960e7939bc4af66814c1dc49e461ded75b51c73b848099c84dc08ee70",
+    floorX: 0.45,
+    floorW: 0.57,
   },
   "front-raise": {
     src: "form-art/front-raise.webp",
@@ -586,6 +702,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "537eac7fc28d83a389493d80146d4a6cca49f17cfff6e2235ded70d243aa0ff7",
     sha256: "35946d8d6baa68442170ecff8a5b4c922e9692eb8fda5d3edfa28aea4d38a2e6",
+    floorX: 0.67,
+    floorW: 0.52,
   },
   "front-squat": {
     src: "form-art/front-squat.webp",
@@ -596,6 +714,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8155084be39574a407cace85f70192ee51803d02b17f55cb73f664c025c672e1",
     sha256: "6793a8624e949f489e4c868f24a569a2b4e77c768984d214f40ae4512d9b219a",
+    floorX: 0.54,
+    floorW: 0.31,
   },
   "glute-bridge": {
     src: "form-art/glute-bridge.webp",
@@ -606,6 +726,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b874dc24e9603ea4c16b84974d33a6d8cff300a8be2de0e11b582d4a8a39a971",
     sha256: "d0da7cb8cda3883d2cd4125722fe1fde3c3504631a853da81fd55545630b72ce",
+    floorX: 0.56,
+    floorW: 0.84,
   },
   "glute-ham-raise": {
     src: "form-art/glute-ham-raise.webp",
@@ -616,6 +738,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "57841459e98139ec6a75e21c76a27d30c0f86ab44e47ce7d4918ccae2338d907",
     sha256: "e857a76e245af3a7e3a5f5d4123556eef6dc11abd76a0ba8254e68a22e860e81",
+    floorX: 0.6,
+    floorW: 0.73,
   },
   "goblet-squat": {
     src: "form-art/goblet-squat.webp",
@@ -626,6 +750,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0c1aaeac7717f5f3bb13c8e60a193ec1f180778d52a95ea8eafb67706187656e",
     sha256: "265886d3f4c45957d7160ad7503337d2e5af2571366e789edd1c4a6b28739d4b",
+    floorX: 0.48,
+    floorW: 0.75,
   },
   "hack-squat": {
     src: "form-art/hack-squat.webp",
@@ -636,6 +762,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "466ce92f1484fc71f90d2bc1b9fd4acf83e9f12d16cd2101111b1e43dffad792",
     sha256: "7ba9bf63774f2f8ecc01045772e67583bf68b3b72d4466dbd42ed46d1ac66f9b",
+    floorX: 0.53,
+    floorW: 0.87,
   },
   "hammer-curl": {
     src: "form-art/hammer-curl.webp",
@@ -646,6 +774,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "411a85f324c8fa1e5fab08252e482ceb5723237c64c0ff3326dfec656694baaa",
     sha256: "784953d0e2136239a467382f141237b687d8ed5393ffe32d6cedc8aaf6689ae7",
+    floorX: 0.55,
+    floorW: 0.66,
   },
   "handstand-push-ups": {
     src: "form-art/handstand-push-ups.webp",
@@ -656,6 +786,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "ed8ab2aa39e35a209a1720317728b453450d8eb2248872c4f4642f501f2e2d02",
     sha256: "cae28adefb872780ecae6a9f573fd282ae6cbf9f813cbd9468b614081c2f35a9",
+    floorX: 0.5,
+    floorW: 0.88,
   },
   "hip-abduction-machine": {
     src: "form-art/hip-abduction-machine.webp",
@@ -666,6 +798,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0df26f68861cbe139265432703dfec635c727d5187403db5483df993e861201b",
     sha256: "85cc739233d035483754fa7c9ad53ac2b0174f97f120c33dcb3ab0da106452bb",
+    floorX: 0.49,
+    floorW: 0.91,
   },
   "hip-adduction-machine": {
     src: "form-art/hip-adduction-machine.webp",
@@ -676,6 +810,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a057839a23b9574c0fd962be60a35dfab7afd576f76d26a426eabbbf24423adf",
     sha256: "73e263aec6f570d1c4330f7807f854a76c1d3569dbbc8e77ec49e7102e867df7",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "hip-thrust": {
     src: "form-art/hip-thrust.webp",
@@ -686,6 +822,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "47233c3ade7acd3c596b4de165510b265a759cb88b40331eb9fa1eb7d9ce7a57",
     sha256: "a3187bdf9dcd03345c8a053c5504594a7d7070e5f461068f496a136d9d93ea10",
+    floorX: 0.3,
+    floorW: 0.34,
   },
   "incline-bench": {
     src: "form-art/incline-bench.webp",
@@ -696,6 +834,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "db0e1b53eb64e28a88e1a8a5ce27c6434e574561979b38a060219f7e0c98001b",
     sha256: "2950b262b28872e2da36d69f11e016c423d64a42946597b0e26cadb70fb03fae",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "incline-db-curl": {
     src: "form-art/incline-db-curl.webp",
@@ -706,6 +846,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "bf36c20c4d0fe83fd486905bc19d1d3438351745ca5d78857235eda78ea1ae57",
     sha256: "ef8b2c7fb5b51daabe157b0d129d1e69375ff173edceb916bb08892b759adf5d",
+    floorX: 0.75,
+    floorW: 0.43,
   },
   "incline-db-press": {
     src: "form-art/incline-db-press.webp",
@@ -716,6 +858,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "73272dd150ef0647f1b47a1e527204ea297c56c5bfe7a69cdcbd657e78d2c575",
     sha256: "31d91088639299ba96a24cf73486cd29fb16d76f35b059900909fd3ffb40ff64",
+    floorX: 0.69,
+    floorW: 0.57,
   },
   "incline-treadmill-walk": {
     src: "form-art/incline-treadmill-walk.webp",
@@ -726,6 +870,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8a394ee36a599c45fbb8a3c36c9971f594842114a4be3eb0a50ff6e0fb7c8ba2",
     sha256: "a52652264f4f3b1fa9dee80c0ee9b755823d0ffa89dfb5c811d8d4c1258f3d9e",
+    floorX: 0.5,
+    floorW: 0.95,
   },
   "inverted-row": {
     src: "form-art/inverted-row.webp",
@@ -736,6 +882,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8c7c75fe75dc47ecee2e1645202430abfda6c77f20945287f01a7e37e4165dbf",
     sha256: "b01962e2c0d2ec90941ce2317654eb46a336fc52140bd50ac1f08c33c1c4a577",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "jm-press": {
     src: "form-art/jm-press.webp",
@@ -746,6 +894,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "68a03d73a519e031ebd03e2e08a71233f670cf914d1e09cf079f819089ced885",
     sha256: "0b565705764ff276a9e8479bda1d7aec2b0e635f7d8963bf9e48dd96a42bad24",
+    floorX: 0.58,
+    floorW: 0.11,
   },
   "jump-rope": {
     src: "form-art/jump-rope.webp",
@@ -756,6 +906,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b729bfea269d7ea3cfd1ec4cf57c03692e9463cf4963e4ffc6958b09da9e83ad",
     sha256: "f747188ebd7982c1094bc1bc7db358e62e4e335784be728fc91c23e889a673cb",
+    floorX: 0.52,
+    floorW: 0.38,
   },
   "kettlebell-swing": {
     src: "form-art/kettlebell-swing.webp",
@@ -766,6 +918,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8e6d739e2b384bf8d6b107d54460baeea687e87c55ac1e2969bc238432ccaa2e",
     sha256: "5ac14c6fd7cc928d41e8f3dec47198db2d99b39cecf994330322b12e53ff3d46",
+    floorX: 0.3,
+    floorW: 0.47,
   },
   "l-sit": {
     src: "form-art/l-sit.webp",
@@ -776,6 +930,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "dfd5869eb271d7ec7853f3d59df795d1d5643ba9e4c412b4e3f14ba576dd88a0",
     sha256: "a96eb7429f4d73e54ddb0ede9584b0d22afff8e111b6ded0a21d9c8df41b66b4",
+    floorX: 0.35,
+    floorW: 0.64,
   },
   "landmine-press": {
     src: "form-art/landmine-press.webp",
@@ -786,6 +942,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "14b052ec11dc0ccad92e3c5e3296737b9061d1996991e6704f722f1ae23c6e6c",
     sha256: "97fe9d81abf6083bdc7fe3c3c34b3ee842fbba71c604fe7fb68791ddffbdf13f",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "landmine-squat": {
     src: "form-art/landmine-squat.webp",
@@ -796,6 +954,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "56df1ecbecae985497166d1fc2580e62339164244791aa70d6b17bcc664fe787",
     sha256: "9d33eacfc967fba44ba3ab9866ba098eee85169eb5bbcbfa30db3815506b47c6",
+    floorX: 0.54,
+    floorW: 0.85,
   },
   "lat-pulldown": {
     src: "form-art/lat-pulldown.webp",
@@ -806,6 +966,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "764a3f243d6b74e2e63d0e0c46c453fc9823e2ad8cf5dbf90d29e0d3f9b7ec6d",
     sha256: "56e76cee0e91e8c330f61432c1ac8344714c517d879c55b4226b506eb80619bf",
+    floorX: 0.62,
+    floorW: 0.63,
   },
   "lateral-raise": {
     src: "form-art/lateral-raise.webp",
@@ -816,6 +978,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a46b680f99f1d21201f3535f4ea4b2d1db89ed256a8583015f0e77506e8f6fbd",
     sha256: "856b9d854b73c26484619f2453b2cc77e3603bce39fc02cedaa652e67a223cc8",
+    floorX: 0.5,
+    floorW: 0.28,
   },
   "leg-extension": {
     src: "form-art/leg-extension.webp",
@@ -826,6 +990,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "6e2fe6bbcfca2cf865efd77b14f615434a7880ad25fc682ddcf9f458c2ffbe7e",
     sha256: "70cf6e267fda888927de9021eb494d05a28986d4b5331fd066bcab7f5c422de9",
+    floorX: 0.65,
+    floorW: 0.63,
   },
   "leg-press": {
     src: "form-art/leg-press.webp",
@@ -836,6 +1002,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b72b7b150eaa6e390caef019db14e3054c2639eabe897705f3940fbd66553047",
     sha256: "192134698ac1330850b29eaac4126fd30b0c0f681124168df8010ea27defa203",
+    floorX: 0.5,
+    floorW: 0.94,
   },
   "leg-raise": {
     src: "form-art/leg-raise.webp",
@@ -846,6 +1014,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f345a15f9fc909c9ed05d27389eef06bdea0dc8dd9f97c67fd87fc262132f2dc",
     sha256: "d46c9e24ed2ac7393da24e04e3d3198cc3616466106d1a438d59157b3eb1924d",
+    floorX: 0.46,
+    floorW: 0.75,
   },
   "lu-raise": {
     src: "form-art/lu-raise.webp",
@@ -856,6 +1026,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "24448bb95ee71a883b43a778c86a58ef4f2d6aeb5645acb609b49f87e05c01f7",
     sha256: "0d0cb3ac7938bf63d47f9bd4df3f17be7d2460d0dcdd5a55b0feb0cca9925a0f",
+    floorX: 0.46,
+    floorW: 0.65,
   },
   lunges: {
     src: "form-art/lunges.webp",
@@ -866,6 +1038,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "1b7afcd4f5d11e469874b4192f602f0746f36ff7737d7aef99aa2282483f70cf",
     sha256: "95b2f7072c5fb9ada6387020f93d66e06270a6982a42899c201a3879560ee5c0",
+    floorX: 0.49,
+    floorW: 0.91,
   },
   "machine-chest-fly": {
     src: "form-art/machine-chest-fly.webp",
@@ -876,6 +1050,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "083c750b539b2aee2c2719b121763cfad5cd147b762dfa6d2aac3c9b18be745b",
     sha256: "35157082db0a948ad47b2edfb9a03c9fdae39730617146771cd1aa4fa04311bd",
+    floorX: 0.31,
+    floorW: 0.45,
   },
   "man-maker": {
     src: "form-art/man-maker.webp",
@@ -886,6 +1062,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "48c827ae0e66b095b9028ab078e34b8794472d33894382ed66a2872e9bb962a2",
     sha256: "52248042288266b55bb5d25334cce42d8630472633f0d5d94793d0e462567389",
+    floorX: 0.47,
+    floorW: 0.55,
   },
   "meadows-row": {
     src: "form-art/meadows-row.webp",
@@ -896,6 +1074,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "fad4119c6f07ddaf4b61293beaba2cf49b99001bcf43a839f6bcfbb8342ba527",
     sha256: "4c6992304a9b6286d091397db74d3e428146a1ba78d917bf6cbfed531f1c7328",
+    floorX: 0.39,
+    floorW: 0.52,
   },
   "mountain-climbers": {
     src: "form-art/mountain-climbers.webp",
@@ -906,6 +1086,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "591d4229ad3ef8e44502575b6f6fe16fecf0ed7932dad771beb49671bfa6934c",
     sha256: "42e3e77456f037d7351e35464817c7e5ebdf453b300191d1af9ea1b93d9d6bca",
+    floorX: 0.45,
+    floorW: 0.87,
   },
   "muscle-ups": {
     src: "form-art/muscle-ups.webp",
@@ -916,6 +1098,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b6ceadcd19010781d2e1bbcc86dcae5a0318700afc03277e0886a1d653f2e962",
     sha256: "6f36049f189d0051d4b7c40d357ce2054012cf9d3fa9968bbd3d17e9146a8bf8",
+    floorX: 0.5,
+    floorW: 0.91,
   },
   "nordic-hamstring-curl": {
     src: "form-art/nordic-hamstring-curl.webp",
@@ -926,6 +1110,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b58c1506a51a8c3fad14fbe02db5828efc5081aaa50fdd156d91ff938e47d7fc",
     sha256: "6c7ef90f021302396dfd7ec5a9b268861f0b554c2dacea81938eb9a03efc93e2",
+    floorX: 0.69,
+    floorW: 0.55,
   },
   "overhead-cable-tricep-extension": {
     src: "form-art/overhead-cable-tricep-extension.webp",
@@ -936,6 +1122,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "d06289f5135b81a462f718d1fadc7a12641e5856df78f5b0b386dc0229e3810d",
     sha256: "a0ac681ed6800383ddfc7e050572405adc2a6547a338aefb6bcf64a2fa06a31f",
+    floorX: 0.5,
+    floorW: 0.92,
   },
   "overhead-extension": {
     src: "form-art/overhead-extension.webp",
@@ -946,6 +1134,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "2865b723cf5c370e416be9ae021dcb088bc007ed0c11a07b1d68350b2b299807",
     sha256: "b0bdff112a85b28e0160f6c476159cc9785b22059f1ea59593e1b3a3b2919436",
+    floorX: 0.47,
+    floorW: 0.8,
   },
   "overhead-press": {
     src: "form-art/overhead-press.webp",
@@ -956,6 +1146,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b06f46b8cfa41bb9168b021ded930f2b1db59afd2a629badf4ccb9b9030984fa",
     sha256: "f9068f3216a39584f82c4b579ff1c6aee1c423619ea0d4cd553d7b8df25e761c",
+    floorX: 0.5,
+    floorW: 0.36,
   },
   "pallof-press": {
     src: "form-art/pallof-press.webp",
@@ -966,6 +1158,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4ec4a445814b764ccaf319d5bf6bc5e575fa2b84079e45fe57b2aaae0c94ba31",
     sha256: "ffc68851359206890a7904d699576f576edc893e53bbc2cd051541049be386cf",
+    floorX: 0.46,
+    floorW: 0.84,
   },
   "pec-deck": {
     src: "form-art/pec-deck.webp",
@@ -976,6 +1170,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "7dda1b1676cdfdf09425f2d1667b4c3cb9a0a50aaca7db94080972ff9d09999a",
     sha256: "52bd03ee5754183f013376b07371da44915c4dab935fd399251edf3e42a4cc33",
+    floorX: 0.5,
+    floorW: 0.5,
   },
   "pendlay-row": {
     src: "form-art/pendlay-row.webp",
@@ -986,6 +1182,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "33991cee6a5056b90b4bd7fe73e4ee163e818d620badcbe94657371af7f97925",
     sha256: "d246cb1b7885c67b8000b11f0b50f3a8d0c8c3641a1a17e213deef03e4dabfe4",
+    floorX: 0.49,
+    floorW: 0.32,
   },
   "pike-push-up": {
     src: "form-art/pike-push-up.webp",
@@ -996,6 +1194,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "d60dbfc0b30a03fe07b2f7d7886c0b8a69ea543ccb1237d01b87a5f28eec5475",
     sha256: "1d878e837d5d399271d625caaccc12319d35fdfd2cb79597e83d05dd70174ed7",
+    floorX: 0.5,
+    floorW: 0.95,
   },
   "pistol-squat": {
     src: "form-art/pistol-squat.webp",
@@ -1006,6 +1206,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4df164aae5ecd2e7424e5e6fcf38b3feb82b1b6854d72467e940791a25f5f25e",
     sha256: "e2f7793077ab0a708482fc41d23f6c72d722d8ed94219a2aaf65c832291c16be",
+    floorX: 0.3,
+    floorW: 0.22,
   },
   plank: {
     src: "form-art/plank.webp",
@@ -1016,6 +1218,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "079ca45e6813592c6ca5d5dfe65dba32bc8db2996642558e789d67a32717860e",
     sha256: "05eabef0bd8878a64c9e27e497b89de911617a801788d66e096a66a4b42fec31",
+    floorX: 0.5,
+    floorW: 0.95,
   },
   "preacher-curl": {
     src: "form-art/preacher-curl.webp",
@@ -1026,6 +1230,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "0db4e8b126c3bf97938e877cf345abc1b653e1a46ce1910be8a2fc22a30f5935",
     sha256: "7b788bc46facb56ad2830b824c6bc25f90ab48c887292b6716db658e28260e9d",
+    floorX: 0.5,
+    floorW: 0.5,
   },
   "pull-ups": {
     src: "form-art/pull-ups.webp",
@@ -1036,6 +1242,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "81044d351cc10f2b82e975cb21a7ea1c8cc12f8455e3f06de176161e87a1e27c",
     sha256: "5328db27c550de2ae95db0bc5a8b3359825f62f7d0f85cfadb2f3399de176105",
+    floorX: 0.5,
+    floorW: 0.91,
   },
   "push-ups": {
     src: "form-art/push-ups.webp",
@@ -1046,6 +1254,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b87664864f37d9422c22dc196da0f85fa741a55bb992e566332210194148c5bd",
     sha256: "5e210d8b82d32696643c46fe9e72af4f03c3144ee4a69a570cafbd1cec9603cf",
+    floorX: 0.49,
+    floorW: 0.91,
   },
   "rack-pull": {
     src: "form-art/rack-pull.webp",
@@ -1056,6 +1266,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "78f4075d0d3493b51ba48737deda42d21249cdf381148c0ef0e21e8c40165356",
     sha256: "c66c48e591e3347d0ad58133fcfa18fbc688004dd8b4683aa9f47a6b8885e294",
+    floorX: 0.5,
+    floorW: 0.72,
   },
   "rear-delt-machine-fly": {
     src: "form-art/rear-delt-machine-fly.webp",
@@ -1066,6 +1278,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "bfc9beae3fd1f766e7e93a42624117cd0a70e194935b4de8b1d443bc29da1e73",
     sha256: "e57d01f2ada0f2d1d42c42ad5dfef107aacfefe79452f148f146394f51d38a2c",
+    floorX: 0.4,
+    floorW: 0.73,
   },
   "reverse-barbell-curl": {
     src: "form-art/reverse-barbell-curl.webp",
@@ -1076,6 +1290,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5921b7054b86625857c373ce3305c4c1840e62cadb66a17f3c15fd10ff6ae598",
     sha256: "196db5d6e9a0de9b4c49e9fa57bbd66ccbcc44ce423f77af126b8b659b4c27c1",
+    floorX: 0.49,
+    floorW: 0.33,
   },
   "reverse-flyes": {
     src: "form-art/reverse-flyes.webp",
@@ -1086,6 +1302,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "ce3806b4d9b76446ccd2a024b1b2da7607f1d9e4ef17de2dae6864dc82044909",
     sha256: "ae5523899a95b8c8eedec17ad1f04504b270779a86d942c98894461de8abb51a",
+    floorX: 0.57,
+    floorW: 0.33,
   },
   "reverse-grip-cable-pushdown": {
     src: "form-art/reverse-grip-cable-pushdown.webp",
@@ -1096,6 +1314,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "9c6a9e57b4b665193d775e899832d06940c0cc4c418af23a2c0422db95b01f6e",
     sha256: "0485101310fc17fae07b88f66c3c99c828ce7626fa2287ca0b34c46751de5b9a",
+    floorX: 0.52,
+    floorW: 0.91,
   },
   "reverse-pec-deck": {
     src: "form-art/reverse-pec-deck.webp",
@@ -1106,6 +1326,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "bfc9beae3fd1f766e7e93a42624117cd0a70e194935b4de8b1d443bc29da1e73",
     sha256: "e57d01f2ada0f2d1d42c42ad5dfef107aacfefe79452f148f146394f51d38a2c",
+    floorX: 0.4,
+    floorW: 0.73,
   },
   "romanian-deadlift": {
     src: "form-art/romanian-deadlift.webp",
@@ -1116,6 +1338,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "c0d904e7ffc05387c83bdf0c83b2b29834aa783a93d00cee578c2dc4ee7259d5",
     sha256: "7d87e1bbc14770c5874f4cb769ba9e8ba657c086b8edad0977670f5b00134eea",
+    floorX: 0.51,
+    floorW: 0.34,
   },
   "rope-tricep-pushdown": {
     src: "form-art/rope-tricep-pushdown.webp",
@@ -1126,6 +1350,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "3e3298a948ddf9be4cc4f9fc4e623b4cd877962737034586ef1b186d84b043d9",
     sha256: "9832ee16492600ace12c029287f6c19776212dafc704144f1bfbb255feddbfc8",
+    floorX: 0.51,
+    floorW: 0.9,
   },
   "rowing-machine": {
     src: "form-art/rowing-machine.webp",
@@ -1136,6 +1362,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "9aa22b3d99a44ee61230ebab4a435a476cf84ca3cf09c4756c71fedf319fc575",
     sha256: "7d4c7b26a6275b09c93df946a8eadc344cb4f1fd9b7c3ef5b66d0f9d48e77b85",
+    floorX: 0.5,
+    floorW: 0.95,
   },
   "russian-twist": {
     src: "form-art/russian-twist.webp",
@@ -1146,6 +1374,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5e28702544da2039ead05cd5ef4369d7d21380aa3a6099640d3ca177fa8da695",
     sha256: "84a51dfc9169fa6dd6ce1520e1d2a30a019e8fc1591261cbd2661e36384cd4c2",
+    floorX: 0.36,
+    floorW: 0.68,
   },
   "seated-calf-raise": {
     src: "form-art/seated-calf-raise.webp",
@@ -1156,6 +1386,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "9c476dd3b416d9b923d11c056a9c99945b3c523fe92765b91de0d6026431d3f1",
     sha256: "a72b04ede16b405079100b5574a4005337d2f993c2983d8d7d8667944245cb5c",
+    floorX: 0.69,
+    floorW: 0.13,
   },
   "seated-leg-curl": {
     src: "form-art/seated-leg-curl.webp",
@@ -1166,6 +1398,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "70f869403da2563c05f699bba14039e6d83db3cd8ea1a75db1d9d34759b2ba2b",
     sha256: "97d48625b8f86e7232e34046eddc64895181d62eb8963b4ca23af4e2de699e78",
+    floorX: 0.54,
+    floorW: 0.76,
   },
   "seated-row": {
     src: "form-art/seated-row.webp",
@@ -1176,6 +1410,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "12939ce5692091bf728b20f5a27da1e6b0339ef5f1e470ae0092f5e02ea83139",
     sha256: "5ee02bdc3157812deb90cf67dd4a9e8e8e2171c6d474a65e77ae6c2c406de768",
+    floorX: 0.37,
+    floorW: 0.68,
   },
   "shoulder-press-machine": {
     src: "form-art/shoulder-press-machine.webp",
@@ -1186,6 +1422,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "fb5fa9d4b3af6cc37be1e86ff78fa2771738466e83e51993e52f63da79292119",
     sha256: "6c5717073fa94ca94fa088691fb32fad80b6b8cd840cd6ceb675608c3a8e68ef",
+    floorX: 0.5,
+    floorW: 0.95,
   },
   shrugs: {
     src: "form-art/shrugs.webp",
@@ -1196,6 +1434,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "c34de967cbeaf6b08394ed872afb2d6f816f9e7e15029c8b5baecce83f88d53f",
     sha256: "6f2a694aae6cd698ee2f8a889b4d4391902ee6f0a5837a457e2cc52acbffbf4d",
+    floorX: 0.46,
+    floorW: 0.66,
   },
   "side-plank": {
     src: "form-art/side-plank.webp",
@@ -1206,6 +1446,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "c4902e1f0c26a8681fd7eb188d5c3fb5f92af19732a04ec8826fe70c10186f3a",
     sha256: "303d23db511165106a267bca7f0aea8cd61d0e73188a94fce8331ba852647c0f",
+    floorX: 0.51,
+    floorW: 0.94,
   },
   "single-arm-cable-pushdown": {
     src: "form-art/single-arm-cable-pushdown.webp",
@@ -1216,6 +1458,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f1611cdf73eeeca659f566f79f9682302783e3b060b1c01ad8681773d1e0084b",
     sha256: "455b53aea9f10c1761896a0ebf35813072692b3ae50cf71dc367bce498bdeb13",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "single-arm-lat-pulldown": {
     src: "form-art/single-arm-lat-pulldown.webp",
@@ -1226,6 +1470,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "00acaac0ee82398e238403c18ed692739353af7a32f6b55273598907d5703de8",
     sha256: "807b3edddcbec0df5915144935faf89b9bf0004e8a52c2f83d5e228a06fa8d50",
+    floorX: 0.5,
+    floorW: 0.89,
   },
   "single-leg-calf-raise": {
     src: "form-art/single-leg-calf-raise.webp",
@@ -1236,6 +1482,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "622aea5f1aa5eb6bafd461cdc943c7acd339fa2de835f46d3e988a8f0dbfbccb",
     sha256: "0891e6847a3eb8dda09e0ef74f0ba6dfaeea9c4b33a2502d5a35f9b8f9d7f86d",
+    floorX: 0.67,
+    floorW: 0.57,
   },
   "sissy-squat": {
     src: "form-art/sissy-squat.webp",
@@ -1246,6 +1494,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "72bfa3895af2bc422ab42d0284fa18998573931003d5ee2c0e1f92638e17ec5b",
     sha256: "1a4f6db735f6af5c12661ab26ca61ae47c32a840578109dc3871b5450dab8d2f",
+    floorX: 0.39,
+    floorW: 0.65,
   },
   "ski-erg": {
     src: "form-art/ski-erg.webp",
@@ -1256,6 +1506,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "b04e5844c611b978d4ffc7e57b7bc7589d9de23d05496083fbbeabf45d47a187",
     sha256: "a51cc681a2ccc11cad4c32dcd96d1e03dda961738a387a81f723ce10ed2d471e",
+    floorX: 0.5,
+    floorW: 0.9,
   },
   "skull-crushers": {
     src: "form-art/skull-crushers.webp",
@@ -1266,6 +1518,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4a519ff836818d94f0dc9b4b489b7c45ada0d0c634071e92df780f67fb4bb705",
     sha256: "e609519f8bbcafcae38bb02f716f6a24fec0f61b461c2b1b59aef0de95940741",
+    floorX: 0.52,
+    floorW: 0.11,
   },
   "sled-push-pull": {
     src: "form-art/sled-push-pull.webp",
@@ -1276,6 +1530,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "bbbc2ffcddbd8ae6d78366412d220605d7a9185613b50e09998cde7b1d581888",
     sha256: "2ee8a3ed4fc5577be5477c1bf88fcf37dd5bc623abafc9e9ca992ae2acf2937a",
+    floorX: 0.5,
+    floorW: 0.93,
   },
   "smith-bench-press": {
     src: "form-art/smith-bench-press.webp",
@@ -1286,6 +1542,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "52294b1eeea13b40617864b306beb0eda2666fc07b047eaf09d96d1d0ba2cf4b",
     sha256: "49c242efacb4c8943f7095da9e5d8ab1fecbd5ccc9c7d5f49bd56e90a3957f27",
+    floorX: 0.59,
+    floorW: 0.75,
   },
   "smith-machine-squat": {
     src: "form-art/smith-machine-squat.webp",
@@ -1296,6 +1554,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "e03a0cf35c3d01e1f21b3f744c5b35f763a29f1e8ba57ee23e6478c180e85af7",
     sha256: "c825b4d2317cd209e57ae38a44b322a47059b623274f2e07b49fa723c0291f47",
+    floorX: 0.49,
+    floorW: 0.87,
   },
   "smith-shoulder-press": {
     src: "form-art/smith-shoulder-press.webp",
@@ -1306,6 +1566,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "1ca3e96b7710ded0de7ce3a385fc2e2de8401014534914592484b7d400df342d",
     sha256: "473c199bcd5cde8f8efb9ab1340394a76ba5c3ca6e04ef8e4e141f804b130978",
+    floorX: 0.5,
+    floorW: 0.92,
   },
   "spider-db-curl": {
     src: "form-art/spider-db-curl.webp",
@@ -1316,6 +1578,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8d0fc91c60caa95ad56d615ce4d6a6739d09465bd144847d16183a452e9da9e2",
     sha256: "110bef4f52a51fad63ba63a1cd2c57c488758934054c5167ea1fdc37ddd27b3a",
+    floorX: 0.59,
+    floorW: 0.65,
   },
   "spin-bike": {
     src: "form-art/spin-bike.webp",
@@ -1326,6 +1590,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "79d5b926e80e00d4e8fbbb78cdc54b9836e8b55ff8b06a16d680da9a3ddf9b4a",
     sha256: "a15427bcb7bc7aaffd3f7d5507a455155e780c62151173fadaf4435d612d3338",
+    floorX: 0.5,
+    floorW: 0.89,
   },
   squat: {
     src: "form-art/squat.webp",
@@ -1336,6 +1602,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8ad391ffd14b4dbc743bdfd2dce6b33d7b9dd24e04def43651f1149d269affe0",
     sha256: "7eab0f90500887be46a215dd0da77237b709b213b7302c63697e5419e5770933",
+    floorX: 0.44,
+    floorW: 0.46,
   },
   stairmaster: {
     src: "form-art/stairmaster.webp",
@@ -1346,6 +1614,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "7564f317c6a4493e268da1ac86f2f96496d3ff76187d37d256e61af3ebc1d158",
     sha256: "016af343839e72939abd13e24be3feeca4c3c3d76350fb9121f651ebc4b82c54",
+    floorX: 0.5,
+    floorW: 0.85,
   },
   "standing-calf-raise": {
     src: "form-art/standing-calf-raise.webp",
@@ -1356,6 +1626,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa",
     sha256: "5c3485a828eb7e90374579d4a4a39eb25aa57d96657d3003816007394bf51f31",
+    floorX: 0.71,
+    floorW: 0.49,
   },
   "straight-arm-pulldown": {
     src: "form-art/straight-arm-pulldown.webp",
@@ -1366,6 +1638,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a6cdbe21d807caab04cc9d9579e1eb67750bdba0c07b03d7885ade124c1c56db",
     sha256: "c84397430c5198e12aaa138debe408a4d5dbeab460bb0dfe5f294e4d6ff45ad5",
+    floorX: 0.51,
+    floorW: 0.93,
   },
   "sumo-deadlift": {
     src: "form-art/sumo-deadlift.webp",
@@ -1376,6 +1650,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "5e0cecc78744fa4d77a51fbe81e0dbf6f05506080af1557917f18081d02b217c",
     sha256: "cc0010eb7e055f3e42b98bccc4491c541223eda28f6c703081437ae4e78d8a7b",
+    floorX: 0.5,
+    floorW: 0.82,
   },
   "superman-hold": {
     src: "form-art/superman-hold.webp",
@@ -1386,6 +1662,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "7f236160a89b5ac2c30ddc988ff974138324ac194cb3f4b3d31adf6d5531f9b0",
     sha256: "373d4890aa33c160de533b38d5d16d042fd40259758ac29e0fb0402e291137cf",
+    floorX: 0.71,
+    floorW: 0.49,
   },
   swimming: {
     src: "form-art/swimming.webp",
@@ -1396,6 +1674,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "a36442ab3a180c24a7397b3bcd2a55a13b99843b3cb8915d8c26f9dc4611a648",
     sha256: "763a242d05b49d4cdade52e3bd3178462077c18729134872803da6641a61ddfa",
+    floorX: 0.65,
+    floorW: 0.03,
   },
   "t-bar-row": {
     src: "form-art/t-bar-row.webp",
@@ -1406,6 +1686,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "86be3eac4e67d897487fe067e7928156c11327ce1443dc298533bef8af2140e4",
     sha256: "05baeaf0e5b1b3f8a7492956308e6915b6db24daf03b7a961c22059842f097c4",
+    floorX: 0.34,
+    floorW: 0.62,
   },
   thrusters: {
     src: "form-art/thrusters.webp",
@@ -1416,6 +1698,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "51ab5df1dc025f2672951c22df00c781a74128c5572716f2f1c57e163be58372",
     sha256: "6f4683f949b282103fbce15b62bc4d2a816179ecbc1e29ddf839714ce9921d6d",
+    floorX: 0.45,
+    floorW: 0.32,
   },
   "toe-touches": {
     src: "form-art/toe-touches.webp",
@@ -1426,6 +1710,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "4e4b1587dbf68ac00e1b90c8700a0757488d98b623996ab51020c876e89b456a",
     sha256: "2597b5955dfb0a63178b07f616aac72ec147f7cb9de34f6ca927d6220767ab76",
+    floorX: 0.5,
+    floorW: 0.94,
   },
   "trap-bar-deadlift": {
     src: "form-art/trap-bar-deadlift.webp",
@@ -1436,6 +1722,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "207c628d2e29d21a1423b3f1bfa2d2085c816005f84389c7c7a5cd10428478b2",
     sha256: "1596f66fcae4672f0e63f56d7ac3cfe39492fb28fe8d5c1434c509612f4751b0",
+    floorX: 0.53,
+    floorW: 0.85,
   },
   treadmill: {
     src: "form-art/treadmill.webp",
@@ -1446,6 +1734,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "de9ee7dd4cb434ec0f04bfcf55ae1ade4e77ccfa179c5be7e734e200e1b316fd",
     sha256: "b11a5fdaa71d45e8502a96ff141c6ab0962ccaa3ef95848eea42f1634715a4df",
+    floorX: 0.5,
+    floorW: 0.95,
   },
   "tricep-dips": {
     src: "form-art/tricep-dips.webp",
@@ -1456,6 +1746,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8cab9532cfdff0498edc2cea56318f72fe45ba43a7cbb44c61254b6aa2f76eff",
     sha256: "19f97d7fc8011a4d26d92273fa14e3a466ce2b5a529b363744ae0c1701793e1f",
+    floorX: 0.5,
+    floorW: 0.84,
   },
   "tricep-kickback": {
     src: "form-art/tricep-kickback.webp",
@@ -1466,6 +1758,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "aa4a63087729c2988bffbe6397bdc1d0d5e3a66ffe21d2cdae60b77735016a1e",
     sha256: "75c54212be88633017b80198af05875092449774d6f5a6a2609f375f9a26140a",
+    floorX: 0.49,
+    floorW: 0.9,
   },
   "turkish-get-up": {
     src: "form-art/turkish-get-up.webp",
@@ -1476,6 +1770,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "f8322e52e2d49c6729b63b012f667140e14d263a46ec28b17df2b35a0bc990fe",
     sha256: "f9ac452e1ae771fbd7c3007175bf862fff50ccfb9244011f1d7b5f0b96087782",
+    floorX: 0.5,
+    floorW: 0.89,
   },
   "walking-dumbbell-lunges": {
     src: "form-art/walking-dumbbell-lunges.webp",
@@ -1486,6 +1782,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "3a885a41f866c8a16c5acf6abf5f9052f772b952dc2fae11e36851209d3ec4d5",
     sha256: "41f1087b4543ddeeac454c90fac1901785f8da34452c4e05f0d0feff19fbcf0d",
+    floorX: 0.49,
+    floorW: 0.91,
   },
   "weighted-chest-dip": {
     src: "form-art/weighted-chest-dip.webp",
@@ -1496,6 +1794,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "8cf13f8b5acd883aa7cf77ab5895db23afd9bc356032d78698051b6c6c5fb756",
     sha256: "19e7b3b60aea34e63b4d255d573c1e6f5432f621fbeacca81ff5d59c375f46bf",
+    floorX: 0.5,
+    floorW: 0.9,
   },
   "weighted-plank": {
     src: "form-art/weighted-plank.webp",
@@ -1506,6 +1806,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "d321f8d16d60612e96c6b131289612acd4e09930f37964b207e8483577e76d63",
     sha256: "c0c76d5b7ebfc24da52b551d8b523d4842948b3c6459497e55d04742be602ab7",
+    floorX: 0.5,
+    floorW: 0.94,
   },
   "weighted-push-ups": {
     src: "form-art/weighted-push-ups.webp",
@@ -1516,6 +1818,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "308ca48ad95b30855abcf289d5c324a21adcdd14aaa81915581b5f2bd330ea69",
     sha256: "76b57a3a53ef2ca91c54029a8f6f88c08c75fbab6317efb0142dd288226d0f65",
+    floorX: 0.49,
+    floorW: 0.91,
   },
   "zercher-squat": {
     src: "form-art/zercher-squat.webp",
@@ -1526,6 +1830,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "7404d17ac511aa64af915ce5ec7866914862db577f770798f977b54d57c37ed5",
     sha256: "9fe2ab1a8b5646f891f4514b2709c216c702fe67d41f65f13be35321096f63be",
+    floorX: 0.47,
+    floorW: 0.41,
   },
   "zottman-curl": {
     src: "form-art/zottman-curl.webp",
@@ -1536,5 +1842,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     sourceSha256:
       "c365331a769547652d3cd824f5fb923b69ad180e2d39bfae8c32bd4c81ba4867",
     sha256: "8bb66b667b2b6d6588378414a41a36a07dbae94c0548aa72b132d2f4352c1578",
+    floorX: 0.55,
+    floorW: 0.67,
   },
 };

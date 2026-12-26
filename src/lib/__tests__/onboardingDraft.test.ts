@@ -362,6 +362,7 @@ describe("a recent race (adaptive paces §10.2)", () => {
       recentRaceDistance: "10k",
       recentRaceMinutes: "48",
       recentRaceSeconds: "",
+      recentRaceAge: "3_to_12_months",
     });
     saveOnboardingDraft(UID_A, answered);
     expect(loadOnboardingDraft(UID_A, MAX_STEP)).toEqual(answered);
@@ -380,6 +381,7 @@ describe("a recent race (adaptive paces §10.2)", () => {
       { recentRaceHours: 2 },
       { recentRaceMinutes: 48 },
       { recentRaceSeconds: null },
+      { recentRaceAge: "yesterday" },
     ]) {
       expect(
         isValidDraft(
@@ -460,7 +462,9 @@ describe("the health-details agreement", () => {
     // DS12 call 2: the sport, asked first, numbered last for the same
     // reason, so a draft saved before it resumes where it was.
     expect(ONBOARDING_STEP_IDS[HEALTH_CONSENT_STEP + 1]).toBe("sport");
-    expect(MAX_STEP).toBe(HEALTH_CONSENT_STEP + 1);
+    // The race or the ongoing plan, numbered last again.
+    expect(ONBOARDING_STEP_IDS[HEALTH_CONSENT_STEP + 2]).toBe("run_plan");
+    expect(MAX_STEP).toBe(HEALTH_CONSENT_STEP + 2);
   });
 
   it("resumes on the agreement's own step", () => {

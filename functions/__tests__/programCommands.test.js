@@ -589,6 +589,22 @@ describe("preconditionless commands", () => {
     });
   });
 
+  it('setManualRunCompletion takes "Did you run all of it?" with a mark of its own', () => {
+    const mark = {
+      kind: "setManualRunCompletion",
+      commandId: CMD_ID,
+      runDayId: "run-1",
+      completed: true,
+    };
+    for (const ranAll of ["all", "some", "short"])
+      expect(assertClientProgramCommand({ ...mark, ranAll })).toMatchObject({
+        ranAll,
+      });
+    expectRejected({ ...mark, ranAll: "yes" });
+    expectRejected({ ...mark, ranAll: "all", completed: false });
+    expectRejected({ ...mark, ranAll: "all", savedRunId: "saved-run-1" });
+  });
+
   // Widened from skipped-only when `restoreRunDay` migrated to the boundary
   // (SESSION-RESTORE-01). These are the two USER-initiated transitions; the
   // completed_* states stay engine-only, which is what this still pins.
@@ -672,6 +688,13 @@ describe("every declared client kind round-trips", () => {
         // calls onto one atomic command that snapshots what it replaced.
         "applyEaseWeek",
         "revertEaseWeek",
+        // D1: "My week is crowded" takes runs out of the week, one command
+        // each way.
+        "applyCrowdedWeek",
+        "revertCrowdedWeek",
+        // D4: Sunday's long run on the Monday after, and back.
+        "carryRunToMonday",
+        "undoCarriedRun",
       ])
     );
   });
@@ -818,12 +841,12 @@ function undefinedPaths(value, path = "") {
   );
 }
 
-function apply(command, state, profile) {
+function apply(command, state, profile, now = NOW) {
   return applyProgramCommand({
     state: state || baseState(),
     profile: profile || {},
     command,
-    now: NOW,
+    now,
   });
 }
 
@@ -1375,6 +1398,190 @@ describe("training block start/release (Blk2)", () => {
   });
 });
 
+describe("carryRunToMonday and undoCarriedRun (D4)", () => {
+  const long = {
+    id: "long",
+    dayIndex: 0,
+    date: "2026-03-08",
+    weekKey: "2026-03-02",
+    templateId: "long_12k",
+    type: "long",
+    status: "planned",
+    completed: false,
+  };
+  const monday = { ...long, id: "mon", dayIndex: 1, date: "2026-03-09" };
+  Object.assign(monday, {
+    weekKey: "2026-03-09",
+    templateId: "easy_30",
+    type: "easy",
+  });
+  const rolled = () => ({
+    ...baseState(),
+    runDays: [monday],
+    runWeekHistory: [{ weekKey: "2026-03-02", runDays: [long] }],
+  });
+  const send = (kind, state, at) =>
+    apply(
+      { kind, commandId: CMD, runDayId: "long", timeZone: "Europe/London" },
+      state,
+      {},
+      Date.parse(at)
+    ).state;
+
+  it("puts the run on Monday from either day, and back", () => {
+    const waiting = { ...baseState(), runDays: [long] };
+    const tomorrow = send("carryRunToMonday", waiting, "2026-03-08T20:00:00Z");
+    expect(tomorrow.runDays[0]).toMatchObject({
+      date: "2026-03-09",
+      weekKey: "2026-03-02",
+      carried: { from: "2026-03-08" },
+    });
+    const today = send("carryRunToMonday", rolled(), "2026-03-09T08:00:00Z");
+    expect(today.runDays).toHaveLength(1);
+    expect(today.runDays[0]).toMatchObject({
+      id: "long",
+      weekKey: "2026-03-09",
+      carried: { inPlaceOf: { id: "mon" } },
+    });
+    const back = send("undoCarriedRun", today, "2026-03-09T09:00:00Z");
+    expect(back.runDays).toEqual([monday]);
+    expect(back.runWeekHistory[0].runDays[0].date).toBe("2026-03-08");
+  });
+
+  it("makes the week lighter with the runs the app names, and gives them back", () => {
+    const hard = {
+      ...monday,
+      id: "thu",
+      dayIndex: 4,
+      date: "2026-03-12",
+      templateId: "tempo_30",
+      type: "tempo",
+    };
+    const state = { ...rolled(), runDays: [monday, hard] };
+    const carry = (runSwaps) =>
+      apply(
+        {
+          kind: "carryRunToMonday",
+          commandId: CMD,
+          runDayId: "long",
+          timeZone: "Europe/London",
+          runSwaps,
+        },
+        state,
+        {},
+        Date.parse("2026-03-09T08:00:00Z")
+      ).state;
+    const today = carry([{ runDayId: "thu", templateId: "easy_30" }]);
+    expect(today.runDays[1]).toMatchObject({
+      id: "thu",
+      templateId: "easy_30",
+      userOverride: "easy_30",
+    });
+    const back = send("undoCarriedRun", today, "2026-03-09T09:00:00Z");
+    expect(back.runDays).toEqual([monday, hard]);
+    // Never into a race.
+    const raced = carry([{ runDayId: "thu", templateId: "race_10k" }]);
+    expect(raced.runDays[1]).toEqual(hard);
+  });
+
+  it("moves a leg session off the Monday when the phone lets the lifts move", () => {
+    const lift = (dayName, movementCategory) => ({
+      dayName,
+      completed: false,
+      exercises: [{ exerciseId: dayName, movementCategory }],
+    });
+    const workouts = [
+      lift("Lower", "knee_dominant"),
+      lift("Upper", "horizontal_push"),
+    ];
+    const state = { ...rolled(), workouts };
+    const profile = {
+      weekSchedule: [
+        { day: 1, type: "lift" },
+        { day: 4, type: "lift" },
+        { day: 0, type: "run" },
+      ],
+    };
+    const carry = (over) =>
+      apply(
+        {
+          kind: "carryRunToMonday",
+          commandId: CMD,
+          runDayId: "long",
+          timeZone: "Europe/London",
+          ...over,
+        },
+        state,
+        profile,
+        Date.parse("2026-03-09T08:00:00Z")
+      ).state;
+    const names = (next) => next.workouts.map((day) => day.dayName);
+    expect(names(carry({}))).toEqual(["Lower", "Upper"]);
+    expect(names(carry({ movesLifts: false }))).toEqual(["Lower", "Upper"]);
+    const today = carry({ movesLifts: true });
+    expect(names(today)).toEqual(["Upper", "Lower"]);
+    const undo = (over) =>
+      apply(
+        {
+          kind: "undoCarriedRun",
+          commandId: CMD,
+          runDayId: "long",
+          timeZone: "Europe/London",
+          ...over,
+        },
+        today,
+        profile,
+        Date.parse("2026-03-09T09:00:00Z")
+      ).state;
+    const back = undo({ movesLifts: true });
+    expect(back.workouts).toMatchObject(workouts);
+    expect("placeBeforeRace" in back.workouts[0]).toBe(false);
+    // Not under a lift open on the phone, which says nothing of them.
+    expect(names(undo({}))).toEqual(["Upper", "Lower"]);
+    expectHttps(() => undo({ movesLifts: "yes" }), "invalid-argument");
+    expectHttps(() => carry({ movesLifts: "yes" }), "invalid-argument");
+  });
+
+  it("is Monday only: refused from Tuesday, and the run can't move on", () => {
+    expectHttps(
+      () => send("carryRunToMonday", rolled(), "2026-03-10T08:00:00Z"),
+      "failed-precondition"
+    );
+    const today = send("carryRunToMonday", rolled(), "2026-03-09T08:00:00Z");
+    expectHttps(
+      () =>
+        apply(
+          {
+            kind: "moveRunDay",
+            commandId: CMD,
+            runDayId: "long",
+            targetDayIndex: 3,
+          },
+          today
+        ),
+      "failed-precondition"
+    );
+  });
+
+  it("carries only the run's id and the zone", () => {
+    for (const kind of ["carryRunToMonday", "undoCarriedRun"]) {
+      expectRejected({ kind, commandId: CMD_ID });
+      expectRejected({
+        kind,
+        commandId: CMD_ID,
+        runDayId: "long",
+        date: "2026-03-09",
+      });
+      expectRejected({
+        kind,
+        commandId: CMD_ID,
+        runDayId: "long",
+        timeZone: "Mars",
+      });
+    }
+  });
+});
+
 describe("moveRunDay (RUN-RESCHEDULE-01)", () => {
   const SCHEDULE = [
     { day: 0, type: "rest" },
@@ -1453,6 +1660,44 @@ describe("moveRunDay (RUN-RESCHEDULE-01)", () => {
     // run-2 already sits on day 4.
     expectHttps(
       () => apply(move(4), weekState(), { weekSchedule: SCHEDULE }),
+      "failed-precondition"
+    );
+  });
+
+  it("swaps with the run named on that day (D4)", () => {
+    const now = Date.parse("2026-03-02T12:00:00Z");
+    const swap = { ...move(4), swapWithId: "run-2" };
+    const profile = { weekSchedule: SCHEDULE };
+    const { state } = apply(swap, weekState(), profile, now);
+    expect(
+      state.runDays.map((rd) => [rd.id, rd.date, rd.movedFromDate, rd.status])
+    ).toEqual([
+      ["run-1", "2026-03-05", "2026-03-03", "planned"],
+      ["run-2", "2026-03-03", "2026-03-05", "planned"],
+    ]);
+    const refused = (command, s) =>
+      expectHttps(() => apply(command, s, profile, now), "failed-precondition");
+    // Another run has the day now, or none has.
+    refused({ ...swap, swapWithId: "run-9" }, weekState());
+    refused({ ...move(1), swapWithId: "run-2" }, weekState());
+    // Done, by its status or by hand, or a race.
+    for (const extra of [
+      { status: "completed_exact" },
+      { type: "race" },
+      { carried: { from: "2026-03-01" } },
+    ]) {
+      const s = weekState();
+      Object.assign(s.runDays[1], extra);
+      refused(swap, s);
+    }
+    refused(swap, {
+      ...weekState(),
+      manualCompletions: { "run-2": { completedAt: 1 } },
+    });
+    // The other run would land on a day gone by.
+    expectHttps(
+      () =>
+        apply(swap, weekState(), profile, Date.parse("2026-03-04T12:00:00Z")),
       "failed-precondition"
     );
   });
@@ -1996,6 +2241,20 @@ describe("run-day commands", () => {
     expect(state.manualCompletions["run-1"]).toEqual({
       completedAt: NOW,
       savedRunId: "saved-run-1",
+    });
+  });
+
+  it('setManualRunCompletion keeps the answer to "Did you run all of it?"', () => {
+    const { state } = apply({
+      kind: "setManualRunCompletion",
+      commandId: CMD,
+      runDayId: "run-1",
+      completed: true,
+      ranAll: "some",
+    });
+    expect(state.manualCompletions["run-1"]).toEqual({
+      completedAt: NOW,
+      ranAll: "some",
     });
   });
 
@@ -3929,6 +4188,162 @@ describe("undo preserves decisions made after the reduction", () => {
       2000
     ).state;
     expect(s.runDays.map((r) => r.templateId)).toEqual(["tempo_40", "6x1k"]);
+  });
+});
+
+/**
+ * D1: a crowded week takes the named runs out and changes none of them, so
+ * putting them back needs no snapshot. What it must keep hold of: a run
+ * done or skipped by hand since, the day a run was moved to, the session it
+ * was swapped to, and the order it is undone in beside an easier week.
+ */
+describe("crowded week commands (D1)", () => {
+  const run = (id, over) => ({
+    id,
+    dayIndex: 2,
+    templateId: "easy_30",
+    type: "easy",
+    status: "planned",
+    completed: false,
+    date: "2999-01-02",
+    weekKey: WEEK_KEY,
+    ...over,
+  });
+  const week = () => ({
+    ...baseState(),
+    runDays: [
+      run("run-1", {
+        userOverride: "easy_40",
+        templateId: "easy_40",
+        movedFromDate: "2999-01-01",
+      }),
+      run("run-2", { templateId: "tempo_40", type: "tempo" }),
+      run("run-3", { templateId: "long_16k", type: "long" }),
+    ],
+  });
+  let ids = 0;
+  const at = (state, kind, over) =>
+    applyProgramCommand({
+      state,
+      profile: {},
+      command: {
+        kind,
+        commandId: `cmd_crowded_${String(++ids).padStart(6, "0")}`,
+        ...(kind.endsWith("Week")
+          ? { expectedWeekNumber: 5, expectedWeekKey: WEEK_KEY }
+          : {}),
+        ...over,
+      },
+      now: NOW + ids,
+    }).state;
+  const cut = (state, ...runDayIds) =>
+    at(state, "applyCrowdedWeek", { runDayIds });
+  const statuses = (state) => state.runDays.map((rd) => rd.status);
+
+  it("skips the named runs with the reason, and leaves the rest", () => {
+    const state = cut(week(), "run-1");
+    expect(state.runDays[0]).toEqual({
+      ...week().runDays[0],
+      status: "skipped",
+      skipReason: "crowded",
+    });
+    expect(state.runDays.slice(1)).toEqual(week().runDays.slice(1));
+  });
+
+  it("puts them back with their move and their swap", () => {
+    const back = at(cut(week(), "run-1", "run-2"), "revertCrowdedWeek");
+    expect(back.runDays).toEqual(week().runDays);
+  });
+
+  it("leaves a run done by hand, or skipped on the day, as it is", () => {
+    const skipped = at(week(), "transitionRunDay", {
+      runDayId: "run-2",
+      to: "skipped",
+    });
+    const done = {
+      ...skipped,
+      manualCompletions: { "run-1": { completedAt: "2999-01-02T08:00:00Z" } },
+    };
+    const state = cut(done, "run-1", "run-2", "run-3");
+    expect(state.runDays[0].status).toBe("planned");
+    expect(state.runDays[1]).not.toHaveProperty("skipReason");
+    expect(state.runDays[2].skipReason).toBe("crowded");
+    // The undo is of this cut: the run skipped on the day stays skipped.
+    expect(statuses(at(state, "revertCrowdedWeek"))).toEqual([
+      "planned",
+      "skipped",
+      "planned",
+    ]);
+  });
+
+  it("refuses race week, another week, a cut of nothing and an empty undo", () => {
+    const race = week();
+    race.runDays[2] = run("race", { templateId: "half_race", type: "race" });
+    expect(() => cut(race, "run-1")).toThrow(/Race week/);
+    expect(() =>
+      at(week(), "applyCrowdedWeek", {
+        runDayIds: ["run-1"],
+        expectedWeekKey: "2020-01-06",
+      })
+    ).toThrow();
+    expect(() => cut(week(), "nobody")).toThrow(/None of those runs/);
+    expect(() => at(week(), "revertCrowdedWeek")).toThrow(/no runs to put/);
+    for (const runDayIds of [undefined, [], "run-1", [1]]) {
+      expectRejected({
+        kind: "applyCrowdedWeek",
+        commandId: CMD_ID,
+        expectedWeekNumber: 5,
+        expectedWeekKey: "2026-11-30",
+        runDayIds,
+      });
+    }
+  });
+
+  it("drops the reason when one run is put back from its own day", () => {
+    const state = at(cut(week(), "run-1"), "transitionRunDay", {
+      runDayId: "run-1",
+      to: "planned",
+    });
+    expect(state.runDays[0]).toEqual(week().runDays[0]);
+    // Skipped on the day after that, it is a skip like any other.
+    expect(
+      at(state, "transitionRunDay", { runDayId: "run-1", to: "skipped" })
+        .runDays[0]
+    ).not.toHaveProperty("skipReason");
+  });
+
+  it("drops it too when the run is done after all", () => {
+    const state = at(cut(week(), "run-1"), "setManualRunCompletion", {
+      runDayId: "run-1",
+      completed: true,
+    });
+    expect(state.runDays[0]).toMatchObject({ status: "planned" });
+    expect(state.runDays[0]).not.toHaveProperty("skipReason");
+    expect(state.manualCompletions).toHaveProperty("run-1");
+  });
+
+  it("an easier week undone around a cut keeps the cut, and the plan's own run", () => {
+    const swaps = [{ runDayId: "run-2", templateId: "easy_30" }];
+    const eased = at(week(), "applyEaseWeek", { runSwaps: swaps });
+    const undone = at(cut(eased, "run-2"), "revertEaseWeek");
+    expect(undone.runDays[1]).toMatchObject({
+      templateId: "tempo_40",
+      status: "skipped",
+      skipReason: "crowded",
+    });
+    expect(at(undone, "revertCrowdedWeek").runDays).toEqual(week().runDays);
+  });
+
+  it("an easier week undone does not bring back a cut already undone", () => {
+    const swaps = [{ runDayId: "run-3", templateId: "long_10k" }];
+    const eased = at(cut(week(), "run-2"), "applyEaseWeek", {
+      runSwaps: swaps,
+    });
+    const back = at(eased, "revertCrowdedWeek");
+    const undone = at(back, "revertEaseWeek");
+    expect(statuses(undone)).toEqual(["planned", "planned", "planned"]);
+    expect(undone.runDays[1]).not.toHaveProperty("skipReason");
+    expect(undone.runDays[2].templateId).toBe("long_16k");
   });
 });
 

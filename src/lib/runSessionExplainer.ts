@@ -11,6 +11,11 @@
  * plan context is missing (freeform runs, extras, legacy docs).
  */
 import {
+  easingBackFrom,
+  steppingUpFrom,
+  type RaceBehind,
+} from "@/features/program/recoveryRace";
+import {
   getPhaseForWeek,
   isRoadDistance,
   isUltraDistance,
@@ -22,6 +27,7 @@ import {
   isTimeTrialTemplateId,
   RUN_TEMPLATES,
 } from "@/lib/workoutTemplates";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { longRunDistanceLabel } from "@/lib/runLabels";
 
@@ -66,20 +72,34 @@ export interface SessionExplainerInput {
  * Whether a run on `dateKey` belongs to the recovery after race day: the
  * plan is recovering on that day (`isInRecoveryOn`) and the day comes
  * after the race. A day of race week before the race is race week's still,
- * however the plan stands now.
+ * however the plan stands now. So does one in the two weeks a plan for the
+ * next race keeps easy after a marathon or longer (`easingBackFrom`), and in
+ * the ones that step back up after them.
  */
 export function isRecoveryRunDay(
   runPlan:
     | {
+        mode?: string | null;
         phase?: string | null;
         recoveryEndDate?: string | null;
         raceGoal?: { targetDate?: string } | null;
+        recoveryRace?: RaceBehind | null;
       }
     | null
     | undefined,
   dateKey: string | null | undefined
 ): boolean {
-  if (!dateKey || !isInRecoveryOn(runPlan, dateKey)) return false;
+  if (!dateKey) return false;
+  // A plan for the next race, in the weeks it keeps easy after a marathon.
+  const weekKey = localWeekKey(parseLocalDate(dateKey));
+  const race =
+    easingBackFrom(runPlan, weekKey) ?? steppingUpFrom(runPlan, weekKey);
+  if (race)
+    return (
+      dateKey > race.targetDate &&
+      dateKey < (runPlan?.raceGoal?.targetDate ?? "9999")
+    );
+  if (!isInRecoveryOn(runPlan, dateKey)) return false;
   const raceDay = runPlan?.raceGoal?.targetDate;
   return !raceDay || dateKey > raceDay;
 }
@@ -147,6 +167,11 @@ const MEDIUM_LONG_IDS = new Set(["easy_60", "easy_75", "easy_90"]);
 /** Run24 (4): the plan's benchmark session, in a race plan or not. */
 const TIME_TRIAL_WHY =
   "It finds your paces from what you can run now, and Tropos offers them after it.";
+
+/** B1: hard repeats by time, in a race plan or not: why they are not the
+ *  distances other plans print. */
+const TIMED_REPEATS_WHY =
+  "Hard repeats raise the pace you can hold. These go by time, so they fit your pace.";
 
 /** A new runner's run-walk (Run20 (5)), in any week of any plan. The last
  *  has one run, and no walks between. */
@@ -286,12 +311,15 @@ export function runSessionExplainer(
   if (type === "tempo") {
     return "A tempo builds how long you can hold a sustained, even pace. The tempo blocks get longer through the plan.";
   }
+  if (type === "intervals" && config?.intervals?.workDuration) {
+    return TIMED_REPEATS_WHY;
+  }
   if (type === "intervals") {
     return "Short, fast repeats raise the pace you can race at. The recovery between reps is part of the session, not a failure of it.";
   }
   // Easy family.
   if (isMediumLong) {
-    return "The week’s medium-long run: extra easy distance midweek, so the long run isn’t the whole week.";
+    return "A medium-long run: extra easy distance between your long runs, so the long run isn’t the whole week.";
   }
   if (isStrides) {
     return "Easy day with strides: relaxed 20-second accelerations that keep your speed. Not a hard session.";
@@ -345,6 +373,7 @@ function rollingSessionWhy(
       return "Hill repeats build strength and power for running. The jog back down is part of the session.";
     if (config?.repeatsAt === "feel")
       return "A light fartlek: faster running by feel, at little cost.";
+    if (config?.intervals?.workDuration) return TIMED_REPEATS_WHY;
     const workM = config?.intervals?.workDistance;
     const short = typeof workM === "number" && workM < 1000;
     if (fasterAt5k)
@@ -357,7 +386,7 @@ function rollingSessionWhy(
   }
   if (!isEasyFamily) return null;
   if (MEDIUM_LONG_IDS.has(templateId))
-    return "The week’s medium-long run: extra easy running midweek, so the long run isn’t carrying the whole week.";
+    return "A medium-long run: extra easy running between your long runs, so the long run isn’t carrying the whole week.";
   if (templateId.endsWith("_strides"))
     return "Easy day with strides: relaxed 20-second accelerations keep leg speed awake at almost no cost. Not a hard session.";
   if (rolling.opening)

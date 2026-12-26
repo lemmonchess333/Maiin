@@ -10,6 +10,10 @@ import type { SavedRun } from "./savedRuns";
 import type { ClaimState } from "./scheduledRunCompletion";
 import { getCompletionKind } from "./scheduledRunCompletion";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
+import { getScheduledRunStatus, skippedRunLabel } from "./scheduledRunStatus";
+import { nameWithOffer } from "./offeredTrial";
+import { isLongScheduledRun } from "./runSpacing";
+import { isScheduledRaceRunDay } from "./workoutTemplates";
 import { resolveTrainingWindow } from "./trainingResolver";
 import { beforeStart, planStartDayKey } from "./startDay";
 import { LIFT_DAY_STATUS_LABEL } from "@/features/program/liftDayStatus";
@@ -253,7 +257,7 @@ export function buildTrainingPlanWorkspace({
             ? "Marked complete"
             : "Completed"
         : day.run.status === "skipped"
-          ? "Skipped"
+          ? skippedRunLabel(planned)
           : day.run.status === "race_no_show"
             ? "Race not recorded"
             : isPast
@@ -273,9 +277,12 @@ export function buildTrainingPlanWorkspace({
       activities.push({
         id: `planned-run:${planned.id ?? day.dateKey}`,
         kind: "run",
-        title: day.run.template
-          ? runTemplateName(day.run.template.name, unit)
-          : runTypeTitle(planned.type),
+        title: nameWithOffer(
+          day.run.template
+            ? runTemplateName(day.run.template.name, unit)
+            : runTypeTitle(planned.type),
+          done ? null : planned
+        ),
         meta: [label, dose].filter(Boolean).join(" · "),
         href: claimedRun
           ? `/run/${encodeURIComponent(claimedRun.id)}`
@@ -335,6 +342,23 @@ export function buildTrainingPlanWorkspace({
     latest.meta = [LIFT_DAY_STATUS_LABEL.missed, latest.meta]
       .filter(Boolean)
       .join(" · ");
+  }
+  // D4: with other runs still to do this week, the long run is the one to
+  // keep, as a crowded week keeps it (`crowdedWeek`). A Tropos heuristic.
+  // Race week keeps the race, and an ultra's pair its first.
+  const open = days
+    .filter((day) => day.dateKey >= todayKey)
+    .flatMap((day) => day.activities)
+    .filter(({ runDay, completed }) =>
+      runDay ? !completed && getScheduledRunStatus(runDay) === "planned" : false
+    );
+  if (
+    weekKey === localWeekKey(parseLocalDate(todayKey)) &&
+    open.length > 1 &&
+    !open.some(({ runDay }) => isScheduledRaceRunDay(runDay!))
+  ) {
+    const long = open.find(({ runDay }) => isLongScheduledRun(runDay!));
+    if (long) long.meta = `${long.meta} · Keep this one`;
   }
   const nextIndex = nextUpIndex(programState);
   const week = trainingWeek({

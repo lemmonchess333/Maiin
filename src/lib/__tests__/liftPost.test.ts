@@ -74,12 +74,12 @@ describe("liftPost", () => {
     expect(bench).toEqual({
       name: "Bench Press",
       exerciseId: "bench-press",
-      summary: "3×8×60 kg",
+      summary: "3 × 60 kg × 8",
       setCount: 3,
       targetReps: 8,
       targetWeightKg: 60,
     });
-    expect(plank.summary).toBe("2×60 s × 20 kg");
+    expect(plank.summary).toBe("2 × 20 kg × 60 s");
   });
 
   it("reads a measured clock in whole minutes and whole seconds", () => {
@@ -177,8 +177,8 @@ describe("liftPostRows — every post in the feed", () => {
       liftPost(AUTHOR, LIFT, { visibility: "public" }).exercises
     );
     expect(rows.map((row) => row.summary)).toEqual([
-      "3×8×60 kg",
-      "2×60 s × 20 kg",
+      "3 × 60 kg × 8",
+      "2 × 20 kg × 60 s",
     ]);
     expect(rows[0].structured).toEqual({
       setCount: 3,
@@ -196,7 +196,7 @@ describe("liftPostRows — every post in the feed", () => {
     expect(rows).toEqual([
       {
         name: "Bench Press",
-        summary: "2×8×60 kg",
+        summary: "2 × 60 kg × 8",
         structured: { setCount: 2, targetReps: 8, targetWeightKg: 60 },
       },
     ]);
@@ -217,12 +217,12 @@ describe("liftPostRows — every post in the feed", () => {
       liftPostRows([
         { name: "Push-Ups", setCount: 3, targetReps: 12, targetWeightKg: 0 },
       ])[0].summary
-    ).toBe("3×12 BW");
+    ).toBe("3 × 12 BW");
   });
 
   it("skips what is not a row, and reads no rows from no list", () => {
-    expect(liftPostRows([null, "Bench", 3, { summary: "3×5" }])).toEqual([
-      { name: "Exercise", summary: "3×5", structured: null },
+    expect(liftPostRows([null, "Bench", 3, { summary: "3 × 5" }])).toEqual([
+      { name: "Exercise", summary: "3 × 5", structured: null },
     ]);
     expect(liftPostRows(undefined)).toEqual([]);
     expect(liftPostRows({ name: "Bench" })).toEqual([]);
@@ -255,9 +255,9 @@ describe("an exercise with no set done", () => {
       "Face Pull",
     ]);
     expect(rows.map((row) => row.summary)).toEqual([
-      "2×8×42.5 kg",
-      "2×10×40 kg",
-      "2×15×15 kg",
+      "2 × 42.5 kg × 8",
+      "2 × 40 kg × 10",
+      "2 × 15 kg × 15",
     ]);
   });
 
@@ -374,7 +374,7 @@ describe("a lift post read in lb", () => {
         {
           name: "Bench Press",
           exerciseId: "bench-press",
-          summary: "3×8×60 kg",
+          summary: "3 × 60 kg × 8",
           setCount: 3,
           targetReps: 8,
           targetWeightKg: 60,
@@ -382,7 +382,7 @@ describe("a lift post read in lb", () => {
       ],
       "lbs"
     );
-    expect(rows[0].summary).toBe("3×8×132.3 lb");
+    expect(rows[0].summary).toBe("3 × 132.3 lb × 8");
     expect(rows[0].structured?.targetWeightKg).toBe(60);
   });
 
@@ -610,7 +610,7 @@ describe("liftPostLead: what a lift post's card leads with (owner, 2026-11-28)",
   it("is null for a post with no figures to lead with", () => {
     expect(
       liftPostLead({
-        exercises: [{ name: "Bench Press", summary: "3×8×60 kg" }],
+        exercises: [{ name: "Bench Press", summary: "3 × 60 kg × 8" }],
         moments: [],
       })
     ).toBeNull();

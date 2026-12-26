@@ -308,16 +308,16 @@ describe("RunPlanSettings", () => {
   it("says when a new runner's plan can't build to the race (R14c)", () => {
     addHalfTenWeeksOut("new");
     expect(
-      screen.getByText(/You can run-walk it, or choose a later date\./)
+      screen.getByText(/Walk breaks are fine in a race\./)
     ).toHaveTextContent(
-      /^Your plan builds to about \d+ min of running by then, and a half marathon takes about 2 h 30 min\./
+      /^Your plan builds to about \d+ min of running by then, and a half marathon takes about 2 h 30 min to 3 h\./
     );
   });
 
   it("says nothing of it to someone who runs already (R14c)", () => {
     addHalfTenWeeksOut("occasional");
     expect(screen.getByText("Good runway")).toBeInTheDocument();
-    expect(screen.queryByText(/You can run-walk it/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Walk breaks are fine/)).not.toBeInTheDocument();
   });
 
   it("saves a weekly goal without a race, scheduled rows or an adherence target", async () => {
@@ -490,6 +490,134 @@ describe("RunPlanSettings", () => {
     });
   });
 
+  /* C2: the numbers given at setup, months old, were what a new race or one
+     moved past four weeks started from. */
+  describe("a race moved past four weeks", () => {
+    const back = (days: number) => addLocalDays(new Date(), -days);
+    const baseline = {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes: 120,
+      longestRunMinutes: 45,
+      confirmedAt: localDateString(back(70)),
+      source: "self_reported",
+    } as const;
+    const goal = { distance: "10k" as const, targetDate: RACE_TARGET_DATE };
+    const profile = (uid: string) =>
+      ({
+        ...baseProfile,
+        uid,
+        runFrequency: "regular",
+        runMode: "race_prep",
+        weeklyRunDaysTarget: 4,
+        raceGoal: goal,
+        runningBaseline: baseline,
+      }) as UserProfile;
+    const block = () =>
+      ({
+        workouts: [],
+        runDays: [],
+        runPlan: {
+          mode: "race_prep",
+          currentWeek: 8,
+          totalWeeks: 12,
+          raceGoal: goal,
+        },
+      }) as unknown as ProgramState;
+    const move = (days: number) =>
+      fireEvent.change(screen.getByLabelText("Target date"), {
+        target: {
+          value: localDateString(
+            addLocalDays(parseLocalDate(RACE_TARGET_DATE), days)
+          ),
+        },
+      });
+    const line = (text: string) => (_: string, node: Element | null) =>
+      node?.tagName === "P" && node.textContent === text;
+
+    beforeEach(() => {
+      recorded.runs = [0, 7, 14, 21].flatMap((week) =>
+        [
+          { days: 1, minutes: 50, km: 9 },
+          { days: 3, minutes: 40, km: 7 },
+          { days: 5, minutes: 90, km: 15 },
+        ].map(({ days, minutes, km }) => ({
+          id: `run-${week}-${days}`,
+          distance: km * 1000,
+          duration: minutes * 60,
+          completedAt: back(week + days),
+          avgPace: (minutes * 60) / km,
+          elevationGain: 0,
+          calories: 0,
+          activityType: "run",
+          relativeEffort: null,
+        }))
+      );
+    });
+    afterEach(() => {
+      recorded.runs = [];
+    });
+
+    it("starts from the block they leave, says so and saves it", async () => {
+      renderPage(profile("moved-owner"), undefined, { programState: block() });
+      expect(
+        screen.getByText(
+          line(
+            "Starting from your running: about 120 min a week, longest run 45 min."
+          )
+        )
+      ).toBeInTheDocument();
+      move(35);
+      expect(
+        screen.getByText(
+          (_, node) =>
+            node?.tagName === "P" &&
+            /^Starts from your last block: first long run 1\d km, about 1[5-9]\d min in the first week\.$/.test(
+              node.textContent ?? ""
+            )
+        )
+      ).toBeInTheDocument();
+      // They ran 15 km; a 10K's plan builds to 12.
+      expect(
+        screen.getByText(
+          /Shorter than your last block’s long runs, because this plan needs less\./
+        )
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Save .*plan/ }));
+      await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+      expect(sentPayload().profileUpdates.runningBaseline).toEqual({
+        ...baseline,
+        weeklyMinutes: 180,
+        longestRunMinutes: 72,
+        longestRunKm: 12,
+        confirmedAt: localDateString(),
+        source: "recorded",
+      });
+    });
+
+    it("keeps the block, and its start, within four weeks", () => {
+      renderPage(profile("nudged-owner"), undefined, {
+        programState: block(),
+      });
+      move(28);
+      expect(screen.queryByText(/Starts from your last block/)).toBeNull();
+    });
+
+    it("keeps a start the person changes here", () => {
+      renderPage(profile("changed-owner"), undefined, {
+        programState: block(),
+      });
+      move(35);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.change(screen.getByLabelText("Minutes a week"), {
+        target: { value: "150" },
+      });
+      expect(screen.getByLabelText("Minutes a week")).toHaveValue(150);
+      expect(screen.getByLabelText("Longest run, min")).toHaveValue(72);
+      expect(screen.queryByText(/Starts from your last block/)).toBeNull();
+    });
+  });
+
   it("clears the stored starting point through the atomic plan save", async () => {
     renderPage({
       ...baseProfile,
@@ -518,7 +646,7 @@ describe("RunPlanSettings", () => {
      is a race, on the same coral segmented control as Distance, where two
      cards named the stored modes ("Freeform", "Race prep") and the chosen
      one wore a hand-mixed coral wash. */
-  /* Calm 2-deep Settings rows for Running goal: keeps coral active edge
+  /* Calm 2-deep Settings rows for Running goal: keeps the app's one picked edge
      and accessible description without generic stock-photo clutter, while
      preserving the real bound race's editorial place thumbnail. */
   it("asks whether there is a race in a calm grouped radio list", () => {
@@ -527,9 +655,13 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "Just log runs" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    // A ring: the outline it had was taken off a tapped card by the
-    // global :focus rule, so the chosen row draws a coral inset ring.
-    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
+    // Picked looks as every picked option does (`optionTile`): the ink ring
+    // and tick, never a coral one: coral says running, and each row here is
+    // about it. A ring, since the global :focus rule takes an outline off a
+    // tapped card.
+    expect(noRace.className).toMatch(/(^| )ring-primary( |$)/);
+    expect(noRace.className).not.toMatch(/running/);
+    expect(noRace.querySelector(".bg-primary svg")).not.toBeNull();
     // The fact is the row's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     // No generic stock photos inside 2-deep Settings when unbound.
@@ -572,15 +704,15 @@ describe("RunPlanSettings", () => {
       );
       expect(selected).toHaveLength(1);
       expect(
-        selected[0].className.includes("bg-segment-selected") ||
-          selected[0].querySelector(".bg-segment-selected") !== null,
+        selected[0].className.includes("bg-segment-thumb") ||
+          selected[0].querySelector(".bg-segment-thumb") !== null,
         name
       ).toBe(true);
     }
   });
 
   /* One heading tier for the page. Its groups opened three ways: a 16px
-     bold heading, a 14px medium label ("Goal time", "Run days / week",
+     bold heading, a 14px medium label ("Goal time", "Run days per week",
      "Long-run volume") and a 12px caption ("Distance"), and two of them
      sat in cards of their own while the rest sat bare. Every group now
      opens with the compact SectionHeading and none is boxed. */
@@ -651,17 +783,28 @@ describe("RunPlanSettings", () => {
     expect("climbM" in sentPayload().profileUpdates.raceGoal!).toBe(false);
   });
 
-  it("opens every race-prep group with the compact section heading", () => {
+  it("asks the goal, the race, the week and how hard it is, each over its own fields", () => {
     renderPage({ ...baseProfile, weeklyWorkoutsTarget: 3 } as UserProfile);
     pickRacePrep();
+    const groups = ["Running goal", "Your race", "Your week", "How hard it is"];
+    for (const name of groups) {
+      const heading = screen.getByRole("heading", { name });
+      expect(heading.className, name).toContain("text-h3 font-semibold");
+    }
+    const order = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(order.filter((name) => groups.includes(name ?? ""))).toEqual(groups);
+    expect(order.indexOf("Goal time (optional)")).toBeLessThan(
+      order.indexOf("Your week")
+    );
     for (const name of [
-      "Running goal",
       "Distance",
       "Race name (optional)",
       "Target date",
       "Total climb (optional)",
       "Goal time (optional)",
-      "Run days / week",
+      "Run days per week",
       "Time for running",
       "Your running starting point",
       "Long-run volume",
@@ -681,7 +824,7 @@ describe("RunPlanSettings", () => {
       "The longest your runs can be. Race day stays as planned.",
       "Your recent running. The plan climbs from it each week.",
       "How long your longest runs get.",
-      "How much tempo and interval work each week has.",
+      "How much faster running each week has.",
     ]) {
       expect(screen.getByText(line)).toBeInTheDocument();
       expect(line.length).toBeLessThanOrEqual(60);
@@ -771,7 +914,7 @@ describe("RunPlanSettings", () => {
     expect(screen.queryByText(/Target date/i)).not.toBeInTheDocument();
     pickRacePrep();
     expect(screen.getByText(/Target date/i)).toBeInTheDocument();
-    expect(screen.getByText(/Run days \/ week/i)).toBeInTheDocument();
+    expect(screen.getByText(/Run days per week/i)).toBeInTheDocument();
   });
 
   it("saving a race goal commits ONE atomic payload with mode, goal and plan together", async () => {
@@ -1065,6 +1208,45 @@ describe("RunPlanSettings", () => {
     ).toBeNull();
   });
 
+  it("B8: says what the choice taken gives, and turns off one that changes nothing, with the reason", async () => {
+    renderPage({
+      ...baseProfile,
+      weeklyRunDaysTarget: 3,
+      weeklyRunsTarget: 3,
+    } as UserProfile);
+    pickRacePrep();
+    const date = screen.getByLabelText(/Target date/i) as HTMLInputElement;
+    fireEvent.change(date, { target: { value: RACE_TARGET_DATE } });
+    const knob = within(
+      screen.getByRole("radiogroup", { name: "Plan intensity" })
+    );
+    expect(
+      await screen.findByText(
+        "Harder is off. Three run days have room for one faster run. Four have room for two."
+      )
+    ).toBeInTheDocument();
+    expect(knob.getByRole("radio", { name: "Harder" })).toBeDisabled();
+    expect(screen.getByText("1 faster run a week.")).toBeInTheDocument();
+    expect(screen.getByText(/^Longest run \d+ km\.$/)).toBeInTheDocument();
+
+    fireEvent.click(knob.getByRole("radio", { name: "Gentler" }));
+    expect(
+      await screen.findByText(/^1 faster run every other week/)
+    ).toBeInTheDocument();
+  });
+
+  it("B8: keeps a saved choice selected when it no longer changes the plan", async () => {
+    renderPage({ ...baseProfile, runDifficulty: "harder" } as UserProfile);
+    fireEvent.click(screen.getByRole("radio", { name: "Ongoing plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /Build to 10K/ }));
+    expect(
+      await screen.findByText(
+        "Harder makes no difference here. With no race date, a week holds one faster run at most."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Harder" })).toBeChecked();
+  });
+
   it("D14: knobs hidden in freeform (nothing scheduled to tune)", () => {
     renderPage(baseProfile);
     expect(screen.queryByText("Long-run volume")).not.toBeInTheDocument();
@@ -1126,6 +1308,37 @@ describe("RunPlanSettings", () => {
       "aria-pressed",
       "true"
     );
+  });
+
+  it("D3: ?runDays=3 opens on three run days, and saves nothing by itself", () => {
+    const five = {
+      ...baseProfile,
+      runMode: "race_prep",
+      raceGoal: {
+        distance: "half",
+        targetDate: localDateString(addLocalDays(new Date(), 90)),
+      },
+      weeklyRunDaysTarget: 5,
+      weeklyRunsTarget: 5,
+    } as typeof baseProfile;
+    const { unmount } = renderPage(five, "/settings/run-plan");
+    const days = () =>
+      screen.getByRole("button", { name: "Decrease run days" })
+        .nextElementSibling?.textContent;
+    expect(days()).toBe("5");
+    unmount();
+    renderPage(five, "/settings/run-plan?runDays=3");
+    expect(days()).toBe("3");
+    // What the offer changed, said beside it, until it is changed again.
+    const note = () =>
+      screen.queryByText(
+        (_, node) =>
+          node?.tagName === "P" &&
+          node.textContent === "Changed from 5 to 3. Save to use it."
+      );
+    expect(note()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Increase run days" }));
+    expect(note()).toBeNull();
   });
 
   it("A2: a goal time rides the raceGoal and shows the feasibility register", async () => {

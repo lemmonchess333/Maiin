@@ -8,13 +8,17 @@ import { rollingGoalForRace } from "@/features/program/rollingPlan";
 import type { Goal } from "@/features/program/programTypes";
 import {
   HEALTH_CONSENT_STEP,
+  RUN_PLAN_STEP,
   SPORT_STEP,
   type OnboardingDraft,
   type OnboardingActivity,
 } from "./onboardingDraft";
 import { resolveOnboardingRunMode } from "./onboardingRunMode";
 import { MIN_RACE_RUN_DAYS } from "./raceGoalPlanner";
-import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
+import {
+  newRunnerRunDays,
+  STARTER_MOST_RUNS_A_WEEK,
+} from "@/features/program/starterPlan";
 import { liftUnitForBodyWeight } from "./liftLoad";
 import { sexFromAnswer } from "./sex";
 
@@ -79,12 +83,22 @@ export function buildOnboardingPlan(
       : null;
   // A race plan, and a plan with no race date, need at least two run days
   // a week (Pgm7 A7); the starter goal takes two or three (Run9).
-  const weeklyRunDays =
+  const chosenRunDays =
     runMode === "freeform" && !rollingGoal
       ? 0
       : runMode === "starter"
         ? Math.min(STARTER_MOST_RUNS_A_WEEK, Math.max(2, draft.weeklyRunDays))
         : Math.max(MIN_RACE_RUN_DAYS, draft.weeklyRunDays);
+  // C3: someone new to running may pick as few days as their first plan
+  // runs (`newRunnerRunDays`), and the days picked are then their run days.
+  const weeklyRunDays =
+    draft.trainingDays?.length &&
+    newRunnerUntil(draft.runFrequency, currentDate)
+      ? Math.min(
+          chosenRunDays,
+          Math.max(newRunnerRunDays(chosenRunDays), draft.trainingDays.length)
+        )
+      : chosenRunDays;
   // Eng1 call 2: the days that usually suit them, when they picked some;
   // "Lay it out for me" leaves the default week. Days that cannot hold the
   // week leave it too (setup asks for enough before it moves on).
@@ -165,7 +179,19 @@ export function onboardingActivity(
  *  order with the retired preview (6) before the review. Step numbers are
  *  ids, not places: the sport (9) comes first, and the agreement to store
  *  health details (8) before the limitations (4) and About you (5). */
-const SETUP_ORDER = [SPORT_STEP, 0, 1, 3, 2, HEALTH_CONSENT_STEP, 4, 5, 6, 7];
+const SETUP_ORDER = [
+  SPORT_STEP,
+  0,
+  1,
+  3,
+  RUN_PLAN_STEP,
+  2,
+  HEALTH_CONSENT_STEP,
+  4,
+  5,
+  6,
+  7,
+];
 
 /** Whether a draft saved on `saved` had got past `step`, where both are
  *  steps about the body or after them (5 onwards): the agreement is not
@@ -178,12 +204,18 @@ export function savedPastStep(saved: number, step: number): boolean {
  *  omitted. The sport is asked first (9, DS12 call 2), and Running first
  *  skips the lifting goal (0) and the lifting week (1). The agreement to
  *  store health details (8, Priv1 call 1) comes before the first body
- *  question: a lifter's limitations (4), or About you's numbers (5). */
-export function onboardingFlow(activity: OnboardingActivity): number[] {
+ *  question: a lifter's limitations (4), or About you's numbers (5).
+ *  `runPlan` is a race or an ongoing plan chosen on the running step (3): it
+ *  has its own screen straight after (10). */
+export function onboardingFlow(
+  activity: OnboardingActivity,
+  runPlan = false
+): number[] {
   return [
     SPORT_STEP,
     ...(activity !== "running" ? [0, 1] : []),
     ...(activity !== "lifting" ? [3] : []),
+    ...(activity !== "lifting" && runPlan ? [RUN_PLAN_STEP] : []),
     ...(activity !== "running" ? [2] : []),
     HEALTH_CONSENT_STEP,
     ...(activity !== "running" ? [4] : []),

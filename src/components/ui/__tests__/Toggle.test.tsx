@@ -6,8 +6,8 @@ import { Toggle } from "../Toggle";
 /**
  * The switch's knob slides when the switch is tapped, and only then: a state
  * that arrives with the page just shows (Pol1). jsdom draws nothing, so the
- * track and knob are given the places a phone draws them, the knob 5px from
- * the track's left edge when off (border and padding) and 20px when on.
+ * track and knob are given the places a phone draws them, the knob 3px from
+ * the track's left edge when off and 23px when on.
  */
 
 const TRACK_LEFT = 100;
@@ -19,8 +19,8 @@ function placeTrackAndKnob() {
       const on =
         this.closest('[role="switch"]')?.getAttribute("aria-checked") ===
         "true";
-      const isKnob = this.className.includes("size-[16px]");
-      const left = isKnob ? TRACK_LEFT + (on ? 20 : 5) : TRACK_LEFT;
+      const isKnob = this.className.includes("size-[22px]");
+      const left = isKnob ? TRACK_LEFT + (on ? 23 : 3) : TRACK_LEFT;
       return {
         left,
         right: left,
@@ -67,8 +67,8 @@ describe("Toggle's knob", () => {
     expect(animate).toHaveBeenCalledTimes(1);
     expect(animate).toHaveBeenCalledWith(
       [
-        { transform: "translateX(-15px) scale(1, 1)" },
-        { transform: "translateX(-6.3px) scale(1.32, 0.9)", offset: 0.45 },
+        { transform: "translateX(-20px) scale(1, 1)" },
+        { transform: "translateX(-8.4px) scale(1.32, 0.9)", offset: 0.45 },
         { transform: "none" },
       ],
       { duration: 200, easing: "cubic-bezier(0.77, 0, 0.175, 1)" }
@@ -81,8 +81,8 @@ describe("Toggle's knob", () => {
 
     expect(animate).toHaveBeenCalledWith(
       [
-        { transform: "translateX(15px) scale(1, 1)" },
-        { transform: "translateX(6.3px) scale(1.32, 0.9)", offset: 0.45 },
+        { transform: "translateX(20px) scale(1, 1)" },
+        { transform: "translateX(8.4px) scale(1.32, 0.9)", offset: 0.45 },
         { transform: "none" },
       ],
       expect.anything()

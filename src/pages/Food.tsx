@@ -58,7 +58,7 @@ import {
 } from "@/lib/nlFoodParser";
 import type { ParsedFood, FoodSuggestion } from "@/lib/nlFoodParser";
 import { modelNumber, parseModelNumber, safeNum } from "@/lib/foodParseHelpers";
-import { BookOpen, Pencil, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 const FoodAnalyzer = lazyRetry(() => import("@/components/FoodAnalyzer"));
 /* The sheets a tap opens load with the tap, not with the page: Food's
@@ -129,6 +129,11 @@ import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
 import FoodHeroCard from "@/components/food/FoodHeroCard";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
+import MetabolismCard from "@/components/food/MetabolismCard";
+import MyFoodsRow from "@/components/food/MyFoodsRow";
+import PlanLevelOffer from "@/components/food/PlanLevelOfferCard";
+import RaceCutOffer from "@/components/food/RaceCutOfferCard";
+import { StepActivityOffer } from "@/components/food/StepActivityOfferCard";
 import FoodLogFlight from "@/components/food/FoodLogFlight";
 import { useFoodLogFlight } from "@/hooks/useFoodLogFlight";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
@@ -2516,7 +2521,7 @@ export default function Food() {
         actions={<FoodTargetsLink />}
         banner={<FoodOfflineBanner />}
       >
-        {mealsError ? readError : <FoodSkeleton />}
+        {mealsError ? readError : <FoodSkeleton header={false} />}
       </PageShell>
     );
   }
@@ -2553,7 +2558,7 @@ export default function Food() {
         <m.div
           data-testid="food-hero-swipe-zone"
           data-no-page-swipe
-          className="space-y-4 touch-pan-y"
+          className="food-day-card space-y-4 touch-pan-y"
           style={{ x: daySwipe.offsetX }}
           {...daySwipe.bindProps}
         >
@@ -2867,17 +2872,6 @@ export default function Food() {
           </div>
         </Card>
       )}
-      {finishLeft && (
-        <FinishDayRow
-          count={finishFoods.length}
-          onOpen={() => {
-            trackFoodEvent("food_fits_opened", {
-              itemCount: finishFoods.length,
-            });
-            setFinishOpen(true);
-          }}
-        />
-      )}
       {finishOpen && finishLeft && (
         <Suspense fallback={null}>
           <FinishDaySheet
@@ -3006,7 +3000,7 @@ export default function Food() {
           mealSlotFor, shown in each row's caption, and moved via the
           row's edit sheet. Targeting a slot for NEW logs stays on the
           composer pills. */}
-      <m.div variants={pageItemVariant} className="space-y-3">
+      <m.div variants={pageItemVariant} className="space-y-4">
         {/* Keyed by day, as the hero above is: a new day is a new list,
             not the old day's rows folding away among the new ones, sliding
             in from the direction stepped on the date bar. */}
@@ -3057,6 +3051,38 @@ export default function Food() {
             </Button>
           )}
 
+        {/* What comes and goes is under the diary, so the day's meals start
+            on the first screen and nothing arriving late moves them
+            (§14ay). */}
+        {finishLeft && (
+          <FinishDayRow
+            count={finishFoods.length}
+            foods={finishFoods.map((s) => s.food.name)}
+            onOpen={() => {
+              trackFoodEvent("food_fits_opened", {
+                itemCount: finishFoods.length,
+              });
+              setFinishOpen(true);
+            }}
+          />
+        )}
+        {/* A plan that now holds more or less training than the target counts
+            offers the target that fits it (G1), for every account. With
+            nothing to ask, someone losing weight through a race build whose
+            running leaves little is offered a slower cut (G2). Then a target
+            under what the body uses at rest is said, with a slower pace
+            (`LowTargetLine`), and last week's steps are set against the
+            activity level the target assumes (whole-app grill Q31): an offer
+            of the level they fall in. The steps' offer is the phone's only;
+            never on the web. */}
+        {isToday && (
+          <PlanLevelOffer targets={dailyTargets}>
+            <RaceCutOffer targets={dailyTargets}>
+              <StepActivityOffer targets={dailyTargets} />
+            </RaceCutOffer>
+          </PlanLevelOffer>
+        )}
+
         {/* Water for the day on screen, past days included (Mob2, call
             2). Isolated: a failed water read costs this row, not the
             diary above it. */}
@@ -3067,25 +3093,16 @@ export default function Food() {
         </SectionErrorBoundary>
 
         {uid && (
-          <Button
-            variant="secondary"
-            fullWidth
-            onClick={() => {
+          <MyFoodsRow
+            count={keptFoodCount}
+            onOpen={() => {
               haptic("light");
               setMyFoodsOpen(true);
             }}
-          >
-            <BookOpen className="size-4" aria-hidden="true" />
-            <span>
-              My foods &amp; recipes
-              {keptFoodCount > 0 && (
-                <span className="ml-1.5 font-mono tabular-nums text-muted-foreground">
-                  ({keptFoodCount})
-                </span>
-              )}
-            </span>
-          </Button>
+          />
         )}
+
+        {isToday && <MetabolismCard targets={dailyTargets} />}
       </m.div>
 
       {/* The page's one Pro offer, under the diary (owner, 28 November

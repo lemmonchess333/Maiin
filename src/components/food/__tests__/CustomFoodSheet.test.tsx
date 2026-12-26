@@ -106,13 +106,18 @@ describe("CustomFoodSheet", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save food" }));
 
-    await waitFor(() =>
-      expect(mocks.toast.error).toHaveBeenCalledWith(
-        "Protein oats is already in your pantry.",
-        expect.anything()
-      )
+    // Under the name it is about, and gone once the name is changed.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Protein oats is already in My foods."
     );
+    expect(mocks.toast.error).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    const field = screen.getByLabelText("Name");
+    expect(field).toHaveAccessibleDescription(
+      "Protein oats is already in My foods."
+    );
+    fireEvent.change(field, { target: { value: "Protein oats 2" } });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("blocks invalid negative figures before saving", () => {

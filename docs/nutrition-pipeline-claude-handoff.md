@@ -71,11 +71,51 @@ plan's ordinary week, and never returns less than the lift days gave.
 
 - Setup, Food's offer, the steps' offer and Settings all read that one
   function, over the one reading of the plan (`plannedTraining.ts`).
-- The same sum says the lift days' level is about 230 kcal a day high at
-  four lift days and 690 at six. **Left alone on purpose**: lowering
-  lifters' food is the owner's call.
+- **A lifter's level keeps the lift days' step** (batch 5, 25 December 2026,
+  proposed). The sum's own ordinary day outside training (1.2 times rest) is
+  under nearly everyone measured: 890 adults read by doubly labelled water
+  had a median day of 1.63, a quarter under 1.49 and a tenth under 1.40,
+  their exercise included (SACN, Dietary Reference Values for Energy, 2011,
+  table 10). So the 230 and 690 kcal "high" that batch 4 printed for four and
+  six lift days overstate it. Three to five days are left alone. At six or
+  more the level comes down one step, very active to active, unless the week
+  reaches it from the median day: with some running, or at about an hour and
+  a half a session.
+- It stays an estimate. No study of lifters by doubly labelled water was
+  found, lifting's cost is itself under-measured, and only the learned
+  target (Pro) corrects either way.
 - The target never moves by itself. A plan that asks for another level is
-  offered on Food, and only where the person did not pick the level.
+  offered on Food, and only where the person did not pick the level. A lower
+  target is never offered to someone losing weight: how fast they lose says
+  whether the level is right. Where the plan is the same and only the app's
+  count of it changed, the card says that, with the difference, and no lower
+  target's button stands out over keeping the one there is.
+
+## A target under what the body uses at rest is said once (batch 5, 25 December 2026, proposed)
+
+Losing 0.5 kg a week takes 550 kcal off the day, more than a quiet day's
+moving about, so a pace picked in setup can leave the target under resting
+burn. `src/lib/lowTarget.ts` decides who that is, and Food and Settings,
+Nutrition say it in one plain line with the slower pace one tap away. On Food
+it is a card under the diary, where the other offers are (§14ay).
+
+- **No floor at resting burn.** It is a comparison of two estimates, and a
+  floor there would refuse 0.5 kg a week to most people who train little.
+- **One rule with the race build's offer** (`foodAfterTraining.ts`): the
+  target on its own, or with a seventh of the plan's ordinary week taken off
+  where that is at least a fifth of resting burn. The way back after a race
+  (`resumeCutOffer`) is weighed by it too, so it offers the old pace, or the
+  fastest one this line would not then call too low, or nothing.
+  The 1,200 floor stands and the target never moves by itself.
+- No calorie figure, no warning colour, no verdict: the app does not know
+  who is pregnant or has had an eating disorder, so the words are written
+  for a reader who has. The only thing offered is more food.
+- "Keep this pace" is remembered for that pace and slower ones, and Settings
+  reads it too.
+- Not in a taper, not where the race build's question about the same pace is
+  the one to ask (`useRaceCutOffer`'s `owns`), not for a typed target on
+  Food. At a BMI of 35 or more only on the 1,200 floor or more than a tenth
+  under rest (Tropos heuristics).
 
 ## Deliberately NOT fixed — do not "finish" these without a decision
 

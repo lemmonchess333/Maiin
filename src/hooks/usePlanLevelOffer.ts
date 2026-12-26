@@ -7,6 +7,7 @@ import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
+import { cutRateKg } from "@/lib/raceBuildCut";
 import type { ActivityLevel } from "@/lib/tdee";
 import {
   planLevelMove,
@@ -46,6 +47,9 @@ export interface PlanLevelOffer {
 
 export interface UsePlanLevelOffer {
   offer: PlanLevelOffer | null;
+  /** Whether there is an ask is not known yet: the plan's week is still
+   *  being worked out, or the last answer read. */
+  reading: boolean;
   accept: () => Promise<void>;
   keep: () => Promise<void>;
 }
@@ -66,7 +70,11 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
   const today = useLocalDateKey();
   const asks = !!profile && profile.activityLevelSource !== "chosen";
   const { program } = useTrainingFuelData(asks ? uid : null, today);
-  const { planned } = usePlannedTraining(asks ? profile : null, program, today);
+  const { planned, pending } = usePlannedTraining(
+    asks ? profile : null,
+    program,
+    today
+  );
 
   const found = useMemo(() => {
     if (!asks || !profile || !planned || planned.lastWeeksOnly) return null;
@@ -77,6 +85,11 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
     // As the steps' offer: not one that would also move the goal phase, or
     // one the calorie floor swallows.
     if (!next.keepsPhase || next.targetCalories === currentTarget) return null;
+    // Nor a lower target to someone losing weight, whose day is short by
+    // choice already: how fast they lose says whether the level is right,
+    // and less food on top is never the app's idea.
+    if (next.targetCalories < currentTarget && cutRateKg(profile) !== null)
+      return null;
     return {
       from,
       to,
@@ -92,6 +105,8 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
     uid: string;
     ask: unknown;
   } | null>(null);
+  /** The account whose last answer could not be read. */
+  const [unreadFor, setUnreadFor] = useState<string | null>(null);
   const asking = found !== null;
   useEffect(() => {
     if (!asking || !uid) return;
@@ -107,6 +122,7 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
       .catch((err) => {
         // Unknown whether it was answered: say nothing.
         logger.error("[planLevelOffer] settings read failed", err);
+        if (alive) setUnreadFor(uid);
       });
     return () => {
       alive = false;
@@ -175,6 +191,7 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
             nextTarget: found.next.targetCalories,
           }
         : null,
+    reading: pending || (asking && kept?.uid !== uid && unreadFor !== uid),
     accept,
     keep,
   };

@@ -32,12 +32,24 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 /** ±grace (sec/km) beyond the target/band edge that still counts on-target. */
 export const ON_TARGET_TOLERANCE_S = 10;
 
+/** What a judged run's pace was, saved with it (`paceVerdictTone`). */
+export const PACE_VERDICT_TONES = [
+  "on",
+  "fast",
+  "easy-too-fast",
+  "slow",
+  "heat",
+  "hills",
+] as const;
+export type PaceVerdictTone = (typeof PACE_VERDICT_TONES)[number];
+
 export interface PaceVerdict {
   /** "heat": a hot day's run that ran slower than its pace, which is
    *  expected and not judged slow (`plannedRunVerdict`), or one adjusted to
    *  effort only; the easier-week nudge counts it neither as a miss nor as
-   *  on target. */
-  tone: "on" | "fast" | "easy-too-fast" | "slow" | "heat";
+   *  on target. "hills" (F3): the same, for a tempo over hills that ran
+   *  slower, or a run downhill that ran quicker. */
+  tone: PaceVerdictTone;
   line: string;
   /** Whether the summary shows `line`: only when the run didn't match its
    *  type (Run21 (6)). */

@@ -393,9 +393,9 @@ describe("ScanDemo's log, start to finish", () => {
     expect(screen.getByText("Log to Dinner")).toBeInTheDocument();
   });
 
-  it("gives every number its tier, with tabular figures", () => {
+  it("gives every number its tier", () => {
     /* Two tiers (DESIGN_GUIDE §4): the scan's own 720 is the figure tier,
-       the 95 in the macro line sits inline. */
+       the 95g under Carbs is an inline one. */
     const { container } = render(<ScanDemo />);
     // The element whose OWN text is the number, not one that wraps it.
     const ownText = (n: Element) =>
@@ -405,10 +405,9 @@ describe("ScanDemo's log, start to finish", () => {
         .join("")
         .trim();
     const tiers = (text: string) =>
-      Array.from(container.querySelectorAll("p, span"))
+      Array.from(container.querySelectorAll("p, span, dd"))
         .filter((n) => ownText(n) === text)
         .map((n) => {
-          expect(n.className, text).toContain("tabular-nums");
           return /\bfont-figure\b/.test(n.className)
             ? "figure"
             : /\bfont-mono\b/.test(n.className)
@@ -416,7 +415,7 @@ describe("ScanDemo's log, start to finish", () => {
               : "none";
         });
     expect(tiers("720")).toContain("figure");
-    expect(tiers("95")).toEqual(["inline"]);
+    expect(tiers("95g")).toEqual(["inline"]);
     expect(tiers("720")).not.toContain("none");
   });
 });

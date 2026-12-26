@@ -240,6 +240,9 @@ export interface RaceCockpitViewModel {
    *  (getPhaseForWeek) never emits a "Peak" phase — the rail is Base→Build→
    *  Taper→Race. */
   phaseLabel: string | null;
+  /** The plan's phases in order and how many weeks each holds, which the
+   *  season's rail is drawn from. Empty with no progress. */
+  phaseWeeks: { label: string; weeks: number }[];
   inTaper: boolean;
   compressed: boolean;
   /** The plan fell below the taper-safe floor, so its weeks are the
@@ -270,6 +273,22 @@ export interface RaceCockpitViewModel {
   noBuild: boolean;
 }
 
+/** Each phase's run of weeks, as the scheduler lays them out. */
+function racePhaseWeeks(
+  totalWeeks: number,
+  distance: RaceDistance,
+  shortBase?: boolean | null
+): { label: string; weeks: number }[] {
+  const phases: { label: string; weeks: number }[] = [];
+  for (let week = 0; week < totalWeeks; week++) {
+    const label = getRacePhaseLabel(week, totalWeeks, distance, shortBase);
+    const last = phases[phases.length - 1];
+    if (last?.label === label) last.weeks += 1;
+    else phases.push({ label, weeks: 1 });
+  }
+  return phases;
+}
+
 /**
  * Build the race-cockpit view model. Returns null when there's no race
  * goal (caller should not render the cockpit). `todayKey` is passed in
@@ -290,6 +309,9 @@ export function buildRaceCockpitViewModel(args: {
    *  the correct degenerate answer — a caller that does not know cannot claim
    *  the plan is below the floor. */
   belowFloor?: boolean;
+  /** The plan's weeks kept easy after a marathon (`easyWeeksIn`), which are
+   *  no build. */
+  easyWeeks?: number;
   todayKey: string;
 }): RaceCockpitViewModel | null {
   const {
@@ -299,6 +321,7 @@ export function buildRaceCockpitViewModel(args: {
     shortBase,
     compressed,
     belowFloor = false,
+    easyWeeks = 0,
     todayKey,
   } = args;
   if (!raceGoal) return null;
@@ -329,6 +352,9 @@ export function buildRaceCockpitViewModel(args: {
     currentWeek: currentWeek ?? null,
     totalWeeks: totalWeeks ?? null,
     phaseLabel,
+    phaseWeeks: hasProgress
+      ? racePhaseWeeks(totalWeeks!, distance, shortBase)
+      : [],
     inTaper: isCurrentWeekInTaper(
       currentWeek ?? undefined,
       totalWeeks ?? undefined,
@@ -340,7 +366,7 @@ export function buildRaceCockpitViewModel(args: {
       compressed &&
       totalWeeks != null &&
       distance in TAPER_WEEKS_BY_DISTANCE &&
-      totalWeeks - 1 - TAPER_WEEKS_BY_DISTANCE[distance] < 1,
+      totalWeeks - easyWeeks - 1 - TAPER_WEEKS_BY_DISTANCE[distance] < 1,
   };
 }
 

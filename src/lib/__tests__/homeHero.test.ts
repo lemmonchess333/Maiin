@@ -9,10 +9,13 @@ import {
   heroKicker,
   heroLead,
   heroLeadExercise,
+  liftCardNote,
   liftHeroLine,
   nextSessionLine,
   planPosition,
   runHeroLine,
+  runHeroRepeats,
+  runHeroTitle,
   weekSessions,
   type HeroExercise,
 } from "../homeHero";
@@ -329,6 +332,26 @@ describe("the lift line: today's lead lift against last time", () => {
     ).toMatchObject({ detail: "5 kg less than last time", mark: "down" });
   });
 
+  it("says a weight the plan has down on purpose is planned", () => {
+    const line = (weight: number, preDeloadWeight: number) =>
+      liftHeroLine(
+        [{ ...row({ weight }), preDeloadWeight }],
+        "kg",
+        lastOf({ "barbell-row": sets(105, 8, 8, 6) })
+      );
+    expect(line(52.5, 105)).toMatchObject({
+      detail: "52.5 kg less than last time, as planned",
+      mark: "down",
+    });
+    // A record left at the lift's own weight holds nothing down.
+    expect(line(95, 95)).toMatchObject({
+      detail: "10 kg less than last time",
+    });
+    expect(line(107.5, 110)).toMatchObject({
+      detail: "2.5 kg more than last time",
+    });
+  });
+
   it("is the last time Train's row lists, not the plan's own record", () => {
     /* The owner's Pull A (23 Nov 2026): Train's row read "Last: 60 kg ×
        10, 10" while the hero said "7.5 kg less than last time", against
@@ -516,6 +539,48 @@ describe("the lift line: today's lead lift against last time", () => {
       heroLeadExercise(pullA)?.name
     );
   });
+
+  describe("what Train's card says above the list", () => {
+    const note = (row: HeroExercise, last: LastSet[] | undefined) =>
+      liftCardNote([row], "kg", () => last);
+    const lighter = (weightKg: number, own: Partial<LighterThan> = {}) =>
+      sets(weightKg, 8, 8, 8).map((set) => ({
+        ...set,
+        lighterThan: { weightKg: 105, reps: 8, ...own },
+      }));
+
+    it("a first session's step, without the weight the list's first row has", () => {
+      expect(note(row(), undefined)).toBe(FIRST_WEIGHT_NOTE);
+      expect(note(row({ weight: 0 }), undefined)).toBe(FIRST_LIFT_STEP);
+    });
+
+    it.each([
+      ["Back at your usual weight", row({ weight: 105 })],
+      ["Climbing back to 105 kg", row({ weight: 95 })],
+      ["Last time was a lighter session", row({ weight: 95, reps: 12 })],
+    ])("why the weight goes back up: %s", (words, lift) => {
+      expect(note(lift, lighter(52.5))).toBe(words);
+    });
+
+    it("nothing the row shows by itself: more, less or the same as last time", () => {
+      expect(note(row(), sets(32.5, 8, 8))).toBeNull();
+      expect(note(row(), sets(40, 8, 8))).toBeNull();
+      expect(note(row(), sets(35, 8, 8))).toBeNull();
+      expect(
+        note(row({ weight: 97.5 }), lighter(95, { climbing: true }))
+      ).toBeNull();
+      expect(liftCardNote([], "kg", never)).toBeNull();
+    });
+
+    it("is about the first row, where the person has moved another lift there", () => {
+      const press = row({ name: "Leg press", exerciseId: "leg-press" });
+      const lastOfPress = lastOf({ "leg-press": sets(35, 8, 8) });
+      expect(liftCardNote([press, row()], "kg", lastOfPress)).toBeNull();
+      expect(liftCardNote([row(), press], "kg", lastOfPress)).toBe(
+        FIRST_WEIGHT_NOTE
+      );
+    });
+  });
 });
 
 describe("the run line: the run in its own numbers", () => {
@@ -532,6 +597,13 @@ describe("the run line: the run in its own numbers", () => {
       title: expect.stringMatching(/^\d+ min comfortably hard$/),
       detail: "An easy warm-up and cool-down",
       mark: "run",
+    });
+  });
+
+  it("the first hard session back goes by feel (F3)", () => {
+    expect(runHeroLine(template("tempo_20"), null, "km", true)).toMatchObject({
+      title: expect.stringMatching(/^\d+ min comfortably hard$/),
+      detail: "First harder run back. Go by feel.",
     });
   });
 
@@ -840,5 +912,41 @@ describe("the next session beside the week", () => {
         firstWorkout
       )
     ).toBe("Easy 5K tomorrow");
+  });
+});
+
+describe("an interval run's name on the hero", () => {
+  const withRepeats = RUN_TEMPLATES.filter((t) => runHeroRepeats(t));
+
+  it("drops the repeats its line states, and never its kind", () => {
+    const title = (name: string) => {
+      const t = RUN_TEMPLATES.find((r) => r.name === name)!;
+      return runHeroTitle(t, name);
+    };
+    expect(title("6×1K Intervals")).toBe("Intervals");
+    expect(title("4×4 min Intervals")).toBe("Intervals");
+    expect(title("8×200m Speed")).toBe("Speed");
+    expect(title("Hills 6×60s")).toBe("Hills");
+    expect(title("4×1K at 10K pace")).toBe("10K pace");
+  });
+
+  it.each(withRepeats.map((t) => [t.name, t] as const))(
+    "%s says its repeats once, in the line",
+    (name, t) => {
+      const title = runHeroTitle(t, name);
+      expect(title).toMatch(/^[A-Z0-9]/);
+      expect(title).not.toContain("×");
+      expect(runHeroLine(t, null, "km")!.title).toMatch(
+        new RegExp(`^${runHeroRepeats(t)} × `)
+      );
+    }
+  );
+
+  it("leaves every other run its own name and no shape", () => {
+    for (const t of RUN_TEMPLATES.filter((r) => !r.config.intervals)) {
+      expect(runHeroRepeats(t)).toBeNull();
+      expect(runHeroTitle(t, t.name)).toBe(t.name);
+    }
+    expect(runHeroTitle(null, "Free run")).toBe("Free run");
   });
 });

@@ -9,10 +9,11 @@
  * Variants:
  *   - primary       the same button as `neutral`: the text colour filled,
  *                   the page's colour on it (DS10)
- *   - secondary     tinted on muted surface
+ *   - secondary     a quiet fill: grey on a card, a white plate on the
+ *                   page or a sheet, set by the ground it stands on
  *   - destructive   filled --destructive (Sprint 0 token)
  *   - ghost         transparent with hover tint
- *   - outline       transparent with border
+ *   - outline       `secondary` in light, a hairline border on dark
  *   - sport         coral-solid run CTA (Start/Go) from Run7 Q4's
  *                   hierarchy. Use whenever the action's discipline is
  *                   running (`/run`, "Start", "Go"). A lift's own quieter

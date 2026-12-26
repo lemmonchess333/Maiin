@@ -11,7 +11,8 @@ import StepActivityOfferCard from "./StepActivityOfferCard";
  * sets it: not for a learned target, which already follows what the person
  * burns, not for a number they typed, and not in a race taper, whose target
  * is its own for those days. `children` is what stands here with nothing to
- * ask.
+ * ask, and nothing does until that is known: another offer drawn first was
+ * swapped for this one as a thumb went to it.
  */
 export default function PlanLevelOffer({
   targets,
@@ -43,12 +44,13 @@ function PlanLevelOfferReader({
   children?: ReactNode;
 }) {
   const { profile } = useAuth();
-  const { offer, accept, keep } = usePlanLevelOffer(currentTarget);
+  const { offer, reading, accept, keep } = usePlanLevelOffer(currentTarget);
+  if (reading) return null;
   if (!offer) return children;
   return (
     <StepActivityOfferCard
       words={planLevelOfferWords(
-        offer.planned,
+        offer,
         { now: currentTarget, next: offer.nextTarget },
         resolveDistanceUnit(profile?.preferredDistanceUnit)
       )}

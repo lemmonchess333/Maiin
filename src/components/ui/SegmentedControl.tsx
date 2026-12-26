@@ -51,6 +51,7 @@ import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { QUIET_PLATE } from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 
 /** Horizontal drag threshold (px) before a track press enters thumb-scrub mode. */
@@ -89,7 +90,10 @@ export interface SegmentedControlProps<T extends string | number> {
    *  rule 18 asks of a control row under a title (32-40pt), while each
    *  option keeps its 44pt hit area: the button stays 44 tall and the
    *  track and pill are drawn inside it. Track emphasis, fill layout only
-   *  (Train's Lift/Run switch); anything else draws the `md` track. */
+   *  (Train's Lift/Run switch); anything else draws the `md` track.
+   *  Its parts are equal until a label would be cut, then the longer
+   *  label takes what it needs, and a row too short for all of them
+   *  (large text on a narrow phone) wraps. */
   size?: "md" | "sm";
   /** Disable the whole group (e.g. a write in progress). */
   disabled?: boolean;
@@ -101,7 +105,7 @@ export interface SegmentedControlProps<T extends string | number> {
 // out, so the press would snap. The default list eases it with the
 // colours, at DESIGN_GUIDE §8's 150ms curve.
 const OPTION_BASE = [
-  "relative min-h-[44px] rounded-lg text-sm font-semibold",
+  "relative min-h-[44px] rounded-lg text-sm",
   "active:scale-[0.97] motion-safe:transition",
   "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
@@ -214,6 +218,35 @@ function SegmentedControl<T extends string | number>({
     };
   }
 
+  /** The part under the finger, or the nearest along the row it is on.
+   *  Measured, as a longer label can hold a wider part; equal parts where
+   *  nothing is laid out. */
+  function partUnder(x: number, y: number, track: DOMRect): number {
+    const parts = options.map((_, i) =>
+      btnRefs.current[i]?.getBoundingClientRect()
+    );
+    if (parts.some((part) => !part || part.width <= 0)) {
+      const share = (x - track.left) / (track.width / options.length);
+      return Math.max(0, Math.min(options.length - 1, Math.floor(share)));
+    }
+    const past = (at: number, from: number, to: number) =>
+      Math.max(from - at, 0, at - to);
+    let nearest = 0;
+    let least = Infinity;
+    parts.forEach((part, i) => {
+      if (!part) return;
+      // The row first, then the place along it.
+      const away =
+        past(y, part.top, part.bottom) * 10_000 +
+        past(x, part.left, part.right);
+      if (away < least) {
+        least = away;
+        nearest = i;
+      }
+    });
+    return nearest;
+  }
+
   function handleTrackPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
@@ -228,14 +261,7 @@ function SegmentedControl<T extends string | number>({
       drag.active = true;
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
-    const cellW = drag.rect.width / options.length;
-    const idx = Math.max(
-      0,
-      Math.min(
-        options.length - 1,
-        Math.floor((e.clientX - drag.rect.left) / cellW)
-      )
-    );
+    const idx = partUnder(e.clientX, e.clientY, drag.rect);
     if (idx !== drag.lastIndex && isOptionEnabled(idx)) {
       drag.lastIndex = idx;
       focusAndSelect(idx, false);
@@ -346,10 +372,12 @@ function SegmentedControl<T extends string | number>({
             : slim
               ? /* The track is the group's own backdrop, inset 4px top
                    and bottom of the 44pt row: 36pt, 16pt corners, so
-                   the 14pt pill 2px inside it is concentric. */
-                "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-xl before:bg-muted before:content-['']"
+                   the 14pt pill 2px inside it is concentric. In px, and
+                   the row grows with a pill that larger text makes taller,
+                   so the pill stays inside it at every size. */
+                "relative isolate flex-wrap gap-[2px] px-[2px] before:absolute before:inset-x-0 before:inset-y-[4px] before:-z-10 before:rounded-xl before:bg-track dark:before:bg-muted before:content-['']"
               : cn(
-                  "relative isolate gap-1 p-1 rounded-xl bg-muted",
+                  "relative isolate gap-1 p-1 rounded-xl bg-track dark:bg-muted",
                   layout === "fill-wrap" && "flex-wrap"
                 ),
         className
@@ -378,7 +406,13 @@ function SegmentedControl<T extends string | number>({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               OPTION_BASE,
-              slim && "flex-1 min-w-0 rounded-[14px]",
+              /* In light the picked label is bold and the rest are not: a
+                 white plate on a light track is a quiet mark on its own,
+                 so the choice is told twice. Dark's plate is not quiet. */
+              selected
+                ? "font-bold dark:font-semibold"
+                : "font-medium dark:font-semibold",
+              slim && "flex-1 min-w-fit rounded-[14px] py-[6px]",
               // The md track's corner is 16px and its inset 4px.
               !slim &&
                 emphasis !== "tabs" &&
@@ -389,16 +423,18 @@ function SegmentedControl<T extends string | number>({
                 : slim
                   ? ""
                   : layout === "fill"
-                    ? // Equal parts end a label in "…" when it no longer
-                      // fits, as iOS's own segmented control does, rather
-                      // than pushing the row off the screen at larger text
-                      // ("Analytics PRs Badges" on a 320px phone).
-                      "flex-1 min-w-0 truncate"
+                    ? // Equal parts. A label that no longer fits ends in
+                      // "…" on its own span below, as iOS's does, and never
+                      // on the button: clipping there cut the thumb off as
+                      // it slid in from the next one.
+                      "flex-1 min-w-0"
                     : layout === "fill-wrap"
                       ? // Equal parts from a zero basis, none narrower than
                         // its label: the row wraps where they can't share
-                        // it. The inset is px so it doesn't grow with text.
-                        "flex-1 min-w-max px-[8px]"
+                        // it, and a label longer than the whole row wraps
+                        // in its part rather than run out of the track. The
+                        // inset is px so it doesn't grow with text.
+                        "flex-1 min-w-fit px-[8px]"
                       : "px-4",
               emphasis === "tabs"
                 ? selected
@@ -413,30 +449,33 @@ function SegmentedControl<T extends string | number>({
                   : "text-muted-foreground hover:text-foreground"
                 : slim
                   ? selected
-                    ? "text-segment-selected-foreground"
+                    ? "text-segment-thumb-foreground"
                     : "text-muted-foreground"
                   : selected
-                    ? cn(
-                        "text-segment-selected-foreground",
-                        !animateSlide &&
-                          "bg-segment-selected segment-pill-surface"
-                      )
+                    ? layout === "wrap"
+                      ? "bg-segment-selected text-segment-selected-foreground segment-chip-surface"
+                      : cn(
+                          "text-segment-thumb-foreground",
+                          !animateSlide &&
+                            "bg-segment-thumb segment-pill-surface"
+                        )
                     : // Unselected: transparent on the shared track (fill), or
-                      // an individual muted pill when wrapped (no track behind).
+                      // a pill of its own when wrapped (no track behind).
                       layout === "wrap"
-                      ? "bg-muted text-muted-foreground"
+                      ? cn(QUIET_PLATE, "text-muted-foreground")
                       : "text-muted-foreground"
             )}
           >
             {slim ? (
               /* The pill: 32pt, its fill the selected state as on the
-                 md track. Equal parts end a label in "…" as there. */
+                 md track. Its inset is px, so larger text
+                 leaves the words the room. */
               <span
                 className={cn(
-                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[14px] px-[4px]",
+                  "relative flex min-h-[32px] w-full min-w-0 items-center justify-center rounded-[14px] px-[2px]",
                   selected &&
                     !animateSlide &&
-                    "bg-segment-selected segment-pill-surface"
+                    "bg-segment-thumb segment-pill-surface"
                 )}
               >
                 {selected && animateSlide && MotionSpan && (
@@ -445,16 +484,12 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-[14px] bg-segment-selected segment-pill-surface"
+                    className="absolute inset-0 z-0 rounded-[14px] bg-segment-thumb segment-pill-surface"
                   />
                 )}
-                {animateSlide ? (
-                  <span className="relative z-10 flex w-full min-w-0 items-center justify-center truncate">
-                    {opt.label}
-                  </span>
-                ) : (
-                  opt.label
-                )}
+                <span className="relative z-10 block min-w-0 max-w-full truncate">
+                  {opt.label}
+                </span>
               </span>
             ) : animateSlide && MotionSpan ? (
               <>
@@ -464,7 +499,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-[12px] bg-segment-selected segment-pill-surface"
+                    className="absolute inset-0 z-0 rounded-[12px] bg-segment-thumb segment-pill-surface"
                   />
                 )}
                 <span
@@ -490,6 +525,10 @@ function SegmentedControl<T extends string | number>({
                   />
                 )}
               </>
+            ) : emphasis === "track" && layout === "fill" ? (
+              <span className="block min-w-0 max-w-full truncate">
+                {opt.label}
+              </span>
             ) : (
               opt.label
             )}

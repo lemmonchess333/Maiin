@@ -21,9 +21,11 @@
  * The race date, plan weeks, and every other runDay field stay put — the
  * apply step routes each swap through overrideRunDay ("changes this day
  * only"), so next week regenerates from the plan as normal.
+ *
+ * "My week is crowded" (D1) is `crowdedWeek.ts`.
  */
 import {
-  RETIRED_RUN_TEMPLATE_IDS,
+  OFF_LADDER_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   TIME_ON_FEET_LONG_MINUTES,
   timeOnFeetLongId,
@@ -39,7 +41,7 @@ import { newRunnerTemplate } from "@/features/program/newRunner";
 /** The eased target — one convention, shared with the recovery week. */
 export const EASY_TEMPLATE_ID = "easy_30";
 
-const QUALITY_TYPES = new Set<string>(["tempo", "intervals"]);
+export const QUALITY_TYPES = new Set<string>(["tempo", "intervals"]);
 
 /**
  * The highest long run the block has held, as the plan keeps it
@@ -60,7 +62,7 @@ const KM_RUNGS: readonly RunTemplate[] = RUN_TEMPLATES.filter(
     t.type === "long" &&
     !t.config.timeOnFeet &&
     !t.config.racePaceBlocks &&
-    !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
+    !OFF_LADDER_RUN_TEMPLATE_IDS.has(t.id) &&
     typeof t.config.targetDistanceKm === "number"
 ).sort((a, b) => a.config.targetDistanceKm! - b.config.targetDistanceKm!);
 
@@ -108,6 +110,76 @@ export function easierLongRunId(
   return target && target !== templateId ? target : null;
 }
 
+/** A long run's size on its own ladder: its km, or its minutes for one
+ *  planned in time on feet. */
+export interface LongRunSize {
+  km?: number;
+  minutes?: number;
+}
+
+/**
+ * D2: the most a long run may be while something hurts, two rungs under the
+ * highest the block has held, and one under this week's own where that is
+ * lower: in a lighter week two under the highest was no shorter at all. On
+ * the long run's own ladder and never under its first rung. A Tropos
+ * heuristic: a rung is what an easier week takes off (`easierLongRunId`),
+ * and this is a second. Null for a run that is not a long one.
+ */
+export function longRunCeiling(
+  templateId: string,
+  held?: HeldLongRun | null
+): LongRunSize | null {
+  const tpl = RUN_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl || tpl.type !== "long") return null;
+  const most = (rungs: readonly number[], own: number, highest: number) => {
+    const under = (size: number, by: number) =>
+      rungs.filter((rung) => rung < size).at(-by) ?? rungs[0];
+    return Math.min(under(Math.max(own, highest), 2), under(own, 1));
+  };
+  return tpl.config.timeOnFeet
+    ? {
+        minutes: most(
+          TIME_ON_FEET_LONG_MINUTES,
+          tpl.config.targetDurationMinutes ?? 0,
+          held?.minutes ?? 0
+        ),
+      }
+    : {
+        km: most(
+          KM_RUNGS.map((t) => t.config.targetDistanceKm!),
+          tpl.config.targetDistanceKm ?? 0,
+          held?.km ?? 0
+        ),
+      };
+}
+
+/** A long run held to `ceiling`: the highest rung of its own ladder no
+ *  longer than it or than the run planned, and plain, with no race pace.
+ *  A ceiling kept in the other ladder's size says nothing. */
+export function longRunWithin(
+  templateId: string,
+  ceiling: LongRunSize
+): string {
+  const tpl = RUN_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl || tpl.type !== "long") return templateId;
+  if (tpl.config.timeOnFeet) {
+    const most = Math.min(
+      tpl.config.targetDurationMinutes ?? 0,
+      ceiling.minutes ?? Infinity
+    );
+    const rung = TIME_ON_FEET_LONG_MINUTES.filter((m) => m <= most).at(-1);
+    return rung ? timeOnFeetLongId(rung) : templateId;
+  }
+  const most = Math.min(
+    tpl.config.targetDistanceKm ?? 0,
+    ceiling.km ?? Infinity
+  );
+  return (
+    KM_RUNGS.filter((t) => t.config.targetDistanceKm! <= most).at(-1)?.id ??
+    templateId
+  );
+}
+
 export interface EasySwap {
   /** overrideRunDay key — the stable runDay id when present, else dayIndex. */
   key: string | number;
@@ -127,7 +199,10 @@ export function planEasierWeek(
   newRunnerUntil?: string | null,
   /** The highest long run the block has held (`RunPlan.blockInputs`), for
    *  the long run's rung (`easierLongRunId`). */
-  heldLong?: HeldLongRun | null
+  heldLong?: HeldLongRun | null,
+  /** A3: the day a new runner's build counts from
+   *  (`planNewRunnerBuildFrom`). */
+  newRunnerBuildFrom?: string | null
 ): EasySwap[] {
   const easyName =
     RUN_TEMPLATES.find((t) => t.id === EASY_TEMPLATE_ID)?.name ?? "Easy 30";
@@ -161,7 +236,9 @@ export function planEasierWeek(
     const newRunners = newRunnerTemplate(
       EASY_TEMPLATE_ID,
       rd.weekKey ?? "",
-      newRunnerUntil
+      newRunnerUntil,
+      null,
+      newRunnerBuildFrom
     );
     swaps.push({
       key: rd.id ?? rd.dayIndex,

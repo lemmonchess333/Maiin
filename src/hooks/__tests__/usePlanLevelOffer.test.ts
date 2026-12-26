@@ -10,6 +10,7 @@ import type { PlannedTraining } from "@/lib/trainingActivityLevel";
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   planned: null as unknown,
+  pending: false,
   updateProfile: vi.fn(),
 }));
 vi.mock("@/hooks/useLocalDateKey", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/hooks/useTrainingFuelData", () => ({
 vi.mock("@/hooks/usePlannedTraining", () => ({
   usePlannedTraining: (profile: unknown) => ({
     planned: profile ? h.planned : null,
-    pending: false,
+    pending: h.pending,
   }),
 }));
 vi.mock("@/lib/auth", () => ({
@@ -57,7 +58,13 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  deferReads,
+  rejectRead,
+  releaseRead,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 import { usePlanLevelOffer } from "../usePlanLevelOffer";
 
 const SETTINGS_DOC = "users/u1/settings/planLevelOffer";
@@ -90,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.profile = { ...RUNNER };
   h.planned = week(65);
+  h.pending = false;
   h.updateProfile.mockResolvedValue({ ok: true });
 });
 
@@ -107,9 +115,96 @@ describe("usePlanLevelOffer", () => {
     expect(h.updateProfile).not.toHaveBeenCalled();
   });
 
+  it("says it is reading until its last answer is in, or could not be", async () => {
+    deferReads();
+    const first = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(first.result.current).toMatchObject({ offer: null, reading: true });
+    act(() => void releaseRead());
+    await waitFor(() => expect(first.result.current.offer).not.toBeNull());
+    expect(first.result.current.reading).toBe(false);
+    first.unmount();
+
+    const second = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(second.result.current.reading).toBe(true);
+    act(() => void rejectRead());
+    await waitFor(() => expect(second.result.current.reading).toBe(false));
+    expect(second.result.current.offer).toBeNull();
+  });
+
+  it("is still reading while the plan's week is worked out", async () => {
+    h.planned = null;
+    h.pending = true;
+    const { result, rerender } = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: true });
+    // Worked out, and the level fits it: nothing to read, nothing to ask.
+    h.planned = week(45);
+    h.pending = false;
+    rerender();
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: false });
+  });
+
   it("asks down when a new plan holds less", async () => {
     h.planned = week(20);
     const { result } = renderHook(() => usePlanLevelOffer(2054));
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "light" })
+    );
+  });
+
+  it("asks the six-day lifter to come down a step, and Keep is remembered", async () => {
+    h.profile = {
+      ...RUNNER,
+      weightKg: 80,
+      goalWeightKg: 80,
+      activityLevel: "very_active",
+    };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    const { result } = renderHook(() => usePlanLevelOffer(2860));
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "active" })
+    );
+    await act(async () => void (await result.current.keep()));
+    expect(result.current.offer).toBeNull();
+    expect(setDocGuarded).toHaveBeenCalledWith(
+      expect.anything(),
+      { declined: "very_active>active@none" },
+      { merge: true }
+    );
+    expect(h.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("never asks someone losing weight down", async () => {
+    // Losing 0.5 kg a week, and the new plan holds less running.
+    h.profile = {
+      ...RUNNER,
+      goalWeightKg: 55,
+      weeklyRateKg: -0.5,
+      program: { goal: "cut", currentPhase: "base" },
+    };
+    h.planned = week(20);
+    const { result, rerender } = renderHook(
+      (target: number) => usePlanLevelOffer(target),
+      { initialProps: 1504 }
+    );
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // A six-day lifter who is cutting, whose level came down a step.
+    h.profile = { ...h.profile, activityLevel: "very_active" };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    rerender(1968);
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // Up is still asked, and down once the weight is where they want it.
+    h.profile = { ...h.profile, activityLevel: "light" };
+    rerender(1272);
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    h.profile = { ...RUNNER };
+    h.planned = week(20);
+    rerender(2054);
     await waitFor(() =>
       expect(result.current.offer).toMatchObject({ to: "light" })
     );

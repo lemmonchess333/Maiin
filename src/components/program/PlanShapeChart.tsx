@@ -24,7 +24,7 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 import { weekRoleNote } from "@/lib/hybridTrainingPath";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { haptic } from "@/lib/haptic";
-import { formatDuration } from "@/utils/formatters";
+import { formatDuration, keepHyphens } from "@/utils/formatters";
 import PlanShapeBars from "./PlanShapeBars";
 import {
   planWeekLifting,
@@ -105,6 +105,7 @@ export default function PlanShapeChart({
     week ?? {
       number: slot?.number ?? 1,
       phase: slot?.phase ?? null,
+      easing: slot?.easing,
       lighter: false,
     }
   );
@@ -179,7 +180,9 @@ export default function PlanShapeChart({
       </div>
       <div
         data-testid="plan-week-inspector"
-        className="rounded-xl border border-border/50 bg-muted/50 p-3 space-y-2"
+        /* The picked week, under a line in light: a box inside the card was
+           an outline, which there means "type here". */
+        className="space-y-2 border-t border-border pt-3 dark:rounded-xl dark:border dark:border-border/50 dark:bg-muted/50 dark:p-3"
       >
         {/* Wraps at large text: the total drops under the week's name
             rather than squeezing it past its box. */}
@@ -258,7 +261,7 @@ export default function PlanShapeChart({
         )}
         {roleNote && (
           <p className="text-xs leading-snug text-muted-foreground">
-            {roleNote}
+            {keepHyphens(roleNote)}
           </p>
         )}
       </div>

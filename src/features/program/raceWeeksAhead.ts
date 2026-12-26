@@ -1,3 +1,4 @@
+import { nameWithOffer, offeredTrial } from "@/lib/offeredTrial";
 import { runWeekKeyOf } from "./programMaintenance";
 /**
  * The weeks ahead of a race plan (R23, locked in Pgm8): each
@@ -52,7 +53,7 @@ import {
 } from "@/lib/workoutTemplates";
 import {
   comingBackOn,
-  returnWeeks,
+  weeksOfReturn,
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
@@ -64,6 +65,7 @@ import {
 } from "./runPlanTiming";
 import { longRunKmHeld } from "./runningBaseline";
 import { raceBlockWeek, type RaceBlockWeek } from "./weekPrescription";
+import { asIfBetter } from "./pausedRunWeek";
 import { nextRunWeek } from "./weekRollover";
 
 /** Two years of weeks: a race further out shows its first two years. */
@@ -88,6 +90,8 @@ export interface WeekHolds {
   long: OutlineRun | null;
   /** Tempo and intervals sessions, in the week's order. */
   quality: OutlineRun[];
+  /** B7: an easy run that offers a time trial: "Easy 40 or 5K time trial". */
+  offered: OutlineRun | null;
   /** A new runner's first weeks (Run20 (5)), when every run is the week's
    *  run-walk session: that session. */
   runWalk: OutlineRun | null;
@@ -170,6 +174,7 @@ export function weekHolds(
   const quality = runs.filter(
     (run) => run.template.type === "tempo" || run.template.type === "intervals"
   );
+  const offered = runs.find((run) => offeredTrial(run.day));
   const runWalk =
     !race && !long && quality.length === 0
       ? runs.find((run) => isRunWalkTemplateId(run.template.id))
@@ -178,6 +183,13 @@ export function weekHolds(
     race: race ? named(race) : null,
     long: long ? named(long) : null,
     quality: quality.map(named),
+    offered:
+      offered && offeredTrial(offered.day)?.taken === false
+        ? {
+            templateId: offered.template.id,
+            name: nameWithOffer(named(offered).name, offered.day),
+          }
+        : null,
     runWalk: runWalk ? named(runWalk) : null,
     runCount: runs.length,
   };
@@ -278,7 +290,8 @@ function walkRaceWeeks({
       longRun: longRunSizeOf(programState.runDays ?? []),
     });
   }
-  let state: ProgramState = programState;
+  // D2: a paused plan's weeks, as if it were better on Monday.
+  let state: ProgramState = asIfBetter(programState, today, recentRuns);
   while (weeks.length < MAX_WEEKS_AHEAD) {
     const monday = addLocalDays(parseLocalDate(week), 7);
     const next = {
@@ -385,7 +398,7 @@ export function raceLongRunReach(
   const fullWeeks =
     getRaceMinWeeks(goal.distance) +
     2 +
-    (comingBack ? returnWeeks(comingBack.daysOff) : 0);
+    (comingBack ? weeksOfReturn(comingBack) : 0);
   const { km: fullKm } = longestLongRun({
     ...input,
     profile: {

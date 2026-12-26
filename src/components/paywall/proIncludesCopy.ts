@@ -33,18 +33,6 @@ export const PRO_JOB_LINES: Record<ProJob, string> = {
 
 export const PRO_INCLUDES: readonly string[] = Object.values(PRO_JOB_LINES);
 
-/** What Pro does from the first day, for the trial offer that ends setup
- *  (A6): Pro gates that need no history. The calorie target adapts from 14
- *  days of weigh-ins and meals (Q87), past a 7-day trial; readiness needs
- *  7 earlier nights in Apple Health (`MIN_BASELINE_DAYS`, `bodySignals.ts`);
- *  old charts wait on old data. A typed meal is read by Gemini for Pro
- *  alone (`Food.tsx`'s `handleNLParse`, the server's `analyzeFoodText`),
- *  from the first meal; a free account's is read on the phone. */
-export const PRO_FROM_DAY_ONE: readonly ProJob[] = [
-  "ai_meals",
-  "training_macros",
-];
-
 /** What stays free, said once under the plans on every offer. Each is
  *  ungated: lifting plans and the run tracker read no tier (a plan for a
  *  half marathon or longer past its first week is the one exception, Q85

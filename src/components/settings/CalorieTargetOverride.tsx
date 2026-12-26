@@ -44,7 +44,7 @@ export default function CalorieTargetOverride({
         {!!value && (
           <Button
             variant="secondary"
-            className="rounded-full px-3 text-xs shrink-0"
+            className="max-w-full shrink-0 rounded-full px-3 py-1 text-xs"
             onClick={() => void save(undefined)}
           >
             Reset to calculated

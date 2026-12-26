@@ -290,7 +290,14 @@ describe("longRunHoldOf", () => {
     planWeek,
     lighter,
     longKm,
-    holds: { race: null, long: null, quality: [], runWalk: null, runCount: 3 },
+    holds: {
+      race: null,
+      long: null,
+      quality: [],
+      offered: null,
+      runWalk: null,
+      runCount: 3,
+    },
   });
 
   it("holds from the first week at the top, once three weeks that are not lighter keep it", () => {

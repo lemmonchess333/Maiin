@@ -40,6 +40,12 @@ const state = vi.hoisted(() => ({
   perfWeek: null as unknown,
   insight: null as unknown,
   dismissed: new Set<string>(),
+  rebuildChanges: true,
+}));
+
+/* The engine's answer; what it works out is rebuildPreview.test.ts's. */
+vi.mock("@/features/program/rebuildPreview", () => ({
+  rebuildChangesWeek: () => state.rebuildChanges,
 }));
 
 const program = vi.hoisted(() => ({
@@ -183,6 +189,7 @@ beforeEach(() => {
   state.programState = programme();
   state.loading = false;
   state.recentLayoff = "none";
+  state.rebuildChanges = true;
   state.perfWeek = null;
   state.insight = null;
   state.dismissed = new Set();
@@ -208,11 +215,68 @@ describe("WeekAheadEnding — the week", () => {
   it("gives the week's figure and the lifts' order, not a weekday's lift", () => {
     renderEnding();
     expect(
-      screen.getByText("sessions planned, 3 lifts and 2 runs")
-        .previousElementSibling?.textContent
-    ).toBe("5");
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("5 sessions");
+    expect(screen.getByText("3 lifts and 2 runs")).toBeTruthy();
     expect(screen.getByText("Lifts in order: Push · Pull · Legs")).toBeTruthy();
     expect(screen.queryByText("Push", { selector: "li *" })).toBeNull();
+  });
+
+  it("counts the runs it draws, for a runner with no run plan", () => {
+    state.programState = programme({ runDays: undefined });
+    renderEnding();
+    const drawn = within(
+      screen.getByRole("list", { name: "Your week" })
+    ).getAllByText("Run");
+    expect(drawn).toHaveLength(2);
+    expect(
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("5 sessions");
+  });
+
+  it("marks a run a crowded week leaves out, in its dose's place (D1)", () => {
+    state.programState = programme({
+      runDays: [
+        {
+          ...runDay(1, "easy_30", "easy"),
+          status: "skipped",
+          skipReason: "crowded",
+        },
+        runDay(6, "long_10k", "long"),
+      ],
+    });
+    renderEnding();
+    expect(screen.getByText("3 lifts and 1 run")).toBeTruthy();
+    const rows = within(
+      screen.getByRole("list", { name: "Your week" })
+    ).getAllByRole("listitem");
+    expect(rows[1]).toHaveTextContent("Easy 30 · Not this week");
+    expect(rows[6]).toHaveTextContent("Long 10K · 10.0 km");
+  });
+
+  it("says the plan rests for an illness, not to train when it suits (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "ill", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding();
+    expect(screen.getByText("Rest until you’re better")).toBeTruthy();
+    expect(screen.queryByText(/Train when it suits you/)).toBeNull();
+    const list = screen.getByRole("list", { name: "Your week" });
+    expect(within(list).queryByText("Lift")).toBeNull();
+    expect(within(list).getAllByText("Rest")).toHaveLength(7);
+  });
+
+  it("says why there are no runs beside the lifts that stay (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "stopped", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding();
+    expect(
+      document.querySelector("[data-recap-hero]")?.textContent?.trim()
+    ).toBe("3 lifts");
+    expect(screen.getByText("Your runs are off")).toBeTruthy();
   });
 
   it("waits for the plan rather than show a week without its runs", () => {
@@ -302,6 +366,16 @@ describe("WeekAheadEnding — a lighter week", () => {
     expect(screen.queryByRole("region", { name: "A lighter week" })).toBeNull();
   });
 
+  it("is not offered to someone ill, whose lifts wait (D2)", () => {
+    state.programState = programme({
+      runDays: [],
+      runPlan: { pause: { kind: "ill", since: WEEK, askedWeek: WEEK } },
+    } as unknown as Partial<ProgramState>);
+    renderEnding();
+    expect(screen.getByText("Rest until you’re better")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "A lighter week" })).toBeNull();
+  });
+
   it("is not offered in a week it was set aside in", () => {
     state.dismissed = new Set(["tropos-pgm-deload-dismissed:w4"]);
     renderEnding();
@@ -323,7 +397,8 @@ describe("WeekAheadEnding — a race plan behind", () => {
     state.profile = RACE;
     state.programState = programme({
       pendingFellBehindPrompt: {
-        weekKey: WEEK,
+        // The week the check graded: the one just ended (D3).
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
         completedRatio: 0.25,
         realRunCount: 1,
         weeklyTarget: 4,
@@ -335,11 +410,13 @@ describe("WeekAheadEnding — a race plan behind", () => {
     program.realignRacePlan.mockResolvedValue({
       status: "applied",
       timing: "healthy",
-      totalWeeks: 10,
+      totalWeeks: 16,
+      weeksLeft: 10,
     });
     renderEnding();
+    // The offer waits for the engine to say a realign changes something.
     expect(
-      screen.getByRole("region", { name: "Last week didn’t go to plan" })
+      await screen.findByRole("region", { name: "Last week didn’t go to plan" })
     ).toHaveTextContent("You ran 1 of 4 planned runs.");
     fireEvent.click(screen.getByRole("button", { name: "Realign my plan" }));
     await screen.findByRole("status");
@@ -355,7 +432,9 @@ describe("WeekAheadEnding — a race plan behind", () => {
       reason: "x",
     });
     renderEnding();
-    fireEvent.click(screen.getByRole("button", { name: "Realign my plan" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Realign my plan" })
+    );
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Realign my plan" })
@@ -367,7 +446,9 @@ describe("WeekAheadEnding — a race plan behind", () => {
   it("My race moved answers the prompt and opens the race's date", async () => {
     program.dismissFellBehindPrompt.mockResolvedValue({ status: "applied" });
     renderEnding();
-    fireEvent.click(screen.getByRole("button", { name: "My race moved" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "My race moved" })
+    );
     await screen.findByText("Run plan page");
     expect(program.dismissFellBehindPrompt).toHaveBeenCalledTimes(1);
   });
@@ -375,9 +456,27 @@ describe("WeekAheadEnding — a race plan behind", () => {
   it("Keep my plan answers the prompt as its Not now does, then closes", async () => {
     program.dismissFellBehindPrompt.mockResolvedValue({ status: "applied" });
     renderEnding();
-    fireEvent.click(screen.getByRole("button", { name: "Keep my plan" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Keep my plan" })
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(program.dismissFellBehindPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("D3: offers no realign that would give the same week back", async () => {
+    state.rebuildChanges = false;
+    renderEnding();
+    expect(
+      await screen.findByRole("region", { name: "Last week didn’t go to plan" })
+    ).toHaveTextContent(
+      "This week’s runs stay as planned. If that’s too much, you can make the week easier."
+    );
+    expect(
+      screen.queryByRole("button", { name: "Realign my plan" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "My race moved" })
+    ).toBeInTheDocument();
   });
 
   it("is not offered to a plan with no race", () => {

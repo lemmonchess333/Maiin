@@ -1,7 +1,9 @@
+import { nameWithOffer } from "@/lib/offeredTrial";
 import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
 import { Check, ChevronRight, Lock, Play } from "lucide-react";
+import HeroActions from "@/components/home/HeroActions";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
@@ -11,13 +13,20 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine } from "@/lib/homeHero";
+import {
+  runHeroLine,
+  runHeroRepeats,
+  runHeroTitle,
+  type HeroLine,
+} from "@/lib/homeHero";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
   getScheduledRunStatus,
   isScheduledRunCompleted,
   isScheduledRunStartable,
+  skippedRunLabel,
 } from "@/lib/scheduledRunStatus";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
@@ -95,6 +104,7 @@ export default function RunCTACard({
   startTarget,
   easyPaceSPerKm = null,
   intervalPaceSPerKm = null,
+  firstHard = false,
   freeLine = null,
   variant = "hero",
   readiness = null,
@@ -107,6 +117,8 @@ export default function RunCTACard({
   completed?: boolean;
   /** The planned run waits on Pro (`todaySession`); Start is a free run's. */
   locked?: boolean;
+  /** F3: the first hard session back, run by feel. */
+  firstHard?: boolean;
   /** The session's dose, as `todaySession` decided it (Run21 (5)). */
   dose?: string | null;
   /** The reader's unit: a long run is named in it. */
@@ -120,7 +132,7 @@ export default function RunCTACard({
   startTarget: string;
   /** The confirmed easy pace, s/km (`planningEasyPaceSPerKm`), for the
    *  line of an easy or long run. */
-  easyPaceSPerKm?: number | null;
+  easyPaceSPerKm?: HeroEasyPace;
   /** The confirmed interval pace, s/km (`plannedIntervalPaceSPerKm`): the
    *  rest an interval session's line states (deep dive D15). */
   intervalPaceSPerKm?: number | null;
@@ -145,7 +157,9 @@ export default function RunCTACard({
     : null;
   /* A run day with no planned run yet (a new plan, or a legacy schedule)
      is a free run, the name Train's Run tab gives the same choice. */
-  const runLabel = runSessionName(tmpl, racePace, unit, "Free run");
+  const planned = runSessionName(tmpl, racePace, unit, "Free run");
+  // The trial an easy run offers is a choice until it is being run.
+  const runLabel = inProgress ? planned : nameWithOffer(planned, todayRun);
 
   // HOME-ACTION-01: a terminal/reconciliation run must not relaunch the run
   // flow, so it gets no Start. No todayRun (cold-start) is startable.
@@ -155,7 +169,7 @@ export default function RunCTACard({
   const statusLabel = isCompleted
     ? "Completed"
     : status === "skipped"
-      ? "Skipped"
+      ? skippedRunLabel(todayRun)
       : "Needs review";
 
   // The hero opens today's run in Train's Run tab to look it over; Start
@@ -165,16 +179,26 @@ export default function RunCTACard({
   /* No rationale and no plan week on the hero: the plan's position is the
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
-  const meta = tmpl && dose ? dose.split(" · ") : [];
-  const line: HeroLine | null = locked
-    ? LOCKED_LINE
-    : tmpl
-      ? runHeroLine(
-          withPlannedRest(tmpl, intervalPaceSPerKm),
-          easyPaceSPerKm,
-          unit
-        )
-      : freeLine;
+  /* The run being recorded is not always the planned one: "Go easier
+     today" and a free run both start on a planned day. The card then names
+     that run, and the planned one's dose, repeats and line are not its. */
+  const other =
+    tmpl && startable && inProgress && inProgress.name !== runLabel
+      ? inProgress.name
+      : null;
+  const meta = tmpl && dose && !other ? dose.split(" · ") : [];
+  const line: HeroLine | null = other
+    ? null
+    : locked
+      ? LOCKED_LINE
+      : tmpl
+        ? runHeroLine(
+            withPlannedRest(tmpl, intervalPaceSPerKm),
+            easyPaceSPerKm,
+            unit,
+            firstHard
+          )
+        : freeLine;
 
   /* A planned run to start today reads the weather now, so the run page
      finds it known and, on a hot day, shows the run's card with its heat
@@ -189,6 +213,18 @@ export default function RunCTACard({
     [readsWeather]
   );
 
+  /* The hero's line states an interval run's repeats, so its name does not;
+     a locked run's line says why it does not start instead. */
+  const saysRepeats = variant === "hero" && !locked && !other;
+  const openLabel = tmpl ? `Open ${runLabel} in Train` : "Open today in Train";
+  const openDay = function () {
+    haptic();
+    trackHomeEvent("home_card_tapped", {
+      card: "today_run",
+      action: "details",
+    });
+    navigate(dayTarget);
+  };
   const start = function () {
     // The run starts as the Run page opens, so the voice cues are
     // unlocked here, inside the tap.
@@ -261,14 +297,16 @@ export default function RunCTACard({
           )}
           {/* The screen's one full-width filled button is neutral (DS4,
               DESIGN_GUIDE §14i): the running colour stays on the data. */}
-          <Button
-            variant="neutral"
-            className="pointer-events-auto w-full text-base"
-            onClick={start}
-          >
-            <Play className="size-4 fill-current" aria-hidden="true" />
-            Start run
-          </Button>
+          <HeroActions openLabel={openLabel} onOpen={openDay}>
+            <Button
+              variant="neutral"
+              className="pointer-events-auto w-full min-w-0 text-base"
+              onClick={start}
+            >
+              <Play className="size-4 fill-current" aria-hidden="true" />
+              Start run
+            </Button>
+          </HeroActions>
         </div>
       ) : (
         /* The compact card under the hero keeps the screen to one filled
@@ -307,25 +345,22 @@ export default function RunCTACard({
     <SessionHero
       sport="run"
       variant={variant}
-      title={runLabel}
+      title={other ?? (saysRepeats ? runHeroTitle(tmpl, runLabel) : runLabel)}
+      repeats={saysRepeats ? runHeroRepeats(tmpl) : null}
       meta={meta}
       /* The compact card draws no line, so a locked run says why here. */
       description={
-        locked && variant === "compact" ? LOCKED_LINE.title : undefined
+        locked && !other && variant === "compact"
+          ? LOCKED_LINE.title
+          : undefined
       }
       photo={runPhoto(tmpl?.type, day)}
       line={line}
       action={action}
       preview={{
-        label: tmpl ? `Open ${runLabel} in Train` : "Open today in Train",
-        onOpen: function () {
-          haptic();
-          trackHomeEvent("home_card_tapped", {
-            card: "today_run",
-            action: "details",
-          });
-          navigate(dayTarget);
-        },
+        label: openLabel,
+        onOpen: openDay,
+        hasButton: startable && !locked && !inProgress && variant === "hero",
       }}
     />
   );

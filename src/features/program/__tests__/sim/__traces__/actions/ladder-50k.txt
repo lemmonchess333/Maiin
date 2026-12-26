@@ -1,0 +1,359 @@
+ladder-50k · seed 1 · base model · 26 weeks from 2026-03-09 · race: 50k with 1500 m of climb on 2026-07-25
+runner: VDOT 42.0 · 300 min a week · 150 weeks running · entered 10000 m in 47:58
+
+w1 2026-03-09  base, plan week 1 of 20  counted 4/4  plan 278 min, long 120 min, quality 1
+  planned Tue:easy_75 · Thu:downhill_4x60s · Sat:easy_50_strides · Sun:long_time_120
+  ran     Tue easy_75 12.2 km/75 min 6:10 [on target] · Thu downhill_4x60s 5.7 km/33 min 5:47 · Sat easy_50_strides 8.3 km/50 min 6:00 [on target] · Sun long_time_120 19.7 km/120 min 6:05
+  week    278 min · 46.0 km · easy 98% · longest ×0.99 the month's
+  runner  VDOT 41.96 · fitness 298 min · easy own 5:47–6:30, prescribed 5:45–6:28
+w2 2026-03-16  base, plan week 2 of 20  counted 4/4  plan 275 min, long 120 min, quality 1
+  planned Tue:easy_75 · Thu:hills_6x30s · Sat:easy_50_strides · Sun:long_time_120
+  ran     Tue easy_75 12.4 km/75 min 6:03 [on target] · Thu hills_6x30s 5.1 km/30 min 5:50 · Sat easy_50_strides 8.4 km/50 min 5:58 [on target] · Sun long_time_120 19.9 km/120 min 6:03
+  week    275 min · 45.8 km · easy 98% · longest ×0.99 the month's
+  runner  VDOT 41.93 · fitness 296 min · easy own 5:47–6:31, prescribed 5:45–6:28
+w3 2026-03-23  base, plan week 3 of 20  counted 4/4  plan 293 min, long 135 min, quality 1
+  planned Tue:easy_75 · Thu:downhill_4x60s · Sat:easy_50_strides · Sun:long_time_135
+  ran     Tue easy_75 12.3 km/75 min 6:05 [on target] · Thu downhill_4x60s 5.6 km/33 min 5:53 · Sat easy_50_strides 8.3 km/50 min 6:03 [on target] · Sun long_time_135 22.5 km/135 min 6:01
+  week    293 min · 48.7 km · easy 98% · longest ×1.12 the month's
+  runner  VDOT 41.95 · fitness 297 min · easy own 5:47–6:31, prescribed 5:45–6:28
+w4 2026-03-30  base, plan week 4 of 20  counted 2/4  plan 250 min, long 120 min, quality 1
+  planned Tue:easy_50 · Thu:hills_6x30s · Sat:easy_50_strides · Sun:long_time_120
+  ran     Tue easy_50 8.2 km/50 min 6:08 [on target] · Thu hills_6x30s 5.1 km/30 min 5:55
+  week    80 min · 13.2 km · easy 96% · longest ×0.36 the month's
+  runner  VDOT 41.31 · fitness 263 min · easy own 5:47–6:30, prescribed 5:45–6:28
+w5 2026-04-06  build, plan week 5 of 20  counted 4/4  plan 301 min, long 150 min, quality 1
+  planned Tue:easy_60 · Thu:climbs_3x5min · Sat:easy_50_strides · Sun:long_time_150
+  ran     Tue easy_60 9.7 km/60 min 6:11 [on target] · Thu climbs_3x5min 7.2 km/41 min 5:40 · Sat easy_50_strides 8.3 km/50 min 6:01 [on target] · Sun long_time_150 24.6 km/150 min 6:06
+  week    301 min · 49.8 km · easy 95% · longest ×1.09 the month's
+  runner  VDOT 41.47 · fitness 271 min · easy own 5:51–6:35, prescribed 5:45–6:28
+w6 2026-04-13  build, plan week 6 of 20  counted 4/4  plan 311 min, long 150 min, quality 1
+  planned Tue:easy_75 · Thu:hills_6x60s · Sat:easy_50_strides · Sun:long_time_150
+  ran     Tue easy_75 12.4 km/75 min 6:04 [on target] · Thu hills_6x60s 6.3 km/36 min 5:43 · Sat easy_50_strides 8.3 km/50 min 6:02 [on target] · Sun long_time_150 24.3 km/150 min 6:11
+  week    311 min · 51.2 km · easy 98% · longest ×0.99 the month's
+  runner  VDOT 41.63 · fitness 279 min · easy own 5:50–6:34, prescribed 5:45–6:28
+w7 2026-04-20  build, plan week 7 of 20  counted 4/4  plan 324 min, long 165 min, quality 1
+  planned Tue:easy_60 · Thu:climbs_4x5min · Sat:easy_50_strides · Sun:long_time_165
+  ran     Tue easy_60 9.6 km/60 min 6:14 [on target] · Thu climbs_4x5min 8.7 km/49 min 5:36 · Sat easy_50_strides 8.2 km/50 min 6:06 [on target] · Sun long_time_165 26.5 km/165 min 6:13
+  week    324 min · 53.1 km · easy 93% · longest ×1.08 the month's
+  runner  VDOT 41.80 · fitness 289 min · easy own 5:49–6:33, prescribed 5:45–6:28
+w8 2026-04-27  build, plan week 8 of 20  counted 4/4  plan 257 min, long 120 min, quality 1
+  planned Tue:easy_50 · Thu:downhill_5x60s · Sat:easy_50_strides · Sun:long_time_120
+  ran     Tue easy_50 8.0 km/50 min 6:14 [on target] · Thu downhill_5x60s 6.2 km/37 min 5:58 · Sat easy_50_strides 8.2 km/50 min 6:06 [on target] · Sun long_time_120 19.2 km/120 min 6:15
+  week    257 min · 41.6 km · easy 98% · longest ×0.72 the month's
+  runner  VDOT 41.74 · fitness 286 min · easy own 5:48–6:32, prescribed 5:45–6:28
+w9 2026-05-04  build, plan week 9 of 20  counted 3/4  plan 339 min, long 180 min, quality 1
+  planned Tue:easy_60 · Thu:climbs_4x5min · Sat:easy_50_strides · Sun:long_time_180
+  ran     Tue easy_60 9.6 km/60 min 6:16 [on target] · Thu climbs_4x5min 8.6 km/49 min 5:43 · Sat easy_50_strides 8.3 km/50 min 6:03 [on target]
+  week    159 min · 26.4 km · easy 87% · longest ×0.36 the month's
+  runner  VDOT 41.39 · fitness 267 min · easy own 5:48–6:32, prescribed 5:45–6:28
+w10 2026-05-11  build, plan week 10 of 20  counted 4/4  plan 332 min, long 180 min, quality 1
+  planned Tue:easy_60 · Thu:hills_8x60s · Sat:easy_50_strides · Sun:long_time_180
+  ran     Tue easy_60 9.6 km/60 min 6:14 [on target] · Thu hills_8x60s 7.3 km/42 min 5:45 · Sat easy_50_strides 8.2 km/50 min 6:06 [on target] · Sun long_time_180 29.5 km/180 min 6:06
+  week    332 min · 54.7 km · easy 97% · longest ×1.11 the month's
+  runner  VDOT 41.63 · fitness 279 min · easy own 5:51–6:35, prescribed 5:45–6:28
+w11 2026-05-18  build, plan week 11 of 20  counted 4/4  plan 369 min, long 195 min, quality 1
+  planned Tue:easy_75 · Thu:climbs_4x5min · Sat:easy_50_strides · Sun:long_time_195
+  ran     Tue easy_75 12.0 km/75 min 6:14 [on target] · Thu climbs_4x5min 8.5 km/49 min 5:44 · Sat easy_50_strides 8.3 km/50 min 6:00 [on target] · Sun long_time_195 31.8 km/195 min 6:08
+  week    369 min · 60.8 km · easy 94% · longest ×1.08 the month's
+  runner  VDOT 41.93 · fitness 296 min · easy own 5:49–6:32, prescribed 5:45–6:28
+w12 2026-05-25  build, plan week 12 of 20  counted 3/4  plan 287 min, long 150 min, quality 1
+  planned Tue:easy_50 · Thu:downhill_5x60s · Sat:easy_50_strides · Sun:long_time_150
+  ran     Thu downhill_5x60s 6.2 km/37 min 5:57 · Sat easy_50_strides 8.0 km/50 min 6:13 [on target] · Sun long_time_150 24.1 km/150 min 6:13
+  week    237 min · 38.4 km · easy 97% · longest ×0.76 the month's
+  runner  VDOT 41.81 · fitness 289 min · easy own 5:49–6:32, prescribed 5:45–6:28
+w13 2026-06-01  build, plan week 13 of 20  counted 2/4  plan 391 min, long 210 min, quality 1
+  planned Tue:easy_75 · Thu:climbs_4x6min · Sat:easy_50_strides · Sun:long_time_210
+  ran     Tue easy_75 12.2 km/75 min 6:10 [on target] · Thu climbs_4x6min 10.0 km/56 min 5:36 INJURY short
+  week    131 min · 22.2 km · easy 82% · longest ×0.38 the month's
+  runner  VDOT 41.36 · fitness 266 min · easy own 5:47–6:31, prescribed 5:45–6:28
+  · 2026-06-04: short injury on climbs_4x6min
+w14 2026-06-08  build, plan week 14 of 20  counted 4/4  plan 383 min, long 210 min, quality 1
+  planned Tue:easy_75 · Thu:hills_10x60s · Sat:easy_50_strides · Sun:long_time_210
+  ran     Tue easy_75 12.4 km/75 min 6:04 [on target] · Thu hills_10x60s 8.6 km/48 min 5:36 · Sat easy_50_strides 8.4 km/50 min 5:59 [on target] · Sun long_time_210 34.0 km/210 min 6:11
+  week    383 min · 63.3 km · easy 97% · longest ×1.07 the month's
+  runner  VDOT 41.75 · fitness 286 min · easy own 5:50–6:34, prescribed 5:45–6:28
+w15 2026-06-15  build, plan week 15 of 20  counted 4/4  plan 431 min, long 210 min, quality 1
+  planned Tue:climbs_4x6min · Thu:easy_75 · Sat:back_to_back_90 · Sun:long_time_210
+  ran     Tue climbs_4x6min 10.1 km/56 min 5:34 · Thu easy_75 11.9 km/75 min 6:17 [on target] · Sat back_to_back_90 14.6 km/90 min 6:10 · Sun long_time_210 34.2 km/210 min 6:09
+  week    431 min · 70.8 km · easy 94% · longest ×1.01 the month's
+  runner  VDOT 42.20 · fitness 312 min · easy own 5:47–6:31, prescribed 5:45–6:28
+w16 2026-06-22  build, plan week 16 of 20  counted 4/4  plan 472 min, long 210 min, quality 1
+  planned Tue:downhill_6x2min · Thu:easy_90 · Sat:back_to_back_120 · Sun:long_time_210
+  ran     Tue downhill_6x2min 8.8 km/52 min 5:53 · Thu easy_90 14.4 km/90 min 6:14 [on target] · Sat back_to_back_120 19.3 km/120 min 6:13 · Sun long_time_210 34.0 km/210 min 6:11
+  week    472 min · 76.5 km · easy 97% · longest ×0.99 the month's
+  runner  VDOT 42.63 · fitness 339 min · easy own 5:44–6:27, prescribed 5:45–6:28
+w17 2026-06-29  taper, plan week 17 of 20  counted 3/3  plan 87 min, long 0.0 km, quality 0
+  planned Tue:run_walk_1 · Thu:run_walk_1 · Sat:run_walk_1
+  ran     Tue run_walk_1 4.7 km/29 min 6:13 · Thu run_walk_1 4.7 km/29 min 6:08 · Sat run_walk_1 4.8 km/29 min 6:05
+  week    87 min · 14.2 km · easy 100% · longest ×0.14 the month's
+  runner  VDOT 42.01 · fitness 301 min · easy own 5:44–6:27, prescribed 5:45–6:28
+  · 2026-06-29: said it: ladder
+w18 2026-07-06  taper, plan week 18 of 20  counted 3/3  plan 87 min, long 0.0 km, quality 0
+  planned Tue:run_walk_2 · Thu:run_walk_2 · Sat:run_walk_2
+  ran     Tue run_walk_2 4.7 km/29 min 6:11 · Thu run_walk_2 4.8 km/29 min 6:04 · Sat run_walk_2 4.8 km/29 min 6:05
+  week    87 min · 14.3 km · easy 100% · longest ×0.14 the month's
+  runner  VDOT 41.40 · fitness 268 min · easy own 5:48–6:32, prescribed 5:45–6:28
+  · 2026-07-06: said it is the same
+w19 2026-07-13  taper, plan week 19 of 20  counted 3/3  plan 75 min, long 0.0 km, quality 0
+  planned Tue:run_walk_3 · Thu:run_walk_3 · Sat:run_walk_3
+  ran     Tue run_walk_3 4.0 km/25 min 6:13 · Thu run_walk_3 4.1 km/25 min 6:07 · Sat run_walk_3 4.1 km/25 min 6:09
+  week    75 min · 12.2 km · easy 100% · longest ×0.12 the month's
+  runner  VDOT 40.78 · fitness 238 min · easy own 5:52–6:36, prescribed 5:45–6:28
+  · 2026-07-13: said it is the same
+w20 2026-07-20  race, plan week 20 of 20  counted 0/3  plan 366 min, long 0.0 km, quality 0
+  planned Tue:run_walk_4 · Thu:run_walk_4 · Sat:50k_race
+  week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
+  runner  VDOT 39.90 · fitness 202 min
+  · 2026-07-20: said it is the same
+  · 2026-07-23: the app skipped Full Body — Squat Focus for the race
+w21 2026-07-27  rolling keep_fit, plan week 1  counted 3/3  plan 90 min, long 0.0 km, quality 0
+  planned Tue:run_walk_4 · Thu:run_walk_4 · Sat:run_walk_4
+  ran     Tue run_walk_4 4.7 km/30 min 6:20 · Thu run_walk_4 4.8 km/30 min 6:16 · Sat run_walk_4 4.8 km/30 min 6:13
+  week    90 min · 14.3 km · easy 100% · longest ×1.01 the month's
+  runner  VDOT 39.44 · fitness 185 min · easy own 6:02–6:47, prescribed 5:45–6:28
+  · 2026-07-27: said it is the same
+  · 2026-07-27: the 50k of 2026-07-25 went by on the run and walk, and was let go
+w22 2026-08-03  rolling keep_fit, plan week 2  counted 3/3  plan 90 min, long 0.0 km, quality 0
+  planned Tue:run_walk_5 · Thu:run_walk_5 · Sat:run_walk_5
+  ran     Tue run_walk_5 4.7 km/30 min 6:25 · Thu run_walk_5 4.8 km/30 min 6:17 · Sat run_walk_5 4.8 km/30 min 6:16
+  week    90 min · 14.2 km · easy 100% · longest ×0.99 the month's
+  runner  VDOT 39.03 · fitness 170 min · easy own 6:05–6:51, prescribed 5:45–6:28
+  · 2026-08-03: said it is the same
+w23 2026-08-10  rolling keep_fit, plan week 3  counted 3/3  plan 90 min, long 0.0 km, quality 0
+  planned Tue:run_walk_6 · Thu:run_walk_6 · Sat:run_walk_6
+  ran     Tue run_walk_6 4.8 km/30 min 6:17 · Thu run_walk_6 4.7 km/30 min 6:25 · Sat run_walk_6 4.7 km/30 min 6:24
+  week    90 min · 14.1 km · easy 100% · longest ×0.99 the month's
+  runner  VDOT 38.66 · fitness 158 min · easy own 6:08–6:54, prescribed 5:45–6:28
+  · 2026-08-10: said it is the same
+w24 2026-08-17  rolling keep_fit, plan week 4  counted 3/3  plan 90 min, long 0.0 km, quality 0
+  planned Tue:run_nonstop_20 · Thu:run_nonstop_20 · Sat:run_nonstop_20
+  ran     Tue run_nonstop_20 4.7 km/30 min 6:21 · Thu run_nonstop_20 4.8 km/30 min 6:17 · Sat run_nonstop_20 4.6 km/30 min 6:32
+  week    90 min · 14.1 km · easy 100% · longest ×0.99 the month's
+  runner  VDOT 38.34 · fitness 147 min · easy own 6:10–6:57, prescribed 5:45–6:28
+  · 2026-08-17: said it is the same
+w25 2026-08-24  rolling keep_fit, plan week 5  counted 3/3  plan 105 min, long 0.0 km, quality 0
+  planned Tue:run_nonstop_25 · Thu:run_nonstop_25 · Sat:run_nonstop_25
+  ran     Tue run_nonstop_25 5.4 km/35 min 6:29 · Thu run_nonstop_25 5.4 km/35 min 6:31 · Sat run_nonstop_25 5.4 km/35 min 6:29
+  week    105 min · 16.2 km · easy 100% · longest ×1.12 the month's
+  runner  VDOT 38.13 · fitness 141 min · easy own 6:12–6:59, prescribed 5:45–6:28
+  · 2026-08-24: said it is the same
+w26 2026-08-31  rolling keep_fit, plan week 6  counted 3/3  plan 60 min, long 0.0 km, quality 0
+  planned Tue:easy_20 · Thu:easy_20 · Sun:easy_20
+  ran     Tue easy_20 3.1 km/20 min 6:31 [on target] · Thu easy_20 3.1 km/20 min 6:28 [on target] · Sun easy_20 3.1 km/20 min 6:28 [on target]
+  week    60 min · 9.3 km · easy 100% · longest ×0.57 the month's
+  runner  VDOT 37.71 · fitness 128 min · easy own 6:16–7:03, prescribed 5:45–6:28
+  · 2026-08-31: said it is better
+
+runs 85 · counted 85 of the 85 planned · injuries 1 · VDOT 42.0 → 37.71
+
+ladder-50k · seed 1 · base model · 26 weeks from 2026-03-09 · sessions fitted to 60 minutes
+
+w1 2026-03-09  plan week 1 progression  1/2 sessions  62–62 min
+  squat           plan 85 × 8 × 4  1RM 100.7 logged 107.7  85×[8,8,6,4] miss
+  bench-press     plan 65 × 8 × 4  1RM 80.4 logged 82.3  65×[8,8,6,5] own
+  deadlift        plan 100 × 5 × 3  1RM - logged -
+  overhead-press  plan 35 × 8 × 3  1RM - logged -
+  sets/days: Chest 4/1 · FrontDelts 4/1 · RearDelts 3/1 · Triceps 4/1 · Lats 3/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 3/1 · Quads 4/1 · Hamstrings 6/1 · Glutes 6/1 · Calves 2/1
+  · 2026-03-13: loaded bench-press at 65 kg (plan 55)
+  · 2026-03-13: loaded romanian-deadlift at 72.5 kg (plan 65)
+  · 2026-03-13: loaded standing-calf-raise at 27.5 kg (plan 25)
+
+w2 2026-03-16  plan week 2 progression  2/2 sessions  60–62 min
+  squat           plan 85 × 8 × 3  1RM 101.6 logged 107.7  85×[8,7,6] miss | 85×[7,6,3] 70×[8] miss
+  bench-press     plan 65 × 8 × 4  1RM 80.8 logged 82.3  65×[8,6,4,3] miss
+  deadlift        plan 117.5 × 5 × 3  1RM 131.8 logged 137.1  117.5×[5,5,3] own
+  overhead-press  plan 42.5 × 8 × 3  1RM 50.2 logged 53.8  42.5×[8,8,6] own
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+  · 2026-03-16: loaded barbell-row at 60 kg (plan 52.5)
+  · 2026-03-16: loaded db-curl at 6 kg (plan 5)
+  · 2026-03-16: loaded deadlift at 117.5 kg (plan 100)
+  · 2026-03-16: loaded overhead-press at 42.5 kg (plan 35)
+  · 2026-03-20: took squat down to 70 kg (plan 85 × 8)
+
+w3 2026-03-23  plan week 3 progression  2/2 sessions  62–62 min
+  squat           plan 85 × 8 × 3  1RM 102.4 logged 107.7  85×[7,5,3] miss | 85×[8,8,8] 70×[8] reps
+  bench-press     plan 65 × 9 × 4  1RM 81.2 logged 82.3  65×[8,8,8,8] reps
+  deadlift        plan 117.5 × 5 × 3  1RM 132.8 logged 137.1  117.5×[5,1] 102.5×[5] miss
+  overhead-press  plan 42.5 × 8 × 3  1RM 50.5 logged 52.4  42.5×[7,5,2] miss
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+  · 2026-03-23: took db-curl down to 4 kg (plan 6 × 10)
+  · 2026-03-23: took deadlift down to 102.5 kg (plan 117.5 × 5)
+
+w4 2026-03-30  plan week 4 progression  2/2 sessions  62–62 min
+  squat           plan 85 × 9 × 3  1RM 103.1 logged 110.5  85×[8,8,8] reps | 85×[9,9,7] 70×[8] hold
+  bench-press     plan 65 × 9 × 4  1RM 81.5 logged 84.5  65×[9,9,9,7] hold
+  deadlift        plan 117.5 × 6 × 3  1RM 133.6 logged 137.1  117.5×[5,5] 102.5×[5] reps
+  overhead-press  plan 42.5 × 9 × 3  1RM 50.7 logged 53.8  42.5×[8,8,8] reps
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+
+w5 2026-04-06  plan week 5 progression (race: build)  2/2 sessions  55–59 min
+  squat           plan 85 × 9 × 2  1RM 103.7 logged 110.5  85×[9,7] hold | 85×[9,9,9] reps
+  bench-press     plan 65 × 9 × 4  1RM 81.9 logged 84.5  65×[9,9,9,7] hold
+  deadlift        plan 117.5 × 6 × 2  1RM 134.4 logged 141.0  117.5×[6,5] hold
+  overhead-press  plan 42.5 × 9 × 3  1RM 50.9 logged 53.8  42.5×[8,6,5] miss
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 7/2 · LowerBack 4/2 · Biceps 9/2 · Quads 5/2 · Hamstrings 9/2 · Glutes 9/2 · Calves 2/1
+
+w6 2026-04-13  plan week 6 progression (race: build)  1/2 sessions  56–56 min
+  squat           plan 85 × 10 × 2  1RM 104.0 logged 110.5  85×[9,9] reps
+  bench-press     plan 65 × 9 × 4  1RM 81.8 logged -
+  deadlift        plan 117.5 × 7 × 2  1RM 134.9 logged 141.0  117.5×[6,6] reps
+  overhead-press  plan 42.5 × 9 × 3  1RM 51.1 logged 55.3  42.5×[9,9,7] hold
+  sets/days: Chest 3/1 · FrontDelts 3/1 · RearDelts 3/1 · Triceps 3/1 · Lats 3/1 · UpperBack 5/1 · LowerBack 2/1 · Biceps 6/1 · Quads 2/1 · Hamstrings 4/1 · Glutes 4/1
+
+w7 2026-04-20  plan week 7 progression (race: build)  2/2 sessions  54–59 min
+  squat           plan 85 × 11 × 3  1RM 104.6 logged 113.3  85×[10,10,10] reps | 85×[10,9] hold
+  bench-press     plan 65 × 10 × 4  1RM 82.1 logged 84.5  65×[9,9,9,9] reps
+  deadlift        plan 117.5 × 8 × 2  1RM 135.6 logged 144.9  117.5×[7,7] reps
+  overhead-press  plan 42.5 × 9 × 3  1RM 51.3 logged 55.3  42.5×[9,9,7] hold
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 7/2 · LowerBack 4/2 · Biceps 9/2 · Quads 5/2 · Hamstrings 9/2 · Glutes 9/2 · Calves 2/1
+
+w8 2026-04-27  plan week 8 progression (race: build)  2/2 sessions  53–59 min
+  squat           plan 85 × 11 × 3  1RM 105.1 logged 113.3  85×[10,8,6] hold | 85×[10,10] reps
+  bench-press     plan 65 × 10 × 4  1RM 82.4 logged 86.7  65×[10,8,6,5] miss
+  deadlift        plan 120 × 5 × 2  1RM 136.3 logged 148.8  117.5×[8,8] step
+  overhead-press  plan 42.5 × 10 × 3  1RM 51.5 logged 55.3  42.5×[9,9,9] reps
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 7/2 · LowerBack 4/2 · Biceps 9/2 · Quads 5/2 · Hamstrings 9/2 · Glutes 9/2 · Calves 2/1
+
+w9 2026-05-04  plan week 9 progression (race: build)  1/2 sessions  59–59 min
+  squat           plan 85 × 11 × 3  1RM 105.4 logged 116.2  85×[11,9,7] hold
+  bench-press     plan 65 × 10 × 4  1RM 82.7 logged 86.7  65×[10,10,8,6] hold
+  deadlift        plan 120 × 5 × 2  1RM 136.6 logged -
+  overhead-press  plan 42.5 × 10 × 3  1RM 51.4 logged -
+  sets/days: Chest 4/1 · FrontDelts 4/1 · RearDelts 3/1 · Triceps 4/1 · Lats 3/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 3/1 · Quads 3/1 · Hamstrings 5/1 · Glutes 5/1 · Calves 2/1
+
+w10 2026-05-11  plan week 10 progression (race: build)  2/2 sessions  56–59 min
+  squat           plan 85 × 11 × 2  1RM 105.9 logged 116.2  85×[11,9] hold | 85×[11,11,9] hold
+  bench-press     plan 65 × 10 × 4  1RM 83.0 logged 86.7  65×[10,10,8,6] hold
+  deadlift        plan 120 × 6 × 2  1RM 137.2 logged 140.0  120×[5,5] reps
+  overhead-press  plan 42.5 × 10 × 3  1RM 51.6 logged 56.7  42.5×[10,8,6] hold
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 7/2 · LowerBack 4/2 · Biceps 9/2 · Quads 5/2 · Hamstrings 9/2 · Glutes 9/2 · Calves 2/1
+
+w11 2026-05-18  plan week 11 progression (race: build)  1/2 sessions  56–56 min
+  squat           plan 85 × 11 × 2  1RM 106.1 logged 116.2  85×[11,10] hold
+  bench-press     plan 65 × 10 × 4  1RM 82.9 logged -
+  deadlift        plan 120 × 7 × 2  1RM 137.6 logged 144.0  120×[6,6] reps
+  overhead-press  plan 42.5 × 10 × 3  1RM 51.8 logged 56.7  42.5×[10,9,7] hold
+  sets/days: Chest 3/1 · FrontDelts 3/1 · RearDelts 3/1 · Triceps 3/1 · Lats 3/1 · UpperBack 5/1 · LowerBack 2/1 · Biceps 6/1 · Quads 2/1 · Hamstrings 4/1 · Glutes 4/1
+
+w12 2026-05-25  plan week 12 progression (race: build)  2/2 sessions  53–59 min
+  squat           plan 85 × 12 × 3  1RM 106.5 logged 116.2  85×[11,11,11] reps | 85×[11,9] hold
+  bench-press     plan 65 × 11 × 4  1RM 83.2 logged 86.7  65×[10,10,10,10] reps
+  deadlift        plan 120 × 7 × 2  1RM 138.1 logged 148.0  120×[7,6] hold
+  overhead-press  plan 42.5 × 10 × 3  1RM 51.9 logged 56.7  42.5×[10,8,6] hold
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 7/2 · LowerBack 4/2 · Biceps 9/2 · Quads 5/2 · Hamstrings 9/2 · Glutes 9/2 · Calves 2/1
+
+w13 2026-06-01  plan week 13 progression (race: build)  1/2 sessions  59–59 min
+  squat           plan 85 × 12 × 3  1RM 106.8 logged 116.2  85×[11,9,7] hold
+  bench-press     plan 65 × 11 × 4  1RM 83.4 logged 86.7  65×[10,8,7,5] miss
+  deadlift        plan 120 × 7 × 2  1RM 138.4 logged -
+  overhead-press  plan 42.5 × 10 × 3  1RM 51.9 logged -
+  sets/days: Chest 4/1 · FrontDelts 4/1 · RearDelts 3/1 · Triceps 4/1 · Lats 3/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 3/1 · Quads 3/1 · Hamstrings 5/1 · Glutes 5/1 · Calves 2/1
+  · 2026-06-04: short injury on climbs_4x6min
+
+w14 2026-06-08  plan week 14 progression (race: build)  1/2 sessions  54–54 min
+  squat           plan 85 × 12 × 2  1RM 107.0 logged 116.2  85×[11,11] reps
+  bench-press     plan 65 × 11 × 4  1RM 83.4 logged -
+  deadlift        plan 120 × 8 × 2  1RM 138.7 logged 148.0  120×[7,7] reps
+  overhead-press  plan 42.5 × 10 × 3  1RM 52.0 logged 56.7  42.5×[10,10,8] hold
+  sets/days: Chest 3/1 · FrontDelts 3/1 · RearDelts 3/1 · Triceps 3/1 · Lats 3/1 · UpperBack 5/1 · LowerBack 2/1 · Biceps 6/1 · Quads 2/1 · Hamstrings 4/1 · Glutes 4/1
+
+w15 2026-06-15  plan week 15 progression (race: build)  2/2 sessions  54–59 min
+  squat           plan 85 × 12 × 3  1RM 107.3 logged 116.2  85×[10,8,6] hold | 85×[11,9] hold
+  bench-press     plan 57.5 × 11 × 4  1RM 83.6 logged 84.5  65×[9,7,6,4] LOWERED
+  deadlift        plan 120 × 8 × 2  1RM 139.2 logged 148.0  120×[7,5] hold
+  overhead-press  plan 42.5 × 10 × 3  1RM 52.2 logged 56.7  42.5×[10,8,6] hold
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 7/2 · LowerBack 4/2 · Biceps 9/2 · Quads 5/2 · Hamstrings 9/2 · Glutes 9/2 · Calves 2/1
+
+w16 2026-06-22  plan week 16 progression (race: build)  1/2 sessions  59–59 min
+  squat           plan 85 × 12 × 3  1RM 107.5 logged 119.0  85×[12,12,10] hold
+  bench-press     plan 60 × 11 × 4  1RM 83.7 logged 78.6  57.5×[11,11,11,11] step
+  deadlift        plan 120 × 8 × 2  1RM 139.4 logged -
+  overhead-press  plan 42.5 × 10 × 3  1RM 52.1 logged -
+  sets/days: Chest 4/1 · FrontDelts 4/1 · RearDelts 3/1 · Triceps 4/1 · Lats 3/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 3/1 · Quads 3/1 · Hamstrings 5/1 · Glutes 5/1 · Calves 2/1
+
+w17 2026-06-29  plan week 17 progression (race: build)  1/2 sessions  53–53 min
+  squat           plan 85 × 12 × 2  1RM 107.7 logged 119.0  85×[12,10] hold
+  bench-press     plan 60 × 11 × 4  1RM 83.7 logged -
+  deadlift        plan 120 × 8 × 2  1RM 139.7 logged 152.0  120×[8,6] hold
+  overhead-press  plan 42.5 × 10 × 3  1RM 52.3 logged 56.7  42.5×[10,8,6] hold
+  sets/days: Chest 3/1 · FrontDelts 3/1 · RearDelts 3/1 · Triceps 3/1 · Lats 3/1 · UpperBack 5/1 · LowerBack 2/1 · Biceps 6/1 · Quads 2/1 · Hamstrings 4/1 · Glutes 4/1
+  · 2026-06-29: said it: ladder
+
+w18 2026-07-06  plan week 18 deload (race: taper)  2/2 sessions  42–45 min
+  squat           plan 85 × 12 × 2  1RM 108.0 logged 119.0  85×[11,9] hold | 85×[12,12] hold
+  bench-press     plan 57.5 × 11 × 2  1RM 83.8 logged 78.6  57.5×[11,11] hold
+  deadlift        plan 120 × 8 × 2  1RM 140.0 logged 152.0  120×[8,8] hold
+  overhead-press  plan 42.5 × 10 × 2  1RM 52.4 logged 56.7  42.5×[10,10] hold
+  sets/days: Chest 4/2 · FrontDelts 4/2 · RearDelts 4/2 · Triceps 4/2 · Lats 4/2 · UpperBack 5/2 · LowerBack 3/2 · Biceps 6/2 · Quads 4/2 · Hamstrings 7/2 · Glutes 7/2 · Calves 1/1
+  · 2026-07-06: said it is the same
+
+w19 2026-07-13  plan week 19 deload (race: taper)  2/2 sessions  42–45 min
+  squat           plan 85 × 12 × 2  1RM 108.3 logged 119.0  85×[12,10] hold | 85×[12,12] hold
+  bench-press     plan 57.5 × 11 × 2  1RM 83.9 logged 78.6  57.5×[11,11] hold
+  deadlift        plan 120 × 8 × 2  1RM 140.4 logged 152.0  120×[8,8] hold
+  overhead-press  plan 42.5 × 10 × 2  1RM 52.5 logged 56.7  42.5×[10,10] hold
+  sets/days: Chest 4/2 · FrontDelts 4/2 · RearDelts 4/2 · Triceps 4/2 · Lats 4/2 · UpperBack 5/2 · LowerBack 3/2 · Biceps 6/2 · Quads 4/2 · Hamstrings 7/2 · Glutes 7/2 · Calves 1/1
+  · 2026-07-13: said it is the same
+
+w20 2026-07-20  plan week 20 deload (race: race)  0/1 sessions
+  squat           plan 85 × 12 × 2  1RM 108.1 logged -
+  bench-press     plan 57.5 × 11 × 2  1RM 83.8 logged -
+  deadlift        plan 120 × 8 × 2  1RM 140.2 logged -
+  overhead-press  plan 42.5 × 10 × 2  1RM 52.4 logged -
+  · 2026-07-20: said it is the same
+  · 2026-07-23: the app skipped Full Body — Squat Focus for the race
+
+w21 2026-07-27  plan week 20 progression  2/2 sessions  60–62 min
+  squat           plan 87.5 × 8 × 3  1RM 108.4 logged 119.0  85×[12,12,10,8] hold | 85×[12,12,12] step
+  bench-press     plan 62.5 × 11 × 4  1RM 84.0 logged 82.0  60×[11,11,11,11] step
+  deadlift        plan 122.5 × 5 × 3  1RM 140.5 logged 152.0  120×[8,8,8] step
+  overhead-press  plan 42.5 × 11 × 3  1RM 52.5 logged 56.7  42.5×[10,10,10] reps
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+  · 2026-07-27: said it is the same
+  · 2026-07-27: the 50k of 2026-07-25 went by on the run and walk, and was let go
+
+w22 2026-08-03  plan week 21 progression  0/2 sessions
+  squat           plan 87.5 × 8 × 3  1RM 108.2 logged -
+  bench-press     plan 62.5 × 11 × 4  1RM 83.9 logged -
+  deadlift        plan 122.5 × 5 × 3  1RM 140.3 logged -
+  overhead-press  plan 42.5 × 11 × 3  1RM 52.5 logged -
+  · 2026-08-03: said it is the same
+
+w23 2026-08-10  plan week 21 progression  1/2 sessions  62–62 min
+  squat           plan 87.5 × 8 × 4  1RM 108.4 logged 119.0  85×[12,12,12,12] step
+  bench-press     plan 65 × 11 × 4  1RM 84.0 logged 85.4  62.5×[11,11,11,11] step
+  deadlift        plan 122.5 × 5 × 3  1RM 140.5 logged -
+  overhead-press  plan 42.5 × 11 × 3  1RM 52.4 logged -
+  sets/days: Chest 4/1 · FrontDelts 4/1 · RearDelts 3/1 · Triceps 4/1 · Lats 3/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 3/1 · Quads 4/1 · Hamstrings 6/1 · Glutes 6/1 · Calves 2/1
+  · 2026-08-10: said it is the same
+
+w24 2026-08-17  plan week 22 progression  2/2 sessions  62–62 min
+  squat           plan 87.5 × 9 × 3  1RM 108.7 logged 110.8  87.5×[8,8,8] reps | 87.5×[8,8,8,8] reps
+  bench-press     plan 65 × 12 × 4  1RM 84.2 logged 88.8  65×[11,11,11,11] reps
+  deadlift        plan 122.5 × 6 × 3  1RM 140.9 logged 142.9  122.5×[5,5,5] reps
+  overhead-press  plan 42.5 × 11 × 3  1RM 52.6 logged 58.1  42.5×[11,11,9] hold
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+  · 2026-08-17: said it is the same
+
+w25 2026-08-24  plan week 23 progression  2/2 sessions  62–62 min
+  squat           plan 87.5 × 10 × 3  1RM 108.9 logged 113.8  87.5×[9,9,9] reps | 87.5×[9,7,6,4] miss
+  bench-press     plan 65 × 12 × 4  1RM 84.4 logged 86.7  65×[10,8,6,5] miss
+  deadlift        plan 122.5 × 7 × 3  1RM 141.2 logged 147.0  122.5×[6,6,6] reps
+  overhead-press  plan 42.5 × 11 × 3  1RM 52.7 logged 58.1  42.5×[11,10,8] hold
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+  · 2026-08-24: said it is the same
+
+w26 2026-08-31  plan week 24 progression  2/2 sessions  59–62 min
+  squat           plan 87.5 × 11 × 3  1RM 109.2 logged 116.7  87.5×[10,10,10] reps | 87.5×[9,9,9,9] reps
+  bench-press     plan 65 × 12 × 4  1RM 84.6 logged 91.0  65×[12,11,9,7] hold
+  deadlift        plan 122.5 × 8 × 3  1RM 141.5 logged 151.1  122.5×[7,7,7] reps
+  overhead-press  plan 42.5 × 12 × 3  1RM 52.8 logged 58.1  42.5×[11,11,11] reps
+  sets/days: Chest 7/2 · FrontDelts 7/2 · RearDelts 6/2 · Triceps 7/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 7/2 · Hamstrings 12/2 · Glutes 12/2 · Calves 2/1
+  · 2026-08-31: said it is better
+
+summary
+  sessions 39/51 · lighter weeks 3 · rule failures none
+  squat           1RM 100.0 → 109.2 (9.2%) · plan 85 → 87.5 kg · 39 sessions: 2 steps, 13 rep climbs, 19 holds, 5 misses, 0 lowered, 0 own weight
+  bench-press     1RM 80.0 → 84.6 (5.8%) · plan 65 → 65 kg · 20 sessions: 3 steps, 4 rep climbs, 7 holds, 4 misses, 1 lowered, 1 own weight
+  deadlift        1RM 130.7 → 141.5 (8.3%) · plan 100 → 122.5 kg · 19 sessions: 2 steps, 9 rep climbs, 6 holds, 1 misses, 0 lowered, 1 own weight
+  overhead-press  1RM 50.0 → 52.8 (5.6%) · plan 35 → 42.5 kg · 19 sessions: 0 steps, 4 rep climbs, 12 holds, 2 misses, 0 lowered, 1 own weight

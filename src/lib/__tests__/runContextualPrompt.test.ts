@@ -69,4 +69,23 @@ describe("resolveRunContextualPrompt", () => {
       "fell-behind"
     );
   });
+
+  it("D3: a near race speaks before the week behind, and Plan for three? last", () => {
+    expect(
+      resolveRunContextualPrompt(
+        input({ pendingFellBehind: true, nearRace: true, plannedDays: true })
+      )
+    ).toBe("near-race");
+    expect(
+      resolveRunContextualPrompt(input({ recoveryEnded: true, nearRace: true }))
+    ).toBe("recovery-complete");
+    expect(
+      resolveRunContextualPrompt(
+        input({ pendingFellBehind: true, plannedDays: true })
+      )
+    ).toBe("fell-behind");
+    expect(resolveRunContextualPrompt(input({ plannedDays: true }))).toBe(
+      "plan-days"
+    );
+  });
 });

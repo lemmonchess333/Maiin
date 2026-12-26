@@ -17,6 +17,7 @@ import { group, groupText } from "@/test/localeGrouping";
 const h = vi.hoisted(() => ({
   profile: {} as Record<string, unknown> | null,
   offer: null as unknown,
+  reading: false,
   accept: vi.fn(() => Promise.resolve()),
   keep: vi.fn(() => Promise.resolve()),
   planned: null as unknown,
@@ -30,6 +31,7 @@ vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/hooks/usePlanLevelOffer", () => ({
   usePlanLevelOffer: () => ({
     offer: h.offer,
+    reading: h.reading,
     accept: h.accept,
     keep: h.keep,
   }),
@@ -76,6 +78,7 @@ beforeEach(() => {
     to: "active",
     nextTarget: 2286,
   };
+  h.reading = false;
   h.planned = PLANNED;
   h.pending = false;
 });
@@ -107,6 +110,35 @@ describe("the plan's offer", () => {
       await screen.findByRole("button", { name: `Keep ${group(2054)}` })
     );
     await waitFor(() => expect(h.keep).toHaveBeenCalledTimes(1));
+  });
+
+  it("draws no offer at all until it knows whether it has one", () => {
+    h.offer = null;
+    h.reading = true;
+    expect(draw().container).toBeEmptyDOMElement();
+    cleanup();
+    h.reading = false;
+    draw();
+    expect(screen.getByText("the steps’ offer")).toBeInTheDocument();
+  });
+
+  it("gives a lower target no more weight than keeping the one there is", () => {
+    const look = (name: string) =>
+      screen.getByRole("button", { name }).className;
+    draw();
+    expect(look(`Use ${group(2286)}`)).not.toBe(look(`Keep ${group(2054)}`));
+    cleanup();
+    h.offer = {
+      planned: { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 },
+      from: "very_active",
+      to: "active",
+      nextTarget: 1800,
+    };
+    draw();
+    expect(
+      screen.getByText("Your target may be a little high.")
+    ).toBeInTheDocument();
+    expect(look(`Use ${group(1800)}`)).toBe(look(`Keep ${group(2054)}`));
   });
 
   it("speaks in miles to a reader in miles", () => {

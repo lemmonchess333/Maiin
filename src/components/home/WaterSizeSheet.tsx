@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import { ChevronDown, Droplets, X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
+import { WaterIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -237,7 +238,7 @@ export default function WaterSizeSheet({
                     aria-hidden="true"
                     className="size-7 rounded-lg flex items-center justify-center shrink-0 bg-teal/10"
                   >
-                    <Droplets className="size-3.5 text-teal" />
+                    <WaterIcon filled className="size-3.5 text-teal" />
                   </span>
                   <span className="text-sm font-mono tabular-nums font-semibold text-foreground">
                     {formatWaterVolume(drink.ml)}

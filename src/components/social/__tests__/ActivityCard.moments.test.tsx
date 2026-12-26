@@ -37,7 +37,7 @@ vi.mock("../../../hooks/useDistanceUnit", () => ({
 const BENCH_ROW = {
   name: "Bench Press",
   exerciseId: "bench-press",
-  summary: "3×5×90 kg",
+  summary: "3 × 90 kg × 5",
   setCount: 3,
   targetReps: 5,
   targetWeightKg: 90,

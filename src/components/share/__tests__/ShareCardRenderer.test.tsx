@@ -16,7 +16,7 @@ const base: ShareCardRenderData = {
   unit: "km" as const,
   template: "run",
   format: "story",
-  background: "dark",
+  background: "brand",
   handle: "Alex",
   date: "12 Jun 2026",
   distanceKm: 10.42,
@@ -75,7 +75,7 @@ describe("ShareCardRenderer", () => {
   const formats: ShareFormat[] = ["story", "square"];
   const backgrounds: ShareBackground[] = [
     "brand",
-    "dark",
+    "brand",
     "transparent",
     "photo",
   ];
@@ -388,8 +388,59 @@ describe("ShareCardRenderer", () => {
         offscreen={false}
       />
     );
-    expect(screen.getByText(/^reps in /)).toBeTruthy();
+    expect(screen.getByText(/^reps/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/kg lifted/);
+  });
+
+  /* SO-S2: the lifts themselves, not a count of them. */
+  it("LIFT lists its lifts, a new best first in gold", () => {
+    const lifts = [
+      { name: "Barbell Row", weightKg: 35, reps: 8, best: true },
+      { name: "Pull-Up", weightKg: 0, reps: 9 },
+      { name: "Plank", weightKg: 0, reps: 45, timed: true },
+    ];
+    const { container, rerender } = render(
+      <ShareCardRenderer
+        data={{ ...base, template: "lift", exerciseCount: 3, lifts }}
+        offscreen={false}
+      />
+    );
+    const rows = () =>
+      [...(container.querySelector("[data-share-lifts]")?.children ?? [])].map(
+        (row) => row.textContent
+      );
+    expect(rows()).toEqual([
+      "Barbell RowNew best · 35 kg × 8",
+      "Pull-Up9 reps",
+      "Plank45 s",
+    ]);
+    expect(container.textContent).not.toContain("3 exercises");
+    // Hiding the bests keeps the lift and drops the claim; hiding the
+    // exercises takes the rows away.
+    rerender(
+      <ShareCardRenderer
+        data={{
+          ...base,
+          template: "lift",
+          lifts,
+          hiddenStats: new Set(["prs"]),
+        }}
+        offscreen={false}
+      />
+    );
+    expect(rows()[0]).toBe("Barbell Row35 kg × 8");
+    rerender(
+      <ShareCardRenderer
+        data={{
+          ...base,
+          template: "lift",
+          lifts,
+          hiddenStats: new Set(["exercises"]),
+        }}
+        offscreen={false}
+      />
+    );
+    expect(rows()).toEqual([]);
   });
 
   /* Lift18: the volume in the SHARER's lifting unit, as the distance is

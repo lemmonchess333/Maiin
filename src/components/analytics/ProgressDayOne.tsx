@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Dumbbell, Footprints } from "lucide-react";
+
+import { RunIcon, LiftIcon } from "@/components/icons/TroposIcons";
 import WeekSummary from "@/components/home/WeekSummary";
 import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import { buttonClasses } from "@/components/ui/buttonClasses";
@@ -160,7 +161,7 @@ export function DayOneWeek({
                       {sessions.length > 0 ? (
                         sessions.map((session, at) => {
                           const Icon =
-                            session.sport === "lift" ? Dumbbell : Footprints;
+                            session.sport === "lift" ? LiftIcon : RunIcon;
                           return (
                             <span
                               key={`${session.sport}-${at}`}

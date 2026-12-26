@@ -52,7 +52,7 @@ would want.
 - [ ] **A real week's suggestions make sense.** On an account with seven
       or more days of food logged, open Food late in a day with 150 kcal
       or more left. Passing: "What fits the rest of today" is under the
-      composer (or "Your usual" is, never both), its list holds foods you
+      diary, and never on the page with "Your usual", its list holds foods you
       really eat at portions you would really have, none already logged
       today, and Log adds the food at that portion with an Undo toast.
 - [ ] **It stays out of the way.** Passing: no row on a morning with
@@ -422,7 +422,7 @@ the eye can see them.
       there as the page appears, and the exercise list does not slide
       down under it.
 - [ ] **Social.** Open Social, go to Feed and back to Together.
-      Passing: the league card, the week's challenge and the list under
+      Passing: the week's challenge, the league's row and the list under
       them do not move as they fill in, the first time or on the way
       back. Following one or two people, open Feed a second time:
       "You follow 2 people" is in place before the posts, and they do
@@ -760,7 +760,13 @@ server's date.
       Home; Settings › Social & privacy shows "Health details" with
       "Agreed on" today's date, and its row opens Account at Delete
       account. In the Firebase console the account's `healthDataConsent`
-      is `{ at: <today>, version: 1 }`.
+      is `{ at: <today>, version: 2 }`.
+- [ ] **Someone who agreed before illness was named is asked once more.**
+      Install the first TestFlight build with "I'm ill" over an older one,
+      on an account whose `healthDataConsent.version` is 1. Passing: the
+      first open shows "Your health details" with the sentence about being
+      ill, all of it readable with I agree in reach; I agree opens Home,
+      the version reads 2 and the next open goes straight to Home.
 - [ ] **A new account sees the step.** Make a new account on the same
       build. Passing: setup shows "Your health details" after the kit (a
       lifter) or after the run (a runner), before any body question; Not
@@ -772,8 +778,8 @@ server's date.
 - [ ] **An older build is told to update.** On a TestFlight build from
       before this change, start a new account's setup after the functions
       deploy. Passing: Start my plan is refused with "Agree to Tropos
-      storing your health details to finish setting up. If setup didn’t
-      ask you, update Tropos and try again." and nothing is saved.
+      storing your health details to finish setting up. If you already
+      agreed, or setup didn’t ask you, update Tropos and try again." and nothing is saved.
 
 ## Share usage analytics turns Google Analytics off (Priv1 call 2, 2026-11-21)
 
@@ -1456,7 +1462,7 @@ show the round trip.
 - [ ] **Open a props and a comment notice on a Space post.** On two phones
       (or a phone and the web build), A posts in a Space; B gives the post
       props and comments on it. Passing, on A: the props row opens the post,
-      with the Space's name above it opening the Space and A's flame state
+      with the Space's name above it opening the Space and A's hand
       as A left it; the comment row opens it with the comments showing and
       B's comment in the list, and a reply from A there raises the card's
       count. A deletes the post from its menu and lands on the Space; the
@@ -3298,9 +3304,9 @@ the iPhone app.
       selected label. Long-press a post's text: it still selects.
 - [ ] **Status bar in light theme.** Settings → Units & appearance →
       light: the clock and battery turn dark and stay readable. Back to
-      dark: they turn light. Force-quit and reopen in light: the
-      launch splash is dark with light text, and the text turns dark as
-      the light page appears.
+      dark: they turn light. Force-quit and reopen in light, with the
+      phone in light too: the launch is light with dark text from the
+      first frame.
 - [ ] **Swipe a food row** to delete: still horizontal, the page does
       not scroll with it.
 
@@ -3445,9 +3451,12 @@ what they cannot see is a phone.
 - [ ] **Reduce Motion on the phone:** the whole mark, then a fade.
       (Since 2026-10-10: the chevron fades in where it stays, then the
       fade; nothing breathes and nothing moves.)
-- [ ] **Light mode** (Settings → Units & appearance): the launch stays
-      dark and Home is light as it shows, with no flash of either in
-      between.
+- [ ] **The launch in each theme** (since 24 December 2026). With Settings →
+      Units & appearance → System, cold-start with the phone in light, then
+      in dark. Passing: the launch image, the logo's page and Home are one
+      theme from the first frame, and the clock reads on all of them. Then
+      pick Dark with the phone in light and cold-start. Passing: the light
+      launch image fades to dark once, with no cut and no second change.
 
 ### The launch animation's second pass (2026-10-10)
 
@@ -4930,7 +4939,7 @@ coach rows below are superseded — replace them with:**
       session attached.
 - [x] _(Proven 2026-10-17: The coach half is obsolete (weeklyCoachPrompts deleted). For the spacePostEngagement half, run 39063239262 logged 'Verified deployed source: addSpacePostCommentCallable', which byte-checks lib/spacePostEngagement.js and index.js, and 'functions[toggleSpacePostLikeCallable] Successful update operation' from the same upload.)_ ~~**Deployed-source spot-check (do first).** Console → `weeklyCoachPrompts` source contains `require("./lib/coachPrompts")`; `toggleSpacePostLikeCallable` source contains `spacePostEngagement`.~~ Superseded; the `spacePostEngagement` half still applies.
 - [x] _(No longer applies, 2026-10-17: weeklyCoachPrompts no longer exists on main (no match in functions/). The prune was confirmed in deploy run 36310769458 (2026-09-27), and the backlog's own [x] row records it.)_ ~~**First Monday firing (04:00-07:00 UTC window).**~~ Superseded: the job no longer exists.
-- [ ] **Like round-trip on device.** Tap the flame on a space post → fills coral + count bumps instantly; kill the app, reopen → state persisted (server txn landed). Re-tap → count returns. A second account liking YOUR post lands a coral `space_post_like` tray row that deep-links to the space.
+- [ ] **Like round-trip on device.** Tap the hand on a space post → fills in the text colour + count bumps instantly; kill the app, reopen → state persisted (server txn landed). Re-tap → count returns. A second account liking YOUR post lands a `space_post_like` tray row with the same hand that deep-links to the space.
 - [ ] **Comment round-trip on device.** Comment on another account's post → author gets the `space_post_comment` tray row → tapping it opens the space. Delete your own comment → count decrements. (A comment on a retired COACH post, reachable only from an older build, must still produce NO notification.)
 - [x] _(Proven 2026-10-18: `src/pages/__tests__/Space.test.tsx`, "race identity (SOC-P2f)", with a goal whose eventSpaceId is london-marathon: "offers the switch on your race's space and on no other race" (none on Manchester) and "switching it on puts the race on your public profile, and off takes it away" (users/{uid}/public/profile.trainingForSpaceId set to london-marathon by a merge, then null). `src/pages/__tests__/UserProfile.test.tsx` "shows the race they chose to show on their profile, and none otherwise" hands that field to TrainingForChip, whose coral "Training for {race} · N wks", link to the space and self-heal after race day are pinned in `src/features/spaces/__tests__/TrainingForChip.test.tsx`. The rules' value gate is in `firestore.profile.rules.test.ts`, green on the emulator today.)_ **Race identity opt-in.** With a race goal set, the bound race space shows the "Show on your profile" toggle (and ONLY there — other race spaces must not). Toggle on → your profile shows "Training for {race} · N wks" in coral, linking to the space. Toggle off → chip gone. After race day passes, the chip must disappear ON ITS OWN (display gate) even if the toggle was left on.
 - [x] _(Proven 2026-10-18: `src/features/spaces/__tests__/useCommunitiesFeed.test.ts`: "puts two spaces' posts in one stream, newest first", "with spaces joined and nothing posted, settles on an empty stream" and "refresh reads the stream again and shows what was posted since". `src/components/social/views/__tests__/FeedView.test.tsx`: "renders joined-space posts" (the space-name eyebrow links to the space), "with no space joined, the empty stream asks you to join one", "empty stream shows the honest join prompt, never a blank column" (the quiet line once spaces are joined) and "pull-to-refresh refreshes My communities while it is the source shown". `src/pages/__tests__/Social.feed.test.tsx` "pulling the page down reads the joined spaces' posts again" runs the real shell, FeedView and hook on the Firestore fake.)_ **Communities feed source.** Feed → source sheet → "My communities": joined-space posts newest-first under space-name eyebrows; empty states are the join prompt (no spaces) or the quiet-week line (spaces joined, nothing posted) — never a blank column. Pull-to-refresh refetches this stream while active.
@@ -5820,7 +5829,7 @@ suites cover the logic; these need the release, the console and phones.
       week; each group in `leagueGroups` has 10 to 30 `memberUids` and a
       standing per member; `jobRuns/weeklyLeagueTurn` records a success.
       Before ten, the same run leaves `open: false` with the `joined`
-      count, and the card says "The league starts once 10 people have
+      count, and the page says "The league starts once 10 people have
       joined." (worded so since App1 Q6, 2026-11-18)
       If it failed: Cloud Scheduler → Force run is safe (a second run does
       nothing twice).
@@ -5834,15 +5843,16 @@ suites cover the logic; these need the release, the console and phones.
       down), naming nobody, with a medal icon; tapping it opens the league.
       With Settings → Notifications → Leagues off, the next Monday writes
       no row.
-- [ ] **The reveal on an iPhone.** Open Social after the result. Passing:
+- [ ] **The reveal on an iPhone.** Open the league after the result, from
+      Together's row or the notice. Passing:
       the full-screen result opens once, with the new tier's badge, its
-      light, and for a rise the rays and confetti; Done closes it and it
-      does not come back; See your league opens the page. With Reduce
+      light, and for a rise the rays and confetti; See your league closes it
+      on the page and it does not come back. With Reduce
       Motion on, the badge fades in and nothing is thrown. At the largest
-      text size the reveal scrolls rather than cutting off Done.
+      text size the reveal scrolls rather than cutting off its buttons.
 - [ ] **A session moves the standing.** In a group, finish a workout.
-      Passing: within a minute the card's sessions read one more and the
-      page's row moves; deleting the workout takes it back.
+      Passing: within a minute the page's row reads one more session and
+      moves, and Together's row says the new place; deleting the workout takes it back.
 - [ ] **Leaving is immediate.** Leave the league from the page. Passing:
       the confirmation names what happens; afterwards the group's other
       members no longer see your row, `leagueMembers/{you}` is gone, and
@@ -6235,6 +6245,10 @@ phone's safe area, its blur and its brightness are for a phone to show.
 - [ ] **Frames.** Scroll a long Social feed quickly. Passing: the bar and
       the page move without stutter. If they stutter, the bar goes back to
       solid with its rim (DS6's named risk).
+- [ ] **Bold Text (24 December 2026).** Same screen, Bold Text on, then back
+      to Tropos: words turn heavier on every screen within a second, and turn
+      back when it is switched off. Nothing is cut on Home, a workout or
+      Settings.
 - [x] **Still blurred under Reduce Transparency (follow-up, not a
       check).** With the setting on, these kept a backdrop blur, since
       they predate the attribute: a Space's hero chips (`Space.tsx`,
@@ -8273,7 +8287,7 @@ In this order:
 
 ## Leagues, challenges and Spaces from the first day, filling up (App1 Q6, 2026-11-18)
 
-Affects: Together (This week, Discover, the league card), the league page,
+Affects: Together (This week, Discover, the league's row), the league page,
 the Spaces directory, the Feed's Spaces source and People's empty state.
 The owner's "Show them, say filling up" reversed the 2026-11-14 section that
 stood here, whose rows checked surfaces hidden below 10 people: none is
@@ -8290,15 +8304,16 @@ harness of the real components, since this sandbox has no Firebase CLI.
       fresh emulator seeded with `seed:e2e` alone is one), sign in with an
       account that joined nothing. Passing: Together shows This week (the
       weekly challenge with "Filling up" under its name and Join challenge,
-      then the league card with "The league starts once 10 people have
-      joined." and Join the league), Circles, and Discover (races, Spaces
+      then the league's row with "Starts once 10 people have joined"),
+      Circles, and Discover (races, Spaces
       with "Filling up" on each interest card, the challenges to join);
       the Feed has three sources, Following, Spaces and Explore; People's
-      "No suggestions yet" offers Browse spaces; `/league` shows the join
-      card. Check in light and dark, and at the largest text size.
-- [ ] **Joining while it fills.** On the same database, tap Join the league,
-      then join the weekly challenge and a Space. Passing: the league card
-      becomes "Weekly league" with the same line; the challenge and the
+      "No suggestions yet" offers Browse spaces; `/league` shows the
+      five badges, how points work and Join the league. Check in light and dark, and at the largest text size.
+- [ ] **Joining while it fills.** On the same database, open the league,
+      tap Join the league, then join the weekly challenge and a Space.
+      Passing: the page says "You’re in" with the same line, and Together's
+      row "You’re in · starts once 10 people have joined"; the challenge and the
       Space still say "Filling up" until the server's counts reach 3 and 5;
       nothing says a number the console does not show.
 - [ ] **The counts arrive.** With `leagueStatus/current` at
@@ -8857,34 +8872,6 @@ has been deployed, and no phone or messaging app has opened a card's link.
       workout), the button reads "Join Tropos" and opens the App Store, and
       View Source has no invite code.
 
-## The league line on a finish (Run30 call 2, 2026-11-23)
-
-Affects: the lift finish (`SessionCompleteScreen`) and the run finish
-(`RunSummary`), each of which now mounts `LeagueRiseLine`
-(`src/features/league/`). For someone in a league group it reads the
-group's standings from the server before the save, then listens for 15 s
-(`LEAGUE_LINE_WAIT_MS`) once the session is on the server for the session
-trigger's recompute, and shows "Up to 4th of 18" only when the session
-raised their place and half the group has scored (`placeRise`). No server
-change. Unit-tested; no group of 10 exists yet, so nobody has seen it on a
-phone.
-
-- [ ] **A rise shows, within the window.** In a league group of 10 or more
-      with at least half scored, save a planned lift that lifts your points
-      past someone's, then a run that does. Passing: within 15 s of each
-      save, under "Your week so far", a row with the tier's shield,
-      "<Tier> league" and "Up to <place> of <size>"; tapping it opens the
-      league page with you at that place.
-- [ ] **No rise, no row.** Save a session beyond the week's plan (points
-      stay at 100), and one that ties the person above who reached the
-      points first. Passing: nothing, after 15 s or ever.
-- [ ] **A cold trigger.** After the functions have been idle for an hour,
-      save a session that rises. Note how long the row takes; if it often
-      misses 15 s, widen `LEAGUE_LINE_WAIT_MS`.
-- [ ] **Offline.** Open the finish with the phone in Airplane Mode, save,
-      then reconnect. Passing: nothing shows (the group could not be read
-      before the save).
-
 ## Run plan settings: one max heart rate, the sensor's search, a race's name and the keyboard (owner's recording, 2026-11-23)
 
 Affects: Settings › Run plan on the iPhone. The zones and every target heart rate read one max (`src/lib/maxHeartRate.ts`) from the one age (`profileAge`, which no longer reads an age nobody was let keep, such as a 2 the old TDEE field saved); the sensor's search waits for Bluetooth and ends when it is refused or off (`HeartRateSensorSection`); a distance that is not the race's takes the race's name and binding off the plan (`src/lib/raceLink.ts`); the save button is a new element for each goal chosen; the tab bar goes while the keyboard is up (`useOnScreenKeyboard`, app-wide); the climb takes six characters. Unit-tested and captured in Chromium; WebKit's painting, iOS's Bluetooth question and its keyboard are the phone's alone.
@@ -9173,7 +9160,7 @@ Affects: the run's finish (`RunSummary`, `FinishFlight`, `useFinishFlight`)
 and the 3D flyover (`RunFlyoverModal`, `src/lib/flyover/`). An outdoor GPS
 run of 1 km or more, finished with the app on screen, a signal and Reduce
 Motion off, opens on the camera flying its route. Rebuilt on 25 December
-2026 (DESIGN_DECISIONS 14as): the light of the run's own hour, a planned
+2026 (DESIGN_DECISIONS 14aw): the light of the run's own hour, a planned
 camera, the fastest kilometre in gold and a video of its own. Unit-tested
 and filmed in Chromium on a software renderer, which says nothing about how
 smoothly a phone draws it; no phone has shown it.
@@ -9376,6 +9363,42 @@ barbell curl and the front squat among them. No phone has played one:
       Lifting. Passing: the man is sharp, his lines sit on the coloured
       muscles with no gap or fringe, and the light and dark purples can be
       told apart in both themes.
+
+## The new light mode (24 December 2026)
+
+Affects: `src/index.css`, `src/styles/tokens.css`,
+`src/lib/themePreference.ts`, `src/lib/haptic.ts`. The contrast of every
+colour is measured by tests; daylight and a real screen are not.
+
+- [ ] **Outdoors in daylight.** With the phone in light, open Home, Food, a
+      workout and a saved run in direct sun. Passing: the grey words read at
+      arm's length, the empty part of Food's wheel can be made out, and a
+      card can be told from the page.
+- [ ] **The theme turns while the app is open.** With Settings → Units &
+      appearance → System, leave the app on Home and change the phone's
+      theme from Control Centre. Passing: the page, the tab bar and the
+      status bar turn together, with no reload.
+- [ ] **Taps you feel, and the switch.** Open five pages, change a segment,
+      then log a set. Passing: nothing is felt when a page opens, a light
+      tap is on the segment and a firmer one on the set. With Haptics off in
+      Units & appearance, none of them is felt.
+
+## The workout in progress (24 December 2026)
+
+- [ ] **It rises and goes back down.** Start a planned lift, a routine and an
+      empty workout, and close each at the top right. Passing: the workout comes
+      up over the page and goes back down over it without a stutter or a flash
+      of an empty page, and nothing on the page behind takes a tap meant for
+      it. With Reduce Motion on it fades.
+- [ ] **A hold in its own card.** Add a plank and press Start hold with the
+      phone on the floor. Passing: Pause is where Start hold was, Use puts the
+      seconds on the row, and Log set then saves them.
+- [ ] **No signal.** Start a lift, wait ten seconds, turn on aeroplane mode,
+      then open an exercise's menu, the plate line and Add exercise. Passing:
+      each opens at once.
+- [ ] **The Lock Screen's drawings.** Start a lift whose picture used to be a
+      pinker purple (bench press). Passing: the Live Activity's figure is the
+      same purple as the workout screen's.
 
 ## Speed: the launch, the tabs and the workout (#3943, 25 December 2026)
 

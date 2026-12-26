@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { ComingBack } from "@/features/program/layoffDetection";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { RUN_WALK_TEMPLATE_IDS } from "../workoutTemplates";
-import { hardRunsIn, returnRunWhy, returnWeekNote } from "../returnRunWhy";
+import {
+  hardRunsIn,
+  returnRunWhy,
+  returnSpokenOf,
+  returnWeekNote,
+} from "../returnRunWhy";
 import { runSessionPresentation } from "../runSessionExplainer";
 
 /** The week of Monday 1 March 2027. */
@@ -34,6 +39,48 @@ const back = (daysOff: number): ComingBack => ({
 });
 const SECOND = "2027-03-08";
 const THIRD = "2027-03-15";
+
+describe("returnSpokenOf", () => {
+  const comingBack = { lastRun: "2026-09-06" } as ComingBack;
+  it("is none in a pause, or for a crowded week's gap (D1)", () => {
+    expect(returnSpokenOf({ comingBack })).toBe(comingBack);
+    expect(
+      returnSpokenOf({ comingBack: { ...comingBack, crowdedOut: true } })
+    ).toBeNull();
+    expect(returnSpokenOf(null)).toBeNull();
+  });
+});
+
+describe("the first hard session back (F3)", () => {
+  it("says to go by feel, whatever week it falls in", () => {
+    const tempo = day("2027-04-06", "tempo_20", "tempo", "2027-04-05");
+    expect(returnRunWhy(tempo, [tempo], back(28), "km", true)).toBe(
+      "Your first harder run since your break. Go by feel, with no pace to hit."
+    );
+    expect(returnRunWhy(tempo, [tempo], back(28), "km")).toBeNull();
+  });
+});
+
+describe("back from a pause that was run through (D2)", () => {
+  it("says the week is easy, and not that it is shorter", () => {
+    const paused = { ...back(7), pausedFrom: "2027-02-08" };
+    const week = [
+      day("2027-03-01", "easy_40", "easy"),
+      day("2027-03-07", "long_12k", "long"),
+    ];
+    const lines = [
+      ...week.map((run) => returnRunWhy(run, week, paused, "km")),
+      returnWeekNote(paused, "2027-03-01", week),
+    ];
+    expect(lines[0]).toBe("First week back. Every run this week is easy.");
+    expect(lines[2]).toBe("First week back: every run is easy.");
+    expect(lines.join(" ")).not.toMatch(/shorter/);
+    const long = day("2027-03-14", "long_12k", "long", SECOND);
+    expect(returnRunWhy(long, [long], paused, "km")).toBe(
+      "Second week back. The long run is easy, and the plan carries on from here."
+    );
+  });
+});
 
 describe("what a run says in a return week", () => {
   const week = [

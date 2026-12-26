@@ -19,18 +19,23 @@ export default function StatFigure({
   count,
   unit,
   size = "md",
+  align = "center",
 }: {
   unit: string;
   size?: "md" | "lg";
+  /** `left` under a page's own left-aligned title. */
+  align?: "center" | "left";
 } & (
   | { value: string; count?: never }
   | { value?: never; count: { to: number; format: (n: number) => string } }
 )) {
   return (
-    <div className="px-2 text-center">
+    <div className={align === "center" ? "px-2 text-center" : "min-w-0"}>
       <p
         className={cn(
-          "font-extrabold font-figure tabular-nums leading-tight text-foreground",
+          "font-extrabold font-figure text-foreground",
+          // Equal widths only while it counts up.
+          count && "tabular-nums",
           size === "lg" ? "text-h2" : "text-h3"
         )}
       >

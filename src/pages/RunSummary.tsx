@@ -1,4 +1,5 @@
 import CompletionExtras from "@/components/workout/CompletionExtras";
+import { hillsOver, type RunHills } from "@/lib/workHills";
 import SessionBadge from "@/components/workout/SessionBadge";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
@@ -54,7 +55,6 @@ import type { RunConfig } from "../components/run/RunSetupModal";
 import RunMap from "../components/run/RunMapLazy";
 import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
-import { IconButton } from "@/components/ui/IconButton";
 import {
   finishKicker,
   finishRegister,
@@ -63,7 +63,7 @@ import {
   type RewardLineContext,
 } from "@/lib/finishMoment";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
-import { formatClock } from "@/utils/formatters";
+import { formatClock, joinFacts } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 import { goBackOr } from "@/lib/backNavigation";
 import SegmentedControl from "../components/ui/SegmentedControl";
@@ -82,7 +82,6 @@ import ElevationProfile from "../components/analytics/ElevationProfile";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
-import { THEME } from "../lib/theme";
 import { calculatePaceTrend, type PaceTrendResult } from "../lib/paceTrends";
 import { readRunHistory, type SavedRun } from "../lib/savedRuns";
 import PaceInsightCard from "../components/run/PaceInsightCard";
@@ -94,6 +93,14 @@ import { usePrivacyZones } from "../hooks/usePrivacyZones";
 import { applyPrivacyZones, type PrivacyZone } from "../lib/privacyZones";
 import { useShoes } from "../hooks/useShoes";
 import { useProgram } from "../features/program/useProgram";
+import { datedRuns } from "../features/program/fetchRecentLayoff";
+import { isStarterPlanRunning } from "../features/program/programMaintenance";
+import {
+  asksRanAll,
+  RAN_ALL_OPTIONS,
+  RAN_ALL_QUESTION,
+} from "../features/program/ranAllOfIt";
+import type { RanAll } from "../types/run";
 import { changeStands } from "../features/program/programOutcome";
 import { getAdherenceLabel, runTemplateIdOf } from "../lib/runPlanMetadata";
 import { RUN_TEMPLATES } from "../lib/workoutTemplates";
@@ -183,13 +190,17 @@ import { toast } from "@/lib/toast";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import {
   WifiOff,
+  Check,
   CheckCircle,
   Trophy,
-  ArrowLeft,
+  ChevronLeft,
   AlertCircle,
   Pencil,
   Share,
 } from "lucide-react";
+import PaceLegend from "@/components/run/PaceLegend";
+import MapDisc from "@/components/run/MapDisc";
+import { BackButton } from "@/components/ui/BackButton";
 import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
@@ -260,6 +271,10 @@ function RetryBanner({
 const WeekPulseView = lazyRetry(() => import("@/components/WeekPulseView"), {
   reloadOnChunkError: false,
 });
+const RunFinishWeek = lazyRetry(
+  () => import("@/components/run/RunFinishWeek"),
+  { reloadOnChunkError: false }
+);
 /* A finished plan's weeks and the starter goal's next goals come with a
    plan's reward only, a few times in a runner's life: loaded then. */
 const PlanWeeksBar = lazyRetry(() => import("@/components/run/PlanWeeksBar"), {
@@ -279,6 +294,12 @@ const RunFlyoverModal = lazyRetry(
 );
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { loadCircleShareSheet } from "@/components/social/loadCircleShareSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+
+/** The two sheets behind Share, fetched once the screen has settled. */
+const SHEETS_AHEAD = [loadShareCardSheet, loadCircleShareSheet];
 
 interface InvalidRunReviewProps {
   unit: DistanceUnit;
@@ -442,6 +463,7 @@ interface RunData {
     id: string;
     notes: string;
     relativeEffort: "easier" | "matched" | "harder" | null;
+    ranAll?: RanAll | null;
     /** The name the run was saved and posted under. */
     name?: string;
   };
@@ -458,6 +480,8 @@ interface RunData {
   /** The time and distance in the session's work segments
    *  (`useSessionPlayer`), null for a run with none. */
   workPortion?: WorkPortion | null;
+  /** F3: the hills in them (`hillsOver`). */
+  workHills?: RunHills | null;
   /** Per-interval or manual lap splits captured during the run. */
   lapSplits?: RunLapSplit[];
 }
@@ -637,9 +661,14 @@ export default function RunSummary() {
   const [savedFields, setSavedFields] = useState<{
     notes: string;
     relativeEffort: "easier" | "matched" | "harder" | null;
+    ranAll: RanAll | null;
   } | null>(
     receipt
-      ? { notes: receipt.notes, relativeEffort: receipt.relativeEffort }
+      ? {
+          notes: receipt.notes,
+          relativeEffort: receipt.relativeEffort,
+          ranAll: receipt.ranAll ?? null,
+        }
       : null
   );
   const [updating, setUpdating] = useState(false);
@@ -690,6 +719,7 @@ export default function RunSummary() {
       setReconciliation("dismissed");
   }
   const [shareOpen, setShareOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   // CIRCLE-SESSION-01 — explicit summary-only Circle share, offered
   // only after a PLANNED run is saved. The sheet mounts lazily so its
   // Goal Space reads never fire unless the user taps the action.
@@ -731,6 +761,10 @@ export default function RunSummary() {
   const [relativeEffort, setRelativeEffort] = useState<
     "easier" | "matched" | "harder" | null
   >(receipt?.relativeEffort ?? null);
+  /* "Did you run all of it?", asked after a run-walk or non-stop session:
+     what moves the run-walk ladder on (`countsForLadder`). Null while
+     unanswered, as saved. */
+  const [ranAll, setRanAll] = useState<RanAll | null>(receipt?.ranAll ?? null);
   /* The run's name as typed in its field; null until the runner types,
      so the field shows the name the run was given (`runPostName`) and
      follows it while the plan and profile load. */
@@ -1017,6 +1051,17 @@ export default function RunSummary() {
   // A redirect is an element, not a call made while rendering: React Router
   // warns on navigate() in render, and a re-render before the navigation
   // commits would fire it twice.
+  // F3: a tempo is judged by its work, so by the hills in it; any other run,
+  // and a tempo with no record of its work, by the whole route's.
+  const workPace = workPaceSeconds(state?.workPortion);
+  const judgedHills = useMemo(
+    () =>
+      state?.runConfig?.activityType === "tempo" && workPace
+        ? (state.workHills ?? null)
+        : hillsOver(state?.points),
+    [state, workPace]
+  );
+
   if (
     !state ||
     (state.savedRun && state.savedRun.uid !== user?.uid) ||
@@ -1139,6 +1184,11 @@ export default function RunSummary() {
   //   Extra / null → fall through to the generic celebratory copy.
   // Source of truth for template name: RUN_TEMPLATES looked up by
   // plannedTemplateId or actualTemplateId.
+  /* Whether "Did you run all of it?" is asked (`asksRanAll`). */
+  const asksIfRanAll = asksRanAll(
+    runTemplateIdOf(runConfig?.planMetadata),
+    !!programState && !!profile && isStarterPlanRunning(programState, profile)
+  );
   /* Apply a correction made AFTER the run was written. Scoped to the two
      fields that stay editable — a distance or a route change post-save is
      a different operation with different downstream effects (PRs, weekly
@@ -1148,6 +1198,7 @@ export default function RunSummary() {
     saved: savedFields,
     notes,
     relativeEffort,
+    ranAll,
   });
 
   const handleUpdateFields = async (opts?: { leaving?: boolean }) => {
@@ -1162,7 +1213,11 @@ export default function RunSummary() {
     }
     updatingRef.current = true;
     setUpdating(true);
-    const next = { notes: notes.trim(), relativeEffort };
+    const next = {
+      notes: notes.trim(),
+      relativeEffort,
+      ...(asksIfRanAll ? { ranAll } : {}),
+    };
     try {
       if (pendingSync || !navigator.onLine) {
         queueDurableWrite(
@@ -1179,7 +1234,7 @@ export default function RunSummary() {
           next
         );
       }
-      setSavedFields(next);
+      setSavedFields({ ...next, ranAll });
       if (!opts?.leaving) {
         navigate(".", {
           replace: true,
@@ -1250,13 +1305,17 @@ export default function RunSummary() {
     goalRace: isGoalRace,
     profile,
     programState,
-    earlierRunDays:
+    earlierRuns:
       historyRead && historyRead.uid === uid && historyRead.known
-        ? historyRead.runs
-            .filter((run) => run.id !== savedRunId)
-            .map((run) => run.day)
+        ? datedRuns(historyRead.runs.filter((run) => run.id !== savedRunId))
         : null,
-    runDay: pendingWeekRun?.date ?? localDateString(),
+    run: {
+      date: pendingWeekRun?.date ?? localDateString(),
+      distance,
+      duration: elapsed,
+      templateId: runTemplateIdOf(runConfig?.planMetadata) ?? undefined,
+      ...(ranAll ? { ranAll } : {}),
+    },
     counts: !(pendingWeekRun?.isInvalid ?? false),
   });
 
@@ -1372,7 +1431,10 @@ export default function RunSummary() {
         planMetadata: runConfig?.planMetadata,
         place: runConfig?.place,
         avgPaceSeconds,
-        workPaceSeconds: workPaceSeconds(state.workPortion),
+        workPaceSeconds: workPace,
+        workClimbPerKm: judgedHills?.climbPerKm ?? null,
+        workDropPerKm: judgedHills?.dropPerKm ?? null,
+        byFeel: runConfig?.byFeel === true,
         pinnedPaceSeconds: pinnedWorkPace(runConfig?.segments),
         distance,
         runFitness: profile?.runFitness,
@@ -1660,6 +1722,7 @@ export default function RunSummary() {
         intervalData,
         notes,
         relativeEffort,
+        ...(asksIfRanAll ? { ranAll } : {}),
         paceVerdictTone: paceVerdict?.tone ?? null,
         isInvalid,
         invalidReason: invalidReason ?? null,
@@ -1754,13 +1817,14 @@ export default function RunSummary() {
             id: savedId,
             notes: notes.trim(),
             relativeEffort,
+            ranAll,
             name: nameToSave,
           },
         },
       });
       // The baseline for "edited since saving" — the values that actually
       // went into the document, not the ones on screen a moment later.
-      setSavedFields({ notes: notes.trim(), relativeEffort });
+      setSavedFields({ notes: notes.trim(), relativeEffort, ranAll });
 
       // Activation funnel: a real saved run, once a run (a resumed save
       // has fired it). A run saved anyway is not one.
@@ -2013,6 +2077,23 @@ export default function RunSummary() {
     return `${m}:${s.toString().padStart(2, "0")}`;
   };
 
+  const timeStat = runTimeStat(elapsed, recordedElapsed, formatTime);
+  /* A race's time is its elapsed time. With no pause in it that is the time
+     the headline gives, and the page would say it twice. */
+  const shownPrimaryStat =
+    primaryStat?.kind === "race" && !timeStat.detail ? null : primaryStat;
+
+  const leaveFinish = () => {
+    haptic("light");
+    if (!saved) {
+      // Avoid navigate(-1) back into /run while the finished snapshot
+      // is still stored (which immediately bounces back to /run-summary).
+      navigate("/program?tab=run", { replace: true });
+    } else {
+      goBackOr(navigate, "/program?tab=run");
+    }
+  };
+
   const renderRouteMap = (edge: "band" | "card") => (
     <>
       <RunMap
@@ -2047,6 +2128,34 @@ export default function RunSummary() {
     </>
   );
 
+  /* What comes next, after the run's own day, as the kicker reads it: a run
+     begun on Sunday night and saved after midnight leaves Monday's run next,
+     not Tuesday's. */
+  const nextRunLine = (() => {
+    const next = programState?.runDays
+      ?.filter(
+        (day) =>
+          day.date &&
+          day.date > summaryDay &&
+          !day.completed &&
+          day.status !== "skipped" &&
+          day.status !== "race_no_show"
+      )
+      .sort((a, b) => a.date!.localeCompare(b.date!))[0];
+    const template =
+      next?.date &&
+      RUN_TEMPLATES.find(
+        (template) => template.id === (next.userOverride ?? next.templateId)
+      );
+    if (!next?.date || !template) return null;
+    return joinFacts([
+      `Next: ${runTemplateName(template.name, unit)}`,
+      new Date(`${next.date}T12:00:00`).toLocaleDateString("en-GB", {
+        weekday: "long",
+      }),
+    ]);
+  })();
+
   return (
     <div
       className="min-h-screen bg-background text-foreground"
@@ -2063,25 +2172,14 @@ export default function RunSummary() {
       <div
         className={cn(
           "px-4",
-          isInvalid || !routeBand ? "pt-4" : "absolute z-20 pt-3"
+          isInvalid || !routeBand ? "pt-4" : "absolute z-20 pt-[16px]"
         )}
       >
-        <IconButton
-          aria-label="Back"
-          variant="secondary"
-          className="bg-background/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background!"
-          onClick={() => {
-            haptic("light");
-            if (!saved) {
-              // Avoid navigate(-1) back into /run while the finished snapshot
-              // is still stored (which immediately bounces back to /run-summary).
-              navigate("/program?tab=run", { replace: true });
-            } else {
-              goBackOr(navigate, "/program?tab=run");
-            }
-          }}
-          icon={<ArrowLeft className="size-4" aria-hidden="true" />}
-        />
+        {isInvalid || !routeBand ? (
+          <BackButton onClick={leaveFinish} />
+        ) : (
+          <MapDisc aria-label="Back" icon={ChevronLeft} onClick={leaveFinish} />
+        )}
       </div>
 
       {isInvalid ? (
@@ -2149,14 +2247,19 @@ export default function RunSummary() {
                 confetti={finishReward?.confetti ?? false}
                 band={
                   routeBand ? (
-                    <div
-                      ref={mapContainerRef}
-                      data-finish-band
-                      className="absolute inset-y-0 -inset-x-4 overflow-hidden"
-                    >
-                      {/* After the flight, so its map draws the route in as
-                          the flight lifts, and one map works at a time. */}
-                      {!flightOn && renderRouteMap("band")}
+                    <div className="absolute inset-0 flex flex-col">
+                      <div
+                        ref={mapContainerRef}
+                        data-finish-band
+                        className="relative -mx-4 min-h-0 flex-1 overflow-hidden"
+                      >
+                        {/* After the flight, so its map draws the route in as
+                            the flight lifts, and one map works at a time. */}
+                        {!flightOn && renderRouteMap("band")}
+                      </div>
+                      {/* The route is drawn in the run's pace here as on the
+                          saved run, so it has the same key under it. */}
+                      {avgPaceSeconds > 0 && <PaceLegend className="pb-0" />}
                     </div>
                   ) : undefined
                 }
@@ -2195,6 +2298,20 @@ export default function RunSummary() {
                 lineIcon={
                   finishReward?.tone === "achievement" ? "trophy" : null
                 }
+                week={
+                  /* As on a lift's finish: the week, with what comes next as
+                     its caption. A finished plan shows its own weeks. */
+                  doneShown && !finishPlan ? (
+                    <OptionalSummaryBoundary>
+                      <Suspense fallback={<div className="h-[76px]" />}>
+                        <RunFinishWeek
+                          sessionDay={summaryDay}
+                          next={nextRunLine}
+                        />
+                      </Suspense>
+                    </OptionalSummaryBoundary>
+                  ) : null
+                }
               />
               {planReward && (
                 <div className="mt-5 min-h-8 w-full">
@@ -2217,7 +2334,7 @@ export default function RunSummary() {
                   aria-labelledby={nextId}
                   className="mt-6 w-full space-y-2 text-left"
                 >
-                  <SectionHeading id={nextId} size="compact" className="px-1">
+                  <SectionHeading id={nextId} size="compact">
                     What’s next
                   </SectionHeading>
                   <OptionalSummaryBoundary>
@@ -2246,6 +2363,9 @@ export default function RunSummary() {
             >
               {renderRouteMap("card")}
             </div>
+          )}
+          {finishPlan && points.length > 1 && avgPaceSeconds > 0 && (
+            <PaceLegend className="mx-4 pb-0" />
           )}
 
           {/* Below the first screen: the week, the run's numbers, its
@@ -2480,13 +2600,13 @@ export default function RunSummary() {
               only, above the stats card of four. A race's is its time,
               under the distance headline at the top of the page. Every
               other run goes from the headline to the stats card. */}
-          {primaryStat && (
+          {shownPrimaryStat && (
             <div className="mx-4 mb-3 p-4 rounded-2xl text-center surface-flat bg-running/8">
-              <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running-strong">
-                {primaryStat.value}
+              <p className="text-3xl font-extrabold font-figure text-running-strong">
+                {shownPrimaryStat.value}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {primaryStat.label}
+                {shownPrimaryStat.label}
               </p>
             </div>
           )}
@@ -2498,18 +2618,27 @@ export default function RunSummary() {
             className="mx-4 mb-3"
           />
 
-          {/* Stats (DS3): time, pace, calories and climb in one card of
-              four, the distance having moved up to the headline. Each
+          {/* Stats (DS3): pace, calories and climb in one card, the
+              distance and the time having moved up to the headline. Each
               figure is plain: pace was the hydration teal and calories the
               success green, colour spent on nothing. */}
           <div className="px-4 mb-4">
             <RunStatGrid
               stats={[
-                runTimeStat(elapsed, recordedElapsed, formatTime),
+                // The headline has said the time ("km in 30:12"), so it is
+                // here only when the clock and the moving time differ.
+                ...(timeStat.detail ? [timeStat] : []),
                 {
                   label: "Average pace",
                   value: paceMinSec(avgPaceSeconds, unit),
                   unit: paceUnitLabel(unit),
+                  // What the climb cost, under the pace it explains.
+                  detail: gap
+                    ? {
+                        label: "On the flat",
+                        value: paceMinSec(gap.gapSecondsPerKm, unit),
+                      }
+                    : undefined,
                 },
                 {
                   label: "Calories",
@@ -2546,29 +2675,20 @@ export default function RunSummary() {
             </div>
           )}
 
-          {/* Grade-adjusted pace — one calm line, only when the climb was
-              material (Run13 item 4, display-only). */}
-          {gap && (
-            <p className="px-4 -mt-2 mb-4 text-center text-xs text-muted-foreground">
-              Grade-adjusted pace{" "}
-              <span className="font-mono tabular-nums font-semibold text-foreground">
-                {paceMinSec(gap.gapSecondsPerKm, unit)}
-              </span>{" "}
-              {paceUnitLabel(unit)}: the flat-ground equivalent of this climb
-            </p>
-          )}
-
           {/* Rev1 PR2 — what this run did to your week. The card reads the
               week when this screen opens, which is before Save, so it is
               handed this run to count; once saved, the id keeps it from
-              being counted twice. Null while loading; no jank. */}
-          <div className="px-4 mb-4">
-            <OptionalSummaryBoundary>
-              <Suspense fallback={null}>
-                <WeekPulseView pulse={weekPulse} />
-              </Suspense>
-            </OptionalSummaryBoundary>
-          </div>
+              being counted twice. Null while loading; no jank. Saved, the
+              first screen draws the week instead (`RunFinishWeek`). */}
+          {(!doneShown || finishPlan) && (
+            <div className="px-4 mb-4">
+              <OptionalSummaryBoundary>
+                <Suspense fallback={null}>
+                  <WeekPulseView pulse={weekPulse} />
+                </Suspense>
+              </OptionalSummaryBoundary>
+            </div>
+          )}
 
           {/* Pace Trend Badge + Run8-Vocab Adherence chip.
               Adherence chip surfaces "Planned" / "Custom" / "Extra"
@@ -2635,7 +2755,7 @@ export default function RunSummary() {
           {/* A race plan's week. The week's runs against the plan's are
               the card's above: this row counted them a second time. */}
           {raceWeek && (
-            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs surface-flat dark:border-transparent">
+            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-transparent flex items-center justify-center text-xs surface-flat">
               <span className="font-semibold text-foreground">
                 {racePlanWeekLabel(raceWeek, "long")}
               </span>
@@ -2678,11 +2798,7 @@ export default function RunSummary() {
           {/* Elevation profile */}
           {points.length > 0 && (
             <div className="px-4 mb-4">
-              <ElevationProfile
-                points={points}
-                accentColor={THEME.running}
-                onScrubPoint={setScrubPoint}
-              />
+              <ElevationProfile points={points} onScrubPoint={setScrubPoint} />
             </div>
           )}
 
@@ -2724,11 +2840,28 @@ export default function RunSummary() {
               receipt?.name && (
                 <p
                   dir="auto"
-                  className="px-1 text-base font-bold text-foreground break-words"
+                  className="text-base font-bold text-foreground break-words"
                 >
                   {receipt.name}
                 </p>
               )
+            )}
+            {/* What the run-walk ladder counts by, so it is asked first. As
+                skippable as the effort below: unanswered, the run counts if
+                it lasted most of the session. */}
+            {!isInvalid && asksIfRanAll && (
+              <div className="space-y-2">
+                <SectionHeading size="compact">
+                  {RAN_ALL_QUESTION}
+                </SectionHeading>
+                <SegmentedControl
+                  options={[...RAN_ALL_OPTIONS]}
+                  value={ranAll}
+                  onChange={(v) => setRanAll((cur) => (cur === v ? null : v))}
+                  ariaLabel={RAN_ALL_QUESTION}
+                  layout="fill-wrap"
+                />
+              </div>
             )}
             {/* RUN-03: optional one-tap effort check-in. Hidden for invalid
                 runs (nothing meaningful to calibrate against). Skippable —
@@ -2737,9 +2870,7 @@ export default function RunSummary() {
                 below keeps free text but no longer owns "how did it feel". */}
             {!isInvalid && (
               <div className="space-y-2">
-                <SectionHeading size="compact" className="px-1">
-                  How did it feel?
-                </SectionHeading>
+                <SectionHeading size="compact">How did it feel?</SectionHeading>
                 <SegmentedControl
                   options={[
                     { value: "easier", label: "Easier" },
@@ -2752,6 +2883,7 @@ export default function RunSummary() {
                     setRelativeEffort((cur) => (cur === v ? null : v))
                   }
                   ariaLabel="How did this run feel compared to what you expected?"
+                  layout="fill-wrap"
                 />
               </div>
             )}
@@ -2794,37 +2926,11 @@ export default function RunSummary() {
               />
             )}
 
-            {saved &&
-              (() => {
-                /* After the run's own day, as the kicker reads it: a run
-                   begun on Sunday night and saved after midnight leaves
-                   Monday's run next, not Tuesday's. */
-                const next = programState?.runDays
-                  ?.filter(
-                    (day) =>
-                      day.date &&
-                      day.date > summaryDay &&
-                      !day.completed &&
-                      day.status !== "skipped" &&
-                      day.status !== "race_no_show"
-                  )
-                  .sort((a, b) => a.date!.localeCompare(b.date!))[0];
-                if (!next?.date) return null;
-                const template = RUN_TEMPLATES.find(
-                  (template) =>
-                    template.id === (next.userOverride ?? next.templateId)
-                );
-                if (!template) return null;
-                return (
-                  <p className="text-sm text-muted-foreground">
-                    Next run: {runTemplateName(template.name, unit)} ·{" "}
-                    {new Date(`${next.date}T12:00:00`).toLocaleDateString(
-                      "en-GB",
-                      { weekday: "long" }
-                    )}
-                  </p>
-                );
-              })()}
+            {/* A finished plan's first screen holds its plan's weeks, so what
+                comes next is said here. */}
+            {saved && finishPlan && nextRunLine && (
+              <p className="text-sm text-muted-foreground">{nextRunLine}</p>
+            )}
             {saved && (
               <CompletionExtras share={shareAction} badge={false} kind="run" />
             )}
@@ -2881,7 +2987,13 @@ export default function RunSummary() {
             doneShown) && (
             <div
               data-testid="summary-footer"
-              className="sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              className={cn(
+                "sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background px-4",
+                // Saved, the lift finish's footer to the pixel.
+                doneShown
+                  ? "pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]"
+                  : "pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              )}
             >
               {canShowRetrySave({ saveStatus }) ? (
                 /* A failed save keeps its answer where Save run was: the
@@ -2898,6 +3010,7 @@ export default function RunSummary() {
                     {canShowShare({ isInvalid: false, saveStatus }) && (
                       <Button
                         variant="outline"
+                        size="lg"
                         className="flex-1"
                         onClick={handleShare}
                         leftIcon={
@@ -2910,6 +3023,7 @@ export default function RunSummary() {
                     <Button
                       ref={doneRef}
                       variant="neutral"
+                      size="lg"
                       className="flex-[1.4]"
                       loading={updating}
                       onClick={async () => {
@@ -2928,17 +3042,16 @@ export default function RunSummary() {
                   </div>
                   <p
                     role="status"
-                    className="mt-2 flex items-center justify-center gap-1.5 text-sm text-muted-foreground"
+                    className="mt-1.5 flex items-center justify-center gap-1 text-xs text-muted-foreground"
                   >
-                    <CheckCircle
-                      className="size-4 text-success-strong"
-                      aria-hidden="true"
-                    />
+                    {!pendingSync && (
+                      <Check className="size-3.5" aria-hidden="true" />
+                    )}
                     {pendingSync
                       ? isOnline
                         ? "Saved on this phone · waiting to sync"
                         : "Saved on this phone. Syncs when you’re back online"
-                      : "Run saved"}
+                      : "Saved"}
                   </p>
                 </>
               ) : (
@@ -3035,11 +3148,7 @@ export default function RunSummary() {
             headline: heroCopy,
             line: finishCardLine,
             tone: finishReward?.tone,
-            date: runDate.toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }),
+            date: formatDayMonthYear(runDate),
             points: privacyZonesLoading || privacyZonesError ? [] : points,
             distanceKm: distance / 1000,
             durationSec: elapsed,

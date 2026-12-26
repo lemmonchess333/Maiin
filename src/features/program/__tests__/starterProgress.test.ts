@@ -1,3 +1,4 @@
+import { ranAllOn } from "@/test/ladderRuns";
 import { describe, expect, it } from "vitest";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "../programTypes";
@@ -12,10 +13,7 @@ import { starterRunPlan } from "../starterWeek";
 const LAST_WEEK = "2026-10-12";
 const THIS_WEEK = "2026-10-19";
 const plan = (stage: number, weekKey = THIS_WEEK) =>
-  ({ runPlan: starterRunPlan(stage, weekKey) }) as Pick<
-    ProgramState,
-    "runPlan"
-  >;
+  ({ runPlan: starterRunPlan(stage, weekKey) }) as ProgramState;
 const goal = { startedOn: "2026-09-01" };
 
 describe("starterProgress", () => {
@@ -31,18 +29,24 @@ describe("starterProgress", () => {
     );
   });
 
-  it("counts this week's saved runs against the two that make it done", () => {
-    const view = starterProgress(plan(3), goal, ["2026-10-20", "2026-10-18"])!;
-    expect(view.runsThisWeek).toBe(1);
-    expect(view.runsForTheWeek).toBe(2);
+  it("counts this week's full runs against the two that make it done", () => {
+    const view = starterProgress(
+      plan(3),
+      goal,
+      ranAllOn("2026-10-20", "2026-10-18")
+    )!;
+    expect(view.runsThisStage).toBe(1);
+    expect(view.runsForTheStage).toBe(2);
   });
 
   it("repeats when the rollover kept the stage, inside the goal", () => {
     // The stage began last week and is this week's again.
     const kept = {
       runPlan: starterRunPlan(3, THIS_WEEK, LAST_WEEK),
-    } as Pick<ProgramState, "runPlan">;
-    expect(starterProgress(kept, goal, ["2026-10-14"])!.repeated).toBe(true);
+    } as ProgramState;
+    expect(starterProgress(kept, goal, ranAllOn("2026-10-14"))!.repeated).toBe(
+      true
+    );
     // A goal begun this week has no week before it to repeat.
     expect(
       starterProgress(plan(1), { startedOn: "2026-10-20" }, [])!.repeated
@@ -54,17 +58,22 @@ describe("starterProgress", () => {
     // (nextStarterStage adds distinct days across weeks); last week alone
     // was short of two, but stage 4 is new this week.
     expect(
-      starterProgress(plan(4), goal, ["2026-10-08", "2026-10-14"])!.repeated
+      starterProgress(plan(4), goal, ranAllOn("2026-10-08", "2026-10-14"))!
+        .repeated
     ).toBe(false);
   });
 
   it("is reached once the last stage's week is done", () => {
-    expect(starterProgress(plan(9), goal, ["2026-10-20"])!.reached).toBe(false);
     expect(
-      starterProgress(plan(9), goal, ["2026-10-20", "2026-10-22"])!.reached
+      starterProgress(plan(9), goal, ranAllOn("2026-10-20"))!.reached
+    ).toBe(false);
+    expect(
+      starterProgress(plan(9), goal, ranAllOn("2026-10-20", "2026-10-22"))!
+        .reached
     ).toBe(true);
     expect(
-      starterProgress(plan(8), goal, ["2026-10-20", "2026-10-22"])!.reached
+      starterProgress(plan(8), goal, ranAllOn("2026-10-20", "2026-10-22"))!
+        .reached
     ).toBe(false);
   });
 
@@ -93,14 +102,14 @@ describe("starterGoalReached", () => {
       starterGoalReached(
         profile({ runMode: "starter", starterGoal: goal }),
         plan(9),
-        ["2026-10-20", "2026-10-21"]
+        ranAllOn("2026-10-20", "2026-10-21")
       )
     ).toBe(true);
     expect(
       starterGoalReached(
         profile({ runMode: "starter", starterGoal: goal }),
         plan(9),
-        ["2026-10-20"]
+        ranAllOn("2026-10-20")
       )
     ).toBe(false);
   });
@@ -131,7 +140,7 @@ describe("starterGoalReached", () => {
           starterGoal: { ...goal, endedOn: "2026-10-01", stage: 4 },
         }),
         plan(9, LAST_WEEK),
-        ["2026-10-13", "2026-10-14"]
+        ranAllOn("2026-10-13", "2026-10-14")
       )
     ).toBe(false);
     expect(starterGoalReached(profile({ runMode: "freeform" }), null, [])).toBe(

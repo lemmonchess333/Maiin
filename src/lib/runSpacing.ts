@@ -9,15 +9,22 @@ import {
   isScheduledRaceRunDay,
 } from "./workoutTemplates";
 
-/** The effective session can be easier than its original template. Race
- * identity remains authoritative even on legacy overridden race rows. */
-export function isDemandingScheduledRun(run: ScheduledRunDay): boolean {
-  if (run.status === "skipped" || run.status === "race_no_show") return false;
-  if (isScheduledRaceRunDay(run)) return true;
-  const effective = RUN_TEMPLATES.find(
+/** What the run on the day is: the session it was swapped for, where it was.
+ * A swap leaves the stored `type` as it was, so a time trial made easy still
+ * reads "intervals" there. Race identity remains authoritative even on
+ * legacy overridden race rows. */
+export function runTypeOnTheDay(run: ScheduledRunDay): ScheduledRunDay["type"] {
+  if (isScheduledRaceRunDay(run)) return "race";
+  const swapped = RUN_TEMPLATES.find(
     (template) => template.id === run.userOverride
   );
-  return HARD_RUN_TYPES.has(effective?.type ?? run.type);
+  return swapped?.type ?? run.type;
+}
+
+/** The effective session can be easier than its original template. */
+export function isDemandingScheduledRun(run: ScheduledRunDay): boolean {
+  if (run.status === "skipped" || run.status === "race_no_show") return false;
+  return HARD_RUN_TYPES.has(runTypeOnTheDay(run));
 }
 
 /** Run27 (19): whether a planned run is one of the week's long runs

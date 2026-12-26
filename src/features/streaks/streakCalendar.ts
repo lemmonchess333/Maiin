@@ -15,13 +15,16 @@ import { formatMonth, formatWeekdayDayMonth } from "@/utils/formatters";
  * all three, so a calendar marking only the trained days would show
  * gaps inside a streak that has none. "Covered" is a day the grace
  * bridged inside the current streak (`bridgedDates`, Streak1): never more
- * than one in seven, and shown only after the fact. A day still to come,
+ * than one in seven, and shown only after the fact. "Held" is a day the
+ * streak stood still over because the person was ill or hurt (`heldDates`,
+ * D2): marked apart, since it is not in the count. A day still to come,
  * and today before anything is logged, carry no mark: the sheet never
  * says a streak is at risk.
  */
 export type StreakDayState =
   | "logged"
   | "covered"
+  | "held"
   | "none"
   | "ahead"
   /** Before the first day the streak reads: nothing is known of it. */
@@ -48,6 +51,7 @@ export interface StreakMonth {
 const STATE_WORDS: Record<StreakDayState, string> = {
   logged: "logged",
   covered: "covered",
+  held: "held",
   none: "nothing logged",
   ahead: "",
   unread: "",
@@ -84,7 +88,8 @@ export function streakMonth(
   logged: ReadonlySet<string>,
   covered: readonly string[],
   todayKey: string,
-  readFrom?: string
+  readFrom?: string,
+  held: readonly string[] = []
 ): StreakMonth {
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const length = new Date(
@@ -93,6 +98,7 @@ export function streakMonth(
     0
   ).getDate();
   const coveredSet = new Set(covered);
+  const heldSet = new Set(held);
   const days: StreakCalendarDay[] = [];
   for (let date = 1; date <= length; date++) {
     const d = new Date(first.getFullYear(), first.getMonth(), date);
@@ -102,11 +108,13 @@ export function streakMonth(
       ? "logged"
       : coveredSet.has(key)
         ? "covered"
-        : key >= todayKey
-          ? "ahead"
-          : readFrom && key < readFrom
-            ? "unread"
-            : "none";
+        : heldSet.has(key)
+          ? "held"
+          : key >= todayKey
+            ? "ahead"
+            : readFrom && key < readFrom
+              ? "unread"
+              : "none";
     const name = `${formatWeekdayDayMonth(d)}${isToday ? ", today" : ""}`;
     days.push({
       key,

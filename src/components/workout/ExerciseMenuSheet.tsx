@@ -129,6 +129,7 @@ export default function ExerciseMenuSheet({
       onClose={onClose}
       title={exerciseName}
       choices={choices}
+      outlined
       logTag="exerciseMenu"
     />
   );

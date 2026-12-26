@@ -56,6 +56,18 @@ export function rollingGoalForRace(distance: string): RollingGoal {
   return distance === "5k" ? "build_5k" : "build_10k";
 }
 
+/** A3: the distance a goal builds a new runner's long run to, as a race of
+ *  it does (`newRunnerLongRuns`); null for keep fit, which has none. */
+export const ROLLING_GOAL_DISTANCE: Record<
+  RollingGoal,
+  RoadRaceDistance | null
+> = {
+  keep_fit: null,
+  build_5k: "5k",
+  build_10k: "10k",
+  faster_5k: "5k",
+};
+
 /** Each goal's name, as setup, the run plan editor and Train say it. */
 export const ROLLING_GOAL_NAMES: Record<RollingGoal, string> = {
   keep_fit: "Keep fit",
@@ -64,12 +76,16 @@ export const ROLLING_GOAL_NAMES: Record<RollingGoal, string> = {
   faster_5k: "Get faster at 5K",
 };
 
-/** What each goal's weeks hold, in one line, from `ROLLING_SPECS`. */
+/** What each goal's weeks hold, in one line, from `ROLLING_SPECS`. A figure
+ *  and its unit are held together: on a narrow card "10" ended one line and
+ *  "km" began the next. */
 export const ROLLING_GOAL_LINES: Record<RollingGoal, string> = {
-  keep_fit: "Easy weeks with a long run up to 10 km and a light session.",
-  build_5k: "Up to a long run of 8 km, with light sessions and a short tempo.",
-  build_10k: "Up to a long run of 12 km, with tempo and intervals in turn.",
-  faster_5k: "Intervals, tempo and short reps in turn, and a 5 km time trial.",
+  keep_fit: "Starts from the running you do now, with one faster run a week.",
+  build_5k:
+    "Up to a long run of 8\u00a0km, with light sessions and a short tempo.",
+  build_10k:
+    "Up to a long run of 12\u00a0km, with tempo and intervals in turn.",
+  faster_5k: "Intervals, tempo and short reps in turn, and a time trial.",
 };
 
 /** A quality slot in a rolling week (Run24 (5)): a session from the tempo or
@@ -114,7 +130,8 @@ export interface RollingSpec {
   /** The tempo ladder's top, work minutes, and the 1 km reps' top. */
   qualityPeak: { tempoWorkMinutes: number; intervalReps: number };
   /** A 3 km trial in the second week without a benchmark, then a 5 km
-   *  about every five weeks, as a race block holds them. */
+   *  about every five weeks, as a race block holds them. Keep fit's are easy
+   *  runs that offer the trial, after that first one (B7). */
   timeTrials: boolean;
   /** The long run a runner with no starting point opens on, km. */
   startLongKm: number;
@@ -137,7 +154,9 @@ export const ROLLING_WEEKS_PER_LONG_RUNG = 2;
  * climbs to the 10K plan's 12 km peak; get faster at 5K holds a 10 km long
  * run and rotates intervals, a tempo and short reps, which is where a 5K's
  * speed comes from; keep fit holds a 10 km long run and an easy week with a
- * light tempo, a light session and short reps in turn, a 10K's sessions.
+ * light tempo, a light session and short reps in turn, a 10K's sessions, a
+ * regular runner's stopping a fifth over the running they started from (B7,
+ * `keepFitHold.ts`).
  */
 export const ROLLING_SPECS: Record<RollingGoal, RollingSpec> = {
   build_5k: {

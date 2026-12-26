@@ -23,9 +23,9 @@ import {
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useNavigate } from "react-router-dom";
 import { usePageSearchParams } from "@/hooks/usePageSearchParams";
-import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
+import { lightLegsBeforeLine } from "@/features/program/beforeRace";
 import { isRaceRestDay } from "@/features/program/raceRest";
 import {
   lastRaceWas,
@@ -34,11 +34,15 @@ import {
   weekAfterNextLine,
   weeksToNextRace,
 } from "@/features/program/afterRace";
-import { useAuth, useUidForStorageKey } from "@/lib/auth";
+import { useAuth, type UserProfile, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import { buildWeeksLeft } from "@/features/program/nearRace";
+import { ADJUST_WEEK_PATH, liftsWait, runsAreOff } from "@/lib/runPause";
+import { returnSpokenOf } from "@/lib/returnRunWhy";
 import OpenDayCard from "@/components/program/OpenDayCard";
+import RunPauseBanner from "@/components/program/RunPauseBanner";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -52,9 +56,9 @@ import ProgrammeWeekSelector from "@/components/program/ProgrammeWeekSelector";
 import type { ProgrammeWeekSelectorCell } from "@/components/program/ProgrammeWeekSelector";
 import UnifiedTrainWeekStrip from "@/components/program/UnifiedTrainWeekStrip";
 
-const TrainQuickStartSheet = lazyRetry(
-  () => import("@/components/program/TrainQuickStartSheet")
-);
+const loadQuickStart = () =>
+  import("@/components/program/TrainQuickStartSheet");
+const TrainQuickStartSheet = lazyRetry(loadQuickStart);
 import {
   dayFocusLabel,
   generatedDayType,
@@ -69,7 +73,14 @@ import { blockOfferBlockedByRace } from "@/features/program/represcribe";
 import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import WeekPhaseRow from "@/components/program/WeekPhaseRow";
 import type { RaceDistance } from "@/features/program/programTypes";
-import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  localWeekKey,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { easyWeeksBanner } from "@/lib/easyWeeksAfterRace";
+import { isRecoveryRunDay } from "@/lib/runSessionExplainer";
 import { buildWeekPlanIcs, icsFile } from "@/lib/planCalendarIcs";
 import { shareFile } from "@/lib/shareFile";
 import {
@@ -79,21 +90,12 @@ import {
 } from "@/lib/layOutWeek";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runSessionName } from "@/lib/runSessionAbout";
-const ScheduleLayoutSheet = lazyRetry(
-  () => import("@/components/program/ScheduleLayoutSheet")
-);
 import {
   CalendarPlus,
-  CalendarRange,
-  Dumbbell,
   Feather,
   HelpCircle,
-  Settings2,
-  CalendarDays,
-  Footprints,
   MoreHorizontal,
   FastForward,
-  ArrowUpDown,
   Plus,
   Play,
   ArrowRight,
@@ -127,6 +129,7 @@ import {
   rememberedLighterWeekOffer,
 } from "@/lib/lighterWeekOfferMemory";
 import { runHeaderLine } from "@/lib/runHeaderLine";
+import { keepTrainCard, rememberedTrainCard } from "@/lib/trainCardMemory";
 import { rollingGoalOf } from "@/features/program/programMaintenance";
 import { deloadRunSwapCount } from "@/lib/deloadChangeSummary";
 import GuideHint from "@/components/guide/GuideHint";
@@ -152,17 +155,23 @@ function ProgramInner() {
     loading,
     completeWorkoutDay,
     advanceToNextWeek,
-    regenerateProgram,
     viewWeek,
     viewingHistoryIndex,
     viewedWorkouts,
     viewedWeekNumber,
     applyEaseWeek,
     revertEaseWeek,
-    refreshRunSchedule,
+    applyCrowdedWeek,
+    revertCrowdedWeek,
+    carryRunToMonday,
+    overrideRunDay,
+    undoCarriedRun,
+    changeRunPause,
     skipRecoveryEarly,
     realignRacePlan,
     dismissFellBehindPrompt,
+    setRaceEasy,
+    repeatRunWeek,
     recentLayoff,
     recentRuns,
     applyDeloadWeek,
@@ -172,7 +181,7 @@ function ProgramInner() {
     releaseTrainingBlock,
     keepTrainingBlockFocus,
   } = program;
-  const { profile, updateProfile, refreshProfile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const todayKey = useLocalDateKey();
   const inFlight = useSessionsInFlight(profile?.uid);
   useRunFitnessAutoDerive();
@@ -225,10 +234,6 @@ function ProgramInner() {
   }, [applyDeloadWeek, revertDeloadWeek]);
 
   const runsTarget = getWeeklyRunTarget(profile);
-  const [editLayoutOpen, setEditLayoutOpen] = useState(false);
-  const openEditLayout = useCallback(() => {
-    setEditLayoutOpen(true);
-  }, []);
 
   // Deep-link URL parameters preserved across navigation (Home / Your plan / Run detail).
   const urlTab = searchParams.get("tab");
@@ -285,8 +290,6 @@ function ProgramInner() {
 
   const touchStartRef = useRef({ x: 0, y: 0 });
   const [reorderMode, setReorderMode] = useState(false);
-  const [blockDetailOpen, setBlockDetailOpen] = useState(false);
-  const [blockCreateOpen, setBlockCreateOpen] = useState(false);
 
   const noticeWeekKey = `w${
     viewingHistoryIndex !== null
@@ -450,7 +453,7 @@ function ProgramInner() {
   });
 
   if (loading) {
-    return <TrainSkeleton />;
+    return <TrainLoading profile={profile} todayKey={todayKey} />;
   }
 
   if (!programState || !prescription) {
@@ -858,8 +861,8 @@ function ProgramInner() {
     if (isViewingHistory) {
       const daysText =
         liftDayCount === 1
-          ? "1\u00a0day/week"
-          : `${liftDayCount}\u00a0days/week`;
+          ? "1\u00a0day a\u00a0week"
+          : `${liftDayCount}\u00a0days a\u00a0week`;
       return (
         <WeekPhaseRow
           weekNumber={displayWeekNumber}
@@ -894,6 +897,7 @@ function ProgramInner() {
         liftPhase === "Taper" ||
         liftPhase === "Race" ||
         liftPhase === "Recovery" ||
+        liftPhase === "Building back" ||
         liftPhase === "Lighter week";
       if (isCanonicalRacePhase) {
         parts.push(liftWeekText);
@@ -928,8 +932,8 @@ function ProgramInner() {
       } else {
         parts.push(
           liftDayCount === 1
-            ? "1\u00a0day/week"
-            : `${liftDayCount}\u00a0days/week`
+            ? "1\u00a0day a\u00a0week"
+            : `${liftDayCount}\u00a0days a\u00a0week`
         );
       }
     }
@@ -971,6 +975,8 @@ function ProgramInner() {
     return runSessionName(tpl, rp, distanceUnit);
   };
 
+  const runPause = programState.runPlan?.pause;
+
   // Sticky compact CTA in the scrolled PageShell header bar so users inspecting
   // exercises below the fold can start/resume without scrolling back up.
   const compactAction = (() => {
@@ -1007,7 +1013,8 @@ function ProgramInner() {
           </Button>
         );
       }
-      if (activeLiftIndex === todayIndex) {
+      // D2: with an illness the lifts wait, here as on the card below.
+      if (activeLiftIndex === todayIndex && !liftsWait(runPause)) {
         return (
           <Button
             variant="primary"
@@ -1027,44 +1034,87 @@ function ProgramInner() {
     return null;
   })();
 
-  const deloadBannerNode = (
-    <TrackProgrammeSectionView section="deload_banner">
-      <DeloadBanner
-        visible={showDeloadSuggest}
-        drawnBefore={rememberedOffer !== null}
-        reason={shownOffer?.reason}
-        dismissed={deloadNotice.dismissed}
-        onDismiss={deloadNotice.dismiss}
-        weekKey={`w${displayWeekNumber}`}
-        deloadActive={programState.currentPhase === "deload"}
-        runsEased={deloadRunSwapCount(programState)}
-        raceWeek={programState.raceWeek}
-        lastRace={lastRaceWas(programState)}
-        legFree={legFreeLine(programState)}
-        nextWeek={weekAfterNextLine(programState)}
-        legsBack={programState.workouts.some(legsComingBack)}
-        nextRaceIn={weeksToNextRace(programState)}
-        raceRest={isRaceRestDay(programState.runPlan, todayKey)}
-        returning={
-          returnWeekOf(
-            programState.runPlan?.comingBack,
-            localWeekKey(parseLocalDate(todayKey))
-          )?.hard === 0
-        }
-        sport={liftDayCount === 0 ? "run" : "lift"}
-        onApply={handleApplyDeload}
-      />
-    </TrackProgrammeSectionView>
+  // A runner's week whose runs are off has no taper or lighter week to speak
+  // of: its banner asked for short, easy runs in race week.
+  const noWeekToEase = liftDayCount === 0 && runsAreOff(runPause);
+  const nextMonday = localDateString(
+    addLocalDays(parseLocalDate(localWeekKey(parseLocalDate(todayKey))), 7)
   );
+  // A run-only plan's week after a marathon is told once, by the run
+  // section's own banner (`easyWeeksBanner`).
+  const easyWeeksShown =
+    easyWeeksBanner(programState.runPlan, todayKey) !== null;
+  const deloadBannerNode =
+    liftDayCount === 0 &&
+    easyWeeksShown &&
+    programState.raceWeek === "after" ? null : (
+      <TrackProgrammeSectionView section="deload_banner">
+        <DeloadBanner
+          visible={showDeloadSuggest && !noWeekToEase}
+          drawnBefore={rememberedOffer !== null}
+          reason={shownOffer?.reason}
+          dismissed={deloadNotice.dismissed}
+          onDismiss={deloadNotice.dismiss}
+          weekKey={`w${displayWeekNumber}`}
+          deloadActive={programState.currentPhase === "deload" && !noWeekToEase}
+          runsEased={deloadRunSwapCount(programState)}
+          raceWeek={programState.raceWeek}
+          lastRace={lastRaceWas(programState)}
+          legFree={
+            lightLegsBeforeLine(programState) ?? legFreeLine(programState)
+          }
+          nextWeek={weekAfterNextLine(programState)}
+          legsBack={programState.workouts.some(legsComingBack)}
+          nextRaceIn={weeksToNextRace(programState)}
+          raceRest={isRaceRestDay(programState.runPlan, todayKey)}
+          runsStayEasy={
+            !runsAreOff(runPause) &&
+            isRecoveryRunDay(programState.runPlan, nextMonday)
+          }
+          returning={
+            returnWeekOf(
+              returnSpokenOf(programState.runPlan),
+              localWeekKey(parseLocalDate(todayKey))
+            )?.hard === 0
+          }
+          // With the race's taper next there is no building left to do.
+          buildsAgain={
+            profile?.runMode !== "race_prep" ||
+            !profile.raceGoal ||
+            (buildWeeksLeft(profile.raceGoal, todayKey) ?? 1) > 0
+          }
+          sport={liftDayCount === 0 ? "run" : "lift"}
+          onApply={handleApplyDeload}
+        />
+      </TrackProgrammeSectionView>
+    );
 
   // Whether ProgrammeRunSection should mount: on any day with a scheduled run,
   // when opened via an explicit `?tab=run` deep link (even for a freeform
   // lifter), on any day for a run-only user, on a Rest day when a structured
   // run plan (Race / Rolling / Starter) provides context below the rest card,
   // or while in post-race recovery so the recovery banner stays visible on
-  // lift days during a run-free recovery week.
+  // lift days during a run-free recovery week, the next race booked or not.
   const explicitRunDeepLink =
     urlTab === "run" && chosenDate === null && chosenOverflowLift === null;
+  /** The runs are off and the day holds nothing else: said over its one rest
+   *  card, which stood twice with the reason between them. */
+  const pausedOnRest =
+    isRestDay &&
+    !!selectedLayoutDay &&
+    !isViewingHistory &&
+    runsAreOff(runPause)
+      ? runPause!
+      : null;
+  /** The page says it over the day's own card: the rest card, or a lift that
+   *  waits too (`LiftSessionView`). The run section then says it no second
+   *  time, and draws no card of its own for a day with no run. */
+  const pauseSaidAbove =
+    pausedOnRest !== null ||
+    (hasLiftOnView &&
+      !isViewingHistory &&
+      !liftSecondaryOnDoubleDay &&
+      liftsWait(runPause));
   const shouldMountRunSection =
     !isViewingHistory &&
     Boolean(profile) &&
@@ -1072,7 +1122,23 @@ function ProgramInner() {
       explicitRunDeepLink ||
       liftDayCount === 0 ||
       (isRestDay && hasStructuredRuns) ||
-      resolvedRunPlan.inRecovery);
+      resolvedRunPlan.inRecovery ||
+      easyWeeksShown);
+
+  // The day Train opens on by itself, whose card its placeholder is the
+  // height of next time: not a past week, a day picked or one linked to.
+  const opensHere =
+    !isViewingHistory &&
+    chosenDate === null &&
+    chosenOverflowLift === null &&
+    effectiveUrlDay === null &&
+    effectiveUrlRday === null &&
+    urlTab === null;
+
+  const canExportWeek = (profile?.weekSchedule?.length ?? 0) > 0;
+  const canTakeLighterWeek =
+    liftDayCount > 0 && !isViewingHistory && lighterWeekAllowed(programState);
+  const hasMenu = canExportWeek || canTakeLighterWeek || liftDayCount > 1;
 
   return (
     <PageShell
@@ -1086,6 +1152,8 @@ function ProgramInner() {
         <>
           <IconButton
             variant="ghost"
+            // Fetched as the finger lands, so the sheet rises on the tap.
+            onPointerDown={() => void loadQuickStart().catch(() => {})}
             onClick={() => {
               haptic("light");
               openQuickStart();
@@ -1111,14 +1179,19 @@ function ProgramInner() {
               Done
             </Button>
           )}
-          <IconButton
-            variant="ghost"
-            onClick={() => setShowOverflow(true)}
-            aria-label="More options"
-            aria-haspopup="dialog"
-            aria-expanded={showOverflow}
-            icon={<MoreHorizontal className="size-4" />}
-          />
+          {hasMenu && (
+            <IconButton
+              variant="ghost"
+              onClick={() => setShowOverflow(true)}
+              aria-label="More options"
+              aria-haspopup="dialog"
+              aria-expanded={showOverflow}
+              icon={<MoreHorizontal className="size-5" />}
+              // px, as the 44px target is: in rem it grew with the text and
+              // left the screen at double size.
+              className="-mr-[12px]"
+            />
+          )}
         </>
       }
     >
@@ -1128,6 +1201,13 @@ function ProgramInner() {
         refreshing={pullRefreshing}
       />
       <LighterWeekOfferKeeper uid={storageUid} keep={offerToKeep} />
+      {opensHere && (
+        <TrainCardKeeper
+          uid={storageUid}
+          todayKey={todayKey}
+          card={hasLiftOnView && !liftSecondaryOnDoubleDay ? "short" : "tall"}
+        />
+      )}
 
       {/* ── Unified 7-day hybrid week strip (replaces Lift | Run switcher) ── */}
       {showUnifiedWeekStrip && (
@@ -1221,7 +1301,7 @@ function ProgramInner() {
 
       {/* ── Hybrid clash note on double days with heavy legs + hard run ── */}
       {isDoubleDay && selectedLayoutDay?.clash && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-foreground">
+        <div className="flex items-start gap-2.5 rounded-xl bg-muted px-3.5 py-2.5 text-xs text-foreground">
           <AlertTriangle
             className="mt-0.5 size-4 shrink-0 text-warning-strong"
             aria-hidden="true"
@@ -1249,14 +1329,23 @@ function ProgramInner() {
           runsTarget={runsTarget}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
+          carryRunToMonday={carryRunToMonday}
+          overrideRunDay={overrideRunDay}
+          undoCarriedRun={undoCarriedRun}
+          changeRunPause={changeRunPause}
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
+          setRaceEasy={setRaceEasy}
+          repeatRunWeek={repeatRunWeek}
           recentLayoff={recentLayoff}
           recentRuns={recentRuns}
           refreshRef={runSectionRefreshRef}
           controlledDateKey={selectedDate}
           unifiedMode
+          pauseSaidAbove={pauseSaidAbove}
         />
       )}
 
@@ -1332,10 +1421,6 @@ function ProgramInner() {
                   onKeepFocus={keepTrainingBlockFocus}
                   hideRunningRow
                   hideCreateRow
-                  createOpen={blockCreateOpen}
-                  onCreateOpenChange={setBlockCreateOpen}
-                  detailOpen={blockDetailOpen}
-                  onDetailOpenChange={setBlockDetailOpen}
                 />
               )
             }
@@ -1353,6 +1438,13 @@ function ProgramInner() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
+          {pausedOnRest && (
+            <RunPauseBanner
+              pause={pausedOnRest}
+              today={todayKey}
+              onAsk={() => navigate(ADJUST_WEEK_PATH)}
+            />
+          )}
           <OpenDayCard
             day={selectedLayoutDay}
             workouts={recentWorkouts}
@@ -1370,6 +1462,7 @@ function ProgramInner() {
                 : null
             }
             onQuickStart={openQuickStart}
+            runsOff={runsAreOff(programState.runPlan?.pause)}
           />
           {!shouldMountRunSection && deloadBannerNode}
         </div>
@@ -1383,9 +1476,17 @@ function ProgramInner() {
           runsTarget={runsTarget}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
+          carryRunToMonday={carryRunToMonday}
+          overrideRunDay={overrideRunDay}
+          undoCarriedRun={undoCarriedRun}
+          changeRunPause={changeRunPause}
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
+          setRaceEasy={setRaceEasy}
+          repeatRunWeek={repeatRunWeek}
           recentLayoff={recentLayoff}
           recentRuns={recentRuns}
           refreshRef={runSectionRefreshRef}
@@ -1395,8 +1496,10 @@ function ProgramInner() {
             runSecondaryOnDoubleDay || (hasLiftOnView && !hasRunOnView)
           }
           hideNonRunDayCard={
-            (hasLiftOnView || isRestDay) && !explicitRunDeepLink
+            (hasLiftOnView || isRestDay) &&
+            (!explicitRunDeepLink || pauseSaidAbove)
           }
+          pauseSaidAbove={pauseSaidAbove}
           lighterWeekNotice={!hasLiftOnView ? deloadBannerNode : null}
           lighterWeekOffered={deloadAdvice}
         />
@@ -1422,221 +1525,43 @@ function ProgramInner() {
         </Suspense>
       )}
 
-      {/* Weekly layout editor sheet */}
-      {editLayoutOpen && (
-        <Suspense fallback={null}>
-          <ScheduleLayoutSheet
-            open={editLayoutOpen}
-            onClose={() => setEditLayoutOpen(false)}
-            profile={profile}
-            programState={programState}
-            updateProfile={updateProfile}
-            refreshRunSchedule={refreshRunSchedule}
-            regenerateProgram={regenerateProgram}
-          />
-        </Suspense>
-      )}
-
-      {/* Unified Plan Options overflow sheet */}
+      {/* What this week can do that no other place offers. The plan's own
+          settings are on Your plan, beside this button, and a session's
+          order is in the session's menu: listed here too, one job had two
+          names. */}
       <BottomSheet
         open={showOverflow}
         onOpenChange={(open) => {
           if (!open) setShowOverflow(false);
         }}
-        title="Plan options"
+        title="This week"
         maxHeight="max-h-[82dvh]"
       >
         <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
-          {hasLiftOnView && !isViewingHistory && (
+          {canTakeLighterWeek && (
             <Button
               variant="ghost"
               fullWidth
               onClick={() => {
-                haptic("light");
                 setShowOverflow(false);
-                setReorderMode(true);
+                void handleApplyDeload();
               }}
               className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
             >
-              <ArrowUpDown
+              <Feather
                 className="size-5 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-medium text-foreground">
-                  Reorder exercises
+                  Take a lighter week
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  Drag to change this session’s order
+                  Fewer sets this week, at the same weights
                 </span>
               </span>
             </Button>
           )}
-          {liftDayCount > 0 &&
-            !isViewingHistory &&
-            lighterWeekAllowed(programState) && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  setShowOverflow(false);
-                  void handleApplyDeload();
-                }}
-                className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <Feather
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-medium text-foreground">
-                    Take a lighter week
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Fewer sets this week, at the same weights
-                  </span>
-                </span>
-              </Button>
-            )}
-          {hasLiftOnView &&
-            !isViewingHistory &&
-            programState?.trainingBlock && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  haptic("light");
-                  setShowOverflow(false);
-                  setBlockDetailOpen(true);
-                }}
-                className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <CalendarRange
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-medium text-foreground">
-                    Training block
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {focusLabel(programState.trainingBlock.focus)}
-                  </span>
-                </span>
-              </Button>
-            )}
-          {hasLiftOnView &&
-            !isViewingHistory &&
-            !programState?.trainingBlock &&
-            !blockOfferBlockedByRace({
-              runMode: profile?.runMode,
-              raceDistance: profile?.raceGoal?.distance,
-              raceTargetDate: profile?.raceGoal?.targetDate,
-              today: todayKey,
-            }) && (
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  haptic("light");
-                  setShowOverflow(false);
-                  setBlockCreateOpen(true);
-                }}
-                className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-              >
-                <CalendarRange
-                  className="size-5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-sm font-medium text-foreground">
-                    Start a training block
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    Pick what the next few weeks are for
-                  </span>
-                </span>
-              </Button>
-            )}
-          <Button
-            variant="ghost"
-            fullWidth
-            onClick={() => {
-              setShowOverflow(false);
-              openEditLayout();
-            }}
-            className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-          >
-            <CalendarDays
-              className="size-5 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <span className="flex-1 min-w-0">
-              <span className="block text-sm font-medium text-foreground">
-                Edit weekly layout
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                Set which days are Rest, Lift, Run or Both
-              </span>
-            </span>
-          </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            onClick={() => {
-              setShowOverflow(false);
-              navigate("/settings/lift-plan", {
-                state: { backTo: "/program", backLabel: "Train" },
-              });
-            }}
-            className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-          >
-            {liftDayCount === 0 ? (
-              <Dumbbell
-                className="size-5 shrink-0 text-lifting-strong"
-                aria-hidden="true"
-              />
-            ) : (
-              <Settings2
-                className="size-5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            )}
-            <span className="flex-1 min-w-0">
-              <span className="block text-sm font-medium text-foreground">
-                {liftDayCount === 0 ? "Add lifting" : "Edit lift plan"}
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {liftDayCount === 0
-                  ? "Build 1 to 6 strength sessions a week"
-                  : "Focus, lift days, equipment, injuries, weekly volume"}
-              </span>
-            </span>
-          </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            onClick={() => {
-              setShowOverflow(false);
-              navigate("/settings/run-plan", {
-                state: { backTo: "/program", backLabel: "Train" },
-              });
-            }}
-            className="min-h-11 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
-          >
-            <Footprints
-              className="size-5 shrink-0 text-running-strong"
-              aria-hidden="true"
-            />
-            <span className="flex-1 min-w-0">
-              <span className="block text-sm font-medium text-foreground">
-                Edit run plan
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                Race or no race, run days, long runs, zones
-              </span>
-            </span>
-          </Button>
           {liftDayCount > 1 && (
             <Button
               variant="ghost"
@@ -1661,7 +1586,7 @@ function ProgramInner() {
               </span>
             </Button>
           )}
-          {(profile?.weekSchedule?.length ?? 0) > 0 && (
+          {canExportWeek && (
             <Button
               variant="ghost"
               fullWidth
@@ -1729,5 +1654,36 @@ function LighterWeekOfferKeeper({
   useEffect(() => {
     keepLighterWeekOfferRecord(uid, keep);
   }, [uid, keep]);
+  return null;
+}
+
+const weekdayOf = (dateKey: string) => parseLocalDate(dateKey).getDay();
+
+/** Train's placeholder, its card as tall as the one this weekday opened on
+ *  last time. */
+function TrainLoading({
+  profile,
+  todayKey,
+}: {
+  profile: UserProfile | null;
+  todayKey: string;
+}) {
+  const card = rememberedTrainCard(profile, weekdayOf(todayKey));
+  return <TrainSkeleton tallCard={card === "tall"} />;
+}
+
+/** Keeps which card Train opened on, for its placeholder the next time. */
+function TrainCardKeeper({
+  uid,
+  todayKey,
+  card,
+}: {
+  uid: string;
+  todayKey: string;
+  card: "short" | "tall";
+}) {
+  useEffect(() => {
+    keepTrainCard(uid, weekdayOf(todayKey), card);
+  }, [uid, todayKey, card]);
   return null;
 }
