@@ -1,10 +1,8 @@
 /** Mockup only: the streak's calendar (study 94). */
-import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { FoodIcon, LiftIcon, RunIcon, StreakIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
-import { Disc, StatusBar, TabBar, type Tone } from "./kit";
-import { Home } from "./h";
+import { Card, Disc, StatusBar, type Tone } from "./kit";
 import { ease, spring, TALL, useT } from "./motion";
 
 type Mark = "logged" | "rest" | "off" | "none" | "ahead";
@@ -35,62 +33,74 @@ function Month({ from, on, s, zero }: { from: number; on: number; s: number; zer
   const [x0, y0] = cell(from),
     [x1, y1] = cell(on);
   return (
-    <>
-      <div className="mt-4 flex flex-wrap items-center justify-end">
-        <h2 className="min-w-[min(100%,6em)] flex-1 text-[1.125rem] font-bold">December 2026</h2>
-        <span className="-mr-2 flex shrink-0">
-          <span className="flex size-10 items-center justify-center">
-            <ChevronLeft className="size-5" />
-          </span>
-          <span className="flex size-10 items-center justify-center text-muted-foreground opacity-50">
-            <ChevronRight className="size-5" />
-          </span>
+    <Card className="mt-5 px-3 pb-3.5 pt-2.5">
+      <div className="@container">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="chip-edge flex size-[42px] shrink-0 items-center justify-center rounded-full bg-muted">
+          <ChevronLeft className="size-5" />
+        </span>
+        <h2 className="min-w-0 flex-1 text-center text-[1.125rem] font-bold leading-tight @max-[10rem]:order-first @max-[10rem]:basis-full">December 2026</h2>
+        <span className="chip-edge flex size-[42px] shrink-0 items-center justify-center rounded-full bg-muted opacity-40">
+          <ChevronRight className="size-5" />
         </span>
       </div>
-      <div className="grid grid-cols-7 text-center text-[0.8125rem] text-muted-foreground">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-          <span key={i}>{d}</span>
+      </div>
+      <div className="@container mt-2.5 grid grid-cols-7 text-center text-[0.8125rem] text-muted-foreground">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+          <span key={d}>
+            {d[0]}
+            <span className="@max-[17rem]:hidden">{d.slice(1)}</span>
+          </span>
         ))}
       </div>
-      <div className="relative mt-1.5 grid grid-cols-7">
-        {/* The chosen day: a neutral outline that glides, as in Your week. */}
+      <div className="@container mt-1.5">
+      <div className="relative grid grid-cols-7">
+        {/* The chosen day: the same neutral outline as Your week, gliding to it. */}
         <span className="absolute flex h-1/5 w-[14.2857%] items-center justify-center" style={{ left: `${(x0 + (x1 - x0) * s) * 14.2857}%`, top: `${(y0 + (y1 - y0) * s) * 20}%` }}>
-          <span className="size-[43px] rounded-full border-2 border-foreground" />
+          <span className="size-[42px] rounded-full border-2 border-foreground" />
         </span>
         <span />
         {Array.from({ length: 31 }, (_, i) => {
           const d = i + 1;
           const m = markOf(d, zero);
+          const today = d === 26;
           return (
-            <span key={d} className={cn("relative flex h-[46px] items-center justify-center text-[0.9375rem] font-semibold tabular-nums", (m === "none" || m === "ahead") && "text-muted-foreground")}>
-              <Ring mark={m} className="size-[34px]" />
-              <span className={cn("relative", d === 26 && "underline decoration-2 underline-offset-[3px]")}>{d}</span>
+            <span key={d} className={cn("relative flex h-[44px] items-center justify-center text-[min(0.9375rem,7.4cqw)] font-semibold tabular-nums", (m === "none" || m === "ahead") && "text-muted-foreground")}>
+              {today ? <span className={cn("absolute size-[33px] rounded-full", zero ? "bg-foreground/15" : "bg-foreground")} /> : <Ring mark={m} className="size-[33px]" />}
+              <span className={cn("relative", today && (zero ? "text-foreground" : "text-background"))}>{d}</span>
             </span>
           );
         })}
       </div>
-      <div className={cn("mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-[0.875rem] text-muted-foreground", zero && "hidden")}>
-        {(["logged", "rest", "off"] as const).map((m) => (
-          <span key={m} className="flex items-center gap-2">
-            <span className="relative size-[18px]">
-              <Ring mark={m} className="inset-0" />
-            </span>
-            {TAG[m]}
-          </span>
-        ))}
       </div>
-    </>
+      {!zero && (
+        <div className="mt-2 flex flex-wrap justify-center gap-x-3.5 gap-y-1.5 text-[0.875rem] text-muted-foreground">
+          {(["logged", "rest", "off"] as const).map((m) => (
+            <span key={m} className="flex items-center gap-1.5">
+              <span className="relative size-[15px] shrink-0">
+                <Ring mark={m} className="inset-0" />
+              </span>
+              {TAG[m]}
+            </span>
+          ))}
+          <span className="flex items-center gap-1.5">
+            <span className="size-[15px] shrink-0 rounded-full bg-foreground" />
+            Today
+          </span>
+        </div>
+      )}
+    </Card>
   );
 }
 /* What the chosen day was, only as far as the streak itself knows. */
 function Why({ d, zero, o = 1 }: { d: number; zero?: boolean; o?: number }) {
   const m = markOf(d, zero);
   return (
-    <div className="mt-3.5 flex min-h-[98px] flex-col justify-center rounded-[20px] bg-card px-4 py-3 surface-flat">
+    <Card className="mt-3 flex min-h-[100px] flex-col justify-center px-4 py-3">
       <div style={{ opacity: o }}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="text-[1.0625rem] font-bold">{zero ? "Today" : nameOf(d)}</p>
-          <p className={cn("text-[0.9375rem] font-semibold", m === "none" || m === "ahead" ? "text-muted-foreground" : "text-lifting-strong")}>{TAG[m]}</p>
+          {TAG[m] && <p className="rounded-full bg-lifting/20 px-3 py-1 text-[0.875rem] font-semibold text-lifting-strong">{TAG[m]}</p>}
         </div>
         {DID[d] && !zero ? (
           <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
@@ -101,7 +111,7 @@ function Why({ d, zero, o = 1 }: { d: number; zero?: boolean; o?: number }) {
             ))}
           </div>
         ) : (
-          <p className="mt-1 text-[0.9375rem] leading-snug text-muted-foreground">
+          <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted-foreground">
             {zero
               ? "Log a workout, a run or a meal and your streak starts."
               : m === "rest"
@@ -112,70 +122,56 @@ function Why({ d, zero, o = 1 }: { d: number; zero?: boolean; o?: number }) {
           </p>
         )}
       </div>
-    </div>
+    </Card>
   );
 }
-function Sheet({ children, h, zero }: { zero?: boolean; children: ReactNode; h: number }) {
-  return (
-    <div className="relative w-full overflow-hidden bg-background text-foreground" style={TALL ? undefined : { height: h }}>
-      {!TALL && (
-        <>
-          <div className="absolute inset-0 [&>*]:!w-full">
-            <Home days={zero ? 0 : 24} />
-          </div>
-          <TabBar active={0} />
-          <div className="absolute inset-0 z-30 bg-black/65" />
-          <span className="absolute inset-x-0 top-0 z-40 text-white">
-            <StatusBar onPhoto />
-          </span>
-        </>
-      )}
-      <div className={cn("z-40 rounded-t-[28px] bg-background px-4 pb-[26px] pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/.12)]", TALL ? "relative" : "absolute inset-x-0 bottom-0")}>
-        <span className="mx-auto block h-[5px] w-10 rounded-full bg-muted-foreground/45" />
-        {children}
-      </div>
-    </div>
-  );
-}
-function Streak({ from, on, s = 1, zero, h = 852, sub = "Since 3 December" }: { from?: number; on: number; s?: number; zero?: boolean; h?: number; sub?: string }) {
+function Streak({ from, on, s = 1, zero, h = 852 }: { from?: number; on: number; s?: number; zero?: boolean; h?: number }) {
   const shown = s > 0.35 ? on : (from ?? on);
+  const k = zero ? 0 : 24 / 30;
   return (
-    <Sheet h={h} zero={zero}>
-      <div className="@container relative">
-      <div className="mt-1.5 flex items-center gap-3 @max-[13em]:flex-col @max-[13em]:items-start @max-[13em]:gap-1">
-        <StreakIcon className={cn("size-[50px] shrink-0", zero ? "text-muted-foreground" : "fill-lifting text-lifting-strong")} />
-        <div className="min-w-0 flex-1">
-          {zero ? (
-            <h1 className="text-[1.625rem] font-bold leading-tight">Start a streak</h1>
-          ) : (
-            <h1 className="flex flex-wrap items-baseline gap-x-1.5 text-[2.875rem] font-bold leading-none tabular-nums">
-              24 <span className="text-[1.25rem] font-semibold text-muted-foreground">days</span>
-            </h1>
-          )}
-          {!zero && <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">{sub}</p>}
-        </div>
-        <span className="flex size-9 shrink-0 items-center justify-center self-start rounded-full bg-muted @max-[13em]:absolute @max-[13em]:right-0 @max-[13em]:top-1 text-muted-foreground">
-          <X className="size-[19px]" strokeWidth={2.4} />
-        </span>
+    <div className="relative flex w-full flex-col overflow-hidden bg-background px-4 pb-[30px] pt-[56px] text-foreground" style={TALL || h < 800 ? { minHeight: h } : { height: h }}>
+      {/* Theirs: the soft lilac light at the top of the page. */}
+      <span className="absolute inset-x-0 top-0 h-[330px] bg-[radial-gradient(120%_100%_at_70%_0%,hsl(var(--lifting)/.2),transparent_70%)]" />
+      <StatusBar />
+      <div className="relative flex min-h-11 items-center gap-3">
+        <X className="size-[24px] shrink-0" strokeWidth={2.2} />
+        <h1 className="text-[1.375rem] font-bold">Your streak</h1>
       </div>
+      <div className="relative mt-3 flex flex-wrap items-center justify-center gap-x-3">
+        <StreakIcon className={cn("size-[46px] shrink-0", zero ? "text-muted-foreground" : "fill-lifting text-lifting-strong")} />
+        {zero ? (
+          <p className="text-[1.875rem] font-bold leading-tight">Start a streak</p>
+        ) : (
+          <p className="text-[3.375rem] font-bold leading-none tabular-nums">
+            24 <span className="-ml-1 text-[1.3125rem] font-semibold text-muted-foreground">days</span>
+          </p>
+        )}
       </div>
-      {/* Ours: the next badge and the longest, and now the way to the badges too. */}
-      <div className="@container mt-3 rounded-[20px] bg-card px-3.5 py-2.5 surface-flat">
-      <div className="flex min-h-[54px] items-center gap-3 @max-[13em]:flex-wrap">
-        <img src={`${import.meta.env.BASE_URL}badges/${zero ? "three_day" : "month_master"}.webp`} alt="" className="size-[46px] shrink-0 object-contain opacity-80 grayscale" />
-        <div className="min-w-0 flex-1 @max-[13em]:order-last @max-[13em]:basis-full">
-          <p className="text-[1rem] font-semibold leading-snug">{zero ? "First streak badge at 3 days" : "6 days to a 30\u2011day streak"}</p>
-          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted track-cut">
-            <span className="block h-full rounded-full bg-lifting" style={{ width: zero ? 0 : "80%" }} />
-          </span>
-          <p className="mt-1.5 text-[0.875rem] leading-snug text-muted-foreground">{zero ? "See your badges" : "This is your longest"}</p>
-        </div>
-        <ChevronRight className="ml-auto size-[18px] shrink-0 text-muted-foreground" />
-      </div>
-      </div>
+      {!zero && (
+        <p className="relative mt-1.5 text-center text-[1rem] text-muted-foreground">
+          3–26 December · <span className="font-semibold text-foreground">Your longest</span>
+        </p>
+      )}
       <Month from={from ?? on} on={on} s={s} zero={zero} />
       <Why d={shown} zero={zero} o={from === undefined ? 1 : s > 0.35 ? Math.min(1, (s - 0.35) / 0.5) : 1 - s / 0.35} />
-    </Sheet>
+      {/* Theirs' button, carrying what theirs left out: the next badge and how close it is. */}
+      <div className="@container relative mt-auto pt-3">
+        <div className="chip-edge flex min-h-[66px] items-center gap-3 rounded-[24px] bg-muted px-4 py-2">
+          <span className="relative flex size-[46px] shrink-0 items-center justify-center @max-[13rem]:hidden">
+            <svg viewBox="0 0 46 46" className="absolute inset-0 -rotate-90" fill="none">
+              <circle cx="23" cy="23" r="21.5" stroke="hsl(var(--foreground))" strokeOpacity=".14" strokeWidth="2.5" />
+              {k > 0 && <circle cx="23" cy="23" r="21.5" stroke="hsl(var(--lifting))" strokeWidth="2.5" strokeLinecap="round" pathLength="1" strokeDasharray={`${k} 1`} />}
+            </svg>
+            <img src={`${import.meta.env.BASE_URL}badges/${zero ? "three_day" : "month_master"}.webp`} alt="" className="size-[33px] object-contain opacity-80 grayscale" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[1.0625rem] font-semibold leading-snug">See your badges</span>
+            <span className="block text-[0.875rem] leading-snug text-muted-foreground">{zero ? "First one at 3 days" : "6 days to a 30\u2011day streak"}</span>
+          </span>
+          <ChevronRight className="size-[18px] shrink-0 text-muted-foreground" />
+        </div>
+      </div>
+    </div>
   );
 }
 export const SXopen = () => <Streak on={26} />;
@@ -210,9 +206,9 @@ export const SXmove = () => {
   return (
     <div className="relative">
       <Streak from={was} on={on} s={s} />
-      <span className="absolute z-50 size-[44px] rounded-full bg-foreground/30" style={{ left: 16 + (x + 0.5) * 51.57 - 22, top: 0, transform: `translateY(${GRID + (y + 0.5) * 46 - 22}px)`, opacity: tap }} />
+      <span className="absolute z-50 size-[44px] rounded-full bg-foreground/35" style={{ left: 29 + (x + 0.5) * 47.86 - 22, top: 0, transform: `translateY(${GRID + (y + 0.5) * 44 - 22}px)`, opacity: tap }} />
     </div>
   );
 };
 /* Where the month's first row starts on the 852-point phone. */
-const GRID = 459;
+const GRID = 300;
