@@ -117,7 +117,9 @@ code can hold that it should not, and what would make it explicit.
   `durable`; `durable` without `docId`.
 - **This pass.** The queues now also retry when the app comes back to the
   foreground. Before, a flush that failed while the phone stayed online waited
-  for the next write, the next sign-in or a tap on the banner.
+  for the next write, the next sign-in or a tap on the banner. The line at
+  the top and its sheet (`SyncLine`, `UnsyncedSheet`) read the states as
+  three groups through `unsyncedChanges`: waiting, failed and refused.
 - **Explicit form.** A union of entry kinds (best-effort, durable document,
   workout completion) in place of five optional flags.
 

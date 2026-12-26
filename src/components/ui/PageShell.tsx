@@ -49,6 +49,7 @@ import { usePhotoIsCard } from "@/hooks/usePhotoCover";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import { setSyncSlot } from "@/lib/syncSlot";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
 
@@ -323,6 +324,11 @@ export default function PageShell({
         {subtitleBelow && subtitleLine}
         {summary && <div className="pt-1">{summary}</div>}
         {controls && !controlsAbove && <div className="pt-2">{controls}</div>}
+        {/* The shell's sync line, when there is one: on the picture, just
+            under whatever height this header turned out to be. The hero
+            gives up the room it takes (`--cover-top`), so the session's
+            words stay where they are when it comes. */}
+        {overPhoto && !photoIsCard && <div ref={setSyncSlot} />}
       </m.header>
       {children}
     </m.div>

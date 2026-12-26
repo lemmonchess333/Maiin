@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -28,6 +29,8 @@ vi.mock("@/hooks/useNotifications", () => ({
 vi.mock("@/hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
 vi.mock("@/features/program/commandOutbox", () => ({
   outboxLength: () => 0,
+  queuedCommands: () => [],
+  commandOutboxVersion: () => 0,
   subscribeCommandOutbox: () => () => {},
 }));
 vi.mock("framer-motion", async (importOriginal) => ({
@@ -40,11 +43,9 @@ import {
   flushQueue,
   queueDurableWrite,
   getQueueLength,
-  getFailedRunSaveCount,
-  getFailedWorkoutCompletionCount,
+  unsyncedCounts,
   safeMerge,
   queueWorkoutCompletion,
-  getFailedMealSaveCount,
 } from "@/lib/offlineQueue";
 import { createMealEntry } from "@/lib/mealEntry";
 import { completeRun, type FinishedRun } from "@/lib/runCompletion";
@@ -72,7 +73,21 @@ const meal = {
   totalProtein: 20,
   date: "2026-10-16",
 };
-const banner = () => document.querySelector('[aria-live="polite"]')!;
+const banner = () => document.querySelector(".sync-line-host")!;
+/** Opens what the line names, if it is not open, and hands back its button. */
+const openSheet = async () => {
+  if (!screen.queryByRole("dialog"))
+    fireEvent.click(within(banner() as HTMLElement).getByRole("button"));
+  await screen.findByRole("dialog");
+};
+async function tryAgain() {
+  await openSheet();
+  return screen.findByRole("button", { name: "Try again" });
+}
+const pressTryAgain = async () => {
+  const button = await tryAgain();
+  await act(async () => fireEvent.click(button));
+};
 const entries = () =>
   JSON.parse(localStorage.getItem("tropos_offline_queue") ?? "[]");
 function App() {
@@ -137,17 +152,17 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     expect(
       entries().map((entry: { failed?: boolean }) => !!entry.failed)
     ).toEqual([true, false, false, false]);
-    expect(getFailedRunSaveCount(uid)).toBe(0);
-    expect(getFailedWorkoutCompletionCount(uid)).toBe(0);
-    expect(getFailedMealSaveCount(uid)).toBe(1);
+    expect(unsyncedCounts(uid)).toEqual({ waiting: 3, failed: 1, refused: 0 });
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     renderLayout();
-    expect(banner()).toHaveTextContent(
-      "1 meal needs attention · saved on this phone. 3 other changes waiting to sync"
-    );
-    expect(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    ).toBeEnabled();
+    expect(banner()).toHaveTextContent("1 couldn’t sync · saved on this phone");
+    expect(await tryAgain()).toBeEnabled();
+    const names = (group: string) =>
+      within(screen.getByRole("region", { name: group }))
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector("p")!.textContent);
+    expect(names("Couldn’t sync")).toEqual(["Oats"]);
+    expect(names("Waiting").sort()).toEqual(["Rice", "Run, 5.0 km", "Workout"]);
     act(() => vi.advanceTimersByTime(9000));
     expect(getQueueLength(uid)).toBe(4);
     expect(writeLog()).toEqual([]);
@@ -159,39 +174,28 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     await failMealOnce();
     const queuedId = entries()[0].id;
     renderLayout();
-    expect(banner()).toHaveTextContent(
-      "1 meal needs attention · saved on this phone"
-    );
+    expect(banner()).toHaveTextContent("1 couldn’t sync · saved on this phone");
     failNextFirestore("getDoc", {
       path: `${meals}/first`,
-      code: "permission-denied",
+      code: "unavailable",
     });
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "Retry syncing meals" })
-      )
-    );
+    await pressTryAgain();
     await waitFor(() => expect(state.errors).toHaveBeenCalledTimes(2));
     expect(entries()).toEqual([
       expect.objectContaining({ id: queuedId, docId: "first", failed: true }),
     ]);
     expect(readDoc(`${meals}/first`)).toBeUndefined();
-    expect(banner()).toHaveTextContent(
-      "1 meal needs attention · saved on this phone"
-    );
-    expect(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    ).toBeEnabled();
+    expect(banner()).toHaveTextContent("1 couldn’t sync · saved on this phone");
 
     deferReads();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    );
+    await pressTryAgain();
     await waitFor(() => expect(pendingReads()).toEqual([`${meals}/first`]));
-    expect(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    ).toBeDisabled();
-    expect(banner()).toHaveTextContent("1 meal needs attention");
+    // Asked once: a second tap while it is out asks nothing more.
+    const trying = screen.getByRole("button", { name: "Trying…" });
+    expect(trying).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(trying);
+    expect(screen.queryByText("Synced")).toBeNull();
+    expect(banner()).toHaveTextContent("1 couldn’t sync");
     expect(getQueueLength(uid)).toBe(1);
     await act(async () => {
       resumeReads();
@@ -199,35 +203,33 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     });
     await waitFor(() => expect(getQueueLength(uid)).toBe(0));
     expect(readDoc(`${meals}/first`)).toMatchObject(meal);
-    expect(getFailedMealSaveCount(uid)).toBe(0);
+    expect(unsyncedCounts(uid).failed).toBe(0);
     expect(writeLog().map((write) => write.path)).toEqual([`${meals}/first`]);
     expect(banner()).toBeEmptyDOMElement();
+    // It ticks off where it stood, and the sheet says all is well.
+    expect(
+      within(screen.getByRole("listitem")).getByText("Synced")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Everything’s synced")).toBeInTheDocument();
   });
 
-  it("distinguishes an offline pending meal from a failed meal and offers Retry only online", async () => {
+  it("distinguishes an offline pending meal from a failed meal, and offers Try again only online", async () => {
     setNetwork(false);
     queueDurableWrite(uid, meals, "first", meal);
     renderLayout();
-    expect(banner()).toHaveTextContent(
-      "You’re offline · 1 change saved on this phone · waiting to sync"
-    );
-    expect(banner()).not.toHaveTextContent("needs attention");
+    expect(banner()).toHaveTextContent("Offline · 1 saved on this phone");
+    fireEvent.click(within(banner() as HTMLElement).getByRole("button"));
     expect(
-      screen.queryByRole("button", { name: /Retry syncing/ })
-    ).not.toBeInTheDocument();
+      await screen.findByText("It syncs when you’re back online")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     setNetwork(true);
     await act(async () => failMealOnce());
-    expect(banner()).toHaveTextContent("1 meal needs attention");
-    expect(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    ).toBeEnabled();
+    expect(banner()).toHaveTextContent("1 couldn’t sync");
+    expect(await tryAgain()).toBeEnabled();
     setNetwork(false);
-    expect(banner()).toHaveTextContent(
-      "You’re offline · 1 meal needs attention · saved on this phone"
-    );
-    expect(
-      screen.queryByRole("button", { name: /Retry syncing/ })
-    ).not.toBeInTheDocument();
+    expect(banner()).toHaveTextContent("Offline · 1 saved on this phone");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(getQueueLength(uid)).toBe(1);
     expect(entries()[0].failed).toBe(true);
   });
@@ -238,20 +240,17 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     queueDurableWrite("other-user", "users/other-user/meals", "other", meal);
     const view = renderLayout();
     deferReads();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    );
+    await pressTryAgain();
     await waitFor(() => expect(pendingReads()).toEqual([`${meals}/first`]));
     state.uid = "other-user";
     state.auth.currentUser = { uid: state.uid };
     view.rerender(<App />);
     expect(banner()).toHaveTextContent(
-      "1 change saved on this phone · waiting to sync"
+      "Syncing 1 change · saved on this phone"
     );
-    expect(banner()).not.toHaveTextContent("needs attention");
-    expect(
-      screen.queryByRole("button", { name: /Retry syncing/ })
-    ).not.toBeInTheDocument();
+    expect(banner()).not.toHaveTextContent("couldn’t");
+    // Nor is the first account's sheet left open over the second.
+    expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => {
       resumeReads();
       releaseAllReads();
@@ -260,23 +259,16 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     expect(writeLog()).toEqual([]);
     expect(getQueueLength(uid)).toBe(1);
     expect(getQueueLength("other-user")).toBe(1);
-    expect(getFailedMealSaveCount(uid)).toBe(1);
-    expect(getFailedMealSaveCount("other-user")).toBe(0);
+    expect(unsyncedCounts(uid).failed).toBe(1);
+    expect(unsyncedCounts("other-user").failed).toBe(0);
     expect(banner()).toHaveTextContent(
-      "1 change saved on this phone · waiting to sync"
+      "Syncing 1 change · saved on this phone"
     );
     state.uid = uid;
     state.auth.currentUser = { uid };
     view.rerender(<App />);
-    expect(banner()).toHaveTextContent("1 meal needs attention");
-    expect(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    ).toBeEnabled();
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "Retry syncing meals" })
-      )
-    );
+    expect(banner()).toHaveTextContent("1 couldn’t sync");
+    await pressTryAgain();
     await waitFor(() => expect(getQueueLength(uid)).toBe(0));
     expect(readDoc(`${meals}/first`)).toMatchObject(meal);
     expect(readDoc("users/other-user/meals/other")).toBeUndefined();
@@ -295,11 +287,7 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     queueDurableWrite(uid, meals, "first", meal);
     await failMealOnce();
     renderLayout();
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "Retry syncing meals" })
-      )
-    );
+    await pressTryAgain();
     await waitFor(() => expect(getQueueLength(uid)).toBe(0));
     expect(readDoc(`${meals}/first`)).toMatchObject({
       foodName: "Edited oats",
@@ -408,12 +396,8 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
       await flushQueue(state.db as Parameters<typeof flushQueue>[0], uid)
     ).toBe(0);
     renderLayout();
-    expect(banner()).toHaveTextContent("1 run needs attention");
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "Retry syncing runs" })
-      )
-    );
+    expect(banner()).toHaveTextContent("1 couldn’t sync");
+    await pressTryAgain();
     expect(readDoc(`${runs}/run`)).toMatchObject({ distance: 5000 });
     expect(getQueueLength(uid)).toBe(0);
     expect(banner()).toBeEmptyDOMElement();
@@ -434,13 +418,10 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
     expect(writeLog()).toEqual([]);
     renderLayout();
     expect(banner()).toHaveTextContent(
-      "1 meal needs attention · saved on this phone. 2 other changes waiting to sync"
+      // One meal, however many changes to it wait.
+      "1 couldn’t sync · saved on this phone"
     );
-    await act(async () =>
-      fireEvent.click(
-        screen.getByRole("button", { name: "Retry syncing meals" })
-      )
-    );
+    await pressTryAgain();
     await waitFor(() => expect(getQueueLength(uid)).toBe(0));
     expect(readDoc(`${meals}/first`)).toMatchObject({
       ...meal,
@@ -479,19 +460,17 @@ describe("a meal the server refuses for good", () => {
     // The flush went past it: the later meal synced.
     expect(readDoc(`${meals}/later`)?.foodName).toBe("Rice");
     renderLayout();
-    expect(banner()).toHaveTextContent(
-      "1 meal needs attention · saved on this phone. 1 other change waiting to sync"
-    );
+    expect(banner()).toHaveTextContent("1 couldn’t sync · saved on this phone");
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Discard changes that won’t save" })
-    );
+    await openSheet();
+    expect(await screen.findByText("1 change can’t be saved")).toBeVisible();
+    // Trying again would fail the same way, so it is not offered.
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Discard Oats" }));
     expect(
-      screen.getByRole("alertdialog", {
-        name: "Discard the change that won’t save?",
-      })
+      screen.getByRole("alertdialog", { name: "Discard Oats?" })
     ).toHaveTextContent(
-      "Retrying won’t save it. Discarding removes it from this phone, and it can’t be brought back."
+      "Trying again won’t save it. Discarding removes it from this phone for good. You can log the meal again."
     );
     expect(getQueueLength(uid)).toBe(2);
     await act(async () =>
@@ -500,6 +479,8 @@ describe("a meal the server refuses for good", () => {
 
     await waitFor(() => expect(getQueueLength(uid)).toBe(0));
     await waitFor(() => expect(banner()).toHaveTextContent(""));
+    // Let go, not synced: nothing ticks, and the sheet goes.
+    expect(screen.queryByText("Everything’s synced")).toBeNull();
     await flushQueue(state.db as Parameters<typeof flushQueue>[0], uid);
     // The Undo was discarded with its meal, never applied on its own.
     expect(readDoc(`${meals}/first`)).toBeUndefined();
@@ -509,23 +490,20 @@ describe("a meal the server refuses for good", () => {
     queueDurableWrite(uid, meals, "first", meal);
     await refuseMeal();
     renderLayout();
+    await openSheet();
     fireEvent.click(
-      screen.getByRole("button", { name: "Discard changes that won’t save" })
+      await screen.findByRole("button", { name: "Discard Oats" })
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(getQueueLength(uid)).toBe(1);
-    expect(banner()).toHaveTextContent("1 meal needs attention");
+    expect(banner()).toHaveTextContent("1 couldn’t sync");
   });
 
   it("is not offered for a meal a retry can still save", async () => {
     queueDurableWrite(uid, meals, "first", meal);
     await failMealOnce();
     renderLayout();
-    expect(
-      screen.getByRole("button", { name: "Retry syncing meals" })
-    ).toBeEnabled();
-    expect(
-      screen.queryByRole("button", { name: "Discard changes that won’t save" })
-    ).toBeNull();
+    expect(await tryAgain()).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Discard/ })).toBeNull();
   });
 });

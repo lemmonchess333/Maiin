@@ -111,7 +111,7 @@ import { sessionDayContext } from "@/features/program/sessionDay";
 import {
   flushQueue,
   getQueueLength,
-  getFailedWorkoutCompletionCount,
+  unsyncedCounts,
 } from "@/lib/offlineQueue";
 import {
   doneChip,
@@ -274,7 +274,7 @@ it("can retry a failed online empty workout after leaving its finish screen", as
   const retained = draft();
   expect(retained.completionPending).toBe(true);
   expect(getQueueLength(h.user.uid)).toBe(1);
-  expect(getFailedWorkoutCompletionCount(h.user.uid)).toBe(1);
+  expect(unsyncedCounts(h.user.uid).failed).toBe(1);
   view.unmount();
   // Global retry needs no old URL or mutable plan/routine reconstruction.
   await act(async () => {

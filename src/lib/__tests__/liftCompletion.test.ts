@@ -46,7 +46,7 @@ import {
 import { estimateLiftBurn } from "../workoutBurn";
 import {
   flushQueue,
-  getFailedWorkoutCompletionCount,
+  unsyncedCounts,
   getQueueLength,
   hasQueuedWorkoutCompletion,
 } from "../offlineQueue";
@@ -394,7 +394,7 @@ describe("completeLift", () => {
     await expect(completeLift(routineLift())).rejects.toThrow();
     expect(allPaths()).toEqual([]);
     expect(getQueueLength("lifter")).toBe(1);
-    expect(getFailedWorkoutCompletionCount("lifter")).toBe(1);
+    expect(unsyncedCounts("lifter").failed).toBe(1);
     await flushQueue({} as Firestore, "lifter");
     expect(readDoc("users/lifter/workouts/routine-c1")).toMatchObject({
       date: localDateString(STARTED),
@@ -460,8 +460,8 @@ describe("completeLift", () => {
     h.user = { uid: "other-account" };
     await flushQueue({} as Firestore, "other-account");
     expect(allPaths()).toEqual([]);
-    expect(getFailedWorkoutCompletionCount("other-account")).toBe(0);
-    expect(getFailedWorkoutCompletionCount("lifter")).toBe(1);
+    expect(unsyncedCounts("other-account").failed).toBe(0);
+    expect(unsyncedCounts("lifter").failed).toBe(1);
     h.user = { uid: "lifter" };
     await flushQueue({} as Firestore, "lifter");
     expect(readDoc("users/lifter/workouts/routine-c1")).toBeDefined();

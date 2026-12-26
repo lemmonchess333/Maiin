@@ -747,8 +747,7 @@
 }
 .bg-card,
 .food-day-card,
-.session-bleed-card,
-.ds-status-banner {
+.session-bleed-card {
   --quiet-fill: hsl(var(--fill));
   --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
   --quiet-shadow: 0 0 transparent;
@@ -756,7 +755,7 @@
 .dark,
 .dark .bg-background,
 .dark .bg-card,
-.dark :is(.food-day-card, .session-bleed-card, .ds-status-banner) {
+.dark :is(.food-day-card, .session-bleed-card) {
   --quiet-fill: hsl(var(--fill));
   --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
   --quiet-shadow: var(--ds-shadow-chip);

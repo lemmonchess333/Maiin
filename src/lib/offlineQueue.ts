@@ -266,6 +266,65 @@ export function pendingDocumentWrites(uid: string, collectionPath: string) {
     }));
 }
 
+/** One change this account still has to send, as the sheet that names them
+ *  reads it (`unsynced.ts`). `target` is the document it is for. */
+export interface QueuedChange {
+  id: string;
+  target: string;
+  collectionPath: string;
+  merge: boolean;
+  data: Record<string, unknown>;
+  queuedAt: number;
+  failed: boolean;
+  /** No retry can save it (`refusedForGood`): the person may discard it. */
+  refused: boolean;
+}
+
+/** The day's own counts (`logs`) go up beside the meal or the session they
+ *  count. Nobody made them, so nobody is told they are waiting. */
+function theirs(uid: string): QueuedWrite[] {
+  return getQueue().filter(
+    (item) => item.uid === uid && !item.collectionPath.endsWith("/logs")
+  );
+}
+const targetOf = (item: QueuedWrite) =>
+  `${item.collectionPath}/${item.docId ?? item.id}`;
+
+/** What this account still has to send, in the order it was made. */
+export function queuedChanges(uid: string): QueuedChange[] {
+  return theirs(uid).map((item) => ({
+    id: item.id,
+    target: targetOf(item),
+    collectionPath: item.collectionPath,
+    merge: item.merge === true,
+    data: decode(item.data) as Record<string, unknown>,
+    queuedAt: item.timestamp,
+    failed: item.failed === true,
+    refused: item.durable === true && item.refused === true,
+  }));
+}
+
+/**
+ * How many things this account did that it does not have yet, by why: not
+ * sent yet, tried and not landed, or refused for good. A run or a meal is
+ * one however many changes to it are queued, counted by its worst.
+ */
+export function unsyncedCounts(uid: string): {
+  waiting: number;
+  failed: number;
+  refused: number;
+} {
+  const worst = new Map<string, number>();
+  for (const item of theirs(uid)) {
+    const level = item.durable && item.refused ? 2 : item.failed ? 1 : 0;
+    const target = targetOf(item);
+    worst.set(target, Math.max(worst.get(target) ?? 0, level));
+  }
+  const count = (level: number) =>
+    [...worst.values()].filter((l) => l === level).length;
+  return { waiting: count(0), failed: count(1), refused: count(2) };
+}
+
 export function hasQueuedWorkoutCompletion(
   uid: string,
   workoutId: string
@@ -405,42 +464,6 @@ export function getQueueLength(uid?: string): number {
   return uid ? queue.filter((q) => q.uid === uid).length : queue.length;
 }
 
-export function getFailedWorkoutCompletionCount(uid: string): number {
-  return getQueue().filter(
-    (item) => item.uid === uid && item.workoutCompletion && item.failed
-  ).length;
-}
-
-/** Failed runs share the existing account-scoped retry surface. */
-export function getFailedRunSaveCount(uid: string): number {
-  return new Set(
-    getQueue()
-      .filter(
-        (item) =>
-          item.uid === uid &&
-          item.collectionPath === `users/${uid}/runs` &&
-          item.durable &&
-          item.failed
-      )
-      .map((item) => item.docId)
-  ).size;
-}
-
-/** Count meals, even when more than one queued edit belongs to a meal. */
-export function getFailedMealSaveCount(uid: string): number {
-  return new Set(
-    getQueue()
-      .filter(
-        (item) =>
-          item.uid === uid &&
-          item.collectionPath === `users/${uid}/meals` &&
-          item.durable &&
-          item.failed
-      )
-      .map((item) => item.docId)
-  ).size;
-}
-
 /**
  * A refusal no retry can change: the rules turned the write down
  * (`permission-denied`), or Firestore cannot store what was sent
@@ -515,12 +538,6 @@ function refusedDocuments(queue: QueuedWrite[], uid: string): Set<string> {
   );
 }
 
-/** Sessions and meals that will not save however often they are retried:
- *  the ones the person can discard. */
-export function getRefusedSaveCount(uid: string): number {
-  return refusedDocuments(getQueue(), uid).size;
-}
-
 /**
  * Remove what was refused for good, with every change queued behind it to
  * the same document: applied on its own, a meal's Undo would create a meal
@@ -528,12 +545,21 @@ export function getRefusedSaveCount(uid: string): number {
  * finished-session draft, which would otherwise wait for a save that
  * cannot come. Chained behind any flush in flight, so the two never see
  * different queues. Resolves to the number of records discarded.
+ *
+ * `target` (`QueuedChange`) discards that one and leaves the rest.
  */
-export function discardRefusedSaves(uid: string): Promise<number> {
+export function discardRefusedSaves(
+  uid: string,
+  target?: string
+): Promise<number> {
   const run = () =>
     withCrossTabQueueLock(uid, async () => {
       const queue = getQueue();
-      const refused = refusedDocuments(queue, uid);
+      const every = refusedDocuments(queue, uid);
+      const refused =
+        target === undefined
+          ? every
+          : new Set([target].filter((one) => every.has(one)));
       if (refused.size === 0) return 0;
       const discarded = queue.filter(
         (item) =>
