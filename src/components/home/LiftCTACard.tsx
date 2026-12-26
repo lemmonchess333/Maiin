@@ -25,7 +25,12 @@ import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 
 type LiftCardExercise = Partial<PricedExercise> &
-  Partial<Pick<ProgramExercise, "weight" | "instanceId" | "repUnit">> & {
+  Partial<
+    Pick<
+      ProgramExercise,
+      "weight" | "instanceId" | "repUnit" | "preDeloadWeight"
+    >
+  > & {
     name: string;
   };
 

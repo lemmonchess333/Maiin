@@ -139,7 +139,13 @@ export function heroKicker(
 export type HeroExercise = Partial<
   Pick<
     ProgramExercise,
-    "exerciseId" | "instanceId" | "sets" | "reps" | "repUnit" | "weight"
+    | "exerciseId"
+    | "instanceId"
+    | "sets"
+    | "reps"
+    | "repUnit"
+    | "weight"
+    | "preDeloadWeight"
   >
 > & { name: string };
 
@@ -309,9 +315,13 @@ export function liftHeroLine(
     const own = last.lighterThan;
     if (own && !own.climbing && diff > 0)
       return { title, ...backTowards(weight, reps, own, unit) };
+    // The plan has the lift down on purpose while it keeps the weight to go
+    // back to: a lighter week, or the legs before and after a race. "52.5 kg
+    // less than last time" three days before a race read as a fault.
+    const planned = diff < 0 && (lead.preDeloadWeight ?? 0) > weight;
     return {
       title,
-      detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
+      detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time${planned ? ", as planned" : ""}`,
       mark: diff > 0 ? "up" : "down",
     };
   }
