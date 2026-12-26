@@ -197,7 +197,7 @@ export default function HapticsGroup() {
   const [level, setLevel] = useHapticsLevel();
   return (
     <SettingsGroup title="Haptics" footer="Kept on this phone.">
-      <SettingsItem className="space-y-2.5">
+      <SettingsItem className="space-y-3">
         <SegmentedControl
           ariaLabel="Haptics"
           layout="fill-wrap"

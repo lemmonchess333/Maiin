@@ -31,7 +31,7 @@ export default function NewestBest({
     <Link
       to={to}
       onClick={() => haptic("light")}
-      className="relative block rounded-[24px] motion-safe:transition-transform motion-safe:active:scale-[0.988] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="relative block rounded-3xl motion-safe:transition-transform motion-safe:active:scale-[0.988] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <PhotoHeroFrame card brief photo={photo}>
         <p className="flex items-center gap-1.5 text-base font-semibold text-foreground">
