@@ -1386,3 +1386,14 @@ The next five of the twenty-three agreed drawings: Progress with part of its dat
 - **Follow waits in the quiet look.** It opened on the solid Follow with a spinner and turned to Following, as if something had been undone.
 - **Kept, not drawn**: the bar that says how a week split between lifting and running, "Show all" on a week of more than seven sessions, your own counts as links to your lists, Edit profile on your own.
 - **Kept as they were**: the race chip (its weeks written out now, "17 weeks"), a request's answer, report and block, blocked, badges, highlights with their trophies, Recent sessions with its filter.
+
+**The Activity inbox.**
+
+- **Still a sheet over Together**, titled Notifications, with a gear to their settings beside the close.
+- **Waiting for you comes first.** Every follow request still unanswered, read from the requests themselves, so one older than the newest fifty notices is not lost. Two at most, then "See all 6 requests", which opens People. A request is a person to answer and never a line of news as well.
+- **Accept turns into a soft green tick once it is saved**, never before, with one haptic; "Follows you now" stands for 1.2 seconds and the card closes up. An answer that was not saved says "That didn’t save. Try again." on the card and keeps both buttons, where a toast said it.
+- **Then Today and Earlier.** A person has their face with a small mark for the kind of news, in the colour of the session it is about: coral for a run, purple for a workout, plain for the rest. News from nobody (a league, a Circle, a meet-up) has an icon and never a name.
+- **A row says what it was about**, "Evening run · 26 min ago", or the comment in its own words. The phone reads both from the post, so a deleted comment is simply not there, and nothing the server writes has changed. While they are read a grey bar holds their place.
+- **The dot at the far right is news since the last look.** Opening the inbox clears the bell and not the dots: they stay for that visit and are gone at the next.
+- **The row's type is 15 over 13**, where the drawing has 16 over 14: at the scale's next step up, "commented on your run" took two lines.
+- **Kept, not drawn**: a request that came from the person's own invite says so, the requests that could not be read have their own Try again, a request answered elsewhere stays as news, all nineteen kinds and where each goes.

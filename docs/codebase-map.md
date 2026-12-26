@@ -303,7 +303,7 @@ its `exercises` stay empty (Circ1 (B)). v1 runs timed intervals only.
 `useGPS`, `useRunTimer`, `useRunningStats`, `useSavedRuns` (runs on `useSavedSessions`, the one live engine for saved runs and workouts; `savedSessionsReaderGuard.test.ts` keeps their readers the only ones), `useSessionPlayer`, `usePrivacyZones`, `useAudioCues`, `useWakeLock`
 
 **Social:**
-`useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the tray, and the Social tab's dot: its unread, cleared when the tray is opened), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live)
+`useSocialFeed`, `useDiscoverFeed`, `useNotifications` (the inbox, and the Social tab's dot: its unread, cleared when the inbox is opened), `useInboxDetails` (what each of its rows is about, read from the post), `useBlockedUsers`, `useFollowState` (one follow record shared by every Follow control), `useUserProfileData`, `usePulse` (today's sessions across Tropos, live)
 
 **Performance & Analytics:**
 `usePerformance`, `useFirstWeek` (Progress before the first session: Home's week, read once)

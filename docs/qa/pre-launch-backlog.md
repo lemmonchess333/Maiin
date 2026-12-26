@@ -7942,8 +7942,8 @@ the repo root with the usual operator credentials. The script is
 
 ## The streak keeps the plan's rest days (Q32, 2026-11-13)
 
-Affects: Home's streak chip and the streak sheet (the plan's rest days are
-ringed as covered, with new words under the month), the evening streak
+Affects: Home's streak chip and Your streak (the plan's rest days have a
+solid ring, and a day off covered a dashed one), the evening streak
 reminder and its first-week nudge on the phone, the server's 19:00 streak
 push, and the streak other people see on a public profile. A rest day is a
 day the plan holds no session; a missed planned session is still the one
@@ -7953,7 +7953,7 @@ Unit-tested; no phone has shown it.
 
 - [ ] **A rest day on a phone.** With a three-day lifting plan, lift on a
       Monday and log nothing on Tuesday. Passing: Tuesday's flame shows one
-      more day than Monday's; the sheet rings Tuesday; no evening reminder or
+      more day than Monday's; Your streak rings Tuesday; no evening reminder or
       streak push arrives on Tuesday.
 - [ ] **The training day after.** Log nothing on Wednesday, a lifting day,
       until the evening. Passing: the streak still shows in the morning (not
@@ -9456,3 +9456,38 @@ Built and checked in a browser; these are what only an iPhone can answer.
 - [ ] **VoiceOver on the four.** Passing: a reminder's row and its switch are two
       stops, "On hold" is heard, the import reads out how it went, and Check
       your inbox is read from its heading.
+
+## Progress and what people share, the second group (§14bb, 26 December 2026)
+
+Progress, one lift, Your streak, Shared training and the Activity inbox. Built
+and checked in a browser; these are what only an iPhone, or two real accounts,
+can answer.
+
+- [ ] **A finger along the line, and along the weeks.** Open a lift from
+      Progress → Bests and slide along its line; then open a profile and slide
+      along the twelve weeks. Passing: one light tick at each session or week
+      crossed and none on a scroll, the figures roll without lagging the
+      finger, what it leaves on stays chosen, and the page does not swipe back
+      or scroll while it slides.
+- [ ] **Progress on a poor connection.** With the phone on a weak signal, open
+      Progress. Passing: the four pages open at once, each row fills as its own
+      data lands, nothing on the page moves as it does, and in flight mode with
+      an empty cache each row says what it could not load, never a nought.
+- [ ] **Your streak on a phone.** Tap the flame. Passing: the page covers the
+      tab bar, clears the Dynamic Island, swipes and closes back to Home where
+      it was, and a day on each side of midnight reads right.
+- [ ] **Someone who trains a lot.** From a second account, open the profile of
+      someone who has shared more than twenty sessions in twelve weeks. Passing:
+      every week they trained has its marks, and one private session is in none
+      of them.
+- [ ] **A real request.** From a second account, ask to follow this one. Passing:
+      it stands first in the inbox with their photo; Accept ticks with one
+      haptic, says "Follows you now" and closes up; their Follow turns to
+      Following. In flight mode Accept says "That didn’t save. Try again."
+- [ ] **A real comment.** From a second account, comment on a run, then delete
+      the comment. Passing: the row says it in their words; once it is deleted
+      and the inbox opened again five minutes later, only who and when are left.
+- [ ] **VoiceOver on the five.** Passing: a lift's line is one slider that says
+      each session; a week is chosen with the two arrows and its dates are read;
+      a streak day says what it was; a request reads as a name and two buttons;
+      "New" is heard on a new row.

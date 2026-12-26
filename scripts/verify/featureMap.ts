@@ -821,7 +821,7 @@ export const FEATURES: Feature[] = [
   /* ── Social ─────────────────────────────────────────────────── */
   {
     id: "social-together",
-    title: "Social: Together",
+    title: "Social: Together, and the inbox over it",
     needs: "signed-in",
     sources: [
       "src/pages/Social.tsx",
@@ -829,6 +829,11 @@ export const FEATURES: Feature[] = [
       "src/features/challenges/**",
       "src/features/goalSpace/**",
       "src/lib/fillingUp.ts",
+      "src/hooks/useNotifications.ts",
+      "src/hooks/useFollowRequests.ts",
+      "src/hooks/useInboxDetails.ts",
+      "src/lib/inbox*.ts",
+      "src/lib/notificationTarget.ts",
     ],
     route: "/social",
     steps: [
@@ -836,9 +841,15 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", name: "Social", level: 1 } },
       { see: { role: "region", name: "Together" }, timeoutMs: 30_000 },
       { see: { role: "link", name: /^Weekly league\b/ } },
+      { click: { role: "button", name: /^Notifications/ } },
+      { see: { role: "button", name: "Notification settings" } },
+      /* The seeded account has no news and nobody waiting. */
+      { see: { text: "Nothing new yet" } },
     ],
     expected:
-      "Together: the Circles, this week's challenges, and Discover with one " +
+      "Together under its inbox: Notifications, a gear and a close button, " +
+      "and Nothing new yet, with what will come here. The screenshots before " +
+      "it show the Circles, this week's challenges, and Discover with one " +
       "quiet row for the weekly league at its end, past their skeletons.",
   },
   {

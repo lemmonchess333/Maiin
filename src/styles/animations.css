@@ -290,6 +290,13 @@
   }
 }
 
+@keyframes answer-saved {
+  from {
+    opacity: 0;
+    width: calc(50% - 5px);
+  }
+}
+
 @keyframes place-in {
   from {
     transform: scaleX(0);
@@ -485,6 +492,11 @@
   /* A waiting card's mark turning to its tick. */
   .tick-in {
     animation: tick-in 240ms var(--ease-out) both;
+  }
+  /* Accept turning into its tick, out over the button beside it (the
+     inbox, §14bb). */
+  .answer-saved {
+    animation: answer-saved 260ms var(--ease-out) both;
   }
   /* A part of a page arriving where its grey shape was: it fades and
      nothing moves (Progress, §14bb). */

@@ -16,12 +16,18 @@ import { toast } from "@/lib/toast";
  *
  * The list sits at the top of People; one request also shows on the
  * asker's profile, where its notification opens. Either way, answering
- * takes the row away at once and puts it back if the write fails.
+ * takes the row away at once and puts it back if the write fails. The
+ * inbox's cards answer in place instead (`answer`, then `dismiss`): each
+ * one says how its own answer went before it goes.
  */
 
 type Status = "loading" | "ready" | "failed";
 
-export function useFollowRequests(enabled: boolean) {
+export function useFollowRequests(
+  enabled: boolean,
+  /** Read once more whenever this changes: the newest request heard of. */
+  newest = ""
+) {
   const uid = useUid();
   const [requests, setRequests] = useState<FollowRequest[]>([]);
   const [status, setStatus] = useState<Status>("loading");
@@ -45,38 +51,53 @@ export function useFollowRequests(enabled: boolean) {
     return () => {
       live = false;
     };
-  }, [enabled, uid, attempt]);
+  }, [enabled, uid, attempt, newest]);
 
-  const respond = useCallback(
+  /** Send one answer and say whether it was saved. The list is as it was. */
+  const answer = useCallback(
     async (requesterUid: string, accept: boolean): Promise<boolean> => {
       if (!uid) return false;
-      const place = requests.findIndex((r) => r.uid === requesterUid);
-      const answered = requests[place];
-      setRequests((list) => list.filter((r) => r.uid !== requesterUid));
       try {
         if (accept) await acceptFollowRequest(uid, requesterUid);
         else await declineFollowRequest(uid, requesterUid);
         return true;
       } catch (err) {
         logger.error("[followRequests] answer failed", err);
-        // Back in its place, only this one: another request answered
-        // meanwhile stays answered, where putting back the list as it
-        // was before this answer brought that one back to answer again.
-        if (answered)
-          setRequests((list) =>
-            list.some((r) => r.uid === requesterUid)
-              ? list
-              : [...list.slice(0, place), answered, ...list.slice(place)]
-          );
-        toast.error(
-          accept
-            ? "Couldn’t accept the request. Try again."
-            : "Couldn’t decline the request. Try again."
-        );
         return false;
       }
     },
-    [uid, requests]
+    [uid]
+  );
+  const dismiss = useCallback(
+    (requesterUid: string) =>
+      setRequests((list) => list.filter((r) => r.uid !== requesterUid)),
+    []
+  );
+
+  const respond = useCallback(
+    async (requesterUid: string, accept: boolean): Promise<boolean> => {
+      if (!uid) return false;
+      const place = requests.findIndex((r) => r.uid === requesterUid);
+      const answered = requests[place];
+      dismiss(requesterUid);
+      if (await answer(requesterUid, accept)) return true;
+      // Back in its place, only this one: another request answered
+      // meanwhile stays answered, where putting back the list as it
+      // was before this answer brought that one back to answer again.
+      if (answered)
+        setRequests((list) =>
+          list.some((r) => r.uid === requesterUid)
+            ? list
+            : [...list.slice(0, place), answered, ...list.slice(place)]
+        );
+      toast.error(
+        accept
+          ? "Couldn’t accept the request. Try again."
+          : "Couldn’t decline the request. Try again."
+      );
+      return false;
+    },
+    [uid, requests, answer, dismiss]
   );
 
   const reload = useCallback(() => {
@@ -90,6 +111,8 @@ export function useFollowRequests(enabled: boolean) {
     reload,
     accept: (requesterUid: string) => respond(requesterUid, true),
     decline: (requesterUid: string) => respond(requesterUid, false),
+    answer,
+    dismiss,
   };
 }
 

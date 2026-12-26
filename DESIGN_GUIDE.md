@@ -98,8 +98,8 @@ or coloured `rgba()` into components.
   The flyover's line is not a pace scale: coral, cream behind the runner,
   and gold for the fastest kilometre only (`LINE` in
   `src/lib/flyover/light.ts`).
-- **Surfaces:** Dark is a `#0E0E11` page, `#17171B` card, `#212127` raised
-  and `#F4F4F6` text. Light is white cards on a cool
+- **Surfaces:** Dark is a `#0E0E11` page, `#1F1F24` card, `#28282E` raised
+  and `#F4F4F6` text (`#17171B` is the frost behind the tab bar, not a card). Light is white cards on a cool
   near-white page, as iOS groups a list. A grey surface inside a card
   (`bg-muted`) is see-through grey in light, so it reads on a card, on the
   page and on a tint alike; where it must cover what is behind it, use

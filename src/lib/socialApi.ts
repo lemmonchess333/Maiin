@@ -174,7 +174,7 @@ export interface FollowRequest {
 }
 
 /** How many waiting requests People lists, newest first. */
-const FOLLOW_REQUESTS_SHOWN = 50;
+export const FOLLOW_REQUESTS_SHOWN = 50;
 
 /** The newest requests waiting for `currentUid`. */
 function waitingRequestsQuery(currentUid: string, max: number) {

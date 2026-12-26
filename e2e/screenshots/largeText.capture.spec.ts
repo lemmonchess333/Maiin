@@ -708,6 +708,18 @@ test.describe("large text", () => {
       await settleCommunity(page);
       await measure(page, "social-together", width, found);
 
+      // The inbox over it: its title and buttons, and nothing in it yet.
+      await page.getByRole("button", { name: /^Notifications/ }).click();
+      await page
+        .getByRole("dialog", { name: "Notifications" })
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await page.waitForTimeout(800);
+      await measure(page, "social-inbox", width, found);
+      await page.keyboard.press("Escape");
+      await page
+        .getByRole("dialog", { name: "Notifications" })
+        .waitFor({ state: "hidden", timeout: 10_000 });
+
       // A challenge row, opened into its sheet.
       await page
         .getByRole("region", { name: "Together" })

@@ -30,7 +30,7 @@
  */
 import { Drawer } from "vaul";
 import { useLayoutEffect, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
@@ -46,6 +46,8 @@ interface BottomSheetProps {
   /** Optional description rendered via Drawer.Description (wired
    *  to aria-describedby by vaul). */
   description?: string;
+  /** Buttons beside the close button, each a `SheetDisc`. */
+  actions?: ReactNode;
   /** Tailwind max-height utility. Default is `max-h-[85vh]`. */
   maxHeight?: string;
   /** When false, the sheet cannot be dismissed by drag/backdrop/
@@ -72,11 +74,38 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
+/** One of the round buttons at the top of a sheet: a 36px disc in the 44px
+ *  a finger needs. */
+export function SheetDisc({
+  label,
+  icon: Icon,
+  onClick,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+}) {
+  return (
+    <IconButton
+      variant="ghost"
+      aria-label={label}
+      icon={
+        <span className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-muted">
+          <Icon className="size-[18px]" strokeWidth={2.4} />
+        </span>
+      }
+      onClick={onClick}
+      className="text-muted-foreground hover:bg-transparent hover:text-foreground"
+    />
+  );
+}
+
 export function BottomSheet({
   open,
   onOpenChange,
   title,
   description,
+  actions,
   maxHeight = "max-h-[85vh]",
   dismissible = true,
   onBack,
@@ -197,8 +226,11 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                <div className="flex items-start justify-between gap-[8px] px-[16px] pb-2">
-                  <div className="min-w-0 flex-1 pt-2">
+                /* The buttons take a line of their own, above, once the
+                   title's longest word has no room beside them (large text
+                   on a narrow phone). `items-end` is the top here. */
+                <div className="flex flex-wrap-reverse items-end gap-x-[8px] px-[16px] pb-2">
+                  <div className="min-w-0 max-w-full grow basis-[min-content] pt-2">
                     <Drawer.Title className="text-h3 font-bold text-foreground break-words hyphens-auto">
                       {title}
                     </Drawer.Title>
@@ -208,19 +240,17 @@ export function BottomSheet({
                       </Drawer.Description>
                     ) : null}
                   </div>
-                  {dismissible && (
-                    <IconButton
-                      variant="ghost"
-                      aria-label="Close sheet"
-                      /* A 36px disc in the 44px a finger needs. */
-                      icon={
-                        <span className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-muted">
-                          <X className="size-[18px]" strokeWidth={2.4} />
-                        </span>
-                      }
-                      onClick={() => onOpenChange(false)}
-                      className="-mr-[4px] text-muted-foreground hover:bg-transparent hover:text-foreground"
-                    />
+                  {(actions || dismissible) && (
+                    <div className="-mr-[4px] ml-auto flex shrink-0">
+                      {actions}
+                      {dismissible && (
+                        <SheetDisc
+                          label="Close sheet"
+                          icon={X}
+                          onClick={() => onOpenChange(false)}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
               ) : null}
