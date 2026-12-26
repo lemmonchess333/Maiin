@@ -1,0 +1,145 @@
+{
+  "exerciseId": "zottman-curl",
+  "version": "anatomy-v3-2026-12-25-six-hands-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T17:00:00+00:00",
+  "reference": {
+    "path": "form-frames/zottman-curl/1.webp",
+    "sha256": "4e446fe5303582782047b3c172222d026b35139cc3431bf9bcea66052b1b2c67"
+  },
+  "cueSha256": "097ea7222dfe59e3d33d6210e56979b3e6d39766baf3b6b37d9f95464155ff35",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/zottman-curl/1.webp",
+      "sha256": "4e446fe5303582782047b3c172222d026b35139cc3431bf9bcea66052b1b2c67",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/zottman-curl/1.webp",
+        "sha256": "5588051491e3a4e00a37e2e084a559c449b80a5aed7109962c812e8c6b44891e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/zottman-curl/2.webp",
+      "sha256": "5d20b99e0079469578d759647dd3c059cbedf375595e24f4d099edbc800784fe",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/zottman-curl/2.webp",
+        "sha256": "ef30e0d16044d3a81bd3a2d2c29e7b5c38599dfb4c10332ddff73551247ca89b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/zottman-curl/3.webp",
+      "sha256": "aa34f2e157fdb59e75a214dd372aea2a8bacd61c02394bbdd0436f571e8de930",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/zottman-curl/2026-12-25-hand/3.webp",
+        "sha256": "f022fa6d5a89497e460d7aa2dffa5fe359263847dfbf25533ccb43a7eb85fa93"
+      }
+    },
+    {
+      "path": "form-frames/zottman-curl/4.webp",
+      "sha256": "636c733a64df97ab1e8f9acba8f5c0daadaca41bdcef0f772ba93045306c71e1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/zottman-curl/4.webp",
+        "sha256": "9b704d4f8bbc1dae30656371b75b4e212705bd26402a22f2a82292b7b58abcdc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/zottman-curl/5.webp",
+      "sha256": "a36553404c0beb3876dfe0618aa80decfcd8f3e20b013083c6cb7845ac9ecff9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/zottman-curl/5.webp",
+        "sha256": "5ea61ab9e18c501cc2abb210de120ef06c6ae562a37a60d84d48a46040bdaeec",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/zottman-curl/6.webp",
+      "sha256": "ccc338711cc1a8214d8aca8f3ade77ef2a8247f7e6dd1cb540859cffb98b8c87",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/zottman-curl/6.webp",
+        "sha256": "72cbbc28adfbb226f3f9265596162bdc0395be4d1759344e3e7882b16885cbda",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "At the top, the hand on the left of the picture is drawn as his right hand. It was a second left hand.",
+    "Everything else is the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah u used the right hand and mirrored for the left but this is wrong isn't it?",
+    "context": "25 December 2026. Said of the Decline Dumbbell Press. Every hand of every lift was then looked at finger by finger, and these six had the same kind of fault. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-08/zottman-curl.json",
+  "provenance": {
+    "method": "An enlarged cut-out of the hand redrawn by gemini-nano-banana-3 from a correct hand of that side elsewhere in the library, lined up on the bar and set back into the earlier drawing in code",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/zottman-curl.json"
+  }
+}

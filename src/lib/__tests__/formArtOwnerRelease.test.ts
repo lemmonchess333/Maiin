@@ -39,8 +39,9 @@ describe("owner-authorized artwork activation", () => {
   it("ships the whole library on the owner's 24 December 2026 release", () => {
     // Every set was recoloured or redrawn that day, so no strict approval
     // describes the files the app ships. A strict review brings a set back.
+    // The bench squat's first drawings came the day after.
     const owned = Object.keys(FORM_ARTWORK);
-    expect(owned).toHaveLength(152);
+    expect(owned).toHaveLength(153);
     for (const id of owned) {
       expect(getReleasedFormArtwork(id)?.status, id).toBe(
         "owner-released-with-findings"

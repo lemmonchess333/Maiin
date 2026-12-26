@@ -166,8 +166,8 @@
       "first": "form-frames/skull-crushers/4.webp",
       "last": "form-frames/skull-crushers/1.webp",
       "aspect": "9:16",
-      "down": "A person lying on a bench with a barbell lowered above the forehead straightens the elbows until the bar is over the chest, stops exactly there as in the last picture and goes no further. The upper arms do not move. The bench, head, hips and feet do not move.",
-      "up": "A person lying on a bench with a barbell over the chest on straight arms bends only the elbows to lower the bar to the forehead, stops exactly there as in the last picture and goes no further. The upper arms do not move. The bench, head, hips and feet do not move.",
+      "down": "A person lying on a bench with a barbell lowered above the forehead straightens the elbows until the bar is over the chest, stops exactly there as in the last picture and goes no further. The upper arms do not move. The bench, head, hips and feet do not move. Both thumbs stay wrapped round the bar on the inside, towards each other; neither hand turns.",
+      "up": "A person lying on a bench with a barbell over the chest on straight arms bends only the elbows to lower the bar to the forehead, stops exactly there as in the last picture and goes no further. The upper arms do not move. The bench, head, hips and feet do not move. Both thumbs stay wrapped round the bar on the inside, towards each other; neither hand turns.",
       "note": "The card's drawing (3) is half way down; 4 is the bottom."
     },
     {
@@ -321,6 +321,36 @@
       "note": "A small movement: the model may overdo it."
     },
     {
+      "id": "barbell-row",
+      "tier": 1,
+      "first": "form-frames/barbell-row/4.webp",
+      "last": "form-frames/barbell-row/1.webp",
+      "aspect": "16:9",
+      "down": "A person bent over with a flat back, a barbell at the lower chest, lowers the bar until the arms hang straight below the shoulders, stops exactly there as in the last picture and goes no further. The torso stays at the same angle; legs and feet do not move. We see the backs of both hands and the two thumbs point at each other; neither hand turns.",
+      "up": "A person bent over with a flat back, a barbell hanging from straight arms, rows the bar up to the lower chest, stops exactly there as in the last picture and goes no further. The torso stays at the same angle; legs and feet do not move. We see the backs of both hands and the two thumbs point at each other; neither hand turns.",
+      "note": "Moves already, as an older flipbook with the hand that was redrawn."
+    },
+    {
+      "id": "romanian-deadlift",
+      "tier": 1,
+      "first": "form-frames/romanian-deadlift/3.webp",
+      "last": "form-frames/romanian-deadlift/1.webp",
+      "aspect": "16:9",
+      "down": "A person bent forward at the hips with a flat back, a barbell just below the knees on straight arms, pushes the hips forward and stands up tall with the bar close to the legs, stops exactly there as in the last picture and goes no further. The arms stay straight; the feet do not move. We see the backs of both hands and the two thumbs point at each other; neither hand turns.",
+      "up": "A person standing tall with a barbell at the thighs on straight arms pushes the hips back and lowers the bar close to the legs to just below the knees, back flat, stops exactly there as in the last picture and goes no further. The arms stay straight; the feet do not move. We see the backs of both hands and the two thumbs point at each other; neither hand turns.",
+      "note": "Moves already, as an older flipbook with the hand that was redrawn. The card's drawing is the bottom, so the first half stands up."
+    },
+    {
+      "id": "inverted-row",
+      "tier": 1,
+      "first": "form-frames/inverted-row/1.webp",
+      "last": "form-frames/inverted-row/3.webp",
+      "aspect": "16:9",
+      "down": "A person hanging under a fixed bar on straight arms, body in one straight line, heels on the floor, pulls the chest up to the bar, stops exactly there as in the last picture and goes no further. The bar, the rack and the feet do not move. Both hands stay closed round the bar where they are; neither hand turns.",
+      "up": "A person under a fixed bar with the chest at the bar, body in one straight line, heels on the floor, lowers until the arms are straight, stops exactly there as in the last picture and goes no further. The bar, the rack and the feet do not move. Both hands stay closed round the bar where they are; neither hand turns.",
+      "note": "Moves already, as an older flipbook with the hand that was redrawn. The card's drawing is the bottom, so the first half pulls up."
+    },
+    {
       "id": "donkey-calf-raise",
       "tier": "still",
       "first": "form-frames/donkey-calf-raise/3.webp",
@@ -339,6 +369,16 @@
       "down": "A person sitting in a hip adduction machine with the pads inside the knees squeezes the knees together, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
       "up": "A person sitting in a hip adduction machine with the pads inside the knees lets the knees open under control, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
       "note": "The safety filter may refuse the open legs."
+    },
+    {
+      "id": "goblet-box-squat",
+      "tier": 1,
+      "first": "form-frames/goblet-box-squat/1.webp",
+      "last": "form-frames/goblet-box-squat/3.webp",
+      "aspect": "9:16",
+      "down": "A person standing just in front of a flat bench, holding one dumbbell upright against the chest, squats down until the hips just touch the end of the bench, stops exactly there as in the last picture and goes no further. The dumbbell stays against the chest, the heels stay on the floor and the feet and the bench do not move.",
+      "up": "A person squatting with the hips just touching the end of a flat bench, one dumbbell held upright against the chest, stands up until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The dumbbell stays against the chest and the feet and the bench do not move.",
+      "note": ""
     },
     {
       "id": "bodyweight-squat",
@@ -1003,8 +1043,8 @@
       "first": "form-frames/incline-db-curl/4.webp",
       "last": "form-frames/incline-db-curl/1.webp",
       "aspect": "9:16",
-      "down": "A person lying back on an incline bench with a dumbbell in each hand lowers both dumbbells until the arms hang straight, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move.",
-      "up": "A person lying back on an incline bench with a dumbbell in each hand curls both dumbbells up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move.",
+      "down": "A person lying back on an incline bench with a dumbbell in each hand lowers both dumbbells until the arms hang straight, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move. The thumb of the far hand stays on its outer side.",
+      "up": "A person lying back on an incline bench with a dumbbell in each hand curls both dumbbells up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move. The thumb of the far hand stays on its outer side.",
       "note": ""
     },
     {
@@ -1014,8 +1054,8 @@
       "last": "form-frames/t-bar-row/1.webp",
       "aspect": "16:9",
       "down": "A person bent over a T-bar with the handle at the chest lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "up": "A person bent over a T-bar with straight arms rows the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "note": ""
+      "up": "A person doing a T-bar row in a strength training guide, leaning forward with straight arms, pulls the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "note": "Refused by the safety filter both ways on 26 December 2026, in two wordings."
     },
     {
       "id": "meadows-row",
@@ -1023,8 +1063,8 @@
       "first": "form-frames/meadows-row/3.webp",
       "last": "form-frames/meadows-row/1.webp",
       "aspect": "16:9",
-      "down": "A person bent over beside a landmine barbell, one hand on its end, lowers the bar until the arm is straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "up": "A person bent over beside a landmine barbell, one hand on its end, rows the end of the bar up to the hip, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "down": "A person bent over beside a landmine barbell, one hand on its end, lowers the bar until the arm is straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move. The other hand rests on the thigh the whole time and the bar passes in front of it.",
+      "up": "A person bent over beside a landmine barbell, one hand on its end, rows the end of the bar up to the hip, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move. The other hand rests on the thigh the whole time and the bar passes in front of it.",
       "note": ""
     },
     {
@@ -1044,7 +1084,7 @@
       "last": "form-frames/hack-squat/1.webp",
       "aspect": "16:9",
       "down": "A person deep in a hack squat machine, back on the pad, drives the sled up along the rails until the legs are straight, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
-      "up": "A person standing in a hack squat machine with straight legs, back on the pad, lowers the sled along the rails into the deep squat, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
+      "up": "A person standing in a hack squat machine with straight legs, back on the pad, lowers the sled all the way down along the rails into a deep squat, the knees fully bent and the hips below them, stops exactly there as in the last picture and goes no further. The plates ride down with the sled. The frame and rails do not move; the feet stay on the plate.",
       "note": ""
     },
     {
@@ -1072,9 +1112,9 @@
       "tier": 1,
       "first": "form-frames/rear-delt-machine-fly/3.webp",
       "last": "form-frames/rear-delt-machine-fly/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person sitting facing a rear delt machine, seen from behind, lets the handles come together in front, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
-      "up": "A person sitting facing a rear delt machine, seen from behind, opens both arms wide until they are in line with the shoulders, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "up": "A person sitting facing a rear delt machine, seen from behind, opens both arms wide until they are in line with the shoulders, stops exactly there as in the last picture and goes no further. The cable pulls the top plates of the weight stack up off the rest as the handles open. The whole machine stays in view; its frame and seat do not move. The torso and legs do not move.",
       "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
     },
     {

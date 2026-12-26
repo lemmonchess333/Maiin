@@ -73,6 +73,7 @@ const CARD_ART_IDS = Object.freeze([
   "front-squat",
   "glute-bridge",
   "glute-ham-raise",
+  "goblet-box-squat",
   "goblet-squat",
   "hack-squat",
   "hammer-curl",
