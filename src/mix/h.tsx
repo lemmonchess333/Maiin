@@ -1,6 +1,6 @@
 /** Mockup only: Home, from the Home and Food brief of 26 December. */
 import type { ReactNode } from "react";
-import { ArrowDown, ChevronRight, List, Play, Plus } from "lucide-react";
+import { ArrowDown, ChevronRight, List, Play, Plus, X } from "lucide-react";
 import BrandMark from "@/components/ui/BrandMark";
 import { BodyWeightIcon, StreakIcon, WaterIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
@@ -37,23 +37,23 @@ function Hero({ h = START, going }: { h?: number; going?: boolean }) {
         {going ? (
           <>
             <p className="flex items-center gap-2 text-[17px] font-semibold">
-              <span className="size-[9px] rounded-full bg-[#9b93ee]" /> Chest, shoulders and triceps · in progress
+              <span className="size-[9px] rounded-full bg-[#9b93ee]" /> In progress
             </p>
             <Title size={58} className="mt-2">
               Push A
             </Title>
             <div className="mt-3 flex items-center gap-3">
               <div className="flex-1">
-                <p className="text-[17px] font-bold">Next: Bench Press 60 kg × 8</p>
-                <p className="mt-0.5 text-[16px] text-white/80">Set 3 of 4 · same as last time</p>
+                <p className="text-[17px] font-bold">Bench Press · 60 kg × 8</p>
+                <p className="mt-0.5 text-[16px] text-white/80">Set 3 of 4</p>
               </div>
               <Move id="bench-press" className="-my-3 h-[70px] w-[92px]" />
             </div>
-            <div className="mt-3 flex items-center gap-3">
-              <span className="block h-[6px] flex-1 overflow-hidden rounded-full bg-white/18">
-                <span className="block h-full w-[44%] rounded-full bg-[#9484f6]" />
+            <div className="mt-3.5 flex items-center gap-3">
+              <span className="block h-[4px] flex-1 overflow-hidden rounded-full bg-white/18">
+                <span className="block h-full w-[44%] rounded-full bg-[linear-gradient(90deg,#7b72e9,#b9b2ff)]" />
               </span>
-              <span className="text-[15px] font-semibold">7 of 16 sets · 18:24</span>
+              <span className="text-[15px] font-semibold">7/16 sets · 18:24</span>
             </div>
           </>
         ) : (
@@ -72,9 +72,11 @@ function Hero({ h = START, going }: { h?: number; going?: boolean }) {
           <span className="flex h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-white text-[17px] font-semibold text-black">
             <Play className="size-[17px] fill-current" /> {going ? "Resume workout" : "Start workout"}
           </span>
-          <span className="flex size-[52px] items-center justify-center rounded-full border border-white/12 bg-white/12">
-            <List className="size-[22px]" />
-          </span>
+          {!going && (
+            <span className="flex size-[52px] items-center justify-center rounded-full border border-white/12 bg-white/12">
+              <List className="size-[22px]" />
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -339,30 +341,35 @@ const DayHome = ({ d, scroll = 0 }: { d: Day; scroll?: number }) => (
 export const SHeasy = () => <DayHome d={EASY} />;
 export const SHpull = () => <DayHome d={PULL} />;
 
-/* The pop-up a half-done workout shows when it is opened another way. */
+/* Only when another workout is started over an unfinished one, or a draft
+   is recovered: Home's Resume goes straight to the next set. */
 export const SHask = () => (
   <div className="relative">
-    <Home going />
+    <Home />
     <div className="absolute inset-0 z-40 bg-black/70" />
-    <div className="absolute inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-background px-4 pb-9 pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/.12)]">
-      <span className="mx-auto mb-4 block h-[5px] w-10 rounded-full bg-muted-foreground/45" />
-      <h2 className="text-[26px] font-bold leading-tight">Resume Push A?</h2>
-      <p className="mt-1 text-[16px] text-muted-foreground">7 of 16 sets · 18:24 · 2,940 kg lifted</p>
+    <div className="absolute inset-x-0 bottom-0 z-50 rounded-t-[28px] bg-background px-4 pb-7 pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/.12)]">
+      <span className="mx-auto mb-3 block h-[5px] w-10 rounded-full bg-muted-foreground/45" />
+      <div className="flex items-start gap-3">
+        <div className="flex-1 pt-1">
+          <h2 className="text-[26px] font-bold leading-tight">Resume Legs A?</h2>
+          <p className="mt-1 text-[16px] text-muted-foreground">7/16 sets · 18:24 · 2,940 kg lifted</p>
+        </div>
+        <span className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <X className="size-[19px]" strokeWidth={2.4} />
+        </span>
+      </div>
       <Card className="mt-4 flex items-center gap-4 p-3.5">
-        <Move id="bench-press" className="h-[84px] w-[108px]" />
+        <Move id="squat" className="h-[84px] w-[108px]" />
         <div>
           <p className="text-[15px] font-semibold text-lifting-strong">Next · set 3 of 4</p>
-          <p className="text-[20px] font-bold leading-tight">Bench Press</p>
-          <p className="text-[17px] font-semibold">60 kg × 8</p>
+          <p className="text-[20px] font-bold leading-tight">Squat</p>
+          <p className="text-[17px] font-semibold">90 kg × 6</p>
         </div>
       </Card>
       <Btn className="mt-4">
         <Play className="size-[17px] fill-current" /> Resume workout
       </Btn>
-      <Btn kind="quiet" className="mt-2.5">
-        Start fresh
-      </Btn>
-      <p className="mt-3 text-center text-[14px] text-muted-foreground">You’ll be asked before your 7 sets are deleted.</p>
+      <p className="mt-2 flex h-11 items-center justify-center text-[15px] font-medium text-destructive-strong">Discard workout…</p>
     </div>
   </div>
 );

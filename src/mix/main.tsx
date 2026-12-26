@@ -8,9 +8,10 @@ import * as A from "./a";
 import * as B from "./c";
 import * as C from "./h";
 import * as F from "./f";
+import * as L from "./l";
 const q = new URLSearchParams(location.search);
 document.documentElement.classList.toggle("dark", q.get("t") !== "light");
-const all = { ...A, ...B, ...C, ...F } as unknown as Record<string, () => React.ReactNode>;
+const all = { ...A, ...B, ...C, ...F, ...L } as unknown as Record<string, () => React.ReactNode>;
 const Any = HealthConsentGate as unknown as (p: Record<string, unknown>) => React.ReactNode;
 all.S0 = () => (
   <MemoryRouter>
