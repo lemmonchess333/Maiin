@@ -141,6 +141,14 @@ const lift = (over: Partial<ProgramExercise>) =>
     ...over,
   }) as ProgramExercise;
 
+/** Start fresh deletes the kept sets, so it is asked twice. */
+function startFresh() {
+  fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete and start fresh" })
+  );
+}
+
 function openSession(exercises?: ProgramExercise[]) {
   const complete = vi.fn<CompleteDay>(async () => receipt());
   render(
@@ -385,7 +393,7 @@ describe("Start fresh", () => {
   it("starts the day as it was set out: no added exercise, no superset, no sets or notes", async () => {
     h.load.mockReturnValue(grownDraft([BENCH, FLY]));
     const complete = openSession([BENCH, FLY]);
-    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    startFresh();
     expect(screen.queryByRole("button", { name: /^Lateral Raise/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cable Fly" }));
     expect(screen.queryByText(/^Superset with/)).toBeNull();
@@ -408,7 +416,7 @@ describe("Start fresh", () => {
   it("an empty workout starts empty again", async () => {
     h.load.mockReturnValue(grownDraft([]));
     openSession([]);
-    fireEvent.click(screen.getByRole("button", { name: "Start fresh" }));
+    startFresh();
     expect(
       await screen.findByText("What are you training first?")
     ).toBeInTheDocument();
