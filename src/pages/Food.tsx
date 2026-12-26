@@ -2594,21 +2594,6 @@ export default function Food() {
           )}
         </m.div>
       </m.div>
-      {/* A plan that now holds more or less training than the target counts
-          offers the target that fits it (G1), for every account. With
-          nothing to ask, someone losing weight through a race build whose
-          running leaves little is offered a slower cut (G2), and then last
-          week's steps against the activity level the target assumes
-          (whole-app grill Q31): an offer of the level they fall in, beside
-          the target it changes. The steps' offer is the phone's only; never
-          on the web. */}
-      {isToday && (
-        <PlanLevelOffer targets={dailyTargets}>
-          <RaceCutOffer targets={dailyTargets}>
-            <StepActivityOffer targets={dailyTargets} />
-          </RaceCutOffer>
-        </PlanLevelOffer>
-      )}
       <FoodLogFlight
         flight={foodFlight}
         onArrive={logFlight.arrive}
@@ -2887,18 +2872,6 @@ export default function Food() {
           </div>
         </Card>
       )}
-      {finishLeft && (
-        <FinishDayRow
-          count={finishFoods.length}
-          foods={finishFoods.map((s) => s.food.name)}
-          onOpen={() => {
-            trackFoodEvent("food_fits_opened", {
-              itemCount: finishFoods.length,
-            });
-            setFinishOpen(true);
-          }}
-        />
-      )}
       {finishOpen && finishLeft && (
         <Suspense fallback={null}>
           <FinishDaySheet
@@ -3077,6 +3050,36 @@ export default function Food() {
               </span>
             </Button>
           )}
+
+        {/* What comes and goes is under the diary, so the day's meals start
+            on the first screen and nothing arriving late moves them
+            (§14ay). */}
+        {finishLeft && (
+          <FinishDayRow
+            count={finishFoods.length}
+            foods={finishFoods.map((s) => s.food.name)}
+            onOpen={() => {
+              trackFoodEvent("food_fits_opened", {
+                itemCount: finishFoods.length,
+              });
+              setFinishOpen(true);
+            }}
+          />
+        )}
+        {/* A plan that now holds more or less training than the target counts
+            offers the target that fits it (G1), for every account. With
+            nothing to ask, someone losing weight through a race build whose
+            running leaves little is offered a slower cut (G2), and then last
+            week's steps against the activity level the target assumes
+            (whole-app grill Q31): an offer of the level they fall in. The
+            steps' offer is the phone's only; never on the web. */}
+        {isToday && (
+          <PlanLevelOffer targets={dailyTargets}>
+            <RaceCutOffer targets={dailyTargets}>
+              <StepActivityOffer targets={dailyTargets} />
+            </RaceCutOffer>
+          </PlanLevelOffer>
+        )}
 
         {/* Water for the day on screen, past days included (Mob2, call
             2). Isolated: a failed water read costs this row, not the

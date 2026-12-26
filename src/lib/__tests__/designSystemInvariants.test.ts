@@ -1654,7 +1654,8 @@ describe("form controls share the field primitive", () => {
     const body = code(
       readFileSync(resolve(repoRoot, SELECT_PRIMITIVE), "utf8")
     );
-    expect(body.match(/<select\b/g)?.length).toBe(1);
+    // The field, and the plate a filter wears beside a search (SelectPlate).
+    expect(body.match(/<select\b/g)?.length).toBe(2);
     expect(body).toMatch(/"peer ds-input appearance-none/);
     expect(body).toMatch(/<ChevronDown\b/);
     expect(body).toMatch(/pointerFocus && "ds-input-pointer-focus"/);

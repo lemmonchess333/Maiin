@@ -122,7 +122,7 @@ Two axes, from the food-logging reference set:
 Food's answer to "what can I still have today?": up to three of the
 person's own foods, each at a portion that fits the calories today has
 left and closes as much of the protein as it can. One row on Food under
-the composer ("What fits the rest of today"), which opens a short list
+the diary ("What fits the rest of today"), which opens a short list
 with a Log on each food. The rules are `src/lib/finishMyDay.ts`, pure
 arithmetic on the diary Food already holds: no model, nothing sent.
 

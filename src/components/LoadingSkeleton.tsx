@@ -719,8 +719,10 @@ export function FoodSkeleton({ header = true }: { header?: boolean }) {
 
 /** Train: its title, the week's seven days, then the day's card at its own
  *  height, as dark as the photograph that lands on it (`SessionPhotoCard`),
- *  so the page arriving moves nothing much and flashes nothing. */
-export function TrainSkeleton() {
+ *  so the page arriving moves nothing much and flashes nothing. A lift's
+ *  card is the short one; `tallCard` is a run's or a rest day's, which the
+ *  caller knows (`rememberedTrainCard`). */
+export function TrainSkeleton({ tallCard = false }: { tallCard?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
       <div className="space-y-3">
@@ -735,7 +737,13 @@ export function TrainSkeleton() {
           </div>
         ))}
       </div>
-      <div data-skeleton-for="session" className="photo-hero photo-hero--card">
+      <div
+        data-skeleton-for="session"
+        className={cn(
+          "photo-hero photo-hero--card",
+          !tallCard && "photo-hero--brief"
+        )}
+      >
         <div className="photo-hero__photo" />
       </div>
       {/* Exercise rows */}
@@ -848,18 +856,22 @@ export function GenericPageSkeleton() {
 export function PageContentSkeleton({
   pathname,
   progressDayOne = false,
+  trainTallCard = false,
 }: {
   pathname: string;
   /** The profile says the account has no counted session, so Progress
    *  waits in its first-week card's shape (`HistorySkeleton`'s `dayOne`).
    *  The caller reads the profile: this file stays free of the account. */
   progressDayOne?: boolean;
+  /** Train opens on a run or a rest day today (`TrainSkeleton`). */
+  trainTallCard?: boolean;
 }) {
   if (pathname === "/") return <HomeSkeleton />;
   if (pathname.startsWith("/food")) return <FoodSkeleton />;
   if (pathname.startsWith("/history"))
     return <HistorySkeleton dayOne={progressDayOne} />;
-  if (/^\/program\/?$/.test(pathname)) return <TrainSkeleton />;
+  if (/^\/program\/?$/.test(pathname))
+    return <TrainSkeleton tallCard={trainTallCard} />;
   if (pathname.startsWith("/program")) return <ProgramSkeleton />;
   if (pathname.startsWith("/social")) return <SocialSkeleton />;
   if (pathname.startsWith("/settings")) return <SettingsSkeleton />;

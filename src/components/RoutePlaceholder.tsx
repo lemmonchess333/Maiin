@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Bar, PageContentSkeleton } from "@/components/LoadingSkeleton";
 import { useAuth } from "@/lib/auth";
 import { noCountedSessionYet } from "@/lib/noCountedSession";
+import { rememberedTrainCard } from "@/lib/trainCardMemory";
 
 /* The pages a tap pushes over a tab. They used to wait in the tab's own
    shape: a Settings section showed the Settings list with its photo, and an
@@ -231,7 +232,8 @@ const PUSHED: [RegExp, () => ReactNode][] = [
  * nothing of the account, so a light test or chunk that draws a skeleton
  * pulls in no auth. This reads the profile for it: Progress on an account
  * with no counted session waits in its first-week card's shape, so the
- * placeholder and the page that replaces it are the same height. It is
+ * placeholder and the page that replaces it are the same height, and
+ * Train's card is as tall as the one today opens on. It is
  * mounted only while a page is on its way, so reading the profile here
  * costs the layout no redraw when the profile changes.
  */
@@ -243,6 +245,9 @@ export default function RoutePlaceholder({ pathname }: { pathname: string }) {
     <PageContentSkeleton
       pathname={pathname}
       progressDayOne={noCountedSessionYet(profile)}
+      trainTallCard={
+        rememberedTrainCard(profile, new Date().getDay()) === "tall"
+      }
     />
   );
 }

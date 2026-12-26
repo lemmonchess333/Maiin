@@ -491,12 +491,17 @@
     scroll-behavior: auto !important;
   }
 
-  /* With no transition of their own these two still get the 0.01 ms above,
-     on every property. usePhotoCover sets where the photograph reaches just
-     before it is painted, so the first frame showed the old place: a black
-     box inside the page, when the day's photograph changed. */
+  /* With no transition of their own these still get the 0.01 ms above, on
+     every property. usePhotoCover sets where the photograph, its shades and
+     the page's edge under it reach just before they are painted, so the
+     first frame showed the old place: a black box inside the page when the
+     day's photograph changed, and a page 32 px too narrow under it. */
   .photo-hero,
-  .photo-hero__photo {
+  .photo-hero::after,
+  .photo-hero__photo,
+  .photo-hero__photo::before,
+  .photo-hero__photo::after,
+  .photo-hero__cut {
     transition-property: none !important;
   }
 }

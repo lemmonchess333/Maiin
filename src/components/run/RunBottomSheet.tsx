@@ -45,7 +45,7 @@ import {
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { type ZoneNumber } from "../../lib/hrZones";
-import { Lock, Pause, Play, RotateCw } from "lucide-react";
+import { Lock, Pause, Pin, Play, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import HoldToFinishButton from "./HoldToFinishButton";
@@ -1097,6 +1097,13 @@ export default function RunBottomSheet({
                             }}
                           />
                         )}
+                        {/* The big figure is the one pinned: a tap on any
+                            of the first three below pins that instead. */}
+                        <Pin
+                          className="size-[14px]"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
                         <span>{hero.caption}</span>
                       </p>
                     </m.div>
