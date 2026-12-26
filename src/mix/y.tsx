@@ -5,7 +5,7 @@ import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import { Btn, Card, Seg, StatusBar } from "./kit";
 import { Roll } from "./l";
-import { ease, press, spring, useT } from "./motion";
+import { spring, useT } from "./motion";
 
 type Kind = "rest" | "lift" | "run" | "both";
 const WORD: Record<Kind, string> = { rest: "Rest", lift: "Lift", run: "Run", both: "Both" };
@@ -22,7 +22,6 @@ const TINT: Record<Kind, string> = {
   both: "linear-gradient(135deg, hsl(var(--lifting) / .2) 50%, hsl(var(--running) / .2) 50%)",
   rest: "hsl(var(--muted-foreground) / .15)",
 };
-const EDGE: Record<Kind, string> = { lift: "var(--lifting)", run: "var(--running)", both: "var(--lifting)", rest: "var(--muted-foreground)" };
 function Mark({ k, s = 22 }: { k: Kind; s?: number }) {
   const st = { width: s, height: s };
   if (k === "both")
@@ -36,31 +35,48 @@ function Mark({ k, s = 22 }: { k: Kind; s?: number }) {
   if (k === "run") return <RunIcon className="text-running-strong" style={st} />;
   return <RestIcon className="text-muted-foreground" style={st} />;
 }
-function Day({ i, k, on, pop = 1, down = 0 }: { i: number; k: Kind; on: number; pop?: number; down?: number }) {
-  return (
-    <span
-      className="flex h-[104px] flex-1 flex-col items-center justify-between rounded-[23px] py-3 text-[14px] font-semibold"
-      style={{
-        background: TINT[k],
-        boxShadow: on ? `inset 0 0 0 ${2 * on}px hsl(${EDGE[k]} / ${on})` : undefined,
-        transform: `scale(${1 - down * 0.05})`,
-      }}
-    >
-      <span>{DAYS[i]}</span>
-      <span className="flex h-6 items-center" style={{ transform: `scale(${pop})` }}>
-        <Mark k={k} />
+/* `from` is what the day was a moment ago; `s` how far it has crossed over. */
+function Day({ i, k, from, s = 1, size = 1 }: { i: number; k: Kind; from?: Kind; s?: number; size?: number }) {
+  const over = from && from !== k ? Math.min(1, Math.max(0, s)) : 1;
+  const face = (x: Kind, show: number, grow: number) => (
+    <>
+      <span className="absolute inset-0 rounded-[23px]" style={{ background: TINT[x], opacity: show }} />
+      <span className="absolute inset-x-0 top-[40px] flex h-6 items-center justify-center" style={{ opacity: show, transform: `scale(${grow})` }}>
+        <Mark k={x} />
       </span>
-      <span className={cn("text-[14px]", k === "rest" ? "text-muted-foreground" : k === "run" ? "text-running-strong" : "text-lifting-strong")}>{WORD[k]}</span>
+      <span
+        className={cn("absolute inset-x-0 bottom-3 text-center leading-none", x === "rest" ? "text-muted-foreground" : x === "run" ? "text-running-strong" : "text-lifting-strong")}
+        style={{ opacity: show }}
+      >
+        {WORD[x]}
+      </span>
+    </>
+  );
+  return (
+    <span className="relative h-[104px] flex-1 text-[14px] font-semibold" style={{ transform: `scale(${size})` }}>
+      {over < 1 && face(from!, 1 - over, 1 - 0.3 * over)}
+      {face(k, over, over < 1 ? 0.6 + 0.4 * s : 1)}
+      <span className="absolute inset-x-0 top-3 text-center leading-none">{DAYS[i]}</span>
     </span>
   );
 }
-/* Ours: the three counts. Theirs: what each was. One row for both. */
+/* The chosen day's outline: the text colour, so it never reads as lifting. */
+function Outline({ x }: { x: number }) {
+  return (
+    <span
+      className="pointer-events-none absolute inset-y-0 left-0 z-10 rounded-[23px] border-2 border-foreground"
+      style={{ width: "calc((100% - 30px) / 7)", transform: `translateX(calc(${x} * (100% + 5px)))` }}
+    />
+  );
+}
+/* Ours: the three counts. Theirs: what each was. The third is the days
+   with anything on them: a day with both is one of them, not two. */
 function Counts({ from, to, s = 1 }: { from: Kind[]; to: Kind[]; s?: number }) {
-  const both = (w: Kind[]) => w.filter((x) => x === "both").length;
+  const active = (w: Kind[]) => w.filter((x) => x !== "rest").length;
   const L: [string, number, number, string][] = [
-    ["Lift days", count(from, "lift"), count(to, "lift"), "text-lifting-strong"],
-    ["Run days", count(from, "run"), count(to, "run"), "text-running-strong"],
-    ["Both", both(from), both(to), ""],
+    ["Lifts", count(from, "lift"), count(to, "lift"), "text-lifting-strong"],
+    ["Runs", count(from, "run"), count(to, "run"), "text-running-strong"],
+    ["Active days", active(from), active(to), ""],
   ];
   return (
     <Card className="mt-4 flex py-3">
@@ -68,7 +84,7 @@ function Counts({ from, to, s = 1 }: { from: Kind[]; to: Kind[]; s?: number }) {
         <div key={n} className={cn("flex-1 text-center", i > 0 && "border-l border-border")}>
           <p className={cn("flex h-[26px] items-center justify-center gap-1 text-[24px] font-bold leading-none", tone)}>
             {a !== z && (
-              <span className="flex items-center gap-1 text-[18px] font-semibold text-muted-foreground" style={{ opacity: Math.min(1, s) }}>
+              <span className="flex items-center gap-1 overflow-hidden text-[18px] font-semibold text-muted-foreground" style={{ opacity: Math.min(1, s), width: 31 * Math.max(0, Math.min(1, s)), marginRight: -4 * (1 - Math.min(1, s)) }}>
                 {a} <ArrowRight className="size-4" />
               </span>
             )}
@@ -127,44 +143,46 @@ function Sheet({ title, sub, back, reset, children, foot, h = 852 }: { title: st
     </div>
   );
 }
-type P = { week: Kind[]; day: number; act: string; note?: ReactNode; off?: boolean; h?: number; s?: number; tap?: (i: number) => number; lit?: (i: number) => number; pop?: number; show?: number };
-function Edit({ week, day, act, note, off, h, s = 1, tap = () => 0, lit = (i) => (i === day ? 1 : 0), pop = 1, show = 1 }: P) {
+type P = { week: Kind[]; day: number; act: string; note?: ReactNode; off?: boolean; h?: number; s?: number; from?: Kind[]; x?: number; size?: (i: number) => number; back?: boolean };
+function Edit({ week, day, act, note, off, h, s = 1, from, x = day, size = () => 1, back }: P) {
+  const now = back ? WAS[day] : week[day];
   const changed = week.some((k, i) => k !== WAS[i]);
   return (
-    <Sheet title="Your week" sub="Every week from now on" reset={changed ? Math.min(1, s) : 0} h={h} foot={<Btn className={off ? "opacity-40" : undefined}>{act}</Btn>}>
-      <div className="mt-4 flex gap-[5px]">
+    <Sheet title="Your week" sub="Repeats every week" reset={changed ? Math.min(1, s) : 0} h={h} foot={<Btn className={off ? "opacity-40" : undefined}>{act}</Btn>}>
+      <div className="relative mt-4 flex gap-[5px]">
         {week.map((k, i) => (
-          <Day key={i} i={i} k={k} on={lit(i)} down={tap(i)} pop={i === day ? pop : 1} />
+          <Day key={i} i={i} k={k} from={from?.[i]} s={s} size={size(i)} />
         ))}
+        <Outline x={x} />
       </div>
       <div className="mt-5 flex items-baseline justify-between">
         <h2 className="text-[20px] font-bold leading-tight">{LONG[day]}</h2>
-        {week[day] !== WAS[day] && <span className="text-[15px] text-muted-foreground">Was {WORD[WAS[day]].toLowerCase()}</span>}
+        {now !== WAS[day] && <span className="text-[15px] text-muted-foreground">Was {WORD[WAS[day]].toLowerCase()}</span>}
       </div>
-      <Seg className="mt-2.5" options={KINDS.map((k) => WORD[k])} on={KINDS.indexOf(week[day])} />
+      <Seg className="mt-2.5" options={KINDS.map((k) => WORD[k])} on={KINDS.indexOf(now)} />
       <Counts from={WAS} to={week} s={s} />
-      {/* Always two lines tall, so the sheet never moves under a finger. */}
-      <p className="mt-3 flex min-h-[42px] items-center px-1 text-[15px] leading-snug" style={{ opacity: Math.min(1, show) }}>
-        <span>{note ?? (changed ? SAME : HINT)}</span>
-      </p>
+      {/* The sheet opens up for it, on the same spring. */}
+      {note && (
+        <div className="overflow-hidden" style={{ height: 54 * s, opacity: Math.min(1, Math.max(0, s)) }}>
+          <p className="px-1 pt-3 text-[15px] leading-snug">{note}</p>
+        </div>
+      )}
     </Sheet>
   );
 }
-const HINT = <span className="text-muted-foreground">Tap a day, then choose what goes on it.</span>;
-const SAME = <span className="text-muted-foreground">Still three lift days, so your lift plan stays as it is.</span>;
 const REBUILD = (
   <>
     <b className="font-semibold">Four lift days need a new lift plan.</b> <span className="text-muted-foreground">You’ll check it before it’s saved.</span>
   </>
 );
-export const SYlift = () => <Edit week={at(2, "lift")} day={2} act="Review change" note={REBUILD} />;
+export const SYlift = () => <Edit week={at(2, "lift")} day={2} act="Review changes" note={REBUILD} />;
 export const SYopen = () => <Edit week={WAS} day={5} act="Done" />;
-export const SYrun = () => <Edit week={at(2, "run")} day={2} act="Save week" />;
+export const SYrun = () => <Edit week={at(2, "run")} day={2} act="Save changes" />;
 export const SYseven = () => (
   <Edit
     week={["lift", "both", "lift", "lift", "both", "both", "lift"]}
     day={6}
-    act="Review change"
+    act="Review changes"
     off
     note={<span className="font-semibold text-warning-strong">Plans hold up to six lift days. Make one a run or a rest.</span>}
   />
@@ -172,21 +190,22 @@ export const SYseven = () => (
 const Review = ({ to, rows }: { to: Kind[]; rows: readonly (readonly [string, string, string])[] }) => (
   <Sheet
     title="Your new week"
-    sub="Every week from now on"
+    sub="Repeats every week"
     back
     foot={
       <>
-        <Btn>Save and rebuild lifts</Btn>
+        <Btn>Save and rebuild</Btn>
         <Btn kind="text" className="mt-1 -mb-2">
           Keep current week
         </Btn>
       </>
     }
   >
-    <div className="mt-4 flex gap-[5px]">
+    <div className="relative mt-4 flex gap-[5px]">
       {to.map((k, i) => (
-        <Day key={i} i={i} k={k} on={k === WAS[i] ? 0 : 1} />
+        <Day key={i} i={i} k={k} />
       ))}
+      {to.map((k, i) => k !== WAS[i] && <Outline key={i} x={i} />)}
     </div>
     <Card className="mt-4 px-4">
       {rows.map(([n, a, z], i) => (
@@ -206,28 +225,21 @@ const Review = ({ to, rows }: { to: Kind[]; rows: readonly (readonly [string, st
     </p>
   </Sheet>
 );
-/* The moving picture: a tap on Wednesday, then on Lift. */
+/* The moving picture: Wednesday, then Lift, then Rest again. */
 export const SYmove = () => {
   const t = useT();
   const A = 800,
-    B = 1700;
-  const s = spring(t - B);
-  const on = ease(t - A, 180);
-  return (
-    <Edit
-      week={t >= B ? at(2, "lift") : WAS}
-      day={t >= A ? 2 : 5}
-      act={t >= B ? "Review change" : "Done"}
-      note={t >= B ? REBUILD : undefined}
-      s={t >= B ? s : 1}
-      show={t >= B ? ease(t - B, 220) : 1}
-      lit={(i) => (i === 2 ? on : i === 5 ? 1 - on : 0)}
-      tap={(i) => (i === 2 ? press(t, A - 90, A) : 0)}
-      pop={t >= B ? 0.6 + 0.4 * s : 1}
-    />
-  );
+    B = 1700,
+    C = 3100;
+  /* Up to 1.03 and back, over about 220 ms. */
+  const bump = (from: number) => 1 + 0.03 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - from) / 220)));
+  const size = (i: number) => (i === 2 ? bump(A) * bump(B) * bump(C) : 1);
+  const x = 5 - 3 * spring(t - A);
+  if (t < B) return <Edit week={WAS} day={t >= A ? 2 : 5} x={x} size={size} act="Done" />;
+  const back = t >= C;
+  return <Edit week={at(2, "lift")} from={WAS} day={2} x={x} size={size} s={back ? 1 - spring(t - C) : spring(t - B)} act={back ? "Done" : "Review changes"} note={REBUILD} back={back} />;
 };
-export const SYsmall = () => <Edit week={at(2, "lift")} day={2} act="Review change" note={REBUILD} h={693} />;
+export const SYsmall = () => <Edit week={at(2, "lift")} day={2} act="Review changes" note={REBUILD} h={693} />;
 export const SYreview = () => (
   <Review
     to={at(2, "lift")}
