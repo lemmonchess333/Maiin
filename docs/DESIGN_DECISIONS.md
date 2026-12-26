@@ -1375,3 +1375,14 @@ The next five of the twenty-three agreed drawings: Progress with part of its dat
 - **Today is a filled disc once the streak holds it, and a soft one until then.** It says "Nothing logged yet." and never a warning (Streak1). While today is open the dates read "Since 3 December": "3–25 December" would say it had ended. Yesterday covered takes the dates' place, "Yesterday was covered".
 - **Kept, not drawn**: months back as far as the streak reads (90 days; an older day cannot be tapped), loading, couldn't load (which the sheet never said, and now has Try again), a badge already held, past the last badge.
 - **`OverlayScreen`** is the page over a page: Forgot password's, made shared.
+
+**Shared training, on a profile.**
+
+- **The page opens on the person**: the way back and the menu as two round discs, then the photo, the name, Follow beside it and the counts, on the page itself with no card. The ring round the photo stays, half lilac and half coral for someone who trains both, with a very soft light of the same colours behind it. No photograph behind the name.
+- **Twelve weeks, one of them open.** A column a week and a mark a day: a circle for a run, a diamond for a lift, the diamond in a circle for both, so the two are told apart without their colour. A finger along the grid, a tap, or the arrows choose a week, and the outline glides to it; its three figures roll and its own sessions stand under them, each a row that opens its post. It opens on this week.
+- **Read by date.** The grid was drawn from the twenty newest posts, so someone who shares five sessions a week had eight empty weeks. The page reads on from the twentieth post to the first of the twelve weeks, only for the people it has to, and draws nothing until it has them all: a week not read would look like a week with nothing in it.
+- **"No sessions shared this week"**, never "no training": a profile knows only what was shared. Someone with nothing in twelve weeks but something before has "Nothing in the last 12 weeks."
+- **The weeks that could not be read say so in their own card**, with Try again, while the newest sessions under them stay.
+- **Follow waits in the quiet look.** It opened on the solid Follow with a spinner and turned to Following, as if something had been undone.
+- **Kept, not drawn**: the bar that says how a week split between lifting and running, "Show all" on a week of more than seven sessions, your own counts as links to your lists, Edit profile on your own.
+- **Kept as they were**: the race chip (its weeks written out now, "17 weeks"), a request's answer, report and block, blocked, badges, highlights with their trophies, Recent sessions with its filter.

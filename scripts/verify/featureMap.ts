@@ -878,6 +878,10 @@ export const FEATURES: Feature[] = [
     needs: "signed-in",
     sources: [
       "src/pages/UserProfile.tsx",
+      "src/components/social/SharedTraining.tsx",
+      "src/components/social/TrainingGrid.tsx",
+      "src/lib/sharedWeeks.ts",
+      "src/hooks/useUserProfileData.ts",
       "src/pages/settings/SettingsProfile.tsx",
       "src/features/streaks/BadgeShelf.tsx",
     ],
@@ -888,10 +892,12 @@ export const FEATURES: Feature[] = [
       { url: /\/user\// },
       /* The seeded account's public name (`seed-e2e-user.ts`). */
       { see: { role: "heading", name: /^E2E Test/, level: 1 } },
+      { see: { role: "heading", name: "Shared training", level: 2 } },
     ],
     expected:
-      "The profile others see: name and photo, the follow counts, the " +
-      "week's sessions, badges, medals and posts.",
+      "The profile others see: name and photo with the ring in the colours " +
+      "of what they share, the follow counts, twelve weeks of shared " +
+      "training with this week open under them, badges, medals and posts.",
   },
   {
     id: "activity-post",

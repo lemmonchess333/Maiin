@@ -1,6 +1,6 @@
 /**
  * `wholeWeeksBetween` across a DST boundary — the arithmetic behind the
- * "Training for … · N wks" chip, its only caller today.
+ * "Training for … · N weeks" chip, its only caller today.
  *
  * The chip divided the raw millisecond span by a week and floored it.
  * A spring-forward inside the span makes that span an hour SHORT, so

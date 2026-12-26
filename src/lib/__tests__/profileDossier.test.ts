@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FeedItem } from "@/hooks/useSocialFeed";
 import {
-  profileHybridWeekSplit,
-  profileSharedDotMatrix,
   profileSharedHighlights,
   profileSportIdentity,
 } from "../profileDossier";
@@ -26,8 +24,6 @@ function item(
 }
 
 describe("profileDossier", () => {
-  // Wednesday, 9 Dec 2026 12:00 local
-  const NOW = new Date(2026, 11, 9, 12, 0, 0);
   const MON = new Date(2026, 11, 7, 8, 0, 0).getTime();
   const TUE = new Date(2026, 11, 8, 18, 0, 0).getTime();
   const PREV_WK = new Date(2026, 11, 2, 9, 0, 0).getTime();
@@ -48,27 +44,12 @@ describe("profileDossier", () => {
     expect(profileSportIdentity([POSTS[0]])).toBe("lifting");
     expect(profileSportIdentity([POSTS[1]])).toBe("running");
     expect(profileSportIdentity([])).toBe("none");
-  });
-
-  it("computes this week's lift/run share split accurately", () => {
-    const split = profileHybridWeekSplit(POSTS, NOW);
-    expect(split.liftCount).toBe(1);
-    expect(split.runCount).toBe(2);
-    expect(split.liftPct).toBe(33);
-    expect(split.runPct).toBe(67);
-  });
-
-  it("builds a 12-week hybrid dot matrix marking double days as both", () => {
-    const matrix = profileSharedDotMatrix(POSTS, NOW, 12);
-    expect(matrix.weeks).toHaveLength(12);
-    expect(matrix.activeDays).toBe(3); // MON (both), TUE (run), PREV_WK (lift)
-    expect(matrix.hasLift).toBe(true);
-    expect(matrix.hasRun).toBe(true);
-
-    const lastWeek = matrix.weeks[11];
-    expect(lastWeek[0].kind).toBe("both"); // Monday had lift + run
-    expect(lastWeek[1].kind).toBe("run"); // Tuesday had run
-    expect(lastWeek[3].inFuture).toBe(true); // Thursday is in the future
+    // One brick is both by itself.
+    expect(
+      profileSportIdentity([
+        item("b", "workout", MON, { totalVolume: 1240, distance: 5030 }),
+      ])
+    ).toBe("hybrid");
   });
 
   it("picks standout shared run and PR-priority shared lift highlights", () => {

@@ -430,8 +430,8 @@ the eye can see them.
 - [ ] **A Space and a profile.** Open a Space you are in, then your own
       profile. Passing: the Space's name stays where it first appears
       while its week fills in, "From members" and what is under it
-      arrive together, and the profile's week card is one height whether
-      it shows figures, "Nothing yet." or is still loading.
+      arrive together, and the profile's badges come after its twelve
+      weeks, so they do not move down.
 - [ ] **A wrong password twice.** Sign out, type a wrong password and
       tap Sign in, then tap Sign in again. Passing: the message stays in
       place and dims while the second try is checked, and no field or

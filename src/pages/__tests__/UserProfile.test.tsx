@@ -103,6 +103,7 @@ import {
   failNextFirestore,
   flushSnapshots,
   pendingReads,
+  rejectRead,
   releaseAllReads,
   releaseRead,
   resetFirestore,
@@ -145,6 +146,11 @@ function countsLine() {
   );
 }
 
+/** What stands over one of the week's three labels. */
+function figure(label: string) {
+  return screen.getByText(label).previousElementSibling?.textContent;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -182,7 +188,7 @@ describe("someone else's profile", () => {
     expect(await countsLine()).toHaveTextContent("1 follower · 0 following");
   });
 
-  it("counts this week's shared sessions under labels that say what they are", async () => {
+  it("opens on this week's shared sessions, under labels that say what they are", async () => {
     seedFirestore({
       "users/alice/public/profile": { displayName: "Alice", currentStreak: 4 },
       ...post("r1", "alice", { distance: 5000 }),
@@ -192,27 +198,30 @@ describe("someone else's profile", () => {
     renderAt("/user/alice");
     // Anchor on the figures landing before reading them.
     expect(await screen.findByText("sessions")).toBeInTheDocument();
-    expect(screen.getByText("Shared this week")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("5.0")).toBeInTheDocument();
-    expect(screen.getByText("km run")).toBeInTheDocument();
-    expect(screen.getByText(groupText(6420))).toBeInTheDocument();
-    expect(screen.getByText("kg lifted")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Shared training" })
+    ).toBeInTheDocument();
+    expect(figure("sessions")).toBe("2");
+    expect(figure("km run")).toBe("5.0");
+    expect(figure("kg lifted")).toBe(groupText(6420));
     // Streaks stay private on Home, never shown as public pressure on profiles.
     expect(screen.queryByText(/-day streak/)).toBeNull();
     // Last week's run is listed but not counted.
     expect(screen.getAllByRole("article")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Week before" }));
+    expect(figure("session")).toBe("1");
+    expect(figure("km run")).toBe("10.0");
   });
 
-  it("says so when nothing was shared this week, rather than a row of zeros", async () => {
+  it("says so when nothing was shared this week", async () => {
     seedFirestore({
       "users/alice/public/profile": { displayName: "Alice" },
       ...post("old", "alice", { createdAt: LAST_WEEK() }),
     });
     renderAt("/user/alice");
-    expect(await screen.findByText("Nothing yet.")).toBeInTheDocument();
-    expect(screen.queryByText("sessions")).toBeNull();
-    expect(screen.queryByText("km run")).toBeNull();
+    expect(
+      await screen.findByText("No sessions shared this week")
+    ).toBeInTheDocument();
   });
 
   it("lists sessions as the feed's cards, carrying the post's own fields", async () => {
@@ -288,7 +297,7 @@ describe("someone else's profile", () => {
     const nameColumn = screen.getByRole("heading", {
       level: 1,
       name: "Alice",
-    }).parentElement!;
+    }).parentElement!.parentElement!;
     expect(nameColumn.contains(chip)).toBe(false);
     expect(nameColumn.parentElement!.contains(chip)).toBe(false);
     fireEvent.click(screen.getByRole("link", { name: "Open Bob" }));
@@ -360,9 +369,7 @@ describe("a read that failed is not an empty profile", () => {
       "Couldn’t load sessions"
     );
     expect(unfiredFailures()).toEqual([]);
-    expect(
-      screen.getByText("Couldn’t load this week’s sessions.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Couldn’t load these weeks.")).toBeInTheDocument();
     expect(screen.queryByText("No shared sessions yet")).toBeNull();
     expect(screen.queryByText("Nothing yet.")).toBeNull();
 
@@ -549,100 +556,112 @@ describe("moving from one profile to the next", () => {
   });
 });
 
-/* The week card's placeholder is the figures' shape. A card that is one
-   line of words once the sessions are read is shorter than that, and the
-   badges and posts under it move up the page. So the words, and the
-   placeholder, share a grid cell with the figures' own box, drawn with
-   nothing in it. jsdom lays nothing out: what is pinned is that box. */
-describe("the week card is one height, whatever it says", () => {
-  /** The figures' own box under `stack`: unseen, unread, three figures. */
-  const figuresBox = (stack: HTMLElement) => {
-    expect(stack).toHaveClass("grid");
-    expect(stack.children).toHaveLength(2);
-    const box = [...stack.children].find(
-      (el) => el.getAttribute("aria-hidden") === "true"
-    ) as HTMLElement;
-    expect(box).toHaveClass("invisible", "grid", "grid-cols-3");
-    expect(box.children).toHaveLength(3);
-    // Each figure is a value over its unit, as a drawn one is.
-    for (const figure of box.children) expect(figure.children).toHaveLength(2);
-    // Both in the one cell, so the cell is as tall as the taller.
-    for (const el of stack.children)
-      expect(el).toHaveClass("col-start-1", "row-start-1");
-    return box;
-  };
-
-  it("Nothing yet. stands over the figures' box", async () => {
-    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
-    renderAt("/user/alice");
-    const words = await screen.findByText("Nothing yet.");
-    figuresBox(words.parentElement as HTMLElement);
-    // The box says nothing a reader could meet.
-    expect(screen.queryByText("sessions")).toBeNull();
-  });
-
-  it("so does the line for a week that could not be read", async () => {
-    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
-    failNextFirestore("getDocs", { path: "activities" });
-    renderAt("/user/alice");
-    const words = await screen.findByText(
-      "Couldn’t load this week’s sessions."
-    );
-    figuresBox(words.parentElement as HTMLElement);
-  });
-
-  it("and so does the placeholder while the sessions are read", async () => {
-    seedFirestore({ "users/alice/public/profile": { displayName: "Alice" } });
-    deferReads();
-    renderAt("/user/alice");
-    // Everything but the sessions lands.
-    for (let turn = 0; turn < 40; turn++) {
-      const next = pendingReads().findIndex((path) => path !== "activities");
-      if (next >= 0) releaseRead(next);
-      await flushSnapshots();
-      if (
-        next < 0 &&
-        screen.queryByRole("status", {
-          name: "Loading this week’s shared sessions",
+/* The twelve weeks were drawn from the twenty newest posts, so someone who
+   shares five sessions a week had eight empty weeks on their profile. */
+describe("the twelve weeks are read by date, not by count", () => {
+  const DAY = 86_400_000;
+  /** One public run a day, `days` of them, ending the day before this week. */
+  const daily = (days: number, fields: Record<string, unknown> = {}) =>
+    Object.assign(
+      {},
+      ...Array.from({ length: days }, (_, i) =>
+        post(`d${i}`, "alice", {
+          distance: 5000,
+          createdAt: new Date(LAST_WEEK() - i * DAY),
+          ...fields,
         })
       )
-        break;
-    }
-    const placeholder = screen.getByRole("status", {
-      name: "Loading this week’s shared sessions",
-    });
-    const box = figuresBox(placeholder);
-    const tiles = [...placeholder.children].find(
-      (el) => el !== box
-    ) as HTMLElement;
-    expect(tiles).toHaveClass("grid", "grid-cols-3");
-    expect(tiles.children).toHaveLength(3);
-  });
+    ) as Record<string, Record<string, unknown>>;
+  const activeDays = () =>
+    Number(
+      /^(\d+) days? with/.exec(
+        screen
+          .getByRole("img", { name: /with a shared session/ })
+          .getAttribute("aria-label")!
+      )?.[1]
+    );
 
-  it("the figures themselves are drawn in the box the others borrow", async () => {
+  it("draws all of them for someone who shares every day", async () => {
     seedFirestore({
       "users/alice/public/profile": { displayName: "Alice" },
-      ...post("r1", "alice", { distance: 5000 }),
+      ...daily(100),
     });
     renderAt("/user/alice");
-    const figures = (await screen.findByText("session")).parentElement
-      ?.parentElement as HTMLElement;
-    seedFirestore({ "users/bob/public/profile": { displayName: "Bob" } });
-    fireEvent.click(screen.getByRole("link", { name: "Open Bob" }));
-    const words = await screen.findByText("Nothing yet.");
-    const box = figuresBox(words.parentElement as HTMLElement);
-    const own = (el: HTMLElement) =>
-      el.className
-        .split(" ")
-        .filter(
-          (c) => !["invisible", "col-start-1", "row-start-1"].includes(c)
-        );
-    expect(own(box)).toEqual(own(figures));
+    await screen.findByRole("img", { name: /with a shared session/ });
+    // Eleven whole weeks: this one has nothing yet, and what is older
+    // than the first is not drawn.
+    expect(activeDays()).toBe(77);
+    // The list under them is still the newest twenty.
+    expect(screen.getAllByRole("article")).toHaveLength(20);
+  });
+
+  it("and for someone whose followers-only posts fill their list first", async () => {
+    seedFirestore({
+      "users/alice/public/profile": { displayName: "Alice" },
+      ...daily(40, { visibility: "followers" }),
+      ...post("far", "alice", {
+        distance: 5000,
+        createdAt: new Date(LAST_WEEK() - 60 * DAY),
+      }),
+    });
+    renderAt("/user/alice");
+    await screen.findByRole("img", { name: /with a shared session/ });
+    expect(activeDays()).toBe(41);
+  });
+
+  it("reads nothing further when the newest twenty reach back far enough", async () => {
+    const reads: string[] = [];
+    seedFirestore({
+      "users/alice/public/profile": { displayName: "Alice" },
+      ...daily(12),
+    });
+    deferReads();
+    renderAt("/user/alice");
+    for (let turn = 0; turn < 40; turn++) {
+      const pending = pendingReads();
+      if (pending.length > 0) {
+        reads.push(pending[0]);
+        releaseRead(0);
+      }
+      await flushSnapshots();
+    }
+    expect(
+      screen.getByRole("img", { name: /with a shared session/ })
+    ).toBeInTheDocument();
+    // The public posts, and the followers-only ones.
+    expect(reads.filter((path) => path === "activities")).toHaveLength(2);
+  });
+
+  it("says the weeks couldn’t load, rather than draw some of them as empty", async () => {
+    seedFirestore({
+      "users/alice/public/profile": { displayName: "Alice" },
+      ...daily(40),
+    });
+    deferReads();
+    renderAt("/user/alice");
+    let posts = 0;
+    for (let turn = 0; turn < 60; turn++) {
+      const pending = pendingReads();
+      // The third read of posts is the one past the newest twenty.
+      if (pending[0] === "activities" && ++posts === 3) rejectRead(0);
+      else if (pending.length > 0) releaseRead(0);
+      await flushSnapshots();
+    }
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t load these weeks."
+    );
+    // The newest sessions came, and stay.
+    expect(screen.getAllByRole("article")).toHaveLength(20);
+    expect(screen.queryByText("sessions")).toBeNull();
+    resumeReads();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("img", { name: /with a shared session/ });
+    expect(activeDays()).toBe(40);
   });
 });
 
 /* The page said "Nothing yet." over "Nothing shared yet" (audit, 23
-   December 2026). The week card says it; under it, what will come here. */
+   December 2026). The weeks say it; under them, what will come here. */
 describe("a profile with nothing shared", () => {
   it("says so once on your own, with the way to begin", async () => {
     H.viewer = "alice";
@@ -910,7 +929,9 @@ describe("your own profile", () => {
       level: 1,
       name: "E2E Tester",
     });
-    const textCol = heading.parentElement!;
+    // The name's own row holds the button beside it, and wraps too.
+    expect(heading.parentElement!.className).toContain("flex-wrap");
+    const textCol = heading.parentElement!.parentElement!;
     const heroRow = textCol.parentElement!;
     expect(heroRow.className).toContain("flex-wrap");
     expect(textCol.className).toContain("min-w-[min(100%,10rem)]");

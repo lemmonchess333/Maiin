@@ -1,11 +1,4 @@
-import {
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent,
-} from "react";
+import { useId, useLayoutEffect, useMemo, useState } from "react";
 import {
   abbreviateK,
   formatDayMonth,
@@ -13,6 +6,7 @@ import {
 } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { useSlideChoice } from "@/hooks/useSlideChoice";
 import { haptic } from "@/lib/haptic";
 import { monotonePath, niceAxis } from "@/lib/lineDrawing";
 import { cn } from "@/lib/utils";
@@ -51,10 +45,6 @@ const WIDTH = 361;
 /** Past this many sessions the dots run into one another: the line alone,
  *  with the best and the chosen one on it. */
 const DOTS_MAX = 45;
-/** A finger has to move this far along the line before it is choosing: a
- *  scroll that starts on the chart is not. */
-const SLIDE_START_PX = 5;
-const HAPTIC_COOLDOWN_MS = 60;
 
 function formatValue(value: number, unit: string, spoken = false) {
   const number = value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -109,17 +99,16 @@ export default function ExerciseProgressChart({
     return () => observer.disconnect();
   }, [entrance]);
 
-  /** Where the finger is, while it is on the line. */
-  const [finger, setFinger] = useState<number | null>(null);
-  const touch = useRef<{ id: number; x: number; sliding: boolean } | null>(
-    null
-  );
-  const lastIndex = useRef<number | null>(null);
-  const lastHapticAt = useRef(0);
-
   const last = data.length - 1;
   const can = last > 0;
   const plot = width - LEFT - RIGHT;
+  const { finger, surface } = useSlideChoice({
+    count: data.length,
+    chosen: clamp(chosen, 0, Math.max(0, last)),
+    onChoose,
+    left: LEFT,
+    right: RIGHT,
+  });
   const { axis, line, points } = useMemo(() => {
     const axis = niceAxis(data.map((d) => d.value));
     const points = data.map(
@@ -205,53 +194,6 @@ export default function ExerciseProgressChart({
 
   const best = data[bestAt];
 
-  const choose = (clientX: number, box: DOMRect) => {
-    const across = clamp(clientX - box.left, LEFT, box.width - RIGHT);
-    const share = (across - LEFT) / Math.max(1, box.width - LEFT - RIGHT);
-    const index = Math.round(share * last);
-    setFinger(across);
-    if (index === lastIndex.current) return;
-    lastIndex.current = index;
-    const now = Date.now();
-    if (now - lastHapticAt.current >= HAPTIC_COOLDOWN_MS) {
-      lastHapticAt.current = now;
-      haptic("select");
-    }
-    onChoose(index);
-  };
-  const letGo = () => {
-    touch.current = null;
-    lastIndex.current = null;
-    setFinger(null);
-  };
-  const pointer = {
-    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
-      if (!e.isPrimary || e.button > 0) return;
-      touch.current = { id: e.pointerId, x: e.clientX, sliding: false };
-      lastIndex.current = on;
-    },
-    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
-      const t = touch.current;
-      if (!t || t.id !== e.pointerId) return;
-      if (!t.sliding) {
-        if (Math.abs(e.clientX - t.x) < SLIDE_START_PX) return;
-        t.sliding = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-      }
-      choose(e.clientX, e.currentTarget.getBoundingClientRect());
-    },
-    onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
-      const t = touch.current;
-      if (!t || t.id !== e.pointerId) return;
-      // A tap chooses the session nearest to it.
-      if (!t.sliding)
-        choose(e.clientX, e.currentTarget.getBoundingClientRect());
-      letGo();
-    },
-    // A scroll took the touch over: what was chosen stands.
-    onPointerCancel: letGo,
-  };
-
   /* The date's pill, held inside the plot's edges. The words are 13px, so
      about 7px a letter. */
   const picked = dayText(data[on].date);
@@ -273,7 +215,7 @@ export default function ExerciseProgressChart({
         className="relative h-[212px] cursor-pointer touch-pan-y select-none"
         role="img"
         aria-label={sentence()}
-        {...pointer}
+        {...surface}
       >
         <svg
           width={width}

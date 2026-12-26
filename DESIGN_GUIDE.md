@@ -298,15 +298,22 @@ Three pages, checking the inbox, the health agreement and Your streak,
 have the purple behind their top (`page-light`). Never on a card of the
 person's data.
 
-**Two things have a light behind them** (§14bb), soft and lilac: the body
-Progress opens with (`story-light`), only while its muscles are lit, and the one
-point chosen on a lift's line. Each says "this is what is being shown", so there
-is never one on something that waits, and never two on a screen. No other hero
-or figure takes one (DS6 stands).
+**Three things have a light behind them** (§14bb), all soft: the body Progress
+opens with (`story-light`), only while its muscles are lit; the one point chosen
+on a lift's line; and the photo on a profile (`profile-light`), in the colours
+of the ring round it. Each says "this is what is being shown", so there is never
+one on something that waits, and never two on a screen. No other hero or figure
+takes one (DS6 stands).
+
+**A run is a circle and a lift is a diamond** wherever small marks stand for
+sessions (`SportMark`), the diamond inside a circle for a day with both. The
+shape says it without the colour (§14bb).
 
 **A chosen point stays chosen** (§14bb). On a chart that opens what it draws, the
 page's own figure and words follow the point, nothing pops up beside the finger,
-and it is still chosen when the finger lifts.
+and it is still chosen when the finger lifts. A tap or a finger along it, a tick
+at each one crossed: `useSlideChoice`, for a lift's sessions and a profile's
+weeks alike.
 
 **A page of several reads shows each as it lands** (§14bb). Every row and card
 waits for its own data, in its own grey shape (`LineBar thin` on the flat page),

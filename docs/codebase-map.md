@@ -108,7 +108,7 @@ its test: add the row with the route, and remove it with the page.
 | `Social.tsx`                           | `/social`                          | Social feed, Circles/Spaces, leaderboards                                                   |
 | `Space.tsx`                            | `/space/:spaceId`                  | Community Space — hero, join/leave, post list + composer                                    |
 | `SpacePost.tsx`                        | `/space/:spaceId/post/:postId`     | One Space post with its props and comments (the tray's Space post rows)                     |
-| `UserProfile.tsx`                      | `/user/:uid`                       | A person's profile: the week's sessions, badges and medals (yours: all), posts              |
+| `UserProfile.tsx`                      | `/user/:uid`                       | A person's profile: twelve weeks of shared training, badges and medals (yours: all), posts  |
 | `FollowList.tsx`                       | `/followers`, `/following`         | Your own followers and following, from your profile's counts; Remove follower               |
 | `League.tsx`                           | `/league`                          | The weekly league: what a league is and Join, then your group's standings, zones, countdown |
 | `Segment.tsx`                          | `/segment/:segmentId`              | A segment: its line, your best and your efforts, the board of who you follow                |

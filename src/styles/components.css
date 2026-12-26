@@ -1105,6 +1105,46 @@ select.ds-input:focus {
   pointer-events: none;
 }
 
+/* The light behind a profile's photo: the ring's own colour, very soft,
+   lilac to the left and coral to the right for someone who trains both
+   (§14bb). It fades out before the words beside it. */
+.profile-light {
+  position: absolute;
+  inset: -56px;
+  opacity: 0.35;
+  background-image:
+    radial-gradient(
+      circle at 34% 50%,
+      hsl(var(--lifting) / 0.55),
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 66% 50%,
+      hsl(var(--running) / 0.5),
+      transparent 62%
+    );
+  -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+  pointer-events: none;
+}
+.dark .profile-light {
+  opacity: 0.45;
+}
+.profile-light[data-sport="lifting"] {
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--lifting) / 0.55),
+    transparent 62%
+  );
+}
+.profile-light[data-sport="running"] {
+  background-image: radial-gradient(
+    circle,
+    hsl(var(--running) / 0.5),
+    transparent 62%
+  );
+}
+
 /* The app's lilac behind the top of a page that is all words: checking the
    inbox, the health agreement (§14ba). It scrolls away with nothing of its
    own on it, and is not used behind a figure. */
