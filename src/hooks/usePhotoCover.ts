@@ -4,6 +4,23 @@ import { useLayoutEffect, useSyncExternalStore, type RefObject } from "react";
  *  is a card in its column (`.photo-hero`, styles/components.css). */
 const WIDE = "(min-width: 768px)";
 
+/** Whether a daylight photograph is behind the header (`data-cover-tone` on
+ *  <html>), so the header's words are the light page's own. Read by
+ *  `PageShell`; the hero sets it before the first paint. */
+export function useDaylightCover(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const observer = new MutationObserver(changed);
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-cover-tone"],
+      });
+      return () => observer.disconnect();
+    },
+    () => document.documentElement.dataset.coverTone === "light"
+  );
+}
+
 /** About the status bar's height, px: with less of the photograph than
  *  this left on screen, the page is what is under the clock. */
 const STATUS_BAR = 56;
@@ -40,14 +57,27 @@ export function usePhotoIsCard(): boolean {
  * colour (`systemChrome.ts`) both follow it. A tab kept mounted out of
  * sight cleans its effects up, so the mark leaves with the page.
  *
+ * `daylight`: the photograph is a bright one, so the header and the status
+ * bar's text over it are dark (`data-cover-tone`).
+ *
  * `card`: the photograph is a card down the page (Train's), so it stays in
  * its box, never reaches the status bar, and only its words are measured.
  */
 export function usePhotoCover(
   ref: RefObject<HTMLElement | null>,
   words: RefObject<HTMLElement | null>,
-  card = false
+  card = false,
+  daylight = false
 ): void {
+  useLayoutEffect(() => {
+    if (card || !daylight) return;
+    const root = document.documentElement;
+    root.dataset.coverTone = "light";
+    return () => {
+      delete root.dataset.coverTone;
+    };
+  }, [card, daylight]);
+
   useLayoutEffect(() => {
     const hero = ref.current;
     if (!hero) return;

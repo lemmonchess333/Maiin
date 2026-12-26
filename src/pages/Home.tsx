@@ -194,7 +194,7 @@ const RunReturnSheet = lazyRetry(
 );
 
 /** A plain week's card, in px: its place before this phone has drawn one. */
-const WEEK_CARD_HEIGHT = 211;
+const WEEK_CARD_HEIGHT = 182;
 
 export default function Home() {
   const { user, profile, updateProfile, refreshProfile } = useAuth();
@@ -1476,7 +1476,7 @@ export default function Home() {
               short for both, the week goes under them or the streak and
               avatar do, and the mark never stands on a line alone. */}
           <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
-            <BrandMark />
+            <BrandMark className="text-foreground" />
             {/* The date holds together ("Mon 23 Nov"): at large text the
               header row wraps the streak and avatar under it instead of
               stacking the date a word to a line beside them. The dot hangs
@@ -1682,7 +1682,7 @@ export default function Home() {
                     size: "compact",
                     tone: "flat",
                     padded: false,
-                    className: "space-y-2 px-4 pt-3.5 pb-3",
+                    className: "space-y-3 px-4 pt-4 pb-3.5",
                   })}
                 >
                   <WeekSessions
@@ -1705,7 +1705,7 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Hidden when
                   neither renders anything so no orphan hairline divider sits
                   at the bottom of the week card. */}
-                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
+                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3">
                     <SectionErrorBoundary sectionName="week-summary">
                       <WeekSummary
                         counts={weekCounts}
@@ -1845,7 +1845,7 @@ export default function Home() {
           {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
           <m.div variants={pageItemVariant} className="@container">
-            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
+            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-3 items-stretch">
               <SectionErrorBoundary sectionName="water">
                 <WaterCard
                   compact

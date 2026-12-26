@@ -2,73 +2,54 @@ import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import type { WeekDayState, WeekStripDay } from "@/lib/weekStripDays";
 
-/* A segment that holds nothing yet is a track (DESIGN_GUIDE §14o): in the
- * dark theme it is cut into the week card, so a done day's colour sits in
- * something. `track-cut` equals `bg-muted` in the light theme, so only
- * the states with no fill there name the theme. */
-/* In the light theme the track is the page's own grey at 15%: `track-cut`
-   there is the raised tile's near-white, 1.05:1 against the white card, so
-   the seven segments all but vanished and an empty week read as no week.
-   The dark theme keeps the cut. On the page (a lift's finish) there is no
-   darker to cut to, so the dark track keeps the raised grey, as every
-   track on the page does (§14o). */
-const GROOVE = {
-  card: "bg-muted-foreground/15 dark:track-cut",
-  page: "bg-muted-foreground/15 dark:bg-muted",
-};
-const BEFORE = {
-  card: "bg-muted-foreground/8 dark:bg-track/60 dark:shadow-[var(--ds-shadow-track)]",
-  page: "bg-muted-foreground/8 dark:bg-muted/50",
-};
-type Surface = keyof typeof GROOVE;
+/* A day that holds nothing is a plain grey pill, in both themes and on
+   both the card and the page (§14bd). In the dark theme it was a groove cut
+   into the card, near black, and a week's rest days read as holes. */
+const REST = "bg-muted-foreground/22";
+const BEFORE = "bg-muted-foreground/10";
 
-function stateClasses(state: WeekDayState, surface: Surface): string {
-  const groove = GROOVE[surface];
+function stateClasses(state: WeekDayState): string {
   switch (state) {
     case "lift-done":
-      return "bg-lifting";
+      return "bg-week-lift";
     case "run-done":
-      return "bg-running";
+      return "bg-week-run";
     case "both-done":
       return "";
     case "planned":
       return "border-2";
     case "missed":
-      return `border-2 border-dashed border-foreground/30 ${groove}`;
+      return `border-2 border-dashed border-foreground/30 ${REST}`;
     case "rest":
-      return groove;
+      return REST;
     case "before":
-      return BEFORE[surface];
+      return BEFORE;
   }
 }
 
-/** A planned day's outline, in the colour of what it plans, at full
- *  strength on every day still to do: the week is read ahead from here, and
- *  a faint ring over the groove's grey (1.6:1 on dark, 2:1 on light) looked
- *  like a rest day switched off. Nothing fills it, so a planned day and a
- *  rest day differ in shape as well as colour. A day with both takes the
- *  lift's: the outline says "still to do", and the label names both. */
-const PLANNED_EDGE: Record<string, string> = {
-  lift: "border-lifting",
-  run: "border-running",
-  both: "border-lifting",
-};
-/** Today's planned day holds a tint of its colour: the day's job. */
+/** A planned day's outline, in the colour of what it plans: at full
+ *  strength today, the day's job, and a step quieter on the days after it,
+ *  never under 3:1 on the card (at 1.6:1 it looked like a rest day switched
+ *  off). It is hollow, down to the page, so a planned day and a rest day
+ *  differ in shape as well as colour. */
 const PLANNED_TODAY: Record<string, string> = {
-  lift: "bg-lifting/12 dark:bg-lifting/28",
-  run: "bg-running/12 dark:bg-running/28",
-  both: "bg-lifting/12 dark:bg-lifting/28",
+  lift: "border-week-lift",
+  run: "border-week-run",
+};
+const PLANNED_LATER: Record<string, string> = {
+  lift: "border-week-lift/80 dark:border-week-lift/65",
+  run: "border-week-run/80 dark:border-week-run/65",
 };
 
-/** A still-to-do session's look: its ring, and today its tint. */
+/** A still-to-do session's look. */
 function plannedClasses(sport: string, isToday: boolean): string {
-  return cn(PLANNED_EDGE[sport], isToday && PLANNED_TODAY[sport]);
+  return cn("bg-background", (isToday ? PLANNED_TODAY : PLANNED_LATER)[sport]);
 }
 
 /** A day with a lift and a run done is split between the two. */
 const BOTH_DONE: CSSProperties = {
   background:
-    "linear-gradient(90deg, hsl(var(--lifting)) 50%, hsl(var(--running)) 50%)",
+    "linear-gradient(90deg, hsl(var(--week-lift)) 50%, hsl(var(--week-run)) 50%)",
 };
 
 const DONE = new Set<WeekDayState>(["lift-done", "run-done", "both-done"]);
@@ -78,7 +59,7 @@ const DONE = new Set<WeekDayState>(["lift-done", "run-done", "both-done"]);
  * (`WeekStrip`) and the lift's finish screen draws the week the lift was
  * done in (`FinishWeek`): filled in its sport's colour when done, split
  * between the two for a day with both, outlined while planned, dashed for
- * a run whose day passed, the bare track otherwise. What each state means
+ * a run whose day passed, plain grey otherwise. What each state means
  * is `weekStripDays`'s.
  *
  * Every segment is the same size, deliberately: a larger today breaks the
@@ -95,13 +76,10 @@ export default function WeekSegment({
   day,
   selected = false,
   arriving = false,
-  surface = "card",
 }: {
   day: WeekStripDay;
   selected?: boolean;
   arriving?: boolean;
-  /** What the week stands on: Home's card, or the finish screen's page. */
-  surface?: Surface;
 }) {
   const state = day.state;
   const style = state === "both-done" ? BOTH_DONE : undefined;
@@ -142,7 +120,7 @@ export default function WeekSegment({
         {state === "lift-done" ? (
           <>
             <div className="h-full w-1/2 overflow-hidden">
-              {fillInner("bg-lifting")}
+              {fillInner("bg-week-lift")}
             </div>
             <div
               className={cn(
@@ -160,7 +138,7 @@ export default function WeekSegment({
               )}
             />
             <div className="h-full w-1/2 overflow-hidden">
-              {fillInner("bg-running")}
+              {fillInner("bg-week-run")}
             </div>
           </>
         )}
@@ -169,7 +147,7 @@ export default function WeekSegment({
   }
 
   /* A double day with both lift and run still planned: left half outlined
-     in lifting purple, right half in running coral, matching `both-done`. */
+     in the lift's colour, right half in the run's, matching `both-done`. */
   if (state === "planned" && day.sType === "both") {
     const liftEdge = plannedClasses("lift", day.isToday);
     const runEdge = plannedClasses("run", day.isToday);
@@ -205,27 +183,15 @@ export default function WeekSegment({
         data-state={state}
         data-today={day.isToday || undefined}
         data-arriving
-        className={cn(
-          "h-3.5 w-full overflow-hidden rounded-full",
-          GROOVE[surface],
-          ring
-        )}
+        className={cn("h-3.5 w-full overflow-hidden rounded-full", REST, ring)}
       >
         <div
-          className={cn(
-            "ds-segment-fill h-full w-full",
-            stateClasses(state, surface)
-          )}
+          className={cn("ds-segment-fill h-full w-full", stateClasses(state))}
           style={style}
         />
       </div>
     );
   }
-  const emptyRim =
-    !selected &&
-    surface === "card" &&
-    (state === "rest" || state === "before") &&
-    "dark:ring-1 dark:ring-inset dark:ring-border/80";
   return (
     <div
       data-state={state}
@@ -233,9 +199,8 @@ export default function WeekSegment({
       data-today={day.isToday || undefined}
       className={cn(
         "h-3.5 w-full rounded-full transition-colors",
-        stateClasses(state, surface),
+        stateClasses(state),
         state === "planned" && plannedClasses(day.sType, day.isToday),
-        emptyRim,
         ring
       )}
       style={style}

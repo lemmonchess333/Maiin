@@ -76,7 +76,6 @@ export default function FinishWeek({
                     <WeekDayLetter date={date} isToday={day.isToday} />
                     <WeekSegment
                       day={day}
-                      surface="page"
                       arriving={!reduce && day.key === sessionDay}
                     />
                   </span>
@@ -99,8 +98,8 @@ export default function FinishWeek({
                       "h-3.5 w-full rounded-full",
                       isSessionDay
                         ? sport === "run"
-                          ? "bg-running/45"
-                          : "bg-lifting/45"
+                          ? "bg-week-run/45"
+                          : "bg-week-lift/45"
                         : "bg-muted/60 motion-safe:animate-pulse"
                     )}
                   />
@@ -115,7 +114,6 @@ export default function FinishWeek({
               lifts: week.lifts,
               runs: week.runs,
               foodDays: null,
-              foodDayTotal: 7,
             }}
             runner={week.runner}
             standalone

@@ -379,50 +379,41 @@ export default function WaterCard({
             allows one), and 3-4px decorative dots at that size read as
             specks rather than as bubbles. The hero card below keeps
             them, where there is room for the effect to land. */}
-        {/* ONE control on the tile, and it lives in the label row.
+        {/* ONE control on the tile, and it lives in the label row: the last
+            container again, named by its amount ("+ 250 ml"; owner, 26
+            December 2026, §14bd). It was a bare plus, with "Tap + for 250
+            ml" on a line under the figure to say what it added. Two 44px
+            targets and a figure cannot share this row, so removal is the
+            Undo under the figure for a few seconds, and the size sheet's
+            list of the day's drinks after that.
 
-            Row 3 held two controls through four passes — two rings, then
-            a label beside them, then one segmented stepper — and each
-            read wrong from a device. The cause was never the alignment:
-            two 44px targets plus anything else cannot share a 151px row,
-            so every layout that tried was lopsided or a form field on a
-            data tile. Owner call, from the options page: keep the plus,
-            drop the minus.
+            Its hit area is 44px: the pseudo-element reaches past its 32px
+            into the tile's padding, which is empty. It sits OUTSIDE the
+            body button because a button inside a button is invalid HTML,
+            and above it because the body's hit area runs under the pill.
 
-            So the tile has Weight's three rows exactly — icon and label,
-            the figure, a meta line — and the plus is a filled disc at the
-            end of the label row, bookending the icon tile at the same
-            32px. Its hit area is still 44px: the pseudo-element extends
-            6px each side into the tile padding, which is empty. It sits
-            OUTSIDE the body button because a button inside a button is
-            invalid HTML, and above it because the body's hit area runs
-            under the disc.
-
-            Removal moved, not vanished: the tap's own toast carries Undo
-            for this serving, and the size sheet gains a "Remove" row
-            (only while there is something to remove). The full-width card
-            keeps its − / + pair, so the design guide's "equal minus/plus"
-            line now names that card only.
-
-            Under 8.4em the disc drops to the tile's foot, where an empty
-            day's size buttons sit, and would cover them. On an empty day
-            it gives way there: the buttons beside it add the same water. */}
+            Under 7.8em of tile (larger text on the phone) it drops to the
+            tile's foot, where an empty day's size buttons sit. On an empty
+            day it gives way: the buttons add the same water. */}
         {hasWater && (
-          <IconButton
+          <Button
             onClick={quickAdd}
-            aria-label={`Add ${servingMl} ml`}
-            size="sm"
-            className="absolute top-3 right-3 @max-[8.4em]:top-auto @max-[8.4em]:bottom-3 z-20 size-8 rounded-full bg-teal text-teal-foreground hover:bg-teal/90 before:absolute before:-inset-1.5 before:content-['']"
-            icon={<Plus className="size-4" />}
-          />
+            aria-label={`Add ${formatWaterVolume(servingMl)}`}
+            className="absolute right-2 top-2 z-20 h-[32px] min-h-0 gap-0.5 rounded-full bg-teal px-2.5 text-xs font-bold text-teal-foreground hover:bg-teal/90 before:absolute before:-inset-1.5 before:content-[''] @max-[7.8em]:bottom-3 @max-[7.8em]:right-3 @max-[7.8em]:top-auto"
+          >
+            <Plus className="size-[14px]" strokeWidth={3} aria-hidden="true" />
+            <span className="whitespace-nowrap">
+              <InlineNumerals>{formatWaterVolume(servingMl)}</InlineNumerals>
+            </span>
+          </Button>
         )}
-        {/* Under 8.4em the plus sits at the tile's foot. With water in the
+        {/* Under 7.8em the pill sits at the tile's foot. With water in the
             tile the words above it (the amount, the target, the step) can
-            run that far at larger text, so the foot is kept for the plus. */}
+            run that far at larger text, so the foot is kept for the pill. */}
         <div
           className={cn(
             "relative z-10 flex flex-col flex-1",
-            hasWater && "@max-[8.4em]:pb-11"
+            hasWater && "@max-[7.8em]:pb-11"
           )}
         >
           {/* Card body opens the size sheet (choose a container). */}
@@ -441,24 +432,20 @@ export default function WaterCard({
             <div
               className={cn(
                 "flex items-center gap-2 mb-1.5",
-                hasWater && "pr-10 @max-[8.4em]:pr-0"
+                hasWater && "pr-[5.4em] @max-[7.8em]:pr-0"
               )}
             >
               {/* The drop sits bare at the label's size, and gives its
-                  room to the label under 8.4em of tile, as the weight
-                  tile's does; the plus moves to the tile's empty foot:
-                  at larger text it covered "Water". */}
+                  room to the label in a tile too narrow for both, as the
+                  weight tile's does. */}
               <WaterIcon
                 filled
-                className="size-3.5 shrink-0 text-teal @max-[8.4em]:hidden"
+                className="size-3.5 shrink-0 text-teal @max-[8.6em]:hidden"
                 aria-hidden="true"
               />
-              {/* SectionLabel, not a hand-rolled label: the weight tile
-                  beside it uses the primitive, so this one rendered
-                  "Water" in sentence case next to "WEIGHT" in the
-                  canonical uppercase — the same peer-tile mismatch as the
-                  numeral tier below, one line up. */}
-              <SectionLabel>Water</SectionLabel>
+              <SectionLabel className="text-sm font-semibold text-foreground">
+                Water
+              </SectionLabel>
             </div>
             {/* Spaces in the text between the tile's words, so they read
                 as words, as the name does; between blocks they draw
@@ -486,57 +473,7 @@ export default function WaterCard({
               {unitDot || " "}
               {targetWords}
             </p>{" "}
-            {/* The meta line, where Weight keeps its date. At rest it
-                names the step: `servingMl` follows the last container
-                logged, so a sighted user must be able to see whether the
-                plus means 250 ml or 750. On an empty day it is unseen and
-                unread: the two size buttons below already name the
-                amounts, and the line said the same thing a third time. It
-                still holds its place there, wrapped exactly as it would
-                be, because on a narrow phone the size buttons stack and
-                this tile is the taller of the pair, so a missing line
-                would shrink the row and the glass with it.
-
-                For a few seconds after a tap it becomes the way back
-                instead. That job belonged to a toast for one release,
-                and to a minus button before that. The toast was the
-                wrong shape and the hook said so before it was written:
-                "a 5-second overlay covering the surface below is a real
-                cost for the most repeated, most trivially reversible
-                action in the app" — and four taps stacked four of them.
-                The line is already here, already this height, and covers
-                nothing; the permanent version of the same job is the
-                sheet's log.
-
-                It names the newest drink RATHER than what was just
-                logged, and the button takes back that same drink, so the
-                two cannot disagree — no captured amount to go stale. */}
-            {!showUndo && (
-              <p
-                aria-hidden={hasWater ? undefined : true}
-                className={cn(
-                  "text-micro mt-1",
-                  quiet,
-                  !hasWater && "invisible"
-                )}
-              >
-                Tap + for {formatWaterVolume(servingMl)}
-              </p>
-            )}
           </button>
-          {/* Outside the body button, for the reason the plus is: a
-              button inside a button is invalid HTML. Same tier, same
-              `mt-1`, and only ever one of the two renders, so the tile
-              does not change height when it swaps — the grid stretches
-              the weight tile beside it, and a jump there on the most
-              repeated action in the app is exactly what the sync line
-              was kept out of the layout to avoid.
-
-              The hit area is widened by a pseudo-element rather than by
-              padding, for the same reason: padding would grow the row.
-              It is under the 44px floor, deliberately — a transient
-              affordance whose permanent, full-size equivalent is the
-              sheet's log, one tap away on the same tile. */}
           {/* An empty day's tile was as tall as the Weight and Steps
               tiles beside it (Steps left Home with Q31), and before the
               first drink its lower half was blank. It offers the two
@@ -545,6 +482,19 @@ export default function WaterCard({
               wave takes the space. */}
           {!hasWater && (
             <WaterPresetRow onPick={(presetMl) => presetAdd(presetMl)} />
+          )}
+          {/* The way back, for a few seconds after a drink: it names the
+              newest one and takes that same one back, so no captured amount
+              goes stale. Outside the body button, for the reason the pill
+              is. Its line keeps its place at other times: at larger text
+              the row beside it would jump on the most repeated tap in the
+              app. The hit area is widened by a pseudo-element for the same
+              reason, and is under 44px on purpose: the sheet's list of the
+              day's drinks is the full-size way. */}
+          {hasWater && !showUndo && (
+            <p aria-hidden="true" className="text-micro invisible mt-1">
+              +{formatWaterVolume(servingMl)}
+            </p>
           )}
           {showUndo && newestDrink && (
             <p className="text-micro mt-1 flex items-center gap-2 text-foreground">

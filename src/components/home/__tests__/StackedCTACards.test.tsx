@@ -202,7 +202,9 @@ describe("StackedCTACards", function () {
       expect(hero).toHaveTextContent("Start workout");
       expect(hero.className).toContain("bg-foreground");
       expect(hero.className).toContain("w-full");
-      expect(compact).toHaveTextContent("Start run");
+      // Its card has named the run already; its name for a voice still does.
+      expect(compact).toHaveTextContent("Start");
+      expect(compact).toHaveAccessibleName("Start run");
       expect(compact.className).toContain("bg-running/10");
       expect(compact.className).not.toContain("bg-running-fill");
       expect(compact.className).not.toContain("w-full");

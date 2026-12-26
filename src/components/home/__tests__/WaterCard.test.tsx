@@ -114,11 +114,7 @@ describe("WaterCard hero — the quick pair", () => {
 describe("WaterCard compact tile — one plus, and the ways back", () => {
   beforeEach(() => toastMock.mockReset());
 
-  it("names the serving its plus will add, in the meta line and the name", () => {
-    /* `servingMl` is computed once and rendered twice — the disc's
-       accessible name and the visible meta line. That is the "one value,
-       two readers" shape this project keeps regressing on, so pin that
-       they AGREE rather than that either exists. */
+  it("names the serving it will add, on it and in its name", () => {
     render(
       <WaterCard
         compact
@@ -130,8 +126,7 @@ describe("WaterCard compact tile — one plus, and the ways back", () => {
     );
     expect(
       screen.getByRole("button", { name: "Add 750 ml" })
-    ).toBeInTheDocument();
-    expect(screen.getByText("Tap + for 750 ml")).toBeInTheDocument();
+    ).toHaveTextContent("750 ml");
   });
 
   it("keeps one match for each selector the capture specs anchor on", () => {
@@ -162,11 +157,11 @@ describe("WaterCard compact tile — one plus, and the ways back", () => {
     );
   });
 
-  it("the plus is a filled disc in the label row, outside the body button, with a 44px hit area", () => {
+  it("the control is a filled pill in the label row, outside the body button, with a 44px hit area", () => {
     /* Row 3 held two controls through four passes and read wrong from a
        device every time; two 44px targets cannot share a 151px row with
        anything. Owner call: one plus, no minus. This pins the SHAPE of
-       that decision. The disc sits OUTSIDE the body button — a button
+       that decision. It sits OUTSIDE the body button — a button
        inside a button is invalid HTML and the earlier layouts avoided it
        by keeping the controls on their own row — and its 32px visual
        keeps the 44px floor through the pseudo-element that reaches into
@@ -180,9 +175,9 @@ describe("WaterCard compact tile — one plus, and the ways back", () => {
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
     for (const cls of [
       "absolute",
-      "top-3",
-      "right-3",
-      "size-8",
+      "top-2",
+      "right-2",
+      "h-[32px]",
       "rounded-full",
       "bg-teal",
       "text-teal-foreground",
@@ -242,15 +237,14 @@ describe("WaterCard compact tile — one plus, and the ways back", () => {
     expect(onRemoveDrink).toHaveBeenCalledWith("newest");
   });
 
-  it("the line goes back to naming the step, and the tile never changes height", async () => {
-    /* Only ever one of the two lines renders, both text-micro with the
-       same mt-1, so the swap cannot resize the tile — the grid stretches
-       the weight tile beside it, and a jump there on the most repeated
-       action in the app is what the sync line was kept out of the
-       layout to avoid. */
+  it("Undo goes after a moment, and the tile never changes height", async () => {
+    /* The line keeps its place while it has nothing to say, so the swap
+       cannot resize the tile: the grid stretches the weight tile beside
+       it, and a jump there on the most repeated action in the app is what
+       the sync line was kept out of the layout to avoid. */
     vi.useFakeTimers();
     try {
-      render(
+      const { container } = render(
         <WaterCard
           compact
           ml={1000}
@@ -261,15 +255,21 @@ describe("WaterCard compact tile — one plus, and the ways back", () => {
           onRemoveDrink={vi.fn()}
         />
       );
-      expect(screen.getByText("Tap + for 250 ml")).toBeInTheDocument();
+      const line = () => {
+        const lines = container.querySelectorAll("p.text-micro.mt-1");
+        expect(lines).toHaveLength(1);
+        return lines[0];
+      };
+      expect(line()).toHaveClass("invisible");
+      expect(line()).toHaveAttribute("aria-hidden", "true");
       fireEvent.click(screen.getByRole("button", { name: "Add 250 ml" }));
-      expect(screen.queryByText("Tap + for 250 ml")).toBeNull();
+      expect(line()).not.toHaveClass("invisible");
       expect(screen.getByRole("button", { name: "Undo 250 ml" })).toBeTruthy();
 
       act(() => {
         vi.advanceTimersByTime(4000);
       });
-      expect(screen.getByText("Tap + for 250 ml")).toBeInTheDocument();
+      expect(line()).toHaveClass("invisible");
       expect(screen.queryByRole("button", { name: /^Undo/ })).toBeNull();
     } finally {
       await restoreRealTimers();
@@ -540,14 +540,13 @@ describe("WaterCard — an empty day's tile", () => {
   });
 
   it("turns its quiet words near-ink once the water stands behind them", () => {
-    const { rerender } = render(
+    const { container, rerender } = render(
       <WaterCard compact ml={500} targetMl={2500} onLog={vi.fn()} />
     );
-    expect(screen.getByText(/^Tap \+ for/)).toHaveClass(
-      "text-muted-foreground"
-    );
+    const unit = () => container.querySelector("p.font-figure span.font-sans");
+    expect(unit()).toHaveClass("text-muted-foreground");
     rerender(<WaterCard compact ml={2000} targetMl={2500} onLog={vi.fn()} />);
-    expect(screen.getByText(/^Tap \+ for/)).toHaveClass("text-foreground/80");
+    expect(unit()).toHaveClass("text-foreground/80");
   });
 
   it("is not on the full-width card, which has its own − and +", () => {
@@ -555,85 +554,24 @@ describe("WaterCard — an empty day's tile", () => {
     expect(screen.queryByRole("button", { name: "Log 250 ml" })).toBeNull();
   });
 
-  it("hides the duplicate top-right plus and its serving line while the size buttons are shown", () => {
-    /* On an empty tile, the 250 ml and 500 ml pills already own quick-add;
-       rendering a top-right + beside them duplicated +250 ml on a 170px tile. */
-    render(
+  it("adds from the size buttons until the first drink, and from the pill after it", () => {
+    /* On an empty tile the 250 ml and 500 ml buttons already own
+       quick-add; a pill over them duplicated one on a 170px tile. */
+    const tile = (ml: number) => (
       <WaterCard
         compact
-        ml={0}
+        ml={ml}
         targetMl={2500}
         servingMl={500}
         onLog={vi.fn()}
       />
     );
+    const { rerender } = render(tile(0));
     expect(screen.queryByRole("button", { name: "Add 500 ml" })).toBeNull();
-    /* The line keeps its place, unseen and unread, wrapped as it would
-       be, so the tile is exactly as tall as before at every text size.
-       On a narrow phone the two buttons stack and this tile sets the
-       row's height, so a missing line shrank the row and the glass. */
-    const line = screen.getByText("Tap + for 500 ml");
-    expect(line).toHaveClass("invisible", "text-micro", "mt-1");
-    expect(line).toHaveAttribute("aria-hidden", "true");
-  });
-
-  it("shows the plus and serving again from the first drink, when the size buttons go", () => {
-    const { rerender } = render(
-      <WaterCard
-        compact
-        ml={0}
-        targetMl={2500}
-        servingMl={500}
-        onLog={vi.fn()}
-      />
-    );
-    expect(screen.getByText("Tap + for 500 ml")).toHaveClass("invisible");
-    expect(screen.queryByRole("button", { name: "Add 500 ml" })).toBeNull();
-    rerender(
-      <WaterCard
-        compact
-        ml={500}
-        targetMl={2500}
-        servingMl={500}
-        onLog={vi.fn()}
-      />
-    );
-    const line = screen.getByText("Tap + for 500 ml");
-    expect(line).not.toHaveClass("invisible");
-    expect(line).not.toHaveAttribute("aria-hidden");
+    rerender(tile(500));
     expect(screen.queryByRole("button", { name: "Log 500 ml" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Add 500 ml" })
     ).toBeInTheDocument();
-  });
-});
-
-/* Once there is water the size buttons give way to the wave and the top-right
-   plus stays available at every width. */
-describe("WaterCard tile — the plus on an empty vs logged day", () => {
-  it("omits the plus on an empty day and restores it once water is logged", () => {
-    const { unmount } = render(
-      <WaterCard
-        compact
-        ml={0}
-        targetMl={2000}
-        servingMl={500}
-        onLog={vi.fn()}
-      />
-    );
-    expect(screen.queryByRole("button", { name: "Add 500 ml" })).toBeNull();
-    unmount();
-    render(
-      <WaterCard
-        compact
-        ml={500}
-        targetMl={2000}
-        servingMl={500}
-        onLog={vi.fn()}
-      />
-    );
-    expect(screen.getByRole("button", { name: "Add 500 ml" })).not.toHaveClass(
-      "@max-[8.4em]:hidden"
-    );
   });
 });

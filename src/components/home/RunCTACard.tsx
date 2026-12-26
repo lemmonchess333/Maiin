@@ -304,11 +304,12 @@ export default function RunCTACard({
            button (DESIGN_GUIDE §14m rule 21): coral, but tinted. */
         <Button
           variant="sport-tinted"
+          aria-label="Start run"
           className="pointer-events-auto shrink-0"
           onClick={start}
         >
           <Play className="size-4 fill-current" aria-hidden="true" />
-          Start run
+          Start
         </Button>
       )
     ) : (

@@ -219,11 +219,12 @@ export default function LiftCTACard({
            button (DESIGN_GUIDE §14m rule 21): purple, but tinted. */
         <Button
           variant="lifting-tinted"
+          aria-label="Start workout"
           className="pointer-events-auto shrink-0"
           onClick={start}
         >
           <Play className="size-4 fill-current" aria-hidden="true" />
-          Start workout
+          Start
         </Button>
       )
     ) : (

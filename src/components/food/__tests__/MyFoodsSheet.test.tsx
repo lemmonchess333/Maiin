@@ -105,9 +105,7 @@ describe("MyFoodsSheet", () => {
     );
     expect(onChoosePortion).toHaveBeenCalledWith(savedRecipe);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Edit Protein oats" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit Protein oats" }));
     expect(onEdit).toHaveBeenCalledWith(customFood);
 
     fireEvent.click(screen.getByRole("button", { name: "New food" }));

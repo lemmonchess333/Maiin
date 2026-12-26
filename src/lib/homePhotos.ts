@@ -17,6 +17,8 @@ import runRace from "@/assets/home/home-run-race-day.webp";
 import restCoffee from "@/assets/home/home-rest-coffee.webp";
 import restBench from "@/assets/home/home-rest-bench.webp";
 import restLaugh from "@/assets/home/home-rest-laugh.webp";
+import dayPull from "@/assets/welcome/welcome-4-pull-up.webp";
+import dayEasy from "@/assets/welcome/welcome-5-underpass.webp";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 
@@ -77,6 +79,31 @@ export const CARD_CUT: Readonly<Record<string, number>> = {
   [runStoneSteps]: 0.3,
   [runStreetCrew]: 0.445,
   [runTempo]: 0.33,
+};
+
+/** A bright photograph, and where in it the frame sits
+ *  (`object-position`). */
+export interface DayPhoto {
+  src: string;
+  at: string;
+}
+const EASY_DAY: DayPhoto = { src: dayEasy, at: "50% 12.5%" };
+const PULL_DAY: DayPhoto = { src: dayPull, at: "50% 23%" };
+
+/**
+ * The daylight partner of a photograph, for Home's hero in the light theme
+ * (owner, 26 December 2026, DESIGN_DECISIONS §14bd): a bright picture with
+ * dark words on it. A photograph with no partner yet keeps its own look
+ * there, white words on the dark. What may be one is in
+ * `src/assets/home/README.md`.
+ */
+export const DAYLIGHT: Readonly<Record<string, DayPhoto>> = {
+  [runCityNight]: EASY_DAY,
+  [runStreetCrew]: EASY_DAY,
+  [runStoneSteps]: EASY_DAY,
+  [runNightCrew]: EASY_DAY,
+  [pullRow]: PULL_DAY,
+  [pullUp]: PULL_DAY,
 };
 
 type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";

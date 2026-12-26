@@ -45,7 +45,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
-import { usePhotoIsCard } from "@/hooks/usePhotoCover";
+import { useDaylightCover, usePhotoIsCard } from "@/hooks/usePhotoCover";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
@@ -106,8 +106,9 @@ export interface PageShellProps extends RootProps {
    *  Food and Train show before their title. */
   banner?: ReactNode;
   /** The page opens on a photograph that runs up behind this header
-   *  (Home's hero, `PhotoHeroFrame`): the header is then dark in both
-   *  themes below 768 px, where the photograph is full width. */
+   *  (Home's hero, `PhotoHeroFrame`): below 768 px, where the photograph is
+   *  full width, the header is then dark in both themes, unless the
+   *  photograph is a daylight one. */
   overPhoto?: boolean;
   /** Optional compact pill rendered beside the title in the scrolled sticky
    *  header bar (e.g. Train's Resume / Start CTA while scrolling exercises). */
@@ -140,6 +141,7 @@ export default function PageShell({
   const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const photoIsCard = usePhotoIsCard();
+  const daylight = useDaylightCover();
 
   useEffect(() => {
     if (titleHidden || typeof IntersectionObserver === "undefined") return;
@@ -277,7 +279,13 @@ export default function PageShell({
       {banner}
       <m.header
         variants={pageItemVariant}
-        className={overPhoto && !photoIsCard ? "dark on-photo" : undefined}
+        className={
+          overPhoto && !photoIsCard
+            ? daylight
+              ? "on-daylight"
+              : "dark on-photo"
+            : undefined
+        }
       >
         {/* The title's column is never narrower than its longest word,
             and the row wraps: at large text, actions that no longer fit

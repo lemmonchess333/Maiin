@@ -48,7 +48,7 @@ describe("CalorieRing — the two sizes", () => {
 
   it("draws Home's ring in fixed px with container-clamped text so 2x text never overflows", () => {
     const compact = draw("compact");
-    expect(compact.ring).toContain("w-[104px]");
+    expect(compact.ring).toContain("w-[112px]");
     expect(compact.ring).toContain("@container");
     expect(compact.ring).not.toContain("w-[264px]");
     expect(compact.number).toContain("var(--text-2xl)");

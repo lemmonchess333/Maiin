@@ -84,6 +84,10 @@
   /* White-text fill step for purple. */
   --color-lifting-fill: hsl(var(--lifting-fill));
   --color-lifting: hsl(var(--lifting));
+  /* A session done, on the week's bars: brighter than the sport's own
+     colour in the dark theme, where seven small pills looked dull (§14bd). */
+  --color-week-lift: hsl(var(--week-lift));
+  --color-week-run: hsl(var(--week-run));
   /* Nutrition domain colour: orange, the food/calorie/macro identity
      (#D95300 in light, #D9884E in dark). `--nutrition` is the identity tint value (bg-nutrition,
      bg-nutrition/10); `--nutrition-fill` is the step
@@ -505,6 +509,8 @@
   --running-strong: 345 74% 40%; /* #B11B40 */
   --running-fill: 343 64% 52.4%; /* #D33864 */
   --lifting: 246 82% 66%; /* #6F61EF */
+  --week-lift: var(--lifting);
+  --week-run: var(--running);
   --lifting-strong: 247 80% 57.5%; /* #503CE9 */
   --lifting-fill: 246 80% 65%; /* #6D5EED */
   --nutrition: 23 100% 42.5%; /* #D95300 */
@@ -648,6 +654,8 @@
   --lifting-strong: 245 73% 75.5%; /* #9B93EE — worst case 4.60:1 (12% tint over muted) */
   --lifting-fill: 245 73% 64.5%; /* #6D62E7 — 4.60:1 under white */
   --lifting: 245 73% 68%; /* #7B72E9 purple */
+  --week-lift: 248 86% 74%; /* #9484F6 */
+  --week-run: 348 77% 72%; /* #EF8197 */
   /* Media stage — IDENTICAL to :root (fixed dark surface). */
   --stage: 240 4% 7%;
   --stage-foreground: 240 6% 96%;

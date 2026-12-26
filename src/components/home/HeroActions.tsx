@@ -26,7 +26,7 @@ export default function HeroActions({
         aria-label={openLabel}
         icon={<List className="size-[20px]" />}
         onClick={onOpen}
-        className="pointer-events-auto rounded-full"
+        className="hero-look pointer-events-auto rounded-full"
       />
     </div>
   );

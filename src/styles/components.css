@@ -1444,6 +1444,14 @@ select.ds-input:focus {
   );
   transition: opacity 160ms var(--ease-out);
 }
+:root[data-cover-tone="light"][data-cover] .ds-safe-top-occluder {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--background) / 0.9) 0%,
+    hsl(var(--background) / 0.9) calc(100% - 12px),
+    hsl(var(--background) / 0) 100%
+  );
+}
 :root[data-cover="top"] .ds-safe-top-occluder {
   opacity: 0;
 }
@@ -1492,7 +1500,8 @@ html[data-launch="light"] .launch-splash {
   display: block;
   height: calc(max(100vw, 100vh) * 0.111);
   width: auto;
-  color: hsl(var(--launch-mark));
+  color: var(--landing, hsl(var(--launch-mark)));
+  transition: color 240ms linear;
 }
 /* The mark's moving parts (LaunchSplash), each a layer of its own that
    only transform and opacity move, so the browser can run the motion off
@@ -1848,8 +1857,6 @@ html.launching [data-brand-mark] {
    screen, `--cover-left` and `--cover-right` out to its sides. */
 .photo-hero {
   --cover-ground: 240 10% 6%; /* the dark page, in both themes */
-  /* How far the photograph runs on below the hero, under the page. */
-  --cover-foot: 0px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1874,33 +1881,18 @@ html.launching [data-brand-mark] {
   z-index: -1;
   top: calc(-1 * var(--cover-top, 0px));
   right: calc(-1 * var(--cover-right, 0px));
-  bottom: calc(-1 * var(--cover-foot));
+  bottom: 0;
   left: calc(-1 * var(--cover-left, 0px));
   overflow: hidden;
   background-color: hsl(var(--cover-ground));
   pointer-events: none;
 }
 /* On the dark page the photograph fades into the page itself. On the light
-   one the page comes up over its foot with a round shoulder each side, as a
-   sheet does, so the page is one white-grey sheet and the photograph is what
-   is behind it. The photograph had round corners of its own at its foot,
-   which left it hanging above a page it never met. */
+   one it ends in a round foot, over the page (owner, 26 December 2026,
+   §14bd). */
 @media (max-width: 767px) {
-  :root:not(.dark) .photo-hero:not(.photo-hero--card) {
-    --cover-foot: 28px;
-  }
-  :root:not(.dark) .photo-hero:not(.photo-hero--card)::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    top: 100%;
-    right: calc(-1 * var(--cover-right, 0px));
-    left: calc(-1 * var(--cover-left, 0px));
-    /* 1px past the photograph's foot, so no dark line shows between. */
-    height: calc(var(--cover-foot) + 1px);
-    border-radius: 28px 28px 0 0;
-    background: hsl(var(--background));
-    pointer-events: none;
+  :root:not(.dark) .photo-hero:not(.photo-hero--card) > .photo-hero__photo {
+    border-radius: 0 0 28px 28px;
   }
 }
 /* On the dark page Home's session lends the page its colour (§14az): the
@@ -1987,7 +1979,7 @@ html.launching [data-brand-mark] {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
-  height: calc(var(--cover-words, 230px) + 150px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 150px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
@@ -2009,7 +2001,7 @@ html.launching [data-brand-mark] {
   );
 }
 .photo-hero--short > .photo-hero__photo::before {
-  height: calc(var(--cover-words, 230px) + 70px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 70px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
@@ -2017,6 +2009,57 @@ html.launching [data-brand-mark] {
     hsl(var(--cover-ground) / 0.84) 150px,
     hsl(var(--cover-ground)) 100%
   );
+}
+/* A daylight photograph, in the light theme (`DAYLIGHT`, homePhotos.ts): the
+   shades are white and the words the page's own dark. The words' shade is as
+   deep at the top of the facts as they need over a black vest, and white by
+   the numbers. `homePhotos.test.ts` measures both from these stops. */
+.photo-hero[data-daylight] {
+  --cover-ground: 0 0% 100%;
+}
+/* The hero is white, so a round button on it is the page's grey. */
+.photo-hero[data-daylight] .hero-look {
+  background: hsl(var(--muted));
+}
+.photo-hero[data-daylight] > .photo-hero__photo {
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.05),
+    0 14px 28px -20px rgb(24 24 44 / 0.35);
+}
+.photo-hero[data-daylight] > .photo-hero__photo::after {
+  height: calc(var(--safe-top) + 130px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.72) 0,
+    hsl(var(--cover-ground) / 0.6) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+.photo-hero[data-daylight] > .photo-hero__photo::before {
+  height: calc(var(--cover-words, 230px) + 120px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.3) 60px,
+    hsl(var(--cover-ground) / 0.7) 112px,
+    hsl(var(--cover-ground) / 0.88) 156px,
+    hsl(var(--cover-ground)) 240px
+  );
+}
+/* The page's header over one: its quiet words are a step darker, for the
+   photograph under them. */
+.on-daylight {
+  --muted-foreground: 240 4% 20%;
+  --color-muted-foreground: hsl(var(--muted-foreground));
+}
+/* While the plan is read there is no picture yet: a plain plate. */
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo {
+  background-color: hsl(var(--muted));
+  box-shadow: none;
+}
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo::before,
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo::after {
+  content: none;
 }
 .photo-hero__words {
   position: relative;
@@ -2157,6 +2200,8 @@ html.launching [data-brand-mark] {
   --color-lifting-strong: hsl(var(--lifting-strong));
   --color-lifting-fill: hsl(var(--lifting-fill));
   --color-lifting: hsl(var(--lifting));
+  --color-week-lift: hsl(var(--week-lift));
+  --color-week-run: hsl(var(--week-run));
   --color-nutrition: hsl(var(--nutrition));
   --color-nutrition-fill: hsl(var(--nutrition-fill));
   --color-nutrition-strong: hsl(var(--nutrition-strong));

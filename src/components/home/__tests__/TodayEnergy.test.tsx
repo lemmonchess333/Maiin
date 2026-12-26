@@ -66,7 +66,9 @@ function reads(key: "protein" | "carbs" | "fat", value: string, word: string) {
   expect(t.getByText(value)).toBeInTheDocument();
   expect(
     t.getByText(
-      (_, el) => el?.tagName === "P" && el.textContent?.trim() === word
+      (_, el) =>
+        !!el?.matches("[data-macro] span.lowercase") &&
+        el.textContent?.trim() === word
     )
   ).toBeInTheDocument();
 }
