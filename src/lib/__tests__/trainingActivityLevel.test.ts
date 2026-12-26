@@ -1,7 +1,8 @@
 /**
  * G1: the daily target counts the running in the plan. The level comes from
- * the energy a plan's ordinary week takes, never from a count of days, and
- * never below the level the lift days gave before.
+ * the energy a plan's ordinary week takes, never from a count of days. A
+ * lifter keeps the level their lift days gave them, a step under it at six
+ * days where the week does not reach it (batch 5).
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -14,7 +15,6 @@ import {
   activityLevelForPlan,
   activityLevelForTraining,
   dailyNeedForTraining,
-  higherLevel,
   levelCoversPlan,
   planLevelMove,
   plannedTrainingPhrase,
@@ -64,7 +64,9 @@ describe("the level a week of training asks for", () => {
     [0, 81, 2334, "active", 2286],
     [3, 25, 1939, "moderate", 2054],
     [4, 45, 2163, "moderate", 2054],
-    [6, 0, 1829, "very_active", 2518],
+    // Six hours on their own do not reach "very active". With 25 km they do.
+    [6, 0, 1829, "active", 2286],
+    [6, 25, 2058, "very_active", 2518],
   ])(
     "woman, 62 kg: %i lifts and %i km a week",
     (liftDays, weeklyRunKm, need, level, kcal) => {
@@ -113,7 +115,7 @@ describe("the level a week of training asks for", () => {
       }
   });
 
-  it("is never below the level the lift days gave before", () => {
+  it("is never below the level the lift days gave before, bar one step at six days", () => {
     for (const body of BODIES)
       for (let liftDays = 0; liftDays <= 7; liftDays++)
         for (const weeklyRunKm of [0, 10, 25, 45, 65, 90])
@@ -125,8 +127,45 @@ describe("the level a week of training asks for", () => {
               weeklyRunKm,
               sessionMinutes,
             });
-            expect(higherLevel(level, before)).toBe(level);
+            const steps =
+              ACTIVITY_LEVEL_ORDER.indexOf(before) -
+              ACTIVITY_LEVEL_ORDER.indexOf(level);
+            expect(steps).toBeLessThanOrEqual(liftDays >= 6 ? 1 : 0);
           }
+  });
+
+  it("comes down at six days for a body of 45 to 100 kg, on hours", () => {
+    for (const weightKg of [45, 62, 80, 100])
+      for (const sex of ["male", "female", null])
+        expect(
+          activityLevelForTraining({
+            weightKg,
+            heightCm: 172,
+            age: 35,
+            sex: sex as "male",
+            liftDays: 6,
+            weeklyRunKm: 0,
+            sessionMinutes: 60,
+          }),
+          `${weightKg} kg, ${sex}`
+        ).toBe("active");
+  });
+
+  it("counts the lifting and the running once each at six days", () => {
+    const at = (weeklyRunKm: number, sessionMinutes = 60) =>
+      activityLevelForTraining({
+        ...MAN_80,
+        liftDays: 6,
+        weeklyRunKm,
+        sessionMinutes,
+      });
+    expect(at(0)).toBe("active");
+    // Half an hour a day is the same step down, never two.
+    expect(at(0, 30)).toBe("active");
+    expect(at(10)).toBe("very_active");
+    expect(at(45)).toBe("very_active");
+    // Six sessions of an hour and a half reach it by themselves.
+    expect(at(0, 90)).toBe("very_active");
   });
 
   it("more running never lowers it", () => {
@@ -203,6 +242,21 @@ describe("when a plan asks for another level", () => {
     ).toBeNull();
   });
 
+  it("asks the six-day lifter who has the old level to come down, once", () => {
+    const six = plan({ liftDays: 6, runs: 0, runKm: 0 });
+    expect(planLevelMove("very_active", MAN_80, six)).toBe("active");
+    expect(planLevelMove("active", MAN_80, six)).toBeNull();
+    // A km either side of the line moves nobody back and forth.
+    let onTheLine = 0;
+    while (
+      activityLevelForPlan(MAN_80, { ...six, runKm: onTheLine }) === "active"
+    )
+      onTheLine += 0.1;
+    for (const runKm of [onTheLine - 0.5, onTheLine + 0.5])
+      for (const stored of ["active", "very_active"] as const)
+        expect(planLevelMove(stored, MAN_80, { ...six, runKm })).toBeNull();
+  });
+
   it("covers the plan when the level is at or over its own", () => {
     expect(levelCoversPlan("moderate", WOMAN_62, plan({}))).toBe(true);
     expect(levelCoversPlan("very_active", WOMAN_62, plan({}))).toBe(true);
@@ -229,7 +283,11 @@ describe("the words", () => {
 
   it("offer the target, and to keep the one they have", () => {
     expect(
-      planLevelOfferWords(plan({ runKm: 65 }), { now: 2054, next: 2286 }, "km")
+      planLevelOfferWords(
+        { planned: plan({ runKm: 65 }), from: "moderate", to: "active" },
+        { now: 2054, next: 2286 },
+        "km"
+      )
     ).toMatchObject({
       heading: "Your plan now has about 65\u00a0km a week.",
       line: `Eat ${group(2286)} kcal a day?`,
@@ -238,12 +296,62 @@ describe("the words", () => {
     });
     expect(
       planLevelOfferWords(
-        plan({ runKm: 25, liftDays: 3 }),
+        {
+          planned: plan({ runKm: 25, liftDays: 3 }),
+          from: "light",
+          to: "moderate",
+        },
         { now: 1822, next: 2054 },
         "km"
       ).heading
     ).toBe("Your plan now has about 25\u00a0km and 3 lifts a week.");
   });
+});
+
+it("a plan that did not change is told how the app counts it, and neither answer stands out", () => {
+  const words = planLevelOfferWords(
+    {
+      planned: plan({ runs: 0, runKm: 0, liftDays: 6 }),
+      from: "very_active",
+      to: "active",
+    },
+    { now: 3321, next: 3015 },
+    "km"
+  );
+  expect(words).toMatchObject({
+    heading: "Your target may be a little high.",
+    line: `We now count 6 lifts a week as Active, not Very active. That is ${group(3015)} kcal a day, 306 less.`,
+    caveat:
+      "If your weight is moving the way you want, keep the target you have.",
+    evenly: true,
+  });
+});
+
+it("a plan that holds less now is said as it is, and lets the scale decide", () => {
+  const words = planLevelOfferWords(
+    {
+      planned: plan({ runKm: 20, liftDays: 2 }),
+      from: "active",
+      to: "moderate",
+    },
+    { now: 2286, next: 2054 },
+    "km"
+  );
+  expect(words.heading).toBe(
+    "Your plan now has about 20\u00a0km and 2 lifts a week."
+  );
+  expect(words.line).toBe(`Eat ${group(2054)} kcal a day?`);
+  expect(words.caveat).toBe(
+    "If your weight is moving the way you want, keep the target you have."
+  );
+  expect(words.evenly).toBe(true);
+  const up = planLevelOfferWords(
+    { planned: plan({}), from: "light", to: "moderate" },
+    { now: 1822, next: 2054 },
+    "km"
+  );
+  expect(up.caveat).toBeNull();
+  expect(up).not.toHaveProperty("evenly");
 });
 
 it("the multipliers rise with the levels", () => {

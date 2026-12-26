@@ -5,6 +5,7 @@ import {
   lastLoadFor,
   type LastSetsMap,
 } from "./carriedLoads";
+import { tookOutCalfRaise, withCalfRaiseChoice } from "./calfRaise";
 import { fetchLastSets } from "./savedLastSets";
 import { addedLiftReps } from "./sessionAdd";
 import { repairRunPrescriptions } from "./runPrescriptionRepair";
@@ -22,6 +23,11 @@ import {
   starterWeekNeedsBuilding,
   weekRolloverAnchor,
 } from "./programMaintenance";
+import {
+  hasLightLegsBefore,
+  relaidBeforeRace,
+  withLegsBeforeRace,
+} from "./beforeRace";
 import { weekAsRaceSaid } from "./lateRace";
 import { raceRestSkips } from "./raceRest";
 import { racePlanStartedOn } from "./racePlanContinuation";
@@ -48,6 +54,7 @@ import {
   useCallback,
   useRef,
   useSyncExternalStore,
+  useMemo,
 } from "react";
 import { captureError } from "@/lib/errorReporting";
 import { doc, getDoc, getDocFromCache, onSnapshot } from "firebase/firestore";
@@ -315,6 +322,8 @@ function lighterWeekStarted(
     return "A lighter week before your race: fewer sets, and lighter leg lifts after your last one";
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
+  if (hasLightLegsBefore(state))
+    return "A lighter week before your race: fewer sets, and light legs as it gets close";
   if (raceWeek === "taper")
     return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
@@ -1088,7 +1097,7 @@ export function useProgram() {
     ): Promise<ProgramOutcome> => {
       if (!user || !programState) return FAILED;
       const before = programState;
-      setProgramState(optimistic(before));
+      setProgramState(withCalfRaiseChoice(before, optimistic(before)));
       try {
         await sendProgramCommand(command, user.uid);
       } catch (err) {
@@ -1606,6 +1615,44 @@ export function useProgram() {
     openSessions,
     runClears,
     runProgramCommand,
+    today,
+  ]);
+
+  /* The light legs before a race early in the week (batch 5): the days are
+     counted from the day a session can be done on, so the week before race
+     week is laid again each day it is opened (`relaidBeforeRace`), a session
+     missed or not. Silent, and a write only where a weight changes. The same
+     waits as above. */
+  useEffect(() => {
+    if (!programState || !profile || !mirrorReady) return;
+    if (programState.programSchemaVersion !== CURRENT_PROGRAM_SCHEMA_VERSION)
+      return;
+    if (finishOutstanding(user?.uid, today, programState)) return;
+    const relaid = (state: ProgramState) =>
+      relaidBeforeRace(state, profile.weekSchedule, today);
+    if (!relaid(programState)) return;
+    // As the rollovers above: silent, laid again from the plan the store
+    // holds, and saveProgram sets state after its await.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    saveProgram(
+      (stored) => {
+        const workouts = relaid(stored);
+        return workouts ? { ...stored, workouts } : null;
+      },
+      undefined,
+      { quiet: true }
+    ).catch((err) => {
+      logger.warn("[light legs before the race] save failed", err);
+    });
+  }, [
+    programState,
+    profile,
+    saveProgram,
+    mirrorReady,
+    user,
+    queuedWrites,
+    openSessions,
+    runClears,
     today,
   ]);
 
@@ -2743,7 +2790,8 @@ export function useProgram() {
               climbingLoadFor(exercise, reps, base?.workouts, unit) ??
               (lastSets ? lastLoadFor(exercise, reps, lastSets, unit) : null)
             );
-          }
+          },
+          { tookOut: tookOutCalfRaise(base) }
         );
 
         const rebuilt: ProgramState = {
@@ -4124,11 +4172,22 @@ export function useProgram() {
     ? generateWeekPrescription(programState.weekNumber)
     : null;
 
-  return {
-    programState:
+  // The plan as it is drawn and a session opens on it: one object until
+  // something in it changes, as the stored one is.
+  const drawn = useMemo(
+    () =>
       programState && profile
-        ? repairRunPrescriptions(programState, profile, today)
+        ? withLegsBeforeRace(
+            repairRunPrescriptions(programState, profile, today),
+            profile.weekSchedule,
+            today
+          )
         : programState,
+    [programState, profile, today]
+  );
+
+  return {
+    programState: drawn,
     prescription,
     loading,
     /** Refresh canonical state after a queued command is replayed. */

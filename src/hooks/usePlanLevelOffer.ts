@@ -7,6 +7,7 @@ import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
+import { cutRateKg } from "@/lib/raceBuildCut";
 import type { ActivityLevel } from "@/lib/tdee";
 import {
   planLevelMove,
@@ -84,6 +85,11 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
     // As the steps' offer: not one that would also move the goal phase, or
     // one the calorie floor swallows.
     if (!next.keepsPhase || next.targetCalories === currentTarget) return null;
+    // Nor a lower target to someone losing weight, whose day is short by
+    // choice already: how fast they lose says whether the level is right,
+    // and less food on top is never the app's idea.
+    if (next.targetCalories < currentTarget && cutRateKg(profile) !== null)
+      return null;
     return {
       from,
       to,

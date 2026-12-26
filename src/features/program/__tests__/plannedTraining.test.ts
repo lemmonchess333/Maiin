@@ -123,6 +123,44 @@ describe("the plan's ordinary week", () => {
     );
   });
 
+  it("leaves out the weeks kept easy after a marathon, so a close race asks for no less food", () => {
+    const { profile, state } = setUp({ raceTargetDate: inWeeks(8) });
+    const marathon = {
+      distance: "marathon",
+      targetDate: localDateString(addLocalDays(parseLocalDate(TODAY), -1)),
+    };
+    const eased = {
+      ...state,
+      runPlan: { ...state.runPlan!, recoveryRace: marathon },
+    } as ProgramState;
+    const weeks = planShape({
+      profile,
+      programState: eased,
+      recentLayoff: "none",
+      today: TODAY,
+    })!.weeks;
+    const easy = weeks.filter((week) => /recover/.test(week.returnNote ?? ""));
+    const built = weeks.filter(
+      (week) =>
+        !easy.includes(week) &&
+        !week.raceWeek &&
+        (week.phase === "base" || week.phase === "build")
+    );
+    // One easy week, one stepping back up and one or two to build in: the
+    // middle was an easy one.
+    expect(easy.length).toBeGreaterThan(0);
+    expect(built.length).toBeGreaterThan(0);
+    const planned = plannedTraining({
+      profile,
+      programState: eased,
+      today: TODAY,
+    })!;
+    expect(planned.runs).toBe(5);
+    expect(planned.runKm).toBeGreaterThanOrEqual(
+      Math.min(...built.map((week) => week.runKm))
+    );
+  });
+
   it("does not move as the weeks go by, so nothing is asked mid-plan", () => {
     const { profile, plan, state } = setUp({});
     const level = activityLevelForPlan(

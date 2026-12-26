@@ -50,7 +50,8 @@ export const SWAPS_AND_KEEPS: LiftPersona = {
 };
 
 /** No rack free from week 5: the leg press for today in the squat's place,
- *  every session, never kept. */
+ *  every session, never kept, and "Keep my plan" when Finish asks after
+ *  three running. */
 export const SWAPS_FOR_TODAY: LiftPersona = {
   ...INTERMEDIATE_WOMAN,
   name: "swaps-squat-today",
@@ -63,6 +64,16 @@ export const SWAPS_FOR_TODAY: LiftPersona = {
     },
   },
   tracked: [...INTERMEDIATE_WOMAN.tracked, "leg-press"],
+};
+
+/** The same, and "Change my plan" when Finish asks after three running: the
+ *  leg press is the plan's from then on. */
+export const SWAPS_THEN_CHANGES: LiftPersona = {
+  ...SWAPS_FOR_TODAY,
+  name: "swaps-squat-changes-plan",
+  actions: {
+    swap: { ...SWAPS_FOR_TODAY.actions!.swap!, changesPlan: true },
+  },
 };
 
 /** Train's "Replace exercise" in week 2: a seated cable row for the
@@ -214,6 +225,7 @@ export const ACTION_PERSONAS: readonly {
   { persona: LIGHT_TRAINER_SKIPS, weeks: 26 },
   { persona: SWAPS_AND_KEEPS, weeks: 26 },
   { persona: SWAPS_FOR_TODAY, weeks: 26 },
+  { persona: SWAPS_THEN_CHANGES, weeks: 26 },
   { persona: REPLACES_ROW, weeks: 26 },
   { persona: DUMBBELL_EASIER_DAYS, weeks: 26 },
   { persona: BARBELL_EASIER_DAYS, weeks: 26 },

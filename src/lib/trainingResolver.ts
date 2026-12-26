@@ -125,13 +125,15 @@ export interface ResolvedTrainingDay {
  * dated in that week, or an undated one keyed to it (or to no week, read as
  * the current one, as the resolver reads it). Free running writes none. A
  * week whose runs are off (D2, "It hurts to run") is written with none: its
- * run weekdays hold no run, rather than one still to be named.
+ * run weekdays hold no run, rather than one still to be named. So is a week
+ * the plan holds no run in (`emptyRunWeekKey`): the week off after a marathon
+ * drew a run card on each run day of the layout.
  */
 export function runsWrittenForWeek(
   plan:
     | {
         runDays?: readonly ScheduledRunDay[];
-        runPlan?: { pause?: RunPause };
+        runPlan?: { pause?: RunPause; emptyRunWeekKey?: string };
       }
     | null
     | undefined,
@@ -139,6 +141,7 @@ export function runsWrittenForWeek(
   currentWeekKey: string
 ): boolean {
   if (runsOffInWeek(plan, weekKey)) return true;
+  if (plan?.runPlan?.emptyRunWeekKey === weekKey) return true;
   return (plan?.runDays ?? []).some(
     (rd) =>
       // D4: Sunday's long run, put on tomorrow, is on a week not built yet.

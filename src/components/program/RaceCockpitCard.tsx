@@ -63,6 +63,9 @@ interface RaceCockpitCardProps {
   /** This week is a runner's first back from a break, whatever the plan's
    *  phase (`returnWeekOf`). */
   returning?: boolean;
+  /** This week is one the plan keeps easy after a marathon or longer, or
+   *  steps back up in after them (`easingWeekName`), whatever its phase. */
+  easing?: "Recovery" | "Building back" | null;
   compressed: boolean;
   /** Finish-safely plan — implies `compressed` but gets its own copy, since
    *  a below-floor plan has no long-run progression to shorten. */
@@ -99,6 +102,7 @@ export default function RaceCockpitCard({
   phaseWeeks = [],
   inTaper,
   returning = false,
+  easing = null,
   compressed,
   belowFloor = false,
   noBuild = false,
@@ -238,14 +242,24 @@ export default function RaceCockpitCard({
       </div>
 
       {hasProgress && phaseWeeks.length > 0 && (
-        <SeasonRail phases={phaseWeeks} currentWeek={currentWeek!} />
+        <SeasonRail
+          phases={phaseWeeks}
+          currentWeek={currentWeek!}
+          namesPhase={!easing}
+        />
       )}
 
       {/* What this week is, with the phase it stands in. It was the card's
           last line, alone under the actions. */}
-      {(inTaper || returning) && (
+      {(inTaper || returning || easing) && (
         <SectionLabel className="text-running-strong">
-          {returning ? "First week back" : "Taper week"}
+          {easing
+            ? easing === "Recovery"
+              ? "Recovery week"
+              : easing
+            : returning
+              ? "First week back"
+              : "Taper week"}
         </SectionLabel>
       )}
 

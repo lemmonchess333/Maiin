@@ -79,6 +79,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     why: "the week after a race again, once its run is saved late: `weekAsRaceSaid` lays it by advanceWeek's own helpers, from the runs the phone has read",
   },
   {
+    owner: "useEffect",
+    category: "week-engine",
+    why: "the light legs in the days before a race early in the week (batch 5): `relaidBeforeRace` lays that week's leg lifts again on the day it is opened, on each lift's own load steps (`loadSteps.ts`), which `functions/` has no copy of — the same blocker as Ease back in, and the week it lays is advanceWeek's",
+  },
+  {
     owner: "advanceToNextWeek",
     category: "week-engine",
     why: "the manual button for the same engine",
@@ -185,10 +190,11 @@ describe("programme document writers outside the command boundary", () => {
   });
 
   it("matches ADR-0011's reasoning for all but one, which is marked", () => {
-    /* Eleven are covered by the ADR's reasoning: the six it enumerates,
+    /* Twelve are covered by the ADR's reasoning: the six it enumerates,
        a return's own rebuild (A1), a pause (D2) and the stage
        picked up at (E2), which are realignRacePlan's, easing
-       back after a break, which its 2026-10-06 update adds for
+       back after a break and the light legs before a race early in the
+       week, which its 2026-10-06 and 2026-12-25 updates add for
        the same reason, and a race's run saved late, whose week is
        advanceWeek's own. Four deliberate ones: two compatibility writers
        (legacy reorder and beginner prescription repair), the race to be run
@@ -202,7 +208,7 @@ describe("programme document writers outside the command boundary", () => {
        to work out for themselves. */
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
-    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(11);
+    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(12);
     expect(byCategory("deliberate")).toBe(4);
     expect(byCategory("unaccounted")).toBe(1);
   });

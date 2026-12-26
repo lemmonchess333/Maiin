@@ -36,6 +36,7 @@ import {
   withLastLoads,
 } from "../carriedLoads";
 import { lastSetsByExercise } from "../lastSets";
+import { swappedForToday } from "../sessionSwap";
 import { replacementLoads, standInLoads } from "../standInLoads";
 import { weightAfterExerciseSwap } from "../startingLoads";
 import { liftWorkoutExercises } from "@/lib/liftCompletion";
@@ -379,11 +380,28 @@ describe("a change to the plan in the weeks after a marathon", () => {
   });
 });
 
-describe("a lift that comes back in the third week after a marathon", () => {
-  /** A sore area or other kit from the second week, gone in the third. */
-  const away = (over: Partial<PlanBuilderInput>) => {
+describe("a lift that comes back in the weeks after a marathon", () => {
+  const race = { distance: "marathon", targetDate: RACE };
+  const waiting = { raceGoal: race } as ProgramState["runPlan"];
+  /** The marathon's place on the plan taken by the next race, which holds it
+   *  behind (`raceBehindPlan`). */
+  const nextBooked = {
+    mode: "race_prep",
+    raceGoal: { distance: "10k", targetDate: plus(70) },
+    recoveryRace: race,
+  } as unknown as ProgramState["runPlan"];
+  /** A sore area or other kit from the second week, gone one week or two on:
+   *  by the second a stand-in may have finished its own climb. */
+  const away = ({
+    over,
+    runPlan,
+    weeks,
+  }: {
+    over: Partial<PlanBuilderInput>;
+    runPlan: ProgramState["runPlan"];
+    weeks: number;
+  }) => {
     const { input, full, state, schedule, saved, today } = after(3, 8);
-    const race = { distance: "marathon", targetDate: RACE };
     const limits = { injuries: [] as string[], equipment: "full_gym" };
     const saveOn = (from: ProgramState, day: string, now: object, was = {}) =>
       buildPlan({
@@ -398,35 +416,47 @@ describe("a lift that comes back in the third week after a marathon", () => {
         previousLimits: { ...limits, ...was },
       } as PlanBuilderInput).programState;
     const during = saveOn(
-      { ...toDoAgain(state), runPlan: { raceGoal: race } } as ProgramState,
+      { ...toDoAgain(state), runPlan } as ProgramState,
       today,
       over,
       {}
     );
     let next: ProgramState = during;
-    for (let n = 0; n < 3; n++) next = lift(next, saved);
-    next = advanceWeek(next, "intermediate", plus(15), null, {
-      weekSchedule: schedule,
-    });
+    const clears = plus(8 + weeks * 7);
+    for (let week = 1; week <= weeks; week++) {
+      for (let n = 0; n < 3; n++) next = lift(next, saved);
+      next = advanceWeek(next, "intermediate", plus(8 + week * 7), null, {
+        weekSchedule: schedule,
+      });
+    }
     return {
       during,
       full,
       schedule,
+      // A plan with a race on it holds the one behind there, never here.
       back: saveOn(
-        { ...next, runPlan: { raceGoal: race } } as ProgramState,
-        plus(15),
+        { ...next, runPlan, recoveringFrom: undefined } as ProgramState,
+        clears,
         {},
         over
       ),
     };
   };
 
-  it.each<[string, Partial<PlanBuilderInput>]>([
+  const reasons: [string, Partial<PlanBuilderInput>][] = [
     ["a sore lower back", { injuries: ["lower_back"] } as never],
     ["a sore knee", { injuries: ["knee"] } as never],
-    ["a week on home kit", { equipment: "home_gym" } as never],
-  ])("starts lighter and climbs back: %s", (_name, over) => {
-    const { during, full, back, schedule } = away(over);
+    ["home kit", { equipment: "home_gym" } as never],
+  ];
+  it.each(
+    reasons.flatMap(([name, over]) =>
+      [1, 2].flatMap((weeks) => [
+        { name, over, weeks, next: "not booked", runPlan: waiting },
+        { name, over, weeks, next: "booked", runPlan: nextBooked },
+      ])
+    )
+  )("starts light: $name, weeks $weeks, next race $next", (person) => {
+    const { during, full, back, schedule } = away(person);
     const own = legs(full);
     const had = new Set(
       during.workouts.flatMap((d) => d.exercises.map((ex) => ex.exerciseId))
@@ -447,6 +477,72 @@ describe("a lift that comes back in the third week after a marathon", () => {
       expect(end.get(exerciseId), exerciseId).toBeGreaterThanOrEqual(
         own.get(exerciseId)!
       );
+  });
+});
+
+describe("a swap put in the plan at Finish in the weeks after a marathon", () => {
+  /** The squat swapped for the leg press three sessions running from `day`,
+   *  and the plan changed at the third, as Finish asks (`swapRuns.ts`). */
+  const swapped = (day: number) => {
+    const person = after(3, day);
+    const { schedule, saved } = person;
+    let state = person.state;
+    let own = 0;
+    for (let done = 0, tries = 0; done < 3 && tries < 20; tries++) {
+      let at = state.workouts.findIndex((d) => !d.completed && !d.skipped);
+      if (at < 0) {
+        const monday = parseLocalDate(state.liftWeekKey!);
+        state = advanceWeek(
+          state,
+          "intermediate",
+          localDateString(addLocalDays(monday, 7)),
+          null,
+          { weekSchedule: schedule }
+        );
+        at = 0;
+      }
+      const planned = state.workouts[at].exercises;
+      const index = planned.findIndex((ex) => ex.exerciseId === "squat");
+      if (index < 0) {
+        state = lift(state, saved);
+        continue;
+      }
+      done += 1;
+      const stand = swappedForToday(planned[index], "leg-press", {
+        lastSets: lastSetsByExercise(saved)
+          .get("leg-press")
+          ?.map((set) => ({ ...set, weight: set.weightKg })),
+      });
+      own = planWeightOf(stand);
+      const exercises = planned.map((ex, i) => (i === index ? stand : ex));
+      state = lift(state, saved, {
+        prescription: {
+          exercises,
+          progressionBaseline: planned,
+          swaps: [{ index, keep: done === 3 }],
+        },
+        setLogs: exercises.map((ex) =>
+          Array.from({ length: ex.sets }, () => ({
+            weight: ex.weight,
+            reps: ex.reps,
+            completed: true,
+          }))
+        ),
+      });
+    }
+    return { state, schedule, own };
+  };
+
+  it.each([1, 8, 15])("climbs to its own weight: from day %i", (day) => {
+    const { state, schedule, own } = swapped(day);
+    const kept = state.workouts
+      .flatMap((d) => d.exercises)
+      .filter((ex) => ex.exerciseId === "leg-press");
+    expect(kept.length).toBeGreaterThan(0);
+    // The lighter weight it was lifted at that day is not its own.
+    expect(own).toBeGreaterThan(0);
+    const end = legs(carryOn(state, schedule)).get("leg-press");
+    expect(end).toBeGreaterThanOrEqual(own);
   });
 });
 

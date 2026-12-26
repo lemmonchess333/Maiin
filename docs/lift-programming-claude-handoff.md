@@ -541,6 +541,26 @@ lift stays as it was, since the swap's sets say nothing about it
 carries no `swappedFrom`. Deleting the session puts the planned lift
 back, and a correction replays the swap.
 
+STATUS 2026-12-25 (training batch 5, proposed): a swap made three sessions
+running is asked about as a change to the plan (`swapRuns.ts`). "Just for
+today" three times left the exercise at one weight for good: a swap starts
+from what it was last lifted at and steps nothing. Finish now asks "Put Leg
+Press in your plan?" in place of its usual question, says what changes, and
+offers "Change my plan" (the kept swap above, unchanged) or "Keep my plan".
+Running is counted from the saved sessions, over the slot or over every
+session that had the lift, whichever is longer; the planned lift or another
+exercise done in its place starts it again, and a session that skipped it
+says nothing. "Keep my plan" is stored on the session's swap (`planKept`)
+and carried to each later one, so neither question is asked about that swap
+again. The change is not offered for an exercise the session already has in
+the plan, or on a temporary gym's kit, whose swaps are not counted
+(`otherKit`); where only one of two days is swapped the words name that
+day. The answer is to the question on screen, whatever loads while it is
+open. Three is a Tropos heuristic. It goes through the kept swap and not
+Train's Replace, because Replace works the new lift's weight out from the
+planned lift again instead of starting from the sets just done, and deleting
+the session would not undo it.
+
 STATUS 2026-10-06 (Lift4 (7) and (14), build step 5, seventh part): each
 saved session records whether a long or hard run (`isHardRun`) finished
 in the 24 hours before it started (`afterHardRun` on the workout and its
@@ -812,6 +832,26 @@ the pull-up's time, so "none" takes no calf raise or pull out of a gym week
 (`sizeSessionsToTime`). A beginner's floor push is the push-up and the knee
 push-up, never the pike, which is harder than a full push-up.
 
+STATUS 2026-12-25 (batch 5, waiting for the owner's yes to its weeks): a new
+or rebuilt plan with runs in its week keeps a calf raise
+(`src/features/program/calfRaise.ts`). Every build drafted one and sizing the
+days to their time took it out again: 832 of 1,920 new runner plans held none,
+and 216 do now, most of them 30-minute sessions with nothing left to give. It
+goes back at two sets, last on a day that already works the legs, inside the
+day's time; a full day gives up supporting sets, down to two a lift, and never
+a lift or a main lift's set. Where the loaded raise and its warm-up do not
+fit, or the kit has no machine, it is the single-leg bodyweight raise. A day
+the legs are off after a race is passed over while another can take it. Days
+built again leave it out for someone who removed it or swapped it out for
+good, however long ago: the plan remembers (`calfRaiseOut`), until they put
+one back. And a plan somebody has does not change. What the
+evidence says and does not is in the file's header: heavy ankle presses made
+running about 4% cheaper in one laboratory's two trials and did nothing in a
+third (Albracht 2013, Bohm 2021, Fletcher 2010, abstracts read), a standing
+raise grows the calf more than a seated one (Kinoshita 2023, abstract), and no
+trial was found of a weekly calf raise in runners, or of one preventing an
+injury on its own. The app claims neither.
+
 STATUS 2026-11-15 (Run27 call 19): an ultra's back-to-back run counts as a
 long run for both of the rules above. A new ultra plan's lift order weighs
 the day before the back-to-back as Lift13 weighs the day before the long
@@ -877,6 +917,20 @@ it), so no new writer bypasses the command boundary (ADR-0011), and each
 session is tried once, so a refusal can't loop. Train's banner says why
 ("No lifting in the two days before your race, or on the day, so your legs
 are fresh for it."), and the rules sheet's race rule says so.
+
+STATUS 2026-12-25 (batch 5, waiting for the owner's yes to its weeks): the
+days with light legs are counted to the race, not read from its calendar week
+(`src/features/program/beforeRace.ts`). A race on a Monday had squats at full
+weight three days before it, in the week before race week. A session within
+five days of the race now has its leg lifts at half weight, as race week's
+are; the week keeps its sessions, order, sets and upper-body weights, and the
+plan's own weights come back after the race. Five days is a Tropos heuristic:
+as far as a Saturday race's own week reaches back, so a race on a Saturday or
+Sunday changes nothing, and one from Monday to Friday gets what a Saturday one
+had. The week is laid again each day the app is opened (`relaidBeforeRace`),
+from the plan's own weights, so a session missed or moved is read on the day
+it can still be done, and a race moved away gives the weights back. "Why this session", Train's Taper card and the week's
+message say half weight where it is, and no longer "at the same weights".
 
 STATUS 2026-10-08 (Lift4 (7), "after a return"): the miss counts start
 again with the first session back after two weeks or more away, however

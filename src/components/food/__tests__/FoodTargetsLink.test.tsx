@@ -50,10 +50,7 @@ describe("FoodTargetsLink", () => {
       <MemoryRouter initialEntries={["/food"]}>
         <Routes>
           <Route path="/food" element={<FoodTargetsLink />} />
-          <Route
-            path="/settings/nutrition"
-            element={<LocationStateProbe />}
-          />
+          <Route path="/settings/nutrition" element={<LocationStateProbe />} />
         </Routes>
       </MemoryRouter>
     );

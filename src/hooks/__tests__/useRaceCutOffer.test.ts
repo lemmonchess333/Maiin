@@ -8,6 +8,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   next: null as unknown,
+  nextPending: false,
+  pending: false,
   today: "2026-11-16",
   updateProfile: vi.fn(),
 }));
@@ -22,7 +24,13 @@ vi.mock("@/hooks/useTrainingFuelData", () => ({
   }),
 }));
 vi.mock("@/hooks/useNextRunWeek", () => ({
-  useNextRunWeek: (profile: unknown) => (profile ? h.next : null),
+  useNextRunWeek: (profile: unknown) => ({
+    week: profile ? h.next : null,
+    pending: profile ? h.nextPending : false,
+  }),
+}));
+vi.mock("@/hooks/usePlannedTraining", () => ({
+  usePlannedTraining: () => ({ planned: null, pending: h.pending }),
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
@@ -100,11 +108,29 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.profile = { ...RUNNER };
   h.next = { runKm: 65, phase: "build" };
+  h.nextPending = false;
+  h.pending = false;
   h.today = "2026-11-16";
   h.updateProfile.mockResolvedValue({ ok: true });
 });
 
 describe("useRaceCutOffer", () => {
+  it("owns the question while next week is unknown, asked or answered, and not on a quiet week", async () => {
+    h.next = null;
+    const { result, rerender } = renderHook(() => useRaceCutOffer(TARGETS));
+    expect(result.current.owns).toBe(true);
+    h.next = { runKm: 65, phase: "build" };
+    rerender();
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    expect(result.current.owns).toBe(true);
+    await act(async () => void (await result.current.keep()));
+    expect(result.current.offer).toBeNull();
+    expect(result.current.owns).toBe(true);
+    h.next = { runKm: 12, phase: "build" };
+    rerender();
+    expect(result.current.owns).toBe(false);
+  });
+
   it("asks, and moves nothing until it is answered", async () => {
     const { result } = renderHook(() => useRaceCutOffer(TARGETS));
     await waitFor(() => expect(result.current.offer).not.toBeNull());
@@ -129,6 +155,50 @@ describe("useRaceCutOffer", () => {
     act(() => void rejectRead());
     await waitFor(() => expect(second.result.current.reading).toBe(false));
     expect(second.result.current.offer).toBeNull();
+  });
+
+  it("is still reading while next week is worked out", async () => {
+    h.next = null;
+    h.nextPending = true;
+    const { result, rerender } = renderHook(() => useRaceCutOffer(TARGETS));
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: true });
+    // Worked out, and a quiet week: nothing to read, nothing to ask.
+    h.next = { runKm: 12, phase: "build" };
+    h.nextPending = false;
+    rerender();
+    expect(result.current).toMatchObject({
+      offer: null,
+      reading: false,
+      owns: false,
+    });
+  });
+
+  it("is still reading a way back until the plan after the race is", async () => {
+    seedFirestore({ [DOC]: { slowedFrom: 0.5, race: RACE } });
+    h.profile = { ...RUNNER, weeklyRateKg: -0.25, targetCalories: 2004 };
+    h.today = "2027-03-02";
+    h.pending = true;
+    const targets = { ...TARGETS, everydayTarget: 2004 };
+    const { result, rerender } = renderHook(() => useRaceCutOffer(targets));
+    await settle();
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: true });
+    h.pending = false;
+    rerender();
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    expect(result.current.reading).toBe(false);
+  });
+
+  it("does not wait for the plan with no way back to weigh", async () => {
+    h.profile = { ...RUNNER, weeklyRateKg: -0.25, targetCalories: 2004 };
+    h.today = "2027-03-02";
+    h.pending = true;
+    const { result } = renderHook(() =>
+      useRaceCutOffer({ ...TARGETS, everydayTarget: 2004 })
+    );
+    await waitFor(() => expect(result.current.reading).toBe(false));
+    expect(result.current.offer).toBeNull();
   });
 
   it("Slow it down stores the way back, then the pace; Undo puts it back and stays quiet", async () => {

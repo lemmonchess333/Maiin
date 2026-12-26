@@ -335,9 +335,20 @@ describe("a race moved from its final weeks", () => {
       expect(state.workouts.some((day) => day.skipped)).toBe(false);
       for (const day of state.workouts) {
         expect(setsOf(day)).toEqual(baseOf(day).map(half));
-        for (const ex of day.exercises)
-          expect(ex.preDeloadWeight ?? ex.weight).toBe(ex.weight);
       }
+      // Moved to the Wednesday of the week after, this Friday is within five
+      // days of it. Two of the three sessions left on the Tuesday end there,
+      // so their legs are light; every other weight is the plan's own.
+      const light = state.workouts.map((day) =>
+        day.exercises.filter(
+          (ex) => (ex.preDeloadWeight ?? ex.weight) !== ex.weight
+        )
+      );
+      expect(light.map((legs) => legs.length > 0)).toEqual(
+        weeksBefore === 0 ? [false, true, true] : [false, false, false]
+      );
+      for (const ex of light.flat())
+        expect(ex.weight).toBeLessThanOrEqual(0.55 * ex.preDeloadWeight!);
       const next = roll(state, race, nextMonday);
       expect(next.raceWeek).toBe(weeksBefore === 0 ? "race" : "taper");
     });

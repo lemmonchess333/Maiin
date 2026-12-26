@@ -271,7 +271,8 @@ describe("a new race picked in the recovery, from the running just done (C2)", (
       } as unknown as Parameters<typeof buildPlan>[0]).programState;
       expect(saved.runPlan?.raceGoal?.distance).toBe("half");
       const runs = saved.runDays ?? [];
-      expect(runs.length, day).toBeGreaterThan(0);
+      // The day after it, the week has none; a week on, the short easy ones.
+      expect(runs.length > 0, day).toBe(day === today);
       for (const run of runs)
         expect(
           ["tempo", "intervals"],

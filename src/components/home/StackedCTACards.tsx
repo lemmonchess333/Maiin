@@ -253,6 +253,7 @@ export default function StackedCTACards({
           ) : (
             <RestDayCard
               tomorrow={rest.tomorrow}
+              reason={rest.reason}
               navigate={navigate}
               todayKey={todayKey}
               runsOff={pause?.off}

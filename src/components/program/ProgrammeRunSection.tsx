@@ -1,7 +1,13 @@
+import { easyWeeksIn } from "@/features/program/recoveryRace";
 import { nameWithOffer } from "@/lib/offeredTrial";
 import OfferedTrialButton from "@/components/run/OfferedTrialButton";
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
 import { firstHardBack, returnWeekOf } from "@/features/program/returnWeek";
+import {
+  easingWeekName,
+  easyWeekRestLine,
+  easyWeeksBanner,
+} from "@/lib/easyWeeksAfterRace";
 import {
   FIRST_HARD_BACK_LINE,
   isTimedLongRun,
@@ -952,6 +958,8 @@ export default function ProgrammeRunSection({
   // Their recent running is from before the break, for as long as the plan
   // holds the return.
   const easedBack = !!comingBack && weeksOfReturn(comingBack) > 1;
+  // The weeks a race plan keeps easy after a marathon or longer.
+  const easyWeeks = easyWeeksBanner(programState?.runPlan, todayKeyDerivation);
   const raceCockpitVM = useMemo(
     () =>
       buildRaceCockpitViewModel({
@@ -961,6 +969,11 @@ export default function ProgrammeRunSection({
         shortBase: programState?.runPlan?.shortBase,
         compressed: raceCompressed,
         belowFloor: raceBelowFloor,
+        easyWeeks: easyWeeksIn(
+          programState?.runPlan?.recoveryRace,
+          raceGoal?.targetDate ?? "",
+          programState?.runPlan?.totalWeeks ?? 0
+        ),
         todayKey: todayKeyDerivation,
       }),
     [
@@ -968,6 +981,7 @@ export default function ProgrammeRunSection({
       programState?.runPlan?.currentWeek,
       programState?.runPlan?.totalWeeks,
       programState?.runPlan?.shortBase,
+      programState?.runPlan?.recoveryRace,
       raceCompressed,
       raceBelowFloor,
       todayKeyDerivation,
@@ -1278,6 +1292,12 @@ export default function ProgrammeRunSection({
     controlledDateKey ??
     chosenDateKey ??
     defaultRunDayKey(runWindow, todayKeyDerivation);
+  // In the weeks after a marathon the plan keeps easy, a day with no run
+  // asks for rest, not a free run.
+  const selectedRestLine =
+    currentMode === "race_prep"
+      ? easyWeekRestLine(programState?.runPlan, selectedDateKey)
+      : null;
   const selectedDay =
     runWindow.find((d) => d.dateKey === selectedDateKey) ?? runWindow[todayIdx];
   const motionSafe = useMotionSafe();
@@ -1967,6 +1987,16 @@ export default function ProgrammeRunSection({
         />
       )}
 
+      {/* The same, once the next race is booked: the plan is that race's,
+          and its first weeks stay easy. */}
+      {currentMode === "race_prep" && raceGoal && !inRecovery && easyWeeks && (
+        <Banner
+          variant="info"
+          title={easyWeeks.title}
+          description={easyWeeks.description}
+        />
+      )}
+
       {/* Run9's starter goal reached: a plain Done and the next goal,
           offered once, the same card Home shows. */}
       {starterDoneShowing && profile.starterGoal?.startedOn && (
@@ -2648,7 +2678,8 @@ export default function ProgrammeRunSection({
                                 : "Head out for a free run if you like."
                               : runsOff
                                 ? "Nothing to do today."
-                                : "Head out whenever you like."
+                                : (selectedRestLine ??
+                                  "Head out whenever you like.")
                       }
                       meta={[]}
                       primaryActionLabel={
@@ -2657,7 +2688,10 @@ export default function ProgrammeRunSection({
                           : "Start free run"
                       }
                       primaryActionVariant={
-                        secondarySession ? "secondary" : undefined
+                        secondarySession ||
+                        (selectedRestLine && !selectedRun.isCompleted)
+                          ? "secondary"
+                          : undefined
                       }
                       onPrimaryAction={() => {
                         haptic();
@@ -2753,6 +2787,14 @@ export default function ProgrammeRunSection({
               phaseWeeks={onLadder ? undefined : raceCockpitVM.phaseWeeks}
               inTaper={raceCockpitVM.inTaper && !runsOff}
               returning={firstWeekBack && !runsOff}
+              easing={
+                onLadder || runsOff
+                  ? null
+                  : easingWeekName(
+                      programState?.runPlan,
+                      localWeekKey(parseLocalDate(todayKeyDerivation))
+                    )
+              }
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work

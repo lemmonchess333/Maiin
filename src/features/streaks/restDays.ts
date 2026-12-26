@@ -125,7 +125,14 @@ export function quietDay(
     : weekKey < currentWeekKey
       ? programState?.restedRunDays?.includes(dateKey) === true
       : runsWrittenForWeek(
-          plan.pauseUnsaid ? { runDays: programState?.runDays } : programState,
+          plan.pauseUnsaid
+            ? {
+                runDays: programState?.runDays,
+                runPlan: {
+                  emptyRunWeekKey: programState?.runPlan?.emptyRunWeekKey,
+                },
+              }
+            : programState,
           weekKey,
           currentWeekKey
         );

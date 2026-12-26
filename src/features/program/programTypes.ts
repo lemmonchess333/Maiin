@@ -886,6 +886,10 @@ export interface ComingBack {
   /** D2: the day of the longest run before the pause. The climb from
    *  `climbsFrom` may take the longer step within a month of it. */
   longestOn?: string;
+  /** D2: the pause held any of the easy weeks after a marathon or longer,
+   *  which hold the runs short themselves. The long run climbs as after the
+   *  same days ill, not a rung a week from `climbsFrom`. */
+  asAfterDaysOff?: true;
   /** D2: the runs were off right up to `back`, or a week or more of short
    *  ones: the first seven days are easy, and the first long run is short and
    *  five days away or more (`returnWeek.ts`). */
@@ -1054,7 +1058,11 @@ export interface RunPlan {
    *  recovery, the race that recovery follows, which grades its weeks
    *  (`scheduleRecoveryWeekV2`). Kept apart from `raceGoal`, which every
    *  reader takes for the plan's own race goal. Present until the goal's
-   *  first week is built, at its opening (`rollingAfterRecovery.ts`). */
+   *  first week is built, at its opening (`rollingAfterRecovery.ts`). On a
+   *  race plan, the marathon or ultra run before it, whose next two weeks
+   *  stay easy and whose next one or two step back up (`raceBehindPlan`),
+   *  for as long as the plan lasts. Only one the app holds as run
+   *  (`raceVerdict`). */
   recoveryRace?: { distance: string; targetDate: string };
   /** PR-J Q2 P28: race-day runDay IDs that have already triggered
    *  the recovery-entry effect. Prevents the effect from re-firing
@@ -1443,6 +1451,13 @@ export interface ProgramState {
   raceWeek?: "build" | "taper" | "race" | "after" | "back";
 
   /**
+   * The person took the plan's last calf raise out, by Remove, Replace or a
+   * swap kept at Finish, so days built again leave it out
+   * (`calfRaise.ts`). Cleared when they put one back.
+   */
+  calfRaiseOut?: true;
+
+  /**
    * The race just run, from race day until the week after it is over, and
    * for a marathon or longer the week after that: what the leg-free days are
    * counted from (`legFreeWindow`), and which week still has its legs a step
@@ -1467,6 +1482,15 @@ export interface ProgramState {
    * (`raceSaidSince`).
    */
   raceUnrun?: { distance: string; targetDate: string };
+
+  /**
+   * The race the person is recovering from, where no run plan is left to
+   * hold it: written by a save that takes the plan away inside the recovery
+   * (`buildPlan`), so a race booked the next day keeps the same easy weeks
+   * (`raceBehindPlan`). Read only until that recovery would have ended, and
+   * left out by the first save after it.
+   */
+  recoveringFrom?: { distance: string; targetDate: string };
 
   /**
    * The last exercise removed through the command boundary, stashed verbatim

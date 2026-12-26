@@ -309,6 +309,9 @@ export function buildRaceCockpitViewModel(args: {
    *  the correct degenerate answer — a caller that does not know cannot claim
    *  the plan is below the floor. */
   belowFloor?: boolean;
+  /** The plan's weeks kept easy after a marathon (`easyWeeksIn`), which are
+   *  no build. */
+  easyWeeks?: number;
   todayKey: string;
 }): RaceCockpitViewModel | null {
   const {
@@ -318,6 +321,7 @@ export function buildRaceCockpitViewModel(args: {
     shortBase,
     compressed,
     belowFloor = false,
+    easyWeeks = 0,
     todayKey,
   } = args;
   if (!raceGoal) return null;
@@ -362,7 +366,7 @@ export function buildRaceCockpitViewModel(args: {
       compressed &&
       totalWeeks != null &&
       distance in TAPER_WEEKS_BY_DISTANCE &&
-      totalWeeks - 1 - TAPER_WEEKS_BY_DISTANCE[distance] < 1,
+      totalWeeks - easyWeeks - 1 - TAPER_WEEKS_BY_DISTANCE[distance] < 1,
   };
 }
 
