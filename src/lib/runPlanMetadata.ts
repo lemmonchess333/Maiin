@@ -757,6 +757,21 @@ function timedMinutes(tmpl: RunTemplate): number | undefined {
   return undefined;
 }
 
+/**
+ * A planned session's steps, as the run screen would play them if it opened
+ * now, for the run's own page to draw before it starts (`runSessionPlan`).
+ * Empty for a run with no steps: a long run by distance, or a race. `race`
+ * is `resolveRaceEnrichment`'s, the launch's own.
+ */
+export function plannedSessionSegments(
+  tmpl: RunTemplate,
+  unit: DistanceUnit,
+  paceTable: PaceTable | null,
+  race: RaceEnrichment | null
+): SessionSegment[] {
+  return templateToPrefill(tmpl, unit, paceTable, race).segments ?? [];
+}
+
 function templateToPrefill(
   tmpl: RunTemplate,
   /* Segment LABELS and spoken CUES are authored here, so plan generation

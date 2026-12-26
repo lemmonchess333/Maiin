@@ -127,7 +127,6 @@ const RaceStrategySheet = lazyRetry(
 import { differenceInCalendarDays, format } from "date-fns";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
-import { sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   getScheduledRunStatus,
@@ -153,9 +152,8 @@ import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import {
   prescriptivePaceTableFromFitness,
   easyRunAdvice,
-  resolveSessionPaces,
-  raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
+import { plannedRunPace } from "@/lib/plannedRunPace";
 import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
@@ -220,10 +218,6 @@ import {
 } from "@/lib/runSessionExplainer";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import { racePaceWorkFor } from "@/lib/racePace";
-import {
-  isRunWalkTemplateId,
-  isTimeTrialTemplateId,
-} from "@/lib/workoutTemplates";
 import SessionCommandCard from "./SessionCommandCard";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
@@ -1356,43 +1350,19 @@ export default function ProgrammeRunSection({
     // eslint-disable-next-line tropos/date-treatment -- this file is being reworded in a pass of its own; move this onto formatShortWeekdayDayMonth there
     "EEE d MMM"
   ).replace(/ /g, " ");
-  // Adaptive Paces: the user's personalised pace for the selected session,
-  // surfaced on the command card so the "made for you" pace is visible where
-  // the run is started — not just in Settings. Band-first via the shared
-  // sessionPaceDisplay rule (mirrors DayActionSheet). Null when there's no
-  // benchmark (the run then shows distance/type only, as before), for
-  // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
-  // run is how its pace is found (Run24 (4)).
+  // The pace is on the card where the run is started, not just in Settings.
   const easyAdvice = easyRunAdvice(
     prescriptivePaceTableFromFitness(profile.runFitness)
   );
-  const selectedPaceLabel: string | null = (() => {
-    if (
-      !selectedTemplate ||
-      selectedByFeel ||
-      isRunWalkTemplateId(selectedTemplate.id) ||
-      isTimeTrialTemplateId(selectedTemplate.id)
-    )
-      return null;
-    // A2: a tempo at the goal pace shows that pace, the one the run will
-    // set, with or without a benchmark.
-    if (selectedRacePace?.kind === "tempo") {
-      return sessionPaceDisplay(
-        { targetPace: Math.round(selectedRacePace.goalPaceS) },
-        unit
-      );
-    }
-    const table = prescriptivePaceTableFromFitness(profile.runFitness ?? null);
-    if (!table) return null;
-    return sessionPaceDisplay(
-      resolveSessionPaces(selectedTemplate.type, table, {
-        raceDistanceKey: raceDistanceKeyFromKm(
-          selectedTemplate.config.targetDistanceKm
-        ),
-      }),
-      unit
-    );
-  })();
+  const selectedPaceLabel = plannedRunPace(
+    selectedTemplate,
+    {
+      fitness: profile.runFitness,
+      racePace: selectedRacePace,
+      byFeel: selectedByFeel,
+    },
+    unit
+  );
   // Target HR zone for the selected session — the HR companion to the pace
   // (mirrors DayActionSheet). Measured max, else the age estimate; null when
   // neither, so the card just shows pace/type as before.
