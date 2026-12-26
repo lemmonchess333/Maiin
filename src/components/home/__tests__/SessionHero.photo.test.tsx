@@ -204,6 +204,8 @@ describe("with Reduce Motion on, the photograph is in its place at once", () => 
       body,
     }));
 
+  /* A selector less what only narrows it (`:not()`, a variant, a session's
+     sport): the still rule names the element, and holds every form of it. */
   it("moves nothing that usePhotoCover's measurements place", () => {
     const placed = new Set(
       rules(css("src/styles/components.css"))
@@ -211,7 +213,12 @@ describe("with Reduce Motion on, the photograph is in its place at once", () => 
           /:[^;]*var\(--cover-(top|left|right|words)\b/.test(body)
         )
         .flatMap(({ parts }) => parts)
-        .map((part) => part.replace(/^:root|:not\([^)]*\)|--short|--card/g, ""))
+        .map((part) =>
+          part.replace(
+            /^:root|:not\([^)]*\)|\[data-[^\]]*\]|--short|--card/g,
+            ""
+          )
+        )
     );
     expect(placed).toContain(".photo-hero::after");
     expect(placed).toContain(".photo-hero__photo::before");
