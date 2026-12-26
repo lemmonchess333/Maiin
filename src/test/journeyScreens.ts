@@ -165,8 +165,8 @@ export const WORKOUT = {
  *  says where the run is done and leaves the type alone, Pgm8), the manual
  *  distance (`TreadmillMode`, labelled by `Run`) and the summary
  *  (`RunSummary`): the planned session's heading for a planned run done as
- *  planned, its Save, the off-plan prompt's "Mark scheduled run complete"
- *  a run of another type than the plan's is asked, and Done. */
+ *  planned, its Save, the "Yes, count it" a run of another type than the
+ *  plan's is asked (`RunCountSheet`), and Done. */
 export const RUN = {
   homeStart: "Start run",
   /** The question a first run asks (`CoachVoiceSheet`), and its button. */
@@ -187,7 +187,7 @@ export const RUN = {
   /** The summary's heading, by the planned session's name ("Easy 30"). */
   summary: (sessionName: string) => `${sessionName} done`,
   save: "Save run",
-  markPlannedDone: "Mark scheduled run complete",
+  markPlannedDone: "Yes, count it",
   done: "Done",
 } as const;
 

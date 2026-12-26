@@ -437,7 +437,9 @@ describe("DS ratchets — surface-level drift", () => {
   // 219: the workout's exercise drawing, a picture that opens how to do it
   // (December 2026); it took the place of an IconButton, so the count rose.
   // 218: the lowered run panel's Pause is a RunControlButton (December 2026).
-  const RAW_BUTTON_BASELINE = 218;
+  // 219: a question's answer is a row of icon, title and what it does
+  // (`AnswerRows`, §14bc), which no Button holds.
+  const RAW_BUTTON_BASELINE = 219;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

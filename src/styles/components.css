@@ -474,6 +474,18 @@
   transform: scale(0.97);
 }
 
+/* One of a question's answers (`AnswerRows`): the row gives under the
+   finger, and the ones not chosen step back. */
+.answer-row {
+  transition:
+    transform 120ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.answer-row:active {
+  transform: scale(0.98);
+}
+
 /* ─── COHESIVE SURFACES ──────────────────────────────────────
    Shared visual primitives used during the May 2026 UI audit.
    These keep auth, shell, and feature cards on the same radius,

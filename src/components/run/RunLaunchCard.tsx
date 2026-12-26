@@ -24,7 +24,7 @@ import Button from "@/components/ui/Button";
 import ShoeSelector from "./ShoeSelector";
 import { paceMinSec } from "@/lib/runLabels";
 import { haptic } from "@/lib/haptic";
-import { formatDuration } from "@/utils/formatters";
+import { intervalSummary } from "@/lib/plannedRun";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   distanceIn,
@@ -92,20 +92,6 @@ interface RunLaunchCardProps {
   } | null;
   /** Run32 step 2 pre-start ghost offer ("Race your best"), shown outdoors. */
   ghostOffer?: ReactNode;
-}
-
-/** Compact interval summary, e.g. "5 × 1K" or "6 × 3 min". */
-function intervalSummary(intervals: RunConfig["intervals"]): string | null {
-  if (!intervals) return null;
-  const { reps, workDistance, workDuration } = intervals;
-  if (workDistance) {
-    const unit =
-      workDistance >= 1000 ? `${workDistance / 1000}K` : `${workDistance} m`;
-    return `${reps} × ${unit}`;
-  }
-  if (workDuration)
-    return `${reps} × ${formatDuration(workDuration, { seconds: true })}`;
-  return `${reps} ${reps === 1 ? "rep" : "reps"}`;
 }
 
 export default function RunLaunchCard({
