@@ -49,8 +49,10 @@ describe("success green is a tick beside neutral words", () => {
      raise the number: give the words the text colour and put a tick
      beside them instead. The one exception is the owner's (26 December
      2026, §14bb): Accept in the inbox turns into a green tick across the
-     card for 1.2 seconds, over "Follows you now" in green. */
-  it("success classes appear on at most 17 lines of the app", () => {
+     card for 1.2 seconds, over "Follows you now" in green. The 18th is
+     the owner's too (§14bc): the shield beside "Your first and last 200 m
+     are hidden", whose words stay neutral. */
+  it("success classes appear on at most 18 lines of the app", () => {
     const lines = globSync("src/**/*.tsx")
       .filter(
         (f) =>
@@ -65,7 +67,7 @@ describe("success green is a tick beside neutral words", () => {
             /\b(text-success(-strong)?|bg-success(\/\d+)?)\b/.test(l)
           )
       );
-    expect(lines.length).toBeLessThanOrEqual(17);
+    expect(lines.length).toBeLessThanOrEqual(18);
   });
 
   it("no success chip or tint, and no PR in green", () => {

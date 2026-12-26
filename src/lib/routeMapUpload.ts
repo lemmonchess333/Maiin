@@ -57,7 +57,7 @@ type SharedRoute = {
 const started = new Set<string>();
 
 /** Whether this device can draw a map at all. */
-function canDrawMaps(): boolean {
+export function canDrawMaps(): boolean {
   return (
     typeof document !== "undefined" &&
     (typeof WebGL2RenderingContext !== "undefined" ||

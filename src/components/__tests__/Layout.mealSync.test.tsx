@@ -360,7 +360,7 @@ describe("meal sync status — real queue and Layout, shared Firestore fake", ()
       runId: "actual-run",
       alreadySaved: false,
       run,
-      route: { routePreview: [], mapLine: [], note: "" },
+      route: { routePreview: [], mapLine: [], hidden: 0 },
       unit: "km",
     });
     await waitFor(() => expect(getQueueLength(uid)).toBe(0));

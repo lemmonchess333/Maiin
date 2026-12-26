@@ -27,6 +27,7 @@ import { postActivity } from "@/lib/socialApi";
 import type { ActivityPost } from "@/lib/activityPost";
 import {
   compose,
+  composeSettled,
   enqueueShare,
   type ActivityPreview,
   type ShareDecision,
@@ -54,8 +55,12 @@ export interface SessionShareAction {
   type: ShareType;
   source: ShareSource;
   /** With a decision, posts without asking. Without one, opens the share
-   *  sheet and posts what the user picks there. */
-  post: (decision?: ShareDecision) => Promise<ShareOutcome>;
+   *  sheet and posts what the user picks there; `onChosen` is told the
+   *  audience picked, as the post goes out. */
+  post: (
+    decision?: ShareDecision,
+    onChosen?: (visibility: ShareVisibility) => void
+  ) => Promise<ShareOutcome>;
 }
 
 const live = new Map<string, LiveShareOutcome>();
@@ -103,7 +108,7 @@ export function createSessionShare({
   afterPost?: (activityId: string) => void;
 }): SessionShareAction {
   const key = keyOf(uid, source);
-  const post = (decision?: ShareDecision): Promise<ShareOutcome> => {
+  const post: SessionShareAction["post"] = (decision, onChosen) => {
     const existing = live.get(key);
     if (existing) return Promise.resolve(existing);
     const running = inflight.get(key);
@@ -111,13 +116,21 @@ export function createSessionShare({
     const started = (async (): Promise<ShareOutcome> => {
       const chosen = decision ?? (await compose(uid, preview()));
       if (!chosen) return { status: "declined" };
-      const outcome = await publish(
-        uid,
-        payload(chosen),
-        source,
-        chosen.visibility
-      );
+      onChosen?.(chosen.visibility);
+      let outcome: LiveShareOutcome;
+      try {
+        outcome = await publish(
+          uid,
+          payload(chosen),
+          source,
+          chosen.visibility
+        );
+      } catch (err) {
+        if (!decision) composeSettled(false);
+        throw err;
+      }
       live.set(key, outcome);
+      if (!decision) composeSettled(true);
       if (outcome.status === "posted" && afterPost) {
         try {
           afterPost(outcome.activityId);

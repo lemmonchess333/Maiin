@@ -125,16 +125,16 @@ describe("ShareDefaultsRow", () => {
   });
 
   it.each([
-    ["public", "Shared publicly automatically"],
+    ["public", "Shared with everyone automatically"],
     ["followers", "Shared with your followers automatically"],
     ["never", "Never shared"],
   ] as const)("reflects and describes a saved %s default", (pref, copy) => {
     render(<Harness initial={{ workout: pref }} />);
 
     expect(selected("workouts")).toBe(
-      pref === "never" ? "Never" : pref === "public" ? "Public" : "Followers"
+      pref === "never" ? "Never" : pref === "public" ? "Everyone" : "Followers"
     );
-    // "Public" as a segment label doesn't say public WHAT, or when.
+    // "Everyone" as a segment label doesn't say public WHAT, or when.
     expect(screen.getByText(copy)).toBeTruthy();
   });
 
@@ -163,7 +163,7 @@ describe("ShareDefaultsRow", () => {
 
   it.each([
     ["Never", "never"],
-    ["Public", "public"],
+    ["Everyone", "public"],
     ["Followers", "followers"],
   ] as const)(
     "SAVES %s as the value the finish screen reads",

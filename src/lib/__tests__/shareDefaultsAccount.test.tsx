@@ -328,7 +328,7 @@ describe("one answer, on the account", () => {
     expect(
       await screen.findByText(/Applies to every workout from now on/)
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Share publicly" }));
+    fireEvent.click(screen.getByRole("button", { name: "Everyone" }));
 
     await waitFor(() =>
       expect(accountAnswers()).toEqual({ run: "never", workout: "public" })
@@ -344,9 +344,7 @@ describe("one answer, on the account", () => {
     const run = finished("run");
     await startDevice(<FinishScreen action={run} />);
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Share with followers" })
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Followers" }));
 
     await waitFor(() =>
       expect(accountAnswers()).toEqual({
@@ -393,7 +391,7 @@ describe("one answer, on the account", () => {
         expect.anything()
       )
     );
-    await waitFor(() => expect(selected("runs")).toBe("Public"));
+    await waitFor(() => expect(selected("runs")).toBe("Everyone"));
     expect(accountAnswers()).toEqual({ run: "public" });
   });
 });

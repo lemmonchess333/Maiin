@@ -609,7 +609,7 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     // A's first finish asks once; answering shares this run straight away,
     // which offline means queueing it, and the finish screen says so.
     await page
-      .getByRole("button", { name: "Share with followers", exact: true })
+      .getByRole("button", { name: "Followers", exact: true })
       .click({ timeout: 15_000 });
     await expect(
       page.getByText("Will share with your followers when you’re back online", {

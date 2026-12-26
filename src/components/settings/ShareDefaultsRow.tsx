@@ -12,7 +12,7 @@
  *
  * That asymmetry is why the row also used to render NOTHING until a default
  * existed — there was no state to show and no control to offer. It is now a
- * four-way picker per type (Ask / Followers / Public / Never) that is always
+ * four-way picker per type (Ask / Followers / Everyone / Never) that is always
  * present, so the setting can be found by looking for it. "Ask" is the
  * absence of a saved answer, not a fourth value — picking it saves `null`,
  * which the finish screen on every device reads as "ask".
@@ -43,17 +43,17 @@ const TYPES: { type: ShareType; noun: string }[] = [
 const OPTIONS: { value: Choice; label: string }[] = [
   { value: "ask", label: "Ask" },
   { value: "followers", label: "Followers" },
-  { value: "public", label: "Public" },
+  { value: "public", label: "Everyone" },
   { value: "never", label: "Never" },
 ];
 
-/** What the current choice actually does. "Public" on its own is ambiguous
- *  (public what, when?) — the segment names the option, this names the
+/** What the current choice actually does. "Everyone" on its own is
+ *  ambiguous (sees what, when?) — the segment names the option, this names the
  *  behaviour. "Ask" is said once for the card (ASK_LINE), not under each
  *  type, where two types left on Ask said the same line twice. */
 const DESCRIBE: Record<Exclude<Choice, "ask">, string> = {
   followers: "Shared with your followers automatically",
-  public: "Shared publicly automatically",
+  public: "Shared with everyone automatically",
   never: "Never shared",
 };
 
@@ -66,7 +66,7 @@ function confirmCopy(noun: string, choice: Choice): string {
     case "followers":
       return `${noun} now share with your followers`;
     case "public":
-      return `${noun} now share publicly`;
+      return `${noun} now share with everyone`;
     case "never":
       return `${noun} are no longer shared`;
   }

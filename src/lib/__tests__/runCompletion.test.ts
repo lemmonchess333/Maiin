@@ -309,7 +309,7 @@ describe("the run's post", () => {
       showEnds: false,
     });
     expect(route.routePreview).toEqual([]);
-    expect(route.note).toMatch(/withheld/);
+    expect(route.hidden).toBe("all");
   });
 
   it("clips the route's ends unless the runner chose to show them", () => {
@@ -320,6 +320,28 @@ describe("the run's post", () => {
     });
     expect(full.routePreview[0]).toEqual({ lat: 51.5, lon: -0.12 });
     expect(clipped.routePreview[0].lat).toBeGreaterThan(51.5);
+    // And the share sheet can say which.
+    expect(full.hidden).toBe(0);
+    expect(clipped.hidden).toBe(200);
+  });
+
+  it("says how much a short run hides: a tenth of it at each end, not 200 m", () => {
+    // About 1.1 km, so 110 m.
+    const short = runPostRoute(trace(100), {
+      withheld: false,
+      showEnds: false,
+    });
+    expect(short.hidden).toBeCloseTo(110, 0);
+    // Too short to cut at all: it goes out whole, and the sheet says so.
+    const tiny = runPostRoute(trace(2), { withheld: false, showEnds: false });
+    expect(tiny.hidden).toBe(0);
+  });
+
+  it("previews no route for a run with no trace", () => {
+    const route = runPostRoute([], { withheld: false, showEnds: false });
+    expect(
+      runPostPreview(run({ points: [] }), route, "km").route
+    ).toBeUndefined();
   });
 
   describe("a run's name, from what it was", () => {
@@ -407,7 +429,7 @@ describe("the run's post", () => {
   });
 
   it("saves and posts the runner's own name, else the one it was given", () => {
-    const route = { routePreview: [], mapLine: [], note: "" };
+    const route = { routePreview: [], mapLine: [], hidden: 0 };
     const named = run({ name: "  Bridges loop " });
     expect(runDocument(named, FINISH).name).toBe("Bridges loop");
     expect(runPostPreview(named, route, "km").title).toBe("Bridges loop");
@@ -425,7 +447,7 @@ describe("the run's post", () => {
 
   it("previews the distance in the runner's unit", () => {
     // It said kilometres to a runner who reads miles.
-    const route = { routePreview: [], mapLine: [], note: "" };
+    const route = { routePreview: [], mapLine: [], hidden: 0 };
     expect(runPostPreview(run(), route, "mi").meta[0]).toBe("4.10 mi");
     expect(runPostPreview(run(), route, "km").meta[0]).toBe("6.60 km");
   });
@@ -435,8 +457,7 @@ describe("the run's post", () => {
     expect(runPostPreview(run(), route, "km")).toEqual({
       type: "run",
       title: "Night run",
-      routePreview: route.routePreview,
-      routePrivacyNote: route.note,
+      route,
       meta: ["6.60 km", "30:30", expect.stringMatching(/^420 /)],
     });
     expect(
@@ -463,7 +484,7 @@ describe("the run's post", () => {
 });
 
 describe("moments on a run's post (Soc15)", () => {
-  const route = { routePreview: [], mapLine: [], note: "" };
+  const route = { routePreview: [], mapLine: [], hidden: 0 };
   const saved = (
     id: string,
     distance: number,
@@ -552,7 +573,7 @@ describe("moments on a run's post (Soc15)", () => {
 });
 
 describe("completeRun", () => {
-  const route = { routePreview: [], mapLine: [], note: "" };
+  const route = { routePreview: [], mapLine: [], hidden: 0 };
 
   it("queues the run under a new id before any server write", () => {
     const done = completeRun({

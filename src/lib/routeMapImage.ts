@@ -226,6 +226,31 @@ export async function renderRouteMapImage(
   }
 }
 
+/** The last line drawn, and its images: the share sheet draws the post's
+ *  map as it opens, and the post then takes that image, not a second one. */
+let held: {
+  line: readonly RouteCoordinate[];
+  images: Map<RouteMapTheme, Promise<Blob | null>>;
+} | null = null;
+
+/** `renderRouteMapImage`, once a line and theme. */
+export function routeMapImage(
+  line: readonly RouteCoordinate[],
+  theme: RouteMapTheme
+): Promise<Blob | null> {
+  if (held?.line !== line) held = { line, images: new Map() };
+  const { images } = held;
+  const made = images.get(theme);
+  if (made) return made;
+  const image = renderRouteMapImage(line, theme).then((blob) => {
+    // One that failed is tried again by whoever asks next.
+    if (!blob) images.delete(theme);
+    return blob;
+  });
+  images.set(theme, image);
+  return image;
+}
+
 /** The map in both themes, one after the other (one WebGL context at a
  *  time), or null when either could not be made. */
 export async function renderRouteMapImages(
@@ -233,7 +258,7 @@ export async function renderRouteMapImages(
 ): Promise<Record<RouteMapTheme, Blob> | null> {
   const images: Partial<Record<RouteMapTheme, Blob>> = {};
   for (const theme of ROUTE_MAP_THEMES) {
-    const image = await renderRouteMapImage(line, theme);
+    const image = await routeMapImage(line, theme);
     if (!image) return null;
     images[theme] = image;
   }
