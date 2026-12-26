@@ -169,4 +169,14 @@ describe("dayWords", () => {
       "Log a workout, a run or a meal and your streak starts."
     );
   });
+
+  it("says what today makes of a streak that missed yesterday", () => {
+    expect(dayWords({ state: "ahead", isToday: true }, 0, 5)).toBe(
+      "Log a lift, run or meal today to reach 5 days."
+    );
+    // Today's words alone: the missed day keeps its own.
+    expect(dayWords({ state: "none", isToday: false }, 0, 5)).toBe(
+      "Nothing logged."
+    );
+  });
 });

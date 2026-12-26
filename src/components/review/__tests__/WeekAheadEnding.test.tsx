@@ -36,6 +36,7 @@ const state = vi.hoisted(() => ({
   profile: null as Partial<UserProfile> | null,
   programState: null as ProgramState | null,
   loading: false,
+  workouts: [] as unknown[],
   recentLayoff: "none" as string,
   perfWeek: null as unknown,
   insight: null as unknown,
@@ -74,6 +75,16 @@ vi.mock("@/hooks/usePerformance", () => ({
 }));
 vi.mock("@/hooks/useSavedRuns", () => ({
   useSavedRuns: () => ({ runs: [], loading: false }),
+}));
+vi.mock("@/hooks/useClaimMapForProgram", () => ({
+  useClaimMapForProgram: () => ({
+    claimMap: new Map(),
+    runs: [],
+    loading: false,
+  }),
+}));
+vi.mock("@/hooks/useSavedSessions", () => ({
+  useSavedSessions: () => ({ items: state.workouts, loading: false }),
 }));
 vi.mock("@/hooks/usePaceInsight", () => ({
   usePaceInsightFromRuns: () => ({
@@ -178,10 +189,15 @@ function renderEnding(preview = false) {
   );
 }
 
+/** All seven days sit under one link on the review's last page. */
+const showDays = () =>
+  fireEvent.click(screen.getByRole("button", { name: "See all seven days" }));
+
 beforeEach(() => {
   state.profile = HYBRID;
   state.programState = programme();
   state.loading = false;
+  state.workouts = [];
   state.recentLayoff = "none";
   state.perfWeek = null;
   state.insight = null;
@@ -195,6 +211,7 @@ afterEach(cleanup);
 describe("WeekAheadEnding — the week", () => {
   it("lists the seven days: a lift, a named run with its dose, or rest", () => {
     renderEnding();
+    showDays();
     const rows = within(
       screen.getByRole("list", { name: "Your week" })
     ).getAllByRole("listitem");
@@ -205,26 +222,37 @@ describe("WeekAheadEnding — the week", () => {
     expect(rows[6]).toHaveTextContent("Long 10K · 10.0 km");
   });
 
-  it("gives the week's figure and the lifts' order, not a weekday's lift", () => {
+  it("says what the week plans, and the lifts' order, not a weekday's lift", () => {
     renderEnding();
-    expect(
-      document.querySelector("[data-recap-hero]")?.textContent?.trim()
-    ).toBe("5 sessions");
-    expect(screen.getByText("3 lifts and 2 runs")).toBeTruthy();
+    expect(document.body).toHaveTextContent("3 lifts and 2 runs this week");
+    // The seven days are a tap away, and go back the same way.
+    expect(screen.queryByRole("list", { name: "Your week" })).toBeNull();
+    showDays();
     expect(screen.getByText("Lifts in order: Push · Pull · Legs")).toBeTruthy();
-    expect(screen.queryByText("Push", { selector: "li *" })).toBeNull();
+    const days = screen.getByRole("list", { name: "Your week" });
+    expect(within(days).queryByText("Push")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Hide the seven days" })
+    ).toHaveAttribute("aria-expanded", "true");
   });
 
   it("counts the runs it draws, for a runner with no run plan", () => {
     state.programState = programme({ runDays: undefined });
     renderEnding();
+    expect(document.body).toHaveTextContent("3 lifts and 2 runs this week");
+    showDays();
     const drawn = within(
       screen.getByRole("list", { name: "Your week" })
     ).getAllByText("Run");
     expect(drawn).toHaveLength(2);
+  });
+
+  it("before a first review, gives the week's figure over its days", () => {
+    renderEnding(true);
     expect(
       document.querySelector("[data-recap-hero]")?.textContent?.trim()
     ).toBe("5 sessions");
+    expect(screen.getByText("3 lifts and 2 runs")).toBeTruthy();
   });
 
   it("waits for the plan rather than show a week without its runs", () => {

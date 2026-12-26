@@ -112,14 +112,18 @@ describe("WeeklyReview — run distances follow the reader's unit", () => {
   it("prints kilometres for a metric reader", () => {
     renderAt("km");
     expect(screen.getByText("42.2")).toBeTruthy();
-    expect(screen.getByText("Longest 21.1 km")).toBeTruthy();
+    expect(
+      screen.getByText("Longest run").closest("li")!.textContent
+    ).toContain("21.1 km");
     expect(screen.queryByText(/mi\b/)).toBeNull();
   });
 
   it("converts for a miles reader instead of relabelling", () => {
     renderAt("mi");
     expect(screen.getByText("26.2")).toBeTruthy();
-    expect(screen.getByText("Longest 13.1 mi")).toBeTruthy();
+    expect(
+      screen.getByText("Longest run").closest("li")!.textContent
+    ).toContain("13.1 mi");
     // The pre-fix rendering: the metric number under a metric unit.
     expect(screen.queryByText(/42\.2/)).toBeNull();
     expect(screen.queryByText(/\bkm\b/)).toBeNull();

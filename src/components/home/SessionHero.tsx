@@ -214,8 +214,12 @@ export function HeroTitle({
   title: name,
   as: Tag = "h2",
   shared = false,
+  oneLine = false,
 }: {
   title: string;
+  /** Kept on one line, sized to fill it: a name of two words over a face
+   *  (a week's, on its review). */
+  oneLine?: boolean;
   /** Something stands at the end of its line (`RunShapeBars`). */
   shared?: boolean;
   /** `h1` where the photograph's name is the page's own title (a Space). */
@@ -224,20 +228,29 @@ export function HeroTitle({
   /* A figure stays with its unit: a long run in miles broke after
      "12.4". */
   const title = name.replace(/(\d) (km|mi|kg|lbs)\b/g, "$1\u00a0$2");
-  const size = shared
-    ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
-    : titleSize(title);
+  const size = oneLine
+    ? 64
+    : shared
+      ? Math.min(titleSize(title), title.length > 7 ? 46 : 58)
+      : titleSize(title);
   /* A day's letter stays with its name: at larger text "Push A" broke into
      "Push" and an "A" alone on the line under it. */
   const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
-  const words = held ? [...head.trim().split(" "), held] : title.split(" ");
+  const words = oneLine
+    ? [title]
+    : held
+      ? [...head.trim().split(" "), held]
+      : title.split(" ");
   const longest = Math.max(
     ...words.map((w) => w.length + 0.3 * (w.match(/[mw]/gi)?.length ?? 0)),
     1
   );
   return (
     <Tag
-      className="photo-hero__title mt-1.5 text-foreground text-balance"
+      className={cn(
+        "photo-hero__title mt-1.5 text-foreground",
+        oneLine ? "whitespace-nowrap" : "text-balance"
+      )}
       style={
         {
           "--title-size": `${size / 16}rem`,
@@ -281,6 +294,7 @@ export function PhotoHeroFrame({
   card = false,
   brief = false,
   short = false,
+  story = false,
   preview,
   children,
   ...rest
@@ -292,6 +306,10 @@ export function PhotoHeroFrame({
   /** The head of a page that is read under it (a Space), so its content
    *  starts on the first screen. */
   short?: boolean;
+  /** The head of a recap's page (`RecapStory`): from the top of the screen,
+   *  behind the story's own header, and as tall as what is under it
+   *  leaves. */
+  story?: boolean;
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
@@ -318,7 +336,7 @@ export function PhotoHeroFrame({
       }, KEEP_LAST_MS);
     };
   }, [card, shown]);
-  usePhotoCover(ref, words, card);
+  usePhotoCover(ref, words, card || story);
   /** A lift's photograph on its short card, slid to its own cut. */
   const cut = (src: string): { className?: string; style?: CSSProperties } =>
     brief && src in CARD_CUT
@@ -334,7 +352,8 @@ export function PhotoHeroFrame({
         "photo-hero",
         card && "photo-hero--card",
         brief && "photo-hero--brief",
-        short && "photo-hero--short"
+        short && "photo-hero--short",
+        story && "photo-hero--story"
       )}
       {...rest}
     >

@@ -22,6 +22,7 @@ export default function WeekSessions({
   next,
   measure,
   heldHeight,
+  brief = false,
 }: {
   done: number;
   /** The sessions the week plans, or null when it plans none. */
@@ -39,12 +40,37 @@ export default function WeekSessions({
    *  "+1 run" often puts the next session on a line of its own, and the
    *  days and the cards under it moved down as it arrived. */
   heldHeight?: number | null;
+  /** The line under a row about the person (`HomeMomentRow`), which holds
+   *  the card's one loud figure: a small heading and the count beside it. */
+  brief?: boolean;
 }) {
   const noun = (of ?? done) === 1 ? "session" : "sessions";
   const extras = [
     { count: extra?.lifts ?? 0, one: "lift", many: "lifts" },
     { count: extra?.runs ?? 0, one: "run", many: "runs" },
   ].filter((e) => e.count > 0);
+  if (brief)
+    return (
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 pt-1 text-sm">
+        <span className="font-semibold text-foreground">This week</span>
+        <span className="text-muted-foreground">
+          <span className="font-mono tabular-nums">
+            {counted ? (
+              done
+            ) : (
+              <SkeletonText data-week-pending="">0</SkeletonText>
+            )}
+          </span>
+          {of !== null && (
+            <>
+              {" "}
+              of <span className="font-mono tabular-nums">{of}</span>
+            </>
+          )}{" "}
+          {noun}
+        </span>
+      </p>
+    );
   return (
     <div
       ref={measure}

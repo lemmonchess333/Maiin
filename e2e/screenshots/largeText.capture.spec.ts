@@ -901,7 +901,9 @@ test.describe("large text", () => {
       await page.goto("review");
       await ready(
         page,
-        page.getByRole("heading", { name: "Your week", exact: true })
+        page.getByRole("heading", {
+          name: /^(Week \w+|(Last|Your|Your first) week)$/,
+        })
       );
       await measure(page, "weekly-review", width, found);
 

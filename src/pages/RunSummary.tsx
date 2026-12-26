@@ -134,6 +134,7 @@ import {
   type RunHistory,
   type StreakChange,
 } from "@/lib/postMoments";
+import { keepReward, rewardIn } from "@/lib/lastReward";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import {
   RUN_NAME_MAX,
@@ -1823,13 +1824,34 @@ export default function RunSummary() {
       /* A run's page opened next ranks against the history with this run
          in it, without reading it again. */
       holdPlacedRun(user.uid, placedRun);
+      const firstRun = isFirstOfSport(earlierSessionRef.current, "run");
+      const moments = runPostMoments(
+        { distance, bestEfforts },
+        finishedRun.moments ?? undefined
+      );
+      /* Home says a first or a best once more tomorrow. */
+      const rewarded = isInvalid ? null : rewardIn(moments, firstRun);
+      keepReward(
+        user.uid,
+        saveRunId,
+        rewarded && {
+          sport: "run",
+          day: runDay(finishedRun),
+          ...rewarded,
+          secondsBefore:
+            rewarded.best?.kind === "fastestEffort"
+              ? (finishedRun.moments?.history?.fastestSeconds[
+                  rewarded.best.meters
+                ] ?? null)
+              : null,
+          meters: distance,
+          seconds: elapsed,
+        }
+      );
       setFinishFacts({
-        moments: runPostMoments(
-          { distance, bestEfforts },
-          finishedRun.moments ?? undefined
-        ),
+        moments,
         history: finishedRun.moments?.history ?? null,
-        firstOfSport: isFirstOfSport(earlierSessionRef.current, "run"),
+        firstOfSport: firstRun,
         /* Your top three (Run29), against the whole history only, as the
            post's bests are claimed. */
         placings:

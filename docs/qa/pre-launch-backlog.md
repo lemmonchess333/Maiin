@@ -690,23 +690,18 @@ The lift's saved finish draws Home's seven week segments under its
 figure and line, the session's own segment filling in once from the left
 (`WeekSegment`'s `arriving`, `ds-segment-fill`; no glow, DS11 call 3),
 with Home's counts and "Next: …" as their caption (`FinishWeek`, read once
-after the save by `useSessionWeek`). The weekly recap's first slide opens
-on the reviewed week's bars, which rise once a day after the day before
-(`RecapWeek`, `ds-bar-rise`), says "2 more than the week before" or "As
-many as the week before" under the sessions, and docks its verdict and
-button at the slide's foot. The unit tests drive both on jsdom and the
+after the save by `useSessionWeek`). The weekly review's bars, which rose once
+the same way, went on 26 December 2026: its first page is a photograph
+with the week's figures and sessions (§14bd). The unit tests drive both on jsdom and the
 captures were WebKitGTK; only a phone shows the motion's cost.
 
-- [ ] **The segment fills and the bars rise at 60 Hz.** On an iPhone, save
-      a lift, then open last week's review. Passing: the finish's segment
-      for today fills from its left edge in about half a second and the
-      recap's bars rise one day after another from Monday, neither
-      dropping a frame nor jumping at its end, and nothing else on either
-      screen moves with them.
-- [ ] **Both still under Reduce Motion.** Turn on Settings › Accessibility
+- [ ] **The segment fills at 60 Hz.** On an iPhone, save a lift. Passing:
+      the finish's segment for today fills from its left edge in about half
+      a second, without dropping a frame or jumping at its end, and nothing
+      else on the screen moves with it.
+- [ ] **Still under Reduce Motion.** Turn on Settings › Accessibility
       › Motion › Reduce Motion and repeat. Passing: today's segment is
-      drawn filled from the first frame and never shows empty first, the
-      recap's bars stand at their heights from the first frame, and
+      drawn filled from the first frame and never shows empty first, and
       nothing on the finish glows.
 - [ ] **The week after each kind of lift.** Save a lift from Train's plan,
       a saved routine and an empty workout. Passing: each finish shows the
@@ -9528,3 +9523,26 @@ what only an iPhone outdoors, or two real accounts, can answer.
 - [ ] **VoiceOver on the six.** Passing: the sync line, the three answers and
       the zone's size are each read with what they do; what happened after an
       answer is spoken once; the page finding GPS says when it is found.
+
+## Home's word for the person, and the week told full screen (§14bd, 26 December 2026)
+
+The missed day, the week's review and the day after a first or a best. Walked in
+a browser through eight weeks of one account; these need a phone and real days.
+
+- [ ] **The morning after a missed day.** With a streak of three or more, log
+      nothing for a day and open Home the next. Passing: the flame is unlit and
+      still shows the kept number, the week card says "Keep your 3-day streak",
+      and logging a meal lights the flame at once with the missed day counted.
+- [ ] **Monday, with the app left open since Sunday.** Passing: Home's week card
+      opens with last week's photo, its name and its figures without being
+      reloaded; a tap tells the week; after "Looks good" the row is gone and the
+      small Weekly review link is there instead.
+- [ ] **The review's photograph on a phone.** Passing: it runs behind the
+      status bar, the clock stays readable, the page scrolls under the header
+      without a hard edge, and swiping between the three pages is smooth.
+- [ ] **The day after a best.** Beat a lift, then open Home the next day.
+      Passing: "Yesterday" and the lift by name with what it beat, the same
+      figures as the finish screen had; a tap opens that workout; the line is
+      gone once today has a session.
+- [ ] **VoiceOver on the week card.** Passing: the line is read as one link with
+      its three parts, then the week; the review announces "Week, 1 of 3".

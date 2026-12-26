@@ -201,7 +201,9 @@ describe("typography scale contracts", () => {
      Barlow now; these are the places a second face still belongs. */
   it("keeps Archivo to words over a photograph, medals and share cards", () => {
     const ALLOWED = new Set([
+      "components/home/HomeMomentRow.tsx",
       "components/home/SessionHero.tsx",
+      "components/review/ReviewOpening.tsx",
       "components/review/TrainingRecapStory.tsx",
       "components/share/ShareCardRenderer.tsx",
       "features/challenges/MedalArt.tsx",
@@ -227,7 +229,8 @@ describe("typography scale contracts", () => {
     visit(srcRoot);
     expect(found.sort()).toEqual([...ALLOWED].sort());
     // The stylesheet's one use is the title over a photograph: Home's,
-    // Train's and a month's recap.
+    // Train's, a month's recap and a week's, with the week's name beside
+    // its photograph on Home (§14bd).
     const uses = readFileSync(
       resolve(srcRoot, "styles/components.css"),
       "utf8"

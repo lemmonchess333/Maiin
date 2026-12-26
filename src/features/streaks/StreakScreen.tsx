@@ -143,20 +143,27 @@ export default function StreakScreen({
     longestStreak,
     allBadges,
     activeDates,
-    bridgedDates,
-    restDates,
+    bridgedDates: liveBridged,
+    restDates: liveRest,
     loggedOn,
+    pickUp,
+    pickUpOff,
     loading,
     loadFailed,
     retryLoad,
   } = useStreaks();
+  /* The morning after a missed day the streak is unlit, and still the
+     number it was: one log today keeps it (`streakPickUp`). */
+  const shown = pickUp?.was ?? currentStreak;
+  const bridgedDates = pickUpOff?.bridgedDates ?? liveBridged;
+  const restDates = pickUpOff?.restDates ?? liveRest;
   const known = !loading && !loadFailed;
   const titleId = useId();
   // Closed, it leaves the way it came (Home's `AnimatePresence`).
   const [present, left] = usePresence();
   const monthId = useId();
   const standing = streakStanding(
-    currentStreak,
+    shown,
     longestStreak,
     new Set(
       (allBadges ?? []).filter((badge) => badge.earnedAt).map((b) => b.id)
@@ -222,12 +229,12 @@ export default function StreakScreen({
     todayKey,
   });
   const longest =
-    standing.isLongest && currentStreak > 1
+    standing.isLongest && shown > 1
       ? "Your longest"
-      : standing.longest > currentStreak
+      : standing.longest > shown
         ? `Longest ${standing.longest} ${standing.longest === 1 ? "day" : "days"}`
         : null;
-  const words = chosen && dayWords(chosen, currentStreak);
+  const words = chosen && dayWords(chosen, currentStreak, pickUp?.will ?? null);
   const marks = (["logged", "rest", "off"] as const).filter((state) =>
     month.days.some((day) => day.state === state)
   );
@@ -303,15 +310,15 @@ export default function StreakScreen({
                     : "text-muted-foreground"
                 )}
               />
-              {currentStreak > 0 ? (
+              {shown > 0 ? (
                 <span
                   data-testid="streak-count"
                   className="text-display font-extrabold font-figure tabular-nums"
                 >
-                  {currentStreak.toLocaleString()}
+                  {shown.toLocaleString()}
                   <span className="font-sans text-h3 font-semibold text-muted-foreground">
                     {" "}
-                    {currentStreak === 1 ? "day" : "days"}
+                    {shown === 1 ? "day" : "days"}
                   </span>
                 </span>
               ) : (
@@ -551,7 +558,7 @@ export default function StreakScreen({
                     a new best and nothing else (`flameTiers.ts`). */}
                 {standing.next && !badgeEarned && (
                   <ProgressRing
-                    pct={currentStreak / standing.next.days}
+                    pct={shown / standing.next.days}
                     color={dataColour("lifting")}
                     size={46}
                     strokeWidth={2.5}
@@ -572,7 +579,7 @@ export default function StreakScreen({
               </span>
               {known && (
                 <span className="block text-sm text-muted-foreground">
-                  {nextBadgeLine(standing, currentStreak)}
+                  {nextBadgeLine(standing, shown)}
                 </span>
               )}
             </span>

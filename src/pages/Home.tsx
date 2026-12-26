@@ -14,6 +14,8 @@ import { lbToKg, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
+import { useHomeMoment } from "@/hooks/useHomeMoment";
+import HomeMomentRow from "@/components/home/HomeMomentRow";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
 import { returnRunTemplateId } from "@/features/program/runReturn";
 import {
@@ -257,6 +259,7 @@ export default function Home() {
     hasLoggedToday,
     loading: streakLoading,
     loadFailed: streakLoadFailed,
+    pickUp: streakPickUp,
     newBadge,
     dismissNewBadge,
   } = useStreaks();
@@ -1202,6 +1205,20 @@ export default function Home() {
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
     !!programState &&
     !raceWeekBuilding;
+  // The one line about the person at the head of the week card, on the days
+  // there is one (`homeMoment.ts`).
+  const { moment: homeMoment, waiting: momentWaiting } = useHomeMoment({
+    ready: showWeekStrip,
+    todayKey,
+    uid: homeVisitUid,
+    profile,
+    programState,
+    workouts,
+    workoutsLoading,
+    workoutsFailed,
+    runs: savedRuns,
+    runsLoading: savedRunsLoading,
+  });
   const retryTraining = () => {
     retryProgram();
     if (workoutsFailed) refreshWorkouts?.();
@@ -1514,7 +1531,9 @@ export default function Home() {
             aria-label={
               streak > 0
                 ? `${streak}-day streak, show the days`
-                : "Streak history and badges"
+                : streakPickUp
+                  ? `${streakPickUp.was}-day streak, log today to keep it, show the days`
+                  : "Streak history and badges"
             }
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
@@ -1617,6 +1636,7 @@ export default function Home() {
                       session={session}
                       liftReadiness={liftReadiness}
                       runReadiness={runReadiness}
+                      offerEasier={homeMoment?.kind === "streak"}
                       unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
                       todayKey={todayKey}
                       liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
@@ -1657,7 +1677,7 @@ export default function Home() {
           it last had, or a plain week's before it has been drawn: without
           it the card arrived under the hero and pushed the food card down
           its whole height. */}
-          {heroPlaceholder && !showWeekStrip && (
+          {((heroPlaceholder && !showWeekStrip) || momentWaiting) && (
             <div
               aria-hidden="true"
               className="rounded-xl bg-muted motion-safe:animate-pulse"
@@ -1668,7 +1688,7 @@ export default function Home() {
           {/* The week folds into the hero (DS4 call 5): a card one step down
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
-          {showWeekStrip && (
+          {showWeekStrip && !momentWaiting && (
             <m.div variants={pageItemVariant} className="space-y-3">
               {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
             Isolated in a SectionErrorBoundary so a data-shape bug here
@@ -1685,7 +1705,14 @@ export default function Home() {
                     className: "space-y-2 px-4 pt-3.5 pb-3",
                   })}
                 >
+                  {homeMoment && (
+                    <HomeMomentRow
+                      moment={homeMoment}
+                      onOpenStreak={() => setStreakOpen(true)}
+                    />
+                  )}
                   <WeekSessions
+                    brief={homeMoment !== null}
                     done={weekSessionCount.done}
                     of={weekSessionCount.of}
                     extra={weekSessionCount.extra}
@@ -1706,16 +1733,20 @@ export default function Home() {
                   neither renders anything so no orphan hairline divider sits
                   at the bottom of the week card. */}
                   <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
-                    <SectionErrorBoundary sectionName="week-summary">
-                      <WeekSummary
-                        counts={weekCounts}
-                        runner={planKind.runs}
-                        foodPending={mealsLoading && !mealsError}
-                      />
-                    </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="weekly-review-entry">
-                      <WeeklyReviewEntry />
-                    </SectionErrorBoundary>
+                    {!homeMoment && (
+                      <SectionErrorBoundary sectionName="week-summary">
+                        <WeekSummary
+                          counts={weekCounts}
+                          runner={planKind.runs}
+                          foodPending={mealsLoading && !mealsError}
+                        />
+                      </SectionErrorBoundary>
+                    )}
+                    {homeMoment?.kind !== "review" && (
+                      <SectionErrorBoundary sectionName="weekly-review-entry">
+                        <WeeklyReviewEntry />
+                      </SectionErrorBoundary>
+                    )}
                   </div>
                 </div>
                 <AnimatePresence>

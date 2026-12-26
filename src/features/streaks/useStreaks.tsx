@@ -67,6 +67,7 @@ import {
   plannedRestDays,
   type StreakPlan,
 } from "./restDays";
+import { keepStreakNote } from "./streakNote";
 
 export interface StreakData {
   /** The streak as shown: the today/yesterday rule, 0 when neither is active. */
@@ -722,6 +723,64 @@ export function streakAcross(
   };
 }
 
+/** A streak one log today would pick up again: what it was, and what it
+ *  would be with today in it. */
+export interface StreakPickUp {
+  was: number;
+  will: number;
+}
+
+/** The days off inside a streak to pick up, up to the last day logged, for
+ *  its calendar: the live span is empty that morning, and drew them as days
+ *  that broke it. Yesterday is not covered until today is logged. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function pickUpDaysOff(
+  activeDates: ReadonlySet<string>,
+  stored: StreakAnchor | null | undefined,
+  now: Date,
+  restDays: ReadonlySet<string> = NO_REST_DAYS
+): Pick<StreakSpan, "restDates" | "bridgedDates"> {
+  const todayKey = localDateString(now);
+  const { live } = computeStreakState(
+    new Set([...activeDates, todayKey]),
+    stored,
+    now,
+    restDays
+  );
+  const last = [...activeDates]
+    .filter((day) => day < todayKey)
+    .sort()
+    .at(-1);
+  const inside = (days: string[]) =>
+    days.filter((day) => last !== undefined && day < last);
+  return {
+    restDates: inside(live.restDates),
+    bridgedDates: inside(live.bridgedDates),
+  };
+}
+
+/**
+ * The streak a missed day has not ended yet, or null when there is none.
+ *
+ * On the morning after a day with nothing logged the live count is 0, and
+ * the flame said so, though one log today still keeps every day of it.
+ * `was` and `will` are the walk's own numbers without today and with it
+ * (`streakAcross`), so a screen offers only what the log will do: with the
+ * week's one covered day already spent, today starts a shorter streak, and
+ * there is nothing to pick up. Shown, never stored: the count, the evening
+ * reminder and the public profile read `currentStreak` as before.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function streakPickUp(
+  /** The live streak, 0 on such a morning. */
+  live: number,
+  withToday: { before: number; after: number } | null
+): StreakPickUp | null {
+  if (live > 0 || !withToday) return null;
+  const { before, after } = withToday;
+  return before > 0 && after > before ? { was: before, will: after } : null;
+}
+
 /** The certificate a stored document carries: its anchor fields, or the
  *  {currentStreak, lastActiveDate} pair a document from before them has. */
 function storedAnchorOf(
@@ -1186,6 +1245,22 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
         : null,
     [allLoaded, readFailed, activeDateSet, storedAnchor, todayKey, restDays]
   );
+  /* Yesterday was missed and today still keeps the streak. */
+  const pickUp = useMemo(
+    () => streakPickUp(currentStreak, streakWithDay(todayKey)),
+    [currentStreak, streakWithDay, todayKey]
+  );
+  const pickUpOff = useMemo(
+    () =>
+      pickUp &&
+      pickUpDaysOff(
+        activeDateSet,
+        storedAnchor,
+        parseLocalDate(todayKey),
+        restDays
+      ),
+    [pickUp, activeDateSet, storedAnchor, todayKey, restDays]
+  );
 
   // The food days (`foodDay.ts`): dates whose logged meals reach 800 kcal,
   // the days every screen counts. Feeds meal_prep_master, "Log all meals
@@ -1372,6 +1447,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     const keptThroughToStore = anchorToStore
       ? (keptThrough ?? anchorToStore.lastActiveDate)
       : (storedKeptThrough ?? null);
+    if (keptThroughToStore) keepStreakNote(uid, keptThroughToStore);
     const nextLongest = Math.max(
       currentStreak,
       anchor.streak,
@@ -1583,6 +1659,9 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       coversRestDays,
       loggedOn,
       streakWithDay,
+      pickUp,
+      /** The days off inside the streak `pickUp` is about. */
+      pickUpOff,
       hasLoggedToday,
       forgivenYesterday,
       backfillRescueStreak,
@@ -1614,6 +1693,8 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       coversRestDays,
       loggedOn,
       streakWithDay,
+      pickUp,
+      pickUpOff,
       hasLoggedToday,
       forgivenYesterday,
       backfillRescueStreak,

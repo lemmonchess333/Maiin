@@ -348,6 +348,24 @@ describe("useReviewEligibility", () => {
     expect(after.result.current.eligibility).toBe("unknown");
   });
 
+  it("never hands the old week's answer to the new one", async () => {
+    // Home, left open over Sunday night, settled its Monday on it.
+    seedFirestore({ "users/u1/workouts/a": { ...lift("2026-07-14", 80, 5) } });
+    const seen: string[] = [];
+    const view = renderHook(() => {
+      const now = useReviewEligibility();
+      seen.push(`${now.weekKey} ${now.eligibility}`);
+      return now;
+    });
+    await waitFor(() => expect(view.result.current.eligibility).toBe("none"));
+    vi.setSystemTime(new Date(2026, 6, 20, 7, 0, 0));
+    view.rerender();
+    await waitFor(() =>
+      expect(view.result.current.eligibility).toBe("eligible")
+    );
+    expect(seen).not.toContain("2026-07-13 none");
+  });
+
   it("is eligible when the reviewed week has any activity", async () => {
     seedFirestore({
       "users/u1/runs/r1": savedRunDoc("2026-07-07", { distance: 5000 }),
@@ -638,8 +656,8 @@ describe("performance docs are keyed by COMPUTE date, and read by range", () => 
 /* The recap's picture and "2 more than the week before" (owner, 29
    November 2026): the reviewed week day by day, and the week before
    counted by the same rules, Monday to Sunday in local time. */
-describe("useWeeklyReview — the week's days and the week before", () => {
-  it("hands the days of the reviewed week and how many more it had", async () => {
+describe("useWeeklyReview — the week's sessions and the week before", () => {
+  it("hands on the reviewed week's sessions and how many more it had", async () => {
     seedFirestore({
       // The week before: Monday 29 June to Sunday 5 July.
       "users/u1/workouts/b1": {
@@ -669,26 +687,20 @@ describe("useWeeklyReview — the week's days and the week before", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     const training = result.current.review!.training!;
-    expect(training.days.map((d) => d.day)).toEqual([
-      "2026-07-06",
-      "2026-07-07",
-      "2026-07-08",
-      "2026-07-09",
-      "2026-07-10",
-      "2026-07-11",
-      "2026-07-12",
+    // Two lifts and two runs, with no plan to be a part of.
+    expect(training.lifts?.done).toBe(2);
+    expect(training.runs?.count).toBe(2);
+    expect(training.ofPlanned).toBeNull();
+    // The sessions themselves, for the page's tiles, and the week's name.
+    expect(result.current.week?.workouts.map((w) => w.id).sort()).toEqual([
+      "w1",
+      "w2",
     ]);
-    // Monday's hour-long lift, Wednesday's half-hour lift and run, and
-    // Sunday's hour-long run are the week's longest days.
-    expect(training.days.map((d) => [d.lift, d.run])).toEqual([
-      [1, null],
-      [null, null],
-      [0.5, 0.5],
-      [null, null],
-      [null, null],
-      [null, null],
-      [null, 1],
+    expect(result.current.week?.runs.map((r) => r.id).sort()).toEqual([
+      "r1",
+      "r2",
     ]);
+    expect(result.current.week?.name.title).toBeTruthy();
     // Four sessions against the week before's two.
     expect(training.moreThanWeekBefore).toBe(2);
   });

@@ -203,7 +203,9 @@ test.describe("authenticated a11y invariants", () => {
     await page.goto("review");
     // The first card, not the spinner in front of it.
     await page
-      .getByRole("heading", { name: "Your week", exact: true })
+      .getByRole("heading", {
+        name: /^(Week \w+|(Last|Your|Your first) week)$/,
+      })
       .waitFor({ timeout: 20_000 });
     const found = await invariantOffences(page);
     expect(

@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/Button";
 import { withPlannedRest } from "@/lib/intervalRest";
 import { localDateString } from "@/lib/dateHelpers";
 import { Check, ChevronRight, Lock, Play } from "lucide-react";
+import EasierLink from "@/components/home/EasierLink";
 import HeroActions from "@/components/home/HeroActions";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
@@ -104,6 +105,7 @@ export default function RunCTACard({
   freeLine = null,
   variant = "hero",
   readiness = null,
+  offerEasier = false,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -141,6 +143,9 @@ export default function RunCTACard({
     easierSummary?: string;
     connectBody?: (() => Promise<void>) | null;
   } | null;
+  /** The morning after a missed day: the easy run is offered under the
+   *  name of a hard one, in place of its line (`EasierLink`). */
+  offerEasier?: boolean;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
 }) {
@@ -227,6 +232,24 @@ export default function RunCTACard({
     });
     navigate(startTarget);
   };
+  const easierTarget = readiness?.easierTarget;
+  const startEasier = easierTarget
+    ? function () {
+        unlockSpeech();
+        trackHomeEvent("home_card_tapped", {
+          card: "today_run",
+          action: "start",
+        });
+        navigate(easierTarget);
+      }
+    : null;
+  const easierFirst =
+    offerEasier &&
+    !!startEasier &&
+    startable &&
+    !inProgress &&
+    !locked &&
+    variant === "hero";
 
   const action =
     startable && inProgress ? (
@@ -265,6 +288,12 @@ export default function RunCTACard({
     ) : startable ? (
       variant === "hero" ? (
         <div className="space-y-3">
+          {easierFirst && (
+            <EasierLink
+              summary={readiness?.easierSummary}
+              onEasier={startEasier}
+            />
+          )}
           {readiness && (
             <ReadinessStrip
               readiness={readiness.today.readiness}
@@ -272,18 +301,7 @@ export default function RunCTACard({
               onFeel={readiness.today.setFeel}
               easierSummary={readiness.easierSummary}
               onConnectBody={readiness.connectBody ?? null}
-              onEasier={
-                readiness.easierTarget
-                  ? function () {
-                      unlockSpeech();
-                      trackHomeEvent("home_card_tapped", {
-                        card: "today_run",
-                        action: "start",
-                      });
-                      navigate(readiness.easierTarget!);
-                    }
-                  : null
-              }
+              onEasier={easierFirst ? null : startEasier}
             />
           )}
           {/* The screen's one full-width filled button is neutral (DS4,
@@ -346,7 +364,7 @@ export default function RunCTACard({
           : undefined
       }
       photo={runPhoto(tmpl?.type, day)}
-      line={line}
+      line={easierFirst ? null : line}
       action={action}
       preview={{
         label: openLabel,

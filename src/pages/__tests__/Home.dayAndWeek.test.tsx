@@ -27,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   streak: 0,
+  pickUp: null as { was: number; will: number } | null,
   profile: null as any,
   programState: null as any,
   workouts: [] as Array<{ id: string; date: string; exercises: unknown[] }>,
@@ -221,6 +222,7 @@ vi.mock("@/features/streaks/useStreaks", () => ({
   STREAK_WINDOW_DAYS: 90,
   useStreaks: () => ({
     currentStreak: h.streak,
+    pickUp: h.pickUp,
     activeDates: new Set<string>(),
     bridgedDates: [],
     restDates: [],
@@ -469,6 +471,7 @@ const WEDNESDAY = new Date(2026, 8, 30, 12, 0, 0);
 
 beforeEach(() => {
   h.streak = 0;
+  h.pickUp = null;
   h.profile = profileWith({});
   h.programState = programStateWith();
   h.workouts = [];
@@ -861,6 +864,59 @@ describe("Home — the streak flame (Mob1 call 4)", () => {
     expect(
       within(page).getByRole("link", { name: /^See your badges/ })
     ).toHaveAttribute("href", "/user/u1?badges=all");
+  });
+});
+
+describe("Home — the morning after a missed day", () => {
+  beforeEach(() => {
+    pinClock(WEDNESDAY);
+    h.pickUp = { was: 3, will: 5 };
+    h.profile = profileWith({ 1: "lift", 3: "lift", 5: "run" });
+    h.programState = programStateWith({
+      workouts: [workoutDay("Pull — Lat Focus")],
+    });
+  });
+
+  it("keeps the streak's number, and says what today makes of it", async () => {
+    renderHome();
+    const row = screen.getByRole("button", { name: /^Keep your 3-\u2060day streak/ });
+    expect(row).toHaveTextContent(/today to reach 5\sdays\./);
+    // The week is said once more, small: the row has the card's figure.
+    expect(screen.getByText("This week").parentElement).toHaveTextContent(
+      /^This week\s*0 of \d sessions?$/
+    );
+    expect(weekPart("food")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: "3-day streak, log today to keep it, show the days",
+      })
+    ).toBeInTheDocument();
+    fireEvent.click(row);
+    expect(
+      await screen.findByRole("dialog", { name: "Your streak" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers the easier session under the name, once", () => {
+    renderHome();
+    const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+    fireEvent.click(
+      within(hero).getByRole("button", { name: /^Go easier today/ })
+    );
+    expect(screen.getByTestId("location")).toHaveTextContent("easier");
+  });
+
+  it("is an ordinary day again once today has a session", () => {
+    h.workouts = [
+      {
+        id: "w1",
+        date: localDateString(WEDNESDAY),
+        exercises: [],
+      },
+    ];
+    renderHome();
+    expect(document.querySelector("[data-home-moment]")).toBeNull();
+    expect(weekPart("food")).toBe("Food logged 0 of 7 days");
   });
 });
 

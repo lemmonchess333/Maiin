@@ -19,6 +19,7 @@ import {
 } from "@/lib/homeHero";
 import type { LiftUnit } from "@/lib/liftLoad";
 import InProgressStrip from "@/components/session/InProgressStrip";
+import EasierLink from "@/components/home/EasierLink";
 import HeroActions from "@/components/home/HeroActions";
 import SessionHero from "@/components/home/SessionHero";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
@@ -66,6 +67,7 @@ export default function LiftCTACard({
   unit = "kg",
   variant = "hero",
   readiness = null,
+  offerEasier = false,
   lastSetsOf,
 }: {
   nextWorkout: {
@@ -106,6 +108,9 @@ export default function LiftCTACard({
     easierTarget: string;
     easierSummary: string;
   } | null;
+  /** The morning after a missed day: the easier session is offered under
+   *  the name, in place of the line (`EasierLink`). */
+  offerEasier?: boolean;
   /** Last time's counted sets for each lift, as Train's "Last:" line
    *  reads them (`lastSetsBySlot` over the saved workouts). */
   lastSetsOf: LastSetsOf;
@@ -165,6 +170,23 @@ export default function LiftCTACard({
     });
     navigate(startTarget);
   };
+  const startEasier =
+    readiness &&
+    function () {
+      /* A plain "start": nothing variant- or reason-shaped enters
+         analytics (easierToday.ts, Privacy). */
+      trackHomeEvent("home_card_tapped", {
+        card: "today_workout",
+        action: "start",
+      });
+      navigate(readiness.easierTarget);
+    };
+  const easierFirst =
+    offerEasier &&
+    !!startEasier &&
+    state === "planned" &&
+    !inProgress &&
+    variant === "hero";
 
   const action =
     state === "planned" && inProgress ? (
@@ -183,6 +205,12 @@ export default function LiftCTACard({
     ) : state === "planned" ? (
       variant === "hero" ? (
         <div className="space-y-3">
+          {easierFirst && (
+            <EasierLink
+              summary={readiness?.easierSummary}
+              onEasier={startEasier}
+            />
+          )}
           {readiness && (
             <ReadinessStrip
               readiness={readiness.today.readiness}
@@ -190,15 +218,7 @@ export default function LiftCTACard({
               onFeel={readiness.today.setFeel}
               easierSummary={readiness.easierSummary}
               onConnectBody={readiness.connectBody ?? null}
-              onEasier={function () {
-                /* A plain "start": nothing variant- or reason-shaped
-                   enters analytics (easierToday.ts, Privacy). */
-                trackHomeEvent("home_card_tapped", {
-                  card: "today_workout",
-                  action: "start",
-                });
-                navigate(readiness.easierTarget);
-              }}
+              onEasier={easierFirst ? null : startEasier}
             />
           )}
           {/* The screen's one full-width filled button is neutral (DS4,
@@ -255,7 +275,7 @@ export default function LiftCTACard({
         title,
         muscleGroups,
       })}
-      line={line}
+      line={easierFirst ? null : line}
       action={action}
       preview={{
         label: openLabel,

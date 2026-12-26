@@ -1093,11 +1093,19 @@ export const FEATURES: Feature[] = [
     route: "/review",
     steps: [
       { goto: "review" },
-      { see: { role: "heading", name: "Your week", exact: true } },
+      // The week by its name, or "Your week" with no training in it.
+      {
+        see: {
+          role: "heading",
+          name: /^(Week \w+|(Last|Your|Your first) week)$/,
+        },
+      },
+      { see: { role: "button", name: "Looks good" } },
     ],
     expected:
-      "Last week's recap, card by card, ending where the week ahead is " +
-      "agreed.",
+      "Last week's recap, page by page: its name, its numbers and its " +
+      "sessions on a photograph, the muscles its lifts worked, and the " +
+      "week ahead, where it is agreed.",
   },
   {
     id: "upgrade",

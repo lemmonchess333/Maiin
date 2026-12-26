@@ -181,7 +181,9 @@ export function streakDatesLine({
  *  under its date, or null when what was logged says it. */
 export function dayWords(
   day: Pick<StreakCalendarDay, "state" | "isToday">,
-  streak: number
+  streak: number,
+  /** What logging today makes a streak that missed yesterday. */
+  pickUp: number | null = null
 ): string | null {
   switch (day.state) {
     case "logged":
@@ -193,6 +195,8 @@ export function dayWords(
     default:
       if (!day.isToday) return "Nothing logged.";
       // An open day, never a warning (Streak1).
+      if (pickUp)
+        return `Log a lift, run or meal today to reach ${pickUp} days.`;
       return streak > 0
         ? "Nothing logged yet."
         : "Log a workout, a run or a meal and your streak starts.";

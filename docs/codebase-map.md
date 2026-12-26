@@ -357,7 +357,14 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   words are `homeHero.ts`'s) → the week card: WeekSessions over WeekStrip's
   seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
-  WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the
+  WeeklyReviewEntry (a link while a review waits). On a day with something
+  to say about the person the card opens with one line of it instead,
+  HomeMomentRow, and the summary steps aside: a streak that missed
+  yesterday, last week on a Monday until its review is opened, yesterday's
+  first or best. `homeMoment.ts` picks it and words it, `useHomeMoment.ts`
+  decides whether the card waits for it, and a first or a best is the
+  finish screen's own note (`lastReward.ts`), never worked out on Home
+  (§14bd) → DayPeekCard (the
   tapped day) →
   StarterDoneCard (the starter goal reached: Done, and what comes next
   offered once: Build to 5K, Keep fit or a 5K) →

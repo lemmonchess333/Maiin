@@ -1,11 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import RecapStory, { type RecapSlide } from "../RecapStory";
 
-const slide = (key: string): RecapSlide => ({
+afterEach(cleanup);
+
+const slide = (key: string, over: Partial<RecapSlide> = {}): RecapSlide => ({
   key,
   label: key,
   render: () => <p>{key}</p>,
+  ...over,
 });
 
 /* The review draws one loading card, then its cards. The bars' row used
@@ -38,5 +41,58 @@ describe("RecapStory — the bars' row holds its place", () => {
     expect(bars.className).toContain("h-[3px]");
     expect(bars.children).toHaveLength(3);
     expect(container.querySelectorAll("[data-seen]")).toHaveLength(1);
+  });
+});
+
+/* A page on a photograph has it run up under the header, which then wears
+   the photograph's dark whatever the theme, and a page without one is the
+   page it always was. */
+describe("RecapStory — a page on a photograph", () => {
+  const story = () =>
+    render(
+      <RecapStory
+        eyebrow="Last week"
+        slides={[
+          slide("week", {
+            photo: true,
+            action: <button type="button">Share</button>,
+          }),
+          slide("ahead"),
+        ]}
+        onClose={vi.fn()}
+      />
+    ).container;
+  const head = () => document.querySelector<HTMLElement>("[data-story-head]")!;
+  const cap = (page: string) =>
+    document.querySelector<HTMLElement>(
+      `section[aria-label^="${page}"] .story-cap`
+    )!;
+
+  it("draws the header over the photograph, and only there", () => {
+    story();
+    expect(head()).toHaveClass("dark", "on-photo");
+    expect(cap("week")).toHaveAttribute("data-on-photo", "shade");
+    expect(cap("ahead")).not.toHaveAttribute("data-on-photo");
+    expect(document.documentElement.dataset.cover).toBe("top");
+    fireEvent.click(screen.getByRole("button", { name: /next|ahead/i }));
+    expect(head()).not.toHaveClass("on-photo");
+    expect(document.documentElement.dataset.cover).toBeUndefined();
+  });
+
+  it("gives the page's own action a place beside Close", () => {
+    story();
+    const share = screen.getByRole("button", { name: "Share" });
+    expect(head()).toContainElement(share);
+    expect(head()).toContainElement(
+      screen.getByRole("button", { name: /^close/i })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /next|ahead/i }));
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+  });
+
+  it("hands the page back when it goes", () => {
+    story();
+    cleanup();
+    expect(document.documentElement.dataset.cover).toBeUndefined();
   });
 });

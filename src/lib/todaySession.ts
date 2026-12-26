@@ -385,13 +385,7 @@ export function todaySession(input: TodaySessionInput): TodaySession {
 
   return placeInProgress(input, {
     type,
-    restContext: {
-      fixedRest: profile?.defaultRestSeconds,
-      sessionMinutes: programState?.sessionMinutes,
-      ...(programState?.settings?.loadUnit
-        ? { loadUnit: programState.settings.loadUnit }
-        : {}),
-    },
+    restContext: plannedRestContext(profile, programState),
     lift: liftToday
       ? todayLift(programState, liftToday)
       : noWorkouts
@@ -746,6 +740,20 @@ function weekDayName(
     index ?? -1,
     workout.dayName
   );
+}
+
+/** How a session's timer will rest, which its minutes are priced with. */
+export function plannedRestContext(
+  profile: UserProfile | null,
+  programState: ProgramState | null
+): RestContext {
+  return {
+    fixedRest: profile?.defaultRestSeconds,
+    sessionMinutes: programState?.sessionMinutes,
+    ...(programState?.settings?.loadUnit
+      ? { loadUnit: programState.settings.loadUnit }
+      : {}),
+  };
 }
 
 /** Up to three of a workout's muscle groups, then "+ more". */
