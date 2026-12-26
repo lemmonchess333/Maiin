@@ -6,6 +6,7 @@ import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
+import { doneDayFill } from "./doneDayFill";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
@@ -41,9 +42,10 @@ function dayPlannedAllDone(day: LayoutDay): boolean {
  * day pickers (`1..6` rotation vs `M..S` calendar) with one calm weekly strip:
  *   - ONE solid selected circle, ink as Home's and Food's weeks draw it, so
  *     Today and Selected never visually fight each other.
- *   - Colour-coded sport dots below each circle: purple = lift, coral = run,
- *     both side-by-side = hybrid double day. A filled dot is a session done
- *     and a hollow one is still to do, on the pills under the days as well.
+ *   - A day done is a circle filled in its sport with a tick, as Home fills
+ *     its bars. Every other day keeps its number over sport dots: purple =
+ *     lift, coral = run, both = double day; filled is done, hollow is still
+ *     to do, on the pills under the days as well.
  *   - Compact overflow pills (`week.stillToDo`) when extra rotation lifts sit
  *     beyond the remaining lift days of the week.
  */
@@ -117,12 +119,7 @@ export default function UnifiedTrainWeekStrip({
             .filter(Boolean)
             .join(", ");
 
-          const doneTintClass =
-            hasLift && hasRun
-              ? "bg-primary/12"
-              : hasRun
-                ? "bg-running/12"
-                : "bg-lifting/12";
+          const showsDone = allDone && !isSelected;
 
           return (
             <div
@@ -174,6 +171,7 @@ export default function UnifiedTrainWeekStrip({
                 className="@container flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95] transition-transform"
               >
                 <span
+                  data-day-done={showsDone || undefined}
                   className={cn(
                     // A seventh of the row at most, and the number half of
                     // that: at the largest text size on a small phone the
@@ -183,7 +181,7 @@ export default function UnifiedTrainWeekStrip({
                     isSelected
                       ? "bg-foreground text-background"
                       : allDone
-                        ? cn(doneTintClass, "text-foreground")
+                        ? doneDayFill({ lift: hasLift, run: hasRun })
                         : isToday
                           ? "border border-foreground/45 text-foreground"
                           : hasSession
@@ -191,9 +189,9 @@ export default function UnifiedTrainWeekStrip({
                             : "text-muted-foreground"
                   )}
                 >
-                  {allDone && !isSelected ? (
+                  {showsDone ? (
                     <Check
-                      className="size-4 max-w-[60%] text-foreground"
+                      className="size-4 max-w-[60%]"
                       strokeWidth={2.75}
                       aria-hidden="true"
                     />
@@ -205,7 +203,8 @@ export default function UnifiedTrainWeekStrip({
                   className="flex h-2 items-center justify-center gap-1"
                   aria-hidden="true"
                 >
-                  {hasLift && (
+                  {/* A filled day has said its sport. */}
+                  {hasLift && !showsDone && (
                     <span
                       data-sport-dot="lift"
                       className={cn(
@@ -218,7 +217,7 @@ export default function UnifiedTrainWeekStrip({
                       )}
                     />
                   )}
-                  {hasRun && (
+                  {hasRun && !showsDone && (
                     <span
                       data-sport-dot="run"
                       className={cn(

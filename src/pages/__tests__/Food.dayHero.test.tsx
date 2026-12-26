@@ -112,7 +112,9 @@ vi.mock("@/components/food/FoodHeroCard", () => ({
 vi.mock("@/components/food/HeroDrillDownSheet", () => ({
   default: () => null,
 }));
-vi.mock("@/components/food/FoodTimeline", () => ({ default: () => null }));
+vi.mock("@/components/food/FoodTimeline", () => ({
+  default: () => <div data-testid="diary" />,
+}));
 vi.mock("@/components/ManualFoodLogger", () => ({
   ManualFoodLogger: () => null,
 }));
@@ -156,10 +158,11 @@ describe("Food — one day at a time", () => {
     );
   });
 
-  /* The offer changes the target from now on, so it is asked under today's
-     wheel and no other day's. Read from the page's source alone, it could
-     have gone from the screen with every test passing. */
-  it("asks about the daily target under today's wheel, and on no other day", () => {
+  /* The offer changes the target from now on, so it is asked on today and no
+     other day. Read from the page's source alone, it could have gone from
+     the screen with every test passing. It is under the diary: above it, it
+     took the day's meals off the first screen (§14ay). */
+  it("asks about the daily target under today's diary, and on no other day", () => {
     api.offer = {
       planned: { runs: 5, runKm: 65, liftDays: 0, sessionMinutes: null },
       from: "moderate",
@@ -178,7 +181,7 @@ describe("Food — one day at a time", () => {
     const asked = offer();
     expect(asked).toBeInTheDocument();
     expect(
-      screen.getByTestId("day-hero").compareDocumentPosition(asked!) &
+      screen.getByTestId("diary").compareDocumentPosition(asked!) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     act(() => {

@@ -1413,13 +1413,16 @@ export default function ProgrammeRunSection({
   const selectedRunMeta: string[] = (() => {
     if (!selectedTemplate) return [];
     const meta: string[] = [];
-    // Run21 (5): a long run's minutes at the runner's own pace.
+    // Run21 (5): a long run's minutes at the runner's own pace. The distance
+    // and the minutes are two facts, as Home's hero has them, so the line can
+    // break between them: as one they ran out of the card at large text.
     meta.push(
-      runDoseLine(
+      ...runDoseLine(
         selectedTemplate,
         longRunPaceSPerKm(profile, programState?.runPlan),
-        plannedIntervalPaceSPerKm(profile.runFitness)
-      )
+        plannedIntervalPaceSPerKm(profile.runFitness),
+        unit
+      ).split(" · ")
     );
     if (selectedPaceLabel) meta.push(selectedPaceLabel);
     meta.push(...selectedHrItems);

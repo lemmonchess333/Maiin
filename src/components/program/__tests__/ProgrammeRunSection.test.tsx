@@ -44,6 +44,7 @@ import {
 } from "@/lib/dateHelpers";
 import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { UserProfile } from "@/lib/auth";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 import { generateSchedule } from "@/lib/scheduleUtils";
 import { formatDayMonth } from "@/utils/formatters";
 import { withStartOnArrival } from "@/features/run/startOnArrival";
@@ -1401,10 +1402,41 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       },
     } as Partial<UserProfile>);
     expect(metaLine()).toMatch(/^15 km · about 100 min\b/);
+    // Two facts, so the line breaks between them: as one unbreaking fact the
+    // minutes ran out of the card at twice the text size on a small phone.
+    const whole = Array.from(document.querySelectorAll(".whitespace-nowrap"));
+    const facts = whole.map((el) => el.textContent);
+    expect(facts).toContain("15 km");
+    expect(facts).toContain("about 100 min");
     confirmed.unmount();
     renderToday({});
     expect(metaLine()).toMatch(/^15 km\b/);
     expect(metaLine()).not.toMatch(/about \d+ min/);
+  });
+
+  it("gives today's long run in miles to a runner on miles", () => {
+    renderWith(
+      <DistanceUnitContext value="mi">
+        <ProgrammeRunSection
+          {...commonProps()}
+          profile={makeProfile({})}
+          programState={makeProgramState([
+            makeRunDay({
+              id: "runday_long",
+              templateId: "long_15k",
+              status: "planned",
+              date: TODAY_KEY,
+              dayIndex: TODAY_DOW,
+            }),
+          ])}
+        />
+      </DistanceUnitContext>
+    );
+    const line = Array.from(document.querySelectorAll("p"))
+      .map((el) => el.textContent ?? "")
+      .find((text) => text.startsWith("Due today"));
+    expect(line).toContain("9.3 mi");
+    expect(line).not.toContain("15 km");
   });
 
   it("Run21 (3): today's run card says what it is, how it should feel, why and what to do", () => {

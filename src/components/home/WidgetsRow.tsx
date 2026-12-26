@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { ChevronRight, LayoutGrid, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEducationCard } from "@/components/EducationLaneProvider";
@@ -6,15 +6,17 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import IconButton from "@/components/ui/IconButton";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { useKeepAnswer, useLastAnswer } from "@/hooks/useLastAnswer";
 import { useSettledVisit } from "@/hooks/useSettledVisit";
-import { useUidForStorageKey } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
-import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { cn } from "@/lib/utils";
 
 /** By the third session the week, the streak and the food a widget shows
  *  have something in them. Sooner, it would offer three empty ones. */
 const SESSIONS_FIRST = 3;
+
+/** This phone's word that the row is due (`useLastAnswer`). */
+const WAITING = "tropos-widgets-waiting";
 
 /**
  * The widgets, offered once. The iPhone app ships three and no screen
@@ -31,8 +33,7 @@ const SESSIONS_FIRST = 3;
  */
 export default function WidgetsRow({ sessions }: { sessions: number }) {
   const { dismissed, dismiss } = useDismissOnce("tropos-widgets-offered");
-  const key = scopedKey("tropos-widgets-waiting", useUidForStorageKey());
-  const waiting = useMemo(() => readString(key) === "1", [key]);
+  const waiting = useLastAnswer(WAITING);
   const eligible = !dismissed && (sessions >= SESSIONS_FIRST || waiting);
   const { visible, decided } = useEducationCard({
     id: "widgets",
@@ -42,10 +43,7 @@ export default function WidgetsRow({ sessions }: { sessions: number }) {
   // The lane's last word, kept while it has none.
   const [turn, setTurn] = useState(visible || waiting);
   if (decided && turn !== visible) setTurn(visible);
-  useEffect(() => {
-    if (dismissed || (decided && !visible)) remove(key);
-    else if (visible) writeString(key, "1");
-  }, [dismissed, decided, visible, key]);
+  useKeepAnswer(WAITING, dismissed ? false : decided ? visible : null);
   const offers = useSettledVisit(eligible && turn);
   if (!offers || !eligible || !turn) return null;
   return (

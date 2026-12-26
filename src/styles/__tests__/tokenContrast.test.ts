@@ -25,6 +25,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, globSync } from "node:fs";
 import { resolve } from "node:path";
+import { doneDayFill } from "@/components/program/doneDayFill";
 
 const CSS = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
@@ -353,6 +354,34 @@ function tokenRgb(
     return null;
   }
 }
+
+describe("a day done in Train's week", () => {
+  it.each(
+    [
+      { lift: true, run: false },
+      { lift: false, run: true },
+      { lift: true, run: true },
+    ].flatMap((done) =>
+      (["light", "dark"] as const).map((theme) => ({ ...done, theme }))
+    )
+  )(
+    "white reads on its fill (lift $lift, run $run, $theme)",
+    ({ theme, ...done }) => {
+      const classes = doneDayFill(done);
+      expect(classes.split(" ")).toContain("text-white");
+      const fills = [
+        ...classes.matchAll(/(?:\bbg-|var\(--)((?:lifting|running)[\w-]*)/g),
+      ].map(([, token]) => token);
+      expect(fills).toHaveLength(Number(done.lift) + Number(done.run));
+      const block = theme === "light" ? lightBlock() : darkBlock();
+      for (const token of fills)
+        expect(
+          contrast([1, 1, 1], tokenRgb(block, token)!),
+          token
+        ).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
+  );
+});
 
 describe("Button variants — the label clears AA on its own surface", () => {
   it.each(

@@ -257,7 +257,35 @@ export function liftHeroLine(
   lastSetsOf: LastSetsOf
 ): HeroLine | null {
   const lead = heroLeadExercise(exercises);
-  if (!lead) return null;
+  return lead && liftLine(lead, exercises, unit, lastSetsOf).line;
+}
+
+/**
+ * What Train's lift card says under the day's name, right above the list of
+ * its exercises. The list's first row has the weight and last time, so the
+ * card says only what that row does not: a first session's step, and why
+ * the weight goes back up after a session the plan had lighter. Null on any
+ * other day. It is about the lift of that first row: the hero's, unless the
+ * person has moved another to the top.
+ */
+export function liftCardNote(
+  exercises: readonly HeroExercise[],
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf
+): string | null {
+  if (exercises.length === 0) return null;
+  const { line, note } = liftLine(exercises[0], exercises, unit, lastSetsOf);
+  return note ? line.detail : null;
+}
+
+/** One lift's line, and whether its detail is a step or a reason (`note`)
+ *  and not a comparison with last time. */
+function liftLine(
+  lead: HeroExercise,
+  exercises: readonly HeroExercise[],
+  unit: LiftUnit,
+  lastSetsOf: LastSetsOf
+): { line: HeroLine; note: boolean } {
   const last = lead.exerciseId
     ? lastTimeOf(
         lastSetsOf({
@@ -276,20 +304,26 @@ export function liftHeroLine(
       : `${lead.name} ${dose}`;
   if (!last || !finite(last.reps) || !(last.reps > 0) || reps === null) {
     if (weight > 0 && reps !== null)
-      return { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" };
+      return {
+        line: { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" },
+        note: true,
+      };
     const sets = exercises.reduce(
       (n, ex) => n + (finite(ex.sets) && ex.sets > 0 ? ex.sets : 0),
       0
     );
     return {
-      title: [
-        plural(exercises.length, "exercise", "exercises"),
-        ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
-      ].join(" · "),
-      detail: nothingToPick(exercises)
-        ? FIRST_BODYWEIGHT_STEP
-        : FIRST_LIFT_STEP,
-      mark: "lift",
+      line: {
+        title: [
+          plural(exercises.length, "exercise", "exercises"),
+          ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
+        ].join(" · "),
+        detail: nothingToPick(exercises)
+          ? FIRST_BODYWEIGHT_STEP
+          : FIRST_LIFT_STEP,
+        mark: "lift",
+      },
+      note: true,
     };
   }
   const lastWeight =
@@ -302,14 +336,23 @@ export function liftHeroLine(
     // is the person's own, and says so as any other does.
     const own = last.lighterThan;
     if (own && !own.climbing && diff > 0)
-      return { title, ...backTowards(weight, reps, own, unit) };
+      return {
+        line: { title, ...backTowards(weight, reps, own, unit) },
+        note: true,
+      };
     return {
-      title,
-      detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
-      mark: diff > 0 ? "up" : "down",
+      line: {
+        title,
+        detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
+        mark: diff > 0 ? "up" : "down",
+      },
+      note: false,
     };
   }
-  return { title, ...repsAgainst(reps, last.reps, timed) };
+  return {
+    line: { title, ...repsAgainst(reps, last.reps, timed) },
+    note: false,
+  };
 }
 
 /** Today's heavier weight after a session the plan had lighter, against the
