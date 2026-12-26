@@ -1,0 +1,8 @@
+// mx-post.mjs: the post's real map in both themes, and our share sheet in dark and light.
+import {browser} from "./lib.mjs";import fs from "node:fs";
+const A="/home/user/wt-mix/src/mix/assets/",N="/tmp/claude-0/s/300354795813/scratchpad/mix/now/",B="http://127.0.0.1:4310/Maiin/mix.html";
+const hold=t=>`new MutationObserver(()=>{const d=document.documentElement;if(d&&d.classList.contains("dark")!==${t==="dark"})d.classList.toggle("dark",${t==="dark"})}).observe(document,{attributes:true,subtree:true,childList:true,attributeFilter:["class"]})`;
+const b=await browser();
+await Promise.all([(async()=>{const p=await(await b.newContext({viewport:{width:393,height:852},deviceScaleFactor:2,bypassCSP:true})).newPage();p.on("console",m=>/error|warn/i.test(m.type())&&console.log(m.text().slice(0,140)));await p.goto(B+"?s=nowMap");await p.waitForFunction(()=>window.made,null,{timeout:50000}).catch(()=>console.log("no map"));const m=await p.evaluate(()=>window.made);if(m&&m.dark)for(const k of ["dark","light"])fs.writeFileSync(A+"post-"+k+".jpg",Buffer.from(m[k].split(",")[1],"base64"));console.log("map",typeof m,m==="none")})(),
+...["dark","light"].map(async t=>{const c=await b.newContext({viewport:{width:393,height:852},deviceScaleFactor:2,reducedMotion:"reduce"});await c.addInitScript(hold(t));const p=await c.newPage();await p.goto(B+"?s=nowShare&t="+t);await p.getByText("Make public").waitFor({timeout:30000});await p.addStyleTag({content:".firebase-emulator-warning{display:none!important}"});await p.waitForTimeout(1200);await p.screenshot({path:N+"share-"+t+".png",animations:"disabled"})})]);
+await b.close();console.log("done");

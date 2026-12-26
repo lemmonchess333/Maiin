@@ -12,7 +12,7 @@ const Knob = ({ children, className }: { children: ReactNode; className: string 
   <span className={cn("chip-edge absolute flex size-11 items-center justify-center rounded-full bg-card", className)}>{children}</span>
 );
 /* Our finish page: your own route, the distance, the week. */
-function Finish({ said, pop = 1 }: { said?: ReactNode; pop?: number }) {
+export function Finish({ said, pop = 1 }: { said?: ReactNode; pop?: number }) {
   const bars = ["lift", "run", "lift", "run", "lift", "run", "rest"];
   return (
     <>
