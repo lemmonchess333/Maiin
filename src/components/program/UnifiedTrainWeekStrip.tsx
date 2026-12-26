@@ -6,6 +6,7 @@ import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
+import { doneDayFill } from "./doneDayFill";
 
 const WEEKDAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
@@ -118,14 +119,6 @@ export default function UnifiedTrainWeekStrip({
             .filter(Boolean)
             .join(", ");
 
-          /* Filled in what was done, as Home's week fills its bars; a day
-             of both is half each. */
-          const doneClass =
-            hasLift && hasRun
-              ? "bg-[linear-gradient(90deg,hsl(var(--lifting))_50%,hsl(var(--running))_50%)]"
-              : hasRun
-                ? "bg-running"
-                : "bg-lifting";
           const showsDone = allDone && !isSelected;
 
           return (
@@ -188,7 +181,7 @@ export default function UnifiedTrainWeekStrip({
                     isSelected
                       ? "bg-foreground text-background"
                       : allDone
-                        ? cn(doneClass, "text-white")
+                        ? doneDayFill({ lift: hasLift, run: hasRun })
                         : isToday
                           ? "border border-foreground/45 text-foreground"
                           : hasSession

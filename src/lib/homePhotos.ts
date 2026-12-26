@@ -51,30 +51,32 @@ export const HOME_PHOTOS = {
 } as const satisfies Record<string, readonly string[]>;
 
 /**
- * How far down each photograph the short card is cut from, per cent of what
- * is left over (`object-position`). That card is a third of a phone's height
- * (`photo-hero--brief`: a lift on Train, a run's own page, the newest best)
- * and its words start two fifths of the way down, so each picture is cut to
- * leave the face above them. Everywhere else has one cut for all, 30%
- * (`.photo-hero__photo img`).
+ * How far down each photograph the words start on the short card, as a share
+ * of the picture's height: just under the face. That card is a third of a
+ * phone's height (`photo-hero--brief`: a lift on Train, a run's own page,
+ * the newest best), so there is no room to guess:
+ * the picture is slid until this line meets the top of the words, whatever
+ * the card's width and however many lines the words take (the rule beside
+ * `--card-cut`, styles/components.css). Everywhere else has one cut for
+ * all, 30% (`.photo-hero__photo img`).
  */
 export const CARD_CUT: Readonly<Record<string, number>> = {
-  [fullKettlebell]: 36,
-  [legsBack]: 15,
-  [legsDeadlift]: 20,
-  [legsFront]: 18,
-  [pullRow]: 22,
-  [pullUp]: 34,
-  [pushDumbbell]: 62,
-  [pushIncline]: 48,
-  [runCityNight]: 45,
-  [runIntervals]: 36,
-  [runLong]: 30,
-  [runNightCrew]: 48,
-  [runRace]: 46,
-  [runStoneSteps]: 30,
-  [runStreetCrew]: 46,
-  [runTempo]: 36,
+  [fullKettlebell]: 0.385,
+  [legsBack]: 0.289,
+  [legsDeadlift]: 0.325,
+  [legsFront]: 0.295,
+  [pullRow]: 0.345,
+  [pullUp]: 0.376,
+  [pushDumbbell]: 0.54,
+  [pushIncline]: 0.43,
+  [runCityNight]: 0.374,
+  [runIntervals]: 0.365,
+  [runLong]: 0.33,
+  [runNightCrew]: 0.409,
+  [runRace]: 0.449,
+  [runStoneSteps]: 0.3,
+  [runStreetCrew]: 0.445,
+  [runTempo]: 0.33,
 };
 
 type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";

@@ -17,7 +17,7 @@ import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
  * The activity level offer (whole-app grill Q31): last week's steps
  * disagree with the activity level the calorie target assumes, so Food
  * offers the level they fall in, with the target it sets, under the
- * wheel that shows the target. One tap takes it; "Keep" leaves the level
+ * diary (§14ay). One tap takes it; "Keep" leaves the level
  * and the offer stays away for 30 days (Q5: a big change is offered).
  * The plan's own offer draws the same card (`PlanLevelOfferCard`).
  */

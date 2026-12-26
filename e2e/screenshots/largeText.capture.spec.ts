@@ -1350,7 +1350,8 @@ test.describe("large text", () => {
       });
       await ready(page, add);
       await measure(page, "empty-workout", width, found, () =>
-        // Its suggestions' names keep room for their longest word.
+        // Its suggestions' names keep room for their longest word, and the
+        // line between two rows starts where the names do.
         page
           .getByRole("button", { name: /^Add (?!exercise$)/ })
           .evaluateAll((rows) =>
@@ -1359,9 +1360,19 @@ test.describe("large text", () => {
               name.style.overflowWrap = "normal";
               const cut = name.scrollWidth - name.clientWidth;
               name.style.overflowWrap = "";
-              return cut > 1
-                ? [`"${name.textContent}" breaks a word, ${cut}px short`]
-                : [];
+              const li = row.closest("li")!;
+              const line =
+                li.getBoundingClientRect().left +
+                parseFloat(getComputedStyle(li, "::after").left);
+              const off = Math.round(line - name.getBoundingClientRect().left);
+              return [
+                ...(cut > 1
+                  ? [`"${name.textContent}" breaks a word, ${cut}px short`]
+                  : []),
+                ...(li.nextElementSibling && Math.abs(off) > 1
+                  ? [`the line under "${name.textContent}" is ${off}px off`]
+                  : []),
+              ];
             })
           )
       );

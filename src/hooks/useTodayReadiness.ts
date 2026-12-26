@@ -130,29 +130,28 @@ export function useTodayReadiness(
     todayLoadsLegs ? (uid ?? undefined) : undefined,
     runWindow
   );
-  /* A run the phone already holds is said at once. Held for the server's
-     answer, the line came in about a second after Home was drawn and pushed
-     the session's name up. Only its absence waits for the server, and
-     nothing is said of that. */
+  /* Said once the server has confirmed the runs, as Train's advice is
+     (`useEasierTodayRecommendation`): a run read from the phone's copy alone
+     would have Home advise an easier session while Train said nothing. */
   const hardRunYesterday = useMemo(() => {
-    if (!todayLoadsLegs) return false;
+    if (!todayLoadsLegs || !queriedRuns.evidenceReady) return false;
     return queriedRuns.items.some(
       (run) =>
         isVolumeEligible(run) &&
         runEvidenceDate(run) === yesterday &&
         isHardRun(run)
     );
-  }, [todayLoadsLegs, queriedRuns.items, yesterday]);
+  }, [todayLoadsLegs, queriedRuns.evidenceReady, queriedRuns.items, yesterday]);
 
   const hardRunToday = useMemo(() => {
-    if (!todayLoadsLegs) return false;
+    if (!todayLoadsLegs || !queriedRuns.evidenceReady) return false;
     return queriedRuns.items.some(
       (run) =>
         isVolumeEligible(run) &&
         runEvidenceDate(run) === today &&
         isHardRun(run)
     );
-  }, [todayLoadsLegs, queriedRuns.items, today]);
+  }, [todayLoadsLegs, queriedRuns.evidenceReady, queriedRuns.items, today]);
 
   // Only open a minimal two-day workout listener when today has a hard
   // run AND the caller did not already supply `recentWorkouts`.

@@ -166,8 +166,37 @@ function shade(selector: string): { alpha: number; px: number | null }[] {
    left out; its words are a run's, whose facts take two lines. */
 const HOME = { W: 390, H: 549, WORDS: 197 };
 const CARD = { W: 358, H: 388, WORDS: 245 };
-/* The short card's, a third of the height, each photograph at its own cut. */
+/* The short card's, a third of the height, each photograph slid to its own cut:
+   with its name and button, and with a first session's step under the name
+   on one line and on two ("Pick a weight you could lift 3 more times than
+   the reps ask."). WORDS is `--cover-words`, the foot's 16 px in it. */
 const BRIEF = { W: 358, H: 270, WORDS: 162 };
+const STEP = { W: 358, H: 270, WORDS: 190 };
+const TWO_LINE_STEP = { W: 358, H: 270, WORDS: 210 };
+/* The same card on the smallest phone and on the iPhone Duo open. */
+const SMALL = { W: 288, H: 240, WORDS: 162 };
+const SMALL_STEP = { W: 288, H: 266, WORDS: 210 };
+const DUO = { W: 480, H: 240, WORDS: 162 };
+const DUO_STEP = { W: 480, H: 266, WORDS: 190 };
+const LIFT_CARDS = [
+  BRIEF,
+  STEP,
+  TWO_LINE_STEP,
+  SMALL,
+  SMALL_STEP,
+  DUO,
+  DUO_STEP,
+];
+
+/** How far up a lift's photograph is slid on the card, px: the stylesheet's
+ *  `object-position` beside `--card-cut`. */
+function slid({ W, H, WORDS }: typeof HOME, cut: number): number {
+  const picture = W * 1.4;
+  return -Math.min(
+    0,
+    Math.max(H - Math.max(WORDS, 162) - cut * picture, H - picture)
+  );
+}
 const SAFE_TOP = 47;
 const GROUND = [14, 14, 17];
 
@@ -209,6 +238,7 @@ describe("the words on them", () => {
   const homeWords = HOME.H - HOME.WORDS;
   const cardWords = CARD.H - CARD.WORDS;
   const briefWords = BRIEF.H - BRIEF.WORDS;
+  const isLift = (size: typeof HOME) => LIFT_CARDS.includes(size);
   const PAGES: [string, typeof HOME, Line[]][] = [
     [
       "Home",
@@ -238,6 +268,18 @@ describe("the words on them", () => {
         ["the title", white, 3, briefWords + 28, briefWords + 86, 16, 342],
       ],
     ],
+    ...[STEP, TWO_LINE_STEP].map((size): [string, typeof HOME, Line[]] => {
+      const words = size.H - size.WORDS;
+      return [
+        `Train's lift with a step (${size.WORDS} px of words)`,
+        size,
+        [
+          ["the facts", white, 4.5, words - 1, words + 22, 16, 300],
+          ["the title", white, 3, words + 28, words + 86, 16, 342],
+          ["the step", quiet, 4.5, words + 90, size.H - 76, 16, 342],
+        ],
+      ];
+    }),
   ];
 
   it("reads the shades' stops from the stylesheet", () => {
@@ -255,6 +297,15 @@ describe("the words on them", () => {
     expect(css).toContain("min-height: clamp(340px, 46svh, 420px);");
     expect(css).toContain("min-height: clamp(240px, 32svh, 300px);");
     expect(css).toContain("height: calc(var(--cover-words, 230px) + 84px);");
+    // What the smallest phone's and the Duo's steps make of the height.
+    expect(css).toMatch(
+      /\.photo-hero--brief \{\s*min-height: [^;]*;\s*padding-top: 56px;/
+    );
+    expect(css).toMatch(/\.photo-hero--brief \{\s*padding-top: 76px;/);
+    // What `slid` works out.
+    expect(css.replace(/\s+/g, " ")).toContain(
+      "object-position: 50% min( 0px, max( 100cqh - max(var(--cover-words, 162px), 162px) - var(--card-cut) * 140cqw, 100cqh - 140cqw ) );"
+    );
     expect(css).toMatch(
       /\.photo-hero--card > \.photo-hero__photo::after \{[^}]*background: none;/
     );
@@ -270,18 +321,70 @@ describe("the words on them", () => {
     const sessions = Object.values(trained).flat().map(name);
     expect([...cuts.keys()].sort()).toEqual([...new Set(sessions)].sort());
     expect(rest.map(name).some((photo) => cuts.has(photo))).toBe(false);
+    expect(Object.keys(FACES)).toHaveLength(cuts.size - 1);
   });
+
+  /** Where the face is in each photograph, as shares of its height: the
+   *  brow, and the mouth. The pull-up is taken from behind. On the
+   *  kettlebell's it is at the right-hand edge, beside the facts and above
+   *  the name. */
+  const FACES: Record<string, [brow: number, mouth: number]> = {
+    "home-full-body-kettlebell": [0.31, 0.42],
+    "home-legs-back-squat": [0.185, 0.265],
+    "home-legs-deadlift": [0.22, 0.3],
+    "home-legs-front-squat": [0.18, 0.265],
+    "home-pull-dumbbell-row": [0.26, 0.345],
+    "home-push-dumbbell-press": [0.48, 0.525],
+    "home-push-incline-press": [0.32, 0.395],
+    "home-run-city-night": [0.26, 0.365],
+    "home-run-intervals": [0.265, 0.33],
+    "home-run-long-forest": [0.215, 0.31],
+    "home-run-night-crew": [0.295, 0.395],
+    "home-run-race-day": [0.335, 0.455],
+    "home-run-stone-steps": [0.195, 0.25],
+    "home-run-street-crew": [0.345, 0.415],
+    "home-run-tempo": [0.215, 0.305],
+  };
+
+  it.each(LIFT_CARDS)(
+    "keeps the face above the words on a card of $W by $H px, $WORDS px of words",
+    async (size) => {
+      for (const [photo, [brow, mouth]] of Object.entries(FACES)) {
+        const { width, height } = await sharp(
+          resolve(DIR, `${photo}.webp`)
+        ).metadata();
+        expect(height! / width!, photo).toBeCloseTo(1.4, 2);
+        const picture = size.W * 1.4;
+        const up = slid(size, cuts.get(name(`${photo}.webp`))!);
+        const top = size.H - size.WORDS;
+        const beside = photo === "home-full-body-kettlebell" ? 28 : 0;
+        // One picture on one phone has no more of itself to slide: the man
+        // lying down, with a two-line step at 320 px.
+        const atItsFoot = up === picture - size.H;
+        expect(atItsFoot, photo).toBe(
+          photo === "home-push-dumbbell-press" && size === SMALL_STEP
+        );
+        // The letters start 5 px under the top of their line.
+        if (!atItsFoot)
+          expect(mouth * picture - up, `${photo}: the mouth`).toBeLessThan(
+            top + beside + 5
+          );
+        // And the brow is not slid off the card's top.
+        expect(brow * picture - up, `${photo}: the brow`).toBeGreaterThan(-2);
+      }
+    }
+  );
 
   const cases = PAGES.flatMap(([page, size, lines]) =>
     files
-      .filter((file) => size !== BRIEF || cuts.has(name(file)))
+      .filter((file) => !isLift(size) || cuts.has(name(file)))
       .map((file) => [page, file, size, lines] as const)
   );
   it.each(cases)(
     "on %s are readable over the brightest of %s",
     async (page, file, size, lines) => {
       const { W, H, WORDS } = size;
-      const brief = size === BRIEF;
+      const brief = isLift(size);
       const runUp = brief ? 84 : 150;
       const image = sharp(resolve(DIR, file));
       const { width, height } = await image.metadata();
@@ -292,9 +395,9 @@ describe("the words on them", () => {
         .resize(w, h)
         .extract({
           left: Math.floor((w - W) / 2),
-          // `object-position: 50% 30%`, or the card's own cut
+          // `object-position: 50% 30%`, or the lift card's own cut
           top: Math.round(
-            ((h - H) * (brief ? cuts.get(name(file))! : 30)) / 100
+            brief ? slid(size, cuts.get(name(file))!) : (h - H) * 0.3
           ),
           width: W,
           height: H,

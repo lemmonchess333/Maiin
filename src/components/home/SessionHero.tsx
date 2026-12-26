@@ -106,6 +106,34 @@ export function HeroLineRow({
   );
 }
 
+/** One fact. One with a figure stays whole ("about 45 min"); one as long as a
+ *  heart rate zone may break after its first word ("Z5" over "166–184 bpm")
+ *  where it is wider than its line, at the largest text on a small phone. It
+ *  takes a line of its own first. */
+function HeroFact({ fact }: { fact: string }) {
+  if (!/\d/.test(fact))
+    return (
+      <span className="min-w-0">
+        <InlineNumerals>{fact}</InlineNumerals>
+      </span>
+    );
+  const space = fact.length < 14 ? -1 : fact.indexOf(" ");
+  if (space < 0)
+    return (
+      <span className="whitespace-nowrap">
+        <InlineNumerals>{fact}</InlineNumerals>
+      </span>
+    );
+  return (
+    <span className="min-w-0">
+      <InlineNumerals>{fact.slice(0, space + 1)}</InlineNumerals>
+      <span className="whitespace-nowrap">
+        <InlineNumerals>{fact.slice(space + 1)}</InlineNumerals>
+      </span>
+    </span>
+  );
+}
+
 /**
  * Hero metadata facts ("Back, biceps and more · about 45 min") where text
  * facts may wrap naturally while numeric facts stay whole, and a wrapped
@@ -140,11 +168,7 @@ export function HeroMeta({
           {items.map((item, i) =>
             i === 0 ? (
               <span key={item} className="max-w-full pl-[0.72em]">
-                <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
-                >
-                  <InlineNumerals>{item}</InlineNumerals>
-                </span>
+                <HeroFact fact={item} />
               </span>
             ) : (
               <span
@@ -158,11 +182,7 @@ export function HeroMeta({
                 >
                   {" · "}
                 </span>
-                <span
-                  className={/\d/.test(item) ? "whitespace-nowrap" : "min-w-0"}
-                >
-                  <InlineNumerals>{item}</InlineNumerals>
-                </span>
+                <HeroFact fact={item} />
               </span>
             )
           )}
@@ -299,10 +319,14 @@ export function PhotoHeroFrame({
     };
   }, [card, shown]);
   usePhotoCover(ref, words, card);
-  const cut = (src: string): CSSProperties | undefined =>
+  /** A lift's photograph on its short card, slid to its own cut. */
+  const cut = (src: string): { className?: string; style?: CSSProperties } =>
     brief && src in CARD_CUT
-      ? { objectPosition: `50% ${CARD_CUT[src]}%` }
-      : undefined;
+      ? {
+          className: "photo-hero__cut",
+          style: { "--card-cut": CARD_CUT[src] } as CSSProperties,
+        }
+      : {};
   return (
     <div
       ref={ref}
@@ -319,7 +343,7 @@ export function PhotoHeroFrame({
           <img
             key={`under-${under}`}
             src={under}
-            style={cut(under)}
+            {...cut(under)}
             alt=""
             draggable={false}
             data-shown=""
@@ -334,7 +358,7 @@ export function PhotoHeroFrame({
               if (img?.complete && img.naturalWidth > 0) setShown(photo);
             }}
             src={photo}
-            style={cut(photo)}
+            {...cut(photo)}
             alt=""
             draggable={false}
             decoding="async"
