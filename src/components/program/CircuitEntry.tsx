@@ -1,7 +1,9 @@
+import { cn } from "@/lib/utils";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { useId } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Timer } from "lucide-react";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { CIRCUIT_PATH } from "@/features/circuit/circuitPath";
 
@@ -54,11 +56,14 @@ export default function CircuitEntry({
       <Link
         to={CIRCUIT_PATH}
         onClick={() => haptic("light")}
-        className="flex min-h-[44px] items-center gap-[12px] rounded-xl bg-card p-[12px] surface-flat transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className={cn(
+          "flex min-h-[44px] items-center gap-[12px] rounded-xl bg-card p-[12px] surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+          PRESS_CARD
+        )}
       >
         <span
           className="size-[36px] shrink-0 rounded-lg flex items-center justify-center"
-          style={{ background: `${THEME.lifting}14` }}
+          style={{ background: dataColour("lifting", 0.08) }}
           aria-hidden="true"
         >
           <Timer className="size-[16px] text-lifting-strong" />

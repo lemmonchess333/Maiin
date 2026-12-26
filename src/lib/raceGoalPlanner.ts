@@ -894,7 +894,7 @@ export function raceTargetVerdict(input: {
       : null;
   const durabilityNote =
     durability && durability.slowS > targetTimeS + 600 && avgWeeklyKm != null
-      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
+      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)} a week lately, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
       : "";
   const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
   return {

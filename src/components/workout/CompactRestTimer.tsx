@@ -95,7 +95,7 @@ export default function CompactRestTimer({
               {newExercise.exerciseName ? `${newExercise.exerciseName} · ` : ""}
               {newExercise.name}
             </span>
-            <span className="block truncate text-sm font-semibold font-mono tabular-nums text-foreground">
+            <span className="block truncate text-sm font-semibold text-foreground">
               {newExercise.load}
             </span>
           </p>
@@ -130,7 +130,7 @@ export default function CompactRestTimer({
             <Button
               variant="secondary"
               className={cn(
-                "whitespace-nowrap px-3 text-sm @max-[15em]:hidden",
+                "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:hidden",
                 SECONDARY_ON_CARD_EDGE
               )}
               aria-label="Remove 15 seconds of rest"
@@ -139,15 +139,13 @@ export default function CompactRestTimer({
                 onExtend(-15);
               }}
             >
-              <span>
-                −<span className="font-mono tabular-nums">15</span> s
-              </span>
+              <span>−15 s</span>
             </Button>
           )}
           <Button
             variant="secondary"
             className={cn(
-              "whitespace-nowrap px-3 text-sm @max-[15em]:hidden",
+              "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:hidden",
               SECONDARY_ON_CARD_EDGE
             )}
             aria-label="Add 15 seconds of rest"
@@ -156,14 +154,12 @@ export default function CompactRestTimer({
               onExtend(15);
             }}
           >
-            <span>
-              +<span className="font-mono tabular-nums">15</span> s
-            </span>
+            <span>+15 s</span>
           </Button>
           <Button
             variant="secondary"
             className={cn(
-              "whitespace-nowrap px-3 text-sm @max-[15em]:px-[12px]",
+              "whitespace-nowrap px-3 text-sm @max-[19em]:px-2 @max-[15em]:px-[12px]",
               SECONDARY_ON_CARD_EDGE
             )}
             onClick={() => {

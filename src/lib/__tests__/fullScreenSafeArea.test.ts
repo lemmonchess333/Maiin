@@ -41,9 +41,10 @@ const CLEARS_STATUS_BAR = /--safe-top|safe-area-pt|safe-area-inset-top/;
 
 /** Each route App.tsx renders outside Layout, and the file that pads it. */
 const OUTSIDE_LAYOUT: Record<string, string> = {
-  "/privacy": "pages/PrivacyPolicy.tsx",
-  "/terms": "pages/TermsOfService.tsx",
-  "/support": "pages/Support.tsx",
+  // The three legal pages stand in one shell, whose bar pads itself.
+  "/privacy": "components/legal/LegalPage.tsx",
+  "/terms": "components/legal/LegalPage.tsx",
+  "/support": "components/legal/LegalPage.tsx",
   // Signed out, a shared post's public page; signed in, the same path is
   // ActivityPost inside Layout.
   "/activity/:activityId": "pages/PublicPost.tsx",
@@ -204,5 +205,12 @@ describe("full-screen layers clear the status bar", () => {
     expect(read("components/run/RunMap.tsx")).toContain(
       "top-[var(--map-overlay-top,0.5rem)]"
     );
+  });
+
+  it("a saved run's map says it has no tiles below its row of buttons, not under Share", () => {
+    const page = read("pages/RunDetail.tsx");
+    const map = page.slice(page.indexOf("ref={mapContainerRef}"));
+    const box = map.slice(0, map.indexOf("<RunMap"));
+    expect(box).toContain('"--map-overlay-top": "68px"');
   });
 });

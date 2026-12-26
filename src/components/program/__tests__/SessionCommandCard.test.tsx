@@ -113,7 +113,7 @@ describe("SessionCommandCard — the small card's picture (DS3)", () => {
   it("draws the sport's icon in a tile after the title when there is no figure", () => {
     const { container } = renderCard();
     const heading = screen.getByRole("heading", { name: "Long 15K" });
-    const tile = container.querySelector("svg.lucide-footprints")!;
+    const tile = container.querySelector("svg[data-icon='RunIcon']")!;
     expect(tile).not.toBeNull();
     // After the title in reading order: the words lead, the picture follows.
     expect(
@@ -127,7 +127,7 @@ describe("SessionCommandCard — the small card's picture (DS3)", () => {
       figure: <span data-testid="muscles" />,
     });
     expect(screen.getByTestId("muscles")).toBeInTheDocument();
-    expect(container.querySelector("svg.lucide-dumbbell")).toBeNull();
+    expect(container.querySelector("svg[data-icon='LiftIcon']")).toBeNull();
   });
 
   it("sets the description and dose beside the picture, under the title", () => {
@@ -163,17 +163,6 @@ describe("SessionCommandCard — the small card's picture (DS3)", () => {
       screen.getByRole("region", { name: "Up next: Pull A" })
     ).toBeInTheDocument();
     expect(screen.queryByRole("img")).toBeNull();
-  });
-});
-
-describe("runTemplateIcon", () => {
-  it("maps a template's icon key and falls back to footprints", async () => {
-    const { runTemplateIcon } =
-      await import("@/components/run/runTemplateIcons");
-    const { Flag, Footprints } = await import("lucide-react");
-    expect(runTemplateIcon("flag")).toBe(Flag);
-    expect(runTemplateIcon("no-such-icon")).toBe(Footprints);
-    expect(runTemplateIcon(undefined)).toBe(Footprints);
   });
 });
 

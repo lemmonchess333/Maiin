@@ -71,9 +71,9 @@ export default function AccordionSection({
   // Inline mode — no accordion chrome. The parent (SettingsSection on
   // nested pages) already provides title/back chrome, so we skip the
   // icon+title button and just render the body. Preserves the
-  // `space-y-4` rhythm via the wrapping div.
+  // page's 24px rhythm between groups via the wrapping div.
   if (inline) {
-    return <div className="space-y-4">{children}</div>;
+    return <div className="space-y-6">{children}</div>;
   }
 
   return (

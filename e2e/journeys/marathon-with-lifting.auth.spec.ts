@@ -148,7 +148,7 @@ async function expectRunWeek(
     await expect(
       week
         .getByRole("tab", {
-          name: new RegExp(`^${day}, .*${suffix}$`),
+          name: new RegExp(`^\\w+ ${day} \\w+, .*${suffix}$`),
         })
         .filter({ hasText: new RegExp(`^${day}$`) }),
       `Train's unified week shows ${run.date}'s run on day ${day}`

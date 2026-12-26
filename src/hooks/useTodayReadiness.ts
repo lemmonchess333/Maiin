@@ -130,6 +130,9 @@ export function useTodayReadiness(
     todayLoadsLegs ? (uid ?? undefined) : undefined,
     runWindow
   );
+  /* Said once the server has confirmed the runs, as Train's advice is
+     (`useEasierTodayRecommendation`): a run read from the phone's copy alone
+     would have Home advise an easier session while Train said nothing. */
   const hardRunYesterday = useMemo(() => {
     if (!todayLoadsLegs || !queriedRuns.evidenceReady) return false;
     return queriedRuns.items.some(

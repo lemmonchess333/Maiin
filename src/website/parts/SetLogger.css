@@ -1,0 +1,95 @@
+/* The app's set log: a row a set, the next one lit, a tick as each is done. */
+@layer components {
+  .set-log {
+    padding: 20px 16px 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .set-log table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 2px;
+  }
+  .set-log thead th {
+    padding: 0 0 6px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  .set-log :is(th, td) {
+    text-align: center;
+  }
+  .set-log :is(th, td):nth-child(2) {
+    text-align: left;
+  }
+  .set-log tbody :is(th, td) {
+    height: 52px;
+    font-size: 18px;
+    font-weight: 600;
+    transition: background-color var(--site-swap) var(--site-ease);
+  }
+  .set-log tbody td:nth-child(2) {
+    font-size: 16px;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+  }
+  .set-log tbody tr > :first-child {
+    border-radius: 14px 0 0 14px;
+  }
+  .set-log tbody tr > :last-child {
+    border-radius: 0 14px 14px 0;
+  }
+  .set-log tr[data-now] > * {
+    background: hsl(var(--lifting) / 0.13);
+  }
+  .set-log-tick {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    vertical-align: middle;
+    background: hsl(var(--track-fill));
+    color: transparent;
+    transition:
+      background-color var(--site-press) var(--site-ease),
+      scale var(--site-press) var(--site-ease);
+  }
+  [data-done] .set-log-tick {
+    background: hsl(var(--lifting-fill));
+    color: #fff;
+  }
+  tr[data-now] .set-log-tick {
+    scale: 0.94;
+    background: hsl(var(--card));
+    box-shadow: inset 0 0 0 1.5px hsl(var(--lifting) / 0.5);
+  }
+  @media (forced-colors: active) {
+    .set-log-tick {
+      border: 1px solid;
+    }
+    [data-done] .set-log-tick {
+      color: CanvasText;
+    }
+  }
+  /* The button and what it comes to share one place, so the card keeps its
+     height as the last set is ticked. */
+  .set-log-foot {
+    display: grid;
+    align-items: center;
+    min-height: 78px;
+    margin-top: 12px;
+  }
+  @media (max-width: 359px) {
+    .set-log-foot {
+      min-height: 104px;
+    }
+  }
+  .set-log-foot > * {
+    grid-area: 1 / 1;
+  }
+  .set-log-foot > [data-off] {
+    visibility: hidden;
+  }
+}

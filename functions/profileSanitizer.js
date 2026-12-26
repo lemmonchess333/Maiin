@@ -43,6 +43,9 @@ const SERVER_MANAGED_PROFILE_FIELDS = Object.freeze([
   "appleOriginalTransactionId",
   "subscriptionExpiresAt",
   "subscriptionTrial",
+  // Pro bought on troposfit.com (lib/webSubscription.js).
+  "webSubscription",
+  "billingConflict",
   "trialExpiresAt",
   "createdAt",
   "onboardingCompletedAt",

@@ -30,6 +30,7 @@ const browser = await chromium.launch({ executablePath: CHROMIUM_PATH });
 const ctx = await browser.newContext({
   viewport: { width: 393, height: 852 },
   bypassCSP: true,
+  colorScheme: "dark", // signed out, the app follows the phone
 });
 const page = await ctx.newPage();
 

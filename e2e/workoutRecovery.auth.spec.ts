@@ -65,7 +65,7 @@ async function account(label: string) {
         {
           name: "Push-Ups",
           exerciseId: "push-ups",
-          summary: "3×8",
+          summary: "3 × 8",
           setCount: 3,
           targetReps: 8,
           targetWeightKg: 0,
@@ -141,7 +141,7 @@ async function completeRemainingTwo(page: Page, uid: string) {
   for (const index of [1, 2]) {
     await page
       .locator(`[data-set-row="${index}"]`)
-      .getByRole("button", { name: "Mark set complete", exact: true })
+      .getByRole("button", { name: /^Mark .+ complete$/ })
       .click();
     // A finished exercise can replace the table with its save screen.
     // Assert the actual persisted completion instead of a vanished input.

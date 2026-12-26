@@ -110,7 +110,7 @@ describe("redactExternalRoutineExercises", function () {
   it("blanks weights and weight-bearing summaries on an external source", function () {
     const [ex] = redactExternalRoutineExercises(ME, THEM, [structured]);
     expect(ex.targetWeightKg).toBe(0);
-    expect(ex.summary).toBe("4×6");
+    expect(ex.summary).toBe("4 × 6");
     // Structure survives untouched.
     expect(ex.setCount).toBe(4);
     expect(ex.targetReps).toBe(6);
@@ -137,6 +137,19 @@ describe("redactExternalRoutineExercises", function () {
     expect(ex.summary).not.toMatch(/kg/i);
   });
 
+  it("strips the load from the middle of a summary with no figures behind it", function () {
+    const [ex] = redactExternalRoutineExercises(ME, THEM, [
+      {
+        name: "Squat",
+        summary: "5 × 100 kg × 5",
+        setCount: 0,
+        targetReps: 0,
+        targetWeightKg: 0,
+      },
+    ]);
+    expect(ex.summary).toBe("5 × 5");
+  });
+
   it("passes cue-carrying weightless summaries through untouched (blueprints)", function () {
     // Blueprint summaries like "3×1 (45s holds)" have no kg token — a
     // rebuild would destroy the cue. Redaction must leave them alone.
@@ -159,7 +172,7 @@ describe("redactExternalRoutineExercises", function () {
       { ...structured, summary: "4×6×7.5kg", targetWeightKg: 7.5 },
     ]);
     expect(ex.targetWeightKg).toBe(0);
-    expect(ex.summary).toBe("4×6");
+    expect(ex.summary).toBe("4 × 6");
   });
 
   it("no redaction when sourceAuthorId is absent (pre-contract legacy self docs)", function () {

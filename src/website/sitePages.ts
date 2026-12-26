@@ -1,14 +1,22 @@
 /**
  * troposfit.com's pages, from the website’s design: each page's address,
- * its title and description, the picture a pasted link shows, and whether
- * it is in the sitemap. One table, read by the routes, by the build step
- * that writes each page out as its own HTML (`scripts/website/prerender.ts`)
- * and by the sitemap, so a page cannot be in one and missing from another.
+ * its title, the picture a pasted link shows, whether it is in the sitemap,
+ * and which of the header's links it belongs under (its description and its
+ * picture's words, which the first script has no use for, are in
+ * `pageDescriptions.ts`). One
+ * table, read by the routes, by the build step that writes each page out as
+ * its own HTML (`scripts/website/prerender.ts`) and by the sitemap, so a
+ * page cannot be in one and missing from another.
  *
  * Addresses have no trailing slash: firebase.json's `trailingSlash: false`
  * serves `/lifting` from `lifting/index.html` and sends `/lifting/` there.
+ *
+ * The three pages that take card payments and manage them (`webAccount`)
+ * are in the table only with the owner's switch (`switches.ts`).
  */
 import { PUBLIC_APP_ORIGIN } from "@/lib/publicLinks";
+import { PLAN_WEEKS } from "@/website/siteFigures";
+import { WEB_ACCOUNT } from "@/website/switches";
 
 export type SitePageKey =
   | "home"
@@ -17,11 +25,31 @@ export type SitePageKey =
   | "food"
   | "social"
   | "pro"
+  | "racePlans"
+  | "first5k"
+  | "plan5k"
+  | "plan10k"
+  | "planHalf"
+  | "planMarathon"
+  | "hybrid"
+  | "history"
+  | "tools"
+  | "toolPace"
+  | "toolMax"
+  | "toolCalories"
+  | "toolPlates"
+  | "help"
   | "about"
   | "press"
   | "support"
   | "privacy"
-  | "terms";
+  | "terms"
+  | "proInfo"
+  | "proBuy"
+  | "account";
+
+/** The header's five links. A page lights the one it belongs under. */
+export type SiteSection = "lifting" | "running" | "food" | "racePlans" | "pro";
 
 export interface SitePage {
   key: SitePageKey;
@@ -29,115 +57,232 @@ export interface SitePage {
   path: string;
   /** The browser tab's title. */
   title: string;
-  /** The search result's and a pasted link's line, 160 characters or fewer. */
-  description: string;
-  /** A pasted link's picture, 1200 x 630, under `/og/`. */
+  /** A pasted link's picture, 1200 x 630, under `/og/`
+   *  (`src/website/og/`, made by `scripts/website/renderOgImages.ts`). */
   image: string;
   /** Listed in sitemap.xml. */
   inSitemap: boolean;
+  section?: SiteSection;
+  /** The page this one is a copy of, which its canonical address names. */
+  copyOf?: SitePageKey;
+  /** Kept out of search. */
+  noindex?: boolean;
+  /** What the page tells a search engine it is
+   *  (`scripts/website/structuredData.ts`). */
+  structured?: "organization" | "app" | "tool" | "plan";
+  /** Exists only with the owner's switch (`WEB_ACCOUNT`). */
+  webAccount?: boolean;
+  /** Signs a person in, so its policy allows Google and Apple's sign-in
+   *  (`scripts/website/pageHtml.ts`). */
+  signsIn?: boolean;
 }
 
-export const SITE_PAGES: readonly SitePage[] = [
+type Row = Omit<SitePage, "image" | "inSitemap"> & {
+  image?: string;
+  inSitemap?: boolean;
+};
+
+const ROWS: readonly Row[] = [
   {
     key: "home",
     path: "/",
-    title: "Tropos: your training and food, planned together",
-    description:
-      "Tropos plans your lifting and running week and works out a daily calorie target to match. An iPhone app, free on the App Store.",
-    image: "/og/home.jpg",
-    inSitemap: true,
+    title: "Tropos: lifting, running and food in one plan",
   },
   {
     key: "lifting",
     path: "/lifting",
-    title: "Lifting · Tropos",
-    description:
-      "A lifting plan for 2 to 6 days a week. Each session starts from what you lifted last time, with a drawn form guide for every exercise.",
-    image: "/og/lifting.jpg",
-    inSitemap: true,
+    section: "lifting",
+    title: "Lifting: a plan that starts from your last session · Tropos",
   },
   {
     key: "running",
     path: "/running",
-    title: "Running · Tropos",
-    description:
-      "GPS runs with pace, splits and a route map, and race plans for 5K to marathon built back from race day around your lifting.",
-    image: "/og/running.jpg",
-    inSitemap: true,
+    section: "running",
+    title: "Running: race plans, paces and GPS runs · Tropos",
   },
   {
     key: "food",
     path: "/food",
-    title: "Food · Tropos",
-    description:
-      "A daily calorie target from your numbers, with protein, carbs and fat. Log a meal by typing it, searching or scanning a barcode.",
-    image: "/og/food.jpg",
-    inSitemap: true,
+    section: "food",
+    title: "Food: calories and macros beside your training · Tropos",
   },
   {
     key: "social",
     path: "/social",
-    title: "Social · Tropos",
-    description:
-      "Share sessions with the people who follow you. Circles for small groups, Spaces for races, and a weekly league scored against your own plan.",
-    image: "/og/social.jpg",
-    inSitemap: true,
+    title: "Train together: Circles, Spaces and challenges · Tropos",
   },
   {
     key: "pro",
     path: "/pro",
-    title: "Tropos Pro",
-    description:
-      "Pro adds photo food logging, a calorie target that adapts to you and plans for a half marathon or longer. Lifting, 5K and 10K plans stay free.",
-    image: "/og/pro.jpg",
-    inSitemap: true,
+    section: "pro",
+    structured: "app",
+    title: "Tropos Pro: what it adds and what it costs",
+  },
+  {
+    key: "racePlans",
+    path: "/race-plans",
+    section: "racePlans",
+    title: "Race training plans from 5K to 100K · Tropos",
+  },
+  {
+    key: "first5k",
+    path: "/race-plans/first-5k",
+    section: "racePlans",
+    structured: "plan",
+    title: "First 5K plan: from walking to 30 min of running · Tropos",
+  },
+  {
+    key: "plan5k",
+    path: "/race-plans/5k",
+    section: "racePlans",
+    structured: "plan",
+    title: `5K training plan, ${PLAN_WEEKS["5k"]} weeks with lifting · Tropos`,
+  },
+  {
+    key: "plan10k",
+    path: "/race-plans/10k",
+    section: "racePlans",
+    structured: "plan",
+    title: `10K training plan, ${PLAN_WEEKS["10k"]} weeks with lifting · Tropos`,
+  },
+  {
+    key: "planHalf",
+    path: "/race-plans/half-marathon",
+    section: "racePlans",
+    structured: "plan",
+    title: `Half marathon training plan, ${PLAN_WEEKS.half} weeks with lifting · Tropos`,
+  },
+  {
+    key: "planMarathon",
+    path: "/race-plans/marathon",
+    section: "racePlans",
+    structured: "plan",
+    title: `Marathon training plan, ${PLAN_WEEKS.marathon} weeks with lifting · Tropos`,
+  },
+  {
+    key: "hybrid",
+    path: "/hybrid",
+    title: "Hybrid training: lifting and running on one plan · Tropos",
+  },
+  {
+    key: "history",
+    path: "/bring-your-history",
+    title: "Import from Strava, Garmin, Hevy and MyFitnessPal files · Tropos",
+  },
+  {
+    key: "tools",
+    path: "/tools",
+    title: "Free running, lifting and calorie calculators · Tropos",
+  },
+  {
+    key: "toolPace",
+    path: "/tools/pace-calculator",
+    structured: "tool",
+    title: "Running pace calculator with race times · Tropos",
+  },
+  {
+    key: "toolMax",
+    path: "/tools/one-rep-max",
+    structured: "tool",
+    title: "One-rep max calculator that shows its range · Tropos",
+  },
+  {
+    key: "toolCalories",
+    path: "/tools/calorie-calculator",
+    structured: "tool",
+    title: "Calorie and macro calculator for training · Tropos",
+  },
+  {
+    key: "toolPlates",
+    path: "/tools/plate-calculator",
+    structured: "tool",
+    title: "Plate calculator with warm-up sets, kg and lb · Tropos",
+  },
+  {
+    key: "help",
+    path: "/help",
+    title: "Help · Tropos",
   },
   {
     key: "about",
     path: "/about",
-    title: "About · Tropos",
-    description:
-      "Tropos plans lifting, running and food in one place, so the three agree. What it is, who makes it and how it treats your data.",
-    image: "/og/home.jpg",
-    inSitemap: true,
+    structured: "organization",
+    title: "About Tropos",
   },
   {
     key: "press",
     path: "/press",
     title: "Press kit · Tropos",
-    description:
-      "Tropos’s press kit: the facts, a paragraph to quote, the logo, the app icon and app screens to download.",
-    image: "/og/home.jpg",
-    inSitemap: true,
   },
   {
+    // The App Store listing's Support address: Help, opened at how to
+    // reach us.
     key: "support",
     path: "/support",
+    copyOf: "help",
+    inSitemap: false,
+    image: "/og/help.jpg",
     title: "Support · Tropos",
-    description:
-      "Get help with Tropos: how to reach support, what to send with a problem and what to do when you can’t sign in.",
-    image: "/og/home.jpg",
-    inSitemap: true,
   },
   {
     key: "privacy",
     path: "/privacy",
-    title: "Privacy Policy · Tropos",
-    description:
-      "How Tropos collects, uses and protects your data, and the choices you have.",
     image: "/og/home.jpg",
-    inSitemap: true,
+    title: "Privacy Policy · Tropos",
   },
   {
     key: "terms",
     path: "/terms",
-    title: "Terms of Service · Tropos",
-    description:
-      "The terms for using Tropos and Tropos Pro: your account, subscriptions, what you post and what each side is responsible for.",
     image: "/og/home.jpg",
-    inSitemap: true,
+    title: "Terms of Service · Tropos",
+  },
+  {
+    key: "proInfo",
+    path: "/pro/information",
+    section: "pro",
+    webAccount: true,
+    title: "Buying Tropos Pro on this website · Tropos",
+  },
+  {
+    key: "proBuy",
+    path: "/pro/buy",
+    section: "pro",
+    webAccount: true,
+    signsIn: true,
+    noindex: true,
+    inSitemap: false,
+    image: "/og/pro.jpg",
+    title: "Get Pro on the web · Tropos",
+  },
+  {
+    key: "account",
+    path: "/account",
+    webAccount: true,
+    signsIn: true,
+    noindex: true,
+    inSitemap: false,
+    image: "/og/pro.jpg",
+    title: "Your subscription · Tropos",
   },
 ];
+
+/** A page's picture is named after its address: `/race-plans/10k` has
+ *  `/og/race-plans-10k.jpg`. */
+function pictureOf(path: string): string {
+  const name = path === "/" ? "home" : path.slice(1).replaceAll("/", "-");
+  return `/og/${name}.jpg`;
+}
+
+/** The pages there are, with the owner's switch off or on. */
+export function sitePagesWith(webAccount: boolean): readonly SitePage[] {
+  return ROWS.filter((row) => webAccount || !row.webAccount).map((row) => ({
+    inSitemap: true,
+    image: pictureOf(row.path),
+    ...row,
+  }));
+}
+
+export const SITE_PAGES: readonly SitePage[] = sitePagesWith(WEB_ACCOUNT);
 
 /** The page with this key. */
 export function sitePage(key: SitePageKey): SitePage {
@@ -146,11 +291,11 @@ export function sitePage(key: SitePageKey): SitePage {
   return page;
 }
 
-/** A page's full address, as a search engine and a pasted link name it. */
+/** A page's full address, as a search engine and a pasted link name it: its
+ *  own, or that of the page it is a copy of. */
 export function canonicalUrl(page: SitePage): string {
-  return page.path === "/"
-    ? `${PUBLIC_APP_ORIGIN}/`
-    : PUBLIC_APP_ORIGIN + page.path;
+  const { path } = page.copyOf ? sitePage(page.copyOf) : page;
+  return path === "/" ? `${PUBLIC_APP_ORIGIN}/` : PUBLIC_APP_ORIGIN + path;
 }
 
 /** The title a page that is not in the table shows: the 404's. */
@@ -196,10 +341,21 @@ export const APP_ADDRESS_PREFIXES: readonly string[] = [
  * checkout's return (`?checkout=success`) adds its line to it
  * (`websiteAddress.ts`). The page names its own address as the canonical
  * copy, and firebase.json asks search engines not to index `/upgrade`.
+ *
+ * With the owner's switch on, the emails' link to manage a subscription
+ * (`/settings/account`) opens `/account`; the build writes that page's HTML
+ * at both (`scripts/website/prerender.ts`). Off, it writes Home's there.
  */
-export const PAGE_ALIASES: Readonly<Record<string, SitePageKey>> = {
-  "/upgrade": "pro",
-};
+export function pageAliasesWith(
+  webAccount: boolean
+): Readonly<Record<string, SitePageKey>> {
+  return {
+    "/upgrade": "pro",
+    ...(webAccount && { "/settings/account": "account" as const }),
+  };
+}
+
+export const PAGE_ALIASES = pageAliasesWith(WEB_ACCOUNT);
 
 /** What the website shows at an address: a page in the table, a shared
  *  post or card, Home for one of the app's addresses, or the 404. */

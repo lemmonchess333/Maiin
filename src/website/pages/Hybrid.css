@@ -1,0 +1,354 @@
+/* Lift and run's own layout. Shared parts carry their own (`parts/`). */
+@layer components {
+  /* ─── Both sports ──────────────────────────────────────────── */
+  .both {
+    display: grid;
+    gap: 28px;
+    padding-block: 16px 48px;
+  }
+  .both-words {
+    display: grid;
+    gap: 14px;
+  }
+  .both-halves {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    /* The two words' tails hang by different amounts; the photographs
+       still start on one line. */
+    grid-template-rows: auto auto;
+    gap: 12px 16px;
+  }
+  .both-halves > div {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+  }
+  .both-photo {
+    height: 62vw;
+    border-radius: 20px;
+  }
+
+  /* ─── The week ─────────────────────────────────────────────── */
+  .hybrid-head {
+    display: grid;
+    gap: 20px;
+  }
+  .hybrid-week {
+    margin-top: 24px;
+  }
+  .site-white .hybrid-week {
+    background: hsl(var(--background));
+    box-shadow: none;
+  }
+  .hybrid-week-says {
+    display: grid;
+    gap: 16px 64px;
+    margin-top: 20px;
+  }
+  .hybrid-app {
+    display: grid;
+    gap: 14px;
+    justify-items: start;
+  }
+  .hybrid-app .app-screen {
+    margin: 0;
+  }
+  .what-moves {
+    display: grid;
+    gap: 20px;
+    margin-top: 24px;
+  }
+
+  /* ─── The two reviews ──────────────────────────────────────── */
+  .research {
+    display: grid;
+    gap: 88px;
+  }
+  .research article {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  .research-figure {
+    --sport: hsl(var(--lifting-strong));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+    margin-top: 28px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+  .research-figure[data-sport="run"] {
+    --sport: hsl(var(--site-word-run));
+  }
+  .research-figure b {
+    white-space: nowrap;
+    color: var(--sport);
+  }
+  .research-says {
+    margin-top: 28px;
+    font-size: 20px;
+    line-height: 30px;
+    text-wrap: pretty;
+  }
+  .research-limits {
+    margin-block: 14px 12px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .research-limits b {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+  .research .site-link {
+    min-height: 44px;
+    margin-top: auto;
+  }
+
+  /* Each row is one result: the bar is the range it could be in, the dot
+     its middle, and the tall line "the same as lifting alone". */
+  .pooled {
+    width: 100%;
+    margin-top: 28px;
+  }
+  .pooled-ends {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    color: hsl(var(--muted-foreground));
+  }
+  .pooled-ends > :nth-child(2) {
+    position: absolute;
+    translate: -50% 0;
+    color: hsl(var(--foreground));
+  }
+  .pooled ul {
+    display: grid;
+    gap: 14px;
+    margin-top: 8px;
+    padding-block: 14px 6px;
+    background: linear-gradient(
+        hsl(var(--foreground) / 0.5),
+        hsl(var(--foreground) / 0.5)
+      )
+      var(--same) 0 / 2px 100% no-repeat;
+  }
+  .pooled li p {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .pooled li b {
+    padding-right: 8px;
+    font-weight: 600;
+    background: hsl(var(--background));
+  }
+  .pooled li p span {
+    color: hsl(var(--muted-foreground));
+  }
+  .pooled-line {
+    position: relative;
+    display: block;
+    height: 28px;
+    margin-top: 4px;
+    border-radius: 14px;
+  }
+  .pooled-line::before {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: var(--from);
+    width: calc(var(--to) - var(--from));
+    height: 10px;
+    border-radius: 5px;
+    background: hsl(var(--lifting-fill) / 0.6);
+  }
+  .pooled-line::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    left: var(--at);
+    width: 20px;
+    height: 20px;
+    margin-left: -10px;
+    border-radius: 50%;
+    background: hsl(var(--lifting-strong));
+    box-shadow: 0 0 0 3px hsl(var(--background));
+  }
+
+  .economy {
+    display: grid;
+    gap: 20px;
+    width: 100%;
+    margin-top: 28px;
+  }
+  .economy span {
+    display: block;
+    height: 56px;
+    margin-top: 6px;
+    border-radius: 14px;
+    background:
+      linear-gradient(
+          90deg,
+          hsl(var(--running-fill)) var(--from),
+          hsl(var(--running-fill) / 0.45) var(--from) var(--to),
+          transparent var(--to)
+        )
+        no-repeat,
+      hsl(var(--muted));
+  }
+
+  /* ─── Eating for both ──────────────────────────────────────── */
+  .eat-both {
+    display: grid;
+    gap: 32px;
+  }
+  .carbs {
+    padding: 22px 20px 20px;
+  }
+  .carbs figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 16px;
+  }
+  .carbs figcaption b {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .carbs ol {
+    margin-block: 14px 16px;
+  }
+  .carbs li {
+    display: grid;
+    grid-template-columns: 108px 1fr auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+  }
+  .carbs-day {
+    display: flex;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .carbs-day > :first-child {
+    width: 38px;
+    font-weight: 600;
+  }
+  .carbs-day > :last-child {
+    color: hsl(var(--muted-foreground));
+  }
+  .carbs-bar {
+    height: 28px;
+    border-left: 2px solid hsl(var(--foreground) / 0.35);
+  }
+  .carbs-bar i {
+    display: block;
+    width: calc(var(--more) * 100%);
+    height: 100%;
+    border-radius: 0 10px 10px 0;
+    background: hsl(var(--nutrition-fill));
+  }
+  .carbs li > b {
+    font-weight: 700;
+    min-width: 44px;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (min-width: 768px) {
+    .both {
+      gap: 32px;
+      padding-block: 28px 72px;
+    }
+    .both-words {
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: end;
+    }
+    .both-halves {
+      gap: 20px 32px;
+    }
+    .both-photo {
+      height: 440px;
+      border-radius: 28px;
+    }
+    .hybrid-head {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+    .hybrid-week {
+      margin-top: 32px;
+    }
+    .hybrid-week-says {
+      grid-template-columns: 7fr 5fr;
+      margin-top: 28px;
+    }
+    .what-moves {
+      grid-template-columns: 5fr 7fr;
+      gap: 32px 48px;
+      align-items: center;
+      margin-top: 32px;
+    }
+    .research {
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+    }
+    /* Half a tablet is a phone's width, so the questions take its size. */
+    .research .site-h2 {
+      font-size: 36px;
+      line-height: 40px;
+    }
+    .carbs {
+      padding: 28px 32px 24px;
+    }
+    .carbs li {
+      gap: 12px;
+      grid-template-columns: 116px 1fr 64px;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .both-words {
+      grid-template-columns: auto 1fr;
+      gap: 80px;
+    }
+    .both {
+      gap: 44px;
+      padding-bottom: 96px;
+    }
+    .both-halves {
+      gap: 24px 48px;
+    }
+    .both-photo {
+      height: 460px;
+    }
+    .hybrid-week {
+      margin-top: 40px;
+    }
+    .what-moves {
+      grid-template-columns: 380px 1fr;
+      gap: 64px;
+    }
+    .research {
+      gap: 112px;
+    }
+    .research .site-h2 {
+      font-size: 56px;
+      line-height: 60px;
+    }
+    .eat-both {
+      grid-template-columns: 5fr 7fr;
+      align-items: center;
+      gap: 80px;
+    }
+    .carbs li {
+      grid-template-columns: 148px 1fr 72px;
+      min-height: 52px;
+      font-size: 18px;
+    }
+  }
+}

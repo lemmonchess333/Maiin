@@ -1,0 +1,223 @@
+@layer components {
+  .press-facts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 56px;
+  }
+  .press-facts dl {
+    margin-top: 24px;
+  }
+  .press-facts dl > div {
+    display: grid;
+    gap: 2px;
+    padding-block: 16px;
+  }
+  .press-facts dl > div + div {
+    box-shadow: 0 -1px 0 hsl(var(--foreground) / 0.12);
+  }
+  .press-facts dt {
+    color: hsl(var(--muted-foreground));
+  }
+  .press-facts dd {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .press-quote {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    margin-top: 24px;
+    padding: 24px 20px;
+    border-radius: 24px;
+    background: hsl(var(--background));
+  }
+  .press-quote > :is(h3, p) {
+    width: 100%;
+  }
+
+  .press-screens {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 14px;
+    margin-top: 32px;
+  }
+  .press-screens img {
+    width: 100%;
+    height: auto;
+    border-radius: 9% / 4.2%;
+    box-shadow: var(--site-float, 0 12px 32px hsl(var(--foreground) / 0.12));
+  }
+  .press-screens a,
+  .press-film a,
+  .press-files a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 56px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+  .press-screens a {
+    margin-top: 6px;
+    padding-inline: 4px;
+  }
+  .press-screens a svg,
+  .press-film a svg,
+  .press-files a svg {
+    flex: none;
+    color: hsl(var(--muted-foreground));
+  }
+  .press-screens a:hover,
+  .press-film a:hover,
+  .press-files a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .press-film {
+    margin-top: 40px;
+  }
+  .press-film video {
+    width: 100%;
+    border-radius: 28px;
+  }
+
+  .press-plans {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .press-plans table {
+    width: 100%;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .press-plans :is(th, td) {
+    padding: 14px 0 14px 10px;
+    vertical-align: bottom;
+  }
+  .press-plans :is(th, td):first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+  .press-plans thead th {
+    color: hsl(var(--muted-foreground));
+    font-size: 15px;
+    line-height: 19px;
+    font-weight: 400;
+  }
+  .press-plans tbody :is(th, td) {
+    box-shadow: 0 -1px 0 hsl(var(--foreground) / 0.12);
+    font-weight: 600;
+  }
+
+  .press-files {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 32px;
+  }
+  .press-files li {
+    overflow: hidden;
+    border-radius: 24px;
+    background: hsl(var(--card));
+  }
+  .press-files li > div {
+    display: grid;
+    grid-template-rows: 100%;
+    place-items: center;
+    height: 132px;
+    background: hsl(var(--stage));
+  }
+  .press-files li > div[data-on="light"] {
+    background: hsl(var(--card));
+    box-shadow: inset 0 -1px 0 hsl(var(--foreground) / 0.12);
+  }
+  .press-files img {
+    max-width: 66%;
+    max-height: 62%;
+    object-fit: contain;
+  }
+  .press-files a {
+    min-height: 72px;
+    padding: 10px 16px;
+  }
+  @media (max-width: 359px) {
+    .press-files {
+      grid-template-columns: 1fr;
+    }
+    .press-plans :is(th, td) {
+      padding-left: 6px;
+    }
+  }
+  .press-colours {
+    margin-top: 36px;
+  }
+  .press-colours h3 {
+    margin-bottom: 14px;
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 700;
+  }
+  .press-colours ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 40px;
+  }
+  .press-colours li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .press-colours li > span {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+  }
+
+  @media (min-width: 768px) {
+    .press-facts dl > div {
+      grid-template-columns: 140px 1fr;
+      gap: 20px;
+    }
+    .press-screens {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 40px 28px;
+      margin-top: 40px;
+    }
+    .press-files {
+      gap: 20px;
+    }
+    .press-files li > div {
+      height: 180px;
+    }
+    .press-files a {
+      padding-inline: 20px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .press-facts,
+    .press-plans {
+      grid-template-columns: 1fr 1fr;
+      gap: 96px;
+    }
+    .press-quote {
+      padding: 28px;
+    }
+    .press-screens {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 24px;
+    }
+    .press-files {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .press-files li > div {
+      height: 220px;
+    }
+    .press-plans tbody :is(th, td) {
+      padding-block: 18px;
+      font-size: 20px;
+    }
+  }
+}

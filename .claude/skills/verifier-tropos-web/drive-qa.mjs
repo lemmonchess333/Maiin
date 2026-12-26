@@ -53,6 +53,7 @@ const browser = await chromium.launch({ executablePath: CHROMIUM_PATH });
 const ctx = await browser.newContext({
   viewport: { width: 393, height: 852 },
   bypassCSP: true,
+  colorScheme: "dark", // signed out, the app follows the phone
   geolocation: { latitude: 51.5, longitude: -0.12 },
   permissions: ["geolocation"],
 });

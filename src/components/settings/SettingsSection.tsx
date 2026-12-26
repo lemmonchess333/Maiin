@@ -10,17 +10,16 @@
  *   /settings              → SettingsIndex (top-level list with chevrons)
  *   /settings/<slug>       → SettingsSection wrapping the section UI
  *
- * The back-arrow always routes to /settings rather than browser back
+ * The way back always routes to /settings rather than browser back
  * so the user lands at the index regardless of how they navigated in
  * (e.g. deeplinks from Train → /settings/run-plan shouldn't pop
  * back to Train, they should pop to Settings).
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import TrackSettingsSectionView from "./TrackSettingsSectionView";
 import type { SettingsSection as SettingsSectionId } from "@/lib/settingsAnalytics";
 
@@ -50,6 +49,10 @@ interface SettingsSectionProps {
    * is still loading) don't fire a view for a page that showed nothing.
    */
   section?: SettingsSectionId;
+  /** The text steps from before 24 December 2026 and 16px between groups.
+   *  Nutrition's, whose first screen the larger steps pushed down (owner,
+   *  25 December 2026). */
+  compact?: boolean;
   /** Optional. Empty when the consumer is rendering a defensive
    *  empty-chrome state (e.g. while the profile is still loading). */
   children?: ReactNode;
@@ -61,61 +64,72 @@ export default function SettingsSection({
   backTo = "/settings",
   backLabel = "Settings",
   section,
+  compact = false,
   children,
 }: SettingsSectionProps) {
   const navigate = useNavigate();
+  const barRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [compactTitle, setCompactTitle] = useState(false);
 
   useEffect(() => {
     const el = titleRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    const bar = barRef.current;
+    if (!el || !bar || typeof IntersectionObserver === "undefined") return;
+    /* The title counts as gone once it is under the bar, not once it has
+       left the screen. Waiting for the screen's edge took another 50 to
+       110px of scrolling, and Account and Profile do not scroll that far,
+       so they never showed a title again once their own had gone. The bar
+       pins under the status bar, whose height it reads from its own `top`. */
+    const line =
+      (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
         setCompactTitle(
-          !entry.isIntersecting && entry.boundingClientRect.top < 0
+          !entry.isIntersecting && entry.boundingClientRect.top < line
         );
       },
-      { threshold: 0 }
+      { threshold: 0, rootMargin: `-${Math.round(line)}px 0px 0px 0px` }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
+  const rhythm = compact ? "space-y-4" : "space-y-6";
+
   return (
-    <div className="space-y-4 pb-8">
+    <div className={cn("space-y-4 pb-8", compact && "compact-type")}>
       {/* Sticky frosted iOS-style pushed nav bar: back control stays pinned
           above scrolling content and reveals the centered compact title once
           the large H1 scrolls off-screen. */}
       <div
+        ref={barRef}
         className={cn(
           "sticky z-20 -mx-[16px] -mt-2 flex items-center justify-between gap-2 px-[16px] py-1 pushed-nav-bar border-b motion-safe:transition-colors duration-150",
           compactTitle ? "border-border/50" : "border-transparent"
         )}
         style={{ top: "var(--safe-top)" }}
       >
-        <Button
-          type="button"
-          variant="ghost"
+        <BackButton
+          quiet
+          label={backLabel}
+          aria-label={`Back to ${backLabel.toLowerCase()}`}
           onClick={() => {
             haptic();
             navigate(backTo);
           }}
-          aria-label={`Back to ${backLabel.toLowerCase()}`}
-          leftIcon={<ChevronLeft className="size-4 -mr-1" aria-hidden="true" />}
-          className="-ml-3 shrink-0 px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
-        >
-          {backLabel}
-        </Button>
+        />
         <span
           aria-hidden="true"
           className="pointer-events-none min-w-0 truncate text-sm font-bold text-foreground"
         >
           {compactTitle ? title : ""}
         </span>
-        <span className="w-16 shrink-0" aria-hidden="true" />
+        {/* Centres the title, and gives way to it first: at larger text it
+            cut "Lift plan" short with room to its right. */}
+        <span className="w-16 min-w-0 shrink-[999]" aria-hidden="true" />
       </div>
 
       <header className="@container space-y-1">
@@ -131,7 +145,7 @@ export default function SettingsSection({
             "Notifications" at H1 was a pixel wider than the page. */}
         <h1
           ref={titleRef}
-          className="text-h1 @max-[10em]:text-h2 leading-tight tracking-tight font-extrabold text-foreground break-words hyphens-auto"
+          className="text-h1 @max-[10em]:text-h2 font-extrabold text-foreground break-words hyphens-auto"
         >
           {title}
         </h1>
@@ -140,12 +154,14 @@ export default function SettingsSection({
         ) : null}
       </header>
 
-      <div className="space-y-4">
+      {/* 24px between groups, 8 between a heading and its own card, so a
+          heading belongs to what is under it. */}
+      <div className={rhythm}>
         {section ? (
           <TrackSettingsSectionView section={section}>
             {/* The tracker's own div would otherwise swallow the gap
                 between this page's groups. */}
-            <div className="space-y-4">{children}</div>
+            <div className={rhythm}>{children}</div>
           </TrackSettingsSectionView>
         ) : (
           children

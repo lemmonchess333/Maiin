@@ -64,6 +64,7 @@ import { isActiveMealDoc } from "@/lib/mealTotals";
 import { easeOffFits, type LighterWeekDoc } from "@/lib/lighterWeekOffer";
 import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
+import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { startDayKey } from "@/lib/startDay";
 import {
   trainingWeek,
@@ -336,6 +337,9 @@ export function weekNewRunBests(
 
 export type ReviewEligibility = "unknown" | "none" | "eligible";
 
+/** The latest week this phone has seen a review for. */
+const knownKey = (uid: string) => scopedKey("tropos.review.known", uid);
+
 function eligCacheKey(uid: string, weekKey: string): string {
   return `tropos.review.elig:${uid}:${weekKey}`;
 }
@@ -343,34 +347,67 @@ function eligCacheKey(uid: string, weekKey: string): string {
 /**
  * Would the review render for the reviewed week? "eligible" covers both
  * the normal AND quiet variants (quiet needs the established check).
- * Cached per (uid, week) in sessionStorage so the probes run about once
- * per device per week.
+ * Cached per (uid, week) in sessionStorage so the probes run once each time
+ * the app is opened. That a week has a review is kept on the phone too, so
+ * Home draws its link with the week card: known a moment later, the link
+ * wrapped the line it sits on and moved the cards under it. It is asked again
+ * behind that, in case the week's sessions have gone.
  */
+interface ReviewAnswer {
+  /** Whose review, of which week: an answer speaks for no other. */
+  about: string | null;
+  eligibility: ReviewEligibility;
+  /** The probes have answered since the app was opened. */
+  asked: boolean;
+}
+
+/** What this phone knows before the probes answer. */
+function knownAnswer(uid: string | null, weekKey: string): ReviewAnswer {
+  if (!uid) return { about: null, eligibility: "unknown", asked: false };
+  const about = `${uid}:${weekKey}`;
+  try {
+    const cached = sessionStorage.getItem(eligCacheKey(uid, weekKey));
+    if (cached === "none" || cached === "eligible")
+      return { about, eligibility: cached, asked: true };
+  } catch {
+    /* private mode — probe below */
+  }
+  return {
+    about,
+    eligibility: readString(knownKey(uid)) === weekKey ? "eligible" : "unknown",
+    asked: false,
+  };
+}
+
 export function useReviewEligibility(): {
   eligibility: ReviewEligibility;
   weekKey: string;
 } {
   const { user } = useAuth();
   const weekKey = reviewedWeekKey();
-  const [eligibility, setEligibility] = useState<ReviewEligibility>(() => {
-    if (!user) return "unknown";
-    try {
-      const cached = sessionStorage.getItem(eligCacheKey(user.uid, weekKey));
-      if (cached === "none" || cached === "eligible") return cached;
-    } catch {
-      /* private mode — probe below */
-    }
-    return "unknown";
-  });
+  const uid = user?.uid ?? null;
+  const [answer, setAnswer] = useState(() => knownAnswer(uid, weekKey));
+  /* Home stays mounted, and iPhone apps stay in memory: left open over
+     Sunday night, the week that has just ended is asked about afresh. */
+  const about = uid ? `${uid}:${weekKey}` : null;
+  if (answer.about !== about) setAnswer(knownAnswer(uid, weekKey));
+  const { eligibility, asked } = answer;
 
   useEffect(() => {
-    if (!user || eligibility !== "unknown") return;
+    if (!user || asked) return;
     let cancelled = false;
     (async () => {
       try {
         const result = await probeReviewEligibility(user.uid, weekKey);
         if (!cancelled) {
-          setEligibility(result);
+          setAnswer({
+            about: `${user.uid}:${weekKey}`,
+            eligibility: result,
+            asked: true,
+          });
+          if (result === "eligible") writeString(knownKey(user.uid), weekKey);
+          else if (readString(knownKey(user.uid)) === weekKey)
+            remove(knownKey(user.uid));
           try {
             sessionStorage.setItem(eligCacheKey(user.uid, weekKey), result);
           } catch {
@@ -379,13 +416,20 @@ export function useReviewEligibility(): {
         }
       } catch (err) {
         logger.warn("[useReviewEligibility] probe failed", err);
-        if (!cancelled) setEligibility("none"); // fail closed for a nicety row
+        // Fail closed for a nicety row, unless this phone knows of the review.
+        if (!cancelled)
+          setAnswer((before) => ({
+            ...before,
+            eligibility:
+              before.eligibility === "eligible" ? "eligible" : "none",
+            asked: true,
+          }));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user, weekKey, eligibility]);
+  }, [user, weekKey, asked]);
 
   return { eligibility, weekKey };
 }

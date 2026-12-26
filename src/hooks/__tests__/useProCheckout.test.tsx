@@ -14,6 +14,7 @@ const auth = vi.hoisted(() => ({
   user: { uid: "u1", email: "a@example.com" } as {
     uid: string;
     email: string;
+    emailVerified?: boolean;
   } | null,
 }));
 vi.mock("@/lib/auth", () => ({
@@ -57,6 +58,26 @@ describe("useProCheckout, the website's checkout and the trial offer", () => {
   beforeEach(() => {
     H.ios = false;
     H.result = { kind: "redirected", url: "https://pay.rev.cat/x" };
+  });
+
+  it("hands over the account's address only once it is verified, since it can't be changed there", async () => {
+    for (const [emailVerified, handed] of [
+      [true, "a@example.com"],
+      [false, ""],
+    ] as const) {
+      purchase.mockClear();
+      auth.user = { uid: "u1", email: "a@example.com", emailVerified };
+      const { result, unmount } = renderHook(() => useProCheckout(), {
+        wrapper,
+      });
+      await act(() => result.current.startCheckout("yearly"));
+      expect(purchase.mock.calls[0]?.slice(0, 3)).toEqual([
+        "yearly",
+        "u1",
+        handed,
+      ]);
+      unmount();
+    }
   });
 
   it("a checkout from the trial offer that leaves notes its return goes Home", async () => {

@@ -1,0 +1,273 @@
+@layer components {
+  .tool-pace-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .tool-pace-top > :first-child {
+    flex: 1 1 280px;
+  }
+  .tool-pace-middle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    margin-top: 20px;
+  }
+  .tool-pace-time .tool-figure {
+    color: hsl(var(--running-strong));
+  }
+  @media (min-width: 768px) {
+    .tool-pace-top > :first-child {
+      flex: 0 1 auto;
+    }
+    .tool-pace-middle {
+      margin-top: 28px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-pace-middle {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 64px;
+      align-items: start;
+    }
+    .tool-pace-time .tool-figure {
+      font-size: 104px;
+      line-height: 124px;
+    }
+  }
+
+  /* ─── What that predicts ───────────────────────────────────── */
+  .tool-races h2 {
+    margin-bottom: 4px;
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .tool-races dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding-block: 9px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tool-races dl > div + div {
+    box-shadow: 0 -1px 0 hsl(var(--border));
+  }
+  .tool-races dd {
+    display: grid;
+    grid-template-columns: auto 6.2em;
+    align-items: baseline;
+    gap: 14px;
+    text-align: right;
+  }
+  .tool-races dd b {
+    font-size: 26px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .tool-races dd span {
+    color: hsl(var(--muted-foreground));
+  }
+  @media (max-width: 359px) {
+    .tool-races dd {
+      grid-template-columns: auto 5.2em;
+      gap: 8px;
+    }
+    .tool-races dd b {
+      font-size: 22px;
+    }
+    .tool-races dl > div {
+      gap: 4px;
+    }
+    .tool-races :is(dt, dd span) {
+      font-size: 15px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tool-races dd b {
+      font-size: 32px;
+      line-height: 40px;
+    }
+  }
+
+  /* ─── The training paces ───────────────────────────────────── */
+  .tool-ladder {
+    margin-top: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tool-ladder-axis {
+    display: none;
+  }
+  .tool-ladder dl > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    padding-block: 12px;
+    box-shadow: 0 -1px 0 hsl(var(--border));
+  }
+  .tool-ladder dt b {
+    display: block;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+  }
+  .tool-ladder dt span {
+    display: block;
+    font-size: 15px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .tool-ladder-pace {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tool-ladder small {
+    font-size: 15px;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  .tool-ladder-line {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 22px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 7px;
+    background: hsl(var(--track-fill));
+  }
+  .tool-ladder-line i {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: hsl(var(--card));
+  }
+  .tool-ladder-line u {
+    position: absolute;
+    inset-block: 0;
+    min-width: 6px;
+    border-radius: 6px;
+    background: hsl(var(--running-fill));
+    transition:
+      left var(--site-swap) var(--site-ease),
+      width var(--site-swap) var(--site-ease);
+  }
+  [data-run="easy"] .tool-ladder-line u {
+    background: hsl(var(--running) / 0.5);
+  }
+  [data-run="interval"] .tool-ladder-line u {
+    background: hsl(var(--running-strong));
+  }
+  @media (min-width: 768px) {
+    .tool-ladder {
+      margin-top: 32px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-ladder-axis,
+    .tool-ladder dl > div {
+      display: grid;
+      grid-template-columns: 180px 1fr 160px;
+      gap: 24px;
+      align-items: center;
+    }
+    .tool-ladder-axis {
+      padding-bottom: 8px;
+    }
+    .tool-ladder-axis span {
+      position: relative;
+      grid-column: 2;
+      height: 20px;
+    }
+    .tool-ladder-axis i {
+      position: absolute;
+      translate: -50% 0;
+      font-size: 14px;
+      line-height: 20px;
+      font-style: normal;
+      color: hsl(var(--muted-foreground));
+    }
+    .tool-ladder-line {
+      grid-column: 2;
+      grid-row: 1;
+      height: 32px;
+      margin-top: 0;
+    }
+    .tool-ladder-pace {
+      grid-column: 3;
+      text-align: right;
+    }
+  }
+
+  /* ─── Splits ───────────────────────────────────────────────── */
+  .tool-splits {
+    display: grid;
+    gap: 28px;
+  }
+  .tool-split-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .tool-split-table :is(th, td) {
+    padding: 5px 0;
+    text-align: left;
+  }
+  .tool-split-table :is(th, td):last-child {
+    text-align: right;
+  }
+  .tool-split-table thead th {
+    padding-bottom: 6px;
+    font-size: 15px;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  .tool-split-table tbody th {
+    width: 72px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tool-split-table tbody td:last-child {
+    width: 96px;
+    font-size: 22px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .tool-split-bar {
+    display: block;
+    width: calc(var(--share) * 100%);
+    min-width: 88px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: hsl(var(--running-fill));
+    font-weight: 600;
+    color: hsl(0 0% 100%);
+    font-size: 16px;
+    line-height: 24px;
+    white-space: nowrap;
+    transition: width var(--site-swap) var(--site-ease);
+  }
+  @media (min-width: 768px) {
+    .tool-split-table tbody th {
+      width: 104px;
+    }
+    .tool-split-table tbody td:last-child {
+      width: 140px;
+      font-size: 28px;
+      line-height: 36px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-splits {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 64px;
+    }
+  }
+}

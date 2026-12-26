@@ -16,9 +16,15 @@ const { defineSecret } = require("firebase-functions/params");
 const admin = require("./lib/adminSdk");
 const accountDeletionLocks = require("./lib/accountDeletionLocks");
 const rateLimiter = require("./rateLimiter");
+const { computeEffectiveTier } = require("./helpers");
 const entitlement = require("./lib/revenueCatEntitlement");
 const { readReportedPrice } = require("./lib/trialReminder");
 const activationBilling = require("./lib/activationBilling");
+const webSubscription = require("./lib/webSubscription");
+const { sendWebSubscriptionNotice } = require("./lib/webSubscriptionNotice");
+const orphanSubscriptionAlert = require("./lib/orphanSubscriptionAlert");
+const { authEmail, redact } = require("./lib/authEmail");
+const { sendViaResend } = require("./email/accountEmails");
 
 // Secret Manager bindings (docs/iap/revenuecat-setup.md, Part C). A deploy
 // that binds an unprovisioned secret fails, so both must exist before this
@@ -27,6 +33,10 @@ const activationBilling = require("./lib/activationBilling");
 //   firebase functions:secrets:set REVENUECAT_REST_KEY
 const REVENUECAT_WEBHOOK_AUTH = defineSecret("REVENUECAT_WEBHOOK_AUTH");
 const REVENUECAT_REST_KEY = defineSecret("REVENUECAT_REST_KEY");
+// Already provisioned and granted (email/accountEmails.js): the website's
+// confirmation email goes before Pro turns on, from whichever of these
+// functions hears of the purchase first.
+const RESEND_API_KEY = defineSecret("RESEND_API_KEY");
 
 // The DEFAULT_HTTP_CAP tier from index.js. CLAUDE.md makes a cap mandatory
 // on every HTTP function; triggerMetadata.test.js pins this value.
@@ -91,6 +101,13 @@ async function fetchSubscriber(uid, { apiKey, fetchImpl = fetch }) {
  * `reportedPrice` is the price the app sold the plan at, from the callable
  * only (readReportedPrice has checked it). RevenueCat does not hold a
  * trial's renewal price, and the trial reminder's email names it.
+ *
+ * Pro bought on the website is kept beside the entitlement too
+ * (`webSubscription` and `billingConflict`, lib/webSubscription.js), from
+ * every subscription in the same response. `confirm` is how a new purchase
+ * there is confirmed by email before Pro turns on, as the UK's subscription
+ * rules ask; a caller without it, and an email that fails, leave it to the
+ * hourly sweep. It never holds Pro back.
  */
 async function syncUser({
   db,
@@ -99,14 +116,28 @@ async function syncUser({
   fetchImpl,
   logger,
   reportedPrice = null,
+  confirm = null,
 }) {
   const userRef = db.collection("users").doc(uid);
-  if (!(await userRef.get()).exists) return { uid, result: "no-user" };
+  const before = await userRef.get();
+  if (!before.exists) return { uid, result: "no-user" };
 
-  const snapshot = entitlement.readEntitlement(
-    await fetchSubscriber(uid, { apiKey, fetchImpl })
-  );
+  const response = await fetchSubscriber(uid, { apiKey, fetchImpl });
+  const snapshot = entitlement.readEntitlement(response);
   const sandboxAllowed = entitlement.isSandboxAllowedUid(uid);
+  const subscriptions = webSubscription.readSubscriptions(response, {
+    sandboxAllowed,
+  });
+  const confirmed = confirm
+    ? await confirmWebPurchase({
+        uid,
+        userData: before.data() || {},
+        subscriptions,
+        nowMs: snapshot.syncedAtMs,
+        confirm,
+        logger,
+      })
+    : null;
 
   const outcome = await db.runTransaction(async (txn) => {
     const userSnap = await txn.get(userRef);
@@ -124,6 +155,15 @@ async function syncUser({
     if (firsts) {
       plan.write = { ...plan.write, activationBillingFirsts: firsts };
     }
+    const web = planWebWrites({
+      userData,
+      subscriptions,
+      stale: plan.result === "stale",
+      planConflict: plan.conflict === true,
+      nowMs: snapshot.syncedAtMs,
+      confirmed,
+    });
+    if (web) plan.write = { ...plan.write, ...web };
     // No `updatedAt` beside it: the profile kept a write time nothing
     // read (App1 Q24).
     if (plan.write) {
@@ -134,6 +174,7 @@ async function syncUser({
       result: plan.result,
       conflict: plan.conflict,
       conflictReason: plan.conflictReason,
+      doublePayment: web?.billingConflict?.stores ?? null,
       sandboxRefused: plan.sandboxRefused === true,
       tier: after.subscriptionTier || "free",
       expiresAt: after.subscriptionExpiresAt || null,
@@ -159,12 +200,121 @@ async function syncUser({
       conflictReason: outcome.conflictReason,
     });
   }
-  return { uid, ...outcome };
+  if (outcome.doublePayment) {
+    // Kept as `billingConflict`; the hourly sweep tells the owner, who
+    // refunds the website's payment (webSubscriptionEmails.js).
+    logger.warn("revenueCat.double_payment", {
+      uid,
+      stores: outcome.doublePayment,
+    });
+  }
+  return {
+    uid,
+    ...outcome,
+    subscriptions,
+    portal: opensWebPortal(readManagementUrl(response)),
+  };
+}
+
+/** Email the confirmation of a new website purchase before it is granted.
+ *  Returns the record it was about once it has gone, or null. Never throws:
+ *  the hourly sweep sends one that failed. */
+async function confirmWebPurchase({
+  uid,
+  userData,
+  subscriptions,
+  nowMs,
+  confirm,
+  logger,
+}) {
+  try {
+    const timeZone = userData.timezone;
+    const record = webSubscription.planWebSubscription({
+      stored: userData.webSubscription,
+      subscriptions,
+      nowMs,
+      timeZone,
+    });
+    const due = webSubscription.dueNotice(record, { nowMs, timeZone });
+    if (due?.key !== "confirmation") return null;
+    const outcome = await sendWebSubscriptionNotice({
+      uid,
+      notice: "confirmation",
+      record,
+      timeZone,
+      nowMs,
+      ...confirm,
+    });
+    return outcome === "emailed" ? record : null;
+  } catch (err) {
+    logger.warn("revenueCat.confirmation_not_sent", {
+      uid,
+      error: redact(err && err.message),
+    });
+    return null;
+  }
+}
+
+/** The website subscription's part of the write, or null when nothing about
+ *  it changed. A stale response says nothing new, so the only thing it may
+ *  add is that the confirmation went. */
+function planWebWrites({
+  userData,
+  subscriptions,
+  stale,
+  planConflict,
+  nowMs,
+  confirmed,
+}) {
+  const timeZone = userData.timezone;
+  const stored = userData.webSubscription ?? null;
+  let record = stale
+    ? stored
+    : webSubscription.planWebSubscription({
+        stored,
+        subscriptions,
+        nowMs,
+        timeZone,
+      });
+  if (
+    record &&
+    confirmed &&
+    confirmed.startedAt === record.startedAt &&
+    !record.sent.confirmation
+  ) {
+    record = webSubscription.markSent(record, "confirmation", {
+      sentAtMs: nowMs,
+      timeZone,
+    });
+  }
+  const conflict = stale
+    ? undefined
+    : webSubscription.planBillingConflict({
+        stored: userData.billingConflict,
+        subscriptions,
+        planConflict,
+        storedSource: userData.subscriptionSource,
+        nowMs,
+      });
+  const changed = !webSubscription.sameWebSubscription(stored, record);
+  if (!changed && !conflict) return null;
+  return {
+    ...(changed ? { webSubscription: record } : {}),
+    ...(conflict ? { billingConflict: conflict } : {}),
+  };
 }
 
 /** The webhook, with its dependencies injected so it can be tested whole. */
 async function handleWebhook(req, res, deps) {
-  const { db, webhookAuth, apiKey, fetchImpl, serverTimestamp, logger } = deps;
+  const {
+    db,
+    webhookAuth,
+    apiKey,
+    fetchImpl,
+    serverTimestamp,
+    logger,
+    confirm,
+  } = deps;
   if (req.method !== "POST") {
     res.status(405).json({ error: "Method not allowed" });
     return;
@@ -235,6 +385,13 @@ async function handleWebhook(req, res, deps) {
           eventType: event.type,
           uid,
         });
+        // The owner is told about a website payment, and cancels it.
+        await orphanSubscriptionAlert.queueOrphanCharge({
+          firestore: db,
+          uid,
+          event,
+          eventId,
+        });
         results.push("skipped-account-deleted");
         continue;
       }
@@ -244,7 +401,16 @@ async function handleWebhook(req, res, deps) {
         apiKey,
         fetchImpl,
         logger,
+        confirm,
       });
+      if (synced.result === "no-user") {
+        await orphanSubscriptionAlert.queueOrphanCharge({
+          firestore: db,
+          uid,
+          event,
+          eventId,
+        });
+      }
       logger.log(
         `revenueCatWebhook: ${event.type} for uid=${uid}: ${synced.result}`
       );
@@ -279,7 +445,7 @@ async function handleWebhook(req, res, deps) {
  *  `data` is ignored, and a price that does not pass readReportedPrice is
  *  dropped rather than refused, so it can never fail a purchase. */
 async function handleSync(context, deps, data = {}) {
-  const { db, apiKey, fetchImpl, logger } = deps;
+  const { db, apiKey, fetchImpl, logger, confirm } = deps;
   if (!context || !context.auth || !context.auth.uid) {
     throw new functions.https.HttpsError(
       "unauthenticated",
@@ -312,6 +478,7 @@ async function handleSync(context, deps, data = {}) {
       fetchImpl,
       logger,
       reportedPrice: readReportedPrice(data && data.price),
+      confirm,
     });
     return {
       result: synced.result,
@@ -331,6 +498,70 @@ async function handleSync(context, deps, data = {}) {
   }
 }
 
+// Callers of the website's account check: once as a page opens, once more
+// on the press, and five times over 30 seconds after paying.
+const WEB_ACCOUNT_RATE_LIMIT = {
+  action: "webAccount",
+  maxCalls: 20,
+  windowMs: 600_000,
+};
+
+/**
+ * What troposfit.com may know about the signed-in person, before it offers
+ * them Pro and after they have paid (`WebAccount`, lib/webSubscription.js
+ * webAccountAnswer). It re-reads RevenueCat every time, and on the way
+ * writes what it learns, so the page that says "Pro is on" is told so by
+ * the same write the app reads. Nothing comes from the request.
+ */
+async function handleWebAccount(context, deps) {
+  const { db, apiKey, fetchImpl, logger, confirm } = deps;
+  if (!context || !context.auth || !context.auth.uid) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Sign in to see your subscription."
+    );
+  }
+  const uid = context.auth.uid;
+  await accountDeletionLocks.assertCallableActorNotDeleting(db, uid);
+  if (
+    await rateLimiter.isRateLimited(
+      db,
+      uid,
+      WEB_ACCOUNT_RATE_LIMIT.action,
+      WEB_ACCOUNT_RATE_LIMIT.maxCalls,
+      WEB_ACCOUNT_RATE_LIMIT.windowMs
+    )
+  ) {
+    throw new functions.https.HttpsError(
+      "resource-exhausted",
+      "Too many subscription checks. Try again in a few minutes."
+    );
+  }
+  let synced;
+  try {
+    synced = await syncUser({ db, uid, apiKey, fetchImpl, logger, confirm });
+  } catch (err) {
+    logger.warn("getWebAccount: sync failed", {
+      uid,
+      error: err instanceof RevenueCatUnavailable ? err.code : err.message,
+    });
+    throw new functions.https.HttpsError(
+      "unavailable",
+      "Couldn’t check your subscription. Try again."
+    );
+  }
+  return webSubscription.webAccountAnswer({
+    hasProfile: synced.result !== "no-user",
+    // As the app reads it: a stored Pro past its end is not Pro.
+    tier: computeEffectiveTier({
+      subscriptionTier: synced.tier,
+      subscriptionExpiresAt: synced.expiresAt,
+    }),
+    subscriptions: synced.subscriptions,
+    portal: synced.portal,
+  });
+}
+
 // Callers of the manage link: one per tap on Manage subscription.
 const MANAGE_RATE_LIMIT = {
   action: "revenueCatManage",
@@ -340,6 +571,11 @@ const MANAGE_RATE_LIMIT = {
 
 const NO_MANAGEMENT_URL =
   "There's no subscription on this account to manage here. A subscription bought in the App Store is managed in your iPhone's Settings, under your name, then Subscriptions.";
+
+/** For somebody whose website subscription can still charge them when
+ *  RevenueCat gave no link to it. Said on troposfit.com and in the app. */
+const WEB_CANCEL_BY_EMAIL =
+  "Write to support@troposfit.com and we’ll cancel the subscription you bought on the website.";
 
 /** RevenueCat's link for managing the subscriber's subscription, https
  *  only, or null. For a purchase on the web (RevenueCat Billing) it is the
@@ -356,11 +592,27 @@ function readManagementUrl(response) {
   }
 }
 
+/** Whether a link opens RevenueCat's own portal, where a website purchase is
+ *  cancelled, and not another store's page. */
+function opensWebPortal(url) {
+  if (!url) return false;
+  const { hostname, username } = new URL(url);
+  return webSubscription.PORTAL_HOSTS.has(hostname) && username === "";
+}
+
 /**
  * The web's Manage subscription (owner, 13 Nov 2026: web sales through
  * RevenueCat Billing on Stripe). The person's own subscriber is read from
  * RevenueCat and its management link returned; nothing comes from the
  * request. It replaces the never-built createStripeBillingPortal.
+ *
+ * RevenueCat gives one link for the whole customer: the store of the active
+ * subscription that ends last, and none when nothing is active
+ * (https://www.revenuecat.com/docs/api-v1/customers). So somebody paying
+ * Apple as well would be sent to Apple's page to stop the website's
+ * payment, and somebody whose renewal was refused gets nothing. While a
+ * website subscription can still charge, only a link to the portal is
+ * handed back, and otherwise the sentence that says who will cancel it.
  */
 async function handleManagementUrl(context, deps) {
   const { db, apiKey, fetchImpl, logger } = deps;
@@ -400,6 +652,20 @@ async function handleManagementUrl(context, deps) {
     );
   }
   const url = readManagementUrl(response);
+  const webCharges = webSubscription
+    .readSubscriptions(response, {
+      sandboxAllowed: entitlement.isSandboxAllowedUid(uid),
+    })
+    .some(
+      (s) =>
+        webSubscription.WEB_STORES.has(s.store) && webSubscription.canCharge(s)
+    );
+  if (webCharges && !opensWebPortal(url)) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      WEB_CANCEL_BY_EMAIL
+    );
+  }
   if (!url) {
     throw new functions.https.HttpsError(
       "failed-precondition",
@@ -417,6 +683,7 @@ function productionDeps() {
     fetchImpl: fetch,
     serverTimestamp: () => admin.firestore.FieldValue.serverTimestamp(),
     logger: functions.logger,
+    confirm: { getEmail: authEmail, sendEmail: sendViaResend },
   };
 }
 
@@ -428,15 +695,27 @@ exports.revenueCatWebhook = functions
   // auth. See docs/app-check-rollout.md → "Never enforce".
   .runWith({
     ...REVENUECAT_CAP,
-    secrets: [REVENUECAT_WEBHOOK_AUTH, REVENUECAT_REST_KEY],
+    secrets: [REVENUECAT_WEBHOOK_AUTH, REVENUECAT_REST_KEY, RESEND_API_KEY],
   })
   .https.onRequest((req, res) => handleWebhook(req, res, productionDeps()));
 
 // Called by the client straight after a RevenueCat purchase
 // (purchaseProvider.ts syncEntitlementBestEffort).
 exports.syncRevenueCatEntitlement = functions
-  .runWith({ ...REVENUECAT_CAP, secrets: [REVENUECAT_REST_KEY] })
+  .runWith({
+    ...REVENUECAT_CAP,
+    secrets: [REVENUECAT_REST_KEY, RESEND_API_KEY],
+  })
   .https.onCall((data, context) => handleSync(context, productionDeps(), data));
+
+// Called by troposfit.com's own checkout and account pages, signed in
+// (src/website/account/webAccountApi.ts).
+exports.getWebAccount = functions
+  .runWith({
+    ...REVENUECAT_CAP,
+    secrets: [REVENUECAT_REST_KEY, RESEND_API_KEY],
+  })
+  .https.onCall((data, context) => handleWebAccount(context, productionDeps()));
 
 // The web's Manage subscription (purchaseProvider.ts manageSubscription).
 exports.getSubscriptionManagementUrl = functions
@@ -459,8 +738,11 @@ exports._internals = {
   syncUser,
   handleWebhook,
   handleSync,
+  WEB_ACCOUNT_RATE_LIMIT,
+  handleWebAccount,
   MANAGE_RATE_LIMIT,
   NO_MANAGEMENT_URL,
+  WEB_CANCEL_BY_EMAIL,
   readManagementUrl,
   handleManagementUrl,
 };

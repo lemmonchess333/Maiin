@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Check, Ban } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import { doneDayFill } from "./doneDayFill";
 import { runStripLines } from "@/lib/runProgrammeViewModel";
 
 /**
@@ -92,15 +93,15 @@ export default function ProgrammeWeekSelector({
     cells.some((cell) => runStripLines(cell.bottomLabel).length > 1);
   /* Today and the selected day are chrome, so they are neutral, as every
      selected state is (DS10 call 1): a ring and a halo in the text colour
-     for today, the segmented control's fill under its own ink for the
-     selected day (near-black under white on the light theme, near-white
-     under near-black on the dark one). The sport stays in the done days' fill, which is the
-     person's data, as Home's week strip fills a logged day (DS3); the
-     check takes the foreground, which reads on the tint in both themes. */
+     for today, and ink for the selected day (near-black under white on the
+     light theme, near-white under near-black on the dark one), as every
+     week in the app draws the day you are on. The sport stays in the done
+     days' fill, which is the person's data, under a white tick, as the week
+     you are in draws them (`doneDayFill`). */
   const MARK = "hsl(var(--foreground))";
   const HALO = "0 0 0 4px hsl(var(--foreground) / 0.1)";
-  const DONE_FILL = `hsl(var(--${sport === "run" ? "running" : "lifting"}) / 0.3)`;
-  const SELECTED_FILL = "hsl(var(--segment-selected))";
+  const DONE = doneDayFill({ lift: sport === "lift", run: sport === "run" });
+  const SELECTED_FILL = "hsl(var(--foreground))";
 
   /* Under 21em of row (a 320px phone) the row gives up its side inset and
      half of each gap, and a run's name sets tighter, so "Easy 30"
@@ -130,7 +131,7 @@ export default function ProgrammeWeekSelector({
           // as Home's WeekStrip, so the three strips read as one control.
           // (This enlarged today after a `DayStepper` that no longer
           // exists.)
-          let fill: string;
+          let fill: string | undefined;
           let bColor: string;
           let bWidth: number;
           let labelColor: string;
@@ -150,21 +151,15 @@ export default function ProgrammeWeekSelector({
             );
             labelColor = SKIPPED;
           } else if (isToday && isCompleted) {
-            fill = DONE_FILL;
             bWidth = 0;
             bColor = "transparent";
             glow = HALO;
-            content = (
-              <Check className="size-4 text-foreground" strokeWidth={3} />
-            );
+            content = <Check className="size-4" strokeWidth={3} />;
             labelColor = "hsl(var(--muted-foreground))";
           } else if (isCompleted) {
-            fill = DONE_FILL;
             bWidth = 0;
             bColor = "transparent";
-            content = (
-              <Check className="size-4 text-foreground" strokeWidth={3} />
-            );
+            content = <Check className="size-4" strokeWidth={3} />;
             labelColor = "hsl(var(--muted-foreground))";
           } else if (isToday && isSelected) {
             fill = SELECTED_FILL;
@@ -172,7 +167,7 @@ export default function ProgrammeWeekSelector({
             bColor = "transparent";
             glow = HALO;
             content = (
-              <span className="text-sm font-semibold font-mono tabular-nums text-segment-selected-foreground">
+              <span className="text-sm font-semibold font-mono tabular-nums text-background">
                 {cell.center}
               </span>
             );
@@ -196,7 +191,7 @@ export default function ProgrammeWeekSelector({
             bWidth = 0;
             bColor = "transparent";
             content = (
-              <span className="text-sm font-semibold font-mono tabular-nums text-segment-selected-foreground">
+              <span className="text-sm font-semibold font-mono tabular-nums text-background">
                 {cell.center}
               </span>
             );
@@ -280,7 +275,11 @@ export default function ProgrammeWeekSelector({
                   variables theme-correct in both light and dark. Size stays
                   fixed at `CELL_PX`. */}
                 <div
-                  className="flex items-center justify-center rounded-full motion-safe:transition-[background-color,border-color,box-shadow] duration-150"
+                  data-day-done={isCompleted || undefined}
+                  className={cn(
+                    "flex items-center justify-center rounded-full motion-safe:transition-[background-color,border-color,box-shadow] duration-150",
+                    isCompleted && DONE
+                  )}
                   style={{
                     width: CELL_PX,
                     height: CELL_PX,

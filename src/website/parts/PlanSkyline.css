@@ -1,0 +1,51 @@
+@layer components {
+  .plan-skyline {
+    --high: 120px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: var(--high);
+  }
+  .plan-skyline > span {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column-reverse;
+    gap: 2px;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .plan-skyline i {
+    height: calc(var(--long) * (var(--high) - 6px));
+    min-height: 2px;
+  }
+  :is(.plan-skyline, .skyline-key) [data-kind="lift"] {
+    background: hsl(var(--lifting-fill));
+  }
+  :is(.plan-skyline, .skyline-key) [data-kind="easy"] {
+    background: hsl(var(--running) / 0.34);
+  }
+  :is(.plan-skyline, .skyline-key) [data-kind="hard"] {
+    background: hsl(var(--running-fill));
+  }
+  :is(.plan-skyline, .skyline-key) [data-kind="race"] {
+    background: hsl(var(--foreground));
+  }
+  .skyline-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    color: hsl(var(--muted-foreground));
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .skyline-key li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .skyline-key i {
+    width: 14px;
+    height: 14px;
+    border-radius: 5px;
+  }
+}

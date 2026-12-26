@@ -161,12 +161,17 @@ export function useProCheckout(): UseProCheckoutResult {
 
       let outcome: PurchaseOutcome;
       try {
-        outcome = await purchase(submittedPlan, user.uid, user.email || "", {
-          entryPoint:
-            options.entryPoint ?? entryPointFromPath(location.pathname),
-          source: options.source,
-          withTrial: options.withTrial,
-        });
+        outcome = await purchase(
+          submittedPlan,
+          user.uid,
+          user.emailVerified ? (user.email ?? "") : "",
+          {
+            entryPoint:
+              options.entryPoint ?? entryPointFromPath(location.pathname),
+            source: options.source,
+            withTrial: options.withTrial,
+          }
+        );
       } catch (err) {
         outcome = {
           kind: "failed",

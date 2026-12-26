@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { Copy, UserPlus } from "lucide-react";
-import { Button } from "@/components/ui/Button";
 import { formatInviteCode } from "@/lib/inviteCode";
+import { BEFORE_RELEASE } from "@/website/switches";
 import { lookupInviterName } from "@/website/inviterName";
 
 /**
  * A friend's invite on the website (Soc15): who sent it, once the server
  * says, and the code to copy before installing, because an iPhone does
  * not carry it from the browser into the app (docs/ios-invite-links.md).
- * The words are the signed-out welcome's (`InviteNote`), less its sign-up,
- * on an opaque card (`--stage-raised`) rather than the note's tint, since
- * here it sits over the photographs.
+ * One card over Home's headline, in ink on white, with one button: getting
+ * the app is the badge's, under the headline.
  */
 export default function WebsiteInvite({ code }: { code: string }) {
   const [inviter, setInviter] = useState<{
@@ -50,51 +49,47 @@ export default function WebsiteInvite({ code }: { code: string }) {
   };
 
   return (
-    <div className="p-[12px] rounded-xl bg-stage-raised border border-lifting/20 text-sm">
-      <div className="flex items-start gap-2.5">
-        <UserPlus
-          className="size-4 shrink-0 mt-0.5 text-lifting-strong"
-          aria-hidden="true"
-        />
+    <div className="site-card p-5 md:p-7">
+      <div className="flex items-start gap-3.5">
+        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-muted">
+          <UserPlus className="size-[22px]" aria-hidden="true" />
+        </span>
         <div className="min-w-0 flex-1">
-          <p role="status" className="font-semibold text-foreground">
+          <p role="status" className="text-xl font-bold text-balance">
             {name
               ? `${name} invited you to Tropos`
               : "A friend invited you to Tropos"}
           </p>
-          <p className="text-muted-foreground">
-            They’ll follow you once you’ve set up your plan.
+          <p className="mt-1">
+            They’ll follow you once you’ve set up your plan.{" "}
+            {BEFORE_RELEASE
+              ? "Tropos isn’t on the App Store yet, so keep this code. When it is, paste it into “Invited by a friend?” during setup."
+              : "Copy the code, get Tropos on your iPhone, then paste it into “Invited by a friend?” during setup."}
           </p>
         </div>
       </div>
-      <div className="mt-3 space-y-2">
-        <p className="text-sm text-foreground">
-          Installing Tropos on your iPhone? Copy this code first.
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="rounded-[14px] bg-muted px-4 py-2 font-mono text-lg leading-7 font-semibold select-all">
+          {formatInviteCode(code)}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="font-mono tabular-nums font-semibold select-all">
-            {formatInviteCode(code)}
-          </p>
-          <Button
-            variant="outline"
-            className="max-w-full"
-            onClick={() => void copyCode()}
-            leftIcon={<Copy className="size-4" aria-hidden="true" />}
-          >
-            Copy invite code
-          </Button>
-        </div>
-        <p className="text-muted-foreground">
-          After installing, paste it into “Invited by a friend?” during setup.
-          Already finished setup? Open Social, then Find people to use it within
-          your account’s first 14 days.
+        <button
+          type="button"
+          className="site-button site-button--small"
+          onClick={() => void copyCode()}
+        >
+          <Copy className="size-[18px]" aria-hidden="true" />
+          Copy invite code
+        </button>
+        {/* Always here, so its words are read out as they arrive. */}
+        <p role="status">
+          {copyResult?.code === code ? copyResult.message : ""}
         </p>
-        <p className="text-muted-foreground">
-          Or, once Tropos is installed, tap the invite link in the message
-          again.
-        </p>
-        {copyResult?.code === code && <p role="status">{copyResult.message}</p>}
       </div>
+      <p className="site-small mt-4 text-muted-foreground">
+        {!BEFORE_RELEASE &&
+          "Got Tropos already? Tap the link in the message again, or open Social, then Find people. "}
+        The code works for your account’s first 14 days.
+      </p>
     </div>
   );
 }

@@ -1,0 +1,266 @@
+@layer components {
+  .pace-finder {
+    margin-inline: -4px;
+    padding: 20px 16px;
+  }
+  .pace-time {
+    display: grid;
+    gap: 14px;
+  }
+  .pace-time label {
+    font-weight: 600;
+  }
+  .pace-time output {
+    display: block;
+    margin-top: 2px;
+    font-size: 88px;
+    line-height: 88px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--running-strong));
+  }
+  .pace-predicts > p {
+    font-size: 15px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .pace-predicts dl {
+    display: flex;
+    gap: 8px 26px;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pace-predicts dt {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .pace-predicts dd {
+    font-size: 24px;
+    line-height: 30px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .pace-slide {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .pace-slide button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: hsl(var(--track-fill));
+    transition: scale var(--site-press) var(--site-ease);
+  }
+  .pace-slide button:active {
+    scale: 0.94;
+  }
+  .pace-slide button:disabled {
+    opacity: 0.4;
+  }
+
+  /* ─── The ladder ───────────────────────────────────────────── */
+  .pace-ladder {
+    margin-top: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .pace-axis {
+    display: none;
+  }
+  .pace-ladder dl > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 12px;
+    padding-block: 12px;
+  }
+  .pace-ladder dl > div + div {
+    border-top: 1px solid hsl(var(--border));
+  }
+  .pace-ladder dt b {
+    display: block;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+  }
+  .pace-ladder dt span {
+    display: block;
+    font-size: 15px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .pace-figures {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pace-ladder small {
+    font-size: 15px;
+    font-weight: 400;
+    color: hsl(var(--muted-foreground));
+  }
+  .pace-track {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 22px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 7px;
+    background: hsl(var(--track-fill));
+  }
+  .pace-track i {
+    position: absolute;
+    inset-block: 0;
+    width: 1px;
+    background: hsl(var(--card));
+  }
+  .pace-track u {
+    position: absolute;
+    inset-block: 0;
+    min-width: 6px;
+    border-radius: 6px;
+    background: hsl(var(--running-fill));
+  }
+  [data-run="easy"] .pace-track u {
+    background: hsl(var(--running) / 0.5);
+  }
+  [data-run="interval"] .pace-track u {
+    background: hsl(var(--running-strong));
+  }
+
+  @media (max-width: 359px) {
+    .pace-time output {
+      font-size: 72px;
+      line-height: 76px;
+    }
+    .pace-predicts dl {
+      gap: 14px;
+    }
+    .pace-predicts dd {
+      font-size: 21px;
+    }
+  }
+  @media (min-width: 768px) {
+    .pace-finder {
+      margin-inline: 0;
+      padding: 32px 36px 24px;
+    }
+    .pace-time {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px 48px;
+    }
+    .pace-time output {
+      font-size: 132px;
+      line-height: 128px;
+    }
+    .pace-predicts {
+      padding-bottom: 12px;
+    }
+    .pace-predicts dl {
+      gap: 36px;
+    }
+    .pace-predicts dd {
+      font-size: 32px;
+      line-height: 40px;
+    }
+    .pace-slide {
+      gap: 18px;
+      margin-top: 12px;
+    }
+    .pace-ladder {
+      margin-top: 28px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .pace-axis,
+    .pace-ladder dl > div {
+      display: grid;
+      grid-template-columns: 196px 1fr 150px;
+      gap: 24px;
+      align-items: center;
+    }
+    .pace-axis p {
+      position: relative;
+      height: 20px;
+    }
+    .pace-axis i {
+      position: absolute;
+      translate: -50% 0;
+      font-size: 14px;
+      line-height: 20px;
+      font-style: normal;
+      color: hsl(var(--muted-foreground));
+    }
+    .pace-axis > :last-child {
+      font-size: 14px;
+      color: hsl(var(--muted-foreground));
+    }
+    .pace-axis p {
+      grid-column: 2;
+    }
+    .pace-track {
+      grid-column: 2;
+      grid-row: 1;
+      height: 32px;
+      margin-top: 0;
+    }
+    .pace-figures {
+      grid-column: 3;
+    }
+  }
+}
+
+/* Outside the layer, as the app's own slider is (`index.css`). */
+.pace-slide input[type="range"] {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+}
+.pace-slide input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--running-fill)) var(--at),
+    hsl(var(--track-fill)) var(--at)
+  );
+}
+.pace-slide input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--running-fill)) var(--at),
+    hsl(var(--track-fill)) var(--at)
+  );
+}
+.pace-slide input[type="range"]::-moz-range-progress {
+  background: none;
+}
+.pace-slide input[type="range"]::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -13px;
+  border: 0;
+  background: hsl(var(--foreground));
+  box-shadow: 0 0 0 4px hsl(var(--card));
+}
+.pace-slide input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: hsl(var(--foreground));
+  box-shadow: 0 0 0 4px hsl(var(--card));
+}

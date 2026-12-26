@@ -1,125 +1,62 @@
-import { Camera } from "lucide-react";
-import { PRO_INCLUDES } from "@/components/paywall/proIncludesCopy";
-import AppScreen from "@/website/blocks/AppScreen";
-import ArtHero from "@/website/blocks/ArtHero";
-import Feature from "@/website/blocks/Feature";
+import "./Food.css";
+// The parts below come with their scripts later; their styles come now.
+import "@/website/parts/FoodRing.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import foodDay from "@/website/screens/food-day.webp";
+import PlatePhoto from "@/website/parts/PlatePhoto";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import SportOpening from "@/website/lifting/SportOpening";
+import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
-/** The food drawings the diary uses, from public/food-art/ (192 px, so
- *  shown at 96 px or less). */
-const FOODS = [
-  "bowl",
-  "eggs",
-  "salad",
-  "protein",
-  "fruit",
-  "bread",
-  "plate",
-  "drink",
-  "grains",
-] as const;
+const SayIt = later("say-it", () => import("@/website/food/SayIt"));
+const Rest = later("the-rest", () => import("@/website/food/Rest"));
 
 /**
- * troposfit.com/food: the target, logging, Pro's photo logging and what
- * happens to the photo (Food9: analysed by Google, kept only on the
- * phone, and only once the person has said yes), water and weight.
+ * troposfit.com/food: a meal typed as you'd say it, what fits the rest of
+ * the day, the week's cooking as one list, and the weight trend. Then what
+ * Pro adds. Every figure is the app's own (`data/food.ts`, `food/figures.ts`).
  */
 export default function Food() {
   usePageHead(sitePageHead(sitePage("food")));
   return (
     <SiteLayout>
-      <ArtHero
-        kicker="Food"
-        kickerClass="text-nutrition-strong"
+      <SportOpening
+        word="Food"
+        tone="food"
         title="Eat for the plan you’re on"
-        lede="Tropos works out a daily calorie target from your weight, height, age and goal, with protein, carbs and fat."
-        light="nutrition"
+        lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how much you train."
+        screen={{
+          name: "food-day",
+          from: 0,
+          shape: "1.06",
+          alt: `The top of the Food page on Friday 12 February: a ring with 830 ${CALORIE_UNIT} left of 1,882.`,
+        }}
+        note="The app on a Friday, one meal to go."
         picture={
-          <AppScreen
-            src={foodDay}
-            alt="Tropos’s Food page: 410 calories left of 2,200, protein, carbs and fat left, and the day’s food log."
-            width={786}
-            height={1520}
+          <PlatePhoto
+            alt="Two plates of pasta on a wooden table by a candle."
+            sizes="(min-width: 768px) 700px, 100vw"
             priority
+            className="food-opening-photo"
           />
         }
       />
-
-      <Feature
-        title="Log it the way you’d say it"
-        checkClass="text-nutrition-strong"
-        points={[
-          "Search the food library",
-          "Scan a barcode",
-          "Your usual breakfast in one tap",
-        ]}
-        picture={
-          <ul
-            className="grid grid-cols-3 gap-4 max-w-[20rem] mx-auto"
-            aria-hidden="true"
-          >
-            {FOODS.map((food) => (
-              <li key={food} className="grid place-items-center aspect-square">
-                <img
-                  src={`/food-art/${food}.webp`}
-                  alt=""
-                  width={80}
-                  height={80}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </li>
-            ))}
-          </ul>
+      <SayIt />
+      <Rest />
+      <GetTheApp
+        art={
+          <PlatePhoto
+            alt=""
+            sizes="(min-width: 768px) 280px, 60vw"
+            className="food-end"
+          />
         }
-      >
-        <p>Type “two eggs and toast” and Tropos finds the foods.</p>
-      </Feature>
-
-      <Feature
-        flip
-        title="A photo of the meal, with Pro"
-        checkClass="text-nutrition-strong"
-        points={[PRO_INCLUDES[0]]}
-        picture={
-          <div className="border-l-2 border-nutrition/60 pl-5 py-1 space-y-3 max-w-[26rem]">
-            <Camera
-              className="size-6 text-nutrition-strong"
-              aria-hidden="true"
-            />
-            <p className="text-base font-semibold">Where the photo goes</p>
-            <p className="text-base text-muted-foreground">
-              Tropos asks before it sends your first photo. Google’s Gemini
-              reads it, and the photo is kept only on your phone.
-            </p>
-          </div>
-        }
-      >
-        <p>
-          Take a photo of what you’re eating and the foods and their macros are
-          filled in for you to check.
-        </p>
-      </Feature>
-
-      <Feature
-        title="Water and weight on Home"
-        checkClass="text-nutrition-strong"
-        points={[
-          "A glass of water logged from Home",
-          "Your weight trend, not the day-to-day swings",
-        ]}
-      >
-        <p>
-          Weigh in when you like. Home shows your water for the day and your
-          weight trend beside it.
-        </p>
-      </Feature>
-
-      <GetTheApp next={{ to: "/social", label: "Next: social" }} />
+        title="Log the next thing you eat"
+        next={{ to: sitePage("hybrid").path, label: "Next: lift and run" }}
+        badge
+      />
     </SiteLayout>
   );
 }

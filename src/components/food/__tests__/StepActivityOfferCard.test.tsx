@@ -2,11 +2,12 @@
  * The activity level offer on Food (whole-app grill Q31): the card, and
  * where it is drawn. The web never reads steps and never shows it; on the
  * phone it shows for any account on the formula's target, with no
- * number of its own and outside a race taper, under the wheel, today only.
+ * number of its own and outside a race taper, under the diary, today only.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import type { StepActivityOffer as Offer } from "@/lib/stepActivity";
 import { groupText } from "@/test/localeGrouping";
@@ -41,7 +42,6 @@ vi.mock("@/hooks/useStepActivityOffer", () => ({
 }));
 
 import { StepActivityOffer } from "../StepActivityOfferCard";
-import FoodHeroCard from "../FoodHeroCard";
 
 const UP: Offer = {
   weekKey: "2026-11-02",
@@ -149,26 +149,18 @@ describe("where it reads steps at all", () => {
     }
   });
 
-  it("sits under Food's wheel today, and not on another day", () => {
-    const hero = (isToday: boolean) =>
-      render(
-        <MemoryRouter>
-          <FoodHeroCard
-            selectedDate="2026-11-13"
-            isToday={isToday}
-            dailyTargets={FORMULA}
-            dailyTotals={{ calories: 0, protein: 0, carbs: 0, fat: 0 }}
-          />
-        </MemoryRouter>
-      );
-    const today = hero(true);
-    expect(
-      screen.getByRole("region", { name: "Your steps say Active" })
-    ).toBeInTheDocument();
-    today.unmount();
-    h.hookCalls = 0;
-    hero(false);
-    expect(screen.queryByRole("region", { name: /Your steps say/ })).toBeNull();
-    expect(h.hookCalls).toBe(0);
+  /* Under the day's card on Food, and only today's: it speaks of now.
+     Food.dayHero.test.tsx draws the page and finds the offer there; this
+     holds the order the three stand in, and that each is mounted once. */
+  it("is drawn by Food today alone", () => {
+    const page = readFileSync(
+      join(process.cwd(), "src/pages/Food.tsx"),
+      "utf8"
+    );
+    /* Under the plan's offer and the race build's: one question at a time. */
+    expect(page.replace(/\s+/g, " ")).toContain(
+      "{isToday && ( <PlanLevelOffer targets={dailyTargets}> <RaceCutOffer targets={dailyTargets}> <StepActivityOffer targets={dailyTargets} />"
+    );
+    expect(page.match(/<StepActivityOffer\b/g)).toHaveLength(1);
   });
 });

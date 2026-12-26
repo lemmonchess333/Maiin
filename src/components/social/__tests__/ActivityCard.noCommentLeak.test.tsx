@@ -119,7 +119,7 @@ it("labels a timed exercise in seconds when an older shared summary omitted its 
   const exercises = [
     {
       name: "Plank",
-      summary: "3×60 BW",
+      summary: "3 × 60 BW",
       setCount: 3,
       targetReps: 60,
       targetWeightKg: 0,
@@ -127,8 +127,8 @@ it("labels a timed exercise in seconds when an older shared summary omitted its 
   ];
   item.activity!.exercises = exercises;
   const { container } = renderCard(item);
-  expect(container.textContent).toContain("3×60 s");
-  expect(container.textContent).not.toContain("3×60 BW");
+  expect(container.textContent).toContain("3 × 60 s");
+  expect(container.textContent).not.toContain("3 × 60 BW");
 });
 
 it("draws a post shared from a saved workout, whose rows have no summary", () => {
@@ -142,5 +142,5 @@ it("draws a post shared from a saved workout, whose rows have no summary", () =>
   ] as unknown as NonNullable<FeedItem["activity"]>["exercises"];
   const { container } = renderCard(item);
   expect(container.textContent).toContain("Barbell Bench Press");
-  expect(container.textContent).toContain("2×8×60 kg");
+  expect(container.textContent).toContain("2 × 60 kg × 8");
 });

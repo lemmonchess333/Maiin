@@ -70,6 +70,8 @@ import {
   PRO_JOB_LINES,
 } from "@/components/paywall/proIncludesCopy";
 import { TRIAL_OFFER_COPY } from "@/lib/trialOffer";
+import { FREE_CHART_DAYS } from "@/lib/proExamples";
+import { keepHyphens } from "@/utils/formatters";
 import { trialPlanCard } from "@/lib/trialPlanCard";
 import {
   nextWeekOf,
@@ -141,6 +143,14 @@ function wordsFor(input: FirstWeekInput) {
   return trialPlanCard({ ...input, week, which });
 }
 
+/** The three reasons beside the photo, as they read (`keepHyphens` puts a
+ *  character that draws nothing after a hyphen). */
+const reasonsShown = () =>
+  Array.from(
+    screen.getByRole("list", { name: "What Pro adds" }).querySelectorAll("li"),
+    (li) => li.textContent!.replaceAll("\u2060", "")
+  );
+
 beforeEach(() => {
   vi.clearAllMocks();
   resetFirestore();
@@ -155,7 +165,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the trial offer at the end of setup", () => {
-  it("names what Pro does from the first day, and the trial", () => {
+  it("gives three reasons for Pro, and the trial", () => {
     phone();
     h.profile = { ...EATS_ENOUGH };
     show();
@@ -165,8 +175,11 @@ describe("the trial offer at the end of setup", () => {
     ).toBeInTheDocument();
     // While the plan is read, the macros line is said of it, as it is of
     // most plans once read (the plan card's test below).
-    for (const line of [PRO_JOB_LINES.ai_meals, TRIAL_OFFER_COPY.planMacros])
-      expect(screen.getByText(line)).toBeInTheDocument();
+    expect(reasonsShown()).toEqual([
+      TRIAL_OFFER_COPY.meals,
+      TRIAL_OFFER_COPY.planMacros,
+      TRIAL_OFFER_COPY.target,
+    ]);
     expect(
       screen.getByRole("button", { name: "Start free trial" })
     ).toBeInTheDocument();
@@ -177,7 +190,7 @@ describe("the trial offer at the end of setup", () => {
     expect(screen.getByRole("button", { name: "Restore" })).toBeInTheDocument();
   });
 
-  it("offers no macro shift of nothing where there is no fat to move, and readiness as later", () => {
+  it("offers no macro shift of nothing where there is no fat to move: the charts instead, and readiness as later", () => {
     phone();
     h.profile = {
       primaryGoal: "lose_fat",
@@ -188,30 +201,49 @@ describe("the trial offer at the end of setup", () => {
     show();
     expect(screen.queryByText(TRIAL_OFFER_COPY.planMacros)).toBeNull();
     expect(screen.queryByText(PRO_JOB_LINES.training_macros)).toBeNull();
-    // Readiness needs a watch and a week of nights: not a first-day job.
+    expect(reasonsShown()).toEqual([
+      TRIAL_OFFER_COPY.meals,
+      TRIAL_OFFER_COPY.target,
+      TRIAL_OFFER_COPY.charts,
+    ]);
+    // Readiness needs a watch and a week of nights: the small print's.
     expect(
-      screen
-        .getByRole("list", { name: "What Pro adds from your first day" })
-        .querySelectorAll("li")
-    ).toHaveLength(1);
-    expect(
-      screen.getByText(/If your sleep is in Apple Health/)
+      screen.getByText(/readiness from sleep in Apple Health/)
     ).toBeInTheDocument();
   });
 
   it("says what comes later as later, and sells no pace, which are free", () => {
     phone();
     const { container } = show();
-    expect(container).toHaveTextContent(TRIAL_OFFER_COPY.later);
+    expect(container).toHaveTextContent(keepHyphens(TRIAL_OFFER_COPY.later));
     expect(TRIAL_OFFER_COPY.later).toMatch(/two weeks of meals and weigh-ins/);
     expect(container.textContent).not.toMatch(/paces|unlock/i);
   });
 
   it("says of the charts what is true: free shows 3 months, Pro the rest", () => {
     // A free account keeps drawing charts after 3 months.
-    expect(TRIAL_OFFER_COPY.later).toContain(
-      "Free charts show your last 3 months. Pro shows everything before them."
-    );
+    expect(FREE_CHART_DAYS).toBe(90);
+    expect(TRIAL_OFFER_COPY.charts).toMatch(/past your last 3 months$/);
+  });
+
+  it("the reasons, the small print, then the plans: the order the owner chose", () => {
+    phone();
+    show();
+    const order = [
+      screen.getByTestId("trial-plan-card"),
+      screen.getByRole("heading", { name: "Try Pro free for 7 days" }),
+      screen.getByRole("list", { name: "What Pro adds" }),
+      screen.getByText(/Pro adapts your target after about two weeks/),
+      screen.getByRole("radiogroup"),
+      screen.getByText(FREE_KEEPS),
+      screen.getByRole("list", { name: "How your free trial works" }),
+    ];
+    for (const [i, el] of order.slice(1).entries())
+      expect(
+        order[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    // The text sizes it was chosen at.
+    expect(order[1].closest(".compact-type")).not.toBeNull();
   });
 
   it("says what stays free under the plans", () => {
@@ -232,7 +264,7 @@ describe("the trial offer at the end of setup", () => {
       name: /^Sample: a meal photo of .+, read by Pro as \d+ kcal/,
     });
     const list = screen.getByRole("list", {
-      name: "What Pro adds from your first day",
+      name: "What Pro adds",
     });
     // One row: the photo, then the list, the photo as tall as the list.
     expect(tile.parentElement).toBe(list.parentElement);
@@ -306,7 +338,7 @@ describe("the trial offer at the end of setup", () => {
         screen.getByText(`From week 2, your ${race} plan is part of Pro.`)
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("list", { name: "What Pro adds from your first day" })
+        screen.getByRole("list", { name: "What Pro adds" })
       ).not.toHaveTextContent(race);
     }
   );

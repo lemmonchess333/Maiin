@@ -120,6 +120,16 @@ describe("AccountSection — sign out", () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     render(<AccountSection inline user={makeUser()} signOut={signOut} />);
     fireEvent.click(screen.getByText("Sign out"));
+    // Asked first: it stops the phone's reminders.
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      /Reminders stop on this phone/
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Sign out",
+      })
+    );
     await waitFor(() =>
       expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(
         "Signing out needs a connection, so this phone stops getting this account’s notifications. Try again when you’re online."
@@ -190,6 +200,41 @@ describe("AccountSection: a website subscription's warning", () => {
         screen.getByText(/Cancel your App Store subscription first/i)
       ).toBeInTheDocument()
     );
+  });
+
+  it("shows beside an App Store subscription, whose entitlement hides the website's", () => {
+    openDelete({
+      subscriptionSource: "ios_iap",
+      subscriptionTier: "pro",
+      revenueCat: { ...webRecord, store: "app_store" },
+      webSubscription: { status: "renewing" },
+    });
+    expect(
+      screen.getByText(/Cancel your website subscription first/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Delete anyway/i }));
+    expect(
+      screen.getByText(/Cancel your App Store subscription first/i)
+    ).toBeInTheDocument();
+  });
+
+  it("shows while a refused renewal is still being tried, with Pro off", () => {
+    const daysAgo = (days: number) => ({
+      subscriptionTier: "free",
+      webSubscription: {
+        status: "billing",
+        endsAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+      },
+    });
+    openDelete(daysAgo(3));
+    expect(
+      screen.getByText(/Cancel your website subscription first/i)
+    ).toBeInTheDocument();
+    cleanup();
+    openDelete(daysAgo(60));
+    expect(
+      screen.queryByText(/Cancel your website subscription first/i)
+    ).not.toBeInTheDocument();
   });
 
   it.each([

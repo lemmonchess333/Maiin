@@ -64,12 +64,17 @@ export const ROLLING_GOAL_NAMES: Record<RollingGoal, string> = {
   faster_5k: "Get faster at 5K",
 };
 
-/** What each goal's weeks hold, in one line, from `ROLLING_SPECS`. */
+/** What each goal's weeks hold, in one line, from `ROLLING_SPECS`. A figure
+ *  and its unit are held together: on a narrow card "10" ended one line and
+ *  "km" began the next. */
 export const ROLLING_GOAL_LINES: Record<RollingGoal, string> = {
-  keep_fit: "Easy weeks with a long run up to 10 km and a light session.",
-  build_5k: "Up to a long run of 8 km, with light sessions and a short tempo.",
-  build_10k: "Up to a long run of 12 km, with tempo and intervals in turn.",
-  faster_5k: "Intervals, tempo and short reps in turn, and a 5 km time trial.",
+  keep_fit: "Easy weeks with a long run up to 10\u00a0km and a light session.",
+  build_5k:
+    "Up to a long run of 8\u00a0km, with light sessions and a short tempo.",
+  build_10k:
+    "Up to a long run of 12\u00a0km, with tempo and intervals in turn.",
+  faster_5k:
+    "Intervals, tempo and short reps in turn, and a 5\u00a0km time trial.",
 };
 
 /** A quality slot in a rolling week (Run24 (5)): a session from the tempo or

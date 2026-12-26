@@ -1,0 +1,34 @@
+/* ─── An app screen ───────────────────────────────────────────
+   A capture of the app as it runs, with its corners rounded as a phone's
+   screen is and a lit edge, and no drawn phone around it: Apple allows
+   its own device images only as it supplies them. */
+.app-screen {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  margin-inline: auto;
+  border-radius: 32px;
+  overflow: hidden;
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px hsl(var(--lift-ink) / 0.12),
+    0 30px 60px -24px hsl(var(--lift-ink) / 0.45);
+}
+@media (min-width: 1024px) {
+  .app-screen {
+    max-width: 24rem;
+  }
+}
+.app-screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* A window onto a part of one: the rest is cut off at its edges. */
+.app-screen[data-part] {
+  aspect-ratio: var(--shape);
+  border-radius: 28px;
+}
+.app-screen[data-part] img {
+  translate: 0 var(--up);
+}

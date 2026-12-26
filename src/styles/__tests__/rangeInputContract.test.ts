@@ -101,7 +101,7 @@ describe("range input — the app's only drag control", () => {
       /hsl\(var\(--primary\)\)/
     );
     expect(rule, "the groove must come from a token, not a literal").toMatch(
-      /hsl\(var\(--muted\)\)/
+      /hsl\(var\(--fill\)\)/
     );
   });
 
@@ -158,12 +158,106 @@ describe("range input — the app's only drag control", () => {
       .filter((f) => /type="range"/.test(readFileSync(f, "utf8")))
       .map((f) => relative(repoRoot, f).replaceAll("\\", "/"))
       // The primitive itself is where the raw input legitimately lives.
-      .filter((f) => f !== "src/components/ui/RangeInput.tsx");
+      .filter((f) => f !== "src/components/ui/RangeInput.tsx")
+      // troposfit.com's own are held by "every slider on the website".
+      .filter((f) => !f.startsWith("src/website/"));
     expect(
       offenders,
       "these render a raw range input, so `--range-pct` is unset and the " +
         "track paints all-groove. Use `<RangeInput>`."
     ).toEqual([]);
+  });
+
+  it("every slider on the website fills its track", () => {
+    /* troposfit.com cannot use the primitive: it brings the haptics
+       (Capacitor) and tailwind-merge to pages that must stay small. The bug
+       can happen there all the same, and did: the bar on Lifting and the
+       weight trend on Food wrote their fill inside `@layer components`,
+       where `index.css`'s unlayered rules beat it, so both drew all groove.
+       So each slider is named here with what fills it, and the fill is read
+       from the page's own code and from CSS outside every layer. */
+    const site = "src/website/";
+    /** The input's file, and for a track of the site's own the style sheet
+     *  and the selector that paint it. With none it is the app's track. */
+    const SLIDERS: Record<string, [css: string, input: string] | null> = {
+      "food/WeightTrend.tsx": null,
+      "social/Challenges.tsx": null,
+      "lifting/TheBar.tsx": [
+        "pages/Lifting.css",
+        'input.bar-slide[type="range"]',
+      ],
+      "parts/RouteFlight.tsx": [
+        "parts/RouteFlight.css",
+        '.route-flight input[type="range"]',
+      ],
+      "running/PaceFinder.tsx": [
+        "running/PaceLadder.css",
+        '.pace-slide input[type="range"]',
+      ],
+      "tools/MaxTool.tsx": [
+        "tools/tools.css",
+        'input.tool-range[type="range"]',
+      ],
+      // Two inputs on one line, which draws the stretch between them.
+      "social/RaceAStretch.tsx": [
+        "pages/Social.css",
+        '.stretch-ends input[type="range"]',
+      ],
+    };
+    const read = (file: string) =>
+      readFileSync(resolve(repoRoot, site, file), "utf8");
+    /** The sheet without its `@layer` blocks, whose rules lose. */
+    const unlayered = (sheet: string): string => {
+      const start = sheet.search(/@layer\s+[\w-]+\s*\{/);
+      if (start < 0) return sheet;
+      let depth = 0;
+      for (let i = sheet.indexOf("{", start); i < sheet.length; i++) {
+        if (sheet[i] === "{") depth++;
+        else if (sheet[i] === "}" && --depth === 0)
+          return sheet.slice(0, start) + unlayered(sheet.slice(i + 1));
+      }
+      return sheet.slice(0, start);
+    };
+    const track = (sheet: string, selector: string) =>
+      new RegExp(
+        `${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^{}]*\\{([^}]*)\\}`
+      ).exec(sheet)?.[1] ?? "";
+
+    const raw = readdirSync(resolve(repoRoot, site), {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .map((f) => f.replaceAll("\\", "/"))
+      .filter((f) => f.endsWith(".tsx") && !f.includes("__tests__"))
+      .filter((f) => /type="range"/.test(read(f)));
+    expect(raw.sort(), "name each slider here, with its fill").toEqual(
+      Object.keys(SLIDERS).sort()
+    );
+
+    for (const [file, own] of Object.entries(SLIDERS)) {
+      if (!own) {
+        expect(read(file), file).toMatch(/"--range-pct": rangeFillPct\(/);
+        continue;
+      }
+      const sheet = unlayered(read(own[0]));
+      const tracks = ["-webkit-slider-runnable-track", "-moz-range-track"].map(
+        (part) => track(sheet, `${own[1]}::${part}`)
+      );
+      if (file === "social/RaceAStretch.tsx") {
+        for (const rule of tracks)
+          expect(rule, file).toMatch(/background:\s*none/);
+        expect(read(file)).toMatch(/"--from":[\s\S]*"--to":/);
+        expect(track(read(own[0]), ".stretch-ends")).toMatch(
+          /var\(--from\) var\(--to\)/
+        );
+        continue;
+      }
+      expect(read(file), file).toMatch(/"--at":/);
+      for (const rule of tracks)
+        expect(rule, `${file}: a fill, then a groove, meeting at --at`).toMatch(
+          /linear-gradient\([^;]*var\(--at\),[^;]*var\(--at\)/
+        );
+    }
   });
 
   it("does NOT declare its own colour scheme — the root does, per theme", () => {

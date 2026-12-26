@@ -1,0 +1,98 @@
+@layer components {
+  /* One line for every bar in the section, so their lengths compare. */
+  .the-test {
+    display: grid;
+    gap: 6px;
+    margin-top: 32px;
+    font-variant-numeric: tabular-nums;
+  }
+  .the-test dt {
+    font-weight: 600;
+  }
+  .the-test dd + dt {
+    margin-top: 14px;
+  }
+  .the-test dd {
+    position: relative;
+  }
+  .the-test dd > span {
+    display: flex;
+    gap: 4px;
+    width: calc(var(--long) * 100%);
+    height: 72px;
+  }
+  .the-test i {
+    flex: 1;
+    border-radius: 12px;
+    background: hsl(var(--running-fill));
+  }
+  .the-test [data-race] i {
+    background: hsl(var(--foreground));
+  }
+  .the-test dd > b {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    translate: 0 -50%;
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #fff;
+  }
+  .the-test [data-race] > b {
+    color: hsl(var(--background));
+  }
+  .the-test[data-many] {
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .the-test[data-many] dt {
+    margin: 0;
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .the-test[data-many] dd > span {
+    height: 32px;
+  }
+  .the-test[data-many] i {
+    border-radius: 8px;
+  }
+  .the-test[data-many] dd > b {
+    left: 10px;
+    font-size: 16px;
+    line-height: 20px;
+  }
+  @media (min-width: 768px) {
+    .the-test {
+      margin-top: 48px;
+    }
+    .the-test:not([data-many]) {
+      grid-template-columns: 200px minmax(0, 1fr);
+      align-items: center;
+      gap: 12px 20px;
+    }
+    .the-test:not([data-many]) dt {
+      margin: 0;
+      font-size: 20px;
+    }
+    .the-test:not([data-many]) dd > span {
+      height: 96px;
+    }
+    .the-test:not([data-many]) dd > b {
+      left: 24px;
+      font-size: 30px;
+    }
+    .the-test[data-many] {
+      grid-template-columns: 200px minmax(0, 1fr);
+      gap: 6px 20px;
+    }
+    .the-test[data-many] dt {
+      font-size: 17px;
+    }
+    .the-test[data-many] dd > span {
+      height: 40px;
+    }
+  }
+}

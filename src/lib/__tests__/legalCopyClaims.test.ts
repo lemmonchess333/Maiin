@@ -24,6 +24,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { AI_CONSENT_COPY } from "@/lib/aiConsent";
@@ -36,6 +37,7 @@ import {
 } from "@/lib/usageAnalytics";
 import { appInfoPlistString, resolvedSetting } from "@/test/iosBuildSettings";
 
+const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(resolve(here, rel), "utf8");
 const repoRoot = resolve(here, "../../..");
@@ -1072,6 +1074,58 @@ describe("what the policy says about the build, food searches, alerts and errors
     expect(resend).toMatch(/any note the person reporting wrote/);
   });
 
+  it("names the emails about Pro bought on the web, and the alert when one account pays twice", () => {
+    const { NOTICES } = require("../../../functions/lib/webSubscription.js");
+    // Each kind is in the sentence: a new one fails here until it is.
+    expect([...NOTICES].sort()).toEqual([
+      "cancelled",
+      "confirmation",
+      "lapsed",
+      "refunded",
+      "reminderEarly",
+      "reminderLate",
+      "renewed",
+    ]);
+    const resend = PRIVACY_PROSE.slice(
+      PRIVACY_PROSE.indexOf("Resend:</strong>")
+    ).slice(0, 1100);
+    expect(resend).toMatch(
+      /the emails about Pro bought on the web \(its confirmation, the reminders before it renews, the notice after it has, and its end\)/
+    );
+    expect(resend).toMatch(/paying for Pro in two places, by its account ID/);
+    // The alert carries the account ID and no address.
+    const {
+      buildDoublePaymentAlert,
+    } = require("../../../functions/lib/webSubscriptionEmail.js");
+    const { text } = buildDoublePaymentAlert({
+      uid: "uid-1",
+      conflict: { stores: ["app_store", "rc_billing"] },
+    });
+    expect(text).toContain("uid-1");
+    expect(text).not.toContain("@");
+  });
+
+  it("names the alerts about a card still charged for a deleted account, by its ID alone", () => {
+    const {
+      buildOrphanSubscriptionAlert,
+    } = require("../../../functions/lib/webSubscriptionEmail.js");
+    // Each goes out after the account has gone, with its ID and no address.
+    for (const alert of ["deleted", "charged"]) {
+      const { text } = buildOrphanSubscriptionAlert({ alert, uid: "uid-1" });
+      expect(text).toContain("uid-1");
+      expect(text).not.toContain("@");
+    }
+    const resend = PRIVACY_PROSE.slice(
+      PRIVACY_PROSE.indexOf("Resend:</strong>")
+    ).slice(0, 1400);
+    expect(resend).toMatch(
+      /a subscription bought on the web can still charge, or has charged, someone whose account has been deleted, by its account ID/
+    );
+    expect(PRIVACY_PROSE).toMatch(
+      /the email that tells us about one can stay in our inbox/
+    );
+  });
+
   it("says error reports keep the screen's address, names and ids taken out, and the user agent", () => {
     // The address goes through redactPageUrl (#3462; the fact-check found
     // the full href stored before it). The example the policy gives is the
@@ -1414,9 +1468,20 @@ describe("what shipped after the draft, as the code on main does it", () => {
   });
 
   it("the web checkout: RevenueCat Billing gets the account ID and the email, Stripe the card", () => {
-    const PURCHASE = read("../purchaseProvider.ts");
-    expect(PURCHASE).toMatch(/if \(email\) params\.set\("email", email\);/);
-    expect(PURCHASE).toMatch(
+    // The address both checkouts open, the web app's and troposfit.com's.
+    const LINK = read("../webPurchaseLink.ts");
+    expect(read("../purchaseProvider.ts")).toMatch(
+      /webPurchaseUrl\(plan, uid, verifiedEmail, token\)/
+    );
+    expect(read("../../website/account/start.ts")).toMatch(
+      /who\.emailVerified \? \(who\.email \?\? ""\) : ""/
+    );
+    // An Apple relay address is left out, and one nobody has verified (each
+    // caller): the buyer types one of their own.
+    expect(LINK).toMatch(
+      /if \(verifiedEmail && !isAppleRelayEmail\(verifiedEmail\)\)\s+params\.set\("email", verifiedEmail\);/
+    );
+    expect(LINK).toMatch(
       /https:\/\/pay\.rev\.cat\/\$\{encodeURIComponent\(token\)\}\/\$\{encodeURIComponent\(uid\)\}/
     );
     const processors = policySection(

@@ -10,7 +10,7 @@ describe("formatExerciseSummary", function () {
         targetWeightKg: 0,
         exerciseId: "plank",
       })
-    ).toBe("3×60 s");
+    ).toBe("3 × 60 s");
     expect(
       formatExerciseSummary({
         setCount: 3,
@@ -18,7 +18,7 @@ describe("formatExerciseSummary", function () {
         targetWeightKg: 20,
         exerciseId: "weighted-plank",
       })
-    ).toBe("3×45 s × 20 kg");
+    ).toBe("3 × 20 kg × 45 s");
     expect(
       formatExerciseSummary({
         setCount: 2,
@@ -26,16 +26,16 @@ describe("formatExerciseSummary", function () {
         targetWeightKg: 24,
         exerciseId: "farmers-carry",
       })
-    ).toBe("2×30 s × 24 kg");
+    ).toBe("2 × 24 kg × 30 s");
   });
 
-  it("renders standard sets×reps×weight format with kg suffix", function () {
+  it("writes sets, load and reps in the order a saved workout does", function () {
     expect(
       formatExerciseSummary({ setCount: 4, targetReps: 6, targetWeightKg: 100 })
-    ).toBe("4×6×100 kg");
+    ).toBe("4 × 100 kg × 6");
     expect(
       formatExerciseSummary({ setCount: 3, targetReps: 8, targetWeightKg: 7.5 })
-    ).toBe("3×8×7.5 kg");
+    ).toBe("3 × 7.5 kg × 8");
   });
 
   it("uses BW suffix only when the exerciseId resolves to a true bodyweight movement", function () {
@@ -56,7 +56,7 @@ describe("formatExerciseSummary", function () {
         targetWeightKg: 0,
         exerciseId: "pull-ups",
       })
-    ).toBe("3×8 BW");
+    ).toBe("3 × 8 BW");
     expect(
       formatExerciseSummary({
         setCount: 1,
@@ -64,7 +64,7 @@ describe("formatExerciseSummary", function () {
         targetWeightKg: 0,
         exerciseId: "dips",
       })
-    ).toBe("1×8 BW");
+    ).toBe("1 × 8 BW");
     // Weighted exercise with no calibrated weight — no BW label.
     expect(
       formatExerciseSummary({
@@ -73,11 +73,11 @@ describe("formatExerciseSummary", function () {
         targetWeightKg: 0,
         exerciseId: "leg-press",
       })
-    ).toBe("4×10");
+    ).toBe("4 × 10");
     // Unknown / missing exerciseId — default to no BW (safer guess).
     expect(
       formatExerciseSummary({ setCount: 3, targetReps: 8, targetWeightKg: 0 })
-    ).toBe("3×8");
+    ).toBe("3 × 8");
   });
 
   it("strips trailing .0 on round weights", function () {
@@ -87,14 +87,14 @@ describe("formatExerciseSummary", function () {
         targetReps: 6,
         targetWeightKg: 100.0,
       })
-    ).toBe("4×6×100 kg");
+    ).toBe("4 × 100 kg × 6");
     expect(
       formatExerciseSummary({
         setCount: 4,
         targetReps: 6,
         targetWeightKg: 100.5,
       })
-    ).toBe("4×6×100.5 kg");
+    ).toBe("4 × 100.5 kg × 6");
   });
 
   it("falls back to a sets-only label when reps are zero", function () {
@@ -119,7 +119,7 @@ describe("formatExerciseSummary", function () {
         targetReps: 6.3,
         targetWeightKg: 50,
       })
-    ).toBe("5×6×50 kg");
+    ).toBe("5 × 50 kg × 6");
     expect(
       formatExerciseSummary({
         setCount: -1,
@@ -137,19 +137,19 @@ describe("formatExerciseSummary in the reader's unit", () => {
   const set = { setCount: 3, targetReps: 8, exerciseId: "bench-press" };
   it("is kg unless asked otherwise", () => {
     expect(formatExerciseSummary({ ...set, targetWeightKg: 60 })).toBe(
-      "3×8×60 kg"
+      "3 × 60 kg × 8"
     );
     expect(formatExerciseSummary({ ...set, targetWeightKg: 62.5 }, "kg")).toBe(
-      "3×8×62.5 kg"
+      "3 × 62.5 kg × 8"
     );
   });
 
   it("reads lb, whole on the lb kit and to a tenth off it", () => {
     expect(
       formatExerciseSummary({ ...set, targetWeightKg: 135 / 2.20462 }, "lbs")
-    ).toBe("3×8×135 lb");
+    ).toBe("3 × 135 lb × 8");
     expect(formatExerciseSummary({ ...set, targetWeightKg: 60 }, "lbs")).toBe(
-      "3×8×132.3 lb"
+      "3 × 132.3 lb × 8"
     );
   });
 
@@ -164,6 +164,6 @@ describe("formatExerciseSummary in the reader's unit", () => {
         },
         "lbs"
       )
-    ).toBe("3×10 BW");
+    ).toBe("3 × 10 BW");
   });
 });

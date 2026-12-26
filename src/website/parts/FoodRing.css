@@ -1,0 +1,97 @@
+/* The Food page's dial: three quarters of a circle that fills as the day is
+   eaten, with what is left in the middle. */
+@layer components {
+  .food-ring-dial ~ * {
+    font-variant-numeric: tabular-nums;
+  }
+  .food-ring-dial {
+    position: relative;
+    max-width: 340px;
+    margin-inline: auto;
+  }
+  .food-ring-dial svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .food-ring-dial circle {
+    fill: none;
+    stroke-width: 26;
+    stroke-linecap: round;
+    transform: rotate(135deg);
+    transform-origin: 180px 180px;
+  }
+  .food-ring-track {
+    stroke: hsl(var(--muted-foreground) / 0.18);
+    stroke-dasharray: 75 100;
+  }
+  .food-ring-fill {
+    stroke: hsl(var(--nutrition));
+    stroke-dasharray: 75 100;
+    stroke-dashoffset: calc(75 - 75 * var(--eaten));
+    transition: stroke-dashoffset var(--site-fill) var(--site-ease);
+  }
+  .food-ring-ticks {
+    stroke: hsl(var(--muted-foreground) / 0.4);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+  }
+  .food-ring-middle {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    /* Its line wraps inside the dial at a larger text size. */
+    padding-inline: 16%;
+    text-align: center;
+  }
+  /* Three across, and fewer where larger text would run them together. */
+  .food-ring-macros {
+    grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr));
+  }
+  /* "115g left" does not fit a third of a small phone and "41g left" does,
+     which would set one bar higher than the others. */
+  @media (max-width: 359px) {
+    .food-ring-macros {
+      column-gap: 8px;
+    }
+    .food-ring-macros b {
+      display: block;
+    }
+  }
+  .food-ring-bar {
+    display: block;
+    height: 5px;
+    margin-top: 8px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: hsl(var(--muted-foreground) / 0.18);
+  }
+  .food-ring-bar > i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: hsl(var(--nutrition));
+    transform: scaleX(var(--eaten));
+    transform-origin: 0 50%;
+    transition: transform var(--site-fill) var(--site-ease);
+  }
+  /* The app's own marks, printed (`home/__tests__/icons.test.tsx`). */
+  .food-ring-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: var(--icon) center / contain no-repeat;
+    forced-color-adjust: none;
+  }
+  [data-macro="protein"] {
+    --icon: url("./icons/protein.svg");
+  }
+  [data-macro="carbs"] {
+    --icon: url("./icons/carbs.svg");
+  }
+  [data-macro="fat"] {
+    --icon: url("./icons/fat.svg");
+  }
+}

@@ -1,0 +1,46 @@
+@layer components {
+  .voice-clip {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    align-items: center;
+    gap: 4px 16px;
+    width: 100%;
+    padding: 16px;
+    border-radius: 22px;
+    background: hsl(var(--card));
+    color: hsl(var(--card-foreground));
+    box-shadow: var(--ds-shadow-card);
+    text-align: left;
+    transition: scale var(--site-press) var(--site-ease);
+  }
+  .voice-clip:active {
+    scale: 0.98;
+  }
+  .voice-clip-play {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: hsl(var(--running-fill));
+    color: #fff;
+  }
+  .voice-clip-wave {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 30px;
+    margin-top: 8px;
+  }
+  .voice-clip-wave > i {
+    flex: 1 1 0;
+    max-width: 4px;
+    height: calc(max(0.1, var(--peak)) * 100%);
+    border-radius: 2px;
+    background: hsl(var(--muted-foreground) / 0.45);
+    transition: background-color var(--site-swap) linear;
+  }
+  .voice-clip-wave > i[data-said] {
+    background: hsl(var(--running-strong));
+  }
+}

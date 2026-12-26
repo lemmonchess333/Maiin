@@ -52,7 +52,7 @@ would want.
 - [ ] **A real week's suggestions make sense.** On an account with seven
       or more days of food logged, open Food late in a day with 150 kcal
       or more left. Passing: "What fits the rest of today" is under the
-      composer (or "Your usual" is, never both), its list holds foods you
+      diary, and never on the page with "Your usual", its list holds foods you
       really eat at portions you would really have, none already logged
       today, and Log adds the food at that portion with an Undo toast.
 - [ ] **It stays out of the way.** Passing: no row on a morning with
@@ -422,7 +422,7 @@ the eye can see them.
       there as the page appears, and the exercise list does not slide
       down under it.
 - [ ] **Social.** Open Social, go to Feed and back to Together.
-      Passing: the league card, the week's challenge and the list under
+      Passing: the week's challenge, the league's row and the list under
       them do not move as they fill in, the first time or on the way
       back. Following one or two people, open Feed a second time:
       "You follow 2 people" is in place before the posts, and they do
@@ -1456,7 +1456,7 @@ show the round trip.
 - [ ] **Open a props and a comment notice on a Space post.** On two phones
       (or a phone and the web build), A posts in a Space; B gives the post
       props and comments on it. Passing, on A: the props row opens the post,
-      with the Space's name above it opening the Space and A's flame state
+      with the Space's name above it opening the Space and A's hand
       as A left it; the comment row opens it with the comments showing and
       B's comment in the list, and a reply from A there raises the card's
       count. A deletes the post from its menu and lands on the Space; the
@@ -3298,9 +3298,9 @@ the iPhone app.
       selected label. Long-press a post's text: it still selects.
 - [ ] **Status bar in light theme.** Settings → Units & appearance →
       light: the clock and battery turn dark and stay readable. Back to
-      dark: they turn light. Force-quit and reopen in light: the
-      launch splash is dark with light text, and the text turns dark as
-      the light page appears.
+      dark: they turn light. Force-quit and reopen in light, with the
+      phone in light too: the launch is light with dark text from the
+      first frame.
 - [ ] **Swipe a food row** to delete: still horizontal, the page does
       not scroll with it.
 
@@ -3445,9 +3445,12 @@ what they cannot see is a phone.
 - [ ] **Reduce Motion on the phone:** the whole mark, then a fade.
       (Since 2026-10-10: the chevron fades in where it stays, then the
       fade; nothing breathes and nothing moves.)
-- [ ] **Light mode** (Settings → Units & appearance): the launch stays
-      dark and Home is light as it shows, with no flash of either in
-      between.
+- [ ] **The launch in each theme** (since 24 December 2026). With Settings →
+      Units & appearance → System, cold-start with the phone in light, then
+      in dark. Passing: the launch image, the logo's page and Home are one
+      theme from the first frame, and the clock reads on all of them. Then
+      pick Dark with the phone in light and cold-start. Passing: the light
+      launch image fades to dark once, with no cut and no second change.
 
 ### The launch animation's second pass (2026-10-10)
 
@@ -3976,12 +3979,12 @@ What is genuinely left is operator-only — there is no code change pending:
 
 The owner said yes on 15 November to Q52 after the audit found troposfit.com serving the whole app, sign-up included. The Firebase Hosting build is now `website.html` (`src/website/`): the page that points to the App Store, written out as `index.html` (`scripts/website/websiteEntry.ts`). The browser app stays on the GitHub Pages preview. Every address already handed out keeps answering; `src/website/__tests__/websiteAddresses.test.tsx` follows each through firebase.json and then draws the page. Only the live site and a phone can confirm the rest.
 
-- [ ] **The page.** After Deploy production, open `https://troposfit.com` in a private window on a phone and on a computer. Passing: the photographs, the lockup, "Your training and food, planned together", Apple's black "Download on the App Store" badge opening Tropos's App Store listing, Privacy Policy, Terms of Service and Support under it, Apple's trademark line (naming iPhone too), and no Get started or Sign in anywhere. View Source loads `/assets/website-….js`, not the app's `index-….js`.
+- [ ] **The page.** After Deploy production, open `https://troposfit.com` in a private window on a phone and on a computer. Passing: a light page whose first screen is a week of training with its photographs, one of Apple's black "Download on the App Store" badges, opening Tropos's App Store listing, Help, Privacy Policy and Terms of Service in the foot with Apple's trademark line (naming iPhone too), and no Get started or Sign in anywhere. View Source loads `/assets/website-….js`, not the app's `index-….js`.
 - [ ] **The legal and support pages.** `https://troposfit.com/privacy`, `/terms` and `/support`, signed out: each shows its own heading (the App Store listing's addresses, "App Store listing — public Terms/Privacy URLs" above), and Back on a page opened straight from its address leads to the front page.
 - [ ] **A shared post.** `https://troposfit.com/activity/<a public post's id>` shows the post's card, its author and Get Tropos, as "A shared post's public page (App1 Q51)" describes; a followers-only post's address shows "This post isn’t available".
 - [ ] **An invite.** `https://troposfit.com/?invite=<your code>` in Safari on a phone without Tropos. Passing: "<your first name> invited you to Tropos", the code as ABCD-2345, and Copy invite code copies it.
 - [ ] **A Space.** `https://troposfit.com/space/<a Space's id>` on a phone without Tropos: the App Store page with "Get Tropos on your iPhone to open this Space.", and the same for a Space post's address (`/space/<id>/post/<id>`)
-- [ ] **The checkout's return.** `https://troposfit.com/upgrade?checkout=success` shows "If you just paid, Pro is on for your account in the Tropos app." The parameter is unsigned, so the line claims no payment; no purchase can reach it yet ("The website sells through RevenueCat Billing on Stripe", below).
+- [ ] **The checkout's return.** `https://troposfit.com/upgrade?checkout=success` shows "If you just paid, Pro is on for your account in the Tropos app." The parameter is unsigned, so the line claims no payment; no purchase comes back here: the checkout returns to `/account` ("The website sells through RevenueCat Billing on Stripe", below).
 - [ ] **The association file.** `https://troposfit.com/apple-app-site-association` and `/.well-known/apple-app-site-association` each answer 200 `application/json` naming `/activity/*` and `/space/*`, never the website's HTML. A Hosting build without `IOS_APP_ID_PREFIX` now fails rather than ship without the file.
 - [ ] **Universal links on a phone with Tropos.** Tap an invite link, a shared post's link and a Space's link from Messages. Passing: each opens the app, as before.
 - [ ] **A browser that used the web app here.** On a computer that opened troposfit.com's web app before, open `https://troposfit.com`. Passing: the App Store page, not the app, and after one more reload DevTools, Application, Service workers lists none for troposfit.com and Cache storage is empty: the old worker found the retiring one (`scripts/website/retired-sw.js`) at its address, which cleared the caches and unregistered, ending its push subscription.
@@ -3990,18 +3993,40 @@ The owner said yes on 15 November to Q52 after the audit found troposfit.com ser
 
 ## troposfit.com's pages (the website, 2026-11-18)
 
-The marketing site on top of Q52's page (`docs/website/design.md`): Home, Lifting, Running, Food, Social, Pro, About, Press kit and a 404, each written into its own HTML after the Hosting build (`scripts/website/prerender.ts`). Checked in Chromium against the Hosting build served with firebase.json's rules and on the Hosting emulator; only the live site, a phone and the owner's consoles can confirm the rest.
+The marketing site on top of Q52's page (`docs/website/design.md`), rebuilt on 24 December 2026 as twenty-five pages, each written into its own HTML after the Hosting build (`scripts/website/prerender.ts`). Checked in Chromium against the Hosting build served with firebase.json's rules and on the Hosting emulator; only the live site, a phone and the owner's consoles can confirm the rest.
 
-- [ ] **Every page on a phone and a computer.** After Deploy production, open `https://troposfit.com`, `/lifting`, `/running`, `/food`, `/social`, `/pro`, `/about` and `/press` in Safari on an iPhone and in a desktop browser. Passing: each opens with its words already drawn (no blank page first), the header's pages move between them without a reload, Apple's badge opens the App Store listing, and on a computer the foot's QR code opens the listing on a phone.
+- [ ] **Every page on a phone and a computer.** After Deploy production, open `https://troposfit.com` and every page in its foot in Safari on an iPhone and in a desktop browser. Passing: each opens with its words already drawn (no blank page first), the header's pages move between them without a reload, Apple's badge opens the App Store listing, and on a computer the foot's QR code opens the listing on a phone.
 - [ ] **No trailing slash.** `https://troposfit.com/lifting/` and `/privacy/` redirect (301) to `/lifting` and `/privacy`; `/privacy`, the App Store listing's address, answers 200 with no redirect.
-- [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "There’s no page at this address"; `/settings/account` and `/space/<id>` still answer 200 with Home, and `/upgrade` with the Pro page.
+- [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "That page isn’t here"; `/space/<id>` still answers 200 with Home, and `/upgrade` with the Pro page. `/settings/account` and `/account` open Pro's account page once `VITE_WEB_ACCOUNT` is on; until then the first answers 200 with Home and the second 404.
 - [ ] **`/upgrade` and the search engines.** `https://troposfit.com/upgrade?checkout=success` opens the Pro page with "If you just paid, Pro is on for your account in the Tropos app." above its headline; DevTools, Network shows `X-Robots-Tag: noindex` on `/upgrade` and `/settings/account`, and none on `/pro` or `/`.
 - [ ] **The Smart App Banner.** In Safari on an iPhone, `https://troposfit.com/lifting` shows Tropos's banner above the page (Install, or Open with the app on the phone) and `https://troposfit.com` shows none; a shared post's link shows one that opens the post.
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
 - [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (docs/app-store/listing.md left it empty until the site had a home page).
-- [ ] **The app screens are current.** The site's screens are the newest rig captures on main from 11 to 13 November (`src/website/screens/README.md`); the rig could not run where the site was built. Once it can, capture Home, a lift day, Train's next run, Food and a weekly challenge again on the season athlete's account, add a run with its map for the Running page, and replace the files under the same names.
+- [ ] **The week on a real iPhone.** `https://troposfit.com` in Safari, slowly from top to bottom. Passing: the seven days come into the header at Monday and leave after Sunday, a tap on each lands on that day, Monday's sets log themselves once and stop, no picture is missing, and nothing scrolls sideways.
+- [ ] **By voice.** VoiceOver on Home and `/pro`. Passing: the headings read in order, each day's name is read once, a switch or a radio says what it chooses, and nothing that only decorates is read.
+- [ ] **A calculator on a phone.** `/tools/pace-calculator`: type a time. Passing: the number keyboard opens, the page does not zoom, and the paces change as you type.
+- [ ] **The app screens are current.** The site's screens are one made-up runner's app, taken on the rig on 24 December 2026 (`src/website/screens/README.md`, which has the commands). Take them again after a change to the plan, the drawings or a screen's layout, and run `npm run website:plans` first so the figures beside them agree.
+
+## Pro by card on the website (24 December 2026)
+
+Nothing sells until the owner sets the switches (`docs/iap/revenuecat-setup.md`, Part W). The checkout, the account page and every state of them were driven in Chromium against the Auth emulator with a stand-in for the server's answer; no real sign-in, card or email has been through them. All of these before `REVENUECAT_WEB_PURCHASE_TOKEN` is set:
+
+- [ ] **troposfit.com may sign people in.** Firebase console, Authentication, Settings, Authorised domains lists `troposfit.com`; Apple's Services ID and Google's OAuth client both list `https://troposfit.com/__/auth/handler` as a return address. Passing: the next row.
+- [ ] **Apple and Google sign-in, on a computer and on a phone.** With `VITE_WEB_ACCOUNT` on, open `/account` and sign in with each. Passing: the account's own email shows, on a phone after a full-page redirect, and a sign-in with an Apple or Google account Tropos has never seen makes no account and says so.
+- [ ] **A sandbox purchase, there and back.** Signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, pay the sandbox link with a Stripe test card. Passing: `/account` says Pro is on within 30 seconds, the confirmation email arrives with the seller's address and the cancellation form, and the iPhone app shows Pro after it is opened again.
+- [ ] **An address nobody has verified.** On an account with a password and an unverified address, press "Continue to payment". Passing: RevenueCat's page asks for an email address and does not hold the account's. Its receipt goes to the one typed; Tropos's own confirmation and reminders still go to the account's.
+- [ ] **Cancel it.** From `/account`, "Cancel, change card or get invoices" opens RevenueCat's portal; cancel. Passing: `/account` says when Pro ends and that it will not renew. Note the host of the link the server returned (the network panel's answer to `getSubscriptionManagementUrl`): the page follows `api.revenuecat.com`, `billing.revenuecat.com` and `pay.rev.cat` alone, and the first rests on one community post (`PORTAL_HOSTS`, `webAccountApi.ts`).
+- [ ] **A renewal the card refuses, cancelled before it is paid.** Buy with 4242 4242 4242 4242, change the card in the portal to Stripe's 4000 0000 0000 0341, which is accepted and then declined, and let the sandbox renewal fail until Pro is off. Passing: `/account` says the payment didn't go through and names the payment emails' link and support, with no button; the link in RevenueCat's email changes the card and cancels; after cancelling, no further attempt is made in Stripe. If cancelling does not stop the attempts, the page and `stateWords.ts` have to say so.
+- [ ] **The signed link, once `REVENUECAT_V2_KEY` exists.** The server asks API v2 for the website subscription's own `authenticated_management_url`, which needs no email sign-in and is never another store's. RevenueCat says it can also be null. Passing: it opens for a live subscription and for one whose renewal was refused with Pro off; then `getWebAccount`'s `portal` comes from this link, and every state gets its button back. In the same change, take out the sentence for a page with no button to cancel: `webPlanInformation.ts` and its mirror in `functions/lib/`, Terms section 4, and their test.
+- [ ] **Already paying Apple.** On an account with Pro from the App Store, `/pro/buy` shows no payment button and says where to manage it.
+- [ ] **The app is on the App Store, and `APP_RELEASED` is `on`.** The build refuses to sell before that. Passing: `https://apps.apple.com/app/id6762416918` opens Tropos, and troposfit.com shows Apple's badge.
+- [ ] **What Pro sells is proven on a phone.** "Sleep and heart (Pro)", under "Readiness, and the Health plugin that reads sleep and heart", is ticked: `/pro` and the buying pages say Pro reads both.
+- [ ] **Deleting a Tropos account tells the owner about its card subscription.** With a sandbox website subscription renewing on a uid on `REVENUECAT_SANDBOX_UIDS`, delete that account in the app and choose "Delete anyway". Passing: "Cancel a subscription: its Tropos account was deleted" reaches the alert inbox within about ten minutes, once, with the customer's id, and that id opens the customer in RevenueCat. Leave the subscription to renew in the sandbox: "Someone was charged for Pro with no Tropos account" arrives for that payment. Searching RevenueCat by hand, with nothing to prompt it, is not a pass.
+- [ ] **Deleting a Tropos account cancels its card subscription, once `REVENUECAT_V2_KEY` exists.** Passing: delete an account with a sandbox website subscription, and RevenueCat shows it cancelled with nobody touching it; then the same for one whose renewal was refused, where no further payment is tried.
+- [ ] **RevenueCat's own email before a yearly renewal is on** (the Web Billing app, Billing tab, "Upcoming yearly subscription renewal"), so somebody whose account has gone is still warned. Passing: the switch is on, and its words read well beside Tropos's own two reminders, which everybody else gets too.
+- [ ] **The words (owner, solicitor).** `/pro/information`, `/pro/buy` and Terms section 4, against the UK subscription rules in force from 1 January 2027; and the owner agrees "We’ll refund the second payment made here" for somebody paying twice.
 
 ## App Review submission checks (launch audit, 2026-11-18)
 
@@ -4065,13 +4090,18 @@ Distribution decision: Tropos ships **App Store now + Google Play later; no web 
 
 ### The website sells through RevenueCat Billing on Stripe (owner, 13 November 2026)
 
-The whole-app grill (Q77) moved web sales to RevenueCat Billing, on Tropos's own Stripe account, replacing this section's dormant Stripe Checkout. Until then no web checkout could have started: the app sent no sign-in token to `createCheckoutSession`, which requires one. The web now opens RevenueCat's hosted Web Purchase Link as the signed-in account, Manage subscription opens RevenueCat's management link (`getSubscriptionManagementUrl`), and a web trial (`rc_billing`) gets the reminder email naming Tropos and Account. The setup is `docs/iap/revenuecat-setup.md`, Part W.
+The whole-app grill (Q77) moved web sales to RevenueCat Billing, on Tropos's own Stripe account, replacing this section's dormant Stripe Checkout. Until then no web checkout could have started: the app sent no sign-in token to `createCheckoutSession`, which requires one. The web now opens RevenueCat's hosted Web Purchase Link as the signed-in account, Manage subscription opens RevenueCat's management link (`getSubscriptionManagementUrl`), and a web trial (`rc_billing`) would get the reminder email naming Tropos and troposfit.com/account. The setup is `docs/iap/revenuecat-setup.md`, Part W. The website's own signed-in checkout, its account page and its emails were built on 24 December 2026, behind switches that are off.
 
-- [ ] RevenueCat: the Web Billing app on the Stripe account, the two products with the App Store's identifiers, the offering's `$rc_monthly` and `$rc_annual` packages, a Purchase Link redirecting to `https://troposfit.com/upgrade?checkout=success`, and the repository variable `REVENUECAT_WEB_PURCHASE_TOKEN` (production token). Then re-run Deploy production.
-- [ ] **Before the Purchase Link goes live (App1 Q52, 15 November 2026):** troposfit.com no longer serves the app, so nothing on it can start this checkout. The return also needs a signed parameter: `?checkout=success` is unsigned, so anyone can type it, and until the return carries something the website can verify, the page can only say what is true if they paid. The website first needs either a signed-in Pro corner (an existing account signs in, then the checkout as that account, its `?checkout=success` return and Manage subscription) or an anonymous purchase the iPhone app redeems into the account (RevenueCat's redemption links, native work). The owner is choosing; either is its own PR. Until then `/upgrade` shows the website's Pro page and `/settings/account` the App Store page, and the web trial email's "sign in to Tropos on the web" steps (`functions/lib/trialReminderEmail.js`) and iOS Upgrade's "Manage your subscription at troposfit.com" point at nothing that manages a subscription.
-- [ ] **Before `REVENUECAT_WEB_PURCHASE_TOKEN` is set (2026-11-21):** the Terms' section 4 says Pro is bought through Apple's In-App Purchase and charged to the Apple ID. Checked on Deploy production run 44919815737 (main at `79f567d`): the variable is empty in the Hosting build, so the website sells nothing today. Before it is set, the Terms' section 4 and the Privacy Policy's payment lines (RevenueCat, Stripe) must cover a website buyer: who charges them, how to cancel, and how to get a refund.
-- [ ] With the sandbox link, signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, a Stripe test card: back on Upgrade, "Payment received" and Pro on; Settings, Account, Manage subscription opens the portal; cancelling there turns the trial reminder off.
-- [ ] Whether RevenueCat fills `management_url` for a web purchase: if Manage subscription says there is nothing to manage for a web subscriber, the portal link has to come another way.
+- [ ] RevenueCat: the Web Billing app on the Stripe account; one yearly product, `com.tropos.app.pro.web.yearly`, with no trial (never the App Store's identifier, which would hide a second subscription); the offering's `$rc_annual` package; a Purchase Link redirecting to `https://troposfit.com/account?checkout=success`; and the three repository variables of Part W, step 5. Then run Deploy production.
+- [ ] **What the owner settles before the switches (w3 checkout research, 24 December 2026):** an address to publish to every buyer; an accountant on VAT; a solicitor's read of the pay page, `/pro/information`, Terms section 4 and the five emails against the DMCC Act; `troposfit.com` in Firebase's authorised domains, Google's OAuth client and Apple's Services ID; `noreply@revenuecat.com` and `amazonses.revenuecat.com` registered for Sign in with Apple's private email relay.
+- [ ] **The website's subscription emails, once each, on a sandbox purchase:** pay with the sandbox link: the confirmation arrives, with the address in it, and Pro is on in the app. Cancel in the portal: "Your Tropos Pro subscription will end on …" within the hour, with the refund line. Refund in RevenueCat: "Your Tropos Pro subscription ended on …" and Pro is off. A sandbox year is shorter than its reminders' lead, so "Second reminder" may come at once; their days are proved by `webSubscriptionSweep.test.js` and by the first real renewal. Check `jobRuns/webSubscriptionSweep` has a run each hour.
+- [ ] **Paying twice:** a sandbox App Store subscription and a sandbox web one on the same listed uid: the account page names both, and "Someone is paying for Pro twice" reaches the alert inbox once.
+- [ ] **`REVENUECAT_V2_KEY`, in its own pull request:** the owner makes the RevenueCat v2 key (one permission, customer subscriptions read and write) and the secret first, since binding a missing secret fails the deploy. It is for the signed management link, and for cancelling a website subscription when its account is deleted: until then the app warns (`AccountSection.tsx`), the owner is emailed the customer's id to cancel by hand (`functions/lib/orphanSubscriptionAlert.js`), and the reminders stop with the account. Try the cancel on a subscription whose renewal was refused as well: RevenueCat says cancelling an expired one returns it unchanged, so it may not stop the retries. The key's pull request then cancels as a step of the deletion, and keeps the email for a cancel that fails.
+- [x] **Before the Purchase Link goes live (App1 Q52, 15 November 2026):** the website needed a signed-in corner to start the checkout from and return to. Built on 24 December 2026: `/pro/buy` and `/account`, for an account the person already has. The return's parameter stays unsigned and proves nothing: the page says Pro is on only when `getWebAccount`, which re-reads RevenueCat, says so.
+- [ ] **Before `REVENUECAT_WEB_PURCHASE_TOKEN` is set (2026-11-21):** the Terms' section 4 and the Privacy Policy must cover a website buyer: who charges them, how to cancel, and how to get a refund. Written on 24 December 2026: section 4's website part shows on troposfit.com with `VITE_WEB_ACCOUNT` on, and never in the app. A solicitor reads it first (above). Until then the variable stays empty and the website sells nothing (checked on Deploy production run 44919815737, 21 November).
+- [ ] With the sandbox link, signed in on `/pro/buy` as a uid on `REVENUECAT_SANDBOX_UIDS`, a Stripe test card: back on `/account`, "Pro is on"; "Cancel, change card or get invoices" opens the portal; cancelling there shows the end date on the account page.
+- [ ] Whether RevenueCat fills `management_url` for a web purchase, and on which host: if `/account` or the app says to write to support for a live web subscription, the link is empty or on a host `PORTAL_HOSTS` does not have.
+- [ ] **Stopping the website's one of two:** with both sandbox subscriptions live on one uid, press "Stop the one bought here" on `/account`, then Settings → Account → Delete account → Manage subscription in the app. Passing: each opens RevenueCat's portal or says to write to support, never Apple's page.
 - [ ] Once the above has worked: retire `createCheckoutSession`, `stripeWebhook` and the Stripe secrets they bind (Sub4's note lists what the removal touches).
 - [ ] Selling to the EU and the US (owner, 13 November): either Paddle as the engine (it handles VAT and sales tax; approve the domain, give its API key Customer portal sessions (Write)), or on Stripe: register for EU VAT (non-Union OSS) before the first EU sale, turn on Stripe Tax, and watch US state thresholds. Prices in GBP, EUR and USD in whichever engine is chosen.
 
@@ -4930,7 +4960,7 @@ coach rows below are superseded — replace them with:**
       session attached.
 - [x] _(Proven 2026-10-17: The coach half is obsolete (weeklyCoachPrompts deleted). For the spacePostEngagement half, run 39063239262 logged 'Verified deployed source: addSpacePostCommentCallable', which byte-checks lib/spacePostEngagement.js and index.js, and 'functions[toggleSpacePostLikeCallable] Successful update operation' from the same upload.)_ ~~**Deployed-source spot-check (do first).** Console → `weeklyCoachPrompts` source contains `require("./lib/coachPrompts")`; `toggleSpacePostLikeCallable` source contains `spacePostEngagement`.~~ Superseded; the `spacePostEngagement` half still applies.
 - [x] _(No longer applies, 2026-10-17: weeklyCoachPrompts no longer exists on main (no match in functions/). The prune was confirmed in deploy run 36310769458 (2026-09-27), and the backlog's own [x] row records it.)_ ~~**First Monday firing (04:00-07:00 UTC window).**~~ Superseded: the job no longer exists.
-- [ ] **Like round-trip on device.** Tap the flame on a space post → fills coral + count bumps instantly; kill the app, reopen → state persisted (server txn landed). Re-tap → count returns. A second account liking YOUR post lands a coral `space_post_like` tray row that deep-links to the space.
+- [ ] **Like round-trip on device.** Tap the hand on a space post → fills in the text colour + count bumps instantly; kill the app, reopen → state persisted (server txn landed). Re-tap → count returns. A second account liking YOUR post lands a `space_post_like` tray row with the same hand that deep-links to the space.
 - [ ] **Comment round-trip on device.** Comment on another account's post → author gets the `space_post_comment` tray row → tapping it opens the space. Delete your own comment → count decrements. (A comment on a retired COACH post, reachable only from an older build, must still produce NO notification.)
 - [x] _(Proven 2026-10-18: `src/pages/__tests__/Space.test.tsx`, "race identity (SOC-P2f)", with a goal whose eventSpaceId is london-marathon: "offers the switch on your race's space and on no other race" (none on Manchester) and "switching it on puts the race on your public profile, and off takes it away" (users/{uid}/public/profile.trainingForSpaceId set to london-marathon by a merge, then null). `src/pages/__tests__/UserProfile.test.tsx` "shows the race they chose to show on their profile, and none otherwise" hands that field to TrainingForChip, whose coral "Training for {race} · N wks", link to the space and self-heal after race day are pinned in `src/features/spaces/__tests__/TrainingForChip.test.tsx`. The rules' value gate is in `firestore.profile.rules.test.ts`, green on the emulator today.)_ **Race identity opt-in.** With a race goal set, the bound race space shows the "Show on your profile" toggle (and ONLY there — other race spaces must not). Toggle on → your profile shows "Training for {race} · N wks" in coral, linking to the space. Toggle off → chip gone. After race day passes, the chip must disappear ON ITS OWN (display gate) even if the toggle was left on.
 - [x] _(Proven 2026-10-18: `src/features/spaces/__tests__/useCommunitiesFeed.test.ts`: "puts two spaces' posts in one stream, newest first", "with spaces joined and nothing posted, settles on an empty stream" and "refresh reads the stream again and shows what was posted since". `src/components/social/views/__tests__/FeedView.test.tsx`: "renders joined-space posts" (the space-name eyebrow links to the space), "with no space joined, the empty stream asks you to join one", "empty stream shows the honest join prompt, never a blank column" (the quiet line once spaces are joined) and "pull-to-refresh refreshes My communities while it is the source shown". `src/pages/__tests__/Social.feed.test.tsx` "pulling the page down reads the joined spaces' posts again" runs the real shell, FeedView and hook on the Firestore fake.)_ **Communities feed source.** Feed → source sheet → "My communities": joined-space posts newest-first under space-name eyebrows; empty states are the join prompt (no spaces) or the quiet-week line (spaces joined, nothing posted) — never a blank column. Pull-to-refresh refetches this stream while active.
@@ -5820,7 +5850,7 @@ suites cover the logic; these need the release, the console and phones.
       week; each group in `leagueGroups` has 10 to 30 `memberUids` and a
       standing per member; `jobRuns/weeklyLeagueTurn` records a success.
       Before ten, the same run leaves `open: false` with the `joined`
-      count, and the card says "The league starts once 10 people have
+      count, and the page says "The league starts once 10 people have
       joined." (worded so since App1 Q6, 2026-11-18)
       If it failed: Cloud Scheduler → Force run is safe (a second run does
       nothing twice).
@@ -5834,15 +5864,16 @@ suites cover the logic; these need the release, the console and phones.
       down), naming nobody, with a medal icon; tapping it opens the league.
       With Settings → Notifications → Leagues off, the next Monday writes
       no row.
-- [ ] **The reveal on an iPhone.** Open Social after the result. Passing:
+- [ ] **The reveal on an iPhone.** Open the league after the result, from
+      Together's row or the notice. Passing:
       the full-screen result opens once, with the new tier's badge, its
-      light, and for a rise the rays and confetti; Done closes it and it
-      does not come back; See your league opens the page. With Reduce
+      light, and for a rise the rays and confetti; See your league closes it
+      on the page and it does not come back. With Reduce
       Motion on, the badge fades in and nothing is thrown. At the largest
-      text size the reveal scrolls rather than cutting off Done.
+      text size the reveal scrolls rather than cutting off its buttons.
 - [ ] **A session moves the standing.** In a group, finish a workout.
-      Passing: within a minute the card's sessions read one more and the
-      page's row moves; deleting the workout takes it back.
+      Passing: within a minute the page's row reads one more session and
+      moves, and Together's row says the new place; deleting the workout takes it back.
 - [ ] **Leaving is immediate.** Leave the league from the page. Passing:
       the confirmation names what happens; afterwards the group's other
       members no longer see your row, `leagueMembers/{you}` is gone, and
@@ -6235,6 +6266,10 @@ phone's safe area, its blur and its brightness are for a phone to show.
 - [ ] **Frames.** Scroll a long Social feed quickly. Passing: the bar and
       the page move without stutter. If they stutter, the bar goes back to
       solid with its rim (DS6's named risk).
+- [ ] **Bold Text (24 December 2026).** Same screen, Bold Text on, then back
+      to Tropos: words turn heavier on every screen within a second, and turn
+      back when it is switched off. Nothing is cut on Home, a workout or
+      Settings.
 - [x] **Still blurred under Reduce Transparency (follow-up, not a
       check).** With the setting on, these kept a backdrop blur, since
       they predate the attribute: a Space's hero chips (`Space.tsx`,
@@ -6692,7 +6727,8 @@ phone has not drawn it, and nothing here can film a cold start.
 
 Affects: the welcome's lockup (`.welcome-lockup` in `components.css`, the
 top shade in `.welcome-photos::after`), the website header over Home's
-photographs (`website.css`), and `welcome-4-overhead.webp` and
+photographs (the site no longer has any: it is light since 24 December
+2026), and `welcome-4-overhead.webp` and
 `welcome-5-underpass.webp` in `src/assets/welcome/` (`welcomePhotos.ts`).
 Captured in Chromium at 393 and 375 px; Chromium has no status bar, so on a
 phone the lockup sits 47 to 59 px lower, further into each photograph.
@@ -8273,7 +8309,7 @@ In this order:
 
 ## Leagues, challenges and Spaces from the first day, filling up (App1 Q6, 2026-11-18)
 
-Affects: Together (This week, Discover, the league card), the league page,
+Affects: Together (This week, Discover, the league's row), the league page,
 the Spaces directory, the Feed's Spaces source and People's empty state.
 The owner's "Show them, say filling up" reversed the 2026-11-14 section that
 stood here, whose rows checked surfaces hidden below 10 people: none is
@@ -8290,15 +8326,16 @@ harness of the real components, since this sandbox has no Firebase CLI.
       fresh emulator seeded with `seed:e2e` alone is one), sign in with an
       account that joined nothing. Passing: Together shows This week (the
       weekly challenge with "Filling up" under its name and Join challenge,
-      then the league card with "The league starts once 10 people have
-      joined." and Join the league), Circles, and Discover (races, Spaces
+      then the league's row with "Starts once 10 people have joined"),
+      Circles, and Discover (races, Spaces
       with "Filling up" on each interest card, the challenges to join);
       the Feed has three sources, Following, Spaces and Explore; People's
-      "No suggestions yet" offers Browse spaces; `/league` shows the join
-      card. Check in light and dark, and at the largest text size.
-- [ ] **Joining while it fills.** On the same database, tap Join the league,
-      then join the weekly challenge and a Space. Passing: the league card
-      becomes "Weekly league" with the same line; the challenge and the
+      "No suggestions yet" offers Browse spaces; `/league` shows the
+      five badges, how points work and Join the league. Check in light and dark, and at the largest text size.
+- [ ] **Joining while it fills.** On the same database, open the league,
+      tap Join the league, then join the weekly challenge and a Space.
+      Passing: the page says "You’re in" with the same line, and Together's
+      row "You’re in · starts once 10 people have joined"; the challenge and the
       Space still say "Filling up" until the server's counts reach 3 and 5;
       nothing says a number the console does not show.
 - [ ] **The counts arrive.** With `leagueStatus/current` at
@@ -8857,34 +8894,6 @@ has been deployed, and no phone or messaging app has opened a card's link.
       workout), the button reads "Join Tropos" and opens the App Store, and
       View Source has no invite code.
 
-## The league line on a finish (Run30 call 2, 2026-11-23)
-
-Affects: the lift finish (`SessionCompleteScreen`) and the run finish
-(`RunSummary`), each of which now mounts `LeagueRiseLine`
-(`src/features/league/`). For someone in a league group it reads the
-group's standings from the server before the save, then listens for 15 s
-(`LEAGUE_LINE_WAIT_MS`) once the session is on the server for the session
-trigger's recompute, and shows "Up to 4th of 18" only when the session
-raised their place and half the group has scored (`placeRise`). No server
-change. Unit-tested; no group of 10 exists yet, so nobody has seen it on a
-phone.
-
-- [ ] **A rise shows, within the window.** In a league group of 10 or more
-      with at least half scored, save a planned lift that lifts your points
-      past someone's, then a run that does. Passing: within 15 s of each
-      save, under "Your week so far", a row with the tier's shield,
-      "<Tier> league" and "Up to <place> of <size>"; tapping it opens the
-      league page with you at that place.
-- [ ] **No rise, no row.** Save a session beyond the week's plan (points
-      stay at 100), and one that ties the person above who reached the
-      points first. Passing: nothing, after 15 s or ever.
-- [ ] **A cold trigger.** After the functions have been idle for an hour,
-      save a session that rises. Note how long the row takes; if it often
-      misses 15 s, widen `LEAGUE_LINE_WAIT_MS`.
-- [ ] **Offline.** Open the finish with the phone in Airplane Mode, save,
-      then reconnect. Passing: nothing shows (the group could not be read
-      before the save).
-
 ## Run plan settings: one max heart rate, the sensor's search, a race's name and the keyboard (owner's recording, 2026-11-23)
 
 Affects: Settings › Run plan on the iPhone. The zones and every target heart rate read one max (`src/lib/maxHeartRate.ts`) from the one age (`profileAge`, which no longer reads an age nobody was let keep, such as a 2 the old TDEE field saved); the sensor's search waits for Bluetooth and ends when it is refused or off (`HeartRateSensorSection`); a distance that is not the race's takes the race's name and binding off the plan (`src/lib/raceLink.ts`); the save button is a new element for each goal chosen; the tab bar goes while the keyboard is up (`useOnScreenKeyboard`, app-wide); the climb takes six characters. Unit-tested and captured in Chromium; WebKit's painting, iOS's Bluetooth question and its keyboard are the phone's alone.
@@ -9173,7 +9182,7 @@ Affects: the run's finish (`RunSummary`, `FinishFlight`, `useFinishFlight`)
 and the 3D flyover (`RunFlyoverModal`, `src/lib/flyover/`). An outdoor GPS
 run of 1 km or more, finished with the app on screen, a signal and Reduce
 Motion off, opens on the camera flying its route. Rebuilt on 25 December
-2026 (DESIGN_DECISIONS 14as): the light of the run's own hour, a planned
+2026 (DESIGN_DECISIONS 14aw): the light of the run's own hour, a planned
 camera, the fastest kilometre in gold and a video of its own. Unit-tested
 and filmed in Chromium on a software renderer, which says nothing about how
 smoothly a phone draws it; no phone has shown it.
@@ -9376,6 +9385,62 @@ barbell curl and the front squat among them. No phone has played one:
       Lifting. Passing: the man is sharp, his lines sit on the coloured
       muscles with no gap or fringe, and the light and dark purples can be
       told apart in both themes.
+
+## The new light mode (24 December 2026)
+
+Affects: `src/index.css`, `src/styles/tokens.css`,
+`src/lib/themePreference.ts`, `src/lib/haptic.ts`. The contrast of every
+colour is measured by tests; daylight and a real screen are not.
+
+- [ ] **Outdoors in daylight.** With the phone in light, open Home, Food, a
+      workout and a saved run in direct sun. Passing: the grey words read at
+      arm's length, the empty part of Food's wheel can be made out, and a
+      card can be told from the page.
+- [ ] **The theme turns while the app is open.** With Settings → Units &
+      appearance → System, leave the app on Home and change the phone's
+      theme from Control Centre. Passing: the page, the tab bar and the
+      status bar turn together, with no reload.
+- [ ] **Taps you feel, and the switch.** Open five pages, change a segment,
+      then log a set. Passing: nothing is felt when a page opens, a light
+      tap is on the segment and a firmer one on the set. With Haptics off in
+      Units & appearance, none of them is felt.
+
+## The workout in progress (24 December 2026)
+
+- [ ] **It rises and goes back down.** Start a planned lift, a routine and an
+      empty workout, and close each at the top right. Passing: the workout comes
+      up over the page and goes back down over it without a stutter or a flash
+      of an empty page, and nothing on the page behind takes a tap meant for
+      it. With Reduce Motion on it fades.
+- [ ] **A hold in its own card.** Add a plank and press Start hold with the
+      phone on the floor. Passing: Pause is where Start hold was, Use puts the
+      seconds on the row, and Log set then saves them.
+- [ ] **No signal.** Start a lift, wait ten seconds, turn on aeroplane mode,
+      then open an exercise's menu, the plate line and Add exercise. Passing:
+      each opens at once.
+- [ ] **The Lock Screen's drawings.** Start a lift whose picture used to be a
+      pinker purple (bench press). Passing: the Live Activity's figure is the
+      same purple as the workout screen's.
+
+## A run flown over the map in 3D (24 December 2026)
+
+The website may say "Watch your run back in 3D" only once these pass
+(`PROVEN.flight` in `src/website/claims.ts`, which reads the ticks here). On
+an iPhone, a saved outdoor run of 5 km or more, its page, the play button on
+its map ("3D flyover"):
+
+- [ ] **It flies.** Passing: the camera follows the route from start to
+      finish over a tilted map with no stall, no blank tiles for more than a
+      moment and no jump of the camera, on an iPhone three years old or newer.
+- [ ] **The line goes anywhere.** Drag the timeline back and forth. Passing:
+      the runner's dot, the distance and the pace keep up with the finger.
+- [ ] **It is in its own light.** A morning run and an evening one. Passing:
+      each is lit for its hour, and the film slows at the fastest kilometre.
+- [ ] **It is a video to share.** Tap Share video, save it, then open it in
+      Photos. Passing: it plays from start to finish, sharp, with the run's
+      figures and the map's credit on it.
+- [ ] **It is free.** The same on an account without Pro. Passing: no offer
+      stands in the way.
 
 ## Speed: the launch, the tabs and the workout (#3943, 25 December 2026)
 

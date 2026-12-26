@@ -11,7 +11,9 @@
  * with that page's title, description, canonical address and preview
  * tags: Home over `dist/index.html`, every other page as
  * `dist/<page>/index.html`, which firebase.json's `trailingSlash: false`
- * serves at `/<page>`. Then the 404 (`404.html`, which Hosting serves with
+ * serves at `/<page>`. Each names its own stylesheet and scripts
+ * (`pageChunks.ts`), so it is drawn whole before any script has run, and
+ * tells a search engine what it is (`structuredData.ts`). Then the 404 (`404.html`, which Hosting serves with
  * a 404 status), sitemap.xml, robots.txt and the preview pictures
  * (`src/website/og/`).
  *
@@ -21,21 +23,35 @@
  * canonical address: a post's page would otherwise name Home as itself.
  */
 import { build } from "vite";
+import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { SitePage } from "../../src/website/sitePages";
-import { fillNotFound, fillPage, robotsTxt, sitemapXml } from "./pageHtml";
+import type { DescribedPage } from "../../src/website/pageDescriptions";
+import type { SitePage, SitePageKey } from "../../src/website/sitePages";
+import { chunksOf, pageFiles, type Manifest } from "./pageChunks";
+import {
+  beforeReleaseTemplate,
+  fillNotFound,
+  fillPage,
+  robotsTxt,
+  sitemapXml,
+} from "./pageHtml";
+import { structuredData } from "./structuredData";
+import { WEBSITE_HTML } from "./websiteEntry";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = join(root, "dist");
-const serverOut = join(root, "node_modules/.cache/tropos-website-server");
+// Beside the pages and gone when they are written, so two checkouts that
+// share one node_modules can build at once.
+const serverOut = join(dist, ".server");
 
 if (process.env.HOSTING_TARGET !== "firebase") {
   throw new Error(
@@ -59,32 +75,98 @@ const server = (await import(
   pathToFileURL(join(serverOut, "prerender.js")).href
 )) as {
   renderPage: (path: string) => Promise<string>;
-  SITE_PAGES: readonly SitePage[];
+  SITE_PAGES: readonly DescribedPage[];
   NOT_FOUND_TITLE: string;
   canonicalUrl: (page: SitePage) => string;
+  PAGE_ALIASES: Readonly<Record<string, SitePageKey>>;
+  BEFORE_RELEASE: boolean;
 };
 
-/** A page drawn whole: one headline, and no part React left for the
- *  browser to draw again (`<!--$!-->`, a boundary that failed). */
+/** A page drawn whole: one headline, no part React left for the browser to
+ *  draw again (`<!--$!-->`, a boundary that failed), and none it wrote at
+ *  the end for a script in the HTML to move into place (`<template`), which
+ *  the site's policy refuses to run. */
 function assertDrawn(path: string, body: string): void {
-  if (body.includes("<!--$!-->") || body.match(/<h1[\s>]/g)?.length !== 1) {
+  if (
+    /<!--\$!-->|<template[\s>]/.test(body) ||
+    body.match(/<h1[\s>]/g)?.length !== 1
+  ) {
     throw new Error(`prerender: ${path} did not draw whole`);
   }
 }
 
-const template = readFileSync(join(dist, "index.html"), "utf8");
-for (const page of server.SITE_PAGES) {
-  const body = await server.renderPage(page.path);
-  assertDrawn(page.path, body);
-  const html = fillPage(template, page, body, server.canonicalUrl(page));
+// The build's own list of its files, which nothing on the site reads.
+const manifestDir = join(dist, ".vite");
+const manifest = JSON.parse(
+  readFileSync(join(manifestDir, "manifest.json"), "utf8")
+) as Manifest;
+rmSync(manifestDir, { recursive: true });
+const sources = pageFiles(
+  readFileSync(join(root, "src/website/pageModules.ts"), "utf8")
+);
+
+/** The page's file in `src/`. */
+function sourceOf(page: SitePage): string {
+  const file = sources[page.key];
+  if (!file) throw new Error(`pageModules.ts has no line for ${page.key}`);
+  return file;
+}
+
+function chunksFor(page: SitePage) {
+  const { css, js } = chunksOf(manifest, sourceOf(page), WEBSITE_HTML);
+  return { css: css.map((f) => `/${f}`), js: js.map((f) => `/${f}`) };
+}
+
+const og = join(root, "src/website/og");
+
+/** The day the page's file last changed, or null in a checkout without the
+ *  history to say. */
+const whole =
+  execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim() === "false";
+function lastChanged(page: SitePage): string | null {
+  if (!whole) return null;
+  const day = execFileSync(
+    "git",
+    ["log", "-1", "--format=%cs", "--", sourceOf(page)],
+    { cwd: root, encoding: "utf8" }
+  ).trim();
+  return day === "" ? null : day;
+}
+
+function writePage(path: string, html: string): void {
   const file =
-    page.path === "/"
+    path === "/"
       ? join(dist, "index.html")
-      : join(dist, page.path.slice(1), "index.html");
+      : join(dist, path.slice(1), "index.html");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
 }
 
+const { BEFORE_RELEASE: beforeRelease } = server;
+const built = readFileSync(join(dist, "index.html"), "utf8");
+const template = beforeRelease ? beforeReleaseTemplate(built) : built;
+for (const page of server.SITE_PAGES) {
+  const body = await server.renderPage(page.path);
+  assertDrawn(page.path, body);
+  const html = fillPage(template, page, body, server.canonicalUrl(page), {
+    ...chunksFor(page),
+    data: structuredData(page, server.SITE_PAGES, beforeRelease),
+    beforeRelease,
+  });
+  writePage(page.path, html);
+  // An older address of the same page, where its own HTML is needed: the
+  // pages that sign in have a policy Home's HTML does not.
+  for (const [alias, key] of Object.entries(server.PAGE_ALIASES))
+    if (key === page.key && page.signsIn) writePage(alias, html);
+  // firebase.json sends the old web app's Account to /account's file. With
+  // the web account off that page is not built, so Home stands there, as it
+  // does at the rest of Settings.
+  if (page.key === "home" && !server.PAGE_ALIASES["/settings/account"])
+    writePage("/settings/account", html);
+}
 // The 404. Any address with no page here and none of the app's own draws
 // it, with a 404 status.
 const notFound = await server.renderPage("/404");
@@ -96,11 +178,12 @@ writeFileSync(
 
 writeFileSync(
   join(dist, "sitemap.xml"),
-  sitemapXml(server.SITE_PAGES, server.canonicalUrl)
+  sitemapXml(server.SITE_PAGES, server.canonicalUrl, lastChanged)
 );
 writeFileSync(join(dist, "robots.txt"), robotsTxt());
 
-const og = join(root, "src/website/og");
+rmSync(serverOut, { recursive: true });
+
 mkdirSync(join(dist, "og"), { recursive: true });
 for (const name of readdirSync(og)) {
   if (name.endsWith(".jpg"))

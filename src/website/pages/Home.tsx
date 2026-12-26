@@ -1,246 +1,252 @@
-import { Link, useLocation } from "react-router-dom";
-import { ArrowRight, CircleCheck } from "lucide-react";
-import { PRO_INCLUDES } from "@/components/paywall/proIncludesCopy";
+import "./Home.css";
+// The styles of the parts fetched on their own: their HTML is here first.
+import "@/website/parts/RouteFlight.css";
+import "@/website/parts/VoiceClip.css";
+import "@/website/parts/WeekRow.css";
+import { Suspense, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { Mail, MapPin } from "lucide-react";
+import { lazyRetry } from "@/lib/lazyRetry";
 import AppStoreBadge from "@/website/AppStoreBadge";
-import WebsiteInvite from "@/website/WebsiteInvite";
-import AppScreen from "@/website/blocks/AppScreen";
-import Feature from "@/website/blocks/Feature";
-import HeroPhotos from "@/website/blocks/HeroPhotos";
-import GetTheApp from "@/website/blocks/GetTheApp";
-import SiteLayout from "@/website/chrome/SiteLayout";
-import homeToday from "@/website/screens/home-today.webp";
-import challengeBoard from "@/website/screens/challenge-board.webp";
-import { sitePage } from "@/website/sitePages";
-import { usePageHead } from "@/website/usePageHead";
-import { landingHead } from "@/website/websiteHead";
-import { useLandingContext } from "@/website/useLandingContext";
+import { DOWNLOAD_LINE } from "@/website/downloadLines";
+import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
+import AppScreen from "@/website/parts/AppScreen";
+import { HOME_TODAY } from "@/website/screens/homeToday";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
+import SiteLayout from "@/website/chrome/SiteLayout";
+import { EXAMPLE_LINE } from "@/website/copy";
+import { FOOD_LEFT } from "@/website/data/food";
+import { PLAN_FACTS } from "@/website/data/planFacts";
+import type { PlanKey } from "@/website/data/types";
+import Friday from "@/website/home/Friday";
+import Monday from "@/website/home/Monday";
+import Saturday from "@/website/home/Saturday";
+import Sunday from "@/website/home/Sunday";
+import Thursday from "@/website/home/Thursday";
+import Tuesday from "@/website/home/Tuesday";
+import Wednesday from "@/website/home/Wednesday";
+import {
+  EXAMPLE,
+  PLAN_PAGE,
+  WEEK6,
+  capital,
+  inWords,
+  raceIn,
+} from "@/website/home/facts";
+import { grouped } from "@/website/parts/grouped";
+import later from "@/website/parts/later";
+import Segmented from "@/website/parts/Segmented";
+import { sitePage } from "@/website/sitePages";
+import { BEFORE_RELEASE } from "@/website/switches";
+import { useLandingContext } from "@/website/useLandingContext";
+import { usePageHead } from "@/website/usePageHead";
+import { landingContext } from "@/website/websiteAddress";
+import { landingHead } from "@/website/websiteHead";
 
-const SPORTS = [
-  {
-    to: "/lifting",
-    kicker: "Lifting",
-    kickerClass: "text-lifting-strong",
-    art: ["/form-art/overhead-press.webp"],
-    line: "2 to 6 sessions a week. Each one starts from what you lifted last time.",
-    link: "See lifting",
-  },
-  {
-    to: "/running",
-    kicker: "Running",
-    kickerClass: "text-running-strong",
-    art: ["/form-art/run-fast.webp"],
-    line: "GPS runs, and race plans from 5K to marathon around your lifting.",
-    link: "See running",
-  },
-  {
-    to: "/food",
-    kicker: "Food",
-    kickerClass: "text-nutrition-strong",
-    art: ["/food-art/eggs.webp", "/food-art/bowl.webp", "/food-art/salad.webp"],
-    line: "A daily calorie target from your numbers. Log by typing or barcode.",
-    link: "See food",
-  },
+/** Fetched only by a visitor a friend's invite brought. If it cannot be,
+ *  the code still has to be there: nothing else on the page holds it. */
+const loadInvite = () =>
+  import("@/website/WebsiteInvite").catch(() => ({
+    default: ({ code }: { code: string }) => (
+      <p className="text-lg">
+        A friend’s invite code: <b className="select-all">{code}</b>
+      </p>
+    ),
+  }));
+const WebsiteInvite = lazyRetry(loadInvite);
+// Asked for with the page's own script, so the card is not a step behind.
+if (
+  typeof window !== "undefined" &&
+  landingContext(window.location.pathname, window.location.search).invite
+)
+  void loadInvite();
+
+/** What follows the week waits for a visitor to come near: its HTML is
+ *  whole without it. The days do not, because the header follows them. */
+const AfterTheWeek = later(
+  "after-the-week",
+  () => import("@/website/home/AfterTheWeek")
+);
+
+const RACES = [
+  { value: "5k", label: "5K" },
+  { value: "10k", label: "10K" },
+  { value: "half", label: "Half" },
+  { value: "marathon", label: "Marathon" },
 ] as const;
 
+/** The week under the headline, and the race it is for. */
+function Week() {
+  const [drawn, setDrawn] = useState<{ race: PlanKey; week: HeroPlanWeek }>({
+    race: "10k",
+    week: WEEK6,
+  });
+  const [chosen, setChosen] = useState<PlanKey>("10k");
+  const [swapped, setSwapped] = useState(false);
+
+  const choose = async (race: PlanKey) => {
+    setChosen(race);
+    setSwapped(true);
+    try {
+      const { HERO_WEEKS } = await import("@/website/data/heroWeeks");
+      setDrawn({ race, week: race === "10k" ? WEEK6 : HERO_WEEKS[race] });
+    } catch {
+      // Offline: the choice goes back to the week that is drawn.
+      setChosen(drawn.race);
+    }
+  };
+
+  const facts = PLAN_FACTS[drawn.race];
+  const label = `Week ${String(drawn.week.week)} of a ${raceIn(facts.race)} plan`;
+  return (
+    <div className="hero-plan">
+      <div className="site-container hero-plan-bar">
+        <p className="text-lg font-bold">{label}</p>
+        <Segmented
+          label="The race the week is for"
+          options={RACES}
+          value={chosen}
+          onChange={(race) => void choose(race)}
+        />
+      </div>
+      <div className="site-wide">
+        <HeroWeek
+          plan={drawn.race}
+          week={drawn.week}
+          label={label}
+          to={
+            drawn.race === "10k"
+              ? undefined
+              : sitePage(PLAN_PAGE[drawn.race]).path
+          }
+          foodLeft={grouped(FOOD_LEFT.kcal)}
+          swapped={swapped}
+        />
+      </div>
+      <div className="site-container">
+        <p className="site-small hero-plan-note">
+          {EXAMPLE_LINE}{" "}
+          <span aria-live={swapped ? "polite" : "off"}>
+            {facts.free === "whole"
+              ? "This plan is free to race day."
+              : "The first week of this plan is free. The rest is part of Pro."}
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /**
- * troposfit.com's Home, as the website’s design draws it: the welcome's
- * photographs and its promise with the App Store badge, then the app
- * doing what it promises, the three sports, the people and Pro. Every
- * address of the app's own also lands here (App1 Q52), with a line for
- * an invite or a shared Space; the app's Pro page (`/upgrade`) opens Pro.
+ * troposfit.com's Home: one week of the app's own plan, Monday to Sunday,
+ * with the header carrying the days. Every address of the app's own also
+ * lands here (App1 Q52), with a line for an invite or a shared Space; the
+ * app's Pro page (`/upgrade`) opens Pro. Each chapter is a file in `home/`,
+ * and every figure in them is printed by the planner (`data/`).
  */
 export default function Home() {
   const { pathname, search } = useLocation();
   const home = sitePage("home");
   usePageHead({
     title: home.title,
-    description: home.description,
+    page: "home",
     ...landingHead(pathname, search),
   });
   const { invite, note } = useLandingContext();
 
   return (
-    <SiteLayout overPhoto>
-      <section className="home-hero" aria-labelledby="home-title">
-        <HeroPhotos />
-        <div className="site-container home-hero-copy">
-          <div className="max-w-[36rem] space-y-3">
-            {note === "space" && (
-              <p className="p-3 rounded-xl bg-stage-raised text-sm font-semibold">
-                Get Tropos on your iPhone to open this Space.
-              </p>
-            )}
-            {note === "fromEmail" && (
-              <p className="p-3 rounded-xl bg-stage-raised text-sm font-semibold">
-                Opened on your iPhone, this link goes straight to the Tropos
-                app.
-              </p>
-            )}
-            <p className="site-kicker text-stage-muted">For iPhone</p>
-            <SiteHeadline id="home-title">
-              Your training and food, planned together
-            </SiteHeadline>
-            <p className="site-lede text-stage-foreground/85">
-              Tell Tropos your goal and the days you can train. It plans your
-              lifting and running week and works out a daily calorie target to
-              match.
+    <SiteLayout week>
+      <section className="hero">
+        <div className="site-container">
+          {note === "space" && (
+            <p className="hero-note">
+              <MapPin aria-hidden="true" />
+              {BEFORE_RELEASE
+                ? "This Space opens in the Tropos app, which isn’t on the App Store yet."
+                : "Get Tropos on your iPhone to open this Space."}
             </p>
-            {invite && <WebsiteInvite code={invite} />}
-            <div className="flex flex-wrap items-center gap-x-5">
+          )}
+          {note === "fromEmail" && (
+            <p className="hero-note">
+              <Mail aria-hidden="true" />
+              Opened on your iPhone, this link goes straight to the Tropos app.
+            </p>
+          )}
+          {invite && (
+            <div className="mb-8 max-w-[40rem]">
+              <Suspense>
+                <WebsiteInvite code={invite} />
+              </Suspense>
+            </div>
+          )}
+          <SiteHeadline>
+            Lifting, running and food, planned as one week
+          </SiteHeadline>
+          <div className="hero-words">
+            <p className="site-lede max-w-[31em] text-muted-foreground">
+              Tell Tropos your goal and the days you can train. It lays your
+              lifts and runs across one week, and works out how much to eat each
+              day.
+            </p>
+            <div className="hero-get">
               <AppStoreBadge />
-              <p className="text-sm text-stage-muted">
-                Free to download. Pro is optional.
+              <p className="site-small text-muted-foreground">
+                {DOWNLOAD_LINE}
+                <br />
+                Pro is optional.
               </p>
             </div>
           </div>
         </div>
+        <Week />
       </section>
 
-      <Feature
-        title="Know what today is for"
-        points={[
-          "2 to 6 lift sessions a week, on the days you choose",
-          "Runs planned around your lifts, from easy to long",
-          "Miss a lift and it waits for your next lift day",
-        ]}
-        picture={
-          <AppScreen
-            src={homeToday}
-            alt="Tropos’s Home: today is Push A, chest, shoulders and triceps, about 56 minutes, with a drawing of the bench press, Start workout, and 2 of 7 sessions done this week."
-            width={786}
-            height={1520}
-          />
-        }
+      <section
+        className="site-section answers"
+        aria-label="The answers it was planned from"
       >
-        <p>
-          Home opens on today’s session: its name, the muscles it works, about
-          how long it takes and one button to start. Under it, your week so far.
-        </p>
-      </Feature>
-
-      <section className="site-section" aria-labelledby="sports-title">
         <div className="site-container">
-          <div className="max-w-[40rem]">
-            <h2 id="sports-title" className="site-h2">
-              Lifting, running and food in one plan
-            </h2>
-            <p className="site-lede mt-4 text-muted-foreground">
-              One setup covers the three: the days you lift, the runs around
-              them and a calorie target for your goal. Use one, two or all
-              three.
-            </p>
-          </div>
-          <ul className="mt-10 border-t border-border/60 divide-y divide-border/60">
-            {SPORTS.map((sport) => (
-              <li key={sport.to}>
-                <Link
-                  to={sport.to}
-                  className="group flex flex-col gap-5 py-7 transition-colors sm:flex-row sm:items-center sm:gap-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-                >
-                  <div className="sport-row-art">
-                    <div
-                      className={
-                        sport.art.length > 1 ? "sport-row-art-trio" : "contents"
-                      }
-                    >
-                      {sport.art.map((src) => (
-                        <img
-                          key={src}
-                          src={src}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className={`site-kicker ${sport.kickerClass}`}>
-                      {sport.kicker}
-                    </p>
-                    <p className="mt-1.5 text-lg text-foreground/90 max-w-[34rem]">
-                      {sport.line}
-                    </p>
-                  </div>
-                  <p className="inline-flex items-center gap-1.5 min-h-[44px] shrink-0 text-sm font-semibold text-foreground">
-                    {sport.link}
-                    <ArrowRight
-                      className="size-4 transition-transform group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <Feature
-        flip
-        title="Train with the people you know"
-        points={[
-          "Props and comments on the sessions you share",
-          "Circles of up to 8, with meet-ups for a run or a lift",
-          "Challenges with a medal for each, and a weekly league",
-        ]}
-        picture={
-          <AppScreen
-            src={challengeBoard}
-            alt="A weekly challenge in Tropos: Weekly Warrior, 3 days left, with its bronze medal and a board of who has trained most this week."
-            width={722}
-            height={886}
-          />
-        }
-      >
-        <p>
-          Share a session with the people who follow you, and choose who sees
-          each one.{" "}
-          <Link
-            to="/social"
-            className="font-semibold text-foreground underline underline-offset-4"
-          >
-            How Social works
-          </Link>
-        </p>
-      </Feature>
-
-      <section className="site-section" aria-labelledby="pro-title">
-        <div className="site-container grid gap-10 md:grid-cols-[1fr_1.15fr] md:items-start">
           <div>
-            <p className="site-kicker text-lifting-strong">Tropos Pro</p>
-            <h2 id="pro-title" className="site-h2 mt-2">
-              What Pro adds
-            </h2>
-            <p className="site-lede mt-4 text-muted-foreground">
-              Your lifting plan, 5K and 10K race plans, run tracking, and typed
-              and barcode food logging are free. Tropos has no adverts on any
-              plan.
+            <p className="site-h2 max-w-[17em]">
+              A{" "}
+              <span className="text-running-strong">
+                {EXAMPLE.race} race in {inWords(EXAMPLE.weeks)} weeks
+              </span>
+              . The last one took {EXAMPLE.tenK}.{" "}
+              <span className="text-lifting-strong">
+                {capital(inWords(WEEK6.lifts))} lifts
+              </span>
+              , {inWords(WEEK6.runs)} runs, about an hour a day, and Thursdays
+              are always busy.
             </p>
-            <Link
-              to="/pro"
-              className="mt-6 inline-flex items-center gap-1.5 min-h-[44px] text-base font-semibold"
-            >
-              See everything in Pro
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
+            <p className="site-lede mt-6 max-w-[36em] text-muted-foreground">
+              Those are the answers we gave the app. What follows is week{" "}
+              {EXAMPLE.week} of the {inWords(EXAMPLE.weeks)} it planned from
+              them, with the sessions, weights, paces and calories as Tropos
+              worked them out.
+            </p>
           </div>
-          <ul className="border-t border-border/60 divide-y divide-border/60">
-            {PRO_INCLUDES.slice(0, 4).map((line) => (
-              <li key={line} className="flex gap-3 py-4 text-base">
-                <CircleCheck
-                  className="size-5 shrink-0 mt-0.5 text-lifting-strong"
-                  aria-hidden="true"
-                />
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="answers-app">
+            <AppScreen
+              {...HOME_TODAY}
+              from={0}
+              // Ends above the Start button, whose top edge is no picture.
+              shape="0.81"
+            />
+            <p className="site-small">The app that Monday morning.</p>
+          </div>
         </div>
       </section>
 
-      <GetTheApp next={{ to: "/lifting", label: "Start with lifting" }} />
+      <Monday />
+      <Tuesday />
+      <Wednesday />
+      <Thursday />
+      <Friday />
+      <Saturday />
+      <Sunday />
+
+      <AfterTheWeek />
     </SiteLayout>
   );
 }

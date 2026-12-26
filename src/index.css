@@ -62,41 +62,31 @@
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-primary-strong: hsl(var(--primary-strong));
-  /* Sport-identity colours — fixed coral (running) + purple (lifting),
-     IDENTICAL in light + dark (sport-coding is a fixed identity, not
-     theme-tuned). Bridged so bg-running / text-running / bg-running/14
+  /* Sport-identity colours: coral means running and purple lifting in both
+     themes, each at the value that reads on that theme's surfaces (light
+     took its own on 23 December 2026). Bridged so bg-running / text-running / bg-running/14
      (and lifting equivalents) resolve through the design system instead
      of inline THEME.running / THEME.lifting style props. Tints use the
      /<alpha> modifier — no separate -bg token. Definitions in :root +
      .dark below. */
   --color-running: hsl(var(--running));
   /* AA text step for coral, in the shape of --primary-strong /
-     --nutrition-strong. The identity `--running` is 3.58:1 on the light
-     card and 2.74:1 on a `bg-running/10` chip over the page canvas —
-     fine for the large numerals it headlines, under the 4.5:1 AA floor
-     for the small text (text-xs / text-caption) that 18 sites and the
-     `sport-tinted` button label use it for. Same hue (348) and
-     saturation (57%) so the identity is untouched; only lightness moves,
-     in whichever direction the theme needs. */
+     --nutrition-strong. The identity `--running` holds
+     3:1 on every surface: fine for a bar, an icon or the large numerals
+     it headlines, under the 4.5:1 AA floor for small text. */
   --color-running-strong: hsl(var(--running-strong));
   /* The OTHER direction: the step that goes UNDER white text on a filled
-     coral CTA. The identity is 3.58:1 with white on it — the whole reason
-     `primary` uses --primary-strong rather than --primary. Fixed in both
-     themes, like --nutrition-fill: white-on-fill contrast does not depend
-     on the surface behind the button. */
+     coral CTA. The identity is under 4.5:1 with white on it in both themes. */
   --color-running-fill: hsl(var(--running-fill));
   /* AA text step for purple, the lifting identity — same shape and same
-     reason as --running-strong. `--lifting` measures 3.87:1 on the light
-     card, 3.65:1 on light muted and 3.70:1 on dark muted, all under the
-     4.5:1 AA floor for the small text 11 sites use it for (worse again on
-     a `bg-lifting/10` chip). Hue and saturation unchanged; lightness only. */
+     reason as --running-strong. */
   --color-lifting-strong: hsl(var(--lifting-strong));
-  /* White-text fill step for purple — 3.87:1 on the bare identity. */
+  /* White-text fill step for purple. */
   --color-lifting-fill: hsl(var(--lifting-fill));
   --color-lifting: hsl(var(--lifting));
-  /* Nutrition domain colour — warm orange (#D9884E), the food/calorie/
-     macro identity. `--nutrition` is the identity tint value (bg-nutrition,
-     bg-nutrition/10); `--nutrition-fill` (#B45309 amber-700) is the step
+  /* Nutrition domain colour: orange, the food/calorie/macro identity
+     (#D95300 in light, #D9884E in dark). `--nutrition` is the identity tint value (bg-nutrition,
+     bg-nutrition/10); `--nutrition-fill` is the step
      that goes UNDER white text on a filled surface — mirrors --primary /
      --primary-strong; `--nutrition-strong` is the theme-aware step for
      orange TEXT ON a tint. Those last two were one token until
@@ -118,22 +108,36 @@
   --color-stage-foreground: hsl(var(--stage-foreground));
   --color-stage-muted: hsl(var(--stage-muted));
   --color-stage-raised: hsl(var(--stage-raised));
-  --color-muted: hsl(var(--muted));
+  /* The quiet grey a chip, a tile or a button is filled with. It reads
+     `--fill`, which in light is a grey you can see through, so one class
+     stands on the page and on a card; `--muted` is the same grey opaque,
+     for what has to cover something. */
+  --color-muted: hsl(var(--fill));
   --color-muted-foreground: hsl(var(--muted-foreground));
   --color-border: hsl(var(--border));
-  /* The selected segment of a SegmentedControl: a filled grey pill under
-     a white label, iOS's dark-mode segmented control. Definitions in
-     :root + .dark below. */
+  /* A picked chip that stands on its own: a grey pill under a white
+     label. A SegmentedControl's picked segment is `--segment-thumb`, a
+     plate in its track, white in light. */
   --color-segment-selected: hsl(var(--segment-selected));
   --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
-  /* The fill of a track that holds progress on a card (`track-cut`). */
-  --color-track: hsl(var(--track));
+  --color-segment-thumb: hsl(var(--segment-thumb));
+  --color-segment-thumb-foreground: hsl(var(--segment-thumb-foreground));
+  /* The fill of a track that holds progress (`track-cut`), on a card or
+     on the page. */
+  --color-track: hsl(var(--track-fill));
+  /* A field's edge and an empty choice's ring: 3:1 on the card and the
+     page in light, a hairline in dark, where the fill shows the box. */
+  --color-control-edge: hsl(var(--control-edge));
+  /* The ground of a switch that is off: solid, so no outline is needed. */
+  --color-switch-off: hsl(var(--switch-off));
+  /* The disc behind a person's initials, and the initials on it. */
+  --color-avatar: hsl(var(--avatar));
+  --color-avatar-foreground: hsl(var(--avatar-foreground));
   /* Semantic status colours — exposed to Tailwind so classes like
      bg-destructive, text-destructive, bg-destructive/10,
      text-destructive-foreground, text-success, bg-warning-bg
      resolve through the design system rather than falling through.
-     Variable definitions live in :root + .dark below; bridged to
-     legacy --ds-success / --ds-warning / --ds-error in tokens.css. */
+     Variable definitions live in :root + .dark below. */
   --color-destructive: hsl(var(--destructive));
   --color-destructive-strong: hsl(var(--destructive-strong));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
@@ -189,7 +193,7 @@
   /* "Barlow" is the @font-face family styles/barlow.css declares for the
      self-hosted UI face (4 weights: 400–700, calmer ladder, DESIGN_GUIDE §4).
      Everyday screens — words, inline numbers (`font-mono`), and standalone
-     stat/tile figures (`font-figure`) — all share Barlow with tabular figures
+     stat/tile figures (`font-figure`) — all share Barlow
      for zero grotesque-on-grotesque drift and -39% first-paint font payload.
      Clocks and finish figures are this face too (`.ds-display-figure`);
      Archivo is for words over a photograph, medals and share cards, which
@@ -203,44 +207,179 @@
      after dropping barlow-800). */
   --font-weight-extrabold: 700;
 
-  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.).
-     Each step carries a paired line-height so non-heading elements (<p>, <span>)
-     using a scale token never inherit body's paragraph leading. Explicit
-     `leading-*` utilities still override per-element (e.g. `leading-none` on tiles). */
+  /* Typography scale, bridged from the design tokens (use: text-h1,
+     text-small, and so on). Each step carries its own line height, so a <p>
+     or <span> never inherits body's paragraph leading; `leading-*` still
+     overrides it on an element. The large steps carry their tracking too:
+     letters set close at 36px read as spaced out at 13px, so the size and
+     the tracking are one choice, and no call site adds `tracking-tight`.
+
+     Tailwind's names and ours are the same step, not near neighbours:
+     xl is h3, 2xl is h2, 3xl is h1, 4xl is hero, 5xl is display, and xs, sm
+     and base are micro, small and body. They used to differ by up to
+     1.25px, so two titles on one screen did not match. */
   --text-display: var(--ds-text-display);
-  --text-display--line-height: 1.05;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.02em;
   --text-hero: var(--ds-text-hero);
   --text-hero--line-height: 1.08;
+  --text-hero--letter-spacing: -0.02em;
   --text-h1: var(--ds-text-h1);
-  --text-h1--line-height: 1.15;
+  --text-h1--line-height: 1.125;
+  --text-h1--letter-spacing: -0.02em;
   --text-h2: var(--ds-text-h2);
   --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.015em;
   --text-h3: var(--ds-text-h3);
   --text-h3--line-height: 1.25;
+  --text-h3--letter-spacing: -0.01em;
   --text-body: var(--ds-text-body);
-  --text-body--line-height: 1.5;
+  --text-body--line-height: 1.4;
   --text-small: var(--ds-text-small);
-  --text-small--line-height: 1.45;
+  --text-small--line-height: 1.4;
   --text-micro: var(--ds-text-micro);
-  --text-micro--line-height: 1.35;
-  /* 11px dense-UI caption — official scale step + the app's hard minimum
-     text size (see tokens.css). Use text-caption instead of text-[11px];
-     never use arbitrary values below it. */
+  --text-micro--line-height: 1.385;
+  /* 11px, the app's hard minimum (see tokens.css), for a chart's ticks.
+     Use text-caption, never an arbitrary value below it. */
   --text-caption: var(--ds-text-caption);
   --text-caption--line-height: 1.35;
-  /* Additive Dynamic Type for Tailwind's large sizes (xl–5xl) used on KPI
-     figures: identical pixel sizes at 1x (20 / 24 / 30 / 36 / 48px), while at
-     2x iOS text size they grow by +16px instead of doubling past text-h3/h1. */
-  --text-xl: calc(1rem + 4px);
+  --text-xs: var(--ds-text-micro);
+  --text-xs--line-height: 1.385;
+  --text-sm: var(--ds-text-small);
+  --text-sm--line-height: 1.4;
+  --text-base: var(--ds-text-body);
+  --text-base--line-height: 1.4;
+  --text-xl: var(--ds-text-h3);
   --text-xl--line-height: 1.25;
-  --text-2xl: calc(1rem + 8px);
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: var(--ds-text-h2);
   --text-2xl--line-height: 1.2;
-  --text-3xl: calc(1rem + 14px);
-  --text-3xl--line-height: 1.15;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: var(--ds-text-h1);
+  --text-3xl--line-height: 1.125;
+  --text-3xl--letter-spacing: -0.02em;
   --text-4xl: var(--ds-text-hero);
   --text-4xl--line-height: 1.08;
+  --text-4xl--letter-spacing: -0.02em;
   --text-5xl: var(--ds-text-display);
-  --text-5xl--line-height: 1.05;
+  --text-5xl--line-height: 1;
+  --text-5xl--letter-spacing: -0.02em;
+}
+
+@utility row-divider {
+  /* The one line between two rows of a list, in every list. In light it is
+     iOS's: half a pixel of grey, from where the words start to 16px short
+     of the card's right edge. Lists drew it seven ways, from 12% to 60% of
+     the border colour. Put it on each row; the last draws none. A row whose
+     words start after a picture says how far in with `--row-start`. */
+  position: relative;
+  &:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    right: var(--row-end, 16px);
+    /* Clear of the edge: a row that skips its work off screen
+       (content-visibility) clips at a whole pixel, and lost the line. */
+    bottom: 0.5px;
+    left: var(--row-start, 0px);
+    /* A border, not a box half a pixel tall: at larger text the rows end
+       between two pixels and a box that thin was often drawn as nothing. */
+    border-bottom: 0.5px solid rgb(60 60 67 / 0.13);
+    pointer-events: none;
+  }
+  .dark &:not(:last-child)::after {
+    border-bottom: 1px solid hsl(var(--border) / 0.5);
+  }
+}
+
+@utility fixed-type {
+  /* A drawing of the phone's own screen (the Pro page's scan demo): a
+     picture laid out in px and scaled as one, so what is inside keeps the
+     sizes of the default text setting. Its frame did, and its words and
+     padding grew with larger text and ran out of it. */
+  --spacing: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --radius-2xl: 22px;
+  --text-display: 48px;
+  --text-hero: 36px;
+  --text-h1: 32px;
+  --text-h2: 25px;
+  --text-h3: 20px;
+  --text-body: 17px;
+  --text-small: 15px;
+  --text-micro: 13px;
+  --text-caption: 11px;
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 17px;
+  --text-xl: 20px;
+  --text-2xl: 25px;
+  --text-3xl: 32px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  /* The scale's own line heights, for a drawing inside `compact-type`. */
+  --text-hero--line-height: 1.08;
+  --text-h1--line-height: 1.125;
+  --text-h1--letter-spacing: -0.02em;
+  --text-body--line-height: 1.4;
+  --text-small--line-height: 1.4;
+  --text-micro--line-height: 1.385;
+  --text-xs--line-height: 1.385;
+  --text-sm--line-height: 1.4;
+  --text-base--line-height: 1.4;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl--line-height: 1.125;
+  --text-3xl--letter-spacing: -0.02em;
+  font-size: 17px;
+}
+
+@utility compact-type {
+  /* The text steps from before 24 December 2026: 12, 14 and 16 where the
+     app's are 13, 15 and 17. For the four screens the owner preferred as
+     they were (25 December 2026, DESIGN_DECISIONS §14as to §14av):
+     Together, the Pro offers, a workout, and Settings, Nutrition. The
+     larger steps wrapped their words and pushed them off the first screen.
+     Still in rem, so it grows with the phone's text. A sheet one of them
+     opens stands outside it and keeps the app's own steps. */
+  --text-hero--line-height: 1.05;
+  --text-h1: calc(1rem + 15.25px);
+  --text-h1--line-height: 1.25;
+  --text-h1--letter-spacing: -0.03em;
+  --text-3xl: calc(1rem + 14px);
+  --text-3xl--line-height: 1.15;
+  --text-3xl--letter-spacing: 0em;
+  --text-2xl: calc(1rem + 8px);
+  --text-2xl--letter-spacing: 0em;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.45;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@utility workout-screen {
+  /* What a workout has beside `compact-type`'s sizes (owner, 25 December
+     2026, DESIGN_DECISIONS §14au): its heading's own set, and in light the
+     near-white its quiet fill was, since what is pressed here is told by
+     its outline. The sheets over a workout, its finish and the empty
+     workout are outside it. */
+  --text-h2--line-height: 1.25;
+  --text-h2--letter-spacing: -0.025em;
+  :root:not(.dark) & {
+    --fill: 240 6% 97.5%; /* #F8F8F9 */
+    --color-muted: hsl(var(--fill));
+  }
 }
 
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
@@ -326,14 +465,14 @@
      value and have been dropped to inherit from here. */
   color-scheme: light;
 
-  /* DS2 — deeper, cooler light canvas so white cards float instead of
-     smudging into the page (the prior 96% page vs 95.9% muted gave the
-     secondary cards ZERO separation = the "muddy middle"). The ladder is
-     now page 93% < muted 97.5% < card 100%, each gap real. */
-  --background: 240 6% 93%;
-  --foreground: 240 10% 3.9%;
+  /* Light mode as redrawn on 23 December 2026 (DESIGN_DECISIONS §14al):
+     white cards on a cool page, one hairline of ink and one soft shadow
+     under each, and no grey boxes inside the white ones. The page's grey
+     is 1.12:1 from the card; the hairline is what draws the edge. */
+  --background: 240 12% 95.5%; /* #F2F2F5 */
+  --foreground: 240 10% 3%; /* #070708 */
   --card: 0 0% 100%;
-  --card-foreground: 240 10% 3.9%;
+  --card-foreground: 240 10% 3%;
   /* What frosts: a toast's and the workout's docks' fill (DESIGN_GUIDE
      §14o). The card's colour in light; on dark it keeps the card's
      colour from before cards were raised again (owner, 29 November
@@ -348,34 +487,28 @@
      `--primary` and `--primary-strong` are the foreground, and
      `--primary-foreground` the colour that reads on it: white here, the
      page in dark. `primaryNeutral.test.ts` holds all three. */
-  --primary: 240 10% 3.9%;
+  --primary: 240 10% 3%;
   --primary-foreground: 0 0% 100%;
-  --primary-strong: 240 10% 3.9%;
-  /* Sport-identity colours — coral=running, purple=lifting. SAME value
-     in :root and .dark (fixed sport identity, not AA-tuned per-theme).
-     --lifting is the literal brand purple (#7B72E9). */
-  --running: 348 57% 61%; /* #D4637A coral */
-  --running-strong: 348 57% 43%; /* #AC2F48 — worst case 4.53:1 (18% tint over background) */
-  --running-fill: 348 57% 53.5%; /* #CC4560 — 4.58:1 under white */
-  --lifting-strong: 245 73% 58.5%; /* #5548E2 — worst case 4.60:1 (12% tint over background) */
-  --lifting-fill: 245 73% 64.5%; /* #6D62E7 — 4.60:1 under white */
-  --lifting: 245 73% 68%; /* #7B72E9 purple */
-  /* Nutrition domain colour. `--nutrition` is the FIXED warm-orange
-     identity (same in light + dark, like running/lifting) and drives every
-     tint and fill. The other two are contrast steps with OPPOSITE
-     requirements, which is why they are separate tokens:
-       --nutrition-fill    sits UNDER white text, so it must stay dark in
-                           both themes (fixed, amber-700).
-       --nutrition-strong  sits ON a light tint AS text, so it must follow
-                           the theme — dark in light mode, light in dark.
-     They were one token until 2026-08-10, which forced the light-mode fill
-     value to serve as dark-mode text: 2.44:1 on a nutrition/10 chip over
-     the dark muted tile. The app's own `useMacroPalette` had the right
-     answer all along (`text = accent` in dark, i.e. the identity orange);
-     the CSS token contradicted it. */
-  --nutrition: 25 65% 58%; /* #D9884E warm orange */
-  --nutrition-fill: 26 91% 37%; /* #B45309 amber-700 — 5.02:1 under white */
-  --nutrition-strong: 26 91% 33.5%; /* #A34B08 — worst case 4.61:1 (chip over background) */
+  --primary-strong: 240 10% 3%;
+  /* Sport colours, light's own values. Dark's coral, purple and orange
+     were tuned on near-black; on white they went grey, and the orange
+     measured 1.79:1 on its own track. These hold 3:1 on every surface
+     they stand on, a track over the page included.
+       --x          bars, icons, large figures: 3:1
+       --x-strong   small words, on the plain surfaces and on x's own
+                    tint: 4.5:1 (coral 4.59, violet 4.54, orange 4.52)
+       --x-fill     under white words: 4.5:1 (4.65, 4.69, 4.67)
+     The coral fill's hue sits further from the delete red than the
+     identity's, so a run's button is never read as "delete". */
+  --running: 346 75.3% 57.1%; /* #E43F66 */
+  --running-strong: 345 74% 40%; /* #B11B40 */
+  --running-fill: 343 64% 52.4%; /* #D33864 */
+  --lifting: 246 82% 66%; /* #6F61EF */
+  --lifting-strong: 247 80% 57.5%; /* #503CE9 */
+  --lifting-fill: 246 80% 65%; /* #6D5EED */
+  --nutrition: 23 100% 42.5%; /* #D95300 */
+  --nutrition-strong: 23 100% 31.4%; /* #A03D00 */
+  --nutrition-fill: 24 100% 38.6%; /* #C54F00 */
   /* AA text step for red, same shape as the sport steps. The identity
      `--destructive` is 3.52:1 on a destructive/10 chip over the page
      background — under the 4.5:1 floor for the button labels
@@ -393,42 +526,59 @@
   /* A raised panel ON the stage (dialogs over the run HUD) — the dark card
      value, fixed in both themes because the surface beneath it is. */
   --stage-raised: 240 6% 11%; /* #1A1A1E */
-  /* The launch screen's ground — the cold-start colour, fixed in both
-     themes: the dark page, as the iPhone's launch image paints it for
-     everyone. The launch overlay stays on it while the app loads, so a
-     light-mode user sees the page turn light only as it is revealed. */
-  --launch: 240 10% 6%; /* #0E0E11 */
-  --muted: 240 6% 97.5%; /* DS2: near-white raised tile (was 95.9% ≈ page) */
-  /* A progress track's fill. Light: the raised tile's colour, so
-     `track-cut` and `bg-muted` are the same there. */
-  --track: var(--muted);
-  /* 46.1% → 43% (owner-decided consolidation, 2026-08-22). At 46.1% the
-     token cleared AA on the white card by only 0.333 (4.833:1) and FAILED
-     on --background (4.397:1) — which every BottomSheet body paints. 43%
-     clears 4.5:1 on all three real surfaces (card / muted / background)
-     with margin, which is also what makes the fractional-opacity ban
-     enforceable: there is ONE secondary grey and it passes everywhere;
-     de-emphasis is the type scale's job, not alpha's. Pinned by
-     tokenContrast.test.ts across both themes. */
-  --muted-foreground: 240 3.8% 43%;
-  /* The selected segment's fill, under a white label. One grey for both
-     themes, like the sport -fill steps: white on it is 4.83:1 whatever
-     the theme, and it clears 3:1 against the track in both (the dark
-     --muted is the tighter of the two). Pinned by
-     controlBoundaries.test.ts. Grey and not the theme's ink (owner,
-     6 December 2026, DESIGN_GUIDE §14w): the ink made the selected tab a
-     second filled pill beside a screen's one filled button. */
+  /* The launch screen's two grounds and the mark on each: the light and
+     the dark page, as the iPhone's light and dark launch images paint
+     them. Named apart, and the same in both blocks, because the overlay
+     keeps the theme it opened in (`data-launch`) while the page beneath
+     may turn. */
+  --launch-light: 240 12% 95.5%; /* #F2F2F5 */
+  --launch-light-mark: 246 82% 66%; /* #6F61EF */
+  --launch-dark: 240 10% 6%; /* #0E0E11 */
+  --launch-dark-mark: 245 73% 68%; /* #7B72E9 */
+  /* The quiet grey, twice. `--fill` is what `bg-muted` paints: a grey you
+     can see through (#EFEFF0 on a card, #E3E3E7 on the page), so one
+     class reads in both places. `--muted` is the same grey opaque, for
+     what has to cover something under it. A bar's ground is one step
+     deeper than a tile's, the same two ways. */
+  --muted: 240 9% 94.3%; /* #EFEFF2 */
+  --fill: 240 4% 48% / 0.12;
+  --track: 240 7% 91.5%; /* #E8E8EB */
+  --track-fill: 240 4% 48% / 0.16;
+  /* The one secondary grey. It clears 4.5:1 on the card, the page and the
+     quiet fill over either, which is what makes the ban on
+     `text-muted-foreground/<n>` hold: de-emphasis is the type scale's job,
+     not alpha's (`tokenContrast.test.ts`). */
+  --muted-foreground: 240 4% 40%; /* #62626A */
+  /* A picked chip with no track round it, under a white label: one grey
+     for both themes, 3:1 or more beside whatever it stands on and 4.83:1
+     under its label. Grey and not the theme's ink (owner, 6 December
+     2026, DESIGN_GUIDE §14w): the ink made it a second filled pill beside
+     a screen's one filled button. */
   --segment-selected: 240 4% 46%; /* #71717A */
   --segment-selected-foreground: 0 0% 100%;
-  --border: 240 6% 88%; /* DS2: a hair stronger so hairlines register on the lighter canvas */
+  /* A SegmentedControl's thumb: a white plate with ink on it, as iOS
+     draws one. Its label is bold and the others are not, so the choice
+     never rests on the plate alone (1.34:1 against its track). */
+  --segment-thumb: 0 0% 100%;
+  --segment-thumb-foreground: 240 10% 3%;
+  /* An outline means one thing: type, or choose, here. 3.59:1 on the card
+     and 3.22:1 on the page. */
+  --control-edge: 240 6% 55.2%; /* #868694 */
+  --switch-off: 240 2% 55%; /* #8A8A8F, 3.44:1 on the card, 3.08:1 on the page */
+  --avatar: 240 14.3% 90.4%; /* #E3E3EA */
+  --avatar-foreground: 240 7.3% 21.6%; /* #33333B */
+  /* The ink a card's hairline and shadow are mixed from. */
+  --lift-ink: 240 30% 20%;
+  --border: 240 5% 84%; /* #D3D3D9 */
   --radius: 0.625rem; /* DS2: 8→10px base (premium radius curve) */
-  --input-fill: 240 6% 95.5%; /* DS2: lighter than the deepened page so fields stay distinct */
+  --input-fill: 240 9% 94.3%; /* #EFEFF2 */
   --glass-bg: rgba(255, 255, 255, 0.97);
-  --glass-border: rgba(0, 0, 0, 0.08);
+  /* No drawn rim: `--ds-shadow-nav`'s hairline is the edge. */
+  --glass-border: transparent;
   --surface-solid: #ffffff;
   /* Bright specular catchlight + translucent optical body for Apple Liquid Glass. */
   --nav-frost-highlight: rgba(255, 255, 255, 0.96);
-  --nav-surface-opacity: 52%;
+  --nav-surface-opacity: 74%;
   /* The open tab's label and icon: the text colour (DS10 call 1). */
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — light mode.
@@ -441,7 +591,7 @@
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 98%;
   --destructive-bg: 0 86% 97%;
-  --teal: 197 45% 36%; /* #326E85 — 5.68:1 on the white card (AA) */
+  --teal: 199 100% 31%; /* #006C9E, 5.77:1 on the white card */
   --teal-foreground: 0 0% 100%;
   --success: 142 72% 29%;
   --success-foreground: 0 0% 98%;
@@ -489,10 +639,10 @@
   --primary: 240 10% 96%;
   --primary-foreground: 240 10% 6%;
   --primary-strong: 240 10% 96%;
-  /* Sport-identity colours — IDENTICAL to :root (fixed sport colour). */
+  /* Sport colours, dark's own values: tuned on near-black, unchanged when
+     light took brighter ones. */
   --running: 348 57% 61%; /* #D4637A coral */
   --running-strong: 348 57% 71%; /* #DF8B9C — worst case 4.52:1 (18% tint over muted) */
-  /* IDENTICAL to :root — a fill under white text is theme-independent. */
   --running-fill: 348 57% 53.5%; /* #CC4560 — 4.58:1 under white */
   --lifting-strong: 245 73% 75.5%; /* #9B93EE — worst case 4.60:1 (12% tint over muted) */
   --lifting-fill: 245 73% 64.5%; /* #6D62E7 — 4.60:1 under white */
@@ -504,12 +654,8 @@
   /* A raised panel ON the stage (dialogs over the run HUD) — the dark card
      value, fixed in both themes because the surface beneath it is. */
   --stage-raised: 240 6% 11%; /* #1A1A1E */
-  /* The launch screen's ground — IDENTICAL to :root (fixed). */
-  --launch: 240 10% 6%; /* #0E0E11 */
-  /* Nutrition — the identity and the white-text fill step are IDENTICAL to
-     :root (both fixed). Only the TEXT step follows the theme: on a dark
-     surface the AA-clearing orange is the light one, which lands back on
-     the identity itself (58% vs 58.5%). */
+  /* Nutrition: on a dark surface the orange that clears AA as words is
+     lighter than the identity, where light's is darker. */
   --nutrition: 25 65% 58%; /* #D9884E warm orange */
   --nutrition-fill: 26 91% 37%; /* #B45309 amber-700 — 5.02:1 under white */
   --nutrition-strong: 25 65% 66%; /* #E6A06C — clears AA with margin on dark tint over muted & card */
@@ -518,9 +664,11 @@
   /* Raised: a chip, a track, a tile inside a card (#28282E, 17%), sitting
      clearly above the #1F1F24 (13%) card beneath it. */
   --muted: 240 7% 17%; /* #28282E */
+  --fill: var(--muted);
   /* A progress track's fill, darker than the card it is cut into
      (#17171B), where `--muted` is lighter than it. */
   --track: 240 13% 4.5%; /* #0A0A0D */
+  --track-fill: var(--track);
   /* 65% → 73% (owner, 28 November 2026: the small grey captions read dim
      on dark). At 65% (#A1A1AA) the grey cleared WCAG 2's 4.5:1 with room
      (6.25:1 on --muted to 7.52:1 on the page), but WCAG 2's ratio
@@ -533,10 +681,16 @@
      holds both bars. */
   --muted-foreground: 240 5% 73%; /* #B7B7BE */
   /* The same as :root: a fill under white text does not turn with the
-     theme. */
+     theme. Dark's thumb is that grey too, as iOS's dark one is. */
   --segment-selected: 240 4% 46%; /* #71717A */
   --segment-selected-foreground: 0 0% 100%;
+  --segment-thumb: 240 4% 46%;
+  --segment-thumb-foreground: 0 0% 100%;
   --border: 240 6% 22%; /* #35353B */
+  --control-edge: var(--border);
+  --switch-off: 240 4% 46%; /* #71717A */
+  --avatar: 240 7.9% 24.7%; /* #3A3A44 */
+  --avatar-foreground: 240 10% 96%; /* #F4F4F6 */
   --input-fill: 240 7% 12.5%; /* #1E1E22 */
   --glass-bg: rgba(18, 18, 22, 0.97);
   /* The tab bar's rim on dark: the card's lit edge at the bar's size
@@ -578,6 +732,33 @@
   --achievement: 45 92% 58%;
   --achievement-bg: 42 50% 14%;
   --achievement-strong: 45 92% 58%;
+}
+
+/* The quiet plate (`QUIET_PLATE`, buttonClasses.ts): a labelled button or a
+   loose chip takes its fill from the ground under it, so no call site has to
+   say which that is. White on light's grey page and on a sheet, grey on a
+   white card. Dark draws one plate on both. */
+:root,
+.bg-background {
+  --quiet-fill: hsl(var(--card));
+  --quiet-hover: hsl(var(--card) / 0.8);
+  --quiet-shadow: var(--ds-shadow-flat);
+}
+.bg-card,
+.food-day-card,
+.session-bleed-card,
+.ds-status-banner {
+  --quiet-fill: hsl(var(--fill));
+  --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
+  --quiet-shadow: 0 0 transparent;
+}
+.dark,
+.dark .bg-background,
+.dark .bg-card,
+.dark :is(.food-day-card, .session-bleed-card, .ds-status-banner) {
+  --quiet-fill: hsl(var(--fill));
+  --quiet-hover: color-mix(in oklab, hsl(var(--fill)) 80%, transparent);
+  --quiet-shadow: var(--ds-shadow-chip);
 }
 
 /* Default border colour. Must live in @layer base so explicit
@@ -809,7 +990,7 @@ body {
   color: hsl(var(--foreground));
   font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ds-text-body);
-  line-height: 1.5;
+  line-height: 1.4;
   font-kerning: normal;
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
@@ -836,14 +1017,42 @@ body {
   }
 }
 
-/* Both number faces are proportional, so every number element takes
-   tabular figures: equal digit widths keep count-ups still and stat
-   columns, set-log grids and splits aligned. tnum only affects digits, so
-   units like "kg"/"km" are unaffected. */
-.font-mono,
-.font-figure {
-  font-feature-settings: "tnum" 1;
-  font-variant-numeric: tabular-nums;
+/* Figures are set as the face draws them: a 1 is narrow, so "11.0" and
+   "71.1 kg" are spaced like words. Every number used to be forced to equal
+   widths, which left a gap either side of each 1. Equal widths are for a
+   number that moves or stands in a column (a clock, a count-up, the set
+   table, splits, a chart's axis): that one says `tabular-nums` itself. */
+
+/* An icon's line keeps its weight at every size. Lucide draws in a 24 unit
+   box, so one stroke width drawn at 12px came out half as heavy as at 24,
+   and thinner than the words beside it. An icon whose call site sets its
+   own `strokeWidth` keeps it. */
+.lucide[stroke-width="2"] {
+  &.size-3,
+  &.size-\[12px\] {
+    stroke-width: 2.6;
+  }
+  &.size-3\.5,
+  &.size-\[14px\] {
+    stroke-width: 2.4;
+  }
+  &.size-4,
+  &.size-\[16px\] {
+    stroke-width: 2.2;
+  }
+  &.size-4\.5,
+  &.size-\[18px\],
+  &[width="18"] {
+    stroke-width: 2.05;
+  }
+  &.size-5,
+  &.size-\[20px\] {
+    stroke-width: 1.9;
+  }
+  &.size-6,
+  &.size-\[24px\] {
+    stroke-width: 1.8;
+  }
 }
 
 /* ─── HEADING DEFAULTS ────────────────────────────────────── */
@@ -938,6 +1147,11 @@ html {
 :focus-visible {
   outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
+}
+/* A heading a screen moves focus to is a place to read from, not a control:
+   Finish drew a box round "Pull A done". */
+:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 /* Remove outline for mouse/touch, keep for keyboard */
 :focus:not(:focus-visible) {
@@ -1092,7 +1306,7 @@ input[type="range"] {
    input. Chromium centres the runnable track in the input's box. */
 /* The fill is `--primary`, the text colour (DS10: a slider is chrome).
    The fill/groove edge is what tells you where the value sits, so WCAG
-   1.4.11's 3:1 non-text floor applies to it; against `--muted` the text
+   1.4.11's 3:1 non-text floor applies to it; against `--fill` the text
    colour is far over it in both themes. Pinned by tokenContrast.test.ts,
    which measures rather than naming the token. */
 input[type="range"]::-webkit-slider-runnable-track {
@@ -1101,7 +1315,7 @@ input[type="range"]::-webkit-slider-runnable-track {
   background: linear-gradient(
     to right,
     hsl(var(--primary)) 0 var(--range-pct, 0%),
-    hsl(var(--muted)) var(--range-pct, 0%) 100%
+    hsl(var(--fill)) var(--range-pct, 0%) 100%
   );
 }
 
@@ -1137,7 +1351,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 999px;
-  background: hsl(var(--muted));
+  background: hsl(var(--fill));
 }
 
 input[type="range"]::-moz-range-progress {

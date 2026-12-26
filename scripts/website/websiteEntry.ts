@@ -25,6 +25,9 @@ import { FORM_ART_CUTOUTS } from "../../src/lib/formArtCutouts.data.ts";
  */
 export const WEBSITE_HTML = "website.html";
 
+/** The page's first script, where the website's own code starts. */
+export const WEBSITE_ENTRY = "src/website/main.tsx";
+
 /** The page's name in the Hosting build's output. */
 export const WEBSITE_OUTPUT = "index.html";
 
@@ -44,20 +47,28 @@ export const RETIRED_WORKER_PATHS = [
 /** The retiring worker's source, beside this file. */
 export const RETIRED_WORKER_SOURCE = "scripts/website/retired-sw.js";
 
+/** The six drawings of a rep the website plays, a squat's. */
+const SQUAT_FRAMES = [1, 2, 3, 4, 5, 6] as const;
+
 /** Single files of `public/` the website's own pages draw: the app's
- *  drawings of a lift, a runner and food, and one challenge's medals.
- *  Their folders stay with the app (form-art alone is 20 MB, its motion
- *  frames among it); prerender.test.tsx holds every picture a page names
- *  to this list. */
-export const WEBSITE_PUBLIC_ART = [
+ *  drawings of a lift, a runner and food, one lift's frames and some of
+ *  the challenges' medals. Their folders stay with the app (form-art alone
+ *  is 20 MB, its motion frames among it); prerender.test.tsx holds every
+ *  picture a page names to this list. */
+export const WEBSITE_PUBLIC_ART: readonly string[] = [
   "form-art/overhead-press.webp",
   "form-art/run-fast.webp",
+  "form-art/run-easy.webp",
+  "form-art/rest-walk.webp",
   "form-art/squat.webp",
   "form-art/bench-press.webp",
   "form-art/deadlift.webp",
   "form-art/pull-ups.webp",
   "form-art/romanian-deadlift.webp",
   "form-art/lateral-raise.webp",
+  "form-art/barbell-row.webp",
+  "form-art/db-curl.webp",
+  ...SQUAT_FRAMES.map((n) => `form-frames/squat/${n}.webp`),
   "food-art/bowl.webp",
   "food-art/eggs.webp",
   "food-art/salad.webp",
@@ -70,7 +81,12 @@ export const WEBSITE_PUBLIC_ART = [
   "medals/active-days-bronze.webp",
   "medals/active-days-silver.webp",
   "medals/active-days-gold.webp",
-] as const;
+  "medals/fastest-5k-gold.webp",
+  "medals/monthly-mileage-gold.webp",
+  "medals/strength-builder-silver.webp",
+  "medals/training-minutes-silver.webp",
+  "medals/weekly-warrior-bronze.webp",
+];
 
 /** Every drawing a shared card's page can draw (Soc17): the released
  *  exercise cut-outs, about 3 MB in all, one fetched per page. A card
@@ -103,6 +119,21 @@ export function websitePublicFiles(publicDir: string): string[] {
   return files;
 }
 
+/**
+ * A token to take payments with the account pages switched off would sell
+ * to people who could then not see or cancel what they bought, so the
+ * build stops (`src/website/switches.ts`).
+ */
+export function refuseHalfASwitch(env: Record<string, unknown>): void {
+  const on = env.VITE_WEB_ACCOUNT === "on";
+  const token = env.VITE_REVENUECAT_WEB_PURCHASE_TOKEN;
+  if (!on && typeof token === "string" && token.trim() !== "") {
+    throw new Error(
+      "VITE_REVENUECAT_WEB_PURCHASE_TOKEN is set and VITE_WEB_ACCOUNT is not on: the website would sell Pro with no page to cancel it on. Turn VITE_WEB_ACCOUNT on, or clear the token."
+    );
+  }
+}
+
 /** Builds `website.html` as the output's index.html when `enabled` (a
  *  Firebase Hosting build), with only the website's public files, and
  *  does nothing otherwise. */
@@ -121,11 +152,17 @@ export function websiteEntryPlugin(root: string, enabled: boolean): Plugin {
       return {
         build: {
           copyPublicDir: false,
+          // Which styles and scripts each page needs, for its own HTML
+          // (`pageChunks.ts`); prerender.ts takes the file away again.
+          manifest: true,
           rolldownOptions: {
             input: { website: path.resolve(root, WEBSITE_HTML) },
           },
         },
       };
+    },
+    configResolved(config) {
+      if (enabled) refuseHalfASwitch(config.env);
     },
     generateBundle(_options, bundle) {
       if (!enabled || ssr) return;

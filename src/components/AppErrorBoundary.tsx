@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<
             >
               <AlertTriangle className="size-6" />
             </div>
-            <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">
+            <h1 className="text-h1 font-extrabold text-foreground break-words">
               Tropos ran into a problem
             </h1>
 

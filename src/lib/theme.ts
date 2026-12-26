@@ -1,5 +1,32 @@
-// Dark mode colour system — used as enhancement for dark mode toggle
-// Accent colours are used in both light and dark themes
+/**
+ * The sport and food colours as they stand on a LIGHT ground, for what
+ * cannot read a CSS variable: a map's paint, a canvas. `THEME.running` and
+ * its fellows are the dark theme's (and a share card's, a Live Activity's
+ * and a video's, which are dark in both themes).
+ *
+ * In the page itself use neither. `dataColour("running")` follows the
+ * theme, in a `style`, an SVG attribute or a chart's `stroke`, and a hex
+ * with an alpha glued on (`${THEME.running}1F`) is that call with a second
+ * argument.
+ */
+export const DATA_LIGHT = {
+  running: "#E43F66",
+  lifting: "#6F61EF",
+  nutrition: "#D95300",
+  teal: "#006C9E",
+} as const;
+
+export type DataColour = keyof typeof DATA_LIGHT;
+
+/** A data colour that follows the theme: `dataColour("lifting", 0.12)`. */
+export function dataColour(name: DataColour, alpha?: number): string {
+  return alpha === undefined
+    ? `hsl(var(--${name}))`
+    : `hsl(var(--${name}) / ${alpha})`;
+}
+
+// The dark theme's accents, and what is drawn in them whatever the theme:
+// see DATA_LIGHT for the light page's.
 export const THEME = {
   // Dark mode backgrounds — the DS3 neutrals, mirroring `.dark` in
   // index.css (page, card, raised). The run surfaces paint these directly
@@ -205,17 +232,23 @@ export const THEME = {
     slow: "#EDA8B7",
   },
   /* Heart-rate zone 5, the hottest step of the zones' scale (teal, green,
-     two ambers, then this; RunBottomSheet). A raspberry, so it is
+     amber, orange, then this; RunBottomSheet). A raspberry, so it is
      neither the running coral nor the error red: 17.0 from coral and 26.8
-     from #EF4444 in normal vision (CIEDE2000). Against zone 4's amber it
-     measures 49.4 normal, 40.7 deutan 100 and 52.4 protan 100 (amber
-     against coral measures 18.9 deutan); its nearest other zone is teal,
+     from #EF4444 in normal vision (CIEDE2000). Against zone 4's orange
+     it measures 40.3 normal, 40.2 deutan 100 and 49.9 protan 100; its nearest other zone is teal,
      11.1 at deutan 100. It is the 10 px dot beside "HR Z5", 3.2:1 on the stats
      pill: under 4.5:1, so the bpm keeps the stat colour. The steps that
      clear 4.5:1 there are violet (lifting's purple), pale, under 15 from
      coral, or under 9.6 from teal under colour blindness. `paceScale.test.ts` holds
      the numbers. */
   hrZoneMax: "#CD1D93",
+  /* Heart-rate zone 4, between zone 3's amber and zone 5's raspberry: a
+     clear orange, in both themes and on the live run. It was the warning
+     amber, which stands 1.06:1 beside zone 3 in dark and was the duller of
+     the two, so the harder zone looked the easier. 22.4 from zone 3 in
+     normal vision and 11.2 at deutan 100 (CIEDE2000); 5.0:1 on the dark
+     card and 3.6:1 on the white one. */
+  hrZoneHard: "#EA580C",
 } as const;
 
 export type MacroKey = keyof typeof THEME.macros;
@@ -232,34 +265,28 @@ export const RANK_COLORS = [
 ] as const;
 
 /**
- * The light theme's macros, unified onto Tropos's warm Nutrition accent
- * (`#B45309`, matching `--nutrition-fill` and `MACROS_TEXT_LIGHT.nutrition`:
- * 5.02:1 on white, 4.50:1 on light muted). All three individual labelled
+ * The light theme's macros, all the light food orange (`--nutrition`):
+ * 4.02:1 on a card, 3.01:1 on a track over the page. All three individual labelled
  * macro progress bars, sparklines, and swatches speak one Nutrition hue so
  * Home and Food never collide with Lifting purple, Running coral, or Water
  * teal.
  */
 export const MACROS_LIGHT = {
-  protein: "#B45309",
-  carbs: "#B45309",
-  fat: "#B45309",
+  protein: DATA_LIGHT.nutrition,
+  carbs: DATA_LIGHT.nutrition,
+  fat: DATA_LIGHT.nutrition,
 } as const;
 
-/**
- * Darker macro colours intended for text rendered on a light card surface
- * (all ≥ 4.95:1 on white).
- */
+/** Words in the food orange on a light surface: `--nutrition-strong`. The
+ *  macros' own words are the text colour, so there is no step for them. */
 export const MACROS_TEXT_LIGHT = {
-  protein: MACROS_LIGHT.protein,
-  carbs: MACROS_LIGHT.carbs,
-  fat: MACROS_LIGHT.fat,
-  nutrition: "#B45309",
+  nutrition: "#A03D00",
 } as const;
 
 /**
  * 3-step monochrome luminance ramp inside the single warm Nutrition hue
  * (~25° terracotta) for multi-part stacked/donut charts without inline
- * segment labels (`MealMacroBar`, `MacroDistribution`) — same single-hue
+ * segment labels (`MacroDistribution`) — same single-hue
  * pattern as `THEME.routePace`.
  *
  * Every adjacent pair clears ≥ 15.9 CIEDE2000 in normal, deuteranopia 100,
@@ -273,9 +300,9 @@ export const MACRO_SPLIT_DARK = {
 } as const;
 
 export const MACRO_SPLIT_LIGHT = {
-  protein: "#A34B08", // deep nutrition terracotta (5.89:1 on #FFFFFF)
-  carbs: "#D47E3E", // warm terracotta (3.06:1 on #FFFFFF)
-  fat: "#5A2406", // espresso terracotta (12.43:1 on #FFFFFF)
+  protein: "#A03D00", // the food orange's text step (6.7:1 on #FFFFFF)
+  carbs: "#E5752A", // the food orange, lighter (3.1:1 on #FFFFFF)
+  fat: "#4A1C04", // espresso (14.5:1 on #FFFFFF)
 } as const;
 
 /** Over-target colour: amber for modest overshoot (≤15%), deep red for substantial. */

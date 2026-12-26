@@ -1,0 +1,346 @@
+/* The header, Home's week strip and the foot (chrome/). See site.css. */
+
+@layer components {
+  .site-skip {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 60;
+    padding: 12px 18px;
+    border-radius: 14px;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    font-weight: 600;
+    translate: 0 -200%;
+  }
+  .site-skip:focus {
+    translate: 0 0;
+  }
+
+  /* ─── The header ───────────────────────────────────────────
+     On the page, or over a page's photograph (`data-ground="photo"`). It
+     scrolls away, but for Home's week, where it carries the days
+     (`data-week`) and stays. */
+  .site-header {
+    position: relative;
+    z-index: 40;
+    padding-top: var(--safe-top);
+    color: hsl(var(--foreground));
+  }
+  .site-header[data-ground="photo"] {
+    position: absolute;
+    inset: 0 0 auto 0;
+  }
+  .site-header[data-week] {
+    position: sticky;
+    top: 0;
+    background: hsl(var(--card) / 0.92);
+    animation: site-fade var(--site-press) var(--site-ease);
+  }
+  .site-header.dark[data-week] {
+    background: hsl(var(--background));
+  }
+  .site-header:has(> .site-header-row > .site-menu[open]) {
+    background: hsl(var(--background));
+  }
+  @keyframes site-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .site-header-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 64px;
+  }
+  @media (min-width: 1200px) {
+    .site-header-row {
+      min-height: 72px;
+    }
+  }
+  .site-header-row .site-button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .site-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-right: auto;
+  }
+
+  .site-nav {
+    display: none;
+  }
+  .site-nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 14px;
+    border-radius: 14px;
+    font-size: 16px;
+    white-space: nowrap;
+    color: hsl(var(--muted-foreground));
+    transition: color var(--site-press) var(--site-ease);
+  }
+  .site-nav-link[aria-current] {
+    color: hsl(var(--foreground));
+    font-weight: 600;
+  }
+  .site-header[data-ground="photo"] .site-nav-link {
+    color: hsl(var(--foreground));
+  }
+  @media (hover: hover) {
+    .site-nav-link:hover {
+      color: hsl(var(--foreground));
+    }
+  }
+  @media (min-width: 768px) {
+    .site-header-row {
+      gap: 16px;
+    }
+    .site-nav {
+      display: flex;
+    }
+    /* Not room for both until 1120px: the days take the links' place. */
+    .site-header[data-week] .site-nav {
+      display: none;
+    }
+  }
+  /* A tablet held upright: every name on one line, beside the menu. */
+  @media (min-width: 768px) and (max-width: 959px) {
+    .site-nav-link {
+      padding-inline: 8px;
+    }
+  }
+  @media (min-width: 1120px) {
+    .site-lockup {
+      margin-right: 24px;
+    }
+    .site-nav,
+    .site-header[data-week] .site-nav {
+      display: flex;
+      margin-right: auto;
+    }
+    .site-menu {
+      display: none;
+    }
+  }
+  /* In the week a phone's header is the mark, the days and the button. */
+  @media (max-width: 767px) {
+    .site-header[data-week] :is(.site-lockup .ds-wordmark, .site-menu) {
+      display: none;
+    }
+    .site-header .site-button--small {
+      padding-inline: 14px;
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 359px) {
+    .site-header[data-week] .site-button--small {
+      display: none;
+    }
+    .site-header[data-week] .site-days {
+      flex: 1;
+      justify-content: space-between;
+    }
+  }
+
+  /* ─── The menu ─────────────────────────────────────────────
+     A <details>, so it opens before any script has run. */
+  .site-menu > summary {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    list-style: none;
+    cursor: pointer;
+  }
+  /* Over a photograph its two lines need a ground of their own: street
+     lights run behind them on Running. */
+  .site-header[data-ground="photo"] .site-menu:not([open]) > summary {
+    background: hsl(var(--background) / 0.8);
+  }
+  .site-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-menu > summary path {
+    transition: transform var(--site-press) var(--site-ease);
+    transform-origin: 12px 12px;
+  }
+  .site-menu[open] > summary path:first-child {
+    transform: translateY(4px) rotate(45deg);
+  }
+  .site-menu[open] > summary path:last-child {
+    transform: translateY(-4px) rotate(-45deg);
+  }
+  .site-menu-panel {
+    position: absolute;
+    inset: 100% 0 auto 0;
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: 8px 32px;
+    background: hsl(var(--background));
+    box-shadow: 0 32px 48px -24px hsl(var(--lift-ink) / 0.35);
+  }
+  .site-menu-main a {
+    display: flex;
+    align-items: center;
+    min-height: 60px;
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .site-menu-main li + li a {
+    box-shadow: 0 -1px 0 hsl(var(--foreground) / 0.1);
+  }
+  .site-menu-main a[aria-current] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 6px;
+  }
+  .site-menu-more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+    padding-top: 16px;
+  }
+  .site-menu-more a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* ─── The week strip ───────────────────────────────────────
+     Seven links to Home's seven days, each a letter over a bar in its
+     sport's colour: an outline until that day has been reached. */
+  .site-days {
+    display: flex;
+    gap: 4px;
+  }
+  .site-days a {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    width: 26px;
+    height: 44px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1;
+    font-weight: 700;
+    color: hsl(var(--muted-foreground));
+  }
+  /* A day reached from the strip stands clear of it: its section's edge
+     is under the header, and its name a phone's margin below. */
+  @media (max-width: 767px) {
+    [data-day] {
+      scroll-margin-top: 16px;
+    }
+  }
+  .site-days span {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+  }
+  .site-days a[aria-current] span {
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+  .site-days i {
+    width: 18px;
+    height: 5px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px var(--day);
+  }
+  .site-days a[data-reached] i {
+    background: var(--day);
+  }
+  .site-days a[data-sport="lift"] {
+    --day: hsl(var(--lifting));
+  }
+  .site-days a[data-sport="run"] {
+    --day: hsl(var(--running));
+  }
+  .site-days a[data-sport="food"] {
+    --day: hsl(var(--nutrition));
+  }
+  .site-days a[data-sport="rest"] {
+    --day: hsl(var(--muted-foreground));
+  }
+  @media (min-width: 768px) {
+    .site-days {
+      gap: 2px;
+    }
+    .site-days a {
+      width: 44px;
+      font-size: 14px;
+    }
+    .site-days i {
+      width: 24px;
+    }
+  }
+
+  /* ─── The foot ─────────────────────────────────────────────── */
+  .site-foot {
+    padding-block: 64px 48px;
+  }
+  /* After a dark last section the two are one ground. */
+  .site-dark + .site-foot,
+  main:has(> .site-dark:last-child) + .site-foot,
+  main:has(> :last-child > :last-child > .site-dark:last-child) + .site-foot {
+    padding-top: 16px;
+  }
+  .site-foot-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px 24px;
+  }
+  .site-foot-columns h2 {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 600;
+  }
+  .site-foot-columns a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 22px;
+    color: hsl(var(--muted-foreground));
+    transition: color var(--site-press) var(--site-ease);
+  }
+  .site-foot-end a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  @media (hover: hover) {
+    .site-foot a:hover {
+      color: hsl(var(--foreground));
+    }
+  }
+  @media (min-width: 768px) {
+    .site-foot {
+      padding-block: 96px 56px;
+    }
+    .site-foot-columns {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+  @media (min-width: 1120px) {
+    .site-foot-top {
+      display: grid;
+      grid-template-columns: 1fr 2.6fr;
+      gap: 48px;
+    }
+  }
+}

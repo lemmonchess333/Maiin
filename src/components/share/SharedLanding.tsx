@@ -20,9 +20,11 @@ import ShareCardRenderer, {
 } from "@/components/share/ShareCardRenderer";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { JOIN_TROPOS } from "@/lib/joinTropos";
+import { APP_STORE_URL } from "@/lib/publicLinks";
+import { BEFORE_RELEASE } from "@/website/switches";
 
 const TITLE =
-  "text-h2 font-extrabold leading-[1.12] tracking-tight text-foreground text-balance";
+  "text-h2 font-extrabold leading-[1.12] text-foreground text-balance";
 
 export function SharedLanding({
   line,
@@ -55,7 +57,7 @@ export function SharedLanding({
         <div className="mt-3 space-y-3">{children}</div>
         <div className="mt-auto pt-6">
           <a
-            href={href}
+            href={BEFORE_RELEASE && href === APP_STORE_URL ? "/" : href}
             className={buttonClasses({ fullWidth: true, size: "md" })}
           >
             {JOIN_TROPOS}

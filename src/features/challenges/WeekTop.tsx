@@ -8,12 +8,12 @@ export const WEEK_TOP_HEIGHT = "together-week";
 export const WEEKLY_CARD_HEIGHT = "together-weekly";
 
 /**
- * This week above the league: the weekly challenge's card, then the
+ * This week: the weekly challenge's card, then the
  * challenges the person joined and any that have just ended.
  *
  * Which challenges someone is in is read after the page is drawn, and
  * each one is a row under the weekly card: without a place held for them
- * the rows land and push the league and Circles down a row each. So the
+ * the rows land and push Discover down a row each. So the
  * box remembers how tall it was the last time it was drawn for this
  * account, and while it is `loading` it is that tall again, with one block
  * where the rows were. The first time there is nothing to remember, and it
@@ -63,7 +63,7 @@ export default function WeekTop({
         <div
           aria-hidden="true"
           data-testid="joined-challenges-loading"
-          className="min-h-0 flex-1 rounded-2xl bg-muted motion-safe:animate-pulse"
+          className="min-h-0 flex-1 rounded-xl bg-muted motion-safe:animate-pulse"
         />
       )}
       {children}

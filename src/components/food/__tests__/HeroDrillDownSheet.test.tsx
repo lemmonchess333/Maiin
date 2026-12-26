@@ -18,7 +18,7 @@ import {
 import { useState } from "react";
 import HeroDrillDownSheet from "../HeroDrillDownSheet";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
-import { groupRe, groupTextRe } from "@/test/localeGrouping";
+import { groupRe } from "@/test/localeGrouping";
 import { THEME } from "@/lib/theme";
 import { group } from "@/test/localeGrouping";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
@@ -142,7 +142,7 @@ describe("HeroDrillDownSheet — training-aware fuel", () => {
       />
     );
     const section = screen.getByLabelText("Training-aware fuel");
-    expect(section.textContent).toContain("-18g fat");
+    expect(section.textContent).toContain("−18g fat");
     expect(section.textContent).toContain("+40g carbs");
     expect(
       screen.queryByRole("button", { name: /training-aware macros/i })
@@ -164,7 +164,7 @@ describe("HeroDrillDownSheet — training-aware fuel", () => {
       />
     );
     const section = screen.getByLabelText("Training-aware fuel");
-    expect(section.textContent).toContain("-12g fat");
+    expect(section.textContent).toContain("−12g fat");
     expect(section.textContent).toContain("+9g protein");
     expect(section.textContent).not.toContain("+0g carbs");
   });
@@ -295,7 +295,7 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
    *  its content to the body, which is why every other test here uses
    *  `screen`. */
   function barWidths(): string[] {
-    const heading = Array.from(document.querySelectorAll("p")).find(
+    const heading = Array.from(document.querySelectorAll("h2, h3")).find(
       (el) => el.textContent?.trim() === "Macros"
     );
     const section = heading?.closest("section");
@@ -349,16 +349,17 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
     expect(barWidths()).toEqual(["40%", "40%", "49%"]);
   });
 
-  it("prints the logged share beside the grams logged in LEFT mode", () => {
+  it("says what each bar is out of, and prints no percentage", () => {
     renderAt("left");
-    expect(screen.getByText("56g logged · 40% of target")).toBeInTheDocument();
-    expect(screen.getByText("30g logged · 49% of target")).toBeInTheDocument();
+    expect(screen.getByText("56g of 140g")).toBeInTheDocument();
+    expect(screen.getByText("30g of 61g")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\d%/);
   });
 
-  it("names the bar's share in LOGGED mode too", () => {
+  it("says what is left under each bar in LOGGED mode", () => {
     renderAt("eaten");
-    expect(screen.getByText("84g left · 40% logged")).toBeInTheDocument();
-    expect(screen.getByText("31g left · 49% logged")).toBeInTheDocument();
+    expect(screen.getByText("84g left")).toBeInTheDocument();
+    expect(screen.getByText("31g left")).toBeInTheDocument();
   });
 
   /** A colour as the DOM gives an inline style back. */
@@ -368,12 +369,10 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
     return probe.style.background;
   }
 
-  /** The calorie bar's fill and the percentage printed beside it. */
+  /** The calorie bar and what its fill is, in per cent. */
   function calorieBar() {
-    const heading = Array.from(document.querySelectorAll("p")).find(
-      (el) => el.textContent?.trim() === "Calories"
-    );
-    const section = heading!.closest("section")!;
+    // The first block of the sheet, its figure over its bar.
+    const section = document.querySelector("section")!;
     const fill = section.querySelector<HTMLElement>(".h-2 > div")!;
     return { section, fill, pct: Number.parseFloat(fill.style.width) };
   }
@@ -395,9 +394,7 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
           dailyTargets={targets({ finalTarget: 2200 })}
         />
       );
-      const bar = calorieBar();
-      expect(bar.pct).toBe(pct);
-      expect(bar.section).toHaveTextContent(`${pct}%`);
+      expect(calorieBar().pct).toBe(pct);
     }
   );
 
@@ -416,9 +413,7 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
     const bar = calorieBar();
     expect(bar.pct).toBe(100);
     expect(bar.fill.style.background).toBe(cssColour(THEME.calorieRing.deep));
-    expect(bar.section).toHaveTextContent(
-      new RegExp(`550\\s*over ${groupTextRe(2200)} kcal`)
-    );
+    expect(bar.section).toHaveTextContent(new RegExp(`550\\s*kcal over`));
   });
 });
 
@@ -444,21 +439,18 @@ describe("HeroDrillDownSheet — counts the way the card does (Food10 (1))", () 
     setCalorieRingMode("left");
     open();
     const text = document.body.textContent ?? "";
-    expect(text).toMatch(
-      new RegExp(`${groupRe(1507)}\\s*left of ${groupRe(2500)} kcal`)
-    );
-    expect(text).toMatch(/993 kcal logged/);
-    expect(text).toMatch(/107g left of 180g/);
-    expect(text).toMatch(/73g logged/);
+    expect(text).toMatch(new RegExp(`${groupRe(1507)}\\s*kcal left`));
+    expect(text).toMatch(new RegExp(`993 of ${groupRe(2500)} kcal logged`));
+    expect(text).toMatch(/107g left/);
+    expect(text).toMatch(/73g of 180g/);
   });
 
   it("leads with what is logged while the card shows what is logged", () => {
     setCalorieRingMode("eaten");
     open();
     const text = document.body.textContent ?? "";
-    expect(text).toMatch(new RegExp(`993\\s*/ ${groupRe(2500)} kcal`));
-    expect(text).toMatch(/73\s*\/ 180g/);
-    expect(text).not.toMatch(/left of/);
+    expect(text).toMatch(/993\s*kcal logged/);
+    expect(text).toMatch(/73g of 180g107g left/);
   });
 });
 
@@ -479,13 +471,31 @@ describe("HeroDrillDownSheet — other nutrients keep each unit's treatment", ()
       />
     );
     const text = document.body.textContent ?? "";
-    expect(text).toMatch(/18\s*\/ 38g/);
+    expect(text).toMatch(/18g of 38g/);
     expect(text).toMatch(/20g to goal/);
     expect(text).toMatch(
-      new RegExp(`${groupRe(1840)}\\s*/ ${groupRe(2300)} mg`)
+      new RegExp(`${groupRe(1840)} mg of ${groupRe(2300)} mg`)
     );
     expect(text).toMatch(/460 mg left/);
     expect(text).not.toMatch(/\dmg\b/);
+  });
+
+  it("says so when no food carries a figure, on any day, and keeps the target", () => {
+    render(
+      <HeroDrillDownSheet
+        open
+        onOpenChange={() => {}}
+        selectedDate="2026-07-13"
+        isToday
+        dailyTotals={{ ...totals, fiber: 18, sugar: 12, sodium: 0 }}
+        dailyTargets={targets()}
+      />
+    );
+    expect(
+      screen.getByText(/^Not on these foods · 2.?300 mg limit$/)
+    ).toBeInTheDocument();
+    // Nothing that reads as a measurement of the day.
+    expect(document.body.textContent).not.toMatch(/2.?300 mg left/);
   });
 
   /* Setup stores no `sex` for Prefer not to say (owner, 22 November 2026),
@@ -505,7 +515,7 @@ describe("HeroDrillDownSheet — other nutrients keep each unit's treatment", ()
         />
       );
       const text = document.body.textContent ?? "";
-      expect(text).toMatch(/18\s*\/ 32g/);
+      expect(text).toMatch(/18g of 32g/);
       expect(text).toMatch(/14g to goal/);
     } finally {
       auth.profile = { sex: "male" };

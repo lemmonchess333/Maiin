@@ -2,6 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight, CalendarCheck } from "lucide-react";
 import { useReviewEligibility } from "@/hooks/useWeeklyReview";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 
 /**
  * Analytics entry for the Weekly Review (Rev1). Permanent home of the
@@ -23,7 +25,10 @@ export default function WeeklyReviewRow() {
         haptic("light");
         navigate("/review");
       }}
-      className="w-full flex items-center gap-[12px] p-[12px] rounded-xl bg-card border border-border/50 text-left hover:bg-muted transition-[background-color,transform] active:scale-[0.98] min-h-[44px] surface-flat dark:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={cn(
+        "w-full flex items-center gap-[12px] p-[12px] rounded-xl bg-card border border-transparent text-left hover:bg-muted min-h-[44px] surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        PRESS_CARD
+      )}
     >
       {/* The icon, the chevron and the gaps in px, so at larger text the
           words get the room ("Weekly review" overflowed at 320 px, 2x). */}

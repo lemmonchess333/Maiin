@@ -165,7 +165,7 @@ function sampleWeek(overrides: Partial<WeekLayout> = {}): WeekLayout {
 }
 
 describe("UnifiedTrainWeekStrip", () => {
-  it("renders M–S columns with purple, coral, and dual hybrid dots and a single solid selected circle", () => {
+  it("renders M–S columns with done days filled in their sport, dots for what is to do, and a single selected circle", () => {
     const onSelectDate = vi.fn();
     render(
       <UnifiedTrainWeekStrip
@@ -193,21 +193,27 @@ describe("UnifiedTrainWeekStrip", () => {
     expect(tabs[2]).toHaveAttribute("aria-selected", "false");
     expect(tabs[2]).toHaveAttribute("aria-current", "date");
 
-    // Sport indicator dots: Mon = lift only, Tue = run only, Wed = BOTH, Thu = none.
-    expect(tabs[0].querySelector('[data-sport-dot="lift"]')).not.toBeNull();
-    expect(tabs[0].querySelector('[data-sport-dot="run"]')).toBeNull();
-    expect(tabs[1].querySelector('[data-sport-dot="lift"]')).toBeNull();
-    expect(tabs[1].querySelector('[data-sport-dot="run"]')).not.toBeNull();
+    // A day done is a circle filled in its sport, which says it without a
+    // dot: Mon a lift, Tue a run.
+    const done = (i: number) => tabs[i].querySelector("[data-day-done]");
+    expect(done(0)).toHaveClass("bg-lifting-fill", "text-white");
+    expect(done(1)).toHaveClass("bg-running-fill", "text-white");
+    for (const i of [0, 1])
+      expect(tabs[i].querySelector("[data-sport-dot]")).toBeNull();
+    // A day still to do keeps its number and its dots: Wed both, Thu none.
+    expect(done(2)).toBeNull();
     expect(tabs[2].querySelector('[data-sport-dot="lift"]')).not.toBeNull();
     expect(tabs[2].querySelector('[data-sport-dot="run"]')).not.toBeNull();
     expect(tabs[3].querySelector("[data-sport-dot]")).toBeNull();
 
-    // Accessible names preserve date number + planned summary + status suffix
-    expect(tabs[0]).toHaveAttribute("aria-label", "7, Upper A, completed");
-    expect(tabs[1]).toHaveAttribute("aria-label", "8, Easy 30, completed");
-    expect(tabs[2]).toHaveAttribute("aria-label", "9, Lower A, Easy 30, today");
-    expect(tabs[3]).toHaveAttribute("aria-label", "10");
-    expect(tabs[4]).toHaveAttribute("aria-label", "11, Easy 30");
+    // Each day in full: weekday and date, its sessions, what is done.
+    expect(tabs.slice(0, 5).map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Monday 7 September, Upper A, completed lift",
+      "Tuesday 8 September, Easy 30, completed run",
+      "Wednesday 9 September, Lower A, Easy 30, today",
+      "Thursday 10 September, rest day",
+      "Friday 11 September, Easy 30",
+    ]);
 
     fireEvent.click(tabs[2]);
     expect(onSelectDate).toHaveBeenCalledWith("2026-09-09");

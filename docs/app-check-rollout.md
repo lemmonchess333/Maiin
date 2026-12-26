@@ -109,6 +109,12 @@ Phase 3 before starting). Order:
 | 2 — core flows                        | `completeOnboarding`, `configurePlan`                          | new users can't onboard / can't edit plan — flip only after Tier 1 is stable for days                                                                                 |
 | 3 — destructive / billing (flip LAST) | `deleteMyAccount`, `syncRevenueCatEntitlement`                 | account deletion or purchase/restore breaks — highest blast radius, flip last and watch closely                                                                       |
 
+> **Never on `getWebAccount` or `getSubscriptionManagementUrl`** (24
+> December 2026): troposfit.com's checkout and account pages call them
+> signed in, with no App Check, which that site never starts. Enforcing it
+> would stop a website subscriber cancelling. Both check the sign-in token
+> and the deletion lock, and limit calls per person.
+>
 > **A canary needs traffic.** Tier 1 listed five callables until
 > 2026-07-26; three of them could not have served the purpose:
 > `refreshMyCrewLeaderboard` no longer exists (deleted with crews in

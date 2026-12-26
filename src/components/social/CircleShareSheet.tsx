@@ -25,6 +25,8 @@ import { Users } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import { optionTile, PRESS_BUTTON } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import { Button } from "@/components/ui/Button";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
@@ -121,7 +123,7 @@ export default function CircleShareSheet({
       className="z-[70]"
       overlayClassName="z-[60]"
     >
-      <div className="overflow-y-auto min-h-0 px-4 pt-3 pb-6 space-y-3">
+      <div className="overflow-y-auto min-h-0 px-[16px] pt-3 pb-6 space-y-3">
         {loading && (
           <div className="flex justify-center py-8">
             <Spinner size="md" label="Loading circles" />
@@ -183,27 +185,29 @@ export default function CircleShareSheet({
                     setSelectedId(c.space.id);
                   }}
                   className={cn(
-                    "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
-                    selectedId === c.space.id
-                      ? "bg-card border border-primary ring-1 ring-primary"
-                      : "bg-muted chip-edge border border-transparent"
+                    "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
+                    PRESS_BUTTON,
+                    optionTile(selectedId === c.space.id, "sheet")
                   )}
                 >
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {circleTitle(c.space, wordFilter)}
-                    {!c.space.active && (
-                      <span className="font-normal text-muted-foreground">
-                        {" "}
-                        · ended
+                  <span className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">
+                      {circleTitle(c.space, wordFilter)}
+                      {!c.space.active && (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          · ended
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {c.space.memberCount}{" "}
+                      <span className="font-sans">
+                        {c.space.memberCount === 1 ? "member" : "members"}
                       </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                    {c.space.memberCount}{" "}
-                    <span className="font-sans">
-                      {c.space.memberCount === 1 ? "member" : "members"}
-                    </span>
-                  </p>
+                    </p>
+                  </span>
+                  <OptionMark picked={selectedId === c.space.id} />
                 </button>
               ))}
             </div>

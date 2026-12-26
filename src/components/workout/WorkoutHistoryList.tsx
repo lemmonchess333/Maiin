@@ -21,7 +21,7 @@ export default function WorkoutHistoryList({
   if (workouts.length === 0) return null;
 
   return (
-    <div className="mt-3 rounded-xl bg-card surface-flat p-3">
+    <div className="mt-3 overflow-hidden rounded-xl bg-card py-1.5 surface-flat">
       <Button
         variant="ghost"
         fullWidth
@@ -41,13 +41,16 @@ export default function WorkoutHistoryList({
         Saved workouts
       </Button>
       <Collapse open={open} id={listId}>
-        <p className="px-3 py-2 text-xs text-muted-foreground font-mono tabular-nums">
+        <p className="px-[16px] py-2 text-sm text-muted-foreground">
           All dates · {workouts.length}{" "}
           {workouts.length === 1 ? "session" : "sessions"}
         </p>
-        <ul className="divide-y divide-border/40">
+        <ul>
           {workouts.slice(0, visibleCount).map((workout) => (
-            <li key={workout.id} className="ds-cv-history-row">
+            <li
+              key={workout.id}
+              className="ds-cv-history-row row-divider [--row-start:16px]"
+            >
               <Link
                 to={`/workout/${encodeURIComponent(workout.id)}`}
                 className={buttonClasses({
@@ -57,14 +60,17 @@ export default function WorkoutHistoryList({
                 })}
               >
                 <span className="min-w-0 text-left">
-                  <span className="block text-sm font-semibold">
+                  <span className="block text-base font-semibold">
                     {workoutTitle(workout)}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-sm text-muted-foreground">
                     {formatDayMonthYear(parseLocalDate(workout.date))}
                   </span>
                 </span>
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
               </Link>
             </li>
           ))}
