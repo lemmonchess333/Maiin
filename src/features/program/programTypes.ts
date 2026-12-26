@@ -886,6 +886,10 @@ export interface ComingBack {
   /** D2: the day of the longest run before the pause. The climb from
    *  `climbsFrom` may take the longer step within a month of it. */
   longestOn?: string;
+  /** D2: the pause held any of the easy weeks after a marathon or longer,
+   *  which hold the runs short themselves. The long run climbs as after the
+   *  same days ill, not a rung a week from `climbsFrom`. */
+  asAfterDaysOff?: true;
   /** D2: the runs were off right up to `back`, or a week or more of short
    *  ones: the first seven days are easy, and the first long run is short and
    *  five days away or more (`returnWeek.ts`). */

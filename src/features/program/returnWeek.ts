@@ -734,10 +734,12 @@ const NEAR_STATED = 0.9;
  *  stands for itself: with B5 a week opens on all of it, and taking the
  *  larger of the two gave ten minutes more for a day more off. */
 function ranBefore(
-  { lastRun, before }: ComingBack,
+  { lastRun, before, asAfterDaysOff, pausedFrom }: ComingBack,
   { baseline, sizing, openingRung, weekRuns }: PlanOnReturn
 ): RunningBefore {
-  if (!baseline || lastRun >= dayAfter(baseline.confirmedAt, RECENT_RUN_DAYS))
+  const until =
+    asAfterDaysOff && pausedFrom ? dayAfter(pausedFrom, -1) : lastRun;
+  if (!baseline || until >= dayAfter(baseline.confirmedAt, RECENT_RUN_DAYS))
     return before;
   const { longestRunKm, longestRunMinutes, weeklyMinutes } = baseline;
   const week = weekRuns(mondayOf(baseline.confirmedAt));
@@ -809,8 +811,15 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
   const { sizing } = plan;
   const before = ranBefore(read, plan);
   const comingBack: ComingBack = { ...read, before };
-  const { back, lastRun, daysOff, climbsFrom, longestOn, startsLow } =
-    comingBack;
+  const {
+    back,
+    lastRun,
+    daysOff,
+    climbsFrom,
+    longestOn,
+    asAfterDaysOff,
+    startsLow,
+  } = comingBack;
   /** The first day a long run may be on (`CLEAR_OF_LOW_START_DAYS`). */
   const longFrom = startsLow
     ? dayAfter(back, CLEAR_OF_LOW_START_DAYS)
@@ -892,7 +901,7 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       if (own) soFar.push(own);
     }
     // Two rungs a week within a month of the longest run before the break.
-    const longStepUntil = climbsFrom ? longestOn : lastRun;
+    const longStepUntil = climbsFrom && !asAfterDaysOff ? longestOn : lastRun;
     const isPastMonth =
       !longStepUntil ||
       dayAfter(weekKey, 6) > dayAfter(longStepUntil, LONGEST_RECENT_RUN_DAYS);
@@ -906,12 +915,22 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       const longestBack = soFar.reduce(longer);
       const rung = plus(longestBack, RUNG);
       const step = plus(longestBack, longStepFrom(longestBack));
+      const shareOfLongest = longer(
+        step,
+        scaled(longest, LOW_START_LONG_SHARE)
+      );
       // After an hour at the most, a few days ill have cost the long run
-      // little.
+      // little. Nor have the easy weeks after a race, which held it short
+      // themselves; something hurt in them, so no more than double.
       const next =
         startsLow && !comingBack.fromPain && daysOff < LONG_GAP_DAYS
-          ? longer(step, scaled(longest, LOW_START_LONG_SHARE))
-          : step;
+          ? shareOfLongest
+          : asAfterDaysOff
+            ? shorter(
+                shareOfLongest,
+                scaled(longestRun(back, weekKey) ?? longestBack, 2)
+              )
+            : step;
       most = isPastMonth ? rung : longer(rung, shorter(sharedLong, next));
     } else if (climbsFrom)
       most = shorter(
@@ -1548,7 +1567,8 @@ const isAhead = (run: ScheduledRunDay, today: string) =>
  *     after three weeks away;
  *   - strides already run this week aren't asked for twice;
  *   - its long run is never longer than the one it replaces
- *     (`noLongerThanReplaced`).
+ *     (`noLongerThanReplaced`), but on the day a spell of something hurting
+ *     in the easy weeks after a race is over (`asAfterDaysOff`).
  *
  * `generated` is the week as the return makes it, before the days kept.
  */
@@ -1591,7 +1611,11 @@ export function rebuiltForReturn(
           : run
       )
     : sized;
-  return noLongerThanReplaced(plain, previous);
+  // Better today: the long run it takes the place of was eased from one the
+  // race had held short already.
+  return comingBack.asAfterDaysOff && comingBack.back === today
+    ? plain
+    : noLongerThanReplaced(plain, previous);
 }
 
 /**

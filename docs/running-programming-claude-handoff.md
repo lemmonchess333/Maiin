@@ -402,6 +402,11 @@ those weeks does not lose them. A goal with no race date still waits for the
 recovery to end. A break after those weeks climbs back towards the longest
 run of the month before it without the race in it (`runningBefore`): read as a
 long run, a 50K took the first Sunday back after eight days off from 12 km to 20.
+"Something hurts" for a week or more in these weeks comes back as the same
+days ill do (`asAfterDaysOff`, `comingBackFromPause`), never to more than double
+the longest run since: the plan had held the runs short itself, and a rung a
+week from its 30 minutes ended a marathon's build at 18 or 20 km where a week
+ill reached 24.
 With C2 (below) the plan already starts from half the running before the race,
 and its first weeks hold no hard run. These weeks sit over those: none, then
 short easy runs, then the step up, before the plan's own week. Once the race

@@ -13,6 +13,7 @@ import {
 } from "@/lib/dateHelpers";
 import type { UserProfile } from "@/lib/auth";
 import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
+import type { RunPauseKind } from "@/lib/runPause";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { raceWeekNeedsBuilding } from "../programMaintenance";
@@ -23,6 +24,7 @@ import {
   comingBackOn,
   type DatedRun,
 } from "../layoffDetection";
+import { betterPlan, pausedPlan, type PauseReading } from "../runPauseChange";
 import { DEFAULT_RUN_TUNING } from "../runScheduler";
 import { plannedRunMinutes } from "../runTimeLimits";
 import { nextRunWeek } from "../weekRollover";
@@ -382,9 +384,32 @@ describe("a week off once the plan for the next race has carried on", () => {
     activityType: "race",
   };
 
+  /** Four weeks of the marathon's own build and taper. */
+  const BUILT_BEFORE: DatedRun[] = [
+    ...[-34, -32, -27, -25, -20, -18, -13, -11, -6, -4].map((day) => [day, 6]),
+    ...[
+      [-28, 28],
+      [-21, 32],
+      [-14, 20],
+      [-7, 14],
+    ],
+  ]
+    .sort(([a], [b]) => a - b)
+    .map(([day, km]) => ({
+      date: plus(day),
+      distance: km * 1000,
+      duration: km * 360,
+    }));
+
   /** The weeks after the race, every run done but those of the days `off`
-   *  (counted from the race), each week built from the runs before it. */
-  function weeksWithout(off: { from: number; to: number } | null) {
+   *  (counted from the race), each week built from the runs before it. With
+   *  a `pause` they say so on the Monday of its first week, and "Better" on
+   *  the Monday `weeks` later. */
+  function weeksWithout(
+    off: { from: number; to: number } | null,
+    pause: { kind: RunPauseKind; week: number; weeks: number } | null = null,
+    count = 8
+  ) {
     const saved = saveOn(afterRace(RUN_IT), plus(1), MARATHON, {
       runningBaseline: {
         version: 1,
@@ -409,17 +434,30 @@ describe("a week off once the plan for the next race has carried on", () => {
       },
     } as unknown as UserProfile;
     let state: ProgramState = saved.programState;
-    const runs: DatedRun[] = [theRace];
+    const runs: DatedRun[] = [...(pause ? BUILT_BEFORE : []), theRace];
     const weeks: { monday: string; long: number; state: ProgramState }[] = [];
-    for (let i = 1; i <= 8; i++) {
+    /** What is said on `monday`, week `week` after the race. */
+    const saying = (at: ProgramState, week: number, monday: string) => {
+      const said = { today: monday, recentLayoff: "none", recentRuns: runs };
+      const reading = said as PauseReading;
+      const saidOn = pause ? week - pause.week : -1;
+      return saidOn === 0
+        ? pausedPlan(at, profile, pause!.kind, reading)!
+        : pause && saidOn === pause.weeks
+          ? betterPlan(at, profile, reading)!
+          : at;
+    };
+    state = saying(state, 1, plus(1));
+    for (let i = 1; i <= count; i++) {
       const monday = plus(1 + 7 * i);
-      const next = nextRunWeek(
+      const rolled = nextRunWeek(
         state,
         { weekStart: monday, date: monday },
         profile,
         "none",
         [...runs]
       );
+      const next = saying({ ...state, ...rolled }, i + 1, monday);
       const planned = next.runDays ?? [];
       const isOff = (run: ScheduledRunDay) =>
         !!off && run.date! >= plus(off.from) && run.date! <= plus(off.to);
@@ -453,6 +491,29 @@ describe("a week off once the plan for the next race has carried on", () => {
     }
     return { weeks, runs };
   }
+
+  it("comes back from something that hurt as from the same days ill", () => {
+    /* A rung a week from the plan's own 30 minutes ended the build at 20 km
+       where a week ill reached 24, with every run of the sore week done. */
+    const longs = (kind: RunPauseKind, week: number, weeks: number) =>
+      weeksWithout(null, { kind, week, weeks }, 10).weeks.map(
+        ({ long }) => long
+      );
+    for (const week of [1, 2, 3])
+      for (const weeks of [1, 2]) {
+        const sore = longs("sore", week, weeks);
+        const ill = longs("ill", week, weeks);
+        const label = `week ${week} for ${weeks}: sore ${sore.join(" ")}, ill ${ill.join(" ")}`;
+        expect(Math.max(...sore), label).toBeGreaterThanOrEqual(
+          Math.max(...ill)
+        );
+        // And never to more than double the week before.
+        sore.forEach((km, i) => {
+          if (i > 0 && sore[i - 1] > 0)
+            expect(km, label).toBeLessThanOrEqual(2 * sore[i - 1]);
+        });
+      }
+  });
 
   it("never makes the long run longer than with no week off", () => {
     const whole = weeksWithout(null).weeks.map((week) => week.long);
