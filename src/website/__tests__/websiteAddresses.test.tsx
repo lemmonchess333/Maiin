@@ -38,6 +38,7 @@ import {
   APP_ADDRESS_PREFIXES,
   PAGE_ALIASES,
   SITE_PAGES,
+  pageAliasesWith,
 } from "@/website/sitePages";
 
 const RUN: PublicPostView = {
@@ -119,6 +120,8 @@ function pageFile(path: string): string {
 function deployedFiles(): Set<string> {
   return new Set<string>([
     ...SITE_PAGES.map((page) => pageFile(page.path)),
+    // Home's page or, once the web account is on, /account's.
+    pageFile("/settings/account"),
     "404.html",
     "sitemap.xml",
     "robots.txt",
@@ -468,8 +471,9 @@ const KEPT: Kept[] = [
   },
   {
     address: "/settings/account",
-    from: "the old web app's Account, now /account",
-    hosting: { kind: "404" },
+    from: "the old web app's Account; Home until the web account is on",
+    hosting: { kind: "file", file: "settings/account/index.html" },
+    shows: { page: "landing" },
   },
   {
     address: "/?from=widget",
@@ -711,16 +715,20 @@ describe("the web account's pages, once the build has them", () => {
   ]);
 
   it("opens /account from its own address and from the old Settings one", () => {
-    const account = { kind: "file", file: "account/index.html" };
-    for (const address of [
-      "/account",
-      "/settings/account",
-      "/settings/account/",
-    ]) {
-      expect(resolveHosting(hosting, selling, address), address).toEqual(
-        account
-      );
-    }
+    expect(resolveHosting(hosting, selling, "/account")).toEqual({
+      kind: "file",
+      file: "account/index.html",
+    });
+    // The build writes /account's page here too (`pageAliasesWith(true)`).
+    expect(pageAliasesWith(true)["/settings/account"]).toBe("account");
+    expect(resolveHosting(hosting, selling, "/settings/account")).toEqual({
+      kind: "file",
+      file: "settings/account/index.html",
+    });
+    expect(resolveHosting(hosting, selling, "/settings/account/")).toEqual({
+      kind: "redirect",
+      destination: "/settings/account",
+    });
     // The rest of Settings still opens the front page.
     expect(resolveHosting(hosting, selling, "/settings")).toEqual(WEBSITE);
     expect(resolveHosting(hosting, selling, "/settings/accounts")).toEqual(

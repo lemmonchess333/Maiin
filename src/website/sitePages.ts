@@ -344,7 +344,7 @@ export const APP_ADDRESS_PREFIXES: readonly string[] = [
  *
  * With the owner's switch on, the emails' link to manage a subscription
  * (`/settings/account`) opens `/account`; the build writes that page's HTML
- * at both (`scripts/website/prerender.ts`). Off, it is Home as before.
+ * at both (`scripts/website/prerender.ts`). Off, it writes Home's there.
  */
 export function pageAliasesWith(
   webAccount: boolean

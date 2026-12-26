@@ -97,6 +97,7 @@ function otherAddresses(): string[] {
   out.add("/activity/no-such-post");
   out.add("/pro/buy");
   out.add("/account");
+  out.add("/settings/account");
   out.add("/blog");
   out.add("/no-such-page/deeper");
   return [...out];

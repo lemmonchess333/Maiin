@@ -161,6 +161,11 @@ for (const page of server.SITE_PAGES) {
   // pages that sign in have a policy Home's HTML does not.
   for (const [alias, key] of Object.entries(server.PAGE_ALIASES))
     if (key === page.key && page.signsIn) writePage(alias, html);
+  // firebase.json sends the old web app's Account to /account's file. With
+  // the web account off that page is not built, so Home stands there, as it
+  // does at the rest of Settings.
+  if (page.key === "home" && !server.PAGE_ALIASES["/settings/account"])
+    writePage("/settings/account", html);
 }
 // The 404. Any address with no page here and none of the app's own draws
 // it, with a 404 status.
