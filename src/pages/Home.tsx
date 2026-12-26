@@ -173,8 +173,8 @@ const DayActionSheet = lazyRetry(
    Home fetches it once it has drawn (below) and the tap does not wait. */
 const loadWeightLogSheet = () => import("@/components/home/WeightLogSheet");
 const WeightLogSheet = lazyRetry(loadWeightLogSheet);
-const loadStreakSheet = () => import("@/features/streaks/StreakSheet");
-const StreakSheet = lazyRetry(loadStreakSheet);
+const loadStreakScreen = () => import("@/features/streaks/StreakScreen");
+const StreakScreen = lazyRetry(loadStreakScreen);
 const BadgeEarnedModal = lazyRetry(() =>
   import("@/features/streaks/BadgeEarnedModal").then((m) => ({
     default: m.BadgeEarnedModal,
@@ -348,17 +348,13 @@ export default function Home() {
   const prevStreakRef = useRef<number>(0);
   const [streakBounce, setStreakBounce] = useState(false);
   const [showWeightSheet, setShowWeightSheet] = useState(false);
-  // The flame's sheet: mounted on the first tap and kept, so it closes
-  // with its own motion rather than vanishing.
-  const [streakSheet, setStreakSheet] = useState<"unopened" | boolean>(
-    "unopened"
-  );
+  const [streakOpen, setStreakOpen] = useState(false);
   // After Home's first paint, not in it: the weight tile's and the
-  // flame's taps open a sheet that is already here. A failed fetch is
+  // flame's taps open something that is already here. A failed fetch is
   // the lazy()'s to retry.
   useEffect(() => {
     void loadWeightLogSheet().catch(() => {});
-    void loadStreakSheet().catch(() => {});
+    void loadStreakScreen().catch(() => {});
   }, []);
   const [showProModal, setShowProModal] = useState(false);
   // HealthKit steps (native iOS only; web resolves to status "unavailable"
@@ -1513,7 +1509,7 @@ export default function Home() {
               logged and covered days, and the way to the badges. */}
           <button
             type="button"
-            onClick={() => setStreakSheet(true)}
+            onClick={() => setStreakOpen(true)}
             aria-haspopup="dialog"
             aria-label={
               streak > 0
@@ -1905,17 +1901,18 @@ export default function Home() {
         </Pane>
       </TwoPanes>
 
-      {streakSheet !== "unopened" && user && (
-        <Suspense fallback={null}>
-          <StreakSheet
-            open={streakSheet}
-            onOpenChange={(open) => setStreakSheet(open)}
-            /* The badges are on the profile, above the medals (Trim1
-               call 3(c)). */
-            badgesTo={badgeShelfPath(user.uid)}
-          />
-        </Suspense>
-      )}
+      <AnimatePresence>
+        {streakOpen && user && (
+          <Suspense fallback={null}>
+            <StreakScreen
+              onClose={() => setStreakOpen(false)}
+              /* The badges are on the profile, above the medals (Trim1
+                 call 3(c)). */
+              badgesTo={badgeShelfPath(user.uid)}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
 
       {/* Weight Log Bottom Sheet */}
       <AnimatePresence>

@@ -29,12 +29,19 @@ const TONES: Record<IconTone, string> = {
   done: "bg-success/12 text-success-strong",
 };
 
+const SIZES = {
+  small: { disc: "size-[28px]", icon: "size-[15px]" },
+  row: { disc: "size-[40px]", icon: "size-[20px]" },
+  lead: { disc: "size-[48px]", icon: "size-[23px]" },
+} as const;
+
 export interface TintedIconProps {
   /** A lucide icon, or one of ours (`TroposIcons`). */
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   tone?: IconTone;
-  /** `row` 40px, beside a row's words; `lead` 48px, heading a card. */
-  size?: "row" | "lead";
+  /** `row` 40px, beside a row's words; `lead` 48px, heading a card;
+   *  `small` 28px, beside a word or two in a line of them. */
+  size?: keyof typeof SIZES;
   className?: string;
 }
 
@@ -50,12 +57,12 @@ export default function TintedIcon({
       data-tone={tone}
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full",
-        size === "lead" ? "size-[48px]" : "size-[40px]",
+        SIZES[size].disc,
         TONES[tone],
         className
       )}
     >
-      <Icon className={size === "lead" ? "size-[23px]" : "size-[20px]"} />
+      <Icon className={SIZES[size].icon} />
     </span>
   );
 }

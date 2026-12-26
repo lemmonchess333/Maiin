@@ -40,6 +40,8 @@ import { startDayKey } from "@/lib/startDay";
 import { subscribeProgramState } from "@/lib/programStateStore";
 import type { ProgramState } from "@/features/program/programTypes";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import { runTitle } from "@/lib/runLabels";
+import { workoutTitle } from "@/lib/workoutLabels";
 import type { RunWindow } from "@/lib/savedRuns";
 import { SAVED_WORKOUTS, type WorkoutWindow } from "@/lib/savedWorkouts";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
@@ -163,14 +165,27 @@ function streakWindowStart(todayKey: string): string {
 // ── Row shapes (minimal — only what the streak hook needs) ──────────────
 interface WorkoutRow {
   date: string;
+  /** What the workout is called, for the day that lists it. */
+  title?: string;
   /** Save time — carried for early_bird's before-7am check. */
   createdAt?: Timestamp | null;
+}
+
+/** What one day of the streak holds. */
+export interface StreakDayLog {
+  /** Each workout by its name: "Push". */
+  workouts: string[];
+  /** Each run by its kind: "Easy run". */
+  runs: string[];
+  meals: number;
 }
 
 interface RunRow {
   /** The local day the run belongs to (Lift3: the day it started,
    *  `SavedRun.day`). The streak, badges and Food count a run on it. */
   day: string;
+  /** What the run is called, for the day that lists it. */
+  title?: string;
   /** When the run finished. Read only by early_bird's before-7am check,
    *  which is about when a log happened, as the workouts' and meals'
    *  `createdAt` are. */
@@ -772,6 +787,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     () =>
       savedWorkouts.items.map((workout) => ({
         date: workout.date,
+        title: workoutTitle(workout),
         createdAt:
           workout.createdAt instanceof Timestamp ? workout.createdAt : null,
       })),
@@ -786,6 +802,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     () =>
       savedRuns.runs.filter(isVolumeEligible).map((run) => ({
         day: run.day,
+        title: runTitle(run),
         completedAt: run.completedAt,
         isInvalid: run.isInvalid,
         distance: run.distance,
@@ -1530,6 +1547,19 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
 
   const coversRestDays = allLoaded && planHoldsSessions(plan);
 
+  /* What a day holds, from the rows the streak is counted from: nothing is
+     read for it, and it says no more than the streak knows. */
+  const loggedOn = useCallback(
+    (day: string): StreakDayLog => ({
+      workouts: workouts.flatMap((w) =>
+        w.date === day ? [w.title ?? "Workout"] : []
+      ),
+      runs: runs.flatMap((r) => (r.day === day ? [r.title ?? "Run"] : [])),
+      meals: meals.filter((m) => m.date === day && m.items.length > 0).length,
+    }),
+    [workouts, runs, meals]
+  );
+
   return useMemo(
     () => ({
       currentStreak,
@@ -1551,6 +1581,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       /** The person has a plan, so its rest days keep the streak; with no
        *  plan every day asks for a log. */
       coversRestDays,
+      loggedOn,
       streakWithDay,
       hasLoggedToday,
       forgivenYesterday,
@@ -1581,6 +1612,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       restToday,
       restTomorrow,
       coversRestDays,
+      loggedOn,
       streakWithDay,
       hasLoggedToday,
       forgivenYesterday,

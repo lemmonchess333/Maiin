@@ -241,13 +241,7 @@ export function drawMedalFrontCanvas(
     const aspect = artImage.naturalWidth / artImage.naturalHeight;
     const drawW = aspect >= 1 ? artSpan : artSpan * aspect;
     const drawH = aspect >= 1 ? artSpan / aspect : artSpan;
-    ctx.drawImage(
-      artImage,
-      half - drawW / 2,
-      half - drawH / 2,
-      drawW,
-      drawH
-    );
+    ctx.drawImage(artImage, half - drawW / 2, half - drawH / 2, drawW, drawH);
 
     // Subtle upper specular sweep
     const sheen = ctx.createLinearGradient(0, size * 0.08, 0, size * 0.56);
@@ -443,13 +437,7 @@ export function drawMedalBackCanvas(
   ctx.font = `800 ${Math.round(size * 0.06)}px ${TEXT_FACE}`;
   const titleStartY = titleLines.length > 1 ? size * 0.455 : size * 0.485;
   titleLines.forEach((line, index) => {
-    drawEngravedText(
-      ctx,
-      line,
-      half,
-      titleStartY + index * size * 0.072,
-      ink
-    );
+    drawEngravedText(ctx, line, half, titleStartY + index * size * 0.072, ink);
   });
 
   // Engraved stat / subtitle
@@ -458,13 +446,7 @@ export function drawMedalBackCanvas(
     ctx.font = `700 ${Math.round(size * 0.048)}px ${ARCHIVO}`;
     const subStartY = titleLines.length > 1 ? size * 0.61 : size * 0.585;
     subLines.forEach((line, index) => {
-      drawEngravedText(
-        ctx,
-        line,
-        half,
-        subStartY + index * size * 0.056,
-        ink
-      );
+      drawEngravedText(ctx, line, half, subStartY + index * size * 0.056, ink);
     });
   }
 
@@ -523,9 +505,7 @@ export function drawMedalRoughnessCanvas(
     ctx.beginPath();
     ctx.arc(half, half, r, 0, Math.PI * 2);
     ctx.strokeStyle =
-      r % 6 === 0
-        ? `rgba(255, 255, 255, ${alpha})`
-        : `rgba(0, 0, 0, ${alpha})`;
+      r % 6 === 0 ? `rgba(255, 255, 255, ${alpha})` : `rgba(0, 0, 0, ${alpha})`;
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }

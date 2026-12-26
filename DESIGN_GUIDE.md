@@ -294,7 +294,7 @@ Shadows flip automatically between light drop-shadows and dark lit rims
 **A card may carry a light of its own, one to a screen** (§14ba): a soft wash in
 one corner, amber on the card that is waiting for the person
 (`AttentionCard`), purple on one that shows the app at work (`card-light`).
-Two pages that are all words, checking the inbox and the health agreement,
+Three pages, checking the inbox, the health agreement and Your streak,
 have the purple behind their top (`page-light`). Never on a card of the
 person's data.
 
@@ -373,7 +373,7 @@ reference at `/dev/ui`):
 - **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px; `sm` is 36 px drawn in a 44 px target), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; `round`, a 44 px disc, above a Settings page's large title; an `X` only closes something that rose), `ShowAll` (the end of a cut list: "Show all 13 muscles", on the card's left edge), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
 - **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `TintedIcon`, `AttentionCard` (the one card that waits for the person: what is waiting, that it is safe, why, and what to tap; it ticks, one success haptic, and folds away when it comes right in front of them), `ProPill`, `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
 - **Inputs & navigation:** `.ds-input`, `Select` (`SelectPlate` for a filter beside a search), `Toggle` (`held`: on, and quiet, while the phone stops what it does), `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, its words never cut: a longer one takes more room, and a row too short wraps; and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
-- **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
+- **Overlays & feedback:** `BottomSheet` (editing), `OverlayScreen` (a whole page over the one that asked for it, with no address: Forgot password, Your streak), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
 - **Icons:** what the app is about is drawn by us
   (`src/components/icons/TroposIcons.tsx`); tools and arrows are individual

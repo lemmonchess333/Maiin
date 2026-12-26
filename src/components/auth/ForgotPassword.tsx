@@ -11,17 +11,15 @@
  * server allows two links in five minutes and three a day, and does not say
  * how long is left, so what it answers is shown as written.
  */
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useRef, useState } from "react";
 import { Inbox, Mail, MailCheck, RefreshCw } from "lucide-react";
 import { LIT_PAGE_INK } from "@/components/auth/inlineLink";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import BackButton from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { useFocusTrap } from "@/hooks/useFocusTrap";
+import OverlayScreen from "@/components/ui/OverlayScreen";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
-import { useBackDismiss } from "@/lib/backDismiss";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -57,8 +55,6 @@ export default function ForgotPassword({
   const problemId = useId();
   const keyboard = useKeyboardInset(true);
   const close = () => onClose(email);
-  useBackDismiss(true, close);
-  const trap = useFocusTrap<HTMLDivElement>(true, "overlay");
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // Each step starts where it is read from: the field to fill in, or the
@@ -68,19 +64,6 @@ export default function ForgotPassword({
     if (step === "ask") field.current?.focus();
     else heading.current?.focus({ preventScroll: true });
   }, [step]);
-  const escape = useEffectEvent(close);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") escape();
-    };
-    document.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, []);
   useEffect(() => {
     if (!quiet) return;
     const timer = setTimeout(() => setQuiet(false), QUIET_MS);
@@ -105,16 +88,8 @@ export default function ForgotPassword({
     setStep("sent");
   };
 
-  return createPortal(
-    <div
-      ref={trap}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      className="auth-overlay fixed inset-0 z-50 overflow-y-auto bg-background text-foreground outline-none"
-    >
-      <span aria-hidden="true" className="page-light" />
+  return (
+    <OverlayScreen labelledBy={titleId} onClose={close} lit>
       <div className="ds-auth-shell relative bg-transparent!">
         <div
           className="ds-auth-page"
@@ -267,7 +242,6 @@ export default function ForgotPassword({
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </OverlayScreen>
   );
 }

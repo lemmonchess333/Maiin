@@ -256,6 +256,9 @@ export const FEATURES: Feature[] = [
       "src/lib/todaySession.ts",
       "src/lib/homeHero.ts",
       "src/components/WeekPulse*.tsx",
+      "src/features/streaks/StreakScreen.tsx",
+      "src/features/streaks/streakCalendar.ts",
+      "src/components/ui/OverlayScreen.tsx",
     ],
     route: "/",
     /* seed-e2e-user.ts makes every day but tomorrow a lift day, and no
@@ -269,6 +272,11 @@ export const FEATURES: Feature[] = [
       { dismiss: true },
       { see: { role: "group", name: "Today’s training", exact: true } },
       { see: { role: "button", name: WORKOUT.start, exact: true } },
+      // The flame opens the streak's page, over Home, and it closes.
+      { click: { role: "button", name: /-day streak, show the days$/ } },
+      { see: { role: "dialog", name: "Your streak" } },
+      { see: { role: "button", name: /, today(, logged|, rest day)?$/ } },
+      { click: { role: "button", name: "Close", exact: true } },
       { see: { role: "heading", name: HOME.heading, level: 1 } },
     ],
     expected:

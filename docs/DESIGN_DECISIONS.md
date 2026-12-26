@@ -1366,3 +1366,12 @@ The next five of the twenty-three agreed drawings: Progress with part of its dat
 - **The movement stands beside its name** on the page, with no tile behind it; one with no drawing shows the muscles it works.
 - **Drawn by us, not by Recharts**, because the chosen point has to know where the line is (`lineDrawing.ts`). The line never bends past a session, so it cannot draw a best nobody lifted.
 - **Kept, not drawn**: Form and Leaderboard, the bests as the chart's switch, the ranges with their Pro locks, Bests by reps, Weights for your level, Recent sessions, the sentence a screen reader hears. A slider with a stop a session makes the same choice by keyboard or VoiceOver.
+
+**Your streak.**
+
+- **A page of its own**, over Home, where it was a sheet: the flame and the count in the middle, the days it runs over and the longest under them, the month in a card, the chosen day, and "See your badges" at the foot with the next badge, a ring for how close it is and "6 days to a 30-day streak". The app's lilac stands behind its top (`page-light`), as on the two pages in §14ba. The next badge's own card and the full-width button became the one row.
+- **Three marks for three things.** Filled is a day logged, a solid ring the plan's rest day, a dashed ring a day off covered by the one in any seven. The last two were one ring, "Covered", which said a planned rest and a day with nothing on it were the same. Under the month only the marks it draws are named.
+- **Tap a day and it says what it was**: what was logged, by name; "Your plan’s rest day. It keeps your streak going."; "Nothing logged. One day off in any seven is covered."; "Nothing logged." Only as far as the streak itself knows, from the rows it is counted from, so nothing more is read. The chosen day has a plain outline that glides to it. The paragraph of rules went, since each day says its part.
+- **Today is a filled disc once the streak holds it, and a soft one until then.** It says "Nothing logged yet." and never a warning (Streak1). While today is open the dates read "Since 3 December": "3–25 December" would say it had ended. Yesterday covered takes the dates' place, "Yesterday was covered".
+- **Kept, not drawn**: months back as far as the streak reads (90 days; an older day cannot be tapped), loading, couldn't load (which the sheet never said, and now has Try again), a badge already held, past the last badge.
+- **`OverlayScreen`** is the page over a page: Forgot password's, made shared.

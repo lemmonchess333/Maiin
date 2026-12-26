@@ -1,8 +1,8 @@
 /**
  * What the streak's count stands against (DS5 rule 46, DESIGN_GUIDE
  * §14n): the person's longest streak, and the next tier with how far off
- * it is. The streak's sheet shows both; 8 of the 15 reference streak
- * screens showed one or the other, and Tropos's sheet showed neither.
+ * it is. The streak's page shows both; 8 of the 15 reference streak
+ * screens showed one or the other, and Tropos's showed neither.
  *
  * The tiers are the streak badges, 3 days to 365 (`threshold` in
  * `badges.ts`, which the server awards against): each has a name and its
@@ -10,7 +10,7 @@
  * threshold of 1 is a first log, not a tier. The next tier follows the
  * current streak, not the badges still to earn: someone whose longest ran
  * 40 days and who is 5 days into a new one is 2 days from Week Warrior,
- * which they already hold, and the sheet says so rather than pointing
+ * which they already hold, and the page says so rather than pointing
  * them 55 days away.
  */
 import { BADGE_DEFINITIONS, type BadgeDef } from "./badges";
@@ -81,55 +81,26 @@ function daysOf(n: number): string {
   return `${n} ${n === 1 ? "day" : "days"}`;
 }
 
-/** The band's words, each a line, read together as one sentence. */
-export interface StandingLines {
-  title: string;
-  /** How far along the next tier: "12 of 14 days". */
-  progress: string | null;
-  /** The badge ahead is already held: "7 days in a row already earned". */
-  held: string | null;
-  /** The longest streak summary. */
-  best: string | null;
-}
-
-export function standingLines(
-  standing: StreakStanding,
+/** The line under "See your badges": the next streak badge and how far off
+ *  it is, or the last one there is. */
+export function nextBadgeLine(
+  { next, lastTier }: StreakStanding,
   current: number
-): StandingLines {
-  const { longest, isLongest, next, lastTier } = standing;
-  const best = isLongest
-    ? "This is your longest"
-    : longest > 0
-      ? `Longest ${daysOf(longest)}`
-      : null;
+): string | null {
   // With no streak under way, "3 days to a 3-day streak" says one thing
   // twice; the badge ahead is the news. It is the streak's badge by name:
   // First log, at one log, comes before it.
-  if (next && !next.earned && current <= 0)
-    return {
-      title: `${next.days === STREAK_TIERS[0].threshold ? "First" : "Next"} streak badge at ${daysOf(next.days)}`,
-      progress: `0 of ${daysOf(next.days)}`,
-      held: null,
-      best,
-    };
-  if (next && !next.earned)
-    return {
-      title: `${daysOf(next.toGo)} to a ${next.days}-day streak`,
-      progress: `${current} of ${daysOf(next.days)}`,
-      held: null,
-      best,
-    };
+  if (next && current <= 0)
+    return next.days === STREAK_TIERS[0].threshold
+      ? `First one at ${daysOf(next.days)}`
+      : `Next one at ${daysOf(next.days)}`;
   if (next)
-    return {
-      title: `${daysOf(next.toGo)} to a ${next.days}-day streak`,
-      progress: `${current} of ${daysOf(next.days)}`,
-      held: `${next.badge.name} already earned`,
-      best,
-    };
-  return {
-    title: lastTier?.badge.name ?? "",
-    progress: null,
-    held: lastTier?.earned ? "Already earned" : null,
-    best,
-  };
+    return `${daysOf(next.toGo)} to a ${next.days}\u2011day streak${
+      // Every longer one is held too, or it would be the next.
+      next.earned ? ", earned before" : ""
+    }`;
+  if (!lastTier) return null;
+  return lastTier.earned
+    ? `${lastTier.badge.name}, earned`
+    : lastTier.badge.name;
 }

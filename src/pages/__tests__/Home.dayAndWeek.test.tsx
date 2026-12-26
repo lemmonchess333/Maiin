@@ -110,6 +110,7 @@ vi.mock("framer-motion", () => {
     domAnimation: {},
     domMax: {},
     AnimatePresence: ({ children }: any) => children,
+    usePresence: () => [true, null],
     useReducedMotion: () => true,
     useMotionValue: (v: any) => makeMotionValue(v),
     useTransform: (mv: any, fn: (v: any) => any) =>
@@ -853,12 +854,12 @@ describe("Home — the streak flame (Mob1 call 4)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "4-day streak, show the days" })
     );
-    const sheet = await screen.findByRole("dialog", { name: "4-day streak" });
+    const page = await screen.findByRole("dialog", { name: "Your streak" });
     expect(
-      within(sheet).getByRole("list", { name: "September 2026" })
+      within(page).getByRole("list", { name: "September 2026" })
     ).toBeInTheDocument();
     expect(
-      within(sheet).getByRole("link", { name: "See your badges" })
+      within(page).getByRole("link", { name: /^See your badges/ })
     ).toHaveAttribute("href", "/user/u1?badges=all");
   });
 });

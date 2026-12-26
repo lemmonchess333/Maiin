@@ -296,8 +296,15 @@
   }
 }
 
-@keyframes auth-overlay-in {
+@keyframes overlay-screen-in {
   from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes overlay-screen-out {
+  to {
     opacity: 0;
     transform: translateY(12px);
   }
@@ -489,9 +496,13 @@
     animation: place-in 240ms var(--ease-out) both;
     transform-origin: left;
   }
-  /* A screen opening over the one that asked for it. */
-  .auth-overlay {
-    animation: auth-overlay-in 240ms var(--ease-out) both;
+  /* A screen opening over the one that asked for it (`OverlayScreen`),
+     and leaving the way it came. */
+  .overlay-screen {
+    animation: overlay-screen-in 240ms var(--ease-out) both;
+  }
+  .overlay-screen-out {
+    animation: overlay-screen-out 180ms var(--ease-out) both;
   }
   .unit-lit-run {
     animation: unit-lit-run 700ms var(--ease-out);

@@ -302,15 +302,15 @@ test.describe("large text", () => {
       await measure(page, "home", width, found);
 
       // The streak's days (Mob1 call 4): the seeded meals make a streak,
-      // so the flame opens its sheet.
+      // so the flame opens its page.
       await page
         .getByRole("button", { name: /-day streak, show the days$/ })
         .click();
       await page
-        .getByRole("dialog", { name: /-day streak$/ })
+        .getByRole("dialog", { name: "Your streak" })
         .waitFor({ state: "visible", timeout: 10_000 });
       await page.waitForTimeout(600);
-      await measure(page, "home-streak-sheet", width, found);
+      await measure(page, "home-streak", width, found);
       await page.keyboard.press("Escape");
 
       await page.goto("program");
