@@ -23,6 +23,7 @@ import {
 import BrandMark from "@/components/ui/BrandMark";
 import WaterContainerIcon from "@/components/home/WaterContainerIcon";
 import {
+  BodyWeightIcon,
   FoodIcon,
   LiftIcon,
   RestIcon,
@@ -43,6 +44,7 @@ import {
   Card,
   Dial,
   Disc,
+  Face,
   Food,
   H,
   Head,
@@ -66,15 +68,21 @@ function WeekDots({ d }: { d: [string, string, string?][] }) {
           <span className={cn("text-[14px]", k?.includes("today") ? "font-bold" : "text-muted-foreground")}>{n}</span>
           <span
             className={cn(
-              "flex size-[36px] items-center justify-center rounded-full text-[16px] font-bold",
+              "relative flex size-[36px] items-center justify-center rounded-full text-[16px] font-bold",
               k === "lift" && "bg-lifting-fill text-white",
               k === "run" && "bg-running-fill text-white",
+              k === "both" && "bg-[linear-gradient(90deg,hsl(var(--lifting-fill))_50%,hsl(var(--running-fill))_50%)] text-white",
+              k === "today both" && "bg-foreground text-background shadow-[0_0_0_2px_hsl(var(--background))]",
+              k === "today lift" && "bg-foreground text-background outline-2 outline-offset-2 outline-lifting",
               k === "today run" && "bg-foreground text-background outline-2 outline-offset-2 outline-running",
               k === "next lift" && "border-[1.5px] border-dashed border-lifting",
               k === "next run" && "border-[1.5px] border-dashed border-running"
             )}
           >
-            {k === "lift" || k === "run" ? <Check className="size-[19px]" strokeWidth={2.6} /> : v}
+            {k === "today both" && (
+              <span className="absolute size-[44px] rounded-full bg-[linear-gradient(90deg,hsl(var(--running))_50%,hsl(var(--lifting))_50%)] [mask:radial-gradient(circle,transparent_19.5px,black_20px)]" />
+            )}
+            {k === "lift" || k === "run" || k === "both" ? <Check className="size-[19px]" strokeWidth={2.6} /> : v}
           </span>
         </span>
       ))}
@@ -98,7 +106,7 @@ function WaterRow({ v = "1.2 L", of = "of 2.4 L", fill = 50 }) {
       <WaterIcon className="relative size-[22px] text-teal" />
       <span className="relative ml-2.5 text-[17px] font-semibold">{v}</span>
       <span className="relative ml-1.5 text-[15px] text-muted-foreground">{of}</span>
-      <Pill tone="water" className="relative ml-auto bg-teal/25">
+      <Pill className="relative ml-auto bg-teal/35 text-foreground">
         <Plus className="size-4" /> 250 ml
       </Pill>
     </Card>
@@ -106,14 +114,16 @@ function WaterRow({ v = "1.2 L", of = "of 2.4 L", fill = 50 }) {
 }
 
 export const S74 = () => (
-  <Page photo tab={0} className="px-4">
-    <Photo src={intervals} h={378} pos="50% 9%" fade="345 26% 9%">
+  <Page photo tab={0} className="isolate px-4">
+    <div className="absolute inset-x-0 top-[360px] -z-10 h-[300px] bg-gradient-to-b from-[hsl(345_26%_9%)] to-transparent" />
+    <Photo src={intervals} h={360} pos="50% 9%" fade="345 26% 9%">
       <div className="absolute inset-x-4 top-[56px] flex items-center gap-2 text-white">
         <BrandMark className="size-6 text-white" />
         <span className="flex-1 text-[17px] font-semibold">Wed 18 Nov</span>
         <span className="flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[16px] font-bold">
-          <StreakIcon className="size-[18px] text-[#9b93ee]" /> 12
+          <StreakIcon className="size-[18px] fill-[#7b72e9] text-[#9b93ee]" /> 12
         </span>
+        <Face who="jo" className="size-9" />
       </div>
       <div className="absolute inset-x-4 bottom-0 text-white">
         <p className="flex items-center gap-2 text-[16px] font-semibold">
@@ -121,7 +131,7 @@ export const S74 = () => (
           Run · about 35 min
         </p>
         <div className="mt-2 flex items-end justify-between">
-          <Title size={42}>Intervals</Title>
+          <Title size={44}>Intervals</Title>
           <span className="mb-0.5 flex h-[32px] items-end gap-[2px]">
             {Array.from({ length: 11 }, (_, i) => (
               <span key={i} className={cn("w-[4px] rounded-[2px]", i % 2 ? "h-[36%] bg-running/60" : "h-full bg-running")} />
@@ -144,18 +154,18 @@ export const S74 = () => (
       <div className="flex-1">
         <p className="text-[14px] font-semibold text-lifting-strong">2 of 2 · Lift</p>
         <p className="text-[18px] font-bold leading-tight">Push A</p>
-        <p className="text-[14px] text-muted-foreground">5 exercises · about 45 min</p>
+        <p className="text-[14px]"><b>Bench Press 60 kg × 8</b> <span className="text-muted-foreground">= last time</span></p>
       </div>
       <ChevronRight className="mr-1 size-5 text-muted-foreground" />
     </Card>
-    <H className="mt-3.5 mb-1.5" right="2 of 5 sessions">
-      This week
+    <H className="mt-3.5 mb-1.5" right="Push B on Friday">
+      3 of 7 sessions
     </H>
     <WeekDots
       d={[
-        ["Mon", "", "lift"],
+        ["Mon", "", "both"],
         ["Tue", "", "run"],
-        ["Wed", "18", "today run"],
+        ["Wed", "18", "today both"],
         ["Thu", "19"],
         ["Fri", "20", "next lift"],
         ["Sat", "21", "next run"],
@@ -167,9 +177,37 @@ export const S74 = () => (
         <span className="text-[21px] font-bold leading-none">840</span>
         <span className="text-[12px] text-muted-foreground">kcal left</span>
       </Dial>
-      <Macros p="48" c="99" f="28" bars={[68, 63, 65]} className="flex-1" />
+      <div className="flex-1">
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[18px] font-bold">Food</p>
+          <Pill tone="food" className="h-8 px-3">
+            <Plus className="size-4" /> Log
+          </Pill>
+        </div>
+        <Macros p="48" c="99" f="28" bars={[68, 63, 65]} />
+      </div>
     </Card>
-    <WaterRow />
+    <div className="mt-2.5 flex gap-2.5">
+      <Card className="relative flex h-[58px] flex-1 items-center overflow-hidden px-3">
+        <Wave className="h-[62%]" />
+        <WaterIcon className="relative size-5 text-teal" />
+        <span className="relative ml-2 text-[17px] font-bold">
+          1.2 <span className="text-[14px] font-medium text-muted-foreground">of 2.4 L</span>
+        </span>
+        <span className="relative ml-auto flex size-9 items-center justify-center rounded-full bg-teal/40">
+          <Plus className="size-5" />
+        </span>
+      </Card>
+      <Card className="flex h-[58px] flex-1 items-center px-3">
+        <BodyWeightIcon className="size-5 text-muted-foreground" />
+        <span className="ml-2 text-[17px] font-bold">
+          82.1 <span className="text-[14px] font-medium text-muted-foreground">kg</span>
+        </span>
+        <span className="ml-auto flex size-9 items-center justify-center rounded-full bg-muted">
+          <Plus className="size-5" />
+        </span>
+      </Card>
+    </div>
   </Page>
 );
 
@@ -411,56 +449,74 @@ export const S79 = () => (
 );
 
 export const S80 = () => (
-  <Page photo>
-    <Photo src={push} h={330} pos="60% 18%">
-      <Round I={ChevronLeft} className="absolute left-4 top-[54px]" />
-      <div className="absolute inset-x-4 bottom-8 text-white">
+  <Page photo tab={0} className="isolate px-4">
+    <div className="absolute inset-x-0 top-[310px] -z-10 h-[320px] bg-gradient-to-b from-[hsl(250_24%_11%)] to-transparent" />
+    <Photo src={push} h={310} pos="60% 16%" fade="250 24% 11%">
+      <div className="absolute inset-x-4 top-[56px] flex items-center gap-2 text-white">
+        <BrandMark className="size-6 text-white" />
+        <span className="flex-1 text-[17px] font-semibold">Wed 18 Nov</span>
+        <span className="flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[16px] font-bold">
+          <StreakIcon className="size-[18px] fill-[#7b72e9] text-[#9b93ee]" /> 12
+        </span>
+        <Face who="jo" className="size-9" />
+      </div>
+      <div className="absolute inset-x-4 bottom-0 text-white">
         <p className="flex items-center gap-2 text-[16px] font-semibold">
           <span className="size-[9px] rounded-full bg-lifting-strong" /> In progress · 18:24
         </p>
         <Title className="mt-1.5">Push A</Title>
       </div>
     </Photo>
-    <div className="relative -mx-4 -mt-5 h-[560px] rounded-t-[28px] bg-background px-4 pt-5">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[26px] font-bold">Pick up where you left off</h2>
-      </div>
-      <p className="mt-1 text-[16px] text-muted-foreground">7 of 16 sets done · 2,940 kg lifted</p>
-      <div className="mt-4 flex gap-2">
-        {(
-          [
-            ["bench-press", 50],
-            ["overhead-press", 100],
-            ["incline-db-press", 0],
-            ["cable-fly", 0],
-            ["overhead-extension", 0],
-          ] as const
-        ).map(([id, v], i) => (
-          <span key={id} className={cn("flex-1 rounded-2xl p-1.5", i === 0 && "bg-card surface-flat")}>
-            <Move id={id} className="h-[46px] w-full" />
-            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-muted">
-              <span className="block h-full rounded-full bg-lifting" style={{ width: `${v}%` }} />
-            </span>
+    <div className="mt-3 flex items-baseline justify-between text-[16px]">
+      <p>
+        <b className="text-[20px]">7</b> <span className="text-muted-foreground">of 16 sets</span>
+      </p>
+      <p>
+        <b>2,940</b> <span className="text-muted-foreground">kg lifted</span>
+      </p>
+    </div>
+    <div className="mt-2 flex gap-2">
+      {(
+        [
+          ["overhead-press", 100],
+          ["bench-press", 50],
+          ["incline-db-press", 0],
+          ["cable-fly", 0],
+          ["overhead-extension", 0],
+        ] as const
+      ).map(([id, v]) => (
+        <span key={id} className="flex-1">
+          <Move id={id} className="h-[44px] w-full" />
+          <span className="mt-1.5 block h-[5px] overflow-hidden rounded-full bg-white/12">
+            <span className="block h-full rounded-full bg-lifting" style={{ width: `${v}%` }} />
           </span>
-        ))}
+        </span>
+      ))}
+    </div>
+    <Card className="mt-4 flex items-center gap-4 p-3.5">
+      <Move id="bench-press" className="h-[88px] w-[112px]" />
+      <div>
+        <p className="text-[15px] font-semibold text-lifting-strong">Up next · set 3 of 4</p>
+        <p className="text-[21px] font-bold leading-tight">Bench Press</p>
+        <p className="mt-0.5 text-[18px] font-bold">60 kg × 8</p>
       </div>
-      <Card className="mt-4 flex items-center gap-4 p-4">
-        <Move id="bench-press" className="h-[92px] w-[112px]" />
-        <div>
-          <p className="text-[15px] font-semibold text-lifting-strong">Up next</p>
-          <p className="text-[21px] font-bold leading-tight">Bench Press</p>
-          <p className="mt-0.5 text-[16px]">
-            <b>60 kg × 8</b> <span className="text-muted-foreground">· set 3 of 4</span>
-          </p>
-        </div>
-      </Card>
-      <Btn className="mt-5">
-        <Play className="size-[18px] fill-current" /> Resume workout
-      </Btn>
-      <Btn kind="text" className="mt-1.5">
-        Discard this workout
-      </Btn>
-      <p className="text-center text-[14px] text-muted-foreground">We’ll ask first. Your 7 sets would go.</p>
+    </Card>
+    <Btn className="mt-4">
+      <Play className="size-[18px] fill-current" /> Resume workout
+    </Btn>
+    <p className="mt-3 text-center text-[16px] font-semibold text-muted-foreground">Discard this workout</p>
+    <div className="mt-4">
+      <WeekDots
+        d={[
+          ["Mon", "", "both"],
+          ["Tue", "", "run"],
+          ["Wed", "18", "today lift"],
+          ["Thu", "19"],
+          ["Fri", "20", "next lift"],
+          ["Sat", "21", "next run"],
+          ["Sun", "22"],
+        ]}
+      />
     </div>
   </Page>
 );
