@@ -1085,6 +1085,26 @@ select.ds-input:focus {
   );
 }
 
+/* The soft lilac behind the body Progress opens with, there only once its
+   muscles are lit: it says the body is showing something (§14bb). Round,
+   and gone before it reaches the words over it or the rows under it. */
+.story-light {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 330px;
+  max-width: 100%;
+  height: 290px;
+  translate: -50% -50%;
+  background-image: radial-gradient(
+    closest-side,
+    hsl(var(--lifting) / 0.26),
+    hsl(var(--lifting) / 0.1) 55%,
+    transparent
+  );
+  pointer-events: none;
+}
+
 /* The app's lilac behind the top of a page that is all words: checking the
    inbox, the health agreement (§14ba). It scrolls away with nothing of its
    own on it, and is not used behind a figure. */

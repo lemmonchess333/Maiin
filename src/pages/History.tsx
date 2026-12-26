@@ -62,9 +62,11 @@ import PeriodSummaryCard, {
   type SummaryFigure,
 } from "@/components/analytics/PeriodSummaryCard";
 import PerformanceSection from "@/components/analytics/PerformanceSection";
-import ProgressStory from "@/components/analytics/ProgressStory";
+import ProgressStory, { StoryRows } from "@/components/analytics/ProgressStory";
 import TrainingLoadFold from "@/components/analytics/TrainingLoadFold";
 import { progressStory, STORY_DAYS } from "@/lib/progressStory";
+import { keepStoryPicture, storyBodyExpected } from "@/lib/progressStoryMemory";
+import { useReadAnswer } from "@/hooks/useReadAnswer";
 import { sessionWeek } from "@/lib/sessionWeek";
 import type { FirstWeekRead } from "@/hooks/useFirstWeek";
 const TrainingWeeksCard = lazyRetry(
@@ -100,10 +102,10 @@ import { useDailyTargetsInRange } from "@/hooks/useDailyTargetsInRange";
 import {
   bodyLine,
   foodLine,
-  goDeeperLines,
   goDeeperRows,
-  liftingLine,
+  liftingRow,
   runningLine,
+  runningSeries,
 } from "@/components/analytics/goDeeperLines";
 import { currentWeightRate } from "@/utils/weightTrend";
 import { attestedWeeklyRateKg } from "@/lib/goalWeightPlan";
@@ -135,7 +137,9 @@ const WorkoutHistoryList = lazyRetry(
 );
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
 import ProgressDayOne from "@/components/analytics/ProgressDayOne";
-import AnalyticsGoDeeper from "@/components/analytics/AnalyticsGoDeeper";
+import AnalyticsGoDeeper, {
+  type GoDeeperRead,
+} from "@/components/analytics/AnalyticsGoDeeper";
 import {
   ANALYTICS_PAGES,
   type AnalyticsPage,
@@ -157,8 +161,8 @@ import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import {
   Skeleton,
   ChartSkeleton,
+  WordBar,
   PeriodSummarySkeleton,
-  ProgressStorySkeleton,
   ProgressDayOneSkeleton,
 } from "@/components/LoadingSkeleton";
 import ArrivalFade from "@/components/ui/ArrivalFade";
@@ -185,6 +189,7 @@ import {
   nutritionFigures,
   periodSummaryFigures,
   runRecordRows,
+  weeklySetCounts,
 } from "@/lib/historyFigures";
 import { trainingHistorySearch } from "@/lib/trainingHistory";
 import {
@@ -283,6 +288,9 @@ const SCORE_DETAILS = "details";
 const VALID_RANGES = ["1W", "1M", "3M", "6M", "1Y"] as const;
 type ValidRange = (typeof VALID_RANGES)[number];
 
+/** A figure whose list didn't load. */
+const NOT_LOADED = "–";
+
 function FilterPills({
   filter,
   setFilter,
@@ -308,20 +316,6 @@ function FilterPills({
       }))}
     />
   );
-}
-
-/**
- * "runs", "runs and meals", "runs, workouts and meals".
- *
- * The stall notice names the stuck source because that is what makes a
- * recurrence diagnosable — but the user reads this sentence, so it has
- * to be a sentence. `useStallWatch` returns sorted internal keys, which
- * happen to be readable here; anything less obvious would need a label
- * map rather than being printed raw.
- */
-function formatSourceList(sources: string[]): string {
-  if (sources.length <= 1) return sources[0] ?? "data";
-  return `${sources.slice(0, -1).join(", ")} and ${sources[sources.length - 1]}`;
 }
 
 export default function History() {
@@ -577,51 +571,57 @@ export default function History() {
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();
   /**
-   * The cross-cutting gate. Only the surfaces that genuinely SPAN all
-   * three disciplines may use it — the period summary counts runs and
-   * lifts together, and the cold-start decision needs to know that all
-   * three came back empty.
-   *
-   * The per-sport sections below each gate on their OWN hook instead.
-   * They used to share this flag, which meant the slowest of the three
-   * held every section: a user whose meals query was slow (it pages 400
-   * docs) sat looking at skeletons under "Running" and "Lifting" whose
-   * data had already arrived. Worse as a failure mode than as a
-   * slowdown — one listener that never settles blanks the entire tab
-   * with no partial content and no recovery affordance, which is what
-   * "analytics doesn't load" looks like from the outside.
-   *
-   * Splitting them means a stuck discipline costs you that discipline,
-   * not the page.
+   * Each part of the page waits for its own reads and no other's (owner,
+   * 26 December 2026, §14bb). One flag for all of them held the whole
+   * overview until the slowest answered: the story and the four rows sat
+   * grey behind a slow food diary, which none of them but the Food row
+   * reads. `lifts` and `runs` below say what each list last answered,
+   * failure included, since a list that didn't load is empty and an empty
+   * list reads as "nothing logged".
    */
-  const dataLoading =
-    runsLoading || workoutsLoading || mealsLoading || rangeMealsLoading;
+  const lifts = useReadAnswer(workoutsLoading, workoutsFailed);
+  const recentRuns = useReadAnswer(trainingRunsLoading, trainingRunsFailed);
+  const rangeRuns = useReadAnswer(runsLoading, runsError);
+  /* Whether anything has ever been logged takes every lift and every run,
+     and nothing else: a meal on its own is still day one. */
+  const trainingLoading =
+    runsLoading ||
+    trainingRunsLoading ||
+    workoutsLoading ||
+    lifetimeRuns.loading;
   /* Whether those reads have answered since the page opened. Until they
      have, every list is empty, which says nothing about what is logged
      (`isAnalyticsColdStart`, below). A refresh later keeps the answer the
      first reads gave. Set while rendering, so the render the reads land
      on is already right. */
-  const [readsAnswered, setReadsAnswered] = useState(!dataLoading);
-  if (!dataLoading && !readsAnswered) setReadsAnswered(true);
-  // The overview fades in where its placeholder was (Pol1).
-  const overviewArrival = useArrivedAfterLoading(dataLoading);
+  const [readsAnswered, setReadsAnswered] = useState(!trainingLoading);
+  if (!trainingLoading && !readsAnswered) setReadsAnswered(true);
+  const trainingArrival = useArrivedAfterLoading(!readsAnswered);
+  /* "This period" counts lifts and runs together, across its own range. */
+  const periodLoading = runsLoading || workoutsLoading;
+  const periodArrival = useArrivedAfterLoading(periodLoading);
 
+  const bodyweight = useBodyweightTrend();
+  const foodLoading = mealsLoading || rangeMealsLoading;
   /* Names whichever reads are still outstanding after the watch's own
      wait (15 s), which the saved sessions list takes too for its sync
-     notice. Purely diagnostic — it never cancels or fakes a result,
-     because a slow read on a bad connection is a wait, not a fault. See
-     useStallWatch. */
+     notice. It never cancels or fakes a result, because a slow read on a
+     bad connection is a wait, not a fault (useStallWatch). The row that is
+     waiting says so, with a Reload: a listener that never fires logs
+     nothing and looks like loading for ever, and most of these have no way
+     to be asked again from here but opening the page anew. */
   const stalledSources = useStallWatch({
-    runs: runsLoading,
     workouts: workoutsLoading,
-    meals: mealsLoading,
+    runs: runsLoading || trainingRunsLoading || lifetimeRuns.loading,
+    "weigh-ins": bodyweight.loading,
+    meals: foodLoading,
   });
 
   // Hist4 perf telemetry. renderStartRef takes its timestamp from the
   // post-mount effect (rather than lazy useState which would trip
   // react-hooks/purity for performance.now() in render). Fires once
-  // when dataLoading transitions to false — the moment the user sees
-  // real content instead of skeleton state. Target: <500ms p95 per
+  // when the lifts and runs are in — the moment the page can say what it
+  // opens with instead of a skeleton. Target: <500ms p95 per
   // Hist4 cross-cutting performance pin. Same shape as food / social.
   const renderStartRef = useRef<number>(0);
   const renderReportedRef = useRef(false);
@@ -629,14 +629,14 @@ export default function History() {
     renderStartRef.current = performance.now();
   }, []);
   useEffect(() => {
-    if (dataLoading || renderReportedRef.current) return;
+    if (!readsAnswered || renderReportedRef.current) return;
     if (renderStartRef.current === 0) return;
     const ms = performance.now() - renderStartRef.current;
     trackHistoryEvent("history_initial_render_ms", {
       durationMs: Math.round(ms),
     });
     renderReportedRef.current = true;
-  }, [dataLoading]);
+  }, [readsAnswered]);
 
   // Hist4: pull-to-refresh re-fetches the data source that actually
   // benefits from a re-pull (useRunningStats is a one-shot getDocs;
@@ -942,10 +942,15 @@ export default function History() {
     runningTotals.runDistance === 0 && periodSummary.prevRunM === 0,
     distanceChange(runningTotals.runDistance * 1000, 0, unit)
   );
+  /* A list that didn't load is not a list with nothing in it: "0 km run"
+     and a count of lifts called sessions were both the page's word for a
+     read that failed. What needs it is a dash, and the card says why. */
+  const liftsLost = lifts === "failed";
+  const runsLost = rangeRuns === "failed";
   const summaryFigures: SummaryFigure[] = [
     {
       metric: "sessions",
-      value: String(summarySessions),
+      value: liftsLost || runsLost ? null : String(summarySessions),
       unit: summarySessions === 1 ? "session" : "sessions",
       change: sessionsChange,
       reading: rangeReading(
@@ -959,8 +964,9 @@ export default function History() {
     },
     {
       metric: "volume",
-      value:
-        liftingData.liftVolume > 0
+      value: liftsLost
+        ? null
+        : liftingData.liftVolume > 0
           ? formatVolume(liftingData.liftVolume, liftUnit).value
           : "0",
       unit: `${liftUnitLabel(liftUnit)} lifted`,
@@ -969,8 +975,9 @@ export default function History() {
     },
     {
       metric: "distance",
-      value:
-        runningTotals.runDistance > 0
+      value: runsLost
+        ? null
+        : runningTotals.runDistance > 0
           ? formatDistance(distanceIn(runningTotals.runDistance * 1000, unit))
           : "0",
       unit: `${distanceUnitLabel(unit)} run`,
@@ -982,7 +989,6 @@ export default function History() {
   /* The overview's Trends: the measures that move, each with the page
      that charts it. Weight comes from the same trend read as the Body
      page's chart, so the row quotes the figure the chart draws. */
-  const bodyweight = useBodyweightTrend();
   const [weightSheetOpen, setWeightSheetOpen] = useState(false);
 
   /* The Food page's day-by-day reading (`foodDays`): each finished day
@@ -1033,38 +1039,6 @@ export default function History() {
       ? foodDays.averageProtein / latestTrendKg
       : null;
 
-  /* A live line on each Go deeper tile, from what its page shows. */
-  const goDeeper = useMemo(
-    () =>
-      goDeeperLines({
-        lifting: liftingLine(liftingInsight.progress),
-        running: runningLine({
-          pace: runningInsight.pace.rows,
-          longest: runningInsight.longest,
-          unit,
-        }),
-        body: bodyLine({
-          kgPerWeek: currentWeightRate(bodyweight.points)?.kgPerWeek ?? null,
-          unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
-          hideNumber: !!profile?.hideWeightNumber,
-        }),
-        food: foodLine({
-          daysLogged: nutrition.daysLogged,
-          rangeDays: nutrition.days,
-        }),
-      }),
-    [
-      liftingInsight.progress,
-      runningInsight.pace.rows,
-      runningInsight.longest,
-      unit,
-      bodyweight.points,
-      profile?.preferredWeightUnit,
-      profile?.hideWeightNumber,
-      nutrition.daysLogged,
-      nutrition.days,
-    ]
-  );
   const targetCalories = effectiveTargets.finalTarget ?? 0;
   const targetProtein = effectiveTargets.protein ?? 0;
   const { accent: macroAccent } = useMacroPalette();
@@ -1118,30 +1092,88 @@ export default function History() {
       ? liftingInsight.muscles
       : [];
   const musclesOnTarget = judgedMuscles.some((m) => m.setsPerWeek > 0)
-    ? `${judgedMuscles.filter((m) => m.status === "optimal").length} of ${judgedMuscles.length} muscles on target`
+    ? `${judgedMuscles.filter((m) => m.status === "optimal").length} of ${judgedMuscles.length} muscles on\u00A0target`
     : null;
-  const deeperRows = useMemo(
-    () => goDeeperRows({ lines: goDeeper, trends: trendRows, musclesOnTarget }),
-    [goDeeper, trendRows, musclesOnTarget]
+  const weeklySets = useMemo(
+    () => weeklySetCounts(workouts, range.todayKey),
+    [workouts, range.todayKey]
   );
+  const deeperRows = useMemo(() => {
+    const line = runningLine({
+      pace: runningInsight.pace.rows,
+      longest: runningInsight.longest,
+      unit,
+    });
+    return goDeeperRows({
+      lifting: liftingRow({
+        progress: liftingInsight.progress,
+        musclesOnTarget,
+        weeklySets,
+      }),
+      running: {
+        line,
+        series: runningSeries({
+          runs,
+          sinceKey: range.sinceKey,
+          easy: !!line?.startsWith("Easy"),
+        }),
+      },
+      bodyLine: bodyLine({
+        kgPerWeek: currentWeightRate(bodyweight.points)?.kgPerWeek ?? null,
+        unit: resolveBodyWeightUnit(profile?.preferredWeightUnit),
+        hideNumber: !!profile?.hideWeightNumber,
+      }),
+      foodLine: foodLine({
+        daysLogged: nutrition.daysLogged,
+        rangeDays: nutrition.days,
+      }),
+      trends: trendRows,
+    });
+  }, [
+    liftingInsight.progress,
+    musclesOnTarget,
+    weeklySets,
+    runningInsight.pace.rows,
+    runningInsight.longest,
+    runs,
+    range.sinceKey,
+    unit,
+    bodyweight.points,
+    profile?.preferredWeightUnit,
+    profile?.hideWeightNumber,
+    nutrition.daysLogged,
+    nutrition.days,
+    trendRows,
+  ]);
 
   /* The story the overview opens with (`progressStory`): the last four
      weeks against the four before, whatever range the pill shows, so
      choosing a range never changes what the page says about the person.
-     It waits for the read of every run, once: opening on "12 weeks in a
-     row" and turning into "Your fastest 5K yet" a second later would be
-     two stories. A read that failed tells none: a list that did not load
-     is not a quiet month. */
+     It waits for the lifts and the runs, once: opening on "You're
+     stronger" and turning into "You're stronger and faster" a second
+     later would be two stories. Someone losing weight on purpose is told
+     about their weight as well, so theirs waits for that too, unless it is
+     out for longer than it should be. A list that failed is left out of
+     what is said (`missing`): one that did not load is not a quiet
+     month. */
   const storyLoading =
-    !readsAnswered ||
+    lifts === "none" ||
+    recentRuns === "none" ||
     lifetimeRuns.loading ||
-    trainingRunsLoading ||
-    (profile?.primaryGoal === "fat_loss" && bodyweight.loading);
+    (profile?.primaryGoal === "fat_loss" &&
+      bodyweight.loading &&
+      !stalledSources.includes("weigh-ins"));
   const [storyAnswered, setStoryAnswered] = useState(!storyLoading);
   if (!storyLoading && !storyAnswered) setStoryAnswered(true);
   const storyPending = !storyAnswered && storyLoading;
   const storyArrival = useArrivedAfterLoading(storyPending);
-  const storyFailed = workoutsFailed || runsError || trainingRunsFailed;
+  const storyMissing =
+    lifts === "failed"
+      ? ("workouts" as const)
+      : recentRuns === "failed"
+        ? ("runs" as const)
+        : null;
+  const storyLost = lifts === "failed" && recentRuns === "failed";
   const weightDown = useMemo(() => {
     // Said only to someone who set out to lose weight and sees their own
     // number: to anyone else it is not good news, or not wanted.
@@ -1162,22 +1194,27 @@ export default function History() {
     range.todayKey,
   ]);
   const story = useMemo(() => {
-    if (storyPending || storyFailed) return null;
+    if (storyPending || storyLost) return null;
     const live = localDateString(
       rollingWindowStart(TRAINING_LOAD_DAYS, parseLocalDate(range.todayKey))
     );
     return progressStory({
-      workouts,
+      workouts: storyMissing === "workouts" ? [] : workouts,
       // The live window is the current list for its days (a run deleted a
       // moment ago stays deleted); the older ones come from the one read.
-      runs: [...lifetimeRuns.runs.filter((r) => r.day < live), ...trainingRuns],
+      runs:
+        storyMissing === "runs"
+          ? []
+          : [...lifetimeRuns.runs.filter((r) => r.day < live), ...trainingRuns],
       allRunsKnown: !lifetimeRuns.failed,
       todayKey: range.todayKey,
       weightDown,
+      missing: storyMissing,
     });
   }, [
     storyPending,
-    storyFailed,
+    storyLost,
+    storyMissing,
     workouts,
     trainingRuns,
     lifetimeRuns.runs,
@@ -1185,6 +1222,13 @@ export default function History() {
     range.todayKey,
     weightDown,
   ]);
+  const waitsAsBody = useMemo(() => storyBodyExpected(uid), [uid]);
+  const storyPicture = story?.picture.kind;
+  useEffect(() => {
+    // A story told from one list is not the one the next visit will tell.
+    if (uid && storyPicture && !storyMissing)
+      keepStoryPicture(uid, storyPicture);
+  }, [uid, storyPicture, storyMissing]);
   const storyUnits = useMemo(
     () => ({
       lift: liftUnit,
@@ -1265,10 +1309,6 @@ export default function History() {
   const runsFailed = runsError || lifetimeRuns.failed;
   const liftingFailed = workoutsFailed;
   const nutritionFailed = Boolean(mealsError) || rangeMealsFailed;
-  const failedSources: string[] = [];
-  if (runsFailed) failedSources.push("runs");
-  if (liftingFailed) failedSources.push("workouts");
-  if (nutritionFailed) failedSources.push("meals");
   const showRunningSection =
     runningHasLifetime || runningHasWindow || runsFailed;
   const showLiftingSection =
@@ -1289,13 +1329,12 @@ export default function History() {
      every account, so nothing logged so far is not yet day one: the first
      time, the page waits for them (`readsAnswered`), and while a later
      read is out (a refresh, another range) the last answer stands. */
-  const nothingLoggedSoFar =
-    !showRunningSection && !showLiftingSection && !nutritionFailed;
+  const nothingLoggedSoFar = !showRunningSection && !showLiftingSection;
   const [coldStartSettled, setColdStartSettled] = useState(false);
-  if (!dataLoading && coldStartSettled !== nothingLoggedSoFar)
+  if (!trainingLoading && coldStartSettled !== nothingLoggedSoFar)
     setColdStartSettled(nothingLoggedSoFar);
   const isAnalyticsColdStart =
-    readsAnswered && (dataLoading ? coldStartSettled : nothingLoggedSoFar);
+    readsAnswered && (trainingLoading ? coldStartSettled : nothingLoggedSoFar);
   /* Which shape the overview keeps while the reads are out. The profile
      can say one thing before any of them: the server stamps
      `launchMilestones` empty at setup and writes `firstSession` on the
@@ -1316,6 +1355,69 @@ export default function History() {
   /* The first-week card or its placeholder: no Performance, no "This
      period" heading, range or range card. */
   const keepsDayOneShape = isAnalyticsColdStart || dayOneExpected;
+
+  /* Each row's own reads: the lifts, the runs, the weigh-ins, the meals.
+     A read behind a row that only part of it needs (every run, every meal)
+     says so in the row's words: "all your runs". */
+  const deeperReads = useMemo(() => {
+    const read = (
+      loading: boolean,
+      failed: boolean,
+      source: string,
+      all = false
+    ): GoDeeperRead => ({
+      state: loading
+        ? stalledSources.includes(source)
+          ? "slow"
+          : "wait"
+        : failed
+          ? "fail"
+          : "ok",
+      what: all ? `all your ${source}` : `your ${source}`,
+    });
+    const runsOut = runsError || trainingRunsFailed;
+    const mealsOut = rangeMealsFailed;
+    return {
+      lifting: read(workoutsLoading, workoutsFailed, "workouts"),
+      running: read(
+        runsLoading || trainingRunsLoading || lifetimeRuns.loading,
+        runsOut || lifetimeRuns.failed,
+        "runs",
+        !runsOut
+      ),
+      body: read(bodyweight.loading, bodyweight.failed, "weigh-ins"),
+      food: read(
+        rangeMealsLoading,
+        mealsOut || Boolean(mealsError),
+        "meals",
+        !mealsOut
+      ),
+    };
+  }, [
+    stalledSources,
+    workoutsLoading,
+    workoutsFailed,
+    runsLoading,
+    trainingRunsLoading,
+    lifetimeRuns.loading,
+    lifetimeRuns.failed,
+    runsError,
+    trainingRunsFailed,
+    bodyweight.loading,
+    bodyweight.failed,
+    rangeMealsLoading,
+    rangeMealsFailed,
+    mealsError,
+  ]);
+  const retryPage = (page: AnalyticsPage) => {
+    if (page === "lifting") refreshWorkouts?.();
+    else if (page === "running") refreshRuns();
+    else if (page === "body") bodyweight.refresh();
+    else {
+      void refreshMeals?.();
+      retryRangeMeals?.();
+    }
+  };
 
   /* One visit for the page's charts: each comes in once (owner,
      29 November 2026), and a view switch that brings one back draws it
@@ -1441,30 +1543,72 @@ export default function History() {
             )}
 
             {/* What the page opens with: one true sentence about the
-                person, its picture and its numbers. Everything under it
-                is the evidence in more detail, and quieter. */}
+                person and its picture. Everything under it is the
+                evidence in more detail, and quieter. */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              !keepsDayOneShape && (
+                <SectionErrorBoundary sectionName="progress-story">
+                  <ProgressStory
+                    story={story}
+                    waiting={storyPending || (!story && !readsAnswered)}
+                    waitsAsBody={waitsAsBody}
+                    arrived={storyArrival.arrived}
+                    units={storyUnits}
+                    week={storyWeek}
+                    sessionsLink={{
+                      to: periodHistoryHref,
+                      returnTo: historyReturnTo,
+                    }}
+                  />
+                </SectionErrorBoundary>
+              )}
+
+            {/* Cold-start: one calm expectation-setting card instead of a
+                wall of zeroed rings + redundant PI strip. It stays while
+                a refresh reads again, as `isAnalyticsColdStart` does. */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              isAnalyticsColdStart && (
+                <ArrivalFade {...trainingArrival} className="pt-4">
+                  {/* The person's own first week, over the words and
+                      the button the card has always had (owner,
+                      6 December 2026, DESIGN_GUIDE §14w). */}
+                  <ProgressDayOne />
+                </ArrivalFade>
+              )}
+            {/* Its place, kept in its own shape while only the profile
+                has spoken (`dayOneExpected`). */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              dayOneExpected && (
+                <div className="pt-4">
+                  <ProgressDayOneSkeleton />
+                </div>
+              )}
+
+            {/* The way into the four pages, right under the picture, each
+                row with its own reads (owner, 26 December 2026, §14bb).
+                Shown in cold start too: the Body page holds a weight chart
+                that needs no session. */}
+            {filter === "analytics" && view === "overview" && (
+              <AnalyticsGoDeeper
+                onOpen={setView}
+                onRetry={retryPage}
+                rows={deeperRows}
+                reads={deeperReads}
+              />
+            )}
+
+            {/* The headline's own numbers, then and now. */}
             {filter === "analytics" &&
               view === "overview" &&
               !keepsDayOneShape &&
-              (storyPending ? (
-                <ProgressStorySkeleton />
-              ) : (
-                story && (
-                  <SectionErrorBoundary sectionName="progress-story">
-                    <ArrivalFade {...storyArrival}>
-                      <ProgressStory
-                        story={story}
-                        units={storyUnits}
-                        week={storyWeek}
-                        sessionsLink={{
-                          to: periodHistoryHref,
-                          returnTo: historyReturnTo,
-                        }}
-                      />
-                    </ArrivalFade>
-                  </SectionErrorBoundary>
-                )
-              ))}
+              story && (
+                <SectionErrorBoundary sectionName="progress-story-rows">
+                  <StoryRows story={story} units={storyUnits} />
+                </SectionErrorBoundary>
+              )}
 
             {/* Performance, under the story and range-independent as it is
                 (the last 7 days). The range below scopes only the
@@ -1506,19 +1650,23 @@ export default function History() {
                   </SectionErrorBoundary>
                   {/* Fitness and form, folded: a chart of the same
                       training over six weeks, for whoever reads one. */}
-                  {!dataLoading && loadReady && (
-                    <TrainingLoadFold open={loadOpen} onToggle={setLoadOpen}>
-                      <Suspense fallback={null}>
-                        <HybridLoadCard
-                          workouts={workouts}
-                          runs={trainingRuns}
-                          todayKey={range.todayKey}
-                          programState={trainingFuel.program}
-                          weekSchedule={profile?.weekSchedule}
-                        />
-                      </Suspense>
-                    </TrainingLoadFold>
-                  )}
+                  {readsAnswered &&
+                    !liftsLost &&
+                    !storyLost &&
+                    recentRuns === "ok" &&
+                    loadReady && (
+                      <TrainingLoadFold open={loadOpen} onToggle={setLoadOpen}>
+                        <Suspense fallback={null}>
+                          <HybridLoadCard
+                            workouts={workouts}
+                            runs={trainingRuns}
+                            todayKey={range.todayKey}
+                            programState={trainingFuel.program}
+                            weekSchedule={profile?.weekSchedule}
+                          />
+                        </Suspense>
+                      </TrainingLoadFold>
+                    )}
                 </div>
               )}
 
@@ -1531,30 +1679,23 @@ export default function History() {
                 on the page. The range scopes everything under it apart
                 from Fitness and form, which reads its own 84 days. On a
                 page the pill shares the way back's row, above. Before the
-                first session the page has no period to show yet, so the
-                pill stands alone over the first-week card. */}
-            {view === "overview" && (
-              <section aria-label="This period" className="space-y-3 pt-4">
-                {!(filter === "analytics" && keepsDayOneShape) && (
+                first session there is no period to show yet. */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              !keepsDayOneShape && (
+                <section aria-label="This period" className="space-y-3 pt-4">
                   <SectionHeading>This period</SectionHeading>
-                )}
-                {!keepsDayOneShape && (
                   <TimeRangePills
                     selected={timeRange}
                     onChange={setTimeRange}
                     locked={lockedTimeRanges}
                   />
-                )}
-                {/* The range card's own shape (Pol1), so the chart
-                    arriving moves nothing under it. Day one has no
-                    range card to hold a place for. */}
-                {!keepsDayOneShape && filter === "analytics" && dataLoading && (
-                  <PeriodSummarySkeleton />
-                )}
-                {filter === "analytics" &&
-                  !dataLoading &&
-                  !isAnalyticsColdStart && (
-                    <ArrivalFade {...overviewArrival} className="space-y-3">
+                  {/* The range card's own shape (Pol1), so the chart
+                      arriving moves nothing under it. */}
+                  {periodLoading ? (
+                    <PeriodSummarySkeleton />
+                  ) : (
+                    <ArrivalFade {...periodArrival} className="space-y-3">
                       <SectionErrorBoundary sectionName="period-summary">
                         <PeriodSummaryCard
                           title={rollingRangeLabel(timeRange)}
@@ -1580,131 +1721,25 @@ export default function History() {
                              third settings fault). */
                           plannedThisWeek={plannedThisWeek}
                           distanceUnit={unit}
+                          missing={
+                            liftsLost && runsLost
+                              ? "both"
+                              : liftsLost
+                                ? "workouts"
+                                : runsLost
+                                  ? "runs"
+                                  : null
+                          }
                         />
                       </SectionErrorBoundary>
                     </ArrivalFade>
                   )}
-              </section>
-            )}
-
-            {/* Hist5b pin 1 — sticky anchor chip row. Only renders on
-              the Analytics tab AND only when there are 2+ sections
-              to jump between (single-section users don't need an
-              anchor menu — they ARE always on the only chip). */}
-            {/* Hist5 PR 7b follow-up: removed the sticky AnalyticsAnchorChips
-              row. Three pill rows stacked above the content (Tabs +
-              TimeRange + sticky chips) read as chrome-heavy on iPhone,
-              AND the chip row's `backdrop-blur-md` + `position:
-              sticky` inside framer-motion's transformed motion.div was
-              choking iOS Safari scroll. Reference apps (Strava Stats,
-              Hevy Stats, NRC) navigate analytics by single scroll,
-              not by anchor chips. The chip set was a recovery of
-              affordance lost when sport-filtered tabs dropped — users
-              who navigated by sport can still see each section's
-              sport-coded header inline as they scroll. */}
-
-            {/* Loading — always show a skeleton while the run/workout/meal
-                queries resolve, INCLUDING for eventual cold-start users.
-                Previously the cold-start card was gated on `!dataLoading`
-                while the skeleton was nested under `!isAnalyticsColdStart`,
-                so the `dataLoading && isAnalyticsColdStart` window (a fresh
-                user's first Analytics load) rendered NOTHING — a blank tab.
-                Splitting the three states keeps them mutually exclusive and
-                exhaustive: loading → skeleton, then cold-start → card, else
-                → overview. */}
-
-            {/*
-              Skeletons that never resolve were the shape of the original
-              "analytics doesn't load" report, and the shape nothing could
-              observe: a Firestore listener that neither fires nor errors
-              logs nothing, and `navigator.onLine` stays true because the
-              network is fine — it's the SDK stream that's dead. So the
-              user waited forever and there was no evidence afterwards.
-
-              This says so out loud after 15s and names the source, which
-              is also what makes a second report diagnosable. Reload
-              rather than retry: two of the three are onSnapshot
-              subscriptions with no re-subscribe handle from here, and
-              remounting the page genuinely re-establishes them.
-            */}
-            {filter === "analytics" &&
-              view === "overview" &&
-              stalledSources.length > 0 && (
-                <div
-                  role="status"
-                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
-                >
-                  <p className="text-sm font-semibold text-foreground">
-                    Still loading your {formatSourceList(stalledSources)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    This is taking longer than it should. Your data is safe.
-                  </p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => window.location.reload()}
-                  >
-                    Reload
-                  </Button>
-                </div>
+                </section>
               )}
 
-            {filter === "analytics" &&
-              view === "overview" &&
-              !dataLoading &&
-              failedSources.length > 0 && (
-                <div
-                  role="alert"
-                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
-                >
-                  <p className="text-sm font-semibold text-foreground">
-                    Couldn’t load your {formatSourceList(failedSources)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Your data is safe. Tropos couldn’t read it just now.
-                  </p>
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      if (runsFailed) refreshRuns();
-                      if (liftingFailed) refreshWorkouts?.();
-                      if (nutritionFailed) {
-                        void refreshMeals?.();
-                        retryRangeMeals?.();
-                      }
-                    }}
-                  >
-                    Try again
-                  </Button>
-                </div>
-              )}
-
-            {/* Cold-start: one calm expectation-setting card instead of a
-                wall of zeroed rings + redundant PI strip. It stays while
-                a refresh reads again, as `isAnalyticsColdStart` does. */}
-            {filter === "analytics" &&
-              view === "overview" &&
-              isAnalyticsColdStart && (
-                <ArrivalFade {...overviewArrival}>
-                  {/* The person's own first week, over the words and
-                      the button the card has always had (owner,
-                      6 December 2026, DESIGN_GUIDE §14w). */}
-                  <ProgressDayOne />
-                </ArrivalFade>
-              )}
-            {/* Its place, kept in its own shape while only the profile
-                has spoken (`dayOneExpected`). */}
-            {filter === "analytics" &&
-              view === "overview" &&
-              dayOneExpected && <ProgressDayOneSkeleton />}
-
-            {/* The way into the four pages. Shown in cold start too: the
-                Body page holds a weight chart that needs no session. */}
-            {filter === "analytics" && view === "overview" && !dataLoading && (
-              <ArrivalFade {...overviewArrival} className="pt-4 space-y-3">
-                <AnalyticsGoDeeper onOpen={setView} rows={deeperRows} />
-                {!scoreOpen && <WeeklyReviewRow />}
-              </ArrivalFade>
+            {/* The week's review, while there is one. */}
+            {filter === "analytics" && view === "overview" && !scoreOpen && (
+              <WeeklyReviewRow />
             )}
 
             {/* On its own page a section renders whatever its data: each
@@ -1984,12 +2019,35 @@ export default function History() {
                 aria-label="Body analytics"
                 className="space-y-2"
               >
-                <SectionErrorBoundary sectionName="trend-weight">
-                  <TrendWeight
-                    timeRange={timeRange}
-                    points={bodyweight.points}
-                  />
-                </SectionErrorBoundary>
+                {/* An empty chart would ask someone with a year of
+                    weigh-ins to log their first. */}
+                {bodyweight.failed ? (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      Couldn’t load your weigh-ins
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Your weigh-ins are safe. Tropos couldn’t read them just
+                      now.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => bodyweight.refresh()}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : (
+                  <SectionErrorBoundary sectionName="trend-weight">
+                    <TrendWeight
+                      timeRange={timeRange}
+                      points={bodyweight.points}
+                    />
+                  </SectionErrorBoundary>
+                )}
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
                     points={bodyweight.points}
@@ -2248,9 +2306,9 @@ export default function History() {
                 range's own bars, two charts of one thing. */}
             {filter === "analytics" &&
               view === "overview" &&
-              !dataLoading &&
+              readsAnswered &&
               !isAnalyticsColdStart && (
-                <ArrivalFade {...overviewArrival} className="pt-4">
+                <ArrivalFade {...trainingArrival} className="pt-4">
                   <SectionErrorBoundary sectionName="consistency-calendar">
                     <Suspense fallback={null}>
                       <ConsistencyCalendarCard
@@ -2260,6 +2318,7 @@ export default function History() {
                         distanceUnit={unit}
                         liftUnit={liftUnit}
                         returnTo={historyReturnTo}
+                        missing={storyMissing}
                       />
                     </Suspense>
                   </SectionErrorBoundary>
@@ -2268,7 +2327,7 @@ export default function History() {
 
             {filter === "analytics" &&
               view === "overview" &&
-              !dataLoading &&
+              readsAnswered &&
               lifetimeTotals.runCount +
                 lifetimeTotals.liftCount +
                 lifetimeTotals.daysLogged >
@@ -2289,23 +2348,27 @@ export default function History() {
                       <div>
                         <dt className="sr-only">Distance run</dt>
                         <dd className="text-h3 font-extrabold font-figure text-foreground">
-                          {/* In the reader's unit. */}
-                          {abbreviateK(
-                            distanceIn(lifetimeTotals.runKm * 1000, unit)
-                          )}{" "}
+                          {/* In the reader's unit. A total whose list
+                              didn't load is a dash, never a nought. */}
+                          {lifetimeRuns.failed
+                            ? NOT_LOADED
+                            : abbreviateK(
+                                distanceIn(lifetimeTotals.runKm * 1000, unit)
+                              )}{" "}
                           <span className="font-sans text-xs font-medium text-muted-foreground">
                             {distanceUnitLabel(unit)}
                           </span>
                         </dd>
                         <dd className="text-micro font-mono tabular-nums text-muted-foreground mt-0.5">
-                          {lifetimeTotals.runCount.toLocaleString()}{" "}
-                          {lifetimeTotals.runCount === 1 ? "run" : "runs"}
+                          {lifetimeRuns.failed
+                            ? "Not loaded"
+                            : `${lifetimeTotals.runCount.toLocaleString()} ${lifetimeTotals.runCount === 1 ? "run" : "runs"}`}
                         </dd>
                       </div>
                       <div>
                         <dt className="sr-only">Weight lifted</dt>
                         <dd className="text-h3 font-extrabold font-figure text-foreground">
-                          {lifetimeVolume.value}
+                          {liftsLost ? NOT_LOADED : lifetimeVolume.value}
                           {lifetimeVolume.unit && " "}
                           {lifetimeVolume.unit && (
                             <span className="font-sans text-xs font-medium text-muted-foreground">
@@ -2314,22 +2377,31 @@ export default function History() {
                           )}
                         </dd>
                         <dd className="text-micro font-mono tabular-nums text-muted-foreground mt-0.5">
-                          {lifetimeTotals.liftCount.toLocaleString()}{" "}
                           {/* "lifts", as the figure beside it says "runs":
                               the range card's "sessions" counts both. */}
-                          {lifetimeTotals.liftCount === 1 ? "lift" : "lifts"}
+                          {liftsLost
+                            ? "Not loaded"
+                            : `${lifetimeTotals.liftCount.toLocaleString()} ${lifetimeTotals.liftCount === 1 ? "lift" : "lifts"}`}
                         </dd>
                       </div>
                       <div>
                         <dt className="sr-only">Food</dt>
                         <dd className="text-h3 font-extrabold font-figure text-foreground">
-                          {lifetimeTotals.daysLogged.toLocaleString()}{" "}
+                          {lifetimeMeals.loading ? (
+                            <WordBar className="w-10" />
+                          ) : mealsError || lifetimeMeals.failed ? (
+                            NOT_LOADED
+                          ) : (
+                            lifetimeTotals.daysLogged.toLocaleString()
+                          )}{" "}
                           <span className="font-sans text-xs font-medium text-muted-foreground">
                             {lifetimeTotals.daysLogged === 1 ? "day" : "days"}
                           </span>
                         </dd>
                         <dd className="text-micro text-muted-foreground mt-0.5">
-                          logged
+                          {mealsError || lifetimeMeals.failed
+                            ? "Not loaded"
+                            : "logged"}
                         </dd>
                       </div>
                     </dl>

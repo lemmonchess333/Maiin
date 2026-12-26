@@ -37,8 +37,10 @@ export default function MuscleFigures({
             muscles={regions}
             testId={`${testIdPrefix}-${side}`}
             className={cn(
-              "w-auto @max-[240px]:h-[224px]",
-              size === "hero" ? "h-[300px]" : "h-[320px]"
+              "w-auto",
+              // Progress's pair leaves the four rows under it on the
+              // first screen (owner, 26 December 2026, §14bb).
+              size === "hero" ? "h-[206px]" : "h-[320px] @max-[240px]:h-[224px]"
             )}
           />
           {size !== "hero" && (

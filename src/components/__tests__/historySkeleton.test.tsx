@@ -38,6 +38,7 @@ const PAGE_BLOCKS: Record<string, string> = {
   title: "title={onPage",
   tabs: "<FilterPills",
   story: "<ProgressStory\n",
+  rows: "<AnalyticsGoDeeper",
   performance: "<PerformanceSection",
   /* The overview's range heads its "This period" section, under
      Performance (owner, 28 November 2026). A page draws its own pill,
@@ -98,35 +99,30 @@ describe("HistorySkeleton", () => {
     /* Inside "This period", whose own condition is the overview's. */
     const period = history.indexOf('<section aria-label="This period"');
     expect(period, "History's This period section moved").toBeGreaterThan(-1);
-    const loading = history.indexOf(
-      'filter === "analytics" && dataLoading && (',
-      period
-    );
+    const loading = history.indexOf("periodLoading ? (", period);
     expect(loading, "History's overview loading branch moved").toBeGreaterThan(
       -1
     );
-    const branch = history.slice(loading, history.indexOf(")}", loading));
+    const branch = history.slice(loading, history.indexOf(") : (", loading));
     expect(branch).toContain("<PeriodSummarySkeleton />");
     expect(loading).toBeLessThan(history.indexOf("</section>", period));
   });
 
   /* An account the profile says has no counted session waits in the
      first-week card's shape (History's `dayOneExpected`): the title, the
-     switch, the "This period" section with nothing in it but its own
-     16 pt, and the card's placeholder. */
+     switch, the card's placeholder 16 pt under it, and the four rows. */
   it("draws the first-week card's shape when asked for day one", () => {
     const { container } = render(<HistorySkeleton dayOne />);
     const blocks = [...container.querySelectorAll("[data-skeleton-for]")].map(
       (el) => el.getAttribute("data-skeleton-for")
     );
-    expect(blocks).toEqual(["title", "tabs", "range", "day-one"]);
-
-    const period = container.querySelector('[data-skeleton-for="range"]')!;
-    expect(period.children).toHaveLength(0);
-    expect(period.className).toBe("pt-4");
-    // The page's empty section keeps the same padding.
-    expect(history).toContain(
-      '<section aria-label="This period" className="space-y-3 pt-4">'
+    expect(blocks).toEqual(["title", "tabs", "day-one", "rows"]);
+    expect(
+      container.querySelector('[data-skeleton-for="day-one"]')!.className
+    ).toBe("pt-4");
+    // The page gives the card the same room.
+    expect(history).toMatch(
+      /<div className="pt-4">\s*<ProgressDayOneSkeleton \/>/
     );
 
     expect(

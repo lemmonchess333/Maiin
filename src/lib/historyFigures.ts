@@ -13,6 +13,7 @@
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
   rollingWindowStart,
 } from "./dateHelpers";
@@ -183,6 +184,42 @@ export function liftFigures(
       newSinceKey: range.newSinceKey,
     }),
   };
+}
+
+/** The weeks Progress's Lifting row draws its shape over. */
+export const WEEKLY_SETS_WEEKS = 8;
+
+/**
+ * Working sets in each of the last full weeks, oldest first: the shape of
+ * the row that says how many muscles are on target. The week under way is
+ * left out, since a Tuesday's total always looks like a drop, and so are
+ * weeks from before the first session.
+ */
+export function weeklySetCounts(
+  workouts: readonly RangeWorkout[],
+  todayKey: string
+): number[] {
+  const thisWeek = localWeekKey(parseLocalDate(todayKey));
+  const byWeek = new Map<string, number>();
+  let first: string | null = null;
+  for (const w of workouts) {
+    if (w.date > todayKey) continue;
+    const week = localWeekKey(parseLocalDate(w.date));
+    if (first === null || week < first) first = week;
+    const sets = (w.exercises ?? []).reduce(
+      (sum, ex) => sum + workingSetCount(ex),
+      0
+    );
+    byWeek.set(week, (byWeek.get(week) ?? 0) + sets);
+  }
+  const out: number[] = [];
+  for (let ago = WEEKLY_SETS_WEEKS; ago > 0; ago -= 1) {
+    const week = localDateString(
+      addLocalDays(parseLocalDate(thisWeek), -7 * ago)
+    );
+    if (first !== null && week >= first) out.push(byWeek.get(week) ?? 0);
+  }
+  return out;
 }
 
 export interface LiftingPageFigures {

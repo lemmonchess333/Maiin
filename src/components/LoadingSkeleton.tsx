@@ -195,16 +195,26 @@ export function LineBar({
   text,
   className,
   as: Tag = "p",
+  thin = false,
 }: {
   /** The classes of the line it stands for: its size, weight, leading. */
   text?: string;
   /** The placeholder's own width and shape. */
   className?: string;
   as?: "p" | "span";
+  /** A slim bar down the middle of the line rather than one that fills it:
+   *  a grey line where words will be, on the flat page (§14bb). The line is
+   *  as tall either way. */
+  thin?: boolean;
 }) {
   return (
     <Tag aria-hidden className={cn(Tag === "span" && "block", "min-w-0", text)}>
-      <WordBar className={className} />
+      <WordBar
+        className={cn(
+          thin && "h-[0.75em] rounded-full align-middle",
+          className
+        )}
+      />
     </Tag>
   );
 }
@@ -528,31 +538,42 @@ function PillRowSkeleton({ count }: { count: number }) {
 }
 
 /**
- * Progress's story while its reads are out (`ProgressStory`): the headline
- * on two lines, its line of evidence, the body's 264 px, which most
- * stories open on, and three rows.
+ * The story Progress opens with, while the page itself is on its way: two
+ * lines of headline, its evidence, and the pair of figures as two plain
+ * shapes. Once the page is here it stands the unlit body in the same
+ * place (`ProgressStory`); the body's drawing is not in the first load.
  */
 export function ProgressStorySkeleton() {
   return (
     <div role="status" aria-label="Loading" data-skeleton="progress-story">
-      <LineBar text="text-hero leading-[1.05]" className="w-4/5" />
-      <LineBar text="text-hero leading-[1.05]" className="w-3/5" />
-      <LineBar text="mt-2 text-base" className="w-11/12" />
-      <Bar className="mx-auto mt-6 h-[264px] w-[300px] max-w-full rounded-2xl" />
-      <div className="mt-4 divide-y divide-border">
-        {[0, 1, 2].map((row) => (
-          <div
-            key={row}
-            className="flex min-h-14 items-center justify-between py-2.5"
-          >
-            <div className="flex-1">
-              <LineBar text="text-base" className="w-2/5" />
-              <LineBar text="text-sm" className="w-3/5" />
-            </div>
-            <LineBar text="text-xl" className="w-20" />
-          </div>
-        ))}
+      <LineBar thin text="text-h1 leading-[1.08]" className="w-4/5" />
+      <LineBar thin text="text-h1 leading-[1.08]" className="w-1/2" />
+      <LineBar thin text="mt-1.5 min-h-[2lh] text-sm" className="w-11/12" />
+      <div className="mt-4 flex justify-center gap-[72px]">
+        <Bar className="h-[206px] w-[36px] rounded-full opacity-60" />
+        <Bar className="h-[206px] w-[36px] rounded-full opacity-60" />
       </div>
+    </div>
+  );
+}
+
+/** The four rows under it, in the rows' own boxes (`AnalyticsGoDeeper`). */
+export function ProgressRowsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" data-skeleton="progress-rows">
+      {[0, 1, 2, 3].map((row) => (
+        <div
+          key={row}
+          className="row-divider flex min-h-[67px] items-center gap-3 py-2.5"
+        >
+          <Bar className="size-[40px] shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <LineBar thin text="text-base leading-snug" className="w-20" />
+            <LineBar thin text="text-xs leading-snug" className="w-28" />
+          </div>
+          <LineBar thin text="text-h3" className="w-16" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -626,16 +647,16 @@ export function ProgressDayOneSkeleton() {
 /**
  * Progress while its page loads, block for block in the overview's own
  * order and rhythm (Pol1): PageShell's title, the Overview / Bests
- * switch, the story, Performance under its heading, then "This period": its
- * heading, the range and the range card, 12 pt apart under a section's
- * extra 16 pt (owner, 28 November 2026). In any other order the whole
+ * switch, the story, the four rows, Performance under its heading, then
+ * "This period": its heading, the range and the range card, 12 pt apart
+ * under a section's extra 16 pt (owner, 28 November 2026). In any other order the whole
  * page reshuffles as it arrives. `historySkeleton.test.tsx` holds the
  * order to History's.
  *
  * `dayOne` is for an account the profile says has no counted session
  * (History's `noCountedSession`): the page then waits in the first-week
- * card's shape, and so does this: the title, the switch, the empty "This
- * period" section's own 16 pt, and the card's placeholder.
+ * card's shape, and so does this: the title, the switch, the card's
+ * placeholder and the four rows.
  */
 export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   return (
@@ -652,15 +673,20 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
       </div>
       {dayOne ? (
         <>
-          <div data-skeleton-for="range" className="pt-4" />
-          <div data-skeleton-for="day-one">
+          <div data-skeleton-for="day-one" className="pt-4">
             <ProgressDayOneSkeleton />
+          </div>
+          <div data-skeleton-for="rows">
+            <ProgressRowsSkeleton />
           </div>
         </>
       ) : (
         <>
           <div data-skeleton-for="story">
             <ProgressStorySkeleton />
+          </div>
+          <div data-skeleton-for="rows">
+            <ProgressRowsSkeleton />
           </div>
           <div data-skeleton-for="performance" className="space-y-2 pt-4">
             <LineBar text="text-h3 font-semibold" className="w-36" />

@@ -178,7 +178,7 @@ takes it.
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
 | `text-display` | 48 px     | 1.00        | Hero KPI figures                                            |
 | `text-hero`    | 36 px     | 1.08        | Train's session card, a race's hero                         |
-| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, onboarding questions)             |
+| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, setup), Progress's headline       |
 | `text-h2`      | 25 px     | 1.20        | Secondary hero titles (Train Up next)                       |
 | `text-h3`      | 20 px     | 1.25        | Page section headings (`SectionHeading` `page`)             |
 | `text-body`    | 17 px     | 1.40        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
@@ -295,8 +295,20 @@ Shadows flip automatically between light drop-shadows and dark lit rims
 one corner, amber on the card that is waiting for the person
 (`AttentionCard`), purple on one that shows the app at work (`card-light`).
 Two pages that are all words, checking the inbox and the health agreement,
-have the purple behind their top (`page-light`). Never behind a figure or on a
-card of the person's data (DS6 stands).
+have the purple behind their top (`page-light`). Never on a card of the
+person's data.
+
+**One figure has a light behind it** (§14bb): the body Progress opens with, soft
+and lilac (`story-light`), and only while its muscles are lit, so it says the
+body is showing something. It comes up with them and is never there while they
+wait. No other hero or figure takes one (DS6 stands).
+
+**A page of several reads shows each as it lands** (§14bb). Every row and card
+waits for its own data, in its own grey shape (`LineBar thin` on the flat page),
+and fades in where that shape was (`part-in`); nothing under it moves. A
+sentence that speaks for two reads waits for both. A read that failed is said
+where its figures would be, with Try again, and past 15 seconds "Taking longer
+than usual" with Reload. Its figures are a dash, never a nought.
 
 Glass (`backdrop-blur-*`) is restricted to floating chrome over scrolling
 content (bottom nav capsule, sheets, toasts) — never data cards — and must
