@@ -332,6 +332,26 @@ describe("the lift line: today's lead lift against last time", () => {
     ).toMatchObject({ detail: "5 kg less than last time", mark: "down" });
   });
 
+  it("says a weight the plan has down on purpose is planned", () => {
+    const line = (weight: number, preDeloadWeight: number) =>
+      liftHeroLine(
+        [{ ...row({ weight }), preDeloadWeight }],
+        "kg",
+        lastOf({ "barbell-row": sets(105, 8, 8, 6) })
+      );
+    expect(line(52.5, 105)).toMatchObject({
+      detail: "52.5 kg less than last time, as planned",
+      mark: "down",
+    });
+    // A record left at the lift's own weight holds nothing down.
+    expect(line(95, 95)).toMatchObject({
+      detail: "10 kg less than last time",
+    });
+    expect(line(107.5, 110)).toMatchObject({
+      detail: "2.5 kg more than last time",
+    });
+  });
+
   it("is the last time Train's row lists, not the plan's own record", () => {
     /* The owner's Pull A (23 Nov 2026): Train's row read "Last: 60 kg ×
        10, 10" while the hero said "7.5 kg less than last time", against

@@ -106,8 +106,11 @@ export function SeasonRail({
               })}
             </div>
             <p
+              /* No larger than 16 px: at twice the text on a 320 px phone
+                 the four names ran into each other and past the card. The
+                 week's own name stands under them at full size. */
               className={cn(
-                "text-xs",
+                "pe-1 text-[length:min(var(--text-xs),16px)] leading-[1.35]",
                 active
                   ? "font-semibold text-running-strong"
                   : "text-muted-foreground"
