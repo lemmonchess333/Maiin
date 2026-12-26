@@ -1054,8 +1054,8 @@
       "last": "form-frames/t-bar-row/1.webp",
       "aspect": "16:9",
       "down": "A person bent over a T-bar with the handle at the chest lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "up": "A person bent over a T-bar with straight arms rows the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
-      "note": ""
+      "up": "A person doing a T-bar row in a strength training guide, leaning forward with straight arms, pulls the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "note": "Refused by the safety filter both ways on 26 December 2026, in two wordings."
     },
     {
       "id": "meadows-row",
@@ -1084,7 +1084,7 @@
       "last": "form-frames/hack-squat/1.webp",
       "aspect": "16:9",
       "down": "A person deep in a hack squat machine, back on the pad, drives the sled up along the rails until the legs are straight, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
-      "up": "A person standing in a hack squat machine with straight legs, back on the pad, lowers the sled along the rails into the deep squat, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
+      "up": "A person standing in a hack squat machine with straight legs, back on the pad, lowers the sled all the way down along the rails into a deep squat, the knees fully bent and the hips below them, stops exactly there as in the last picture and goes no further. The plates ride down with the sled. The frame and rails do not move; the feet stay on the plate.",
       "note": ""
     },
     {
@@ -1112,9 +1112,9 @@
       "tier": 1,
       "first": "form-frames/rear-delt-machine-fly/3.webp",
       "last": "form-frames/rear-delt-machine-fly/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person sitting facing a rear delt machine, seen from behind, lets the handles come together in front, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
-      "up": "A person sitting facing a rear delt machine, seen from behind, opens both arms wide until they are in line with the shoulders, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "up": "A person sitting facing a rear delt machine, seen from behind, opens both arms wide until they are in line with the shoulders, stops exactly there as in the last picture and goes no further. The cable pulls the top plates of the weight stack up off the rest as the handles open. The whole machine stays in view; its frame and seat do not move. The torso and legs do not move.",
       "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
     },
     {

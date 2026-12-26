@@ -36,10 +36,7 @@ const { values } = parseArgs({ options: { review: { type: "string" } } });
  *  one between the other's stills would turn the lifter round, or teach a
  *  range the steps under it do not describe. */
 const KEEPS_FRAMES: Readonly<Record<string, string>> = {
-  "barbell-row": "clip shows a hand that was redrawn on 25 December 2026",
   deadlift: "clip from the front, guide from behind",
-  "inverted-row": "clip shows a hand that was redrawn on 25 December 2026",
-  "romanian-deadlift": "clip shows a hand that was redrawn on 25 December 2026",
   "trap-bar-deadlift": "clip shows the bar as it was before 24 December 2026",
 };
 
