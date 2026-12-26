@@ -867,8 +867,14 @@ export function getRaceGoalPlannerState(
       shortLine ??
       `Full Base → Build → Taper → Race progression for your ${lower}.${shortBaseLine}${peakLine}`;
     ctaLabel = "Save race plan";
-  } else if (status === "compressed" && plan.blockInputs?.readyShort) {
-    // B4: they already run what the full plan would have reached by now.
+  } else if (
+    status === "compressed" &&
+    plan.blockInputs?.readyShort &&
+    held.quality > 0
+  ) {
+    // B4: they already run what the full plan would have reached by now. Not
+    // where the last race's recovery takes every week before the taper: a
+    // half six weeks after a marathon holds no faster run to keep.
     statusTitle = "Short runway";
     statusDescription = `${shortLine ? `${shortLine} ` : ""}${weeksOut} weeks is short, and your running is already where a full ${lower} plan would be by now. The plan keeps its faster runs.`;
     ctaLabel = "Save race plan";

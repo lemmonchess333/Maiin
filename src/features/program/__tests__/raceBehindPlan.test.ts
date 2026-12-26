@@ -214,6 +214,46 @@ describe("the race a new plan eases back from", () => {
     expect(line(afterRace({ status: "skipped" }))).not.toContain("log it");
     expect(line(afterRace(RUN_IT))).toContain("Runs stay easy until");
   });
+
+  it("does not say a plan keeps faster runs that the recovery leaves none of", () => {
+    // Done by hand, so no saved run says "race", and a tempo two weeks before
+    // it reads as a runner ready for a short run-up (B4).
+    const runs = [1, 2, 3, 4].flatMap((week) =>
+      [0, 1, 3, 6].map((d) => ({
+        date: plus(-7 * week + d + 1),
+        duration: (d === 6 ? 90 : 50) * 60,
+        distance: (d === 6 ? 90 : 50) * 180,
+        activityType: d === 1 ? "tempo" : d === 6 ? "long" : "easy",
+      }))
+    );
+    const half = { ...RACE, distance: "half" as const, targetDate: plus(42) };
+    const said = getRaceGoalPlannerState({
+      distance: half.distance,
+      targetDate: half.targetDate,
+      currentDate: plus(1),
+      liftDays: 0,
+      weeklyRunDays: 4,
+      tuning: DEFAULT_RUN_TUNING,
+      recentLayoff: "none",
+      runningBaseline: {
+        version: 1,
+        experience: "regular",
+        weeklyMinutes: 170,
+        longestRunMinutes: 60,
+        confirmedAt: plus(1),
+        source: "recorded",
+      },
+      recentRuns: runs,
+      existingState: afterRace(RUN_IT),
+    });
+    expect(
+      said.wholeWeeks
+        .flat()
+        .filter((run) => run.type === "tempo" || run.type === "intervals")
+    ).toEqual([]);
+    expect(said.statusDescription).toContain("No tempo or intervals.");
+    expect(said.statusDescription).not.toContain("keeps its faster runs");
+  });
 });
 
 describe("changing your mind in the weeks after a marathon", () => {
