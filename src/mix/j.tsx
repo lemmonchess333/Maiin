@@ -1,6 +1,6 @@
 /** Mockup only: import results, forgot password, the health agreement (studies 98 to 100). */
 import type { ComponentType, ReactNode } from "react";
-import { Check, ChevronLeft, ExternalLink, FileWarning, HeartPulse, Mail, MailCheck, RefreshCw, Shield, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink, History, Inbox as Tray, FileWarning, HeartPulse, Mail, MailCheck, RefreshCw, Shield, X } from "lucide-react";
 import { BodyWeightIcon, FoodIcon, LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import BrandMark from "@/components/ui/BrandMark";
 import { HEALTH_CONSENT_COPY as HC, HEALTH_CONSENT_DECLINED_COPY as NO } from "@/lib/healthConsent";
@@ -266,5 +266,110 @@ export const SJhcno = () => (
     <Top />
     <h1 className="mt-3 text-[2.0625rem] font-bold leading-tight">{NO.title}</h1>
     <p className="mt-3 text-pretty text-[1.0625rem] leading-snug text-muted-foreground">{NO.body}</p>
+  </Phone>
+);
+
+/* ---------- The studies' own layouts, with what they were missing ---------- */
+const Link = ({ children }: { children: ReactNode }) => <span className="font-semibold text-lifting-strong">{children}</span>;
+export const SJimp2 = () => (
+  <Phone
+    foot={
+      <>
+        <Button>Choose other files</Button>
+        <p className="flex min-h-[44px] items-center justify-center text-[1.0625rem]">
+          <Link>Done</Link>
+        </p>
+      </>
+    }
+  >
+    <Bar title="Import results" />
+    <Card className="relative mt-5 overflow-hidden p-4">
+      <span className="absolute inset-0 bg-[radial-gradient(130%_150%_at_85%_0%,hsl(var(--success)/.2),hsl(var(--success)/.05)_70%)]" />
+      <p className="relative text-[0.9375rem] font-semibold text-success-strong">Run files</p>
+      <p className="relative mt-1.5 flex flex-wrap items-baseline gap-x-2 text-[2.75rem] font-bold leading-none tabular-nums">
+        8 of 10 <span className="text-[1.25rem] font-semibold text-muted-foreground">imported</span>
+      </p>
+      <div className="relative mt-4 flex gap-[5px]">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className="h-[17px] flex-1 rounded-[5px]" style={{ background: i > 7 ? HATCH : "hsl(var(--success))" }} />
+        ))}
+      </div>
+      <p className="relative mt-3.5 text-[0.9375rem] text-muted-foreground">Your 8 runs are in your history now.</p>
+    </Card>
+    <div className="mb-2.5 mt-6 flex flex-wrap items-baseline justify-between gap-x-3">
+      <h2 className="text-[1.25rem] font-bold leading-tight">Skipped files</h2>
+      <span className="text-[0.875rem] text-muted-foreground">2 files</span>
+    </div>
+    <Card className="px-3.5 py-0.5">
+      {LEFT.map(([f, why]) => (
+        <div key={f} className="[overflow-wrap:anywhere] [&+div]:border-t [&+div]:border-border">
+          <R I={FileWarning} tone="warn" name={f} sub={why} />
+        </div>
+      ))}
+    </Card>
+    <Card className="mt-3 px-3.5 py-0.5">
+      <R I={History} tone="ok" name="Training history" sub="See your 8 imported runs" right={<ChevronRight className="size-[18px] text-muted-foreground" />} />
+    </Card>
+  </Phone>
+);
+export const SJpw2 = () => (
+  <Phone glow={SKY} foot={<Button>Back to sign in</Button>}>
+    <Bar title="Sign in" back />
+    <Big I={MailCheck} />
+    <h2 className="mt-7 text-center text-[2rem] font-bold leading-tight">Check your inbox</h2>
+    <p className="mx-auto mt-2 max-w-[20.5rem] text-pretty text-center text-[1.0625rem] leading-snug text-muted-foreground">If an account exists for this address, a reset link is on its way.</p>
+    <Card className="mt-6 flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+      <Mail className="size-[21px] shrink-0" />
+      <p className="min-w-[min(100%,8rem)] flex-1 text-[1.0625rem] font-semibold [overflow-wrap:anywhere]">alex@example.com</p>
+      <span className="ml-auto text-[1rem]">
+        <Link>Edit</Link>
+      </span>
+    </Card>
+    <Card className="mt-3 px-3.5 py-0.5">
+      <R I={Tray} tone="lift" name="Check your spam folder" sub="The message can take a few minutes." />
+      <R I={RefreshCw} tone="lift" name="Need another link?" sub="Tap to send it again." right={<ChevronRight className="size-[18px] text-muted-foreground" />} />
+    </Card>
+    <p className="mt-4 text-center text-[0.9375rem] text-muted-foreground">You can close this screen while you wait.</p>
+  </Phone>
+);
+const Plain = ({ I, title, children }: { I: ComponentType<{ className?: string; strokeWidth?: number }>; title: string; children: ReactNode }) => (
+  <div className="mt-5">
+    <h2 className="flex items-center gap-2.5 text-[1.125rem] font-bold leading-tight">
+      <I className="size-[21px] shrink-0 text-lifting-strong" /> {title}
+    </h2>
+    <p className="mt-1.5 text-[1rem] leading-snug">{children}</p>
+  </div>
+);
+export const SJhc2 = () => (
+  <Phone
+    glow={LIGHT}
+    foot={
+      <>
+        <Button>{HC.agree}</Button>
+        <Button quiet>{HC.decline}</Button>
+      </>
+    }
+  >
+    <Top />
+    <h1 className="mt-4 text-[2.0625rem] font-bold leading-tight">{HC.title}</h1>
+    <Card className="mt-4 flow-root px-4 pb-4">
+      <div className="-mt-1 flow-root">
+        <Plain I={HeartPulse} title="What Tropos stores">
+          {HC.stored}
+        </Plain>
+      </div>
+    </Card>
+    <Plain I={Shield} title="How it’s used">
+      {HC.use}
+    </Plain>
+    <Plain I={RefreshCw} title="How to withdraw">
+      {HC.withdraw.replace("Settings › Account", "Settings\u00a0› Account")}
+    </Plain>
+    <p className="mt-4 flex items-center gap-1.5 text-[1rem]">
+      <Link>{HC.policy}</Link> <ExternalLink className="size-[16px]" />
+    </p>
+    <p className="mt-3 text-[0.875rem] leading-snug text-muted-foreground">
+      {USAGE_ANALYTICS_NOTICE.replace("Settings › Social", "Settings\u00a0› Social")} <Link>{USAGE_ANALYTICS_TURN_OFF}</Link>
+    </p>
   </Phone>
 );
