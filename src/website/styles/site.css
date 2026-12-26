@@ -27,8 +27,29 @@
 /* The cover face's letters, 11 kB, fetched where a page names a session. */
 @import "../../styles/archivo-cover.css";
 
+/* What a page is drawn in until Barlow arrives: Arial, which a phone and a
+   computer both have (Liberation Sans is Linux's copy, the same widths),
+   made as wide as Barlow is over the site's own words. Nearly every line
+   then breaks in the same place in both, so the page stays still as Barlow
+   comes (`fontJumpProblems` in scripts/website/siteChecks.ts). */
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 400;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 104%;
+}
+@font-face {
+  font-family: "Barlow Fallback";
+  font-weight: 700;
+  src:
+    local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 99%;
+}
+
 /* What the app does for a phone's screen and a browser does by itself. */
 html:root {
+  --font-sans:
+    "Barlow", "Barlow Fallback", ui-sans-serif, system-ui, sans-serif;
   /* The app keeps 44px clear under an iPhone's status bar where the
      browser reports none; Safari's own bar is already above this page. */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -37,6 +58,7 @@ html:root {
   scroll-padding-top: 0;
 }
 html:root body {
+  font-family: var(--font-sans);
   overscroll-behavior-y: auto;
   font-size: 17px;
   line-height: 26px;

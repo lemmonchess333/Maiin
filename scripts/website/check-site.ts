@@ -8,7 +8,7 @@
  *   words printed over words, or a picture that did not load;
  * - a page over its budget of script, styles, fonts or first pictures, one
  *   that asks another host for anything, or one whose content jumps as it
- *   arrives (`siteChecks.ts`);
+ *   arrives, or as its fonts come late (`siteChecks.ts`);
  * - a page that says nothing without a script, that moves with Reduce
  *   Motion on, or whose header, week and price card cannot be worked by
  *   keyboard;
@@ -37,6 +37,7 @@ import {
 import {
   axeProblems,
   budgetProblems,
+  fontJumpProblems,
   keyboardProblems,
   reducedMotionProblems,
   scriptlessProblems,
@@ -63,7 +64,15 @@ const PAGES = SITE_PAGES.map((page) => page.path).filter(
 );
 const WIDTHS = [320, 393, 768, 1440];
 const heightOf = (width: number) =>
-  width === 1440 ? 900 : width === 768 ? 1024 : width === 393 ? 852 : 568;
+  width === 1440
+    ? 900
+    : width === 1280
+      ? 800
+      : width === 768
+        ? 1024
+        : width === 393
+          ? 852
+          : 568;
 const HOME_TITLE = sitePage("home").title;
 /** A shared post's page names the post, not the website (WebsiteRoutes). */
 const POST_TITLE = "Tropos";
@@ -330,6 +339,14 @@ try {
       ).catch((error) => ({ problems: orThrown(error), line: "not measured" }));
       report(`budget ${width} ${path}: ${line}`, problems);
     }
+    // A laptop's width too: the largest words are at their widest there.
+    for (const width of [320, 393, 1280])
+      report(
+        `late fonts ${width} ${path}`,
+        await inWindow(width, {}, (page) =>
+          fontJumpProblems(page, ORIGIN, path)
+        ).catch(orThrown)
+      );
     for (const width of [393, 1440])
       report(
         `axe ${width} ${path}`,

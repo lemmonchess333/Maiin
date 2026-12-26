@@ -1,5 +1,8 @@
 @layer components {
   .plan-distance {
+    /* A word to a line. "Half marathon" never fits on one in the cover face
+       and does in the face before it, so the page jumped as it came. */
+    width: min-content;
     margin: 8px 0 12px -0.02em;
     font-size: clamp(44px, 15vw, 200px);
     line-height: 0.92;

@@ -30,6 +30,11 @@ const BUDGET = {
   homePictures: 210,
   /** How far content may jump while a page arrives and is scrolled. */
   shift: 0.02,
+  /** The same with every font held back, which only a slow connection sees.
+   *  A line here and there still breaks elsewhere in the face before
+   *  Barlow (0.03 at most when this was set); a headline that does so is
+   *  0.1 and up. */
+  fontShift: 0.05,
 };
 
 /** How tall a page may be before it says so: a warning, not a failure. */
@@ -47,16 +52,9 @@ const LEGAL = ["/privacy", "/terms"];
 /** The pages that sign a person in, whose sign-in may load. */
 const SIGNS_IN = ["/pro/buy", "/account"];
 
-export async function budgetProblems(
-  page: Page,
-  origin: string,
-  path: string,
-  refused: readonly string[]
-): Promise<{ problems: string[]; line: string }> {
-  const width = page.viewportSize()?.width ?? 0;
-  const responses: Response[] = [];
-  page.on("response", (response) => responses.push(response));
-  await page.addInitScript(() => {
+/** Adds up how far a page's content jumps, from its first moment. */
+const countShifts = (page: Page) =>
+  page.addInitScript(() => {
     const at = window as unknown as { siteShift: number };
     at.siteShift = 0;
     new PerformanceObserver((list) => {
@@ -67,6 +65,57 @@ export async function budgetProblems(
         if (!entry.hadRecentInput) at.siteShift += entry.value;
     }).observe({ type: "layout-shift", buffered: true });
   });
+const shiftSoFar = (page: Page) =>
+  page.evaluate(() => (window as unknown as { siteShift: number }).siteShift);
+
+/**
+ * How far a page jumps on a slow connection: it is drawn whole in the
+ * fallback face first, then Barlow comes, and the cover face last. A line
+ * that breaks elsewhere in the new letters moves all that is under it.
+ */
+export async function fontJumpProblems(
+  page: Page,
+  origin: string,
+  path: string
+): Promise<string[]> {
+  await countShifts(page);
+  const held: { cover: boolean; go: () => Promise<void> }[] = [];
+  let holding = true;
+  await page.route("**/*.woff2", (route) => {
+    if (!holding) return route.continue();
+    held.push({
+      cover: route.request().url().includes("archivo"),
+      go: () => route.continue(),
+    });
+  });
+  const settle = () => page.waitForTimeout(250);
+  await page.goto(origin + path, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.fonts.status === "loading");
+  await settle();
+  for (const cover of [false, true]) {
+    if (cover) holding = false;
+    await Promise.all(held.filter((f) => f.cover === cover).map((f) => f.go()));
+    await settle();
+  }
+  await page.evaluate(() => document.fonts.ready);
+  await settle();
+  const shift = await shiftSoFar(page);
+  const budget = LEGAL.includes(path) ? 0.15 : BUDGET.fontShift;
+  return shift > budget
+    ? [`its content jumps by ${shift.toFixed(3)} as its fonts arrive`]
+    : [];
+}
+
+export async function budgetProblems(
+  page: Page,
+  origin: string,
+  path: string,
+  refused: readonly string[]
+): Promise<{ problems: string[]; line: string }> {
+  const width = page.viewportSize()?.width ?? 0;
+  const responses: Response[] = [];
+  page.on("response", (response) => responses.push(response));
+  await countShifts(page);
   await page.goto(origin + path, { waitUntil: "networkidle" });
 
   const size = { script: 0, shared: 0, own: 0, fonts: 0, pictures: 0 };
@@ -95,9 +144,7 @@ export async function budgetProblems(
     }
     return document.documentElement.scrollHeight;
   });
-  const shift = await page.evaluate(
-    () => (window as unknown as { siteShift: number }).siteShift
-  );
+  const shift = await shiftSoFar(page);
 
   const problems: string[] = [];
   const over = (what: string, bytes: number, budget: number) => {
