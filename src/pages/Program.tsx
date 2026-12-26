@@ -33,7 +33,7 @@ import {
   weekAfterNextLine,
   weeksToNextRace,
 } from "@/features/program/afterRace";
-import { useAuth, useUidForStorageKey } from "@/lib/auth";
+import { useAuth, type UserProfile, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
@@ -174,7 +174,6 @@ function ProgramInner() {
   } = program;
   const { profile, refreshProfile } = useAuth();
   const todayKey = useLocalDateKey();
-  const todayWeekday = parseLocalDate(todayKey).getDay();
   const inFlight = useSessionsInFlight(profile?.uid);
   useRunFitnessAutoDerive();
   useRacePredictionCapture(programState);
@@ -445,11 +444,7 @@ function ProgramInner() {
   });
 
   if (loading) {
-    return (
-      <TrainSkeleton
-        tallCard={rememberedTrainCard(profile, todayWeekday) === "tall"}
-      />
-    );
+    return <TrainLoading profile={profile} todayKey={todayKey} />;
   }
 
   if (!programState || !prescription) {
@@ -1182,7 +1177,7 @@ function ProgramInner() {
       {opensHere && (
         <TrainCardKeeper
           uid={storageUid}
-          weekday={todayWeekday}
+          todayKey={todayKey}
           card={hasLiftOnView && !liftSecondaryOnDoubleDay ? "short" : "tall"}
         />
       )}
@@ -1633,18 +1628,33 @@ function LighterWeekOfferKeeper({
   return null;
 }
 
+const weekdayOf = (dateKey: string) => parseLocalDate(dateKey).getDay();
+
+/** Train's placeholder, its card as tall as the one this weekday opened on
+ *  last time. */
+function TrainLoading({
+  profile,
+  todayKey,
+}: {
+  profile: UserProfile | null;
+  todayKey: string;
+}) {
+  const card = rememberedTrainCard(profile, weekdayOf(todayKey));
+  return <TrainSkeleton tallCard={card === "tall"} />;
+}
+
 /** Keeps which card Train opened on, for its placeholder the next time. */
 function TrainCardKeeper({
   uid,
-  weekday,
+  todayKey,
   card,
 }: {
   uid: string;
-  weekday: number;
+  todayKey: string;
   card: "short" | "tall";
 }) {
   useEffect(() => {
-    keepTrainCard(uid, weekday, card);
-  }, [uid, weekday, card]);
+    keepTrainCard(uid, weekdayOf(todayKey), card);
+  }, [uid, todayKey, card]);
   return null;
 }
