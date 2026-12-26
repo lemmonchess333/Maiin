@@ -96,7 +96,8 @@ plan's ordinary week, and never returns less than the lift days gave.
 Losing 0.5 kg a week takes 550 kcal off the day, more than a quiet day's
 moving about, so a pace picked in setup can leave the target under resting
 burn. `src/lib/lowTarget.ts` decides who that is, and Food and Settings,
-Nutrition say it in one plain line with the slower pace one tap away.
+Nutrition say it in one plain line with the slower pace one tap away. On Food
+it is a card under the diary, where the other offers are (§14ay).
 
 - **No floor at resting burn.** It is a comparison of two estimates, and a
   floor there would refuse 0.5 kg a week to most people who train little.

@@ -6,13 +6,15 @@ import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useLowTargetOffer } from "@/hooks/useLowTargetOffer";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { Button } from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 
 /**
  * Food's quiet line for a target under what the person uses at rest
  * (`lowTarget.ts`): the fact, the slower pace, and "Keep this pace", which
- * takes the line away for good at that pace, here and in Settings. Plain text
- * on the page, not a card and not a warning. `children` is what stands here
- * with nothing to say, once that is known.
+ * takes the line away for good at that pace, here and in Settings. It stands
+ * under the diary with the other offers (§14ay), on their card, with no
+ * heading and no colour: a fact, not a warning. `children` is what stands
+ * here with nothing to say, once that is known.
  */
 export default function LowTargetLine({
   targets,
@@ -30,13 +32,12 @@ export default function LowTargetLine({
     resolveBodyWeightUnit(profile?.preferredWeightUnit)
   );
   return (
-    <div className="mt-3 px-2">
-      <p className="text-center text-xs text-muted-foreground text-pretty">
-        {words.line}
-      </p>
-      <div className="mt-1 flex flex-wrap justify-center gap-2">
+    <Card tone="flat">
+      <p className="text-sm text-muted-foreground text-pretty">{words.line}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="ghost"
+          className="flex-auto min-w-[min(8rem,100%)]"
           onClick={() => {
             haptic("light");
             void keep();
@@ -46,6 +47,7 @@ export default function LowTargetLine({
         </Button>
         <Button
           variant="secondary"
+          className="flex-auto min-w-[min(8rem,100%)]"
           onClick={() => {
             haptic("medium");
             void accept();
@@ -54,6 +56,6 @@ export default function LowTargetLine({
           {words.accept}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }
