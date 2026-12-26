@@ -97,7 +97,9 @@ vi.mock("@/components/food/FoodHeroCard", () => ({ default: () => null }));
 vi.mock("@/components/food/HeroDrillDownSheet", () => ({
   default: () => null,
 }));
-vi.mock("@/components/food/FoodTimeline", () => ({ default: () => null }));
+vi.mock("@/components/food/FoodTimeline", () => ({
+  default: () => <div data-testid="diary" />,
+}));
 vi.mock("@/components/ManualFoodLogger", () => ({
   ManualFoodLogger: () => null,
 }));
@@ -185,6 +187,11 @@ describe("Food: what fits the rest of today", () => {
     // The wheel says what is left; the row says whose foods these are.
     expect(row).toHaveTextContent("1 food you’ve logged before");
     expect(row).not.toHaveTextContent("700 kcal");
+    // Under the diary, so the day's meals start on the first screen.
+    expect(
+      screen.getByTestId("diary").compareDocumentPosition(row!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
     fireEvent.click(row!);
 
     const sheet = await screen.findByRole("dialog", { name: "What fits" });

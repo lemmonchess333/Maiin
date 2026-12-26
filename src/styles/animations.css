@@ -500,7 +500,8 @@
   .photo-hero::after,
   .photo-hero__photo,
   .photo-hero__photo::before,
-  .photo-hero__photo::after {
+  .photo-hero__photo::after,
+  .photo-hero__cut {
     transition-property: none !important;
   }
 }

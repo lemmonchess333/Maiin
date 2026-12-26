@@ -2,7 +2,7 @@
  * The activity level offer on Food (whole-app grill Q31): the card, and
  * where it is drawn. The web never reads steps and never shows it; on the
  * phone it shows for any account on the formula's target, with no
- * number of its own and outside a race taper, under the wheel, today only.
+ * number of its own and outside a race taper, under the diary, today only.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

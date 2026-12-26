@@ -134,6 +134,7 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({

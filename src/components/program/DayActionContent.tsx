@@ -434,7 +434,8 @@ export default function DayActionContent({
         ...runDoseLine(
           selectedRunTemplate,
           longRunPaceSPerKm(profile, programState?.runPlan),
-          plannedIntervalPaceSPerKm(profile?.runFitness)
+          plannedIntervalPaceSPerKm(profile?.runFitness),
+          unit
         )
           .split(" · ")
           .filter(Boolean),

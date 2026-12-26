@@ -123,6 +123,7 @@ vi.mock("@/lib/auth", () => ({
     updateProfile: vi.fn(),
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: true, isInTrial: false, trialDaysLeft: 0 }),

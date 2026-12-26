@@ -60,7 +60,7 @@ import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
-import { aboutMinutes, liftHeroLine } from "@/lib/homeHero";
+import { aboutMinutes, liftCardNote, liftHeroLine } from "@/lib/homeHero";
 import { liftPhoto } from "@/lib/homePhotos";
 import { muscleGroupsOf } from "@/lib/todaySession";
 import { resolveLiftUnit } from "@/lib/liftLoad";
@@ -625,9 +625,6 @@ export default function LiftSessionView({
     selectedWorkout && generatedDayType(selectedWorkout.dayName)
       ? { category: null, title: weekDayNames[idx] }
       : liftDayTitle(selectedWorkout?.dayName ?? "");
-  /* Which lift the day opens with, for the line under its name: the main
-     lift, unless the person has moved another to the top. */
-  const sessionFirstLift = selectedWorkout?.exercises[0]?.name;
   const sessionStatusLabel = LIFT_DAY_STATUS_LABEL[status];
   /* Home's photograph of the same session (`LiftCTACard`). */
   const sessionPhoto = liftPhoto({
@@ -648,16 +645,22 @@ export default function LiftSessionView({
     easier: startable && !!easierRecommendation?.recommended,
   });
 
-  // The session card's line, Home's (`liftHeroLine`), for a day still to
-  // train; a done or missed day is its record, not a prescription. Last
-  // time is the one the rows below list (`lastSetsOf`).
+  // What the session card says under the day's name, for a day still to
+  // train; a done or missed day is its record, not a prescription. The
+  // small card of a double day has Home's numbers line (`liftHeroLine`). On
+  // the photograph the main lift's weight and last time are the first row
+  // of the list, which starts right under it, so the card says only a first
+  // session's step, or why the weight goes back up (`liftCardNote`, §14ay).
+  // Last time is the one the rows below list (`lastSetsOf`).
+  const toTrain = status !== "completed" && !missed ? selectedWorkout : null;
+  const liftUnit = resolveLiftUnit(profile?.liftingWeightUnit);
   const sessionLine =
-    selectedWorkout && status !== "completed" && !missed
-      ? liftHeroLine(
-          selectedWorkout.exercises,
-          resolveLiftUnit(profile?.liftingWeightUnit),
-          lastSetsOf
-        )
+    toTrain && secondarySession
+      ? liftHeroLine(toTrain.exercises, liftUnit, lastSetsOf)
+      : null;
+  const cardNote =
+    toTrain && !secondarySession
+      ? liftCardNote(toTrain.exercises, liftUnit, lastSetsOf)
       : null;
 
   /* A new day comes in 16 px from the side it was reached from, over
@@ -728,21 +731,8 @@ export default function LiftSessionView({
                     />
                   ) : undefined
                 }
-                /* Home's numbers line for the same session: the main
-                   lift's weight and reps against last time, or a first
-                   session's step (DS4). The first lift is the list's first
-                   row, and the line is the reading Home gives. A day
-                   without the line (no exercises) still names its first
-                   lift. */
                 line={sessionLine}
-                description={
-                  !sessionLine &&
-                  sessionFirstLift &&
-                  status !== "completed" &&
-                  !missed
-                    ? `Starts with ${sessionFirstLift}`
-                    : undefined
-                }
+                description={cardNote ?? undefined}
                 meta={
                   status === "completed" || missed
                     ? []
