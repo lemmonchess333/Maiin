@@ -290,6 +290,16 @@
   }
 }
 
+@keyframes session-breath {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
 @keyframes answer-saved {
   from {
     opacity: 0;
@@ -492,6 +502,10 @@
   /* A waiting card's mark turning to its tick. */
   .tick-in {
     animation: tick-in 240ms var(--ease-out) both;
+  }
+  /* A run still going, on the bar over the tabs: its icon breathes. */
+  .session-breath {
+    animation: session-breath 1.5s ease-in-out infinite;
   }
   /* Accept turning into its tick, out over the button beside it (the
      inbox, §14bb). */

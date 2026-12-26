@@ -146,6 +146,42 @@
     brightness(1.1);
 }
 
+/* The session that waits, over the tabs (`ActiveSessionMiniBar`, §14bc):
+   the tab bar's own curve and edge, but solid. On glass, the diary's words
+   showed through the bar's. */
+.session-bar {
+  /* Half its height, so a capsule, and still these corners once large text
+     has made it taller. */
+  border-radius: 31px;
+  background-color: var(--surface-solid);
+  box-shadow: var(--ds-shadow-nav);
+}
+.dark .session-bar {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.1) 0%,
+    rgb(255 255 255 / 0.03) 48%,
+    rgb(255 255 255 / 0.05) 100%
+  );
+  box-shadow:
+    var(--ds-shadow-nav),
+    inset 0 1px 0.5px rgb(255 255 255 / 0.18),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.1);
+}
+/* Its icon's breath (`animations.css`), nothing without motion. */
+.session-breath {
+  opacity: 0;
+}
+/* The page going out behind it, so no row is cut in half by its edge. */
+.session-fade {
+  height: calc(var(--page-bottom-pad) + 32px);
+  background-image: linear-gradient(
+    to top,
+    hsl(var(--background)) 45%,
+    transparent
+  );
+}
+
 .bottom-nav-link--active {
   color: var(--nav-active-foreground);
 }
