@@ -378,6 +378,19 @@ durations (pinned by `motionCurves.test.ts`):
 - State arriving on initial mount stands still (`PageShell` uses `initial={false}`); animate changes caused by user action or content replacing a skeleton (`ArrivalFade`). Charts animate once per visit via `useChartEntrance` (never Recharts' rAF loop).
 - Honour `prefers-reduced-motion`: gate opacity, `pathLength`, stroke offsets, and count-ups with `useReducedMotion` / `useMotionSafe`.
 
+### Launch and Home
+
+Use the same rounded T as the app icon. The stem pushes the bar up once
+with a soft violet light at the join. Keep the artwork large through the
+first part of the turn, then land on the 22 px mark before the Home date.
+Match the header text over the photograph, white on dark and near black
+in daylight. Sport colour goes on the session. This holds on lift, run,
+mixed and rest days. Never add a loading delay for the animation.
+
+Fade in place with Reduce Motion. A screen that cannot show Home never
+waits for the mark. The diary can finish loading after the training card
+is visible. Keep the original full-page timing for comparisons.
+
 ### Haptics (`src/lib/haptic.ts` & `TroposHapticsPlugin.swift`)
 
 - Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"setLogged"`, `"newBest"`, `"restOver"`, `"finish"`). Never pass raw millisecond numbers or arrays.

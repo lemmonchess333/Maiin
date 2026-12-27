@@ -1516,6 +1516,19 @@ html[data-launch="light"] .launch-splash {
 .launch-splash-body {
   position: relative;
 }
+/* A single soft light behind the join. No image, blur or extra hold.
+   The first native and static web frames still show just the bar. */
+.launch-splash-light {
+  position: absolute;
+  inset: -140%;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at 50% 47%,
+    hsl(var(--launch-mark) / 0.32),
+    hsl(var(--launch-mark) / 0.09) 35%,
+    transparent 68%
+  );
+}
 .launch-splash-stem {
   position: absolute;
   inset: 0;
@@ -1530,7 +1543,7 @@ html[data-launch="light"] .launch-splash {
 }
 /* While the launch mark flies into Home's header, the header's own mark
    waits under it, so the page never shows two. */
-html.launching [data-brand-mark] {
+html.launching [data-launch-home] [data-brand-mark] {
   opacity: 0;
 }
 

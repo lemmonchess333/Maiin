@@ -1,6 +1,6 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -522,8 +522,18 @@ function AppRoutes() {
     };
   }, [uid]);
 
+  // Keep one splash mounted across the three branches. Only look for
+  // Home if the router can actually show it. A consent or deletion
+  // screen at "/" has no Home header and must never wait for one.
+  const withLaunch = (page: ReactNode) => (
+    <>
+      <LaunchSplash loading={loading} homeEligible={appReady} />
+      {page}
+    </>
+  );
+
   if (loading) {
-    return (
+    return withLaunch(
       <div className="min-h-screen bg-background flex items-center justify-center">
         {CONNECTED_TRAINING_RELEASED && watchAccountCleanup ? (
           /* AuthProvider holds the next account back until the last one's
@@ -552,7 +562,7 @@ function AppRoutes() {
   }
 
   if (!user) {
-    return (
+    return withLaunch(
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -589,7 +599,7 @@ function AppRoutes() {
     );
   }
 
-  return (
+  return withLaunch(
     <Suspense fallback={<PageLoader />}>
       <MotionRoot>
         <SignedInRoutes
@@ -1319,7 +1329,6 @@ function App() {
               <ToastProvider />
               <SignedInRootOverlays />
               <RevenueCatIdentity />
-              <LaunchSplash />
               <AppRoutes />
             </BackDismissProvider>
           </AuthProvider>

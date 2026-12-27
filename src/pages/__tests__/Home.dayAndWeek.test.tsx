@@ -491,8 +491,7 @@ afterEach(() => {
 });
 
 describe("Home — tells the launch animation when its content is in", () => {
-  // LaunchSplash sets its mark down on Home's header only once this is
-  // there, so it reveals today's session and food, not their placeholders.
+  const training = () => document.querySelector('[data-launch-home="ready"]');
   const ready = () => document.querySelector("[data-page-ready]");
 
   it("once the meals and the programme have loaded", () => {
@@ -504,12 +503,14 @@ describe("Home — tells the launch animation when its content is in", () => {
     h.mealsLoading = true;
     renderHome();
     expect(ready()).toBeNull();
+    expect(training()?.querySelector("[data-brand-mark]")).toBeTruthy();
   });
 
   it("not while the programme is loading", () => {
     h.programLoading = true;
     renderHome();
     expect(ready()).toBeNull();
+    expect(training()).toBeNull();
   });
 });
 
@@ -541,6 +542,7 @@ describe("Home — the date follows the clock", () => {
   it("keeps the mark and the date on one line", () => {
     const { container } = renderHome();
     const mark = container.querySelector("[data-brand-mark]")!;
+    expect(mark).toHaveClass("h-[22px]", "text-foreground");
     const together = mark.parentElement!;
     expect(together.className.split(" ")).toContain("whitespace-nowrap");
     expect(together.className).not.toContain("flex-wrap");
