@@ -21,12 +21,8 @@ import { BottomSheet, SheetDisc } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { buttonClasses, optionTile } from "@/components/ui/buttonClasses";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import {
-  distanceIn,
-  shortDistanceIn,
-  shortDistanceUnitLabel,
-  type DistanceUnit,
-} from "@/lib/distanceUnits";
+import { distanceToMetres, type DistanceUnit } from "@/lib/distanceUnits";
+import { distanceBelowGoalLabel, nearDistanceLabel } from "@/lib/runLabels";
 import { EASE_OUT, EASE_OUT_CSS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { formatChallengeValue } from "./challengeFormat";
@@ -62,14 +58,20 @@ function progressDistance(km: number, { unit, medals }: SetProps) {
   const shown = distance(km, unit);
   const next = TIERS.find((t) => medals[t].goal > km);
   return next && shown === distance(medals[next].goal, unit)
-    ? `${distanceIn(km * 1000, unit).toFixed(2)} ${unit}`
+    ? distanceBelowGoalLabel(
+        distanceToMetres(km, "km"),
+        distanceToMetres(medals[next].goal, "km"),
+        unit
+      )
     : shown;
 }
 
 // A few metres short is still short, even when a tenth rounds to zero.
 function remaining(km: number, unit: DistanceUnit) {
-  if (distanceIn(km * 1000, unit) >= 0.1) return distance(km, unit);
-  return `${Math.max(1, Math.round(shortDistanceIn(km * 1000, unit)))} ${shortDistanceUnitLabel(unit)}`;
+  const metres = distanceToMetres(km, "km");
+  return metres >= distanceToMetres(0.1, unit)
+    ? distance(km, unit)
+    : nearDistanceLabel(metres, unit, "", 1);
 }
 
 function statusLine(

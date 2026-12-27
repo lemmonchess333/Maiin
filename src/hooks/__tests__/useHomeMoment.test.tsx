@@ -3,7 +3,8 @@
  * without. What the row is and says are `homeMoment.test.ts`'s.
  */
 import { restoreRealTimers } from "@/test/fakeTimers";
-import { act, renderHook } from "@testing-library/react";
+import { Activity } from "react";
+import { act, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UserProfile } from "@/lib/auth";
 import type { Workout } from "@/lib/savedWorkouts";
@@ -14,6 +15,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { keepReward } from "@/lib/lastReward";
+import { firstWeek } from "@/lib/firstWeek";
 import { rememberRecapSeen } from "@/lib/recapSeen";
 
 /* A Monday in the middle of a month, when no recap is offered, and the
@@ -79,11 +81,17 @@ const lift = (date: string) =>
       },
     ],
   }) as unknown as Workout;
+const run = (day: string) => ({
+  id: "r1",
+  day,
+  distance: 5000,
+  duration: 1800,
+});
 
 type Props = Parameters<typeof useHomeMoment>[0];
-function home(todayKey: string, over: Partial<Props> = {}) {
+function homeProps(todayKey: string, over: Partial<Props> = {}): Props {
   h.weekKey = localWeekKey(addLocalDays(parseLocalDate(todayKey), -7));
-  const props: Props = {
+  return {
     ready: true,
     todayKey,
     uid: "u1",
@@ -96,6 +104,10 @@ function home(todayKey: string, over: Partial<Props> = {}) {
     runsLoading: false,
     ...over,
   };
+}
+
+function home(todayKey: string, over: Partial<Props> = {}) {
+  const props = homeProps(todayKey, over);
   const view = renderHook((p: Props) => useHomeMoment(p), {
     initialProps: props,
   });
@@ -104,6 +116,10 @@ function home(todayKey: string, over: Partial<Props> = {}) {
     set: (next: Partial<Props>) => view.rerender({ ...props, ...next }),
     again: () => view.rerender({ ...props }),
   };
+}
+
+function WeekRow(props: Props) {
+  return useHomeMoment(props).moment?.kind ?? "plain";
 }
 
 beforeEach(() => {
@@ -120,6 +136,43 @@ beforeEach(() => {
 afterEach(() => restoreRealTimers());
 
 describe("last week, on a Monday", () => {
+  it.each([
+    ["a lift", [lift("2026-12-28")], [], 1, 0],
+    ["a run", [], [run("2026-12-29")], 0, 1],
+    ["both", [lift("2026-12-28")], [run("2026-12-29")], 1, 1],
+  ] as const)(
+    "shows the first review from %s while the separate eligibility probe is still reading meals",
+    (_, workouts, savedRuns, lifts, runs) => {
+      h.eligibility = "unknown";
+      h.runs = [...savedRuns];
+      const view = home("2027-01-04", {
+        profile: joined("2026-12-28"),
+        workouts,
+      });
+      expect(view.now()).toMatchObject({
+        waiting: false,
+        moment: { kind: "review", week: { title: "Week one" }, lifts, runs },
+      });
+      act(() => vi.advanceTimersByTime(1500));
+      h.eligibility = "eligible";
+      view.again();
+      expect(view.now().moment?.kind).toBe("review");
+    }
+  );
+
+  it("never treats the probe shortcut as a substitute for either list", () => {
+    h.eligibility = "unknown";
+    h.answered = false;
+    expect(home(MONDAY).now()).toEqual({ moment: null, waiting: true });
+    h.answered = true;
+    h.runs = [run(day(MONDAY, -1))];
+    expect(home(MONDAY, { workoutsLoading: true }).now()).toEqual({
+      moment: null,
+      waiting: true,
+    });
+    expect(home(MONDAY, { workoutsFailed: true }).now().moment).toBeNull();
+  });
+
   it("is named and summed until its review has been opened", () => {
     expect(home(MONDAY).now()).toMatchObject({
       waiting: false,
@@ -209,9 +262,56 @@ describe("what the week card waits for", () => {
     });
     view.set({
       todayKey: day(MONDAY, 1),
-      runs: [{ id: "r1", day: MONDAY }],
+      runs: [run(MONDAY)],
     });
     expect(view.now().moment?.kind).toBe("reward");
+  });
+
+  it("allows a late row when Home's kept tab opens again", () => {
+    h.answered = false;
+    const props = homeProps(MONDAY);
+    const tab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <WeekRow {...props} />
+      </Activity>
+    );
+    const view = render(tab("visible"));
+    act(() => vi.advanceTimersByTime(1500));
+    h.answered = true;
+    view.rerender(tab("visible"));
+    expect(view.container).toHaveTextContent("plain");
+    view.rerender(tab("hidden"));
+    view.rerender(tab("visible"));
+    expect(view.container).toHaveTextContent("review");
+  });
+
+  it("rechecks on returning from the background, never focus alone", () => {
+    const state = vi.spyOn(document, "visibilityState", "get");
+    const show = (value: DocumentVisibilityState) => {
+      state.mockReturnValue(value);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    };
+    try {
+      state.mockReturnValue("visible");
+      h.answered = false;
+      const view = home(MONDAY);
+      act(() => vi.advanceTimersByTime(1500));
+      h.answered = true;
+      view.again();
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      show("visible");
+      expect(view.now().moment).toBeNull();
+      show("hidden");
+      expect(view.now().moment).toBeNull();
+      show("visible");
+      expect(view.now().moment?.kind).toBe("review");
+    } finally {
+      state.mockRestore();
+    }
   });
 
   it("does not wait for the streak on a day none can be missing", () => {
@@ -258,7 +358,139 @@ describe("what the week card waits for", () => {
     const tuesday = day(MONDAY, 1);
     const view = home(tuesday);
     expect(view.now().moment?.kind).toBe("streak");
-    view.set({ runs: [{ id: "r1", day: tuesday }] });
+    view.set({ runs: [run(tuesday)] });
     expect(view.now().moment).toBeNull();
   });
+
+  it("checks yesterday's run before showing a stale streak rescue", () => {
+    h.pickUp = { was: 1, will: 3 };
+    keepReward("u1", "r1", {
+      sport: "run",
+      day: MONDAY,
+      first: true,
+      best: null,
+    });
+    const view = home(day(MONDAY, 1), { runsLoading: true });
+    expect(view.now()).toEqual({ moment: null, waiting: true });
+    view.set({ runs: [run(MONDAY)], runsLoading: false });
+    expect(view.now().moment?.kind).toBe("reward");
+  });
+
+  it("never calls yesterday a miss after a lift, even without a reward", () => {
+    h.pickUp = { was: 1, will: 3 };
+    expect(home(day(MONDAY, 1), { workouts: [lift(MONDAY)] }).now()).toEqual({
+      moment: null,
+      waiting: false,
+    });
+  });
+
+  it("keeps the recovery offer when today's run was saved anyway", () => {
+    const today = day(MONDAY, 4);
+    h.pickUp = { was: 3, will: 5 };
+    const view = home(today, { runs: [{ ...run(today), savedAnyway: true }] });
+    expect(view.now().moment?.kind).toBe("streak");
+    view.set({ runs: [run(today)] });
+    expect(view.now().moment).toBeNull();
+  });
+
+  it.each([
+    ["cropped", { distance: 4000, duration: 1440 }],
+    ["re-timed", { duration: 1750 }],
+    ["moved", { day: day(MONDAY, -1) }],
+    ["excluded", { isInvalid: true }],
+  ])("drops yesterday's saved figures when the run is %s", (_, correction) => {
+    keepReward("u1", "r1", {
+      sport: "run",
+      day: MONDAY,
+      first: true,
+      best: null,
+      meters: 5000,
+      seconds: 1800,
+    });
+    const view = home(day(MONDAY, 1), { runs: [run(MONDAY)] });
+    expect(view.now().moment?.kind).toBe("reward");
+    view.set({ runs: [{ ...run(MONDAY), ...correction }] });
+    expect(view.now().moment).toBeNull();
+  });
+});
+
+describe("a new account through the first Monday review", () => {
+  it.each([
+    ["hybrid", ["lift", "run", "lift"], 2, 1],
+    ["running", ["run", "run", "run"], 0, 3],
+    ["lifting", ["lift", "lift", "lift"], 3, 0],
+  ] as const)(
+    "follows the actual streak and saved sessions for %s",
+    async (_, sports, lifts, runs) => {
+      const { computeStreakState, streakAcross, streakPickUp } =
+        await vi.importActual<typeof import("@/features/streaks/useStreaks")>(
+          "@/features/streaks/useStreaks"
+        );
+      const active = new Set<string>();
+      const savedLifts: Workout[] = [];
+      const savedRuns: ReturnType<typeof run>[] = [];
+      const profile = joined(MONDAY);
+      const morning = (offset: number) => {
+        const todayKey = day(MONDAY, offset);
+        const now = parseLocalDate(todayKey);
+        vi.setSystemTime(now);
+        h.pickUp = streakPickUp(
+          computeStreakState(active, null, now).live.streak,
+          streakAcross(active, null, todayKey, now)
+        );
+        h.runs = savedRuns;
+        return home(todayKey, {
+          profile,
+          workouts: savedLifts,
+          runs: savedRuns,
+        }).now();
+      };
+
+      expect(morning(0).moment).toBeNull();
+      for (const [i, sport] of sports.entries()) {
+        const date = day(MONDAY, i);
+        const id = sport === "lift" ? lift(date).id : `r${i}`;
+        const first = !(sport === "lift" ? savedLifts : savedRuns).length;
+        if (sport === "lift") savedLifts.push(lift(date));
+        else savedRuns.push({ ...run(date), id });
+        active.add(date);
+        keepReward(
+          "u1",
+          id,
+          first ? { sport, day: date, first, best: null } : null
+        );
+        const next = morning(i + 1);
+        if (first)
+          expect(next.moment).toMatchObject({
+            kind: "reward",
+            reward: { id, sport, first },
+          });
+        else expect(next.moment).toBeNull();
+        const tasks = firstWeek({
+          startKey: MONDAY,
+          todayKey: day(MONDAY, i + 1),
+          lifts: !!lifts,
+          runs: !!runs,
+          workoutCount: savedLifts.length,
+          runCount: savedRuns.length,
+          dismissed: false,
+        });
+        if (lifts && runs && i === 0) expect(tasks?.items[0].key).toBe("run");
+        else expect(tasks).toBeNull();
+      }
+      expect(morning(4).moment).toEqual({ kind: "streak", was: 3, will: 5 });
+      expect(morning(5).moment).toBeNull();
+      expect(morning(6).moment).toBeNull();
+      expect(morning(7).moment).toMatchObject({
+        kind: "review",
+        week: { title: "Week one" },
+        lifts,
+        runs,
+        tonnageKg: 600 * lifts,
+        meters: 5000 * runs,
+      });
+      h.viewed = true;
+      expect(morning(7).moment).toBeNull();
+    }
+  );
 });

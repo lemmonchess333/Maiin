@@ -53,7 +53,7 @@ function RewardPicture({ reward }: { reward: LastReward }) {
 
 const ROW = cn(
   /* It ends on the card's own edges, so the whole width takes the tap. */
-  "-mx-4 -mt-1.5 flex min-h-[84px] flex-wrap items-center gap-x-3 rounded-t-xl px-4 pb-3 text-left",
+  "@container -mx-4 -mt-1.5 flex min-h-[84px] flex-wrap items-center gap-y-1 rounded-t-xl px-4 pb-3 text-left",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
   PRESS_CARD
 );
@@ -115,8 +115,9 @@ export default function HomeMomentRow({
           <RewardPicture reward={moment.reward} />
         )}
       </span>
-      {/* At large text the words go under the picture and take the width. */}
-      <span className="min-w-0 flex-[1_1_7rem]">
+      {/* At large text the picture and arrow share the top line. The
+          words use the full width below, with no stray arrow after them. */}
+      <span className="min-w-0 flex-1 px-3 [overflow-wrap:anywhere] @max-[18em]:px-2 @max-[14em]:order-last @max-[14em]:basis-full @max-[14em]:px-0">
         {kicker && (
           <span
             className={cn(
@@ -151,7 +152,7 @@ export default function HomeMomentRow({
       </span>
       <ChevronRight
         aria-hidden="true"
-        className="size-4 shrink-0 text-muted-foreground"
+        className="ml-auto size-4 shrink-0 text-muted-foreground"
       />
     </>
   );

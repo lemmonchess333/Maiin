@@ -138,7 +138,7 @@ import {
   type RunHistory,
   type StreakChange,
 } from "@/lib/postMoments";
-import { keepReward, rewardIn } from "@/lib/lastReward";
+import { keepFirstRunWhenKnown, keepReward, rewardIn } from "@/lib/lastReward";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import {
   RUN_NAME_MAX,
@@ -751,6 +751,10 @@ export default function RunSummary() {
   // again on every corrected distance and on the save.
   const uid = user?.uid;
   const hasRun = state != null;
+  const historyRequest = useRef<{
+    uid: string;
+    result: ReturnType<typeof readRunHistory>;
+  } | null>(null);
   const [historyRead, setHistoryRead] = useState<{
     uid: string;
     runs: SavedRun[];
@@ -766,7 +770,9 @@ export default function RunSummary() {
          can exclude treadmill / manual / invalid / savedAnyway records — a
          treadmill 2:38/km can't masquerade as a PR against historical
          outdoor runs. */
-      const { runs, known } = await readRunHistory(uid);
+      const result = readRunHistory(uid);
+      historyRequest.current = { uid, result };
+      const { runs, known } = await result;
       if (!cancelled) setHistoryRead({ uid, runs, known });
     })();
     return () => {
@@ -1828,7 +1834,12 @@ export default function RunSummary() {
       /* A run's page opened next ranks against the history with this run
          in it, without reading it again. */
       holdPlacedRun(user.uid, placedRun);
-      const firstRun = isFirstOfSport(earlierSessionRef.current, "run");
+      const firstRun =
+        isFirstOfSport(earlierSessionRef.current, "run") ||
+        (earlierSessionRef.current === null &&
+          historyRead?.uid === user.uid &&
+          historyRead.known &&
+          historyRead.runs.every((run) => run.id === saveRunId));
       const moments = runPostMoments(
         { distance, bestEfforts },
         finishedRun.moments ?? undefined
@@ -1852,6 +1863,21 @@ export default function RunSummary() {
           seconds: elapsed,
         }
       );
+      if (
+        !isInvalid &&
+        !rewarded &&
+        earlierSessionRef.current === null &&
+        historyRead?.uid !== user.uid &&
+        historyRequest.current?.uid === user.uid
+      ) {
+        void keepFirstRunWhenKnown(
+          user.uid,
+          saveRunId,
+          { day: runDay(finishedRun), meters: distance, seconds: elapsed },
+          historyRequest.current.result,
+          () => auth.currentUser?.uid === user.uid
+        );
+      }
       setFinishFacts({
         moments,
         history: finishedRun.moments?.history ?? null,

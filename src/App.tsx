@@ -46,7 +46,7 @@ import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
-import { pageCode, preloadPressedLinks } from "@/lib/preloadTab";
+import { pageCode, preloadPressedLinks, settingsCode } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -168,52 +168,24 @@ const History = lazyRetry(pageCode.History);
 const TrainingHistory = lazyRetry(pageCode.TrainingHistory);
 const YourRoutes = lazyRetry(pageCode.YourRoutes);
 const SettingsIndex = lazyRetry(pageCode.SettingsIndex);
-const SettingsProfile = lazyRetry(
-  () => import("@/pages/settings/SettingsProfile")
-);
-const SettingsRunPlan = lazyRetry(
-  () => import("@/pages/settings/SettingsRunPlan")
-);
-const SettingsLiftPlan = lazyRetry(
-  () => import("@/pages/settings/SettingsLiftPlan")
-);
-const SettingsNutrition = lazyRetry(
-  () => import("@/pages/settings/SettingsNutrition")
-);
-const SettingsCoachVoice = lazyRetry(
-  () => import("@/pages/settings/SettingsCoachVoice")
-);
-const SettingsUnitsAppearance = lazyRetry(
-  () => import("@/pages/settings/SettingsUnitsAppearance")
-);
-const SettingsPrivacy = lazyRetry(
-  () => import("@/pages/settings/SettingsPrivacy")
-);
-const SettingsShoes = lazyRetry(() => import("@/pages/settings/SettingsShoes"));
-const SettingsNotifications = lazyRetry(
-  () => import("@/pages/settings/SettingsNotifications")
-);
-const SettingsHealth = lazyRetry(
-  () => import("@/pages/settings/SettingsHealth")
-);
-const SettingsSupportLegal = lazyRetry(
-  () => import("@/pages/settings/SettingsSupportLegal")
-);
-const SettingsAccount = lazyRetry(
-  () => import("@/pages/settings/SettingsAccount")
-);
+const SettingsProfile = lazyRetry(settingsCode["profile"]);
+const SettingsRunPlan = lazyRetry(settingsCode["run-plan"]);
+const SettingsLiftPlan = lazyRetry(settingsCode["lift-plan"]);
+const SettingsNutrition = lazyRetry(settingsCode["nutrition"]);
+const SettingsCoachVoice = lazyRetry(settingsCode["coach-voice"]);
+const SettingsUnitsAppearance = lazyRetry(settingsCode["units-appearance"]);
+const SettingsPrivacy = lazyRetry(settingsCode["privacy"]);
+const SettingsShoes = lazyRetry(settingsCode["shoes"]);
+const SettingsNotifications = lazyRetry(settingsCode["notifications"]);
+const SettingsHealth = lazyRetry(settingsCode["health"]);
+const SettingsSupportLegal = lazyRetry(settingsCode["support-legal"]);
+const SettingsAccount = lazyRetry(settingsCode["account"]);
 const SettingsRecentlyDeleted = lazyRetry(
-  () => import("@/pages/settings/SettingsRecentlyDeleted")
+  settingsCode["recently-deleted-meals"]
 );
-const SettingsPantry = lazyRetry(
-  () => import("@/pages/settings/SettingsPantry")
-);
-const SettingsWidgets = lazyRetry(
-  () => import("@/pages/settings/SettingsWidgets")
-);
-const SettingsHiddenPosts = lazyRetry(
-  () => import("@/pages/settings/SettingsHiddenPosts")
-);
+const SettingsPantry = lazyRetry(settingsCode["pantry"]);
+const SettingsWidgets = lazyRetry(settingsCode["widgets"]);
+const SettingsHiddenPosts = lazyRetry(settingsCode["hidden-posts"]);
 const Upgrade = lazyRetry(pageCode.Upgrade);
 // The trial offer that ends setup (Biz1 call 3, A6 call 2).
 const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));

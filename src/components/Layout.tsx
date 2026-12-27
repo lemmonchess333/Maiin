@@ -30,6 +30,7 @@ import {
   Suspense,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   type ContextType,
   type ReactNode,
@@ -100,7 +101,7 @@ export default function Layout() {
      the bars docked above the tab bar drop onto the keyboard
      (`--tab-bar-height`, index.css). */
   const keyboardUp = useOnScreenKeyboard();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (keyboardUp) root.dataset.keyboardUp = "";
     else delete root.dataset.keyboardUp;
@@ -108,7 +109,7 @@ export default function Layout() {
       delete root.dataset.keyboardUp;
     };
   }, [keyboardUp]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (isPushedDetailRoute) root.dataset.mobileNavHidden = "";
     else delete root.dataset.mobileNavHidden;
@@ -270,9 +271,7 @@ export default function Layout() {
       {/* What is not in the account yet, or no connection. */}
       <SyncLine uid={uid} />
 
-      {/* Page fade also gated on reduced motion — the cross-page
-          opacity transition is purely cosmetic. Reduced-motion users
-          get an instant change. The side gutter is px, as iOS keeps its
+      {/* Keep warm tabs in place. The side gutter is px, as iOS keeps its
           layout margins: in rem it doubled at the largest text sizes and
           took the room words needed. A page drawn in two panes
           (ui/TwoPanes) widens the column where there is room for them,

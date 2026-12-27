@@ -2843,6 +2843,69 @@ describe("Lose fat and the goal weight", () => {
 });
 
 describe("body answers through interruptions", () => {
+  it("keeps the focused answer in view when the native keyboard arrives and leaves the form intact", async () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 5,
+      bodyAnswered: false,
+    });
+    open();
+    const field = screen.getByLabelText("Weight (kg)");
+    field.focus();
+    fireEvent(
+      window,
+      new CustomEvent("tropos:keyboardinset", { detail: { height: 300 } })
+    );
+    expect(field).toHaveFocus();
+    await waitFor(() =>
+      expect(field.scrollIntoView).toHaveBeenCalledWith(
+        expect.objectContaining({ block: "center" })
+      )
+    );
+    fireEvent(
+      window,
+      new CustomEvent("tropos:keyboardinset", { detail: { height: 0 } })
+    );
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("moves through the selected units on Next without submitting or accepting placeholders", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 5,
+      bodyAnswered: false,
+      weightDisplayUnit: "st",
+      heightUnit: "ft",
+      primaryGoal: "strength",
+    });
+    open();
+    const name = screen.getByLabelText("What should we call you?");
+    name.focus();
+    fireEvent.keyDown(name, { key: "Enter", isComposing: true });
+    expect(name).toHaveFocus();
+    for (const label of [
+      "Weight (st)",
+      "Pounds",
+      "Height (ft)",
+      "Inches",
+      SETUP.birthYear,
+    ]) {
+      const current = document.activeElement!;
+      expect(current).toHaveAttribute("enterkeyhint", "next");
+      fireEvent.keyDown(current, { key: "Enter" });
+      expect(screen.getByLabelText(label)).toHaveFocus();
+    }
+    const year = screen.getByLabelText(SETUP.birthYear);
+    expect(year).toHaveAttribute("enterkeyhint", "done");
+    fireEvent.keyDown(year, { key: "Enter" });
+    expect(year).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(loadOnboardingDraft("setup-test", 7)?.bodyAnswered).toBe(false);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it.each(["Back", "restart"])(
     "does not turn an invalid weight into a confirmed draft after %s",
     (way) => {

@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import { useStreaks } from "@/features/streaks/useStreaks";
@@ -15,6 +22,8 @@ import { homeMoment, type HomeMoment } from "@/lib/homeMoment";
 import { lastRewardKey, parseReward } from "@/lib/lastReward";
 import { readString, subscribeLocalStore } from "@/lib/localStore";
 import { recapSeen } from "@/lib/recapSeen";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import type { SavedRun } from "@/lib/savedRuns";
 import { workoutTonnageKg, type Workout } from "@/lib/savedWorkouts";
 import { startDayKey } from "@/lib/startDay";
 import { recapsOffered } from "@/lib/trainingRecap";
@@ -66,9 +75,16 @@ function useReviewWaiting({
   const { runs, answered, failed } = useSavedRuns(
     wanted ? { since: weekKey, until } : null
   );
+  /* A saved session is itself enough to qualify for a review. The separate
+     eligibility probe also reads meals, which can arrive after Home has
+     settled. Wait for it only when the plan alone might be claiming a run
+     marked done by hand. The figures still need both session lists. */
+  const needsProbe =
+    eligibility === "unknown" &&
+    !workouts.some((w) => w.date >= weekKey && w.date <= until) &&
+    !runs.some(isVolumeEligible);
   const waiting =
-    wanted &&
-    (eligibility === "unknown" || workoutsLoading || !(answered || failed));
+    wanted && (needsProbe || workoutsLoading || !(answered || failed));
   const unread = waiting || workoutsFailed || failed;
   const review = useMemo(() => {
     /* Half a week is not said as the week: a list that did not load leaves
@@ -126,10 +142,9 @@ function useReviewWaiting({
  * after the card pushed the week and the food under it down the page. So
  * on the days one is likely, a Monday whose review has not been opened and
  * the mornings after a missed day, a first or a best, `waiting` holds the
- * card's place for a moment, and a row not known by then is left out until
- * tomorrow. A row
- * that stops being true, because today was logged, goes at once, or gives
- * its place to the next one that holds.
+ * card's place for a moment, and a row not known by then is left out for
+ * that visit. A row that stops being true, because today was logged, goes
+ * at once or gives its place to the next one that holds.
  */
 export function useHomeMoment({
   ready,
@@ -154,10 +169,13 @@ export function useHomeMoment({
   workoutsLoading: boolean;
   workoutsFailed: boolean;
   /** The saved runs since the day before this week. */
-  runs: readonly { id: string; day: string }[];
+  runs: readonly Pick<
+    SavedRun,
+    "id" | "day" | "distance" | "duration" | "isInvalid" | "savedAnyway"
+  >[];
   runsLoading: boolean;
 }): { moment: HomeMoment | null; waiting: boolean } {
-  const { pickUp, loading: streakLoading, loadFailed } = useStreaks();
+  const { pickUp: recovery, loading: streakLoading, loadFailed } = useStreaks();
   const { review, waiting: reviewWaiting } = useReviewWaiting({
     todayKey,
     uid,
@@ -173,9 +191,19 @@ export function useHomeMoment({
     () => null
   );
   const reward = useMemo(() => parseReward(note), [note]);
-  const trainedToday =
-    workouts.some((w) => w.date === todayKey) ||
-    runs.some((run) => run.day === todayKey);
+  // Home receives all saved runs. A run saved anyway does not keep a streak.
+  const countedRuns = useMemo(() => runs.filter(isVolumeEligible), [runs]);
+  const trainedOn = (day: string) =>
+    workouts.some((w) => w.date === day) ||
+    countedRuns.some((run) => run.day === day);
+  const trainedToday = trainedOn(todayKey);
+  // The streak read can trail a saved session. Yesterday's counted activity
+  // already kept it, even if the streak snapshot still shows a gap.
+  const pickUp =
+    recovery &&
+    !trainedOn(localDateString(addLocalDays(parseLocalDate(todayKey), -1)))
+      ? recovery
+      : null;
   const moment = homeMoment({
     todayKey,
     trainedToday,
@@ -184,15 +212,15 @@ export function useHomeMoment({
     reward,
     // Rows being asked for again are still the rows.
     workouts: workoutsLoading && !workouts.length ? null : workouts,
-    runIds: runsLoading && !runs.length ? null : runs.map((run) => run.id),
+    runs: runsLoading && !runs.length ? null : countedRuns,
   });
 
   const streakWaiting =
     !!uid && streakLoading && !loadFailed && streakMayNeedToday(uid, todayKey);
-  /* A first or a best is about yesterday only until today has a session,
-     which the lists say. */
+  /* Check both days before claiming either a first or a missed session. */
   const sessionsWaiting =
-    moment?.kind === "reward" && (workoutsLoading || runsLoading);
+    (moment?.kind === "reward" || moment?.kind === "streak") &&
+    (workoutsLoading || runsLoading);
   const unknown =
     !trainedToday &&
     (streakWaiting || (reviewWaiting && !pickUp) || sessionsWaiting);
@@ -209,6 +237,26 @@ export function useHomeMoment({
     const timer = window.setTimeout(() => setGaveUp(about), HOLD_MS);
     return () => window.clearTimeout(timer);
   }, [holding, about]);
+
+  /* A late answer can lead the card on a new visit, before it paints.
+     Layout's Activity reconnects effects when Home becomes visible. A
+     backgrounded phone can return without a tab change. Neither a focus
+     event nor a late read alone should move the card under a thumb. */
+  const onReturn = useEffectEvent(() => {
+    if (ready && gaveUp === about && !drawn.row && !unknown && moment)
+      setDrawn({ about, row: true });
+  });
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Activity reconnects here. Draw the late row once before paint so the Start button never moves under a finger.
+    onReturn();
+    let hidden = document.visibilityState === "hidden";
+    const visibility = () => {
+      if (hidden && document.visibilityState === "visible") onReturn();
+      hidden = document.visibilityState === "hidden";
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, []);
 
   return {
     moment: decided && drawn.row ? moment : null,

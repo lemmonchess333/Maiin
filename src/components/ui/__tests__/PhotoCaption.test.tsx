@@ -74,13 +74,17 @@ describe("photo card captions on Together", () => {
       />
     );
     // A challenge carries no photograph (Soc16): its picture is its medal.
-    // The sheet it opens in has the name, so the header does not repeat it.
+    // Mileage uses the generic "Challenge" sheet title. Its board carries
+    // the edition once, alongside the medal.
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("[data-medal-tier]")).toHaveAttribute(
       "data-medal-tier",
       "bronze"
     );
-    expect(screen.queryByText("November Mileage")).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "November Mileage" })
+    ).toBeVisible();
+    expect(screen.getAllByText("November Mileage")).toHaveLength(1);
   });
 
   it("a Space and a race in the directory", () => {

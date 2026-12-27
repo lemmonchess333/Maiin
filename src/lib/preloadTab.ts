@@ -26,8 +26,31 @@ export const pageCode = {
   SettingsIndex: () => import("@/pages/SettingsIndex"),
 };
 
+/** The list and its nested links warm just the section being pressed.
+ *  The router uses these same factories so lazyRetry can draw it immediately. */
+export const settingsCode = {
+  profile: () => import("@/pages/settings/SettingsProfile"),
+  "run-plan": () => import("@/pages/settings/SettingsRunPlan"),
+  "lift-plan": () => import("@/pages/settings/SettingsLiftPlan"),
+  nutrition: () => import("@/pages/settings/SettingsNutrition"),
+  "coach-voice": () => import("@/pages/settings/SettingsCoachVoice"),
+  "units-appearance": () => import("@/pages/settings/SettingsUnitsAppearance"),
+  privacy: () => import("@/pages/settings/SettingsPrivacy"),
+  shoes: () => import("@/pages/settings/SettingsShoes"),
+  notifications: () => import("@/pages/settings/SettingsNotifications"),
+  health: () => import("@/pages/settings/SettingsHealth"),
+  "support-legal": () => import("@/pages/settings/SettingsSupportLegal"),
+  account: () => import("@/pages/settings/SettingsAccount"),
+  "recently-deleted-meals": () =>
+    import("@/pages/settings/SettingsRecentlyDeleted"),
+  pantry: () => import("@/pages/settings/SettingsPantry"),
+  widgets: () => import("@/pages/settings/SettingsWidgets"),
+  "hidden-posts": () => import("@/pages/settings/SettingsHiddenPosts"),
+};
+
 /** A page's code, by the address it is opened at. */
-const loaders: [RegExp, (() => Promise<unknown>)[]][] = [
+type Loader = [string | RegExp, (() => Promise<unknown>)[]];
+const loaders: Loader[] = [
   [/^\/$/, [pageCode.Home]],
   // Train is its page under the route that holds its engine: both at once.
   [/^\/program$/, [pageCode.ProgramEngineRoute, pageCode.Program]],
@@ -48,15 +71,21 @@ const loaders: [RegExp, (() => Promise<unknown>)[]][] = [
   [/^\/league$/, [pageCode.League]],
   [/^\/upgrade$/, [pageCode.Upgrade]],
   [/^\/settings$/, [pageCode.SettingsIndex]],
+  ...Object.entries(settingsCode).map(([slug, load]): Loader => [
+    `/settings/${slug}`,
+    [load],
+  ]),
 ];
 
-const pending = new Map<RegExp, Promise<unknown>>();
+const pending = new Map<string | RegExp, Promise<unknown>>();
 
 /** Warm only the destination the person is approaching. Opening Home used
  * to import Food and Train immediately, including their closed editors.
  * Failed speculation must not navigate, reload, or prevent a later retry. */
 export function preloadTab(path: string): Promise<unknown> {
-  const match = loaders.find(([address]) => address.test(path));
+  const match = loaders.find(([address]) =>
+    typeof address === "string" ? path === address : address.test(path)
+  );
   if (!match) return Promise.resolve();
   const [address, load] = match;
   let code = pending.get(address);
@@ -103,14 +132,19 @@ export function warmTabs(paths: readonly string[]): void {
  */
 export function preloadPressedLinks(): () => void {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-  const onPointerDown = (event: PointerEvent) => {
+  const onIntent = (event: PointerEvent | FocusEvent) => {
     const link =
       event.target instanceof Element ? event.target.closest("a[href]") : null;
     if (!(link instanceof HTMLAnchorElement)) return;
+    if (event.type === "focusin" && !link.matches(":focus-visible")) return;
     if (link.origin !== location.origin || link.target === "_blank") return;
     if (!link.pathname.startsWith(base)) return;
     preloadTab(link.pathname.slice(base.length) || "/");
   };
-  document.addEventListener("pointerdown", onPointerDown, { passive: true });
-  return () => document.removeEventListener("pointerdown", onPointerDown);
+  document.addEventListener("pointerdown", onIntent, { passive: true });
+  document.addEventListener("focusin", onIntent);
+  return () => {
+    document.removeEventListener("pointerdown", onIntent);
+    document.removeEventListener("focusin", onIntent);
+  };
 }

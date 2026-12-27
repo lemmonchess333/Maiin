@@ -260,7 +260,6 @@ export default function Home() {
     hasLoggedToday,
     loading: streakLoading,
     loadFailed: streakLoadFailed,
-    pickUp: streakPickUp,
     newBadge,
     dismissNewBadge,
   } = useStreaks();
@@ -1533,8 +1532,8 @@ export default function Home() {
             aria-label={
               streak > 0
                 ? `${streak}-day streak, show the days`
-                : streakPickUp
-                  ? `${streakPickUp.was}-day streak, log today to keep it, show the days`
+                : homeMoment?.kind === "streak"
+                  ? `${homeMoment.was}-day streak, log today to keep it, show the days`
                   : "Streak history and badges"
             }
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"

@@ -142,6 +142,20 @@ describe("Monthly mileage board", () => {
     expect(inspect()).toHaveAccessibleName(/Bronze won/);
   });
 
+  it("keeps short gaps above zero in the reader's unit", () => {
+    const { rerender } = render(board(participant(9.999, null)));
+    expect(screen.getByText("1 m to bronze")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuetext",
+      "9.999 km of 50 km"
+    );
+    view.unit = "mi";
+    rerender(board(participant(9.999, null)));
+    expect(screen.getByText("3 ft to bronze")).toBeInTheDocument();
+    rerender(board(participant(9.99999, null)));
+    expect(screen.getByText("1 ft to bronze")).toBeInTheDocument();
+  });
+
   it("handles a delayed confirmation without replaying the distance", () => {
     view.reduce = false;
     const { rerender } = render(board(participant(25, null)));

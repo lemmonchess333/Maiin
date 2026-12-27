@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { advanceAnswer } from "./advanceAnswer";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import WeightScaleDial from "@/components/home/WeightScaleDial";
 import { HEIGHT_CM, WEIGHT_KG, heightRangeInFeet } from "@/lib/bodyMetrics";
@@ -15,7 +16,7 @@ const valueBaseClass =
   /* `!`: the global input rule's own height wins over a plain class. The
      figure someone typed is the heaviest thing here, and the one waiting to
      be typed over is grey and light. */
-  "ds-input w-full min-w-0 min-h-16! text-center font-figure font-bold tabular-nums placeholder:font-normal placeholder:text-muted-foreground";
+  "ds-input w-full min-w-0 min-h-[max(64px,2.75rem)]! text-center font-figure font-bold tabular-nums placeholder:font-normal placeholder:text-muted-foreground";
 /* A box says its unit straight after the figure, on the figure's line, and,
    before anything is entered, shows the figure the dial points at as its
    placeholder: an unanswered box stays empty (nothing advances on numbers
@@ -253,7 +254,11 @@ export default function BodyInputs({
                   Weight ({weightUnit === "lbs" ? "lb" : weightUnit})
                 </span>
                 <input
-                  inputMode="decimal"
+                  autoComplete="off"
+                  inputMode={weightUnit === "st" ? "numeric" : "decimal"}
+                  onKeyDown={advanceAnswer}
+                  enterKeyHint="next"
+                  aria-required="true"
                   className={cn(
                     "ds-input",
                     valueBaseClass,
@@ -278,7 +283,10 @@ export default function BodyInputs({
                 <label className="block">
                   <span className="sr-only">Pounds</span>
                   <input
+                    autoComplete="off"
                     inputMode="decimal"
+                    onKeyDown={advanceAnswer}
+                    enterKeyHint="next"
                     className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
                     value={pounds}
                     placeholder={String(kgToStonePounds(weightKg).pounds)}
@@ -358,8 +366,11 @@ export default function BodyInputs({
               <label className="block">
                 <span className="sr-only">Height ({heightUnit})</span>
                 <input
-                  inputMode="decimal"
-                  enterKeyHint={heightUnit === "ft" ? "next" : "done"}
+                  autoComplete="off"
+                  inputMode={heightUnit === "ft" ? "numeric" : "decimal"}
+                  onKeyDown={advanceAnswer}
+                  enterKeyHint="next"
+                  aria-required="true"
                   className={cn(
                     "ds-input",
                     valueBaseClass,
@@ -384,8 +395,10 @@ export default function BodyInputs({
                 <label className="block">
                   <span className="sr-only">Inches</span>
                   <input
+                    autoComplete="off"
                     inputMode="decimal"
-                    enterKeyHint="done"
+                    onKeyDown={advanceAnswer}
+                    enterKeyHint="next"
                     className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
                     value={inches}
                     placeholder={String(Math.round(heightCm / 2.54) % 12)}

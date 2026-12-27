@@ -79,15 +79,22 @@ export function parseReward(stored: string | null): LastReward | null {
   if (!raw || typeof raw !== "object") return null;
   if (raw.sport !== "lift" && raw.sport !== "run") return null;
   if (!isText(raw.id) || !isText(raw.day)) return null;
-  if (raw.first !== true && !raw.best) return null;
+  const best =
+    raw.best &&
+    isPostMoment(raw.best) &&
+    isBest(raw.best) &&
+    (raw.sport === "lift") === (raw.best.kind === "pr")
+      ? raw.best
+      : null;
+  // A damaged or out-of-date best must never become a first on Home.
+  if (raw.first !== true && !best) return null;
   return {
     ...raw,
     sport: raw.sport,
     id: raw.id,
     day: raw.day,
     first: raw.first === true,
-    best:
-      raw.best && isPostMoment(raw.best) && isBest(raw.best) ? raw.best : null,
+    best,
   };
 }
 
@@ -122,6 +129,31 @@ export function keepReward(
   )
     return;
   writeJson(lastRewardKey(uid), { ...reward, id: sessionId });
+}
+
+/**
+ * A fast Save can beat both history reads. Use the same whole-history
+ * answer the finish already requested, even if Done closed it. Never
+ * delay the receipt or change a post after the person has shared it.
+ */
+export async function keepFirstRunWhenKnown(
+  uid: string,
+  id: string,
+  facts: { day: string; meters: number; seconds: number },
+  history: Promise<{ known: boolean; runs: readonly { id: string }[] }>,
+  stillSignedIn: () => boolean
+): Promise<void> {
+  const key = lastRewardKey(uid);
+  const before = readString(key);
+  const { known, runs } = await history;
+  if (
+    !known ||
+    runs.some((run) => run.id !== id) ||
+    !stillSignedIn() ||
+    readString(key) !== before
+  )
+    return;
+  keepReward(uid, id, { sport: "run", first: true, best: null, ...facts });
 }
 
 /** Whether a workout still holds what the note says: it is there, and a

@@ -7,6 +7,7 @@ import {
   type RewardBest,
 } from "@/lib/lastReward";
 import { distanceLabel } from "@/lib/runLabels";
+import type { SavedRun } from "@/lib/savedRuns";
 import type { Workout } from "@/lib/savedWorkouts";
 import {
   addLocalDays,
@@ -69,9 +70,9 @@ export interface HomeMomentInput {
   reward: LastReward | null;
   /** The saved workouts, or null while they are read. */
   workouts: readonly Workout[] | null;
-  /** The ids of the saved runs since the day before this week, so of any
-   *  run yesterday, or null while they are read. */
-  runIds: readonly string[] | null;
+  /** Counted runs, including yesterday, or null while they are read. */
+  runs:
+    readonly Pick<SavedRun, "id" | "day" | "distance" | "duration">[] | null;
 }
 
 export function homeMoment({
@@ -81,7 +82,7 @@ export function homeMoment({
   review,
   reward,
   workouts,
-  runIds,
+  runs,
 }: HomeMomentInput): HomeMoment | null {
   if (trainedToday) return null;
   if (pickUp) return { kind: "streak", was: pickUp.was, will: pickUp.will };
@@ -90,13 +91,23 @@ export function homeMoment({
   if (!reward || reward.day !== localDateString(addLocalDays(today, -1)))
     return null;
   /* A session deleted or corrected since is not celebrated. */
-  if (reward.sport === "run")
-    return !runIds || runIds.includes(reward.id)
-      ? { kind: "reward", reward }
-      : null;
+  if (reward.sport === "run") {
+    if (!runs) return { kind: "reward", reward };
+    // Cropping preserves the run id but can undo a distance or time best.
+    const run = runs.find((r) => r.id === reward.id);
+    if (
+      !run ||
+      run.day !== reward.day ||
+      (reward.meters !== undefined && reward.meters !== run.distance) ||
+      (reward.seconds !== undefined && reward.seconds !== run.duration)
+    )
+      return null;
+    return { kind: "reward", reward };
+  }
   if (!workouts) return { kind: "reward", reward };
   const saved = workouts.find((w) => w.id === reward.id);
-  if (!saved || !stillHeld(reward, saved)) return null;
+  if (!saved || saved.date !== reward.day || !stillHeld(reward, saved))
+    return null;
   return {
     kind: "reward",
     reward: { ...reward, ...savedLiftFigures(saved) },

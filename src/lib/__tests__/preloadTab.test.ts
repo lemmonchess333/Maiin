@@ -15,6 +15,15 @@ vi.mock("@/pages/TrainingHistory", () => {
   return { default: () => null };
 });
 
+vi.mock("@/pages/settings/SettingsHealth", () => {
+  loaded("health");
+  return { default: () => null };
+});
+vi.mock("@/pages/settings/SettingsUnitsAppearance", () => {
+  loaded("units");
+  return { default: () => null };
+});
+
 import { preloadPressedLinks } from "../preloadTab";
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -45,5 +54,29 @@ describe("a finger on a link", () => {
     press("https://example.com/history/sessions");
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(loaded).not.toHaveBeenCalledWith("sessions");
+  });
+});
+
+describe("nested settings pages", () => {
+  it("warms only the pressed section even if the tap lands on its icon", async () => {
+    const count = loaded.mock.calls.length;
+    press(`${base}/settings/health?from=profile`);
+    press(`${base}/settings/health`);
+    await vi.waitFor(() => expect(loaded).toHaveBeenCalledWith("health"));
+    expect(loaded.mock.calls.slice(count)).toEqual([["health"]]);
+  });
+
+  it("handles keyboard focus and stops listening when detached", async () => {
+    document.body.innerHTML = `<a href="${base}/settings/units-appearance">Units</a>`;
+    const link = document.querySelector("a")!;
+    vi.spyOn(link, "matches").mockReturnValue(true);
+    stop();
+    link.focus();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loaded).not.toHaveBeenCalledWith("units");
+    stop = preloadPressedLinks();
+    link.blur();
+    link.focus();
+    await vi.waitFor(() => expect(loaded).toHaveBeenCalledWith("units"));
   });
 });

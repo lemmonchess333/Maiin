@@ -435,8 +435,8 @@ export function ChallengeCard({
     <div className="@container space-y-4 pb-2">
       {/* The header (Soc16): the medal the challenge is working toward,
           and beside it how far the person has got, the one thing they
-          opened it for. The sheet's title has the name, so it is not said
-          again here. A challenge carries no photograph; its picture is its
+          opened it for. Mileage names its edition on the board, all other
+          challenges in the sheet title. A challenge carries no photograph; its picture is its
           own medal. One that awards none keeps its icon in its place. */}
       {mileage ? (
         <MileageBoard

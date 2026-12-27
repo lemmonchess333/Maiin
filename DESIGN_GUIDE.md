@@ -550,7 +550,10 @@ reference at `/dev/ui`):
      pushed over a tab has its own (`RoutePlaceholder`), never the tab's. In
      light a placeholder is grey, a photograph's included, never black. A tab
      opened again within five minutes shows what it showed, live, with no
-     placeholder (`sharedStreamRegistry.ts`). A phone new to
+     placeholder (`sharedStreamRegistry.ts`). Keep the tab still on return.
+     Restore its saved position before paint when possible. If the page is
+     short while loading, yield immediately to the next gesture or key.
+     A phone new to
      the account holds part of its history: the rows it holds are drawn at
      once, and a line that claims the whole ("45 routes", "your longest")
      waits for the server while online (`evidenceReady`).

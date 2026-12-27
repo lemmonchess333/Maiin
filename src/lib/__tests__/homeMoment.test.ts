@@ -9,6 +9,7 @@ import {
   type MomentUnits,
 } from "@/lib/homeMoment";
 import {
+  keepFirstRunWhenKnown,
   keepReward,
   readReward,
   rewardIn,
@@ -71,7 +72,7 @@ const on = (over: Partial<HomeMomentInput>) =>
     review: null,
     reward: null,
     workouts: [workout()],
-    runIds: null,
+    runs: null,
     ...over,
   });
 
@@ -81,9 +82,9 @@ describe("homeMoment", () => {
   });
 
   it("says nothing of a run that has been deleted since", () => {
-    const reward = { ...best, sport: "run" as const, id: "r1", first: true };
-    expect(on({ reward, runIds: ["r1"] })?.kind).toBe("reward");
-    expect(on({ reward, runIds: ["r2"] })).toBeNull();
+    const run = { id: "r1", day: MONDAY, distance: 5000, duration: 1800 };
+    expect(on({ reward: firstRun, runs: [run] })?.kind).toBe("reward");
+    expect(on({ reward: firstRun, runs: [{ ...run, id: "r2" }] })).toBeNull();
   });
 
   it("says one thing: a streak, then last week, then yesterday", () => {
@@ -116,6 +117,9 @@ describe("homeMoment", () => {
 
   it("drops a best whose workout was deleted, or its set corrected", () => {
     expect(on({ reward: best, workouts: [] })).toBeNull();
+    expect(
+      on({ reward: best, workouts: [workout({ date: "2027-01-03" })] })
+    ).toBeNull();
     const corrected = workout();
     corrected.exercises[0].sets = [{ reps: 10, weightKg: 47.5 }] as never;
     expect(on({ reward: best, workouts: [corrected] })).toBeNull();
@@ -275,6 +279,55 @@ describe("liftInSentence", () => {
 
 describe("the finish screen's note", () => {
   beforeEach(() => localStorage.clear());
+  const runFacts = { day: TUESDAY, meters: 5000, seconds: 1801 };
+  it("keeps a first run when Save beats the history read and Done closes the page", async () => {
+    const read = Promise.resolve({ known: true, runs: [{ id: "this" }] });
+    await keepFirstRunWhenKnown("u1", "this", runFacts, read, () => true);
+    expect(readReward("u1")).toMatchObject({
+      ...runFacts,
+      sport: "run",
+      id: "this",
+      first: true,
+    });
+  });
+
+  it("ignores a partial history, a previous run and a change of account", async () => {
+    await keepFirstRunWhenKnown(
+      "u1",
+      "this",
+      runFacts,
+      Promise.resolve({ known: false, runs: [] }),
+      () => true
+    );
+    await keepFirstRunWhenKnown(
+      "u1",
+      "this",
+      runFacts,
+      Promise.resolve({ known: true, runs: [{ id: "prior" }] }),
+      () => true
+    );
+    await keepFirstRunWhenKnown(
+      "u1",
+      "this",
+      runFacts,
+      Promise.resolve({ known: true, runs: [] }),
+      () => false
+    );
+    expect(readReward("u1")).toBeNull();
+  });
+
+  it("never overwrites a newer highlight with a late answer", async () => {
+    const late = keepFirstRunWhenKnown(
+      "u1",
+      "this",
+      runFacts,
+      Promise.resolve({ known: true, runs: [] }),
+      () => true
+    );
+    keepReward("u1", best.id, best);
+    await late;
+    expect(readReward("u1")).toEqual(best);
+  });
 
   it("comes back as it was kept, for its own account", () => {
     keepReward("u1", best.id, best);
@@ -307,6 +360,8 @@ describe("the finish screen's note", () => {
     ["nothing", "null"],
     ["no session", JSON.stringify({ ...best, id: "" })],
     ["no reward", JSON.stringify({ ...best, best: null })],
+    ["a broken best", JSON.stringify({ ...best, best: { kind: "pr" } })],
+    ["a best for another sport", JSON.stringify({ ...best, sport: "run" })],
     ["another sport", JSON.stringify({ ...best, sport: "row" })],
   ])("is nothing when it holds %s", (_, stored) => {
     keepReward("u1", best.id, best);

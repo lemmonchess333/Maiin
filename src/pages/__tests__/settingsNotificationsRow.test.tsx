@@ -71,7 +71,7 @@ function renderList() {
   );
 }
 const row = (name: RegExp) =>
-  screen.findByRole("button", { name }, { timeout: 5000 });
+  screen.findByRole("link", { name }, { timeout: 5000 });
 
 beforeEach(() => {
   Object.assign(state, {

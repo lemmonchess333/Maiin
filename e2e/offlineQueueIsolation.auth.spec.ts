@@ -650,7 +650,7 @@ test.describe("offline-queue uid isolation across an account switch", () => {
     // Pinned against the real list by settingsAccountRowSelector.test.tsx.
     await clickPastCelebration(
       page,
-      page.getByRole("button", { name: /^account/i })
+      page.getByRole("link", { name: /^account/i })
     );
     await signOutViaUI(page);
 

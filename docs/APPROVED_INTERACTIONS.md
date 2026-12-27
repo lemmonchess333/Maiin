@@ -18,12 +18,20 @@ Before release, verify Live Activities, spoken rest and interval cues, photo sel
 - Ask the sport and any lifting goal on one screen. Keep explicit preferences through edits and reloads. A draft saved on the former lifting goal step reopens on the combined question.
 - Show a suggested hybrid week with the real scheduler. Changing the lift count, duration or runs updates the draft. A suggested run count still needs a running level and plan choice. Keep race preparation, starter, ongoing and log-only options.
 - Ask for health data agreement before limitations or body details. Respect expiry, refusal and draft deletion. The review opens the first scheduled session. Edit week takes the person back to their schedule. Save my plan opens the account step, with no account created by previewing.
+- During setup, Next moves through the visible body fields in the chosen units. Done dismisses the keyboard. Only Continue advances the step. Keep the focused field and action visible as the keyboard changes height.
+
+## Returning to a page
+
+- When someone presses a Settings link or focuses it with the keyboard, start loading that section. Opening the page still takes a tap or Enter.
+- Keep each account’s place on each tab. If the list is still loading on return, follow its height for up to two seconds. A tap, swipe, wheel or key takes over immediately. Training history keeps its own row-based position.
 
 ## Home photography and launch
 
 The rounded mark lands beside the Home date as soon as the training card is ready. Diary loading can finish separately. Keep the short fade when Reduce Motion is on.
 
 Use the 19 [daylight partners](../src/assets/home/daylight/sources.json) on light Home. A single session chooses one photo slot. That same slot determines its dark and light treatments. Leave dark Home, Train, and recap photography intact. If a light photo fails, return the photo, text, header and clock to their dark-photo treatment together.
+
+A corrected or deleted session loses any highlight that no longer applies. A run saved without counting leaves the offer to recover a streak available. A counted session today clears the offer.
 
 ## Lifting
 

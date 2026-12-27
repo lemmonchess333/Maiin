@@ -1,0 +1,49 @@
+/* A large font can make the chapter header as tall as a question.
+   Keep the controls at their full size and spend less space around them. */
+.setup-page {
+  --setup-inset: 16px;
+}
+
+/* Even in landscape with a keyboard up, leave room for the field and
+   focus ring. If the controls cannot fit, the page itself can scroll. */
+.setup-page > .setup-scroll {
+  min-height: 152px;
+}
+
+@media (max-height: 680px) {
+  .setup-page {
+    --setup-inset: 8px;
+  }
+
+  .setup-page .setup-header {
+    padding-block: 4px;
+  }
+
+  .setup-page .setup-header > :first-child {
+    margin-block-end: 8px;
+  }
+
+  .setup-page > .setup-scroll.pt-5 {
+    padding-top: 12px;
+  }
+
+  .setup-page .setup-prompt > h1 {
+    margin-block-end: 8px;
+  }
+
+  .setup-page .setup-scroll > :first-child:not(.reveal-clock) {
+    margin-block-end: 16px;
+  }
+
+  .setup-page > footer {
+    padding-top: 8px;
+  }
+}
+
+.setup-page[data-typing] > .setup-header {
+  padding-block: 0;
+}
+
+.setup-page[data-typing] > .setup-header > :first-child {
+  margin-block-end: 4px;
+}

@@ -41,6 +41,8 @@ import SetupCover from "@/components/onboarding/SetupCover";
 import SetupTheme from "@/components/onboarding/SetupTheme";
 import { openingDay } from "@/lib/weekPreviewDay";
 import { useScrollerCover } from "@/hooks/useScrollerCover";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
+import "@/components/onboarding/setup.css";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -51,6 +53,7 @@ import AccountFormLead, {
   type AccountFormMessage,
 } from "@/components/auth/AccountFormLead";
 import BodyInputs from "@/components/onboarding/BodyInputs";
+import { advanceAnswer } from "@/components/onboarding/advanceAnswer";
 import WeekPreview from "@/components/onboarding/WeekPreview";
 import FirstLiftPreview from "@/components/onboarding/FirstLiftPreview";
 import InjuryChangesList from "@/components/onboarding/InjuryChangesList";
@@ -931,6 +934,26 @@ export default function Onboarding() {
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const revealRef = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardInset();
+  // WKWebView reports the keyboard after focus. Bring the active field
+  // back into view when the space above it changes, including a switch
+  // between the full keyboard and a number pad.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (
+      keyboard &&
+      field instanceof HTMLInputElement &&
+      scrollRef.current?.contains(field)
+    ) {
+      // Allow the browser's own focus scroll to finish before centring it.
+      const frame = requestAnimationFrame(() => {
+        if (document.activeElement === field) {
+          field.scrollIntoView?.({ block: "center", behavior: "instant" });
+        }
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [keyboard]);
   useEffect(() => {
     trackLifecycle("onboarding_step_viewed", {
       step: STEP_IDS[step],
@@ -2295,12 +2318,12 @@ export default function Onboarding() {
     </>
   );
   const header = (
-    <header className="shrink-0 py-3 space-y-3">
+    <header className="setup-header shrink-0 py-3 space-y-3">
       {/* Back stands where iOS puts it and the way out opposite, with the
           chapter's name between them; the bar under it says which of them
           it is and how far through. The side columns are equal, so the
           name is centred on the screen whichever of the two is drawn. */}
-      <div className="grid min-h-11 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 text-sm">
+      <div className="grid min-h-[44px] grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-[8px] text-sm">
         <div>
           {canGoBack && <BackButton onClick={goBack} disabled={saving} />}
         </div>
@@ -2394,16 +2417,22 @@ export default function Onboarding() {
   );
   return (
     <div
-      className="h-dvh flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
+      className="setup-page h-dvh flex flex-col overflow-y-auto bg-background text-foreground px-[16px] max-w-lg mx-auto"
+      data-typing={keyboard > 0 || undefined}
       style={{
         // The reveal's photograph runs up behind the status bar, and holds
         // this room itself.
-        paddingTop: revealCover ? 0 : "max(1rem, env(safe-area-inset-top))",
+        paddingTop: revealCover
+          ? 0
+          : "max(var(--setup-inset), var(--safe-top))",
+        height: keyboard ? `calc(100dvh - ${keyboard}px)` : undefined,
         // The 16px gutter, clear of the iPhone Duo's side column (0 on a
         // portrait iPhone).
         paddingLeft: "calc(var(--safe-left) + 16px)",
         paddingRight: "calc(var(--safe-right) + 16px)",
-        paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
+        paddingBottom: keyboard
+          ? "8px"
+          : "max(var(--setup-inset), var(--safe-bottom))",
       }}
     >
       {!revealCover && header}
@@ -2413,7 +2442,7 @@ export default function Onboarding() {
            at its edge, and one as wide as its cards shaved the side of a
            card's shadow, a picked card's outline and a focus ring. */
         className={cn(
-          "-mx-[16px] flex-1 overflow-y-auto min-h-0 px-[16px] pb-12 space-y-6",
+          "setup-scroll -mx-[16px] flex-1 overflow-y-auto scroll-py-[12px] px-[16px] pb-12 space-y-6",
           !revealCover && "pt-5"
         )}
       >
@@ -2448,7 +2477,9 @@ export default function Onboarding() {
                 {header}
               </>
             )}
-            <div className={revealCover ? "space-y-1.5" : "space-y-3"}>
+            <div
+              className={revealCover ? "space-y-1.5" : "setup-prompt space-y-3"}
+            >
               <h1
                 ref={headingRef}
                 tabIndex={-1}
@@ -3010,7 +3041,7 @@ export default function Onboarding() {
             </div>
           )}
           {step === 5 && (
-            <div className="space-y-6">
+            <div className="space-y-6" data-body-answers="">
               <div className="space-y-2">
                 <label
                   htmlFor="onboarding-name"
@@ -3021,7 +3052,11 @@ export default function Onboarding() {
                 <input
                   id="onboarding-name"
                   autoComplete="nickname"
-                  enterKeyHint="done"
+                  autoCapitalize="words"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onKeyDown={advanceAnswer}
+                  enterKeyHint="next"
                   className="ds-input w-full min-h-12"
                   value={displayName}
                   maxLength={DISPLAY_NAME_MAX}
@@ -3096,6 +3131,9 @@ export default function Onboarding() {
                   type="text"
                   inputMode="numeric"
                   autoComplete="bday-year"
+                  aria-required="true"
+                  onKeyDown={advanceAnswer}
+                  enterKeyHint={goalWeightRequired ? "next" : "done"}
                   maxLength={4}
                   className="ds-input w-32 min-w-0 min-h-11 font-mono tabular-nums"
                   value={birthYearText}
@@ -3155,6 +3193,9 @@ export default function Onboarding() {
                 <div className="flex items-center gap-2">
                   <input
                     id="onboarding-goal-weight"
+                    autoComplete="off"
+                    onKeyDown={advanceAnswer}
+                    enterKeyHint="done"
                     inputMode="decimal"
                     className="ds-input w-32 min-w-0 min-h-11 font-mono tabular-nums"
                     value={goalWeightText}
@@ -3487,10 +3528,15 @@ export default function Onboarding() {
       {/* Not now's three ways on stand in for the footer, and so do Save your
           plan's ways in. */}
       {!saveView && !declinedHere && (
-        <footer className="shrink-0 -mx-[16px] border-t border-border px-[16px] pt-3 space-y-2">
+        <footer
+          className={cn(
+            "shrink-0 -mx-[16px] border-t border-border px-[16px] pt-3",
+            !keyboard && "space-y-2"
+          )}
+        >
           {(STEPS_WITH_HINT.includes(step) ||
             (step === 1 && !usualDaysOnRunStep)) && (
-            <div className="min-h-[1.125rem]">
+            <div className={keyboard ? "sr-only" : "min-h-[1.125rem]"}>
               {buttonDisabled &&
                 (() => {
                   if (step === 1 && !usualDaysOnRunStep && !usualDaysHold) {

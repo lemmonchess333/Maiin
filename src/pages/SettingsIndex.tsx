@@ -23,7 +23,7 @@ import {
   type ReactNode,
   type SVGProps,
 } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { m } from "framer-motion";
 import {
   ChevronRight,
@@ -248,7 +248,6 @@ function HealthValue() {
 }
 
 export default function SettingsIndex() {
-  const navigate = useNavigate();
   const { user, profile } = useAuth();
   const { isInTrial, trialDaysLeft, tier } = useSubscription();
 
@@ -341,19 +340,15 @@ export default function SettingsIndex() {
       className="space-y-6"
     >
       {/* You. The photo is its own button (it opens the photo sheet);
-          the rest of the card is a sibling button that opens Profile —
-          a button cannot sit inside a button. */}
+          the rest of the card links to Profile without nesting the controls. */}
       <m.div
         variants={pageItemVariant}
         className="rounded-xl bg-card flex flex-wrap items-center gap-x-3 pl-3 surface-flat"
       >
         {profile ? <SettingsAvatar profile={profile} /> : null}
-        <button
-          type="button"
-          onClick={() => {
-            haptic();
-            navigate("/settings/profile");
-          }}
+        <Link
+          to="/settings/profile"
+          onClick={() => haptic()}
           className="flex-1 min-w-[min(100%,9em)] min-h-[80px] pr-4 py-3 flex items-center gap-3 text-left rounded-r-xl hover:bg-muted/30 motion-safe:transition-colors"
         >
           {/* Two lines each before they cut, and under the photo when
@@ -371,7 +366,7 @@ export default function SettingsIndex() {
             className="size-[16px] text-muted-foreground shrink-0"
             aria-hidden="true"
           />
-        </button>
+        </Link>
       </m.div>
 
       {GROUPS.map((group) => (
@@ -384,7 +379,7 @@ export default function SettingsIndex() {
                 icon={row.icon}
                 tone={row.tone}
                 value={rowValues[row.slug]}
-                onClick={() => navigate(`/settings/${row.slug}`)}
+                to={`/settings/${row.slug}`}
               />
             ))}
           </SettingsGroup>

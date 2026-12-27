@@ -75,7 +75,7 @@ function journeySelector(): RegExp {
     "utf8"
   );
   const m = spec.match(
-    /The Settings list's Account row[\s\S]{0,200}?page\.getByRole\("button", \{ name: \/(.+?)\/i \}\)/
+    /The Settings list's Account row[\s\S]{0,200}?page\.getByRole\("link", \{ name: \/(.+?)\/i \}\)/
   );
   if (!m) {
     throw new Error(
@@ -103,7 +103,7 @@ describe("the journey's Account-row selector", () => {
         <Where />
       </MemoryRouter>
     );
-    const rows = screen.getAllByRole("button", { name: journeySelector() });
+    const rows = screen.getAllByRole("link", { name: journeySelector() });
     expect(rows).toHaveLength(1);
     fireEvent.click(rows[0]);
     expect(screen.getByTestId("where")).toHaveTextContent("/settings/account");
