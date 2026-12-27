@@ -251,7 +251,21 @@ export function queueDurableWritesBatch(
   notifyQueue();
 }
 
-export function pendingDocumentWrites(uid: string, collectionPath: string) {
+/** One write to a document this phone still has to send. */
+export interface PendingWrite {
+  /** The queue's own name for it: a document can have several. */
+  key: string;
+  id: string;
+  merge?: boolean;
+  data: Record<string, unknown>;
+  /** The server turned it down for good; it leaves only by being discarded. */
+  refused: boolean;
+}
+
+export function pendingDocumentWrites(
+  uid: string,
+  collectionPath: string
+): PendingWrite[] {
   return getQueue()
     .filter(
       (item) =>
@@ -260,9 +274,11 @@ export function pendingDocumentWrites(uid: string, collectionPath: string) {
         item.durable
     )
     .map((item) => ({
+      key: item.id,
       id: item.docId!,
       merge: item.merge,
       data: decode(item.data) as Record<string, unknown>,
+      refused: item.refused === true,
     }));
 }
 
