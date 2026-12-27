@@ -1,7 +1,7 @@
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
-import type { Ref } from "react";
+import { useEffect, useRef, type Ref } from "react";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -14,6 +14,8 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** Lift the dialog above a bottom sheet (z-50) it is confirming for. */
   overSheet?: boolean;
+  /** Ignore a second tap landing on a newly opened confirmation. */
+  underFinger?: boolean;
   /** Surface tone — pass "dark" on always-dark stages (run HUD, treadmill). */
   tone?: "light" | "dark";
 }
@@ -39,6 +41,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   overSheet = false,
+  underFinger = false,
   tone = "light",
 }: ConfirmDialogProps) {
   return (
@@ -59,13 +62,24 @@ export function ConfirmDialog({
         cancelLabel={cancelLabel}
         confirmLabel={confirmLabel}
         destructive={destructive}
+        underFinger={underFinger}
         tone={tone}
       />
     </Dialog>
   );
 }
 
-/** Shared confirmation controls for flows that keep one dialog mounted. */
+/** How long after it shows a question ignores its confirm button, ms: longer
+ *  than a double tap, shorter than reading the question. */
+const DOUBLE_TAP_MS = 600;
+
+/**
+ * Shared confirmation controls for flows that keep one dialog mounted.
+ *
+ * `underFinger`: the question stands where the button that asked it stood,
+ * so the second tap of a double tap would land on confirm. A press in the
+ * first moment does nothing.
+ */
 export function ConfirmDialogActions({
   onCancel,
   onConfirm,
@@ -74,6 +88,7 @@ export function ConfirmDialogActions({
   destructive = false,
   tone = "light",
   cancelRef,
+  underFinger = false,
 }: Pick<
   ConfirmDialogProps,
   | "onCancel"
@@ -84,7 +99,12 @@ export function ConfirmDialogActions({
   | "tone"
 > & {
   cancelRef?: Ref<HTMLButtonElement>;
+  underFinger?: boolean;
 }) {
+  const shownAt = useRef(0);
+  useEffect(() => {
+    shownAt.current = performance.now();
+  }, []);
   /* The two share a row while each label fits on one line, and stack
      full width when they do not, as an iOS alert does. A flex item's
      floor is its longest word, so "Review completed work" broke over
@@ -114,6 +134,11 @@ export function ConfirmDialogActions({
       </Button>
       <Button
         onClick={() => {
+          if (
+            underFinger &&
+            performance.now() - shownAt.current < DOUBLE_TAP_MS
+          )
+            return;
           haptic(destructive ? "medium" : "light");
           onConfirm();
         }}

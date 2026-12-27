@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { getFormBeats } from "../src/lib/formGuides";
+import { FORM_MOTION } from "../src/lib/formMotion.data";
 
 for (const { id, dimensions, cardWidth } of [
   { id: "pistol-squat", dimensions: [1024, 1536], cardWidth: 465 },
@@ -38,7 +39,16 @@ for (const { id, dimensions, cardWidth } of [
         name: `${id} form guide`,
         exact: true,
       });
+      const clip = guide.getByTestId("form-clip");
+      // A pause holds a lift's clip where it is, and only one that comes before
+      // the clip has loaded leaves the first drawing up. So let it start, then
+      // go back to the first position, which shows its drawing.
+      if (FORM_MOTION[id])
+        await expect(clip).toHaveAttribute("aria-hidden", "false");
       await guide.getByRole("button", { name: "Pause", exact: true }).click();
+      await guide
+        .getByRole("slider", { name: `${id} rep position`, exact: true })
+        .press("Home");
       if (theme === "light")
         await page
           .getByRole("button", { name: "Light theme", exact: true })
@@ -119,10 +129,27 @@ for (const { id, dimensions, cardWidth } of [
             .click();
       }
       await guide.getByRole("button", { name: "Play", exact: true }).click();
-      await expect(image).toHaveAttribute("src", `/${beats[0].image}`, {
-        timeout: 5000,
-      });
-      await guide.getByRole("button", { name: "Pause", exact: true }).click();
+      if (FORM_MOTION[id]) {
+        // A lift with a clip plays the clip in place of its drawings.
+        const video = clip.locator("video");
+        const time = () =>
+          video.evaluate((node) => (node as HTMLVideoElement).currentTime);
+        await expect(clip).toHaveAttribute("aria-hidden", "false");
+        await expect(image).toHaveCount(0);
+        const from = await time();
+        await expect.poll(time).not.toBe(from);
+        await guide.getByRole("button", { name: "Pause", exact: true }).click();
+        await expect
+          .poll(() =>
+            video.evaluate((node) => (node as HTMLVideoElement).paused)
+          )
+          .toBe(true);
+      } else {
+        await expect(image).toHaveAttribute("src", `/${beats[0].image}`, {
+          timeout: 5000,
+        });
+        await guide.getByRole("button", { name: "Pause", exact: true }).click();
+      }
       const card = page.getByTestId("card-artwork");
       const thumbnail = card.getByRole("img", { name: `${id} card artwork` });
       await expect(thumbnail).toHaveAttribute("src", `/form-art/${id}.webp`);

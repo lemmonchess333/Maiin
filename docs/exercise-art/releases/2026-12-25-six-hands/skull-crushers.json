@@ -1,0 +1,143 @@
+{
+  "exerciseId": "skull-crushers",
+  "version": "anatomy-v3-2026-12-25-six-hands-v1",
+  "width": 870,
+  "height": 1072,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T17:00:00+00:00",
+  "reference": {
+    "path": "form-frames/skull-crushers/3.webp",
+    "sha256": "44b75a4213095383252338fb2f45fda9c5105bc89d63bb7767fdeb9fe2b452eb"
+  },
+  "cueSha256": "097c3bfef70fc221a6e41855c4da9ff39b8daf6f2b548cc18283ed65fec36e4f",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/skull-crushers/1.webp",
+      "sha256": "cd8da06256ee1b1e5a68504efe9edd3735a240eaf728a4bb765f9217795e1c71",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/skull-crushers/2026-12-25-hand/1.webp",
+        "sha256": "f5fd014769be2b4a3bb618dba795ef201f329a3d821c4ceafefcf863ae671f1c"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/2.webp",
+      "sha256": "0d398d4909e46a09e3696546aa72449b9ee641eb968ed71917715474e5745807",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/skull-crushers/2026-12-25-hand/2.webp",
+        "sha256": "f7f7ebae00e7f1137a7295b101e97c176868f4cbb627f6b61ef09fe8e870754f"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/3.webp",
+      "sha256": "44b75a4213095383252338fb2f45fda9c5105bc89d63bb7767fdeb9fe2b452eb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/skull-crushers/2026-12-25-hand/3.webp",
+        "sha256": "4cbeed003f0c9581d50c3aadc3546f988dafd632688064d333a5a2e8cb205b09"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/4.webp",
+      "sha256": "fe964232bf9c01cdf38f69a8e5ba4c244524347150c7f4bc0fd46f2c71d4940f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/skull-crushers/2026-12-25-hand/4.webp",
+        "sha256": "9c6567e06fcdbc37555bb7f996b030399cd43d86aa097f4e8fb0a93fc763a0b2"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/5.webp",
+      "sha256": "44b75a4213095383252338fb2f45fda9c5105bc89d63bb7767fdeb9fe2b452eb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/skull-crushers/2026-12-25-hand/3.webp",
+        "sha256": "4cbeed003f0c9581d50c3aadc3546f988dafd632688064d333a5a2e8cb205b09"
+      }
+    },
+    {
+      "path": "form-frames/skull-crushers/6.webp",
+      "sha256": "cd8da06256ee1b1e5a68504efe9edd3735a240eaf728a4bb765f9217795e1c71",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/skull-crushers/2026-12-25-hand/1.webp",
+        "sha256": "f5fd014769be2b4a3bb618dba795ef201f329a3d821c4ceafefcf863ae671f1c"
+      }
+    }
+  ],
+  "changes": [
+    "Both hands have a thumb, on the inside, wrapped round the bar. One hand had none and the other's came from the wrong side.",
+    "The broken edges round both hands and the short pieces of thicker bar beside them are gone.",
+    "Everything else is the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "Close up, the grip is simplified.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah u used the right hand and mirrored for the left but this is wrong isn't it?",
+    "context": "25 December 2026. Said of the Decline Dumbbell Press. Every hand of every lift was then looked at finger by finger, and these six had the same kind of fault. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/skull-crushers.json",
+  "provenance": {
+    "method": "An enlarged cut-out of the hand redrawn by gemini-nano-banana-3 from a correct hand of that side elsewhere in the library, lined up on the bar and set back into the earlier drawing in code",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/skull-crushers.json"
+  }
+}

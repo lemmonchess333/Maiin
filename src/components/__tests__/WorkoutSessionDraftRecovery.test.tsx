@@ -168,9 +168,17 @@ const props = {
 /** Discard deletes the kept sets, so it is asked twice. */
 function startFresh() {
   fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Delete and start fresh" })
-  );
+  confirmAfterReading("Delete and start fresh");
+}
+
+function confirmAfterReading(name: string) {
+  const read = performance.now() + 1000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(read);
+  try {
+    fireEvent.click(screen.getByRole("button", { name }));
+  } finally {
+    clock.mockRestore();
+  }
 }
 
 async function open(
@@ -859,7 +867,16 @@ it("asks before Discard deletes anything, and keeps the workout unless told twic
   ).toBeInTheDocument();
   expect(draft()?.setLogs[0][0].completed).toBe(true);
 
-  startFresh();
+  // A stray second tap on Discard must leave the draft untouched.
+  ask();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete and start fresh" })
+  );
+  expect(
+    screen.getByRole("alertdialog", { name: /^Delete .+\?$/ })
+  ).toBeInTheDocument();
+  expect(draft()?.setLogs[0][0].completed).toBe(true);
+  confirmAfterReading("Delete and start fresh");
   expect(draft()).toBeNull();
   expect(screen.queryByRole("dialog", { name: /^Resume .+\?$/ })).toBeNull();
 });
@@ -914,6 +931,8 @@ describe("a workout opened over another left unfinished", () => {
     ).toBeInTheDocument();
     expect(kept()).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Delete workout" }));
+    expect(kept()).toHaveLength(1);
+    confirmAfterReading("Delete workout");
     await gone();
     expect(kept()).toHaveLength(0);
   });

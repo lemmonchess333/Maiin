@@ -13,8 +13,9 @@ import {
 import type { EasierTodayRecommendation } from "./easierToday";
 import type { SessionVariant } from "./expressSession";
 import { nextPlanLiftIndex } from "@/lib/layOutWeek";
-import { localDateString } from "@/lib/dateHelpers";
+import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { openLiftSession } from "./openLiftSession";
+import { weekRolloverAnchor } from "./programMaintenance";
 import type { ProgramExercise, ProgramState, WorkoutDay } from "./programTypes";
 import {
   sessionDayContext,
@@ -97,6 +98,9 @@ export interface LiftSession {
   swapToDay: (dayIndex: number) => void;
   closeSession: () => void;
 }
+
+/** How long a link that opens a day waits for the plan to reach this week. */
+const WEEK_WAIT_MS = 3000;
 
 export function useLiftSession({
   programState,
@@ -308,8 +312,32 @@ export function useLiftSession({
 
   // The plan page's week reset opens a day's Express session (XB1 call 2).
   const expressRequested = searchParams.get("express") === "1";
+  // Home's links, read below.
+  const startRequested = searchParams.get("start") === "1";
+  const resumeRequested = searchParams.get(RESUME_PARAM) === "1";
+  /* A link names a day of this week. Train stays mounted behind Home, so on
+     a Monday it can still hold last week's plan for a moment after Home has
+     moved on, where that day is already done: Start then only opened Train.
+     It waits for this week's, and goes on with the plan it has when that
+     does not come (no signal). */
+  const weekAnchor =
+    programState && profile ? weekRolloverAnchor(programState, profile) : null;
+  const linkWaits =
+    (expressRequested || startRequested || resumeRequested) &&
+    weekAnchor !== null &&
+    weekAnchor.weekKey < localWeekKey();
+  const [waitedEnough, setWaitedEnough] = useState(false);
   useEffect(() => {
-    if (!expressRequested || !programState) return;
+    if (!linkWaits) return;
+    const timer = setTimeout(() => setWaitedEnough(true), WEEK_WAIT_MS);
+    return () => {
+      clearTimeout(timer);
+      setWaitedEnough(false);
+    };
+  }, [linkWaits]);
+  const linkPlan = linkWaits && !waitedEnough ? null : programState;
+  useEffect(() => {
+    if (!expressRequested || !linkPlan) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -318,10 +346,10 @@ export function useLiftSession({
       },
       { replace: true }
     );
-    const day = linkedDay === null ? null : programState.workouts[linkedDay];
+    const day = linkedDay === null ? null : linkPlan.workouts[linkedDay];
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot deep link, consumed above
     if (day && !day.completed && !day.skipped) setExpressChooserDay(linkedDay);
-  }, [expressRequested, programState, linkedDay, setSearchParams]);
+  }, [expressRequested, linkPlan, linkedDay, setSearchParams]);
 
   // Home's Today card links here with `?day=N&start=1` (DS3): Start on Home
   // begins the session. Begin it the way the day's own Start does, once,
@@ -330,13 +358,12 @@ export function useLiftSession({
   // opens. N is the day Home showed, which can differ from the rotation
   // cursor; starting a day off the cursor is already supported, it is what
   // the lighter-day swap does.
-  const startRequested = searchParams.get("start") === "1";
   /* Home's readiness link adds `easier=1` (whole-app grill Q40): the same
      start, as Train's own "Go easier today" (one set less per lift,
      lighter loads). It is offered there, never chosen for the person. */
   const easierRequested = searchParams.get("easier") === "1";
   useEffect(() => {
-    if (!startRequested || !programState) return;
+    if (!startRequested || !linkPlan) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -347,7 +374,7 @@ export function useLiftSession({
       { replace: true }
     );
     if (viewingHistory || linkedDay === null) return;
-    const day = programState.workouts[linkedDay];
+    const day = linkPlan.workouts[linkedDay];
     if (!day || day.completed || day.skipped) return;
     /* eslint-disable react-hooks/set-state-in-effect -- a one-shot reaction
        to the deep link, consumed above so it cannot repeat */
@@ -356,7 +383,7 @@ export function useLiftSession({
       // Train's own Easier today, as its row starts it.
       setSessionVariant("easier_today");
     } else {
-      const budget = usualLiftBudget(programState, liftBudget);
+      const budget = usualLiftBudget(linkPlan, liftBudget);
       setSessionBudgetMinutes(budget ?? 60);
       setSessionVariant(budget === null ? "full" : "time_budget");
     }
@@ -365,7 +392,7 @@ export function useLiftSession({
   }, [
     startRequested,
     easierRequested,
-    programState,
+    linkPlan,
     viewingHistory,
     linkedDay,
     liftBudget,
@@ -375,10 +402,9 @@ export function useLiftSession({
   /* Home links here with `?day=N&resume=1`, dropped once read like
      `start`; a workout that can no longer be resumed (finished on another
      phone, the week moved on) just opens its day. */
-  const resumeRequested = searchParams.get(RESUME_PARAM) === "1";
   const draftsInFlight = inFlight.drafts;
   useEffect(() => {
-    if (!resumeRequested || !programState) return;
+    if (!resumeRequested || !linkPlan) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -390,8 +416,8 @@ export function useLiftSession({
     if (viewingHistory || linkedDay === null) return;
     const lift = resumableLift(
       draftsInFlight,
-      programState,
-      sessionDayContext(programState, profile)
+      linkPlan,
+      sessionDayContext(linkPlan, profile)
     );
     // A one-shot reaction to the deep link, consumed above so it cannot
     // repeat.
@@ -399,7 +425,7 @@ export function useLiftSession({
     if (lift?.dayIndex === linkedDay) openResumedLift(lift);
   }, [
     resumeRequested,
-    programState,
+    linkPlan,
     viewingHistory,
     linkedDay,
     profile,

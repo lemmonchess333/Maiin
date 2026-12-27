@@ -155,6 +155,7 @@ export default function ResumeWorkoutSheet({
       <ConfirmDialog
         open={asking}
         overSheet
+        underFinger
         title={`Delete ${name}?`}
         description={
           done > 0

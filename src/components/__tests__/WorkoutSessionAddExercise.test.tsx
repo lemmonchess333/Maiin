@@ -144,9 +144,17 @@ const lift = (over: Partial<ProgramExercise>) =>
 /** Discard deletes the kept sets, so it is asked twice. */
 function startFresh() {
   fireEvent.click(screen.getByRole("button", { name: "Discard workout…" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Delete and start fresh" })
-  );
+  confirmAfterReading("Delete and start fresh");
+}
+
+function confirmAfterReading(name: string) {
+  const read = performance.now() + 1000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(read);
+  try {
+    fireEvent.click(screen.getByRole("button", { name }));
+  } finally {
+    clock.mockRestore();
+  }
 }
 
 function openSession(exercises?: ProgramExercise[]) {
