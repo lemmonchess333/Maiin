@@ -5,6 +5,7 @@ import { emulatorActive } from "../helpers/emulator";
 import { openSetup, saveYourPlanWithEmail } from "../helpers/auth";
 import { RUN, SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleImages } from "../helpers/settleImages";
+import { openTrainsLift } from "../helpers/workoutScreen";
 import { GUIDE_UNDER_AUTOMATION_KEY } from "../../src/lib/firstGuide";
 
 /**
@@ -197,6 +198,7 @@ test("a new account meets each hint where it is used, and no walk", async ({
   await page.getByRole("button", { name: "Got it", exact: true }).click();
 
   // The first set of the first workout, above the workout screen.
+  await openTrainsLift(page);
   await page
     .getByRole("button", { name: "Start workout", exact: true })
     .first()

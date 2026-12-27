@@ -427,7 +427,7 @@ export function loweredLoad(grid: LoadGrid, weight: number): number {
   return lighterBy(grid, weight, LOWERED_SHARE);
 }
 
-const isBarbell = (exerciseId: string | undefined) =>
+export const isBarbell = (exerciseId: string | undefined) =>
   !!exerciseId && getExerciseById(exerciseId)?.equipment === "Barbell";
 
 /**
