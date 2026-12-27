@@ -66,7 +66,9 @@ function reads(key: "protein" | "carbs" | "fat", value: string, word: string) {
   expect(t.getByText(value)).toBeInTheDocument();
   expect(
     t.getByText(
-      (_, el) => el?.tagName === "P" && el.textContent?.trim() === word
+      (_, el) =>
+        !!el?.matches("[data-macro] span.lowercase") &&
+        el.textContent?.trim() === word
     )
   ).toBeInTheDocument();
 }
@@ -371,8 +373,8 @@ describe("TodayEnergy — the tiles take the Food page's unified nutrition colou
       const fill = tile(key).querySelector(
         "[data-macro-bar] > div"
       ) as HTMLElement;
-      expect(fill.getAttribute("style")).toMatch(
-        /background: (#B45309|rgb\(180, 83, 9\))/i
+      expect(fill.getAttribute("style")).toContain(
+        "background: hsl(var(--nutrition))"
       );
     }
   });

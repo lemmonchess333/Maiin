@@ -119,8 +119,13 @@ export interface UseProgrammeScheduleEditorReturn {
   // Setters for the +/− stepper UI in TrainingSection.
   setWorkoutsTarget: (n: number) => void;
   setRunsTarget: (n: number) => void;
-  // Type-cycle handler used by the weekly chip row.
-  handleDayToggle: (day: number) => void;
+  /** Whether saving builds the lift plan again: the number of lift days
+   *  changed, and there are some. */
+  rebuildsLifts: boolean;
+  /** What one day of the week is, chosen on Your week. */
+  handleDayChange: (day: number, type: DayType) => void;
+  /** The week as it was when the editor opened. */
+  resetSchedule: () => void;
   // Save flow — opens the restructure modal when the lift-day count
   // changed, otherwise updates the profile directly.
   handleApplyScheduleChanges: () => Promise<
@@ -200,23 +205,21 @@ export function useProgrammeScheduleEditor(
   const currentLiftDays = schedule.filter(
     (s) => s.type === "lift" || s.type === "both"
   ).length;
-  // Allow an intermediate seven-lift-day draft so the Rest → Lift → Run
-  // cycle stays usable. Save must respect the generator's capacity; do
-  // not silently choose a rest day or change the user's workout order.
+  const rebuildsLifts =
+    currentLiftDays !== savedLiftDays && currentLiftDays > 0;
+  // A seven-lift-day draft may stand while the week is being changed. Save
+  // must respect the generator's capacity; do not silently choose a rest
+  // day or change the user's workout order.
   const scheduleError =
     currentLiftDays > expectedDayCount(currentLiftDays)
-      ? "Programmes support up to six lifting days. Set at least one day to Run or Rest."
+      ? "Plans hold up to six lift days. Make one a run or a rest."
       : null;
 
-  function handleDayToggle(day: number): void {
+  function handleDayChange(day: number, type: DayType): void {
     if (pendingRef.current) return;
     const current = schedule.find((s) => s.day === day);
-    if (!current) return;
-    const cycle: DayType[] = ["rest", "lift", "run", "both"];
-    const nextIdx = (cycle.indexOf(current.type) + 1) % cycle.length;
-    const updated = schedule.map((s) =>
-      s.day === day ? { ...s, type: cycle[nextIdx] } : s
-    );
+    if (!current || current.type === type) return;
+    const updated = schedule.map((s) => (s.day === day ? { ...s, type } : s));
     setCustomSchedule(updated);
     const newLiftDays = updated.filter(
       (s) => s.type === "lift" || s.type === "both"
@@ -228,12 +231,19 @@ export function useProgrammeScheduleEditor(
     setWorkoutsTarget(newLiftDays);
   }
 
+  function resetSchedule(): void {
+    if (pendingRef.current) return;
+    setCustomSchedule(savedSchedule);
+    setWorkoutsTarget(profile?.weeklyWorkoutsTarget ?? 4);
+    setRunsTarget(getWeeklyRunTarget(profile));
+  }
+
   async function handleApplyScheduleChanges(): Promise<
     "saved" | "confirmation-required" | "failed" | "busy"
   > {
     if (pendingRef.current) return "busy";
     if (scheduleError) return "failed";
-    if (currentLiftDays !== savedLiftDays && currentLiftDays > 0) {
+    if (rebuildsLifts) {
       setPendingLiftDays(currentLiftDays);
       setShowRestructureModal(true);
       return "confirmation-required";
@@ -316,7 +326,9 @@ export function useProgrammeScheduleEditor(
     scheduleError,
     setWorkoutsTarget,
     setRunsTarget,
-    handleDayToggle,
+    rebuildsLifts,
+    handleDayChange,
+    resetSchedule,
     handleApplyScheduleChanges,
     showRestructureModal,
     pendingLiftDays,

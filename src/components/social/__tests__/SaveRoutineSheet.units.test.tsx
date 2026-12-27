@@ -25,7 +25,7 @@ it("keeps seconds in the saved-routine preview and the established numeral font"
           {
             exerciseId: "plank",
             name: "Plank",
-            summary: "3×60 BW",
+            summary: "3 × 60 BW",
             setCount: 3,
             targetReps: 60,
             targetWeightKg: 0,
@@ -33,7 +33,7 @@ it("keeps seconds in the saved-routine preview and the established numeral font"
           {
             exerciseId: "weighted-plank",
             name: "Weighted Plank",
-            summary: "2×30×20 kg",
+            summary: "2 × 20 kg × 30",
             setCount: 2,
             targetReps: 30,
             targetWeightKg: 20,
@@ -42,8 +42,8 @@ it("keeps seconds in the saved-routine preview and the established numeral font"
       />
     </MemoryRouter>
   );
-  expect(container.textContent).toContain("3×60 s");
-  expect(container.textContent).toContain("2×30 s × 20 kg");
+  expect(container.textContent).toContain("3 × 60 s");
+  expect(container.textContent).toContain("2 × 20 kg × 30 s");
   expect(container.textContent).not.toContain("60 BW");
   expect(
     [...container.querySelectorAll(".font-mono")].some(

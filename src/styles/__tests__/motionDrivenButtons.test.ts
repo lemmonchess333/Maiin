@@ -73,11 +73,12 @@ describe("motion buttons opt out of the global button transition", () => {
         }
       }
     }
-    // The scan has to be finding them, or the guard proves nothing. Five
+    // The scan has to be finding them, or the guard proves nothing. Four
     // remain: the exercise picker's Cancel became a Button inside an
-    // animated wrapper, and the programme editor's option cards stopped
-    // staggering in and are plain buttons.
-    expect(seen).toBeGreaterThanOrEqual(5);
+    // animated wrapper, the programme editor's option cards stopped
+    // staggering in, and a food row's words are a plain button inside the
+    // part that is dragged.
+    expect(seen).toBeGreaterThanOrEqual(4);
     expect(
       offenders,
       "A motion element that is a button needs data-motion-driven, or " +

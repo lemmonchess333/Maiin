@@ -20,7 +20,7 @@ env:
     clearState: true
     stopApp: true
 - extendedWaitUntil:
-    visible: "Get started"
+    visible: "Build my week"
     timeout: 120000
 - tapOn: "Sign in"
 - extendedWaitUntil:

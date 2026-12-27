@@ -68,10 +68,10 @@ export function ChartSkeleton({ stagger = 0 }: { stagger?: number }) {
 export function ActivityCardSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
     <div className="bg-card rounded-2xl overflow-hidden surface-flat">
-      {/* Map / route preview area */}
-      <Skeleton className="h-28 rounded-none" stagger={stagger} />
       <div className="p-4 space-y-3">
-        {/* Author row — avatar + name + time */}
+        {/* Who, then the session, then its figure beside its picture, as
+            the card draws them. The picture came first here, so the card
+            that arrived was another one. */}
         <div className="flex items-center gap-3">
           <Skeleton className="size-10 rounded-full" stagger={stagger} />
           <div className="flex-1 space-y-2">
@@ -79,9 +79,17 @@ export function ActivityCardSkeleton({ stagger = 0 }: { stagger?: number }) {
             <Skeleton className="h-2.5 w-14" stagger={stagger + 1} />
           </div>
         </div>
-        {/* Activity title + stat line */}
         <Skeleton className="h-4 w-2/3" stagger={stagger + 2} />
-        <Skeleton className="h-3 w-1/2" stagger={stagger + 2} />
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-9 w-28" stagger={stagger + 2} />
+            <Skeleton className="h-3 w-32" stagger={stagger + 2} />
+          </div>
+          <Skeleton
+            className="size-[96px] shrink-0 rounded-xl"
+            stagger={stagger + 2}
+          />
+        </div>
         {/* Kudos / comment row */}
         <div className="flex items-center gap-4 pt-2">
           <Skeleton className="h-6 w-14 rounded-full" stagger={stagger + 3} />
@@ -187,16 +195,26 @@ export function LineBar({
   text,
   className,
   as: Tag = "p",
+  thin = false,
 }: {
   /** The classes of the line it stands for: its size, weight, leading. */
   text?: string;
   /** The placeholder's own width and shape. */
   className?: string;
   as?: "p" | "span";
+  /** A slim bar down the middle of the line rather than one that fills it:
+   *  a grey line where words will be, on the flat page (§14bb). The line is
+   *  as tall either way. */
+  thin?: boolean;
 }) {
   return (
     <Tag aria-hidden className={cn(Tag === "span" && "block", "min-w-0", text)}>
-      <WordBar className={className} />
+      <WordBar
+        className={cn(
+          thin && "h-[0.75em] rounded-full align-middle",
+          className
+        )}
+      />
     </Tag>
   );
 }
@@ -373,7 +391,7 @@ export function PerformanceCardSkeleton() {
           </p>
         </div>
         <LineBar
-          text="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05] tracking-tight"
+          text="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05]"
           className="w-48 max-w-full"
         />
         <p aria-hidden className="text-sm">
@@ -442,8 +460,8 @@ export function CirclesCardSkeleton() {
         </div>
       </div>
       <div className="flex gap-2 @max-[18em]:flex-col">
-        <Bar className="h-[44px] flex-1 rounded-xl" />
-        <Bar className="h-[44px] flex-1 rounded-xl" />
+        <Bar className="h-[44px] flex-1 rounded-full" />
+        <Bar className="h-[44px] flex-1 rounded-full" />
       </div>
     </div>
   );
@@ -468,12 +486,12 @@ export function PeriodSummarySkeleton() {
         <LineBar text="text-sm" className="w-48" />
       </div>
       <div className="@container -mx-2">
-        <div className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-1">
+        <div className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-1">
           {[0, 1, 2].map((i) => (
             <div key={i} className="min-w-0 px-2 py-2">
               <LineBar
                 as="span"
-                text="text-h2 font-extrabold font-figure tabular-nums leading-tight"
+                text="text-h2 font-extrabold font-figure"
                 className="w-14"
               />
               <LineBar as="span" text="text-sm" className="w-16" />
@@ -505,7 +523,7 @@ export function PeriodSummarySkeleton() {
 /** A segmented control's track: 44 px segments in a 0.25rem inset,
  *  which grows with the text size as the control's own does. */
 function TrackBar() {
-  return <Bar className="h-[calc(44px+0.5rem)] w-full rounded-xl" />;
+  return <Bar className="h-[calc(44px+0.5rem)] w-full rounded-full" />;
 }
 
 /** A row of N equal pills — tab strips, range selectors, chip rows. */
@@ -520,31 +538,42 @@ function PillRowSkeleton({ count }: { count: number }) {
 }
 
 /**
- * Progress's story while its reads are out (`ProgressStory`): the headline
- * on two lines, its line of evidence, the body's 264 px, which most
- * stories open on, and three rows.
+ * The story Progress opens with, while the page itself is on its way: two
+ * lines of headline, its evidence, and the pair of figures as two plain
+ * shapes. Once the page is here it stands the unlit body in the same
+ * place (`ProgressStory`); the body's drawing is not in the first load.
  */
 export function ProgressStorySkeleton() {
   return (
     <div role="status" aria-label="Loading" data-skeleton="progress-story">
-      <LineBar text="text-hero leading-[1.05]" className="w-4/5" />
-      <LineBar text="text-hero leading-[1.05]" className="w-3/5" />
-      <LineBar text="mt-2 text-base" className="w-11/12" />
-      <Bar className="mx-auto mt-6 h-[264px] w-[300px] max-w-full rounded-2xl" />
-      <div className="mt-4 divide-y divide-border">
-        {[0, 1, 2].map((row) => (
-          <div
-            key={row}
-            className="flex min-h-14 items-center justify-between py-2.5"
-          >
-            <div className="flex-1">
-              <LineBar text="text-base" className="w-2/5" />
-              <LineBar text="text-sm" className="w-3/5" />
-            </div>
-            <LineBar text="text-xl" className="w-20" />
-          </div>
-        ))}
+      <LineBar thin text="text-h1 leading-[1.08]" className="w-4/5" />
+      <LineBar thin text="text-h1 leading-[1.08]" className="w-1/2" />
+      <LineBar thin text="mt-1.5 min-h-[2lh] text-sm" className="w-11/12" />
+      <div className="mt-4 flex justify-center gap-[72px]">
+        <Bar className="h-[206px] w-[36px] rounded-full opacity-60" />
+        <Bar className="h-[206px] w-[36px] rounded-full opacity-60" />
       </div>
+    </div>
+  );
+}
+
+/** The four rows under it, in the rows' own boxes (`AnalyticsGoDeeper`). */
+export function ProgressRowsSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" data-skeleton="progress-rows">
+      {[0, 1, 2, 3].map((row) => (
+        <div
+          key={row}
+          className="row-divider flex min-h-[67px] items-center gap-3 py-2.5"
+        >
+          <Bar className="size-[40px] shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <LineBar thin text="text-base leading-snug" className="w-20" />
+            <LineBar thin text="text-xs leading-snug" className="w-28" />
+          </div>
+          <LineBar thin text="text-h3" className="w-16" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -606,7 +635,7 @@ export function ProgressDayOneSkeleton() {
         {/* The button's box: 44 px, its insets and its label's type. */}
         <span
           aria-hidden
-          className="ds-skeleton inline-flex min-h-[44px] items-center justify-center rounded-xl bg-muted px-[16px] text-sm font-semibold text-transparent select-none dark:bg-muted/60"
+          className="ds-skeleton inline-flex min-h-[44px] items-center justify-center rounded-full bg-muted px-[16px] text-sm font-semibold text-transparent select-none dark:bg-muted/60"
         >
           {DAY_ONE_STAND_IN.action}
         </span>
@@ -618,34 +647,37 @@ export function ProgressDayOneSkeleton() {
 /**
  * Progress while its page loads, block for block in the overview's own
  * order and rhythm (Pol1): PageShell's title, the Overview / Bests
- * switch, the story, Performance under its heading, then "This period": its
- * heading, the range and the range card, 12 pt apart under a section's
- * extra 16 pt (owner, 28 November 2026). In any other order the whole
+ * switch, the story, the four rows, Performance under its heading, then
+ * "This period": its heading, the range and the range card, 12 pt apart
+ * under a section's extra 16 pt (owner, 28 November 2026). In any other order the whole
  * page reshuffles as it arrives. `historySkeleton.test.tsx` holds the
  * order to History's.
  *
  * `dayOne` is for an account the profile says has no counted session
  * (History's `noCountedSession`): the page then waits in the first-week
- * card's shape, and so does this: the title, the switch, the empty "This
- * period" section's own 16 pt, and the card's placeholder.
+ * card's shape, and so does this: the title, the switch, the card's
+ * placeholder and the four rows.
  */
 export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      <div data-skeleton-for="title" className="pt-1 pb-1">
-        <LineBar
-          text="text-h1 leading-tight tracking-tight font-extrabold"
-          className="w-40"
-        />
+      {/* 44 px tall, as a title beside an action is. */}
+      <div
+        data-skeleton-for="title"
+        className="box-content flex min-h-[44px] items-center pt-1 pb-1"
+      >
+        <LineBar text="text-h1 font-extrabold" className="w-40" />
       </div>
       <div data-skeleton-for="tabs">
         <TrackBar />
       </div>
       {dayOne ? (
         <>
-          <div data-skeleton-for="range" className="pt-4" />
-          <div data-skeleton-for="day-one">
+          <div data-skeleton-for="day-one" className="pt-4">
             <ProgressDayOneSkeleton />
+          </div>
+          <div data-skeleton-for="rows">
+            <ProgressRowsSkeleton />
           </div>
         </>
       ) : (
@@ -653,11 +685,11 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
           <div data-skeleton-for="story">
             <ProgressStorySkeleton />
           </div>
+          <div data-skeleton-for="rows">
+            <ProgressRowsSkeleton />
+          </div>
           <div data-skeleton-for="performance" className="space-y-2 pt-4">
-            <LineBar
-              text="text-h3 font-semibold leading-tight"
-              className="w-36"
-            />
+            <LineBar text="text-h3 font-semibold" className="w-36" />
             <PerformanceCardSkeleton />
             {/* The "Score details" row under the card: 44 px. */}
             <div className="min-h-11" />
@@ -665,10 +697,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
           {/* "This period", as History draws it: its heading, the range,
               and the range card inside the same section. */}
           <div data-skeleton-for="range" className="space-y-3 pt-4">
-            <LineBar
-              text="text-h3 font-semibold leading-tight"
-              className="w-32"
-            />
+            <LineBar text="text-h3 font-semibold" className="w-32" />
             <TrackBar />
             <div data-skeleton-for="period-summary">
               <PeriodSummarySkeleton />
@@ -680,29 +709,53 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   );
 }
 
-export function FoodSkeleton() {
+/** Food: the day and the targets gear, then the wheel over its week and its
+ *  macros, the box a meal is typed in, and the diary. Food itself keeps its
+ *  own header while the meals load, so it asks for the rest alone. */
+export function FoodSkeleton({ header = true }: { header?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      <Bar className="h-7 w-24" />
-      {/* Match the compact summary and standing logging group. */}
-      <Bar className="h-32 w-full rounded-2xl" />
-      <Bar className="h-36 w-full rounded-xl" />
-      <SkelCard>
-        <Bar className="h-4 w-1/3" />
+      {header && (
+        <div className="flex h-11 items-center justify-between">
+          <Bar className="h-5 w-40" />
+          <Bar className="size-5 rounded-full" />
+        </div>
+      )}
+      <div className="food-day-card space-y-4">
+        <div className="flex h-[258px] justify-center">
+          <Bar className="aspect-square h-full rounded-full opacity-60" />
+        </div>
         <Bar className="h-10 w-full" />
-      </SkelCard>
-      <SkelCard>
-        <Bar className="h-4 w-1/3" />
-        <Bar className="h-10 w-full" />
-      </SkelCard>
+        <div className="grid grid-cols-3 gap-x-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Bar key={i} className="h-11 w-full" />
+          ))}
+        </div>
+      </div>
+      <Bar className="h-[52px] w-full rounded-xl" />
+      {/* The log: its name, then rows on the page. */}
+      <div>
+        <Bar className="h-6 w-28" />
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3.5 py-3">
+            <Bar className="size-12 shrink-0 rounded-xl" />
+            <div className="flex-1 space-y-2">
+              <Bar className="h-4 w-2/3" />
+              <Bar className="h-3.5 w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
 /** Train: its title, the week's seven days, then the day's card at its own
  *  height, as dark as the photograph that lands on it (`SessionPhotoCard`),
- *  so the page arriving moves nothing much and flashes nothing. */
-export function TrainSkeleton() {
+ *  so the page arriving moves nothing much and flashes nothing. A lift's
+ *  card is the short one; `tallCard` is a run's or a rest day's, which the
+ *  caller knows (`rememberedTrainCard`). */
+export function TrainSkeleton({ tallCard = false }: { tallCard?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
       <div className="space-y-3">
@@ -717,7 +770,13 @@ export function TrainSkeleton() {
           </div>
         ))}
       </div>
-      <div data-skeleton-for="session" className="photo-hero photo-hero--card">
+      <div
+        data-skeleton-for="session"
+        className={cn(
+          "photo-hero photo-hero--card",
+          !tallCard && "photo-hero--brief"
+        )}
+      >
         <div className="photo-hero__photo" />
       </div>
       {/* Exercise rows */}
@@ -755,29 +814,30 @@ export function ProgramSkeleton() {
   );
 }
 
+/** Social opens on Together: its two tabs beside search and the bell, the
+ *  week's challenge with its medal, and the cards under it. */
 export function SocialSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      <Bar className="h-7 w-28" />
-      <PillRowSkeleton count={3} />
-      {[0, 1].map((i) => (
-        <div
-          key={i}
-          className="bg-card rounded-2xl overflow-hidden surface-flat"
-        >
-          <Bar className="h-28 rounded-none" />
-          <div className="p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <Bar className="size-10 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Bar className="h-3 w-24" />
-                <Bar className="h-2.5 w-14" />
-              </div>
-            </div>
-            <Bar className="h-4 w-2/3" />
-            <Bar className="h-3 w-1/2" />
-          </div>
+      <div className="flex h-[44px] items-center gap-[12px]">
+        <Bar className="h-[36px] flex-1 rounded-full" />
+        <Bar className="size-[24px] rounded-full" />
+        <Bar className="size-[24px] rounded-full" />
+      </div>
+      <div className="flex items-center gap-4">
+        <Bar className="size-[126px] shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <Bar className="h-3.5 w-2/5" />
+          <Bar className="h-8 w-4/5" />
+          <Bar className="h-3.5 w-3/5" />
         </div>
+      </div>
+      <Bar className="h-2 w-full rounded-full" />
+      {[0, 1].map((i) => (
+        <SkelCard key={i}>
+          <Bar className="h-4 w-1/3" />
+          <Bar className="h-12 w-full" />
+        </SkelCard>
       ))}
     </div>
   );
@@ -829,18 +889,22 @@ export function GenericPageSkeleton() {
 export function PageContentSkeleton({
   pathname,
   progressDayOne = false,
+  trainTallCard = false,
 }: {
   pathname: string;
   /** The profile says the account has no counted session, so Progress
    *  waits in its first-week card's shape (`HistorySkeleton`'s `dayOne`).
    *  The caller reads the profile: this file stays free of the account. */
   progressDayOne?: boolean;
+  /** Train opens on a run or a rest day today (`TrainSkeleton`). */
+  trainTallCard?: boolean;
 }) {
   if (pathname === "/") return <HomeSkeleton />;
   if (pathname.startsWith("/food")) return <FoodSkeleton />;
   if (pathname.startsWith("/history"))
     return <HistorySkeleton dayOne={progressDayOne} />;
-  if (/^\/program\/?$/.test(pathname)) return <TrainSkeleton />;
+  if (/^\/program\/?$/.test(pathname))
+    return <TrainSkeleton tallCard={trainTallCard} />;
   if (pathname.startsWith("/program")) return <ProgramSkeleton />;
   if (pathname.startsWith("/social")) return <SocialSkeleton />;
   if (pathname.startsWith("/settings")) return <SettingsSkeleton />;

@@ -105,8 +105,12 @@ function offMicroPer100g(
 
 export function offProductToPortion(
   p: OffProductLike,
-  fallbackName = "Unknown"
+  fallbackName = "Unknown",
+  // Editable portions must scale the original label, before display rounding.
+  precision: "display" | "label" = "display"
 ): OffPortion {
+  const macro = (x: number) => (precision === "label" ? x : round1(x));
+  const whole = (x: number) => (precision === "label" ? x : Math.round(x));
   const name = (p.product_name || "").trim() || fallbackName;
   const brand = (p.brands || "").trim();
   const nutr = p.nutriments || {};
@@ -118,11 +122,11 @@ export function offProductToPortion(
   const servingGrams = parseServingGrams(statedServing);
   const factor = (servingGrams ?? 100) / 100;
 
-  const protein = round1(pro100 * factor);
-  const carbs = round1(carb100 * factor);
-  const fat = round1(fat100 * factor);
+  const protein = macro(pro100 * factor);
+  const carbs = macro(carb100 * factor);
+  const fat = macro(fat100 * factor);
   const kcal100 = safeNum(nutr["energy-kcal_100g"]);
-  const calories = Math.round(
+  const calories = whole(
     kcal100 > 0 ? kcal100 * factor : 4 * protein + 4 * carbs + 9 * fat
   );
 
@@ -140,7 +144,7 @@ export function offProductToPortion(
   ) => {
     const per100 = offMicroPer100g(nutr, offKey, unit);
     if (per100 > 0) {
-      const scaled = round1(per100 * factor);
+      const scaled = macro(per100 * factor);
       if (scaled > 0) micros[key] = scaled;
     }
   };
@@ -154,9 +158,9 @@ export function offProductToPortion(
   addMicro("caffeine", "caffeine", "mg");
 
   const hasMicros = Object.keys(micros).length > 0;
-  const fiber = fiber100 > 0 ? round1(fiber100 * factor) : undefined;
-  const sugar = sugar100 > 0 ? round1(sugar100 * factor) : undefined;
-  const sodium = sodium100Mg > 0 ? Math.round(sodium100Mg * factor) : undefined;
+  const fiber = fiber100 > 0 ? macro(fiber100 * factor) : undefined;
+  const sugar = sugar100 > 0 ? macro(sugar100 * factor) : undefined;
+  const sodium = sodium100Mg > 0 ? whole(sodium100Mg * factor) : undefined;
 
   return {
     name,

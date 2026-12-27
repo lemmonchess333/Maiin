@@ -15,6 +15,7 @@ import {
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
+import { useLandingWrites } from "@/hooks/useLandingWrites";
 import { useSharedRead } from "@/hooks/useSharedRead";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
@@ -568,11 +569,13 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     return uid ? pendingDocumentWrites(uid, `users/${uid}/meals`) : [];
   }, [uid, queueVersion]);
 
+  const landingMeals = useLandingWrites(pendingMeals, snapshot.meals, uid);
+
   const allMeals = useMemo(() => {
     const byId = new Map(
       (uid ? snapshot.meals : []).map((meal) => [meal.id, meal])
     );
-    for (const pending of pendingMeals) {
+    for (const pending of [...landingMeals, ...pendingMeals]) {
       byId.set(
         pending.id,
         parseMealDoc(pending.id, {
@@ -584,7 +587,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     return [...byId.values()].filter(
       (meal) => (!from || meal.date >= from) && (!to || meal.date <= to)
     );
-  }, [uid, snapshot.meals, from, to, pendingMeals]);
+  }, [uid, snapshot.meals, from, to, pendingMeals, landingMeals]);
   const meals = useMemo(() => activeMealDocs(allMeals), [allMeals]);
   const deletedMeals = useMemo(
     () => allMeals.filter((meal) => !!meal.deletedAt),
@@ -600,7 +603,8 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     !loading &&
     !error &&
     snapshot.serverConfirmed === true &&
-    pendingMeals.length === 0;
+    pendingMeals.length === 0 &&
+    landingMeals.length === 0;
   const hasMore = !!uid && snapshot.hasMore;
   const lastDoc = uid ? snapshot.lastDoc : null;
   const loadMore = useCallback(async () => {

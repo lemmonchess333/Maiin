@@ -59,3 +59,18 @@ export const CHART_AXIS_TICK = {
   fontSize: 11,
   fill: "hsl(var(--muted-foreground))",
 } as const;
+
+/**
+ * The one y axis. `interval: 0` prints every step the scale chose: by
+ * default Recharts measures an 11px label at the page's 24px line height,
+ * finds it does not fit, moves the top one off its line and hides the next,
+ * so an axis read 0, 30, 60, 120. A chart that uses this leaves
+ * `CHART_TOP_ROOM` above, where the top label stands half over its line.
+ */
+export const CHART_Y_AXIS_PROPS = {
+  tick: CHART_AXIS_TICK,
+  axisLine: false,
+  tickLine: false,
+  interval: 0,
+} as const;
+export const CHART_TOP_ROOM = 8;

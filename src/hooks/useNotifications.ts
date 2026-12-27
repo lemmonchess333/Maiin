@@ -106,6 +106,7 @@ export interface NotificationItem {
   fromUserId: string;
   fromName?: string;
   activityId?: string;
+  commentId?: string;
   /** SOC-P2g — present on space_post_* types, with `postId`: the row
    *  opens that post in that Space. */
   spaceId?: string;
@@ -222,6 +223,11 @@ function attachTrayListener(tray: SharedTray) {
           fromUserId: from,
           fromName:
             typeof data.fromName === "string" ? data.fromName : undefined,
+          ...(type === "comment" &&
+          typeof data.commentId === "string" &&
+          /^[A-Za-z0-9_-]{1,128}$/.test(data.commentId)
+            ? { commentId: data.commentId }
+            : {}),
           activityId:
             typeof data.activityId === "string" ? data.activityId : undefined,
           spaceId: typeof data.spaceId === "string" ? data.spaceId : undefined,
@@ -373,5 +379,14 @@ export function useNotifications() {
    *  failed rows synchronously, and ignores the old listener's callbacks. */
   const retry = useCallback(() => retryTray(uid), [uid]);
 
-  return { items, loading, error, unreadCount, markAllSeen, retry };
+  return {
+    items,
+    loading,
+    error,
+    unreadCount,
+    /** When the tray was last opened: what is newer has not been seen. */
+    lastSeenMs,
+    markAllSeen,
+    retry,
+  };
 }

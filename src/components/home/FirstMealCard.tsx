@@ -1,4 +1,4 @@
-import { UtensilsCrossed } from "lucide-react";
+import { FoodIcon } from "@/components/icons/TroposIcons";
 import { Button } from "@/components/ui/Button";
 import SessionHero from "@/components/home/SessionHero";
 import { haptic } from "@/lib/haptic";
@@ -45,7 +45,7 @@ export default function FirstMealCard({
           className="pointer-events-auto w-full text-base"
           onClick={open}
         >
-          <UtensilsCrossed className="size-4" aria-hidden="true" />
+          <FoodIcon className="size-4" aria-hidden="true" />
           Log a meal
         </Button>
       }

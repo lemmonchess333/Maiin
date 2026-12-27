@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 
 // Account-scoped per-tab vertical scroll offsets (in memory only, never persisted).
 const tabScrollPositions = new Map<string, number>();
@@ -7,8 +7,9 @@ const MAX_ENTRIES = 20;
 /** Routes that own their own row-relative scroll restoration. */
 const SELF_MANAGED_ROUTES = new Set(["/history/sessions", "/training-history"]);
 
-/** Max animation frames to retry restoring a non-zero offset while cached data paints. */
-const MAX_RESTORE_FRAMES = 5;
+/** Stop following layout changes even if a list is permanently shorter. */
+const RESTORE_WINDOW_MS = 2000;
+const INTERRUPTS = ["pointerdown", "touchstart", "wheel", "keydown"] as const;
 
 function keyFor(uid: string | null | undefined, route: string): string {
   return `${uid ?? ""}:${route}`;
@@ -48,106 +49,82 @@ export function useTabScrollRestore(
   tabRoutes: readonly string[],
   navigationType: "POP" | "PUSH" | "REPLACE" = "PUSH"
 ): void {
-  const prevPathRef = useRef<string | null>(null);
+  const previous = useRef<{ uid: typeof uid; pathname: string } | null>(null);
   const tabRoutesKey = tabRoutes.join("\0");
   const tabSet = useMemo(
     () => new Set(tabRoutesKey ? tabRoutesKey.split("\0") : []),
     [tabRoutesKey]
   );
 
-  // Track live scroll offset on primary tabs and pushed sub-pages (excluding
-  // routes that own their own row-relative scroll restoration) so returning
-  // after /run or pressing Back always restores the exact scroll position.
-  useEffect(() => {
-    if (SELF_MANAGED_ROUTES.has(pathname)) return;
-    const onScroll = () => {
-      recordScroll(uid, pathname, window.scrollY);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, [uid, pathname]);
-
   useLayoutEffect(() => {
-    const prevPath = prevPathRef.current;
-    prevPathRef.current = pathname;
-
-    if (prevPath === pathname) return;
-
-    // Persist the departing route's latest position before moving.
-    if (prevPath !== null && !SELF_MANAGED_ROUTES.has(prevPath)) {
-      recordScroll(uid, prevPath, window.scrollY);
-    }
-
-    // Leave routes with custom row-relative restoration alone.
+    const from = previous.current;
+    previous.current = { uid, pathname };
     if (SELF_MANAGED_ROUTES.has(pathname)) return;
 
-    const saved = tabScrollPositions.get(keyFor(uid, pathname));
-    const isPrimaryTab = tabSet.has(pathname);
-
-    // Initial mount (e.g. cold boot or returning from full-screen /run):
-    // never fight a fresh load at y=0, but restore a previously saved offset
-    // for a primary tab or a POP back into a sub-page.
-    if (prevPath === null) {
-      if (!(saved && saved > 0 && (isPrimaryTab || navigationType === "POP"))) {
-        return;
-      }
-    }
-
-    const shouldRestore = isPrimaryTab || navigationType === "POP";
-    const targetY = shouldRestore ? (saved ?? 0) : 0;
-
-    if (targetY <= 0) {
-      if (window.scrollY > 0) {
-        try {
-          window.scrollTo({ top: 0, behavior: "instant" });
-        } catch {
-          window.scrollTo(0, 0);
-        }
-      }
-      return;
-    }
-
-    let cancelled = false;
-    let frameId = 0;
-    let attempts = 0;
-
-    const cancelOnUserGesture = () => {
-      cancelled = true;
-      if (frameId) cancelAnimationFrame(frameId);
+    // The outgoing DOM may already be hidden and the viewport clamped by the
+    // time this runs. Save from scroll events, never by measuring on departure.
+    const saved = tabScrollPositions.get(keyFor(uid, pathname)) ?? 0;
+    const restore = tabSet.has(pathname) || navigationType === "POP";
+    const target = restore ? saved : 0;
+    const samePage = from?.uid === uid && from?.pathname === pathname;
+    let waiting = false;
+    const remember = () => {
+      if (!waiting) recordScroll(uid, pathname, window.scrollY);
     };
-    window.addEventListener("touchstart", cancelOnUserGesture, {
-      passive: true,
-      once: true,
-    });
-    window.addEventListener("wheel", cancelOnUserGesture, {
-      passive: true,
-      once: true,
-    });
+    window.addEventListener("scroll", remember, { passive: true });
+    const detach = () => window.removeEventListener("scroll", remember);
+    if (samePage || (!from && !target)) return detach;
 
+    // Settle a warm tab before paint. A PUSH to a fresh detail also clears
+    // any older POP position even if the viewport was already at the top.
+    if (!restore && saved) recordScroll(uid, pathname, 0);
     const apply = () => {
-      if (cancelled) return;
+      if (window.scrollY === target) return;
       try {
-        window.scrollTo({ top: targetY, behavior: "instant" });
+        window.scrollTo({ top: target, behavior: "instant" });
       } catch {
-        window.scrollTo(0, targetY);
-      }
-      attempts += 1;
-      if (
-        Math.abs(window.scrollY - targetY) > 2 &&
-        attempts < MAX_RESTORE_FRAMES
-      ) {
-        frameId = requestAnimationFrame(apply);
+        window.scrollTo(0, target);
       }
     };
+    apply();
+    if (
+      !target ||
+      Math.abs(window.scrollY - target) <= 2 ||
+      typeof ResizeObserver === "undefined"
+    )
+      return detach;
 
-    frameId = requestAnimationFrame(apply);
+    // A lazy page may need much longer than a few frames. Retry only when
+    // the document grows, and never pull the reader away from a new gesture.
+    waiting = true;
+    const observer = new ResizeObserver(() => {
+      if (!waiting) return;
+      apply();
+      if (Math.abs(window.scrollY - target) <= 2) stop();
+    });
+    const settleHere = () => {
+      stop();
+      remember();
+    };
+    const stop = () => {
+      if (!waiting) return;
+      waiting = false;
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      for (const event of INTERRUPTS)
+        window.removeEventListener(event, settleHere, true);
+    };
+    const timeout = window.setTimeout(settleHere, RESTORE_WINDOW_MS);
+    for (const event of INTERRUPTS) {
+      window.addEventListener(event, settleHere, {
+        capture: true,
+        passive: true,
+      });
+    }
+    observer.observe(document.body);
     return () => {
-      cancelled = true;
-      if (frameId) cancelAnimationFrame(frameId);
-      window.removeEventListener("touchstart", cancelOnUserGesture);
-      window.removeEventListener("wheel", cancelOnUserGesture);
+      stop();
+      detach();
     };
   }, [uid, pathname, tabSet, navigationType]);
 }

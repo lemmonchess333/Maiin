@@ -24,7 +24,18 @@
  * the most specific of them (`PRIORITY`). And a shape that is playing keeps
  * out anything that ranks below it until it ends, so a tap does not cut a
  * finish's rumble short.
+ *
+ * A light press is for a value that changed or a thing that was saved. One
+ * asked for by a tap that only opened another page is not played: the page
+ * arriving is the answer, and iPhone's own apps are silent there. With a
+ * tick on every link, the tick on a logged set said nothing. The other
+ * haptics are played wherever they are asked for.
+ *
+ * The person chooses how much of this plays (`hapticsPreference.ts`):
+ * everything, the key moments, or nothing. A sample they asked to feel, on
+ * the page where they choose, plays whatever the choice is.
  */
+import { hapticsLevel } from "./hapticsPreference";
 import { isNativePlatform } from "./platform";
 import {
   FALLBACK,
@@ -183,39 +194,69 @@ function nativePlay(resolved: Resolved) {
 
 // ── One haptic a moment ──────────────────────────────────────────────
 
-let pending: { resolved: Resolved; rank: number } | null = null;
+let pending: { resolved: Resolved; rank: number; page: string } | null = null;
 let quiet: { until: number; rank: number } | null = null;
+
+/** The page on screen. The search is left out: a filter or a tab kept in
+ *  the address is a value changing, not a page opening. */
+const currentPage = () =>
+  typeof location === "undefined" ? "" : location.pathname;
+
+const isLightPress = (resolved: Resolved) =>
+  resolved.kind === "feedback" && resolved.name === "light";
+
+/** Whether the person's choice lets this one play. */
+function wanted(resolved: Resolved): boolean {
+  const level = hapticsLevel();
+  if (level !== "key") return level === "all";
+  return resolved.kind === "feedback"
+    ? resolved.name === "error"
+    : resolved.kind === "shape";
+}
+
+function play(resolved: Resolved) {
+  if (isNativePlatform()) nativePlay(resolved);
+  else webVibrate(resolved);
+}
 
 function flush() {
   const next = pending;
   pending = null;
-  if (!next) return;
+  if (!next || !wanted(next.resolved)) return;
+  if (isLightPress(next.resolved) && currentPage() !== next.page) return;
   const now = Date.now();
   if (quiet && now < quiet.until && next.rank < quiet.rank) return;
   if (next.resolved.kind !== "feedback") {
     const seconds = shapeLength(next.resolved.shape);
     if (seconds > 0) quiet = { until: now + seconds * 1000, rank: next.rank };
   }
-  if (isNativePlatform()) nativePlay(next.resolved);
-  else webVibrate(next.resolved);
+  play(next.resolved);
 }
 
 /**
  * Play a haptic. Fire and forget: it never throws and never waits, and a
- * phone that cannot play it plays nothing.
+ * phone that cannot play it plays nothing. `sample` is for one the person
+ * asked to feel: it plays at once, whatever they have chosen.
  */
-export function haptic(pattern: HapticPattern = "light") {
+export function haptic(
+  pattern: HapticPattern = "light",
+  { sample = false }: { sample?: boolean } = {}
+) {
   let resolved: Resolved;
   try {
     resolved = resolve(pattern);
   } catch {
     return;
   }
-  const rank = rankOf(resolved);
-  if (pending) {
-    if (rank > pending.rank) pending = { resolved, rank };
+  if (sample) {
+    play(resolved);
     return;
   }
-  pending = { resolved, rank };
+  const rank = rankOf(resolved);
+  if (pending) {
+    if (rank > pending.rank) pending = { resolved, rank, page: pending.page };
+    return;
+  }
+  pending = { resolved, rank, page: currentPage() };
   queueMicrotask(flush);
 }

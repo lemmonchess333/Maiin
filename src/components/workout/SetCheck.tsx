@@ -17,6 +17,7 @@ import { DURATION_BASE, EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
  */
 export default function SetCheck({
   completed,
+  completeLabel,
   editLabel,
   best,
   guideAnchor,
@@ -24,6 +25,9 @@ export default function SetCheck({
   onEdit,
 }: {
   completed: boolean;
+  /** "Mark set 2 complete": which set it ticks, for someone going from
+   *  button to button or saying its name. */
+  completeLabel: string;
   /** "Edit completed set 2": what the done set's button says. */
   editLabel: string;
   /** This set holds a best the session has kept. */
@@ -49,16 +53,19 @@ export default function SetCheck({
     return (
       <button
         type="button"
-        aria-label="Mark set complete"
+        aria-label={completeLabel}
         data-guide-anchor={guideAnchor}
         onClick={onComplete}
-        className="group mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-90"
+        className="group mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95]"
       >
         {/* Light draws the 3:1 boundary. Dark draws a filled square on the
             hairline, as the dark field does: a bright ring there was the
             loudest edge on the screen, and the set's number and fields
             beside it already say what the box is for. */}
-        <span className="size-[32px] rounded-lg border-2 border-muted-foreground/80 transition-colors group-hover:border-primary/60 dark:border dark:border-border dark:bg-muted" />
+        <span
+          data-testid="set-check-empty"
+          className="size-[32px] rounded-lg border-2 border-control-edge transition-colors group-hover:border-primary/60 dark:border dark:bg-muted"
+        />
       </button>
     );
   }
@@ -69,7 +76,7 @@ export default function SetCheck({
       aria-label={editLabel}
       aria-describedby={best ? bestId : undefined}
       onClick={onEdit}
-      className="mx-auto flex min-h-[44px] w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+      className="mx-auto flex min-h-[44px] w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95]"
     >
       <m.span
         key={ticks}

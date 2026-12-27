@@ -55,6 +55,8 @@ export interface RunReturnAssessment {
   /** Whole days since the last run that counts; null with no such run, or
    *  while the runs are not yet known. */
   daysAway: number | null;
+  /** The latest eligible session, only when the history reader knows it. */
+  lastRunTemplateId?: string;
   /**
    * Dismissal identity for this absence: the day of the last run that
    * counts. A later absence has a later last run, so it asks again; a key

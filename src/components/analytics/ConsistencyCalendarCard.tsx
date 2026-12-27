@@ -56,6 +56,7 @@ export default function ConsistencyCalendarCard({
   distanceUnit,
   liftUnit,
   returnTo,
+  missing = null,
 }: {
   workouts: readonly Workout[];
   runs: readonly SavedRun[];
@@ -63,6 +64,9 @@ export default function ConsistencyCalendarCard({
   distanceUnit: DistanceUnit;
   liftUnit: LiftUnit;
   returnTo?: string;
+  /** A list that didn't load: its days are blank, and the card says so in
+   *  the count's place, which would be short by them. */
+  missing?: "workouts" | "runs" | null;
 }) {
   const clipPrefix = useId().replace(/:/g, "");
   const model = useMemo(
@@ -205,17 +209,25 @@ export default function ConsistencyCalendarCard({
         <h3 className="text-base font-bold text-foreground">
           Training calendar
         </h3>
-        <p className="text-sm text-muted-foreground">
-          <span className="font-mono tabular-nums font-semibold text-foreground">
-            {model.activeDays}
-          </span>{" "}
-          {model.activeDays === 1 ? "active day" : "active days"} across{" "}
-          <span className="font-mono tabular-nums font-semibold text-foreground">
-            {model.activeWeeks}
-          </span>{" "}
-          of <span className="font-mono tabular-nums">{model.totalWeeks}</span>{" "}
-          weeks
-        </p>
+        {missing ? (
+          <p className="text-sm text-muted-foreground text-pretty">
+            Your {missing} couldn’t load, so some days you trained are blank
+            here.
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-mono tabular-nums font-semibold text-foreground">
+              {model.activeDays}
+            </span>{" "}
+            {model.activeDays === 1 ? "active day" : "active days"} across{" "}
+            <span className="font-mono tabular-nums font-semibold text-foreground">
+              {model.activeWeeks}
+            </span>{" "}
+            of{" "}
+            <span className="font-mono tabular-nums">{model.totalWeeks}</span>{" "}
+            weeks
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-[1rem_1fr] gap-x-2 gap-y-1">

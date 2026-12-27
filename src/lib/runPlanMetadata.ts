@@ -909,3 +909,12 @@ function templateToPrefill(
   }
   return prefill;
 }
+
+/** A planned session's steps from its template alone, with no pace the
+ *  runner's fitness would add: its shape, for a picture of it. */
+export function templateSegments(
+  tmpl: RunTemplate,
+  unit: DistanceUnit
+): SessionSegment[] {
+  return templateToPrefill(tmpl, unit).segments ?? [];
+}

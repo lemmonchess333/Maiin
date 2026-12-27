@@ -28,7 +28,7 @@ export const CAPTION_MAX = 140;
 export interface PostedExercise {
   name: string;
   exerciseId?: string;
-  /** "3×8×60 kg": the row as drawn. */
+  /** "3 × 60 kg × 8": the row as drawn. */
   summary: string;
   /** Sets done. */
   setCount: number;

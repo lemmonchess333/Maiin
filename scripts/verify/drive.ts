@@ -301,6 +301,9 @@ function contextOptions(storageState?: string, motion = false) {
     /* Reduced motion by default: screenshots land on settled screens.
        `--motion` drives with the person's default instead. */
     reducedMotion: motion ? ("no-preference" as const) : ("reduce" as const),
+    /* The app follows the phone until a theme is picked; the seeded
+       accounts picked theirs, and the signed-out screens are read in dark. */
+    colorScheme: "dark" as const,
     locale: "en-GB",
     geolocation: { latitude: 51.5074, longitude: -0.1657, accuracy: 5 },
     permissions: ["geolocation"],
@@ -419,7 +422,9 @@ export async function stillSignedIn(
       timeout: GOTO_TIMEOUT,
     });
     const nav = page.getByRole("navigation", { name: "Main navigation" });
-    const welcome = page.getByRole("button", { name: "Get started" });
+    const welcome = page.getByRole("button", {
+      name: /^(Build my week|Continue setup|Get started)$/,
+    });
     await nav
       .or(welcome)
       .first()

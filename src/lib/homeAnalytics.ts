@@ -32,6 +32,7 @@ export type HomeCard =
   | "first_meal"
   | "rest_tomorrow"
   | "rest_upcoming"
+  | "moment"
   | "trial_status"
   | "trajectory";
 

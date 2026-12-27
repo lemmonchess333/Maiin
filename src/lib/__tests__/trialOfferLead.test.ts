@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   TRIAL_OFFER_COPY,
-  trialOfferDayOne,
+  trialOfferLater,
   trialOfferLead,
   trialOfferRaceLine,
+  trialOfferReasons,
 } from "../trialOffer";
 import { PRO_JOB_LINES } from "@/components/paywall/proIncludesCopy";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 
 const lead = (over: Partial<Parameters<typeof trialOfferLead>[0]> = {}) =>
   trialOfferLead({
@@ -23,7 +25,7 @@ describe("trialOfferLead: what stays free, said truly", () => {
 
   it("the lifting and week 1, for a half marathon or longer", () => {
     expect(lead()).toBe(
-      "Your lifting plan stays free, and so does week 1 of your half marathon plan. From day one, Pro adds:"
+      "Your lifting plan stays free, and so does week 1 of your half marathon plan. Pro adds:"
     );
     expect(lead({ proRace: "50mi" })).toContain(
       "week 1 of your 50-mile race plan."
@@ -32,39 +34,107 @@ describe("trialOfferLead: what stays free, said truly", () => {
 
   it("no lifting for a plan with none, and no week 1 once it is used", () => {
     expect(lead({ lifts: false })).toBe(
-      "Week 1 of your half marathon plan stays free. From day one, Pro adds:"
+      "Week 1 of your half marathon plan stays free. Pro adds:"
     );
     expect(lead({ freeWeekUsed: true })).toBe(
-      "Your lifting plan stays free, and so does race day of your half marathon plan. From day one, Pro adds:"
+      "Your lifting plan stays free, and so does race day of your half marathon plan. Pro adds:"
     );
     expect(lead({ lifts: false, freeWeekUsed: true })).toBe(
-      "Race day of your half marathon plan stays free. From day one, Pro adds:"
+      "Race day of your half marathon plan stays free. Pro adds:"
     );
   });
 });
 
-describe("trialOfferDayOne: what Pro does today, and nothing that waits", () => {
-  const dayOne = (over: Partial<Parameters<typeof trialOfferDayOne>[0]> = {}) =>
-    trialOfferDayOne({
+describe("trialOfferReasons: three, each true of this person", () => {
+  const reasons = (
+    over: Partial<Parameters<typeof trialOfferReasons>[0]> = {}
+  ) =>
+    trialOfferReasons({
       proRace: null,
       freeWeekUsed: false,
       macrosShift: true,
       planMacros: false,
+      pinnedTarget: false,
       ...over,
     });
 
+  it("is three for everyone, no line twice", () => {
+    for (const proRace of [null, "10k", "marathon"])
+      for (const freeWeekUsed of [true, false])
+        for (const macrosShift of [true, false])
+          for (const pinnedTarget of [true, false]) {
+            const said = reasons({
+              proRace,
+              freeWeekUsed,
+              macrosShift,
+              pinnedTarget,
+            });
+            expect(new Set(said).size).toBe(3);
+          }
+  });
+
+  it("the meals, the macros and the target where macros would move", () => {
+    expect(reasons()).toEqual([
+      TRIAL_OFFER_COPY.meals,
+      PRO_JOB_LINES.training_macros,
+      TRIAL_OFFER_COPY.target,
+    ]);
+    expect(reasons({ planMacros: true })[1]).toBe(TRIAL_OFFER_COPY.planMacros);
+  });
+
+  it("the charts in the macros' place where they would not", () => {
+    expect(reasons({ macrosShift: false })).toEqual([
+      TRIAL_OFFER_COPY.meals,
+      TRIAL_OFFER_COPY.target,
+      TRIAL_OFFER_COPY.charts,
+    ]);
+  });
+
   it("a race plan whose first week is free is not on it", () => {
-    expect(dayOne({ proRace: "marathon" })).toEqual(dayOne());
+    expect(reasons({ proRace: "marathon" })).toEqual(reasons());
   });
 
   it("a race plan that waits on Pro today leads it", () => {
-    expect(dayOne({ proRace: "marathon", freeWeekUsed: true })[0]).toBe(
+    expect(reasons({ proRace: "marathon", freeWeekUsed: true })[0]).toBe(
       "Your full marathon plan"
     );
   });
 
-  it("with no macros to move, the meals alone, and no readiness", () => {
-    expect(dayOne({ macrosShift: false })).toEqual([PRO_JOB_LINES.ai_meals]);
+  it("sells no adapting to someone who set their target by hand", () => {
+    const pinned = reasons({ macrosShift: false, pinnedTarget: true });
+    expect(pinned).toEqual([
+      TRIAL_OFFER_COPY.meals,
+      TRIAL_OFFER_COPY.charts,
+      PRO_JOB_LINES.readiness,
+    ]);
+    // Nothing left for the small print to say of it.
+    expect(trialOfferLater(pinned, true)).toBeNull();
+    expect(trialOfferLater(reasons({ pinnedTarget: true }), true)).toBe(
+      TRIAL_OFFER_COPY.laterReadiness
+    );
+  });
+
+  it("names the daily cap", () => {
+    expect(TRIAL_OFFER_COPY.meals).toContain(
+      `up to ${DAILY_AI_LIMITS.pro} a day`
+    );
+  });
+});
+
+describe("what waits is said to wait", () => {
+  it("the lead over the three promises none of them for day one", () => {
+    expect(TRIAL_OFFER_COPY.lead).not.toMatch(/day one|today/i);
+  });
+
+  it("the small print says the target needs two weeks and what readiness reads", () => {
+    const later = trialOfferLater([TRIAL_OFFER_COPY.charts], false);
+    expect(later).toMatch(/two weeks of meals and weigh-ins/);
+    expect(later).toMatch(/sleep in Apple Health/);
+    // The charts are said once, in the reasons or here.
+    expect(later).not.toMatch(/charts/);
+    const withoutCharts = trialOfferLater([], false);
+    expect(withoutCharts).toMatch(/two weeks of meals and weigh-ins/);
+    expect(withoutCharts).toMatch(/charts go back past your last 3 months/);
   });
 });
 

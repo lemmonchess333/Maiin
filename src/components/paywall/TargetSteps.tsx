@@ -43,7 +43,7 @@ export default function TargetSteps({
       />
       <path
         d={`M 0 ${y(steps[0])} H ${x(1)}`}
-        className="stroke-muted-foreground/60"
+        className="stroke-muted-foreground/75 dark:stroke-muted-foreground/60"
         {...line}
       />
     </svg>

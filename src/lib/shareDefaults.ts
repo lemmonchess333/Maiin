@@ -63,7 +63,7 @@ export function savedShareDefault(
  * the question only appears while that type has no answer.
  *
  * A type that already has one keeps it. The user chose it on purpose, in
- * Settings or with the share sheet's "Make this my default", and answering
+ * Settings or with the share sheet's "Every run from now on", and answering
  * the question after a workout must not overwrite a "never" they picked
  * for runs.
  */

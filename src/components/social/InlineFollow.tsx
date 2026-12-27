@@ -6,6 +6,8 @@ import { useUid } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * Follow, beside a post's author: following someone from what they did,
@@ -69,7 +71,10 @@ export default function InlineFollow({
           toast.error("Couldn’t follow. Try again.");
         }
       }}
-      className="shrink-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 text-sm font-semibold text-foreground hover:text-foreground/80 active:scale-[0.97] transition-[color,scale] disabled:opacity-50"
+      className={cn(
+        "shrink-0 inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 text-sm font-semibold text-foreground hover:text-foreground/80 disabled:opacity-50",
+        PRESS_BUTTON
+      )}
     >
       <UserPlus
         className="hidden size-5 @max-[20.5em]:block"

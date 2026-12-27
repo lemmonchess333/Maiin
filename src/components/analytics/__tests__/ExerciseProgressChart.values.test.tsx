@@ -1,81 +1,83 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
+import { describe, expect, it } from "vitest";
 import { THEME } from "@/lib/theme";
+import ExerciseProgressChart, {
+  type ExerciseProgressPoint,
+} from "../ExerciseProgressChart";
 
-const h = vi.hoisted(() => ({
-  point: { date: "2026-10-27", value: 82.5, isPR: false },
-}));
-vi.mock("recharts", () => {
-  return {
-    ResponsiveContainer: ({ children }: { children: ReactNode }) => (
-      <div>{children}</div>
-    ),
-    LineChart: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-    XAxis: () => null,
-    YAxis: () => null,
-    Line: () => null,
-    Tooltip: ({ content }: { content: (props: unknown) => ReactNode }) =>
-      content({ active: true, payload: [{ payload: h.point }] }),
-  };
+const point = (value: number, date = "2026-10-27"): ExerciseProgressPoint => ({
+  id: `${date}-${value}`,
+  date,
+  value,
+  isPR: false,
 });
-import ExerciseProgressChart from "../ExerciseProgressChart";
 
-beforeEach(() => {
-  h.point = { date: "2026-10-27", value: 82.5, isPR: false };
-});
+function draw(
+  data: ExerciseProgressPoint[],
+  metricLabel: string,
+  unit: string
+) {
+  render(
+    <ExerciseProgressChart
+      data={data}
+      accent={THEME.lifting}
+      metricLabel={metricLabel}
+      unit={unit}
+      chosen={data.length - 1}
+      onChoose={() => {}}
+    />
+  );
+}
 
 describe("exercise chart values", () => {
-  it("keeps the fractional load and unit in the tooltip and spoken summary", () => {
-    render(
-      <ExerciseProgressChart
-        data={[h.point]}
-        accent={THEME.lifting}
-        metricLabel="Max weight"
-        unit="kg"
-      />
-    );
+  it("keeps the fractional load and unit in what is said of the chart and of a session", () => {
+    draw([point(80, "2026-10-20"), point(82.5)], "Max weight", "kg");
     const load = new Intl.NumberFormat().format(82.5);
-    expect(screen.getByText(`${load} kg`)).toBeVisible();
     expect(
       screen.getByRole("img", { name: /Max weight/ })
     ).toHaveAccessibleName(
       expect.stringContaining(`Latest value: ${load} kg.`)
     );
+    expect(screen.getByRole("slider", { name: "Session" })).toHaveAttribute(
+      "aria-valuetext",
+      `27 Oct, ${load} kg`
+    );
   });
 
   it("uses pounds without rounding them to a whole load", () => {
-    h.point.value = 181.9;
-    render(
-      <ExerciseProgressChart
-        data={[h.point]}
-        accent={THEME.lifting}
-        metricLabel="Max weight"
-        unit="lb"
-      />
-    );
-    const load = new Intl.NumberFormat().format(181.9);
-    expect(screen.getByText(`${load} lb`)).toBeVisible();
-    expect(
-      screen.getByRole("img", { name: /Max weight/ })
-    ).toHaveAccessibleName(
-      expect.stringContaining(`Latest value: ${load} lb.`)
+    draw([point(181.9)], "Max weight", "lb");
+    expect(screen.getByRole("img")).toHaveAccessibleName(
+      expect.stringContaining(
+        `Latest value: ${new Intl.NumberFormat().format(181.9)} lb.`
+      )
     );
   });
 
   it("keeps hold duration distinct from weight", () => {
-    h.point.value = 45;
-    render(
-      <ExerciseProgressChart
-        data={[h.point]}
-        accent={THEME.lifting}
-        metricLabel="Longest hold"
-        unit="s"
-      />
-    );
-    expect(screen.getByText("45 s")).toBeVisible();
+    draw([point(30, "2026-10-20"), point(45)], "Longest hold", "s");
     expect(screen.getByRole("img")).toHaveAccessibleName(
       /Longest hold.*Latest value: 45 seconds/
     );
+    expect(screen.getByRole("slider")).toHaveAttribute(
+      "aria-valuetext",
+      "27 Oct, 45 seconds"
+    );
+  });
+
+  it("draws one session as where the line will start, with nothing to choose", () => {
+    const { container } = render(
+      <ExerciseProgressChart
+        data={[{ ...point(60), isPR: true }]}
+        accent={THEME.lifting}
+        metricLabel="Estimated max"
+        unit="kg"
+        chosen={0}
+        onChoose={() => {}}
+      />
+    );
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(container.querySelector("[data-chosen-point]")).not.toBeNull();
+    // A first session is a best only because there is nothing to beat.
+    expect(container.querySelector(".fill-achievement")).toBeNull();
   });
 });

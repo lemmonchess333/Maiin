@@ -23,6 +23,7 @@ import {
 } from "@testing-library/react";
 import UnitsAppearanceSection from "../UnitsAppearanceSection";
 import type { UserProfile } from "@/lib/auth";
+import type { ThemePreference } from "@/lib/themePreference";
 import { makeProfile } from "@/test/nutritionFixtures";
 
 const track = vi.fn();
@@ -31,20 +32,24 @@ vi.mock("@/lib/settingsAnalytics", () => ({
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
-function renderSection(overrides: Partial<UserProfile> = {}) {
+function renderSection(
+  overrides: Partial<UserProfile> = {},
+  theme: ThemePreference = "system"
+) {
   const toggleUnit = vi.fn();
-  const toggleDark = vi.fn();
+  const selectTheme = vi.fn();
   const toggleHideWeightNumber = vi.fn();
   render(
     <UnitsAppearanceSection
       inline
       profile={makeProfile(overrides)}
       toggleUnit={toggleUnit}
-      toggleDark={toggleDark}
+      theme={theme}
+      selectTheme={selectTheme}
       toggleHideWeightNumber={toggleHideWeightNumber}
     />
   );
-  return { toggleUnit, toggleDark, toggleHideWeightNumber };
+  return { toggleUnit, selectTheme, toggleHideWeightNumber };
 }
 
 /** One option of one of the page's two-way switches. */
@@ -96,13 +101,16 @@ describe("distance & pace unit toggle", () => {
   it("names what it actually changes", () => {
     /* "Distance & pace" rather than "Distance": the pace converts the
        opposite way and is the half a user is most likely to be surprised
-       by. The sub-line names the rest — splits, elevation, spoken cues —
+       by. The example above shows the figures move, and the line under the
+       group names what it cannot show, the spoken cues —
        because those all move too, and a user who flips this should not
        have to discover that mid-run. */
     renderSection();
     expect(screen.getByText("Distance & pace")).toBeTruthy();
     expect(
-      screen.getByText("Runs, splits, elevation and spoken cues")
+      screen.getByText(
+        "Only how figures read. Your sessions stay the same, and spoken cues follow Distance & pace."
+      )
     ).toBeTruthy();
   });
 
@@ -138,19 +146,15 @@ describe("distance & pace unit toggle", () => {
 });
 
 describe("body weight unit scope", () => {
-  it("names the body-weight scope, and leaves lifting loads alone", () => {
+  it("leaves lifting loads alone", () => {
     const { toggleUnit } = renderSection({ preferredWeightUnit: "lbs" });
     fireEvent.click(option("Body weight unit", "kg"));
-    expect(toggleUnit).toHaveBeenCalledWith(
-      "preferredWeightUnit",
-      "lbs",
-      "kg"
-    );
+    expect(toggleUnit).toHaveBeenCalledWith("preferredWeightUnit", "lbs", "kg");
     expect(toggleUnit).not.toHaveBeenCalledWith(
       "liftingWeightUnit",
       expect.anything()
     );
-    expect(screen.getByText("Weigh-ins and goal weight")).toBeInTheDocument();
+    expect(screen.getByText("Body weight")).toBeInTheDocument();
   });
 
   it("offers stone as a third body weight option without changing lifting loads", () => {
@@ -159,11 +163,7 @@ describe("body weight unit scope", () => {
       liftingWeightUnit: "kg",
     });
     fireEvent.click(option("Body weight unit", "st"));
-    expect(toggleUnit).toHaveBeenCalledWith(
-      "preferredWeightUnit",
-      "kg",
-      "st"
-    );
+    expect(toggleUnit).toHaveBeenCalledWith("preferredWeightUnit", "kg", "st");
     expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
       toggle: "weight_unit",
       value: "st",
@@ -216,48 +216,78 @@ describe("lifting load unit", () => {
     expect(toggleUnit).not.toHaveBeenCalled();
   });
 
-  it("names what moves with it, and no longer says loads are always kg", () => {
+  it("is told from body weight by its name, and no longer says loads are always kg", () => {
     renderSection();
-    expect(screen.getByText("Lifting loads")).toBeInTheDocument();
-    expect(
-      screen.getByText("Sets, targets, plates and bests")
-    ).toBeInTheDocument();
+    expect(screen.getByText("Lifting weight")).toBeInTheDocument();
     expect(screen.queryByText(/always in kg/)).not.toBeInTheDocument();
+  });
+});
+
+/* The units seen on a workout (owner, 26 December 2026): the figures are the
+   app's own formatters', and never the person's. */
+describe("the example workout", () => {
+  const said = () => screen.getByRole("status").textContent;
+
+  it("reads in the units picked, each on its own", () => {
+    renderSection();
+    expect(said()).toBe("5.00 km at 5:00 /km, and 60 kg");
+    cleanup();
+    renderSection({ preferredDistanceUnit: "mi" });
+    expect(said()).toBe("3.11 mi at 8:03 /mi, and 60 kg");
+    cleanup();
+    renderSection({ liftingWeightUnit: "lbs" });
+    expect(said()).toBe("5.00 km at 5:00 /km, and 132.3 lb");
+  });
+
+  it("never holds the person's own weight, in any unit", () => {
+    renderSection({ weightKg: 81.4, preferredWeightUnit: "kg" });
+    const example = screen.getByRole("region", { name: "Example workout" });
+    expect(example.textContent).not.toMatch(/81|179|12 st/);
+  });
+
+  it("is at rest as the page opens, and lights only the unit that changed", () => {
+    const props = {
+      inline: true,
+      toggleUnit: vi.fn(),
+      theme: "system" as const,
+      selectTheme: vi.fn(),
+      toggleHideWeightNumber: vi.fn(),
+    };
+    const { rerender, container } = render(
+      <UnitsAppearanceSection {...props} profile={makeProfile({})} />
+    );
+    const lit = () =>
+      [...container.querySelectorAll('[class*="unit-lit"]')].map(
+        (el) => el.textContent
+      );
+    expect(lit()).toEqual([]);
+    rerender(
+      <UnitsAppearanceSection
+        {...props}
+        profile={makeProfile({ preferredDistanceUnit: "mi" })}
+      />
+    );
+    expect(lit()).toEqual(["mi", "/mi"]);
   });
 });
 
 describe("appearance", () => {
   it("switches the theme from the option not chosen, and only then", () => {
-    const { toggleDark } = renderSection({ darkMode: true });
+    const { selectTheme } = renderSection({}, "dark");
     fireEvent.click(option("Theme", "Dark"));
-    expect(toggleDark).not.toHaveBeenCalled();
+    expect(selectTheme).not.toHaveBeenCalled();
     fireEvent.click(option("Theme", "Light"));
-    expect(toggleDark).toHaveBeenCalledTimes(1);
+    expect(selectTheme).toHaveBeenCalledWith("light");
     expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
       toggle: "theme",
       value: "light",
     });
   });
 
-  it("offers System as a third OS-following theme choice", () => {
-    const selectTheme = vi.fn();
-    render(
-      <UnitsAppearanceSection
-        inline
-        profile={makeProfile({ darkMode: true })}
-        toggleUnit={vi.fn()}
-        toggleDark={vi.fn()}
-        themeMode="dark"
-        selectTheme={selectTheme}
-        toggleHideWeightNumber={vi.fn()}
-      />
-    );
+  it("offers System, which follows the phone", () => {
+    const { selectTheme } = renderSection({}, "dark");
     fireEvent.click(option("Theme", "System"));
     expect(selectTheme).toHaveBeenCalledWith("system");
-    expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
-      toggle: "theme",
-      value: "system",
-    });
   });
 
   it("hides the weight number from its switch", () => {

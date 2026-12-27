@@ -1,3 +1,4 @@
+import { keepHyphens } from "@/utils/formatters";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PRO_INCLUDES } from "./proIncludesCopy";
@@ -16,7 +17,7 @@ export default function ProIncludes({ className }: { className?: string }) {
             className="size-3.5 text-primary mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          <span>{line}</span>
+          <span>{keepHyphens(line)}</span>
         </li>
       ))}
     </ul>

@@ -13,6 +13,7 @@
 
 /** The uid-scoped key family. Value shape is owned by each hook. */
 export type SocialPrefFamily =
+  | "saved-posts"
   | "unread-last-seen"
   | "feed-following-last-viewed"
   | "feed-explore-last-viewed";

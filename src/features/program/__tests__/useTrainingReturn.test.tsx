@@ -55,6 +55,7 @@ function seedRunDaysAgo(id: string, n: number) {
       distance: 5000,
       duration: 1800,
       activityType: "easy",
+      actualTemplateId: "easy_30",
     },
   });
 }
@@ -99,6 +100,7 @@ describe("useTrainingReturn — the run side", () => {
     await waitFor(() => expect(result.current.offer).toBe("easy-run"));
     expect(result.current.daysAway).toBe(16);
     expect(result.current.dismissKey).toBe(dayBefore(16));
+    expect(result.current.lastRunTemplateId).toBe("easy_30");
   });
 
   it("offers nothing to someone who ran this week", async () => {

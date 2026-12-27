@@ -98,6 +98,35 @@ afterEach(() => {
 });
 
 describe("a post's photos on its card", () => {
+  it("leads a feed run with the author's attachment and keeps saving independent of props", () => {
+    const toggle = vi.fn();
+    const { container } = render(
+      <MemoryRouter>
+        <ActivityCard
+          feedItem={post({
+            photos: photos(1),
+            activityTitle: "Sunday 5K",
+            distance: 5000,
+            duration: 1485,
+            avgPace: 297,
+          })}
+          fresh
+          bookmarked={false}
+          onBookmark={toggle}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("New post")).toBeInTheDocument();
+    expect(screen.getByText("Sunday 5K")).toBeInTheDocument();
+    expect(screen.getByText(/4:57.*24:45/)).toBeInTheDocument();
+    expect(within(grid(container)!).getByRole("img")).toHaveAttribute(
+      "src",
+      photo(1).url
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save post" }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Give props" })).toBeEnabled();
+  });
   it("draws none when the post has none, or none of a photo's shape", () => {
     expect(grid(renderCard({}).container)).toBeNull();
     expect(

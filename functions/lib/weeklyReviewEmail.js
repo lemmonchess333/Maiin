@@ -134,20 +134,25 @@ function hasFigures(figures) {
   );
 }
 
-/** Month names as the review page shows them (en-GB, short). */
 const MONTH = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   timeZone: "UTC",
 });
+
+/** A month's name as the review page shows it: three letters, September
+ *  too, which en-GB writes "Sept". */
+function monthName(date) {
+  return MONTH.format(date).slice(0, 3);
+}
 
 /** "10–16 Nov", or "28 Nov – 4 Dec": the review page's formatWeekRange. */
 function weekRangeLabel(week) {
   const s = new Date(dayMs(week.start));
   const e = new Date(dayMs(week.end));
   if (s.getUTCMonth() === e.getUTCMonth()) {
-    return `${s.getUTCDate()}–${e.getUTCDate()} ${MONTH.format(e)}`;
+    return `${s.getUTCDate()}–${e.getUTCDate()} ${monthName(e)}`;
   }
-  return `${s.getUTCDate()} ${MONTH.format(s)} – ${e.getUTCDate()} ${MONTH.format(e)}`;
+  return `${s.getUTCDate()} ${monthName(s)} – ${e.getUTCDate()} ${monthName(e)}`;
 }
 
 /** "14.2 km", or "8.8 mi" for someone who runs in miles. */

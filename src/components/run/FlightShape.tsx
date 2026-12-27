@@ -116,7 +116,7 @@ export default function FlightShape({
     <div className="w-full">
       <p
         aria-hidden="true"
-        className="min-h-[16px] text-xs/[1.33] font-medium text-stage-muted [@container_flight_(max-height:26.5rem)]:hidden"
+        className="min-h-[18px] text-xs font-medium text-stage-muted [@container_flight_(max-height:26.5rem)]:hidden"
       >
         {SHAPE_LABELS[shape.kind]}
       </p>

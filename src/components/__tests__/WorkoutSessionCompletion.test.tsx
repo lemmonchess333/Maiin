@@ -303,13 +303,14 @@ describe("set completion through row controls", () => {
     await vi.waitFor(() =>
       expect(activeRow()).toHaveAttribute("data-set-active", "true")
     );
+    // Once: the tint is see-through, so a part tinted again would draw
+    // darker.
     expect(activeRow()?.firstElementChild?.className).toContain(
       "bg-lifting/10"
     );
+    expect(activeRow()?.innerHTML.match(/bg-lifting\/10/g)).toHaveLength(1);
     expect(doneRow()).not.toHaveAttribute("data-set-active");
-    expect(doneRow()?.firstElementChild?.className).not.toContain(
-      "bg-lifting/10"
-    );
+    expect(doneRow()?.innerHTML).not.toContain("bg-lifting/10");
     expect(
       screen.getByRole("button", { name: "Edit completed set 1" })
     ).toBeInTheDocument();
@@ -587,8 +588,8 @@ describe("the new-best moment (non-blocking header pill)", () => {
     expect(follows(pill, timer)).toBe(true);
     expect(follows(timer, logButton())).toBe(true);
     expect(timer.closest("[data-workout-dock]")).not.toBeNull();
-    // Undo lives inside the pinned bottom bar beside Log set.
-    expect(undo.closest("[data-workout-bar]")).not.toBeNull();
+    // Undo stays alongside Skip rest, on the same docked clock.
+    expect(undo.closest("[data-workout-dock]")).not.toBeNull();
   });
 
   it("keeps the active set row in view on open and as the lifter advances through the table", () => {
@@ -716,7 +717,7 @@ describe("the new-best moment (non-blocking header pill)", () => {
     );
   });
 
-  it("goes by itself after 3.5 seconds while Undo stays available for 4 seconds", async () => {
+  it("goes by itself after 3.5 seconds, while Undo stays for the rest", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -733,7 +734,14 @@ describe("the new-best moment (non-blocking header pill)", () => {
     expect(
       screen.getByRole("button", { name: "Undo last set" })
     ).toBeInTheDocument();
-    await act(async () => vi.advanceTimersByTime(500));
+    // It went at 4 seconds, and Log widened under the thumb about to press
+    // it. It goes with the rest now, or 4 seconds in with none running.
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(
+      screen.getByRole("button", { name: "Undo last set" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
+    await act(async () => vi.advanceTimersByTime(4100));
     vi.useRealTimers();
     expect(screen.queryByRole("button", { name: "Undo last set" })).toBeNull();
     await vi.waitFor(() =>
@@ -1136,7 +1144,7 @@ it("shows the previous note with its date, and reuses it only on request", async
   });
   await act(async () => openSession());
   expect(screen.getByText("Seat at 4")).toBeVisible();
-  expect(screen.getByText(/Last note/).textContent).toContain("6 Sept 2026");
+  expect(screen.getByText(/Last note/).textContent).toContain("6 Sep 2026");
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     ""
   );
@@ -1323,6 +1331,7 @@ describe("completed-set corrections", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     openSession();
     logOutstandingSet(0);
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await act(async () => vi.advanceTimersByTime(4100));
     vi.useRealTimers();
     await vi.waitFor(() =>
@@ -1833,6 +1842,20 @@ describe("WorkoutSession — warm-ups are optional", () => {
   const doneChips = () =>
     screen.queryAllByRole("button", { name: /^Edit completed / });
 
+  it("fills the exercise's bar from the first warm-up, while the sets count waits", async () => {
+    await act(async () => {
+      openSession(writer(), vi.fn(), squat);
+    });
+    const bar = () =>
+      document.querySelector<HTMLElement>(
+        '[aria-current="step"] [aria-hidden="true"] > .bg-lifting'
+      )!.style.width;
+    expect(bar()).toBe("0%");
+    fireEvent.click(logButton());
+    expect(bar()).not.toBe("0%");
+    expect(document.body).toHaveTextContent(/sets0\//);
+  });
+
   it("numbers the working sets from 1, after a lettered ramp", () => {
     openSession(writer(), vi.fn(), squat);
     expect(inHand()).toMatch(/Warm-up 1 of 3$/);
@@ -1970,7 +1993,7 @@ describe("WorkoutSession — rest timer", () => {
     expect(restLabel()).toContain("1:45");
 
     // End this rest and complete the next set: a fresh rest, fresh target.
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     logOutstandingSet(0);
     expect(restLabel()).toContain("1:30");
   });
@@ -2190,7 +2213,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     await background(90_000);
     expect(region).toHaveTextContent(/^Rest over$/);
     // A rest that is put away takes its words with it.
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await vi.waitFor(() =>
       expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull()
     );
@@ -2222,7 +2245,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     hidden.mockRestore();
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await vi.waitFor(() =>
       expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull()
     );
@@ -2518,6 +2541,7 @@ describe("the plate hint (Lift4 (6))", () => {
       name: "Bench Press",
       weight: 62.5,
     });
+    chooseSet("Set 1");
     expect(screen.getByText(/a side/)).toHaveTextContent("20 + 1.25 kg a side");
     expect(screen.queryByText(/kg short/)).toBeNull();
   });
@@ -2528,9 +2552,24 @@ describe("the plate hint (Lift4 (6))", () => {
       name: "Bench Press",
       weight: 61,
     });
+    chooseSet("Set 1");
     expect(screen.getByText(/a side/)).toHaveTextContent(
       "20 kg a side · 1 kg short"
     );
+  });
+
+  it("names the plates for the set in hand, a warm-up included", () => {
+    // It showed the working weight's plates all through the warm-ups: a
+    // bare bar in hand, and "20 + 1.25 kg a side" under the table.
+    openSession(writer(), vi.fn(), {
+      exerciseId: "bench-press",
+      name: "Bench Press",
+      weight: 62.5,
+    });
+    expect(screen.getByText("Just the bar")).toBeInTheDocument();
+    expect(screen.queryByText(/a side/)).toBeNull();
+    chooseSet("Set 1");
+    expect(screen.getByText(/a side/)).toHaveTextContent("20 + 1.25 kg a side");
   });
 
   it("offers the plate calculator on a barbell only", () => {
@@ -2803,6 +2842,59 @@ describe("the plate sheet's warm-ups are the session's", () => {
   });
 });
 
+/* "Add 2.5 kg each side" is true only of plates that were on the bar, and a
+   weight does not say which made it. So the sheet is told of them only when
+   it loaded them, and the set after was done at that load (§14bd). */
+describe("the plate sheet is told of the last set's plates only when known", () => {
+  type Sheet = {
+    lastBar?: { weightKg: number };
+    onLoaded?: (bar: unknown) => void;
+    onClose?: () => void;
+  };
+  /** The first warm-up's load, the bar alone. */
+  const barAlone = { weightKg: 20, unit: "kg", bar: 20, perSide: [] };
+  const openSheet = async (): Promise<Sheet> => {
+    plateSheet.props = null;
+    fireEvent.click(screen.getByRole("button", { name: "Plate calculator" }));
+    await vi.waitFor(() => expect(plateSheet.props).not.toBeNull());
+    return plateSheet.props as unknown as Sheet;
+  };
+  const start = () =>
+    openSession(writer(), vi.fn(), {
+      exerciseId: "bench-press",
+      name: "Bench Press",
+      weight: 100,
+      reps: 8,
+      sets: 3,
+    });
+
+  it("hands them back for the set after", async () => {
+    start();
+    const sheet = await openSheet();
+    expect(sheet.lastBar).toBeUndefined();
+    act(() => {
+      sheet.onLoaded?.(barAlone);
+      sheet.onClose?.();
+    });
+    // On the bar, but no set done with it yet.
+    expect((await openSheet()).lastBar).toBeUndefined();
+    act(() => (plateSheet.props as unknown as Sheet).onClose?.());
+    logOutstandingSet(0);
+    expect((await openSheet()).lastBar).toEqual(barAlone);
+  });
+
+  it("keeps quiet when the set was done at another weight", async () => {
+    start();
+    const sheet = await openSheet();
+    act(() => {
+      sheet.onLoaded?.({ ...barAlone, weightKg: 30 });
+      sheet.onClose?.();
+    });
+    logOutstandingSet(0);
+    expect((await openSheet()).lastBar).toBeUndefined();
+  });
+});
+
 describe("the plan's lines sit where they are used", () => {
   /* What to do is under the exercise's name, once; what to load is under
      the set table, between its last row of buttons and the note. */
@@ -2812,6 +2904,7 @@ describe("the plan's lines sit where they are used", () => {
       name: "Bench Press",
       weight: 62.5,
     });
+    chooseSet("Set 1");
     const target = screen.getByText("3 × 8 · 62.5 kg");
     const plates = screen.getByText(/a side/);
     const note = screen.getByRole("textbox", { name: "Exercise notes" });
@@ -2978,7 +3071,7 @@ describe("WorkoutSession — the rest after a warm-up", () => {
     logOutstandingSet(0);
     expect(restLabel()).toContain("0:45");
 
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     logOutstandingSet(0);
     expect(restLabel()).toContain("3:00");
   });

@@ -1,4 +1,8 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import "@/styles/archivo-cover.css";
+import { cn } from "@/lib/utils";
+import { EASE_MOVE_CSS, EASE_OUT_CSS } from "@/lib/motion";
+import { isMileage, mileageRenderer } from "./mileageArt";
 import "@fontsource-variable/archivo/wght.css";
 import { TIER_PALETTES, type Palette } from "@/features/streaks/tierPalettes";
 import { SPORT_ACCENT, SPORT_TAG, type ChallengeSport } from "./challengeSport";
@@ -11,6 +15,198 @@ import type { MedalTier } from "./medals";
  */
 const ARCHIVO = "'Archivo Variable', ui-sans-serif, system-ui, sans-serif";
 const TEXT_FACE = "'Barlow', ui-sans-serif, system-ui, sans-serif";
+
+interface MedalArtProps {
+  tier: MedalTier;
+  sport: ChallengeSport;
+  /** The goal's figure, "50" or "25:00". */
+  figure: string;
+  /** The word under it, "km" or "5K". */
+  unit: string;
+  /** "Nov 2026", written in capitals on full artwork. */
+  edition: string;
+  /** The definition's illustration (MEDAL_ART), when one has been made. */
+  imageSrc?: string;
+  /** Width in px. The artwork determines its height. */
+  size?: number;
+  /** An accessible name, when nothing beside the medal says what it is. */
+  label?: string;
+  className?: string;
+  /** Mileage artwork. Thumbnails omit the edition, profile coins omit the ribbon. */
+  variant?: "full" | "compact" | "coin";
+  /** Set only on the live board once the owner holds a tier. */
+  turn?: boolean;
+}
+
+export default function MedalArt(props: MedalArtProps) {
+  if (props.sport === "running" && isMileage(props.tier, props.unit)) {
+    return <MileageArt {...props} />;
+  }
+  return <ClassicMedal {...props} />;
+}
+
+function copyCanvas(dest: HTMLCanvasElement, source: HTMLCanvasElement) {
+  dest.width = source.width;
+  dest.height = source.height;
+  const ctx = dest.getContext("2d");
+  if (!ctx) throw new Error("Canvas is unavailable");
+  ctx.drawImage(source, 0, 0);
+}
+
+const NUMERALS = "'Archivo Cover'";
+const METALS = ["bronze", "silver", "gold"];
+
+/** Only a live change of award moves. A preview, a newly opened board and
+ * another person's trophy case always open on the final artwork. */
+function MileageArt(props: MedalArtProps) {
+  const {
+    tier,
+    figure,
+    unit,
+    edition,
+    size = 96,
+    label,
+    className,
+    variant = size <= 128 ? "compact" : "full",
+    turn = false,
+  } = props;
+  const ribbon = useRef<HTMLCanvasElement>(null);
+  const face = useRef<HTMLCanvasElement>(null);
+  const oldFace = useRef<HTMLCanvasElement>(null);
+  const glint = useRef<HTMLDivElement>(null);
+  const last = useRef<{
+    tier: MedalTier;
+    edition: string;
+    turn: boolean;
+  } | null>(null);
+  const [state, setState] = useState<"pending" | "minted" | "failed">(
+    "pending"
+  );
+
+  useEffect(() => {
+    let active = true;
+    let animations: Animation[] = [];
+    mileageRenderer(NUMERALS)
+      .then((mint) => {
+        if (!active || !face.current) return;
+        const width = Math.min(
+          1200,
+          Math.round(size * Math.max(2, window.devicePixelRatio || 1))
+        );
+        const artwork = {
+          tier,
+          width,
+          figure,
+          unit,
+          edition: variant === "full" ? edition : undefined,
+          displayFont: NUMERALS,
+        };
+        const coin = mint(artwork, "face");
+        const now = face.current;
+        const before = oldFace.current;
+        const reflection = glint.current;
+        const prev = last.current;
+        const upgrade =
+          turn &&
+          prev &&
+          prev.edition === edition &&
+          (!prev.turn || METALS.indexOf(tier) > METALS.indexOf(prev.tier));
+        if (ribbon.current) copyCanvas(ribbon.current, mint(artwork, "ribbon"));
+        if (
+          upgrade &&
+          before &&
+          reflection &&
+          typeof now.animate === "function" &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          copyCanvas(before, now);
+          // Swap at the thin edge, never showing the numerals backwards.
+          const flat = {
+            transform: "perspective(460px) rotateY(0deg)",
+            opacity: 1,
+          };
+          animations = [
+            before.animate(
+              [
+                flat,
+                { transform: "perspective(460px) rotateY(-90deg)", opacity: 1 },
+              ],
+              { duration: 300, easing: EASE_MOVE_CSS }
+            ),
+            now.animate(
+              [{ transform: "perspective(460px) rotateY(90deg)" }, flat],
+              {
+                delay: 300,
+                fill: "backwards",
+                duration: 300,
+                easing: EASE_OUT_CSS,
+              }
+            ),
+            reflection.animate(
+              [
+                { transform: "translateX(-100%)", opacity: 0 },
+                { opacity: 1, offset: 0.45 },
+                { transform: "translateX(100%)", opacity: 0 },
+              ],
+              { delay: 540, duration: 360, easing: "linear" }
+            ),
+          ];
+        }
+        copyCanvas(now, coin);
+        last.current = { tier, edition, turn };
+        setState("minted");
+      })
+      .catch(() => {
+        if (active) setState("failed");
+      });
+    return () => {
+      active = false;
+      animations.forEach((animation) => animation.cancel());
+    };
+  }, [tier, figure, unit, edition, size, variant, turn]);
+
+  if (state === "failed") return <ClassicMedal {...props} />;
+  return (
+    <div
+      className={cn("relative", className)}
+      style={{ width: size, aspectRatio: variant === "coin" ? "1" : "4 / 5" }}
+      data-medal-tier={tier}
+      data-medal-art={state}
+      data-medal-variant={variant}
+      {...(label
+        ? { role: "img", "aria-label": label }
+        : { "aria-hidden": true })}
+    >
+      {variant !== "coin" && (
+        <canvas
+          ref={ribbon}
+          className="absolute inset-x-0 top-0 w-full h-[28.8%]"
+        />
+      )}
+      <div className="absolute inset-x-0 bottom-0 aspect-square">
+        <canvas ref={face} className="absolute inset-0 size-full" />
+        {turn && (
+          <>
+            <canvas
+              ref={oldFace}
+              className="absolute inset-0 size-full opacity-0"
+            />
+            <div className="pointer-events-none absolute inset-[3%] rounded-full overflow-hidden">
+              <div
+                ref={glint}
+                className="size-full opacity-0"
+                style={{
+                  background:
+                    "linear-gradient(113deg,transparent 31%,rgba(255,255,255,0.42) 48%,transparent 64%)",
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** The drawing's own space: a ribbon over a round medal. */
 const W = 120;
@@ -65,7 +261,7 @@ function editionType(edition: string): {
 }
 
 /**
- * A challenge medal (Soc15): a round medal in its tier's metal on a
+ * Non-mileage challenges and fallback artwork (Soc15): a round medal in its tier's metal on a
  * ribbon in its sport's colour, carrying the goal the tier stood for and
  * the edition. Drawn from the same metals as the badges (`TIER_PALETTES`,
  * which the badge hexagon and the seal use) so a medal belongs with them,
@@ -87,7 +283,7 @@ function editionType(edition: string): {
  * words on it are repeated in text beside it wherever it is shown, so
  * it is hidden from assistive technology unless given a `label`.
  */
-export default function MedalArt({
+function ClassicMedal({
   tier,
   sport,
   figure,
@@ -97,23 +293,7 @@ export default function MedalArt({
   size = 96,
   label,
   className,
-}: {
-  tier: MedalTier;
-  sport: ChallengeSport;
-  /** The goal's figure, "50" or "25:00". */
-  figure: string;
-  /** The word under it, "km" or "5K". */
-  unit: string;
-  /** "Nov 2026", written in capitals on the scroll. */
-  edition: string;
-  /** The definition's illustration (MEDAL_ART), when one has been made. */
-  imageSrc?: string;
-  /** Width in px; the height follows (3 wide to 4 tall). */
-  size?: number;
-  /** An accessible name, when nothing beside the medal says what it is. */
-  label?: string;
-  className?: string;
-}) {
+}: MedalArtProps) {
   const id = useId().replace(/:/g, "");
   const p = TIER_PALETTES[tier];
   const ribbon = SPORT_ACCENT[sport];
@@ -128,7 +308,7 @@ export default function MedalArt({
       className={className}
       style={{
         width: size,
-        height,
+        aspectRatio: "3 / 4",
         filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.28))",
       }}
       data-medal-tier={tier}
@@ -138,7 +318,7 @@ export default function MedalArt({
         viewBox={`0 0 ${W} ${H}`}
         width={size}
         height={height}
-        style={{ display: "block" }}
+        style={{ display: "block", width: "100%", height: "100%" }}
         {...(label
           ? { role: "img", "aria-label": label }
           : { "aria-hidden": true })}

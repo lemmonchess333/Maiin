@@ -1,5 +1,5 @@
 /** SettingsPrivacy — Social & privacy nested page (Set1.2). */
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { EyeOff, HeartPulse } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -23,8 +23,6 @@ export default function SettingsPrivacy() {
     useAuth();
   const navigate = useNavigate();
   const { zones: privacyZones, addZone, removeZone } = usePrivacyZones();
-  const [newZoneName, setNewZoneName] = useState("");
-  const [newZoneRadius, setNewZoneRadius] = useState(500);
 
   // The Sharing row shows the account's answers, which another device may
   // have changed since this one loaded the profile. Read them again when
@@ -58,10 +56,6 @@ export default function SettingsPrivacy() {
         privacyZones={privacyZones}
         addZone={addZone}
         removeZone={removeZone}
-        newZoneName={newZoneName}
-        setNewZoneName={setNewZoneName}
-        newZoneRadius={newZoneRadius}
-        setNewZoneRadius={setNewZoneRadius}
       />
       {/* The posts hidden from the feed, each with Unhide (App1 Q38). */}
       <SettingsGroup title="Your feed">

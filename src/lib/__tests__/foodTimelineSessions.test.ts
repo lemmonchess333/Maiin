@@ -78,6 +78,11 @@ describe("foodTimelineSessions", () => {
       distanceM: 8200,
     });
 
+    // The run's own page's title: a free run read "Freerun run" here.
+    expect(
+      runToTimelineSession({ ...run, activityType: "freerun" }).title
+    ).toBe("Free run");
+
     const todayOnly = sessionsForFoodDate(
       [liftSession, runSession, prevRunSession],
       "2026-12-08"

@@ -10,6 +10,7 @@ import type { PlannedTraining } from "@/lib/trainingActivityLevel";
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   planned: null as unknown,
+  pending: false,
   updateProfile: vi.fn(),
 }));
 vi.mock("@/hooks/useLocalDateKey", () => ({
@@ -27,7 +28,7 @@ vi.mock("@/hooks/useTrainingFuelData", () => ({
 vi.mock("@/hooks/usePlannedTraining", () => ({
   usePlannedTraining: (profile: unknown) => ({
     planned: profile ? h.planned : null,
-    pending: false,
+    pending: h.pending,
   }),
 }));
 vi.mock("@/lib/auth", () => ({
@@ -57,7 +58,13 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import { buildActivityLevelPersistPayload } from "@/lib/goalWeightPlan";
-import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import {
+  deferReads,
+  rejectRead,
+  releaseRead,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 import { usePlanLevelOffer } from "../usePlanLevelOffer";
 
 const SETTINGS_DOC = "users/u1/settings/planLevelOffer";
@@ -90,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.profile = { ...RUNNER };
   h.planned = week(65);
+  h.pending = false;
   h.updateProfile.mockResolvedValue({ ok: true });
 });
 
@@ -105,6 +113,38 @@ describe("usePlanLevelOffer", () => {
     // The build list's 2,286, on the app's rounded resting burn.
     expect(result.current.offer!.nextTarget).toBeCloseTo(2286, -1);
     expect(h.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("says it is reading until its last answer is in, or could not be", async () => {
+    deferReads();
+    const first = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(first.result.current).toMatchObject({ offer: null, reading: true });
+    act(() => void releaseRead());
+    await waitFor(() => expect(first.result.current.offer).not.toBeNull());
+    expect(first.result.current.reading).toBe(false);
+    first.unmount();
+
+    const second = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(second.result.current.reading).toBe(true);
+    act(() => void rejectRead());
+    await waitFor(() => expect(second.result.current.reading).toBe(false));
+    expect(second.result.current.offer).toBeNull();
+  });
+
+  it("is still reading while the plan's week is worked out", async () => {
+    h.planned = null;
+    h.pending = true;
+    const { result, rerender } = renderHook(() => usePlanLevelOffer(2054));
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: true });
+    // Worked out, and the level fits it: nothing to read, nothing to ask.
+    h.planned = week(45);
+    h.pending = false;
+    rerender();
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: false });
   });
 
   it("asks down when a new plan holds less", async () => {

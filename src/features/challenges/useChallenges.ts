@@ -29,6 +29,7 @@ import {
   type ChallengeTier,
 } from "./challengeTiers";
 import { parseLocalDate } from "@/lib/dateHelpers";
+import { timeLeftWords } from "@/utils/formatters";
 import { useLiveParticipationProgress } from "./useLiveParticipationProgress";
 
 // Re-exported so existing importers (ChallengeCard, tests) keep one import site.
@@ -199,13 +200,7 @@ export function getTimeRemaining(
   const endMs = challengeLocalEndMs(endDate);
   if (endMs === null) return "";
   const ms = endMs - now;
-  if (ms <= 0) return "Ended";
-  const days = Math.floor(ms / 86400000);
-  if (days > 1) return `${days} days left`;
-  const hours = Math.floor(ms / 3600000);
-  if (hours >= 1) return hours === 1 ? "1 hour left" : `${hours} hours left`;
-  const minutes = Math.max(1, Math.floor(ms / 60000));
-  return `${minutes} min left`;
+  return ms <= 0 ? "Ended" : timeLeftWords(ms);
 }
 
 /** The user's participant doc for each tracked challenge, keyed by

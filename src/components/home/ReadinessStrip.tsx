@@ -8,8 +8,10 @@ import type { Feel, Readiness } from "@/lib/readiness";
  * (unless Pro on the phone can still connect Apple Health). When cross-sport
  * load (e.g. hard run or leg day yesterday) or Apple Health sleep/heart data
  * triggers a readiness signal, it states one calm word and the fact behind
- * it, and on a Steady or Go easy day offers the easier session as a quiet
- * link. Start stays the hero's one filled button (DESIGN_GUIDE §14m rule 21).
+ * it, and on a Steady or Go easy day ends with the easier session as a quiet
+ * link. What that session changes is in the link's spoken name, and for a
+ * lift on Train's card too: on the photograph it was a third line. Start
+ * stays the hero's one filled button (DESIGN_GUIDE §14m rule 21).
  */
 export default function ReadinessStrip({
   readiness,
@@ -23,7 +25,8 @@ export default function ReadinessStrip({
   feel: Feel | null;
   onFeel: (feel: Feel | null) => void;
   onEasier?: (() => void) | null;
-  /** What the easier session changes ("one set less per lift, lighter loads"). */
+  /** What the easier session changes ("one set less per lift, lighter
+   *  loads"), for the link's spoken name. */
   easierSummary?: string;
   /** Pro on the phone, before Health has been asked: one quiet link to add
    *  sleep and heart. Null hides it. */
@@ -51,9 +54,32 @@ export default function ReadinessStrip({
       <p className="text-sm text-muted-foreground">
         <span className="font-semibold text-foreground">{readiness.word}</span>
         {readiness.line && <> · {readiness.line}</>}
+        {readiness.offerEasier && onEasier && (
+          /* A quiet link at the end of the reason for it, not a button
+             shape: Start stays the hero's one filled control (§14m rule
+             21). It takes a tap over 44px. */
+          <>
+            {readiness.line ? ". " : " "}
+            <button
+              type="button"
+              aria-label={
+                easierSummary
+                  ? `Go easier today · ${easierSummary}`
+                  : "Go easier today"
+              }
+              className="relative inline whitespace-nowrap rounded-md font-semibold text-foreground underline underline-offset-2 before:absolute before:-inset-x-2 before:-inset-y-[12px] before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              onClick={function () {
+                haptic("light");
+                onEasier();
+              }}
+            >
+              Go easier today
+            </button>
+          </>
+        )}
         {feel !== null && (
           <>
-            {" "}
+            {readiness.offerEasier && onEasier ? " · " : " "}
             <button
               type="button"
               className="inline-flex min-h-11 items-center rounded-md px-1 font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -66,31 +92,6 @@ export default function ReadinessStrip({
           </>
         )}
       </p>
-      {readiness.offerEasier && onEasier && (
-        /* A quiet text link, not a button shape: Start stays the hero's
-           one filled control (§14m rule 21), and the link reads as the
-           sentence it is. */
-        <button
-          type="button"
-          className="mt-1 flex min-h-11 w-full items-center rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          onClick={function () {
-            haptic("light");
-            onEasier();
-          }}
-        >
-          <span>
-            <span className="font-semibold text-foreground underline underline-offset-2">
-              Go easier today
-            </span>
-            {easierSummary && (
-              <>
-                {" "}
-                <span className="text-muted-foreground">· {easierSummary}</span>
-              </>
-            )}
-          </span>
-        </button>
-      )}
       {connectLink}
     </div>
   );

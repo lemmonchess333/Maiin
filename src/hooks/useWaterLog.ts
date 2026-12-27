@@ -44,6 +44,7 @@ interface WaterStreamSnapshot {
   ml: number;
   receipts: Record<string, WaterReceipt>;
   readError: boolean;
+  recordedTarget?: number;
 }
 
 const EMPTY_WATER_SNAPSHOT: WaterStreamSnapshot = {
@@ -105,6 +106,10 @@ function attachWaterStream(stream: SharedWaterStream) {
       stream.snapshot = {
         key: stream.key,
         ml: resolveConsumedMl(data),
+        recordedTarget:
+          data.targetMl != null || data.targetGlasses != null
+            ? resolveTargetMl(data)
+            : undefined,
         receipts,
         readError: false,
       };
@@ -211,7 +216,7 @@ export function useWaterLog(date?: string) {
   const [clockDay, setToday] = useState(localDateString);
   const day = date ?? clockDay;
   const [, refresh] = useState(0);
-  const target = useMemo(
+  const currentTarget = useMemo(
     () => resolveTargetMl({ targetWaterGlasses: profile?.targetWaterGlasses }),
     [profile?.targetWaterGlasses]
   );
@@ -251,6 +256,10 @@ export function useWaterLog(date?: string) {
   );
   const streamSnapshot = useSharedRead(subscribe, getSnapshot, askingAgain);
   const snapshot = streamSnapshot.key === key ? streamSnapshot : null;
+  const target =
+    day === clockDay
+      ? currentTarget
+      : (snapshot?.recordedTarget ?? currentTarget);
   const readError = streamSnapshot.readError;
   const pending = uid ? pendingWater(uid) : [];
   /* Committed-but-unconfirmed actions ride alongside the pending ones,
@@ -308,30 +317,38 @@ export function useWaterLog(date?: string) {
     },
     [uid, target, date]
   );
-  /* Taking a drink back, by the drink rather than by an amount.
-     `applyWaterAction` has always implemented this — it marks the named
-     receipt undone, applies the inverse, refuses if the day would go
-     below zero and no-ops on a second attempt — and nothing exposed it,
-     so the only way back was subtracting an abstract amount and hoping
-     it matched what you meant. The action's own delta is ignored when
-     `undoOf` is set; 0 is what passes the queue's finite check. */
-  const removeDrink = useCallback(
+  // Capture the document and removal ID before changing the visible
+  // day. Undo may run from another day or while both writes are queued.
+  const removeDrinkWithUndo = useCallback(
     (receiptId: string) => {
       if (!uid || !receiptId) return false;
-      // The drink's own day: the list shows `day`'s drinks, and just past
-      // midnight, before today's `day` moves on, the clock's date names a
-      // document that holds no receipt for it.
-      return queueWater(uid, {
-        id: crypto.randomUUID(),
-        date: day,
-        delta: 0,
-        targetMl: target,
-        ...(day !== localDateString() ? { keepTarget: true } : {}),
-        undoOf: receiptId,
-        queuedAt: Date.now(),
-      });
+      const removalId = crypto.randomUUID();
+      const common = { date: day, delta: 0, targetMl: target };
+      if (
+        !queueWater(uid, {
+          ...common,
+          id: removalId,
+          undoOf: receiptId,
+          ...(day !== localDateString() ? { keepTarget: true } : {}),
+          queuedAt: Date.now(),
+        })
+      )
+        return false;
+      const restoreId = crypto.randomUUID();
+      return () =>
+        queueWater(uid, {
+          ...common,
+          id: restoreId,
+          restore: { receiptId, removalId },
+          keepTarget: true,
+          queuedAt: Date.now(),
+        });
     },
     [uid, target, day]
+  );
+  const removeDrink = useCallback(
+    (id: string) => removeDrinkWithUndo(id) !== false,
+    [removeDrinkWithUndo]
   );
   const preferenceKey = uid ? scopedKey("tropos-water-serving", uid) : "";
   const storedServing = uid
@@ -360,6 +377,7 @@ export function useWaterLog(date?: string) {
        a round-trip later. */
     drinks: drinksFromReceipts(state.receipts),
     removeDrink,
+    removeDrinkWithUndo,
     setWater: (value: number) => logWater(clampMl(value) - state.ml),
     progress: waterProgress(state.ml, target),
     servingMl,

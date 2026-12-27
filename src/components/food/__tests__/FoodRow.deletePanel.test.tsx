@@ -40,26 +40,25 @@ function row(isOpen: boolean) {
   );
 }
 
+const deletePanel = () =>
+  document.querySelector<HTMLElement>("[data-delete-panel]")!;
+
 describe("FoodRow — the Delete panel under the row", () => {
   it("is invisible while the row rests at zero", () => {
     render(row(false));
-    expect(screen.getByLabelText("Delete Chicken salad")).toHaveStyle({
-      opacity: "0",
-    });
+    expect(deletePanel()).toHaveStyle({ opacity: "0" });
   });
 
   it("shows once the row slides open, and hides again when it closes", async () => {
     const { rerender } = render(row(false));
-    const panel = screen.getByLabelText("Delete Chicken salad");
+    const panel = deletePanel();
     rerender(row(true));
     await waitFor(() => expect(panel).toHaveStyle({ opacity: "1" }));
     rerender(row(false));
     await waitFor(() => expect(panel).toHaveStyle({ opacity: "0" }));
   });
 
-  it("stays reachable by a screen reader at rest", () => {
-    // Opacity, not visibility or display: hiding the panel from sight
-    // must not take "Delete Chicken salad" out of the accessibility tree.
+  it("leaves a screen reader one Delete, the bin in the row", () => {
     render(row(false));
     expect(
       screen.getByRole("button", { name: "Delete Chicken salad" })
@@ -91,11 +90,7 @@ describe("FoodRow — the Delete panel under the row", () => {
         onRepeat={vi.fn()}
       />
     );
-    await waitFor(() =>
-      expect(screen.getByLabelText("Delete Chicken salad")).toHaveStyle({
-        opacity: "1",
-      })
-    );
+    await waitFor(() => expect(deletePanel()).toHaveStyle({ opacity: "1" }));
     expect(repeatPanel).toHaveStyle({ opacity: "0" });
   });
 });

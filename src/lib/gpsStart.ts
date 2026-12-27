@@ -10,7 +10,7 @@
  * 3-2-1 after Start (useGpsWarmup, Run27 (1)), so a fix like that is
  * usually in hand already at Go (`isFixInHand`), and the run starts then.
  * When it is not, the screen says "Finding GPS" until one arrives, and its
- * Start anyway starts the clock at once and counts distance from the first
+ * Start now starts the clock at once and counts distance from the first
  * fix the reading gate passes (gps.ts `readingVerdict`).
  *
  * A run with no GPS (a treadmill, a run tracked without GPS) counts down

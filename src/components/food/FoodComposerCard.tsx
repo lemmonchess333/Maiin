@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Ref, type RefObject } from "react";
-import { Camera, Mic, MicOff, PenLine, SendHorizontal } from "lucide-react";
+import { Camera, Mic, MicOff, PenLine, SendHorizontal, X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -57,8 +57,9 @@ interface FoodComposerCardProps {
   // ── Suggestions dropdown ──────────────────────────────────────
   showSuggestions: boolean;
   suggestions: FoodSuggestion[];
+  suggestionsFill?: boolean;
   offResults: OFFResult[];
-  /** F2d PR 4: "Your pantry" matches at the top of the dropdown.
+  /** F2d PR 4: "My foods" matches at the top of the dropdown.
    *  Gate-OFF substring search across the user's full favourites
    *  collection — typing 2+ chars is intent enough; no graduation
    *  filter here. Max 3 enforced upstream. */
@@ -73,7 +74,7 @@ interface FoodComposerCardProps {
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
   onSelectPantry: (p: PantrySuggestion) => void;
-  onEditPantryPortion?: (p: PantrySuggestion) => void;
+  onEditPantryPortion: (p: PantrySuggestion) => void;
   onOpenMyFoods?: () => void;
   // ── Scan + voice + manual log ─────────────────────────────────
   scanUsage: ScanUsageSnapshot;
@@ -130,6 +131,7 @@ function FoodComposerCard({
   inputRef,
   showSuggestions,
   suggestions,
+  suggestionsFill,
   offResults,
   pantryResults,
   quickAdd = null,
@@ -167,7 +169,6 @@ function FoodComposerCard({
 
   return (
     <div
-      className="pb-2"
       onFocus={cancelBlur}
       onBlur={(event) => {
         // Tab moves through the send/scan controls to suggestion rows.
@@ -285,27 +286,41 @@ function FoodComposerCard({
                  every few seconds, and a longer example that wrapped
                  would move the page each time. */
               className={cn(
-                "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[14px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
+                "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[13px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
                 typing ? "pl-3" : "pl-0.5",
-                showSendButton ? "pr-11" : "pr-1"
+                showSendButton ? "pr-11 min-[360px]:pr-[84px]" : "pr-1"
               )}
               /* The global rule for a plain text box draws a focus ring
                  on it; this one's focus ring is painted on the outer
                  multi-control wrapper via `has-[textarea:focus-visible]`. */
               style={{ outline: "none", boxShadow: "none" }}
             />
-            {/* Send is there only while there is text to send. It sits
+            {/* Clear and Send are there only while there is text. They sit
                 at the end of the text, before the voice/camera controls, so
                 the camera never moves under a thumb. */}
             {showSendButton && (
               <div
                 className={cn(
-                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center",
+                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center gap-2",
                   showVoiceButton && (!typing || voiceListening)
                     ? "right-[98px]"
                     : "right-[54px]"
                 )}
               >
+                {/* Clear, where there is width for it: under 360 px the
+                    words need the room more. */}
+                <IconButton
+                  variant="ghost"
+                  aria-label="Clear"
+                  icon={<X className="size-[20px]" />}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    haptic("light");
+                    setNlInput("");
+                    inputRef.current?.focus();
+                  }}
+                  className="-m-[6px] text-muted-foreground max-[359px]:hidden"
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -389,6 +404,7 @@ function FoodComposerCard({
           <FoodSuggestionsDropdown
             ref={suggestionsRef}
             suggestions={suggestions}
+            suggestionsFill={suggestionsFill}
             offResults={offResults}
             pantryResults={pantryResults}
             quickAdd={quickAdd}

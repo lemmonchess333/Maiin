@@ -1,4 +1,5 @@
-import StatRow, { type StatJob } from "@/components/review/StatRow";
+import StatRow from "@/components/review/StatRow";
+import type { StatJob } from "@/components/review/statJob";
 import { Button } from "@/components/ui/Button";
 import { proLineWords, proNothingLine, type ProLine } from "@/lib/proReport";
 
@@ -59,7 +60,7 @@ export default function ProMonthCard({
 }) {
   return (
     <div className="flex flex-1 flex-col">
-      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
+      <h2 className="text-h1 font-extrabold text-foreground">
         Pro in {monthName}
       </h2>
       <div className="mt-6">

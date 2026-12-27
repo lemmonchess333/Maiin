@@ -9,13 +9,15 @@
  * module must agree. `BrandMark.test.tsx` holds them together.
  */
 
-/** The bar: 524 wide, corners of radius 20, notched under its middle. */
+/** The bar: 524 wide, its corners rounded over 60 and its notch over 26
+ *  (§14az; they were square to within 20 until then). */
 export const MARK_BAR =
-  "M270 256 H754 a20 20 0 0 1 20 20 V386 a20 20 0 0 1 -20 20 H602.6 L512 319.7 L421.4 406 H270 a20 20 0 0 1 -20 -20 V276 a20 20 0 0 1 20 -20 Z";
+  "M310 256 H714 Q774 256 774 316 V346 Q774 406 714 406 H632 Q606 406 587.2 388 L530.8 334 Q512 316 493.2 334 L436.8 388 Q418 406 392 406 H310 Q250 406 250 346 V316 Q250 256 310 256 Z";
 
-/** The stem: 150 wide, its point 96.7 below the notch's. */
+/** The stem: 154 wide, its foot rounded as the bar's ends are, its point
+ *  about 109 below the notch's. */
 export const MARK_STEM =
-  "M512 416.4 L587 487.8 V754 a20 20 0 0 1 -20 20 H457 a20 20 0 0 1 -20 -20 V487.8 Z";
+  "M533.6 444.8 L564.5 474.4 Q589 498 589 532 V708 Q589 774 523 774 H501 Q435 774 435 708 V532 Q435 498 459.5 474.4 L490.4 444.8 Q512 424 533.6 444.8 Z";
 
 /** The mark's box, so it fills its element with no inset. */
 export const MARK_VIEWBOX = "250 256 524 518";

@@ -55,6 +55,7 @@ const browser = await chromium.launch({ executablePath: EXEC });
 const ctx = await browser.newContext({
   viewport: { width: 390, height: 844 },
   bypassCSP: true,
+  colorScheme: "dark", // signed out, the app follows the phone
 }); // iPhone-ish; bypass prod CSP so emulator origin works
 const page = await ctx.newPage();
 

@@ -4,7 +4,13 @@ import {
   EASE_OUT,
   SPRING_SNAP,
 } from "@/lib/motion";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import {
   animate,
   m,
@@ -20,9 +26,10 @@ import { haptic } from "@/lib/haptic";
 import { swipeCommitsRepeat, swipeSettlesOpen } from "@/lib/foodRowSwipe";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
-import { formatCalories } from "@/utils/formatNutrition";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { joinFacts } from "@/utils/formatters";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { pluraliseUnit } from "@/lib/mealPortion";
+import { ROW_LINE, ROW_PAD, ROW_PICTURE } from "./logRow";
 
 export interface FoodRowGroup {
   /** Stable id for the row — we key/open-state against this. */
@@ -54,9 +61,9 @@ interface FoodRowProps {
    */
   onEdit?: () => void;
   /**
-   * Log another serving of this row (+1) via a rightward swipe (or an
-   * inline action button under Reduce Motion). Asymmetric to swipe-left
-   * Delete: right = positive repeat, left = destructive delete.
+   * Log another serving of this row (+1): its + button, or a rightward
+   * swipe. Asymmetric to swipe-left Delete: right = positive repeat, left =
+   * destructive delete.
    */
   onRepeat?: () => void;
   /**
@@ -145,6 +152,7 @@ export default function FoodRow({
   const hasFiredCommitRef = useRef(false);
   const hasFiredRepeatRef = useRef(false);
   const wasOpenAtDragStartRef = useRef(false);
+  const draggedRef = useRef(false);
 
   // Close the row externally (when another row opens) by resetting drag via key.
   // We use Framer Motion's animate prop to drive the x value directly.
@@ -169,6 +177,7 @@ export default function FoodRow({
 
   const handleDragStart = () => {
     wasOpenAtDragStartRef.current = isOpen;
+    draggedRef.current = true;
     hasFiredRepeatRef.current = false;
   };
 
@@ -227,8 +236,7 @@ export default function FoodRow({
   };
 
   // Tap on the row body: when open, a tap closes the swipe (iOS behaviour);
-  // otherwise it opens the edit sheet. Framer suppresses onTap after a drag,
-  // so a swipe-to-open won't also fire an edit.
+  // otherwise it opens the edit sheet.
   const handleTap = () => {
     if (isOpen) {
       onOpenChange(false);
@@ -255,61 +263,75 @@ export default function FoodRow({
      calories. Nothing on the page said so, and a pink, yellow or green
      dot beside a food read as a status nobody could name, so it went in
      the Food pass. A food's macros are one tap away, in its edit sheet. */
+  /* The calories are what the diary is opened for, so they are the row's
+     figure: the name's ink, a size up from the words after them. They take
+     the name's next line, with when it was eaten, since the + and the bin
+     stand at the row's end. */
+  const calories = (
+    <span className="text-base font-semibold text-foreground">
+      <span className="font-mono tabular-nums">
+        {formatCalories(group.totalCal)}
+      </span>{" "}
+      <span className="text-sm font-normal text-muted-foreground">
+        {CALORIE_UNIT}
+      </span>
+    </span>
+  );
   const rowBody = (
-    <>
-      {/* The calories drop under the name when the two no longer fit
-          (larger text, and the reduced-motion row's delete button beside
-          them), rather than leaving the name a column 24px wide. */}
-      <div className="min-w-[min(100%,7em)] flex-1 mr-2">
-        {/* flex-wrap: the name is what the row is for, so when it and
-            the pills cannot share a line the pills move under it,
-            rather than the name being cut to "Protei…" beside them.
-            dir="auto" lets a right-to-left name truncate from its own
-            end; text-left keeps it at the row's start. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-          {/* Two lines before an ellipsis: product names often differ
-              only at the end ("…Yogurt Strawberry" / "…Blueberry"). A
-              word wider than the row (larger text on a narrow phone)
-              breaks at a syllable with a hyphen, not at any letter. */}
-          <p
-            dir="auto"
-            className="min-w-0 max-w-full text-left text-sm text-foreground line-clamp-2 break-words hyphens-auto"
-          >
-            {group.foodName}
-          </p>
-          {group.count > 1 && (
-            <span className="max-w-full truncate text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground font-mono tabular-nums">
-              {quantityLabel}
-            </span>
-          )}
-          {group.wasEdited && (
-            <span
-              className="flex items-center gap-0.5 text-micro font-semibold px-1.5 py-0.5 rounded-full shrink-0 bg-muted/70 text-muted-foreground"
-              aria-label="Edited"
-              title="Edited"
-            >
-              <Pencil className="size-2.5" aria-hidden="true" />
-              Edited
-            </span>
-          )}
-        </div>
-        {subLabel && (
-          /* Wraps rather than truncates: it is short, and cutting it
-             at large text sizes cut the time ("Dinner · 8:15 …"). */
-          <p className="text-micro text-muted-foreground break-words mt-0.5">
-            {subLabel}
-          </p>
+    <div className="min-w-0 max-w-full flex-1">
+      {/* flex-wrap: the name is what the row is for, so when it and
+          the pills cannot share a line the pills move under it,
+          rather than the name being cut to "Protei…" beside them.
+          dir="auto" lets a right-to-left name truncate from its own
+          end; text-left keeps it at the row's start. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+        {/* Two lines before an ellipsis: product names often differ
+            only at the end ("…Yogurt Strawberry" / "…Blueberry"). A
+            word wider than the row (larger text on a narrow phone)
+            breaks at a syllable with a hyphen, not at any letter. */}
+        <p
+          dir="auto"
+          className="min-w-0 max-w-full text-left text-base leading-snug font-semibold text-foreground line-clamp-2 break-words hyphens-auto"
+        >
+          {group.foodName}
+        </p>
+        {group.count > 1 && (
+          <span className="max-w-full truncate text-xs font-medium px-2 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground">
+            {quantityLabel}
+          </span>
         )}
-        {(group.totalPro > 0 || group.totalCarb > 0 || group.totalFat > 0) && (
-          <p className="text-caption font-mono tabular-nums text-muted-foreground mt-0.5">
-            {`${Math.round(group.totalPro)}g P · ${Math.round(group.totalCarb)}g C · ${Math.round(group.totalFat)}g F`}
-          </p>
+        {group.wasEdited && (
+          <span
+            className="flex items-center gap-0.5 text-micro font-medium px-1.5 py-0.5 rounded-full shrink-0 bg-muted text-muted-foreground"
+            aria-label="Edited"
+            title="Edited"
+          >
+            <Pencil className="size-2.5" aria-hidden="true" />
+            Edited
+          </span>
         )}
       </div>
-      <span className="ml-auto text-xs font-mono tabular-nums text-muted-foreground shrink-0">
-        {formatCalories(group.totalCal)} {CALORIE_UNIT}
-      </span>
-    </>
+      {/* Wraps rather than truncates: it is short, and cutting it at large
+          text sizes cut the time ("Dinner · 8:15 …"). */}
+      <p className="text-sm leading-snug text-muted-foreground break-words">
+        {calories}
+        {subLabel && (
+          <>
+            {" · "}
+            <span data-row-when="">{subLabel}</span>
+          </>
+        )}
+      </p>
+      {(group.totalPro > 0 || group.totalCarb > 0 || group.totalFat > 0) && (
+        <p className="text-xs text-muted-foreground">
+          {joinFacts([
+            `${Math.round(group.totalPro)}g P`,
+            `${Math.round(group.totalCarb)}g C`,
+            `${Math.round(group.totalFat)}g F`,
+          ])}
+        </p>
+      )}
+    </div>
   );
 
   /* Remember WHICH src failed, not merely that one did. The device-local
@@ -328,18 +350,20 @@ export default function FoodRow({
   /* Every row carries a picture (DS4, DESIGN_GUIDE §14m rule 25): the
      meal's own photo where it has one, kept on the device (Food9), and
      otherwise our drawing of what the name says it is (`foodArtKindFor`,
-     the plate when it says nothing). 48 pt, the inner radius of a card.
-     It was the photo or nothing, and a slot's icon only on a day with a
-     photo, so most days' diaries were a list of words. pointer-events-none
-     keeps the browser's native image drag and long-press callout from
-     fighting the row's swipe. The name is beside it, so the picture says
-     nothing a reader needs. */
-  const leading = hasPhoto ? (
+     the plate when it says nothing). It was the photo or nothing, and a
+     slot's icon only on a day with a photo, so most days' diaries were a
+     list of words. pointer-events-none keeps the browser's native image
+     drag and long-press callout from fighting the row's swipe. The name is
+     beside it, so the picture says nothing a reader needs. */
+  const picture = hasPhoto ? (
     <img
       src={photoSrc}
       alt=""
       data-food-photo=""
-      className="size-12 shrink-0 rounded-lg object-cover pointer-events-none select-none"
+      className={cn(
+        ROW_PICTURE,
+        "object-cover pointer-events-none select-none"
+      )}
       loading="lazy"
       decoding="async"
       draggable={false}
@@ -357,84 +381,94 @@ export default function FoodRow({
       data-food-art={artKind}
       decoding="async"
       draggable={false}
-      className="size-12 shrink-0 rounded-lg bg-muted object-contain p-0.5 pointer-events-none select-none"
+      className={cn(
+        ROW_PICTURE,
+        "bg-card object-contain p-0.5 pointer-events-none select-none"
+      )}
     />
   );
 
-  /* Under 11em of row (larger text, a narrow phone) the picture takes the
+  /* Under 9em of row (larger text, a narrow phone) the picture takes the
      name's room, so it goes above the name. Beside it, the names broke
      mid-word at double text on a 320 px phone. */
-  const rowInner = leading ? (
-    <div className="@container flex-1 min-w-0">
-      <div className="flex items-center gap-3 @max-[11em]:flex-col @max-[11em]:items-start @max-[11em]:gap-2">
-        {leading}
-        <div className="flex w-full flex-1 min-w-0 flex-wrap items-center justify-between gap-y-1">
-          {rowBody}
-        </div>
+  const words = (
+    <div className="@container min-w-0 flex-1">
+      <div className="flex items-center gap-3.5 @max-[9em]:flex-col @max-[9em]:items-stretch @max-[9em]:gap-2">
+        {picture}
+        {rowBody}
       </div>
     </div>
-  ) : (
-    rowBody
   );
 
-  // ── Reduced-motion fallback: no drag gesture. The row body is a tap
-  //    target that opens the edit sheet (mirrors the swipe path's
-  //    tap-to-edit); a single trailing Delete icon button stays for the
-  //    destructive action since there's no swipe to reveal it. ─────────
-  if (reduce) {
-    return (
-      <div className="flex items-center" data-food-row>
-        {onEdit ? (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="flex flex-wrap items-center gap-y-1 flex-1 min-w-0 px-3 py-2.5 text-left transition-colors active:bg-muted/40"
-          >
-            {rowInner}
-            {rowNameDetails}
-          </button>
-        ) : (
-          <div className="flex flex-wrap items-center gap-y-1 flex-1 min-w-0 px-3 py-2.5">
-            {rowInner}
-          </div>
-        )}
-        {/* The two buttons are sized in px, as controls are, at the 44 px
-            floor: in rem they grew with the text, and at double text on a
-            320 px phone they took 170 px of the row and left the name 72 px. */}
-        {onRepeat && (
-          <IconButton
-            variant="ghost"
-            onClick={() => {
-              haptic("light");
-              onRepeat();
-            }}
-            aria-label={`Log another ${actionName}`}
-            icon={<Plus className="size-4" />}
-            className="size-[44px] text-nutrition-strong"
-          />
-        )}
+  /* The row as it stands at rest: its words, which open the edit sheet, and
+     one more of it or its deletion at the end (owner, 26 December 2026,
+     DESIGN_DECISIONS §14bd). The two buttons were there under Reduce Motion
+     alone, and everyone else had to find the swipes. */
+  const face = (
+    <>
+      {onEdit ? (
+        <button
+          type="button"
+          onClick={handleTap}
+          className={cn(
+            ROW_PAD,
+            "flex min-w-0 flex-1 items-center pr-0 text-left transition-colors active:bg-muted/40"
+          )}
+        >
+          {words}
+          {rowNameDetails}
+        </button>
+      ) : (
+        <div className={cn(ROW_PAD, "flex min-w-0 flex-1 items-center pr-0")}>
+          {words}
+        </div>
+      )}
+      {/* The two buttons are sized in px, as controls are, at the 44 px
+          floor: in rem they grew with the text, and at double text on a
+          320 px phone they took 170 px of the row and left the name 72 px.
+          The bin's glyph ends on the gutter. */}
+      {onRepeat && (
         <IconButton
           variant="ghost"
           onClick={() => {
-            haptic("medium");
-            onDelete();
+            haptic("light");
+            onRepeat();
           }}
-          aria-label={`Delete ${actionName}`}
-          icon={<Trash2 className="size-4" />}
-          className="size-[44px] text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
+          aria-label={`Log another ${actionName}`}
+          icon={<Plus className="size-[21px]" />}
+          className="size-[44px] text-nutrition-strong"
         />
+      )}
+      <IconButton
+        variant="ghost"
+        onClick={() => {
+          haptic("medium");
+          onDelete();
+        }}
+        aria-label={`Delete ${actionName}`}
+        icon={<Trash2 className="size-[19px]" />}
+        className="mr-[4px] size-[44px] text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
+      />
+    </>
+  );
+
+  // ── Reduced motion: the same row, with no drag under it. ──────────────
+  if (reduce) {
+    return (
+      <div className={cn(ROW_LINE, "flex items-center")} data-food-row>
+        {face}
       </div>
     );
   }
 
-  // ── Standard swipe row: tap to edit, swipe right for +1, swipe left to delete ──
+  // ── Standard row: the same, and swipe right for +1, left to delete ────
   /* The exit folds the row away when its meal is deleted. It plays
      because FoodTimeline's list holds the AnimatePresence: a presence of
      the row's own would unmount with the row, which would vanish in one
      frame while the rows below jumped up (Pol1). */
   return (
     <m.div
-      className="relative overflow-hidden"
+      className={cn(ROW_LINE, "overflow-hidden")}
       data-food-row
       /* Swipe actions own the horizontal gesture here. Marking the
            row `data-swipe-card` makes useSwipeNavigation (the page-level
@@ -478,14 +512,17 @@ export default function FoodRow({
           </m.div>
         )}
 
+        {/* A finger's own way to the bin, so a reader is told of one. */}
         <m.button
           data-motion-driven
+          data-delete-panel
           type="button"
+          tabIndex={-1}
+          aria-hidden="true"
           onClick={() => {
             haptic("medium");
             onDelete();
           }}
-          aria-label={`Delete ${actionName}`}
           className="absolute inset-0 flex items-center justify-end bg-destructive text-destructive-foreground active:brightness-90"
           style={{ opacity: deletePanelOpacity }}
         >
@@ -502,8 +539,7 @@ export default function FoodRow({
           </span>
         </m.button>
 
-        {/* Draggable row content on top. Tapping it opens the edit sheet
-              (or closes the row when already swiped open). */}
+        {/* The row itself, over the panels. */}
         <m.div
           data-motion-driven
           drag="x"
@@ -519,25 +555,24 @@ export default function FoodRow({
           onDragStart={handleDragStart}
           onDrag={handleDrag}
           onDragEnd={handleDragEnd}
-          onTap={handleTap}
+          /* A drag that ends over a button is still a drag: the click the
+             browser sends after it opens nothing and logs nothing. */
+          onPointerDownCapture={() => {
+            draggedRef.current = false;
+          }}
+          onClickCapture={(e: ReactMouseEvent) => {
+            if (!draggedRef.current) return;
+            draggedRef.current = false;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
           dragMomentum={false}
           style={{ x }}
           animate={{ x: targetX }}
           transition={SETTLE}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onEdit?.();
-            }
-          }}
-          className={cn(
-            "relative bg-card flex flex-wrap items-center justify-between gap-y-1 px-3 py-2.5 touch-pan-y cursor-pointer select-none"
-          )}
+          className="relative flex items-center bg-background touch-pan-y select-none"
         >
-          {rowInner}
-          {rowNameDetails}
+          {face}
         </m.div>
       </MotionMaxRoot>
     </m.div>

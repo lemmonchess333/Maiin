@@ -95,6 +95,11 @@ function renderAt(name: string, tab?: "form") {
   );
 }
 
+/** The list at the foot of the page. The row under the chart is the chosen
+ *  session's own, and says the same of it. */
+const rows = () =>
+  within(screen.getByRole("region", { name: "Recent sessions" }));
+
 describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
   beforeEach(() => {
     workoutsMock.value = { workouts: [], loading: false };
@@ -191,9 +196,9 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
       ],
     } as any;
     renderAt("Plank");
-    expect(screen.getByText("Longest hold")).toBeInTheDocument();
-    expect(screen.getByText("45 s")).toBeInTheDocument();
-    expect(screen.getByText("45 s · 2 sets")).toBeInTheDocument();
+    expect(screen.getByText(/^Longest hold, /)).toBeInTheDocument();
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(/^45 s$/);
+    expect(rows().getByText("2 sets · top 45 s")).toBeInTheDocument();
     expect(screen.queryByText("Bests by reps")).toBeNull();
   });
 
@@ -221,7 +226,7 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
       ],
     } as any;
     renderAt("Push-Ups");
-    expect(screen.getByText("10 reps · 2 sets")).toBeInTheDocument();
+    expect(rows().getByText("2 sets · top 10 reps")).toBeInTheDocument();
   });
 });
 
@@ -249,12 +254,12 @@ describe("ExerciseHistory — a session leads back to its workout", () => {
       workouts: [bench("w-morning", 60), bench("w-evening", 62.5)],
     } as any;
     renderAt("Bench Press");
-    const hrefs = screen
+    const hrefs = rows()
       .getAllByRole("link")
       .map((link) => link.getAttribute("href"))
       .filter((href) => href?.startsWith("/workout/"));
     expect(hrefs.sort()).toEqual(["/workout/w-evening", "/workout/w-morning"]);
-    const morning = screen
+    const morning = rows()
       .getAllByRole("link")
       .find((link) => link.getAttribute("href") === "/workout/w-morning");
     expect(morning).toHaveTextContent("60 kg × 8");
@@ -279,7 +284,7 @@ describe("ExerciseHistory — one line a session", () => {
   });
 
   function row(id: string) {
-    const link = screen
+    const link = rows()
       .getAllByRole("link")
       .find((node) => node.getAttribute("href") === `/workout/${id}`);
     if (!link) throw new Error(`Missing session ${id}`);
@@ -297,7 +302,7 @@ describe("ExerciseHistory — one line a session", () => {
     } as any;
     renderAt("Bench Press");
     expect(
-      screen
+      rows()
         .getAllByRole("link")
         .map((link) => link.getAttribute("href"))
         .filter((href) => href?.startsWith("/workout/"))
@@ -327,9 +332,15 @@ describe("ExerciseHistory — one line a session", () => {
   });
 
   it.each([
-    ["Bench Press", undefined, 80, "3 × 80 kg × 8", "3 sets of 80 kg, 8 reps"],
-    ["Push-Ups", undefined, 0, "3 × 8 reps", "3 sets of 8 reps"],
-    ["Plank", "seconds", 0, "3 × 8 s", "3 sets of 8 seconds"],
+    [
+      "Bench Press",
+      undefined,
+      80,
+      "3 sets · 80 kg × 8",
+      "3 sets of 80 kg, 8 reps",
+    ],
+    ["Push-Ups", undefined, 0, "3 sets · 8 reps", "3 sets of 8 reps"],
+    ["Plank", "seconds", 0, "3 sets · 8 s", "3 sets of 8 seconds"],
   ])("says %s's equal sets once", (name, repUnit, weightKg, shown, spoken) => {
     const sets = Array.from({ length: 3 }, () => ({ weightKg, reps: 8 }));
     workoutsMock.value = {

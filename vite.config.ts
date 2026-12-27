@@ -7,7 +7,11 @@ import {
   shrinkHeroMotionSheets,
 } from "./scripts/art/shrink-form-frames.ts";
 import { universalLinksPlugin } from "./scripts/ios/universal-links.ts";
-import { firstPaintFontPreloads } from "./scripts/first-paint-fonts.ts";
+import {
+  FIRST_PAINT_FONTS,
+  WEBSITE_FIRST_PAINT_FONTS,
+  firstPaintFontPreloads,
+} from "./scripts/first-paint-fonts.ts";
 import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
 
 const isCapacitor = process.env.CAPACITOR_BUILD === "true";
@@ -16,6 +20,8 @@ const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 // HOSTING_TARGET=firebase for the root-based website (websiteEntryPlugin).
 // GitHub Pages serves the whole app under /Maiin/, the development surface.
 const isFirebaseHosting = process.env.HOSTING_TARGET === "firebase";
+/** This build is the website, not the app. */
+const isWebsite = isFirebaseHosting && !isCapacitor;
 
 /**
  * Plugin that emits `dist/TROPOS_E2E_BUILD_DO_NOT_DEPLOY` whenever
@@ -107,7 +113,11 @@ function firstPaintFontsPlugin(): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(_html, ctx) {
-        return firstPaintFontPreloads(Object.keys(ctx.bundle ?? {}), base);
+        return firstPaintFontPreloads(
+          Object.keys(ctx.bundle ?? {}),
+          base,
+          isWebsite ? WEBSITE_FIRST_PAINT_FONTS : FIRST_PAINT_FONTS
+        );
       },
     },
   };
@@ -199,14 +209,11 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     releaseDebugTokenGuard(),
     telemetryMeterPlugin(),
-    universalLinksPlugin(
-      process.env.IOS_APP_ID_PREFIX,
-      isFirebaseHosting && !isCapacitor
-    ),
+    universalLinksPlugin(process.env.IOS_APP_ID_PREFIX, isWebsite),
     // troposfit.com is the website, not the app (App1 Q52): the Hosting
     // build's index.html is website.html. Pages and the iPhone app keep
     // the app's index.html.
-    websiteEntryPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
+    websiteEntryPlugin(import.meta.dirname, isWebsite),
     shrinkFormFramesPlugin(),
     firstPaintFontsPlugin(),
     react(),

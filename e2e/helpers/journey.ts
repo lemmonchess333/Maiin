@@ -340,7 +340,7 @@ async function next(page: Page) {
 
 /**
  * Setup's screens, as a person answers them, then the review's button.
- * Signed out (`signUp`) it is Continue, and Save your plan makes the email
+ * Signed out (`signUp`) it is Save my plan, and Save your plan makes the email
  * account and verifies it as a person does; signed in (an account with no
  * plan yet) it is Start my plan, and the plan is built at once. Either way the real `completeOnboarding` builds it, the trial
  * offer follows (Biz1 call 3) and Not now leaves the page on Home, with no
@@ -356,8 +356,8 @@ export async function setUpPlan(
     .getByRole("radiogroup", { name: SETUP.activities })
     .getByRole("radio", { name: answers.activity, exact: true })
     .click();
-  await next(page);
-  if (answers.activity !== "Running first") {
+  if (answers.activity === "Running first") await next(page);
+  else {
     await page
       .getByRole("radiogroup", { name: SETUP.goals })
       .getByRole("radio", { name: answers.aim, exact: true })
@@ -387,10 +387,15 @@ export async function setUpPlan(
         .getByRole("radiogroup", { name: SETUP.runningPlan })
         .getByRole("radio", { name: SETUP.racePrep, exact: true })
         .click();
-      // A native range input: its value, not an aria-valuenow.
-      const runs = page.getByRole("slider", { name: SETUP.runsPerWeek });
-      await runs.fill(String(answers.race.runsPerWeek));
-      await expect(runs).toHaveValue(String(answers.race.runsPerWeek));
+      // The race has a screen of its own.
+      await next(page);
+      await page
+        .getByRole("radiogroup", { name: SETUP.runsPerWeek })
+        .getByRole("radio", {
+          name: String(answers.race.runsPerWeek),
+          exact: true,
+        })
+        .click();
       // Exact: setup's optional recent race time has its own "Recent race
       // distance" group, with a 5K and a 10K of its own.
       await page
@@ -419,6 +424,7 @@ export async function setUpPlan(
           .fill(String(running.longestRun));
       }
       if (answers.activity === "Run + strength") {
+        await page.locator("summary", { hasText: SETUP.fineTune }).click();
         const trim = page.getByRole("switch", {
           name: SETUP.legTrim,
         });
@@ -428,6 +434,10 @@ export async function setUpPlan(
         )
           await trim.click();
       }
+    } else if ((answers.runner ?? "Regular runner") !== "New to running") {
+      // Someone who runs already starts on the ongoing plan, whose screen
+      // comes next and asks nothing it can't go on without.
+      await next(page);
     }
   }
   await next(page);
@@ -463,6 +473,10 @@ export async function setUpPlan(
     await next(page);
   }
 
+  // The public name starts empty for an email account (never the address).
+  await page
+    .getByRole("textbox", { name: SETUP.name, exact: true })
+    .fill("Journey tester");
   await page
     .getByRole("textbox", { name: SETUP.weight, exact: true })
     .fill(String(answers.weightKg));
@@ -482,10 +496,6 @@ export async function setUpPlan(
       .fill(String(answers.goalWeightKg));
   await next(page);
 
-  // The public name starts empty for an email account (never the address).
-  await page
-    .getByRole("textbox", { name: SETUP.name, exact: true })
-    .fill("Journey tester");
   const notNow = button(page, TRIAL_OFFER.notNow);
   const pending = pendingAccounts.get(page);
   // Signed out, the review's button leads to Save your plan (A6).

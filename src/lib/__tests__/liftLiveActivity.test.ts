@@ -130,7 +130,9 @@ describe("a set", () => {
     expect(JSON.stringify(layout)).toContain('"backgroundGradient"');
     expect(JSON.stringify(layout)).not.toContain('"timer"');
     // No button on the card (Wid2 call 3): a tap opens the workout.
-    expect(behavior.widgetUrl).toBe("tropos://workout");
+    expect(behavior.widgetUrl).toBe(
+      "https://troposfit.com/program?from=lift-activity"
+    );
   });
 
   it("moves to the next set by its data, without starting the card again", async () => {
@@ -319,5 +321,40 @@ describe("on the web", () => {
     await expect(showLiftSession(SET_2)).resolves.toBeUndefined();
     await expect(showLiftSession(null)).resolves.toBeUndefined();
     expect(plugin.endActivity).not.toHaveBeenCalled();
+  });
+});
+
+describe("quiet or paused lift", () => {
+  it("freezes the figure in every size and resumes on the adjusted deadline", async () => {
+    await showLiftSession(SET_2);
+    await showLiftRest({ endsAt: Date.now() + 68000 });
+    await showLiftRest({ endsAt: Date.now() - 10000, pausedSeconds: 68 });
+    const paused = started();
+    expect(paused.data).toMatchObject({
+      kicker: "Rest paused",
+      figure: "1:08",
+      fact: "1:08",
+    });
+    expect(JSON.stringify(paused)).not.toContain('"timer"');
+    const end = Date.now() + 68000;
+    await showLiftRest({ endsAt: end });
+    expect(JSON.stringify(started().layout)).toContain(`"endTime":${end}`);
+    await showLiftSession(null);
+    expect(plugin.endActivity).toHaveBeenCalledTimes(4);
+  });
+  it("keeps the exercise, its image and load out of the private payload", async () => {
+    const { setHideLiftDetails } = await import("@/lib/liveActivitySetting");
+    setHideLiftDetails(true);
+    try {
+      await showLiftSession(SET_2);
+      await showLiftRest({ endsAt: Date.now() + 90000 });
+      expect(started().data.kicker).toBe("Rest");
+      expect(JSON.stringify(plugin.startActivity.mock.calls)).not.toMatch(
+        /deadlift|100 kg|Pull A/i
+      );
+    } finally {
+      await showLiftSession(null);
+      setHideLiftDetails(false);
+    }
   });
 });

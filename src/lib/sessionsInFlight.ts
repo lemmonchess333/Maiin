@@ -9,7 +9,9 @@ import {
   routineDraftIdentity,
   type RoutineLayout,
 } from "@/features/program/routineSession";
-import { countedSets } from "@/features/program/setLabels";
+import { nextIncompleteSet } from "@/features/program/sessionCursor";
+import { countedSets, setCounts, setName } from "@/features/program/setLabels";
+import type { ProgramExercise } from "@/features/program/programTypes";
 import {
   EMPTY_WORKOUT_NAME,
   emptyWorkoutDraftSession,
@@ -39,6 +41,17 @@ import { RESUME_PARAM } from "@/lib/resumeParam";
  * since, a finished day) would make Resume open a fresh session.
  */
 
+/** The set a workout left open goes back to: its exercise, what is on the
+ *  row, and where it stands ("Set 3 of 4"). */
+export interface NextSet extends Pick<
+  ProgramExercise,
+  "name" | "exerciseId" | "repUnit"
+> {
+  weight: number;
+  reps: number;
+  place: string;
+}
+
 /** A session under way, as the In progress strip shows it. */
 export interface SessionInProgress {
   sport: "lift" | "run";
@@ -56,6 +69,9 @@ export interface SessionInProgress {
   resumeTarget: string;
   /** Recording ended on the phone, but review and Save have not happened. */
   reviewPending?: boolean;
+  /** The set a workout goes back to; absent for a run, and once every set
+   *  is ticked. */
+  next?: NextSet;
 }
 
 /** A programme workout that can be picked up where it was left. */
@@ -68,6 +84,7 @@ export interface ResumableLift {
   sets: number;
   totalSets?: number;
   elapsedSeconds: number;
+  next?: NextSet;
 }
 
 /** A saved routine's workout that can be picked up where it was left. */
@@ -78,6 +95,7 @@ export interface ResumableRoutine {
   sets: number;
   totalSets?: number;
   elapsedSeconds: number;
+  next?: NextSet;
 }
 
 /** An empty workout that can be picked up where it was left (Mob1 call
@@ -88,6 +106,7 @@ export interface ResumableEmptyWorkout {
   sets: number;
   totalSets?: number;
   elapsedSeconds: number;
+  next?: NextSet;
 }
 
 /** The workout under way: a programme day's, a saved routine's or an
@@ -107,6 +126,7 @@ const VARIANTS: readonly SessionVariant[] = [
   "easier_today",
   "express45",
   "express30",
+  "express20",
 ];
 
 function newestFirst(drafts: readonly WorkoutDraft[]): WorkoutDraft[] {
@@ -119,6 +139,55 @@ function setsDone(draft: WorkoutDraft): number {
 
 function setsTotal(draft: WorkoutDraft): number {
   return countedSets(draft.setLogs.flat()).length;
+}
+
+/** Where the workout screen would put the cursor as it resumes this
+ *  draft, or null with every set ticked or none there. */
+export function draftNextSet(
+  draft: Pick<WorkoutDraft, "setLogs" | "currentExIndex" | "prescription">
+): NextSet | null {
+  const at = nextIncompleteSet(draft.setLogs, draft.currentExIndex);
+  const exercise = at && draft.prescription?.exercises[at.exerciseIndex];
+  if (!at || !exercise) return null;
+  const sets = draft.setLogs[at.exerciseIndex];
+  const { weight, reps } = sets[at.setIndex];
+  return {
+    name: exercise.name,
+    exerciseId: exercise.exerciseId,
+    repUnit: exercise.repUnit,
+    weight,
+    reps,
+    place: `${setName(sets, at.setIndex)} of ${setCounts(sets, at.setIndex).total}`,
+  };
+}
+
+/** What every kind of draft says of itself. */
+function draftProgress(draft: WorkoutDraft) {
+  const next = draftNextSet(draft);
+  return {
+    sets: setsDone(draft),
+    totalSets: setsTotal(draft),
+    elapsedSeconds: draft.elapsedSeconds,
+    ...(next ? { next } : {}),
+  };
+}
+
+/** The same, on a session under way: a workout with no sets planned has no
+ *  total to be out of. */
+function progressOf(lift: {
+  sets: number;
+  totalSets?: number;
+  elapsedSeconds: number;
+  next?: NextSet;
+}) {
+  return {
+    sets: lift.sets,
+    ...(typeof lift.totalSets === "number" && lift.totalSets > 0
+      ? { totalSets: lift.totalSets }
+      : {}),
+    elapsedSeconds: lift.elapsedSeconds,
+    ...(lift.next ? { next: lift.next } : {}),
+  };
 }
 
 /** A programme day's draft as Train would resume it, or null. A day
@@ -144,9 +213,7 @@ function programmeDraftResumable(
         dayIndex: draft.dayIndex,
         variant: "full",
         gymProfileId,
-        sets: setsDone(draft),
-        totalSets: setsTotal(draft),
-        elapsedSeconds: draft.elapsedSeconds,
+        ...draftProgress(draft),
       };
     }
     return null;
@@ -167,15 +234,13 @@ function programmeDraftResumable(
   return {
     dayIndex: draft.dayIndex,
     variant,
-    sets: setsDone(draft),
-    totalSets: setsTotal(draft),
-    elapsedSeconds: draft.elapsedSeconds,
+    ...draftProgress(draft),
   };
 }
 
 /** A routine's draft as its page would resume it, or null: its routine
  *  must still exist and still build the session the draft was kept from. */
-function routineDraftResumable(
+export function routineDraftResumable(
   draft: WorkoutDraft,
   routines: RoutinesInFlight
 ): ResumableRoutine | null {
@@ -186,9 +251,7 @@ function routineDraftResumable(
   return {
     routineId,
     name: routine.name,
-    sets: setsDone(draft),
-    totalSets: setsTotal(draft),
-    elapsedSeconds: draft.elapsedSeconds,
+    ...draftProgress(draft),
   };
 }
 
@@ -231,9 +294,7 @@ export function resumableWorkout(
       return {
         kind: "empty",
         sessionId,
-        sets: setsDone(draft),
-        totalSets: setsTotal(draft),
-        elapsedSeconds: draft.elapsedSeconds,
+        ...draftProgress(draft),
       };
   }
   return null;
@@ -246,11 +307,7 @@ export function liftInProgress(
   return {
     sport: "lift",
     name,
-    sets: lift.sets,
-    ...(typeof lift.totalSets === "number" && lift.totalSets > 0
-      ? { totalSets: lift.totalSets }
-      : {}),
-    elapsedSeconds: lift.elapsedSeconds,
+    ...progressOf(lift),
     resumeTarget: `/program?day=${lift.dayIndex}&${RESUME_PARAM}=1`,
   };
 }
@@ -263,11 +320,7 @@ export function routineInProgress(
   return {
     sport: "lift",
     name: routine.name,
-    sets: routine.sets,
-    ...(typeof routine.totalSets === "number" && routine.totalSets > 0
-      ? { totalSets: routine.totalSets }
-      : {}),
-    elapsedSeconds: routine.elapsedSeconds,
+    ...progressOf(routine),
     resumeTarget: `/routine/${encodeURIComponent(routine.routineId)}?${RESUME_PARAM}=1`,
   };
 }
@@ -280,11 +333,7 @@ export function emptyWorkoutInProgress(
   return {
     sport: "lift",
     name: EMPTY_WORKOUT_NAME,
-    sets: workout.sets,
-    ...(typeof workout.totalSets === "number" && workout.totalSets > 0
-      ? { totalSets: workout.totalSets }
-      : {}),
-    elapsedSeconds: workout.elapsedSeconds,
+    ...progressOf(workout),
     resumeTarget: emptyWorkoutResumeTarget(workout.sessionId),
   };
 }

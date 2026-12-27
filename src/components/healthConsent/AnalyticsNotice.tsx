@@ -3,6 +3,8 @@ import {
   USAGE_ANALYTICS_OFF_NOTICE,
   USAGE_ANALYTICS_TURN_OFF,
 } from "@/lib/usageAnalytics";
+import { LIT_PAGE_INK } from "@/components/auth/inlineLink";
+import { cn } from "@/lib/utils";
 
 /**
  * The analytics line on the health-details agreement (owner, 23 November
@@ -41,7 +43,10 @@ export default function AnalyticsNotice({
         type="button"
         onClick={onTurnOff}
         disabled={disabled}
-        className="inline-block min-w-11 py-3 -my-3 text-center font-medium link-inline hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm disabled:opacity-50"
+        className={cn(
+          "inline-block min-w-11 py-3 -my-3 text-center font-medium link-inline hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm disabled:opacity-50",
+          LIT_PAGE_INK
+        )}
       >
         {USAGE_ANALYTICS_TURN_OFF}
       </button>

@@ -17,6 +17,7 @@
  *   - checkout receives the selected plan
  *   - inline checkout error is visible
  */
+import { keepHyphens } from "@/utils/formatters";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { formatWeekdayDayMonth } from "@/utils/formatters";
@@ -458,7 +459,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       )
     ).toEqual(["ai_meals", "long_charts", "readiness", "race_plan"]);
     expect(rows[0].textContent).toContain(
-      `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
+      `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro}\u00A0a\u00A0day.`
     );
   });
 
@@ -558,7 +559,9 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       // The owner, 18 November: the score's number is free; its 12-week
       // chart, average and details are Pro. Q16 took the minutes-based
       // training load chart out of them, so the line names what is there.
-      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
+      keepHyphens(
+        "Charts beyond 3 months, plus your score’s 12-week trend and breakdown"
+      ),
       "Readiness from your sleep and heart rate in Apple Health",
     ]);
     expect(screen.queryByText(/^Free keeps/)).toBeNull();

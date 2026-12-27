@@ -71,16 +71,19 @@ export default function CircuitFinish({
   const minutes = circuitMinutes(activeSeconds);
   const lead = circuit.moves[0];
   const cutout = lead ? getFormArtCutout(lead.exerciseId) : null;
+  const asksSave = saves && !share;
   const tone = saves && reward ? "lifting" : null;
   return (
     <div
       className="min-h-dvh bg-background px-[16px]"
       style={{
         paddingTop: "calc(var(--safe-top) + 16px)",
-        paddingBottom: "calc(var(--safe-bottom) + 24px)",
       }}
     >
-      <main className="mx-auto flex max-w-lg flex-col gap-[20px]">
+      <main
+        className="mx-auto flex max-w-lg flex-col gap-[20px]"
+        style={{ minHeight: "calc(100dvh - var(--safe-top) - 16px)" }}
+      >
         <FinishHero
           kicker={finished ? "Circuit done" : "Circuit ended"}
           tone={tone}
@@ -89,23 +92,62 @@ export default function CircuitFinish({
             cutout ? (
               <FinishFigure
                 src={formArtCutoutUrl(cutout)}
+                floor={cutout}
                 className="exercise-drawing"
               />
             ) : undefined
           }
           title={circuit.name}
           titleLevel={1}
-          figure={{ value: String(minutes) }}
-          caption={circuitFinishCaption(roundsDone, circuit.moves.length)}
+          figure={{ value: String(minutes), unit: "min" }}
+          caption={circuitFinishCaption(
+            roundsDone,
+            circuit.rounds,
+            circuit.moves.length
+          )}
           line={saves && reward ? { ...CIRCUIT_FIRST_LINE } : null}
           lineIcon={tone ? "trophy" : null}
         />
 
-        <ul className="divide-y divide-border/40" aria-label="Moves">
+        {asksSave && (
+          <fieldset className="space-y-[8px]">
+            <legend
+              id={feelId}
+              className="text-base font-semibold text-foreground"
+            >
+              How did it feel?
+            </legend>
+            <div className="flex flex-wrap gap-[8px]">
+              {CIRCUIT_EFFORTS.map((choice) => {
+                const chosen = effort === choice.effort;
+                return (
+                  <Button
+                    key={choice.effort}
+                    variant="secondary"
+                    aria-pressed={chosen}
+                    disabled={saving}
+                    onClick={() => {
+                      haptic("select");
+                      onRate(chosen ? undefined : choice.effort);
+                    }}
+                    className={cn(
+                      "min-w-[88px] flex-1",
+                      chosen && "border border-primary ring-1 ring-primary"
+                    )}
+                  >
+                    {choice.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+
+        <ul aria-label="Moves">
           {circuit.moves.map((move, index) => (
             <li
               key={`${move.exerciseId}-${index}`}
-              className="flex items-center gap-[10px] py-2 first:pt-0 last:pb-0 text-sm text-foreground"
+              className="row-divider flex items-center gap-[10px] [--row-start:54px] [--row-end:0px] py-2 first:pt-0 last:pb-0 text-sm text-foreground"
             >
               <ExerciseThumb exerciseId={move.exerciseId} size="sm" />
               <span className="min-w-0 break-words">{move.name}</span>
@@ -113,80 +155,54 @@ export default function CircuitFinish({
           ))}
         </ul>
 
-        {share ? (
-          <>
-            <CompletionExtras share={share} kind="lift" />
+        {share && <CompletionExtras share={share} kind="lift" />}
+        {!share && !saves && (
+          <p className="text-sm text-muted-foreground">
+            {circuitTooShortLine(activeSeconds)}
+          </p>
+        )}
+
+        {/* Pinned, as a lift's is: Save was 62px under the first screen,
+            below a list of moves, and nothing said it was there. */}
+        <div
+          className="sticky bottom-0 z-10 -mx-[16px] mt-auto border-t border-border/35 bg-background px-[16px] pt-2.5"
+          style={{ paddingBottom: "calc(var(--safe-bottom) + 8px)" }}
+        >
+          {error && asksSave && (
+            <p role="alert" className="mb-2 text-sm text-destructive-strong">
+              {error}
+            </p>
+          )}
+          {share ? (
             <Button variant="neutral" size="lg" fullWidth onClick={onDone}>
               Done
             </Button>
-          </>
-        ) : saves ? (
-          <>
-            <fieldset className="space-y-[8px]">
-              <legend
-                id={feelId}
-                className="text-sm font-semibold text-foreground"
+          ) : saves ? (
+            <>
+              <Button
+                variant="neutral"
+                size="lg"
+                fullWidth
+                loading={saving}
+                onClick={onSave}
               >
-                How did it feel?
-              </legend>
-              <div className="flex flex-wrap gap-[8px]">
-                {CIRCUIT_EFFORTS.map((choice) => {
-                  const chosen = effort === choice.effort;
-                  return (
-                    <Button
-                      key={choice.effort}
-                      variant={chosen ? "lifting-tinted" : "secondary"}
-                      aria-pressed={chosen}
-                      disabled={saving}
-                      onClick={() => {
-                        haptic("select");
-                        onRate(chosen ? undefined : choice.effort);
-                      }}
-                      className={cn(
-                        "min-w-[88px] flex-1",
-                        chosen && "ring-2 ring-lifting"
-                      )}
-                    >
-                      {choice.label}
-                    </Button>
-                  );
-                })}
-              </div>
-            </fieldset>
-            {error && (
-              <p role="alert" className="text-sm text-destructive-strong">
-                {error}
-              </p>
-            )}
-            <Button
-              variant="neutral"
-              size="lg"
-              fullWidth
-              loading={saving}
-              onClick={onSave}
-            >
-              Save circuit
-            </Button>
-            <Button
-              variant="ghost"
-              size="lg"
-              fullWidth
-              disabled={saving}
-              onClick={onDiscard}
-            >
-              Discard
-            </Button>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-muted-foreground">
-              {circuitTooShortLine(activeSeconds)}
-            </p>
+                Save circuit
+              </Button>
+              <Button
+                variant="ghost"
+                fullWidth
+                disabled={saving}
+                onClick={onDiscard}
+              >
+                Discard
+              </Button>
+            </>
+          ) : (
             <Button variant="neutral" size="lg" fullWidth onClick={onClose}>
               Close
             </Button>
-          </>
-        )}
+          )}
+        </div>
       </main>
     </div>
   );

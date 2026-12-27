@@ -15,7 +15,7 @@
  *   (`restTimerNotification.ts`) is separate.
  */
 import { isNativePlatform } from "@/lib/platform";
-import { elapsedSecondsSince } from "@/hooks/useElapsedSeconds";
+import { restLeft, restEnd, type LiftRest } from "@/lib/liftRest";
 import { formatClock } from "@/utils/formatters";
 
 /** The rest shown now, if any: a rest made longer replaces itself, and
@@ -32,19 +32,17 @@ export function restTitle(secondsLeft: number): string {
  * page's title, and on a phone the lock screen. Called again for the same
  * rest made longer, it shows the new end.
  */
-export function showRestOutside(rest: {
-  startedAt: number;
-  /** The rest's length, in seconds. */
-  target: number;
-}): () => void {
+export function showRestOutside(rest: LiftRest): () => void {
   const before = document.title;
+  const paused = rest.pausedAt !== undefined;
   const show = () => {
-    document.title = restTitle(
-      rest.target - elapsedSecondsSince(rest.startedAt)
-    );
+    const remaining = restLeft(rest, Date.now());
+    document.title = paused
+      ? `${formatClock(remaining)} paused`
+      : restTitle(remaining);
   };
   show();
-  const timer = setInterval(show, 1000);
+  const timer = paused ? undefined : setInterval(show, 1000);
   const token = {};
   shown = token;
   const native = isNativePlatform()
@@ -53,7 +51,8 @@ export function showRestOutside(rest: {
   void native?.then((activity) => {
     if (shown === token)
       void activity?.showLiftRest({
-        endsAt: rest.startedAt + rest.target * 1000,
+        endsAt: restEnd(rest),
+        ...(paused ? { pausedSeconds: restLeft(rest, Date.now()) } : {}),
       });
   });
   return () => {

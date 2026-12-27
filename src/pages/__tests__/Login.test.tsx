@@ -11,11 +11,13 @@ import {
   fireEvent,
   cleanup,
   act,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 
 const h = vi.hoisted(() => ({
   signedInBefore: false,
+  signIn: vi.fn(),
   signInWithGoogle: vi.fn(),
   signInWithApple: vi.fn(),
   resetPassword: vi.fn(),
@@ -24,7 +26,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
-    signIn: vi.fn(),
+    signIn: h.signIn,
     signUp: vi.fn(),
     signInWithGoogle: h.signInWithGoogle,
     signInWithApple: h.signInWithApple,
@@ -48,7 +50,7 @@ const show = () =>
       <Login />
     </MemoryRouter>
   );
-/** The sign-in form, by "Sign in" under Get started on the welcome. */
+/** The sign-in form, by "Sign in" under Build my week on the welcome. */
 const showSignIn = () => {
   const view = show();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -110,7 +112,7 @@ describe("Login — after deleting the account", () => {
     cleanup();
     show();
     expect(
-      screen.getByRole("button", { name: "Get started" })
+      screen.getByRole("button", { name: "Build my week" })
     ).toBeInTheDocument();
     expect(screen.queryByText(/account and all data/)).toBeNull();
   });
@@ -120,9 +122,9 @@ describe("Login — who sees which screen", () => {
   /* The welcome is a dark photograph in either theme, so its button is
      filled in the stage's colours. The theme's fill is near-black in
      light: a dark button on a dark photograph, on the first screen. */
-  it("fills Get started in the stage's colours, not the theme's", () => {
+  it("fills Build my week in the stage's colours, not the theme's", () => {
     show();
-    const getStarted = screen.getByRole("button", { name: "Get started" });
+    const getStarted = screen.getByRole("button", { name: "Build my week" });
     expect(getStarted).toHaveClass("bg-stage-foreground", "text-stage");
     expect(getStarted).not.toHaveClass("bg-foreground");
   });
@@ -131,7 +133,7 @@ describe("Login — who sees which screen", () => {
     show();
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeInTheDocument();
     expect(screen.queryByText("Welcome back")).toBeNull();
@@ -140,8 +142,8 @@ describe("Login — who sees which screen", () => {
   });
 
   /* A6: the account is made at the end of setup, on Save your plan, so
-     Get started opens setup's first question, with no form before it. */
-  it("Get started opens setup, before any account", () => {
+     Build my week opens setup's first question, with no form before it. */
+  it("Build my week opens setup, before any account", () => {
     render(
       <MemoryRouter>
         <Routes>
@@ -150,7 +152,7 @@ describe("Login — who sees which screen", () => {
         </Routes>
       </MemoryRouter>
     );
-    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    fireEvent.click(screen.getByRole("button", { name: "Build my week" }));
     expect(screen.getByText("Setup")).toBeInTheDocument();
     expect(screens()).toEqual(["welcome"]);
   });
@@ -196,7 +198,7 @@ describe("Login — who sees which screen", () => {
     show();
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(/email/i)).toBeNull();
@@ -236,7 +238,7 @@ describe("Login — who sees which screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back to welcome" }));
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toBeInTheDocument();
   });
@@ -271,7 +273,7 @@ describe("Login — what the signed-out screens show", () => {
     // which are fixed, not the theme's.
     expect(
       screen.getByRole("heading", {
-        name: "Your training and food, planned together",
+        name: "Run. Lift. Or do both.",
       })
     ).toHaveClass("text-stage-foreground");
   });
@@ -324,7 +326,7 @@ describe("Login — agreeing to the Terms", () => {
   it("is not on the welcome screen, where no account can be made", () => {
     show();
     expect(
-      screen.getByRole("button", { name: "Get started" })
+      screen.getByRole("button", { name: "Build my week" })
     ).toBeInTheDocument();
     expect(screen.queryByText(/By continuing, you agree/)).toBeNull();
     // The welcome screen keeps its own links to both documents.
@@ -528,7 +530,7 @@ describe("Login — a message stays until the next answer", () => {
     expect(alert).toHaveClass("starting:opacity-0");
   });
 
-  it("a reset link's notice takes an error's place, and the other way round", async () => {
+  it("a reset link that went leaves no old error on the form behind it", async () => {
     h.signInWithGoogle.mockRejectedValueOnce(offline());
     h.resetPassword.mockResolvedValue(undefined);
     showSignIn();
@@ -540,12 +542,9 @@ describe("Login — a message stays until the next answer", () => {
       fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
     });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent(/reset link/);
-
-    h.signInWithGoogle.mockRejectedValueOnce(offline());
-    await tapGoogle();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Network issue/);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Check your inbox" })
+    ).toBeInTheDocument();
   });
 });
 
@@ -627,7 +626,7 @@ describe("Login — reading the Terms and coming back", () => {
     cleanup();
     show();
     expect(
-      screen.getByRole("button", { name: "Get started" })
+      screen.getByRole("button", { name: "Build my week" })
     ).toBeInTheDocument();
   });
 });
@@ -645,18 +644,36 @@ function BackLink() {
    account, so the screen says the same either way. What it can refuse is
    the request itself, and its "Too many" line says when to try again. */
 describe("Login — Forgot password", () => {
-  /* The message heads the form, above the email field: "above" pointed
-     the wrong way. */
-  it("asks for the address in the field, with no address typed", async () => {
+  /* It was an error over the form, for a tap that made no mistake. */
+  it("asks for the address on its own screen, with none typed", async () => {
+    h.resetPassword.mockResolvedValue(undefined);
     showSignIn();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
     });
-    expect(
-      screen.getByText("Enter your email, then tap Forgot password")
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Email address")).toHaveFocus();
     expect(h.resetPassword).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const screenShown = screen.getByRole("dialog", {
+      name: "Reset your password",
+    });
+    const field = within(screenShown).getByLabelText("Email address");
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: "alice@example.com" } });
+    await act(async () => {
+      fireEvent.submit(field.closest("form")!);
+    });
+    expect(h.resetPassword).toHaveBeenCalledWith("alice@example.com");
+    // Its form is drawn in the page's own: it must not sign in as well.
+    expect(h.signIn).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Check your inbox" })
+    ).toBeInTheDocument();
+    // Back on the form, the address is there to sign in with.
+    fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Email address")).toHaveValue(
+      "alice@example.com"
+    );
   });
 
   async function askForReset() {
@@ -675,9 +692,44 @@ describe("Login — Forgot password", () => {
     expect(h.resetPassword).toHaveBeenCalledWith("alice@example.com");
     expect(
       screen.getByText(
-        "If an account exists for alice@example.com, a reset link is on its way."
+        "If an account exists for this address, a reset link is on its way."
       )
     ).toBeInTheDocument();
+    expect(screen.getByText("alice@example.com")).toBeInTheDocument();
+  });
+
+  it("sends another, and shows the server's own words when it will not", async () => {
+    h.resetPassword.mockResolvedValue(undefined);
+    await askForReset();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: /^Need another link/ })
+      );
+    });
+    expect(h.resetPassword).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Sent again")).toBeInTheDocument();
+    h.resetPassword.mockRejectedValue(
+      new Error("Too many reset requests. Try again in a few minutes.")
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Sent again/ }));
+    });
+    expect(
+      screen.getByText("Too many reset requests. Try again in a few minutes.")
+    ).toBeInTheDocument();
+    // Nothing to tap that would only say the same again.
+    expect(
+      screen.queryByRole("button", { name: /Need another link|Sent again/ })
+    ).toBeNull();
+  });
+
+  it("Edit goes back to the address, as it was typed", async () => {
+    h.resetPassword.mockResolvedValue(undefined);
+    await askForReset();
+    fireEvent.click(screen.getByRole("button", { name: "Edit email address" }));
+    expect(
+      within(screen.getByRole("dialog")).getByLabelText("Email address")
+    ).toHaveValue("alice@example.com");
   });
 
   it("shows the server's line when the address has asked too often today", async () => {

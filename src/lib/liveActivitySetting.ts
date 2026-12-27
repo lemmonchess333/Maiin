@@ -19,6 +19,21 @@ import { logger } from "@/lib/logger";
 
 export const LIVE_ACTIVITIES_OFF_KEY = "tropos.liveActivities.off";
 
+export const HIDE_LIFT_DETAILS_KEY = "tropos.liveActivities.hideLiftDetails";
+
+/** One device choice covers both the visible card and the rest alert.
+ * Never put a hidden exercise in the widget payload or spoken alert. */
+export function hideLiftDetails(): boolean {
+  return readString(HIDE_LIFT_DETAILS_KEY) === "1";
+}
+
+export function setHideLiftDetails(hide: boolean): boolean {
+  if (hide) writeString(HIDE_LIFT_DETAILS_KEY, "1");
+  else remove(HIDE_LIFT_DETAILS_KEY);
+  for (const listener of [...listeners]) listener();
+  return hideLiftDetails();
+}
+
 const listeners = new Set<() => void>();
 
 /** Whether the app may show a Live Activity on this phone. */

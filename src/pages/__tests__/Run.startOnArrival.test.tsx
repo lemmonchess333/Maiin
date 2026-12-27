@@ -487,7 +487,7 @@ describe("a run whose location is refused", () => {
       screen.queryByText("Move to an open area away from buildings")
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Track without GPS" })
+      screen.getByRole("button", { name: /^Track without GPS/ })
     ).toBeInTheDocument();
   });
 
@@ -496,7 +496,7 @@ describe("a run whose location is refused", () => {
     h.native = true;
     await open("/run?start=1");
     await skipCountdown();
-    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Settings" }));
     expect(h.openedSettings).toBe(1);
   });
 
@@ -504,7 +504,7 @@ describe("a run whose location is refused", () => {
     refuse();
     await open("/run?start=1");
     await skipCountdown();
-    expect(screen.queryByRole("button", { name: "Open settings" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open Settings" })).toBeNull();
     expect(screen.getByText(/browser’s settings/)).toBeInTheDocument();
   });
 });

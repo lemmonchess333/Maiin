@@ -286,74 +286,6 @@ function runsDoneByHand(
   );
 }
 
-/** One day of a week, as the week's counts read it. */
-export interface WeekDayTrained {
-  /** "yyyy-MM-dd". */
-  day: string;
-  /** Minutes the day's lift sessions took; null when none was saved on
-   *  it. A session saved without its time is 0. */
-  liftMinutes: number | null;
-  /** Minutes of the day's runs that count; null when none. A planned run
-   *  marked done by hand, with no run behind it, is 0. */
-  runMinutes: number | null;
-  /** A day before the account began. */
-  beforeStart: boolean;
-}
-
-/**
- * The week day by day, as `trainingWeek` counts it: each day's lifts and
- * runs done, with the minutes they took, for a picture of the week (the
- * weekly recap's bars). The sessions are the counts' own (`countedSessions`
- * and the runs marked done by hand), so the picture and the count under it
- * cannot disagree about a day. A run is on the day it was run.
- */
-export function weekDaysTrained({
-  weekKey,
-  profile = null,
-  programState = null,
-  workouts,
-  runs,
-  now = new Date(),
-}: Omit<WeekDoneInput, "workouts"> & {
-  workouts: readonly { date: string; durationMinutes?: number }[];
-}): WeekDayTrained[] {
-  const days = weekDays(weekKey);
-  const startKey = startDayKey(profile?.createdAt);
-  const inWeek = (day: string) => day >= days[0] && day <= days[6];
-  const sessions = countedSessions(
-    workouts.filter((w) => inWeek(w.date)),
-    runs.filter((run) => inWeek(run.day))
-  );
-  const runWeek = runWeekOf(weekKey, programState, now);
-  const byHand = new Set(
-    runsDoneByHand(
-      plannedRunDays(days, runWeek, startKey),
-      runWeek.manual,
-      sessions.runs
-    ).map(({ date }) => date)
-  );
-  const minutes = (value: number | undefined) =>
-    typeof value === "number" && Number.isFinite(value) && value > 0
-      ? value
-      : 0;
-  return days.map((day) => {
-    const lifts = sessions.lifts.filter((w) => w.date === day);
-    const dayRuns = sessions.runs.filter((run) => run.day === day);
-    return {
-      day,
-      liftMinutes: lifts.length
-        ? lifts.reduce((sum, w) => sum + minutes(w.durationMinutes), 0)
-        : null,
-      runMinutes: dayRuns.length
-        ? dayRuns.reduce((sum, run) => sum + minutes(run.duration) / 60, 0)
-        : byHand.has(day)
-          ? 0
-          : null,
-      beforeStart: beforeStart(day, startKey),
-    };
-  });
-}
-
 /**
  * The week's sessions done, counted as `trainingWeek` counts them, for a
  * screen that shows what was done and not the plan beside it.
@@ -375,6 +307,29 @@ export function weekDone({
     plannedRunDays(days, runWeek, startDayKey(profile?.createdAt)),
     runWeek.manual
   );
+}
+
+/**
+ * The days of the week whose planned run was marked done by hand and is
+ * counted so, with no run behind it: the runs a picture of the week's
+ * sessions would otherwise be short of.
+ */
+export function runDaysMarkedDone({
+  weekKey,
+  profile = null,
+  programState = null,
+  workouts,
+  runs,
+  now = new Date(),
+}: WeekDoneInput): string[] {
+  const days = weekDays(weekKey);
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const inWeek = runs.filter((run) => run.day >= days[0] && run.day <= days[6]);
+  return runsDoneByHand(
+    plannedRunDays(days, runWeek, startDayKey(profile?.createdAt)),
+    runWeek.manual,
+    countedSessions(workouts, inWeek).runs
+  ).map(({ date }) => date);
 }
 
 export function trainingWeek({

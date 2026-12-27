@@ -7,6 +7,7 @@ import {
 } from "@/features/program/programTypes";
 import {
   buildExpressSession,
+  completionVariant,
   type SessionVariant,
 } from "@/features/program/expressSession";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
@@ -89,7 +90,9 @@ function session(
   return {
     completionId: id,
     date: "2026-09-07",
-    ...(variant === "full" ? {} : { sessionVariant: variant }),
+    ...(variant === "full"
+      ? {}
+      : { sessionVariant: completionVariant(variant) }),
     prescription: {
       exercises: execution.exercises,
       // As WorkoutSession pairs them: each exercise run with its stored row.
@@ -162,13 +165,21 @@ beforeEach(() => {
 });
 
 describe("saved lifting work, correction, and the next prescription", () => {
-  it.each(["full", "time_budget", "express30", "easier_today"] as const)(
+  it.each([
+    "full",
+    "time_budget",
+    "express30",
+    "express20",
+    "easier_today",
+  ] as const)(
     "%s preserves its chosen prescription and replays corrections only for eligible lifts",
     async (variant) => {
       const before = storedPlan();
       const input = session(before, variant, variant);
       await finish(before, input);
       const saved = readDoc(path(variant)) as unknown as Workout;
+      if (variant === "express20")
+        expect(saved).toMatchObject({ sessionVariant: "time_budget" });
       expect(saved.exercises.map((ex) => ex.exerciseId)).toEqual(
         input.prescription.exercises.map((ex) => ex.exerciseId)
       );

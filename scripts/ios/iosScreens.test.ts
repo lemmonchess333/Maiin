@@ -150,9 +150,14 @@ describe("the web bundle pointed at the emulators", () => {
  *  text there. Maestro's selectors are regular expressions matched
  *  against the whole of an element's text. */
 const WORDS: Record<string, { file: string; drawn: string[] }> = {
+  "Build my week": { file: "src/pages/Login.tsx", drawn: ["Build my week"] },
   "Get started": { file: "src/pages/Login.tsx", drawn: ["Get started"] },
   "Sign in": { file: "src/pages/Login.tsx", drawn: ["Sign in"] },
   "Welcome back": { file: "src/pages/Login.tsx", drawn: ["Welcome back"] },
+  ".*Strength first.*": {
+    file: "src/pages/Onboarding.tsx",
+    drawn: ['"Strength first"'],
+  },
   ".*Build muscle.*": {
     file: "src/features/program/programLabels.ts",
     drawn: ['"Build muscle"'],
@@ -195,7 +200,7 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
   "All sessions": { file: "src/pages/History.tsx", drawn: ["All sessions"] },
   "Lift(,? .*)?": {
     file: "src/pages/TrainingHistory.tsx",
-    drawn: ['session.kind === "lift" ? "Lift" : "Run"', 'label: "Lifts"'],
+    drawn: ['kind === "lift" ? "Lift" : "Run"', 'label: "Lifts"'],
   },
 };
 

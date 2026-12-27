@@ -23,19 +23,19 @@ const config: CapacitorConfig = {
       // never mounts.
       launchShowDuration: 500,
       launchAutoHide: true,
-      // The app's dark page background, not the brand purple. The splash
-      // hands straight over to the first web frame, which paints
-      // `--background` (public/init.js applies `.dark` before paint unless
-      // the user explicitly chose light), so anything else is a flash.
-      // Pinned against the token by coldStartChrome.test.ts.
+      // Android's ground, and one colour is all it takes: the dark page's.
+      // On iPhone the launch image covers it, and that image has a light
+      // and a dark version (Splash.imageset). Pinned against the token by
+      // coldStartChrome.test.ts.
       backgroundColor: "#0e0e11",
       showSpinner: false,
       androidScaleType: "CENTER_CROP",
       splashImmersive: true,
     },
     StatusBar: {
-      // Capacitor's Style.Dark means LIGHT text for a dark background.
-      style: "DARK",
+      // Until the web layer says which theme it drew (systemChrome.ts), the
+      // text follows the phone's own setting, as the launch image does.
+      style: "DEFAULT",
       backgroundColor: "#0e0e11",
     },
     // Native OAuth sign-in (src/lib/nativeAuth.ts). skipNativeAuth keeps the

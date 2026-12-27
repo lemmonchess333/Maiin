@@ -10,7 +10,11 @@ import { Link2 } from "lucide-react";
  */
 export default function SupersetBlock({ children }: { children: ReactNode }) {
   return (
-    <div role="group" aria-label="Superset" className="bg-lifting/6">
+    <div
+      role="group"
+      aria-label="Superset"
+      className="bg-lifting/6 row-divider [--row-end:0px]"
+    >
       <div className="flex flex-wrap items-baseline gap-x-2 px-4 pt-3 pb-1">
         <span className="inline-flex items-center gap-1.5 self-center text-sm font-semibold text-lifting-strong">
           <Link2 className="size-4" aria-hidden="true" />
@@ -20,7 +24,7 @@ export default function SupersetBlock({ children }: { children: ReactNode }) {
           One set of each, then rest
         </span>
       </div>
-      <div className="divide-y divide-border">{children}</div>
+      <div>{children}</div>
     </div>
   );
 }

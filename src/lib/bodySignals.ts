@@ -44,7 +44,7 @@ export const NIGHT_WINDOW_END_HOUR = 14;
 
 /** A usual needs at least this many earlier nights or days; under it there
  *  is no usual, and only the fixed sleep floor applies. */
-export const MIN_BASELINE_DAYS = 7;
+const MIN_BASELINE_DAYS = 7;
 /** A usual reads at most this many earlier nights or days. */
 export const BASELINE_DAYS = 28;
 
