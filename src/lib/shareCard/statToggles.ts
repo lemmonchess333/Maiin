@@ -24,6 +24,11 @@ export const TOGGLEABLE_STATS: Record<
   anniversary: [],
 };
 
+/** The weekly print's own toggle: the minutes over its peaks. Kept apart
+ *  from the figures above, which are the server's too (`HIDDEN_FIGURES`):
+ *  the minutes are drawn on the phone's picture and go nowhere else. */
+export const PRINT_MINUTES = "minutes";
+
 /** Is a stat currently shown? (hidden-set membership is the inverse.) */
 export function isStatVisible(
   hidden: ReadonlySet<string>,

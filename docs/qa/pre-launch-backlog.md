@@ -9586,3 +9586,17 @@ a browser through eight weeks of one account; these need a phone and real days.
       gone once today has a session.
 - [ ] **VoiceOver on the week card.** Passing: the line is read as one link with
       its three parts, then the week; the review announces "Week, 1 of 3".
+
+## The weekly print (§14bf, 27 December 2026)
+
+"Share your week" draws a peak for each session. Its exported picture was
+checked in Chromium on every background; Safari's engine makes the picture on a
+phone.
+
+- [ ] **The picture itself, on an iPhone.** Open last week's review, tap Share,
+      then Share again and save the image; do it on Dark, Colour, Clear and one
+      of your own photos. Passing: the saved picture has its lines, its minutes
+      and its title in the slanted face, exactly as the sheet showed it, and
+      Clear laid over a photo in an Instagram story can be read.
+- [ ] **On your own photo.** Choose a photo of a person, then Top, Centre and
+      Bottom. Passing: the face is clear of the words at one of the three.

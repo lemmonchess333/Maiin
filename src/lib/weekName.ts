@@ -8,6 +8,7 @@ import {
 } from "@/lib/dateHelpers";
 import type { ProgramState } from "@/features/program/programTypes";
 import { planWeek } from "@/lib/homeHero";
+import { inWords } from "@/lib/inWords";
 import { racePlanWeek } from "@/lib/racePlanWeek";
 
 /**
@@ -18,22 +19,6 @@ import { racePlanWeek } from "@/lib/racePlanWeek";
  * where it has one. Without a plan that counts, weeks are counted from the
  * one the account began in. A week neither can number is "Last week".
  */
-const NUMBERS = [
-  "zero",
-  "one",
-  "two",
-  "three",
-  "four",
-  "five",
-  "six",
-  "seven",
-  "eight",
-  "nine",
-  "ten",
-  "eleven",
-  "twelve",
-];
-
 /** A week with no number to go by. */
 export const LAST_WEEK = "Last week";
 
@@ -118,5 +103,5 @@ export function weekName(
       kicker: "Weekly review",
       number,
     };
-  return { title: `Week ${NUMBERS[number] ?? number}`, kicker, number };
+  return { title: `Week ${inWords(number)}`, kicker, number };
 }

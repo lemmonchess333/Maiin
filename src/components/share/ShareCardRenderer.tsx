@@ -1,4 +1,4 @@
-import type { CSSProperties, Ref } from "react";
+import { useMemo, type CSSProperties, type Ref } from "react";
 // The display register's wide heavy italic + upright variable weights for
 // share cards (loaded lazily inside the share chunk, off the first-paint path).
 import "@fontsource-variable/archivo/wght.css";
@@ -11,13 +11,26 @@ import {
   spokenDistanceUnit,
   type DistanceUnit,
 } from "@/lib/distanceUnits";
-import { paceMinSec, distanceValue, elevationLabel } from "@/lib/runLabels";
+import {
+  distanceLabel,
+  distanceValue,
+  elevationLabel,
+  paceMinSec,
+} from "@/lib/runLabels";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { liftVolumeIn, type LiftUnit } from "@/lib/liftLoad";
 import { workFigure } from "@/lib/liftFigures";
 import { THEME } from "@/lib/theme";
 import { formatKitLoad } from "@/features/program/loadSteps";
 import { SHARE_CARD_LIFTS, type ShareCardLift } from "@/lib/shareCard/liftRows";
+import {
+  A_DOUBLE,
+  printLabels,
+  printStrokes,
+  printTitle,
+  printWords,
+  type PrintSession,
+} from "@/lib/shareCard/weekPrint";
 import { MARK_BAR, MARK_STEM, MARK_VIEWBOX } from "@/lib/brandMark";
 import type { FinishTone } from "@/lib/finishMoment";
 
@@ -78,6 +91,16 @@ const ACHIEVEMENT_GOLD = THEME.tier.gold;
 /** The card's stage: the app's own dark page (§14m rule 31). A field of
  *  colour is a choice the sharer makes, never what a card opens on. */
 const STAGE = THEME.bg;
+/** The weekly print's peaks: the week's bars on Home in the dark theme
+ *  (`--week-lift`, `--week-run`), bright enough for a line this fine. */
+const WEEK_LIFT = "#9484F6";
+const WEEK_RUN = "#EF8197";
+/** The print's lines where nothing was done. */
+const PRINT_BASE = "#77748A";
+/** Its colour card: both sports, at the two ends of the dark stage, since
+ *  the week is of both and white lines would say neither. */
+const WEEK_FIELD =
+  "linear-gradient(150deg, #3A2A86 0%, #17131F 52%, #5A1A35 100%)";
 /** The card's words, white on its dark stage. */
 const INK = "#ffffff";
 const ARCHIVO = "'Archivo Variable', ui-sans-serif, system-ui, sans-serif";
@@ -167,6 +190,9 @@ export interface ShareCardRenderData {
   /** The recap's heading: "This week" when absent, "This year" for the
    *  year recap before a yearly Pro renewal (App1 Q56). */
   recapTitle?: string;
+  /** The week's sessions, for the weekly print (§14bf). A recap without
+   *  them, a month's or a year's, keeps to its figures. */
+  week?: readonly PrintSession[];
 
   // ── ANNIVERSARY (App1 Q58; reuses headline, line and tone) ──
   /** The anniversary's display figure ("50", "1,000") and the word under
@@ -188,7 +214,8 @@ function fieldFor(template: ShareTemplate): string {
 
 function bgStyle(
   background: ShareBackground,
-  template: ShareTemplate
+  template: ShareTemplate,
+  week: boolean
 ): CSSProperties {
   switch (background) {
     case "brand":
@@ -197,7 +224,9 @@ function bgStyle(
       // route or drawing rather than a background wash.
       return { backgroundColor: STAGE };
     case "colour":
-      return { backgroundColor: fieldFor(template) };
+      return week
+        ? { backgroundImage: WEEK_FIELD }
+        : { backgroundColor: fieldFor(template) };
     case "transparent":
       return { backgroundColor: "transparent" };
     case "photo":
@@ -232,7 +261,8 @@ function fmtDuration(sec?: number): string {
   return sec == null ? "--" : formatClock(sec);
 }
 
-function fmtVolume(kg?: number, liftUnit: LiftUnit = "kg"): string {
+/** `gap` is a space where the card has room for one. */
+function fmtVolume(kg?: number, liftUnit: LiftUnit = "kg", gap = ""): string {
   if (!kg) return "0";
   if (liftUnit === "lbs") {
     // No lb counterpart to the tonne, so thousands read "27.1k lb".
@@ -241,8 +271,19 @@ function fmtVolume(kg?: number, liftUnit: LiftUnit = "kg"): string {
       ? `${(lb / 1000).toFixed(1)}k lb`
       : `${Math.round(lb)} lb`;
   }
-  return kg >= 1000 ? `${(kg / 1000).toFixed(1)}t` : `${Math.round(kg)}kg`;
+  return kg >= 1000
+    ? `${(kg / 1000).toFixed(1)}${gap}t`
+    : `${Math.round(kg)}${gap}kg`;
 }
+
+/** Whether the card is the weekly print. */
+const isPrint = (data: ShareCardRenderData) =>
+  data.template === "recap" && (data.week?.length ?? 0) > 0;
+
+/** On a photo the print keeps to the lower half, clear of whoever is in it.
+ *  A square has no lower half to spare. */
+const printIsLow = (data: ShareCardRenderData) =>
+  isPrint(data) && data.background === "photo" && data.format === "story";
 
 /** The card's hero figure, in px of the 1080 px card: a five-character
  *  figure ("2,295") is about 40% of the card's width, a six-character
@@ -603,7 +644,7 @@ function ShareCardRenderer({
     padding: 80 * scale,
     color: "#ffffff",
     fontFamily: TEXT_FACE,
-    ...bgStyle(data.background, data.template),
+    ...bgStyle(data.background, data.template, isPrint(data)),
   };
 
   return (
@@ -637,6 +678,18 @@ function ShareCardRenderer({
                 "linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.75) 100%)",
             }}
           />
+          {/* Under the print, whose lines are finer than any words here. */}
+          {isPrint(data) && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background: printIsLow(data)
+                  ? "linear-gradient(180deg, rgba(0,0,0,0) 28%, rgba(0,0,0,0.6) 48%, rgba(0,0,0,0.75) 75%)"
+                  : "rgba(0,0,0,0.45)",
+              }}
+            />
+          )}
           {/* Deeper under the foot, so the lockup and the date hold their
               contrast over the brightest photo: plain white measures the
               mark at 3:1 or more and the words at 4.5:1 or more. */}
@@ -691,8 +744,17 @@ function ShareCardRenderer({
           />
         )}
         {/* RECAP */}
-        {data.template === "recap" && (
-          <RecapTemplate data={data} scale={scale} show={show} />
+        {isPrint(data) ? (
+          <PrintTemplate
+            data={data}
+            scale={scale}
+            show={show}
+            rises={!offscreen}
+          />
+        ) : (
+          data.template === "recap" && (
+            <RecapTemplate data={data} scale={scale} show={show} />
+          )
         )}
         {/* ANNIVERSARY */}
         {data.template === "anniversary" && (
@@ -817,6 +879,310 @@ function RecapTemplate({
             label="streak"
             scale={scale}
             color={goldFor(data)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One of the print's figures, over its name. */
+function PrintFigure({
+  value,
+  label,
+  color = INK,
+  scale,
+}: {
+  value: string;
+  label: string;
+  color?: string;
+  scale: number;
+}) {
+  return (
+    <div>
+      <div
+        style={{
+          fontWeight: 700,
+          fontVariantNumeric: "tabular-nums",
+          fontSize: 76 * scale,
+          lineHeight: 1,
+          color,
+        }}
+      >
+        {value}
+      </div>
+      <div
+        style={{
+          fontSize: 36 * scale,
+          lineHeight: 1.2,
+          color: "rgba(255,255,255,0.75)",
+          marginTop: 8 * scale,
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  );
+}
+
+/** What the print's colours and figures are, under its title: a friend sees
+ *  the picture alone (owner, 27 December 2026: "What do these mean?"). */
+function PrintKey({
+  week,
+  minutes,
+  scale,
+}: {
+  week: readonly PrintSession[];
+  /** Whether the peaks carry their minutes. */
+  minutes: boolean;
+  scale: number;
+}) {
+  const sports = (
+    [
+      ["lift", "Lifts", WEEK_LIFT],
+      ["run", "Runs", WEEK_RUN],
+    ] as const
+  ).filter(([sport]) => week.some((session) => session.sport === sport));
+  return (
+    <div
+      data-print-key=""
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 32 * scale,
+        marginTop: 24 * scale,
+        fontWeight: 600,
+        fontSize: 40 * scale,
+        lineHeight: 1.2,
+        whiteSpace: "nowrap",
+        color: INK,
+      }}
+    >
+      {sports.map(([sport, name, colour]) => (
+        <span
+          key={sport}
+          style={{ display: "flex", alignItems: "center", gap: 14 * scale }}
+        >
+          <span
+            aria-hidden
+            style={{
+              width: 24 * scale,
+              height: 24 * scale,
+              borderRadius: "50%",
+              backgroundColor: colour,
+            }}
+          />
+          {name}
+        </span>
+      ))}
+      {minutes && (
+        <span style={{ fontWeight: 500, color: "rgba(255,255,255,0.75)" }}>
+          in minutes
+        </span>
+      )}
+    </div>
+  );
+}
+
+const PRINT_INKS = { base: PRINT_BASE, lift: WEEK_LIFT, run: WEEK_RUN };
+const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+const NO_SESSIONS: readonly PrintSession[] = [];
+
+/**
+ * The weekly print (owner, 27 December 2026, §14bf): the week's one double
+ * or its number of sessions as the title, a peak for each session as tall
+ * as its minutes over the day it was done, then the week's figures.
+ */
+function PrintTemplate({
+  data,
+  scale,
+  show,
+  rises,
+}: {
+  data: ShareCardRenderData;
+  scale: number;
+  show: (k: string) => boolean;
+  /** On screen the field rises as the sheet opens; the picture is still. */
+  rises: boolean;
+}) {
+  const week = data.week ?? NO_SESSIONS;
+  const story = data.format === "story";
+  const low = printIsLow(data);
+  const size = {
+    width: 1080 - 160 * scale,
+    height: low ? 500 : story ? 830 : 460,
+  };
+  const strokes = useMemo(
+    () =>
+      printStrokes(
+        week,
+        { width: size.width, height: size.height },
+        PRINT_INKS
+      ),
+    [week, size.width, size.height]
+  );
+  // A hidden count is not said in the title either; a double says none.
+  const title = printTitle(week, data.sessionsCount ?? week.length);
+  const lines =
+    show("sessions") || title[0] === A_DOUBLE
+      ? title
+      : [data.recapTitle ?? "My week"];
+  // Two lines have the top of a story to themselves; elsewhere it is one.
+  const words = story && !low ? lines : [lines.join(" ")];
+  const longest = Math.max(...words.map((line) => line.length));
+  const trained = new Set(week.map((session) => session.day));
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        flex: 1,
+        justifyContent: low ? "flex-end" : "space-evenly",
+        gap: (low ? 40 : 24) * scale,
+        paddingBottom: low ? 24 : 0,
+      }}
+    >
+      <div>
+        <div
+          data-print-title=""
+          style={{
+            fontFamily: ARCHIVO,
+            fontWeight: 900,
+            fontStyle: "italic",
+            fontStretch: "125%",
+            // Under 0.72 of its size a letter, so the longest line fits.
+            fontSize: Math.min(
+              (words.length > 1 ? 126 : 84) * scale,
+              size.width / (0.72 * longest)
+            ),
+            lineHeight: 1,
+            letterSpacing: "-0.02em",
+            whiteSpace: "nowrap",
+            color: INK,
+          }}
+        >
+          {words.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+        <PrintKey
+          week={week}
+          minutes={
+            show("minutes") && week.some((session) => session.minutes !== null)
+          }
+          scale={scale}
+        />
+      </div>
+      <div>
+        <div
+          role="img"
+          aria-label={printWords(week, show("minutes"))}
+          style={{ position: "relative", ...size }}
+        >
+          <svg
+            viewBox={`0 0 ${size.width} ${size.height}`}
+            width={size.width}
+            height={size.height}
+            style={{ position: "absolute", inset: 0, overflow: "visible" }}
+            fill="none"
+            aria-hidden
+            className={rises ? "ds-print-field" : undefined}
+          >
+            {/* A dark edge under the back line, on a picture never seen. */}
+            {data.background === "transparent" &&
+              strokes
+                .filter((stroke) => stroke.top)
+                .map((stroke, i) => (
+                  <path
+                    key={`edge-${i}`}
+                    d={stroke.d}
+                    stroke={HALO}
+                    strokeWidth={11}
+                    strokeOpacity={0.5 * stroke.opacity}
+                  />
+                ))}
+            {strokes.map((stroke, i) => (
+              <path
+                key={i}
+                d={stroke.d}
+                stroke={stroke.colour}
+                strokeOpacity={stroke.opacity}
+                strokeWidth={stroke.top ? 5 : 2.8}
+                strokeLinejoin="round"
+              />
+            ))}
+          </svg>
+          {show("minutes") &&
+            printLabels(week, size).map((label, i) => (
+              <span
+                key={i}
+                className={rises ? "ds-print-minutes" : undefined}
+                style={{
+                  position: "absolute",
+                  left: label.x,
+                  top: label.y,
+                  transform: "translate(-50%, -100%)",
+                  fontWeight: 600,
+                  fontVariantNumeric: "tabular-nums",
+                  fontSize: 40,
+                  lineHeight: 1,
+                  color: INK,
+                }}
+              >
+                {label.minutes}
+              </span>
+            ))}
+        </div>
+        <div
+          aria-hidden
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(7, 1fr)",
+            textAlign: "center",
+            fontWeight: 600,
+            fontSize: 38 * scale,
+            lineHeight: 1.2,
+            marginTop: 12 * scale,
+          }}
+        >
+          {DAY_LETTERS.map((letter, day) => (
+            <span
+              key={day}
+              style={{ color: INK, opacity: trained.has(day) ? 1 : 0.5 }}
+            >
+              {letter}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          gap: 24 * scale,
+        }}
+      >
+        {show("sessions") && (
+          <PrintFigure
+            value={String(data.sessionsCount ?? week.length)}
+            label={data.sessionsCount === 1 ? "Session" : "Sessions"}
+            scale={scale}
+          />
+        )}
+        {show("runDistance") && (data.distanceKm ?? 0) > 0 && (
+          <PrintFigure
+            value={distanceLabel((data.distanceKm ?? 0) * 1000, data.unit)}
+            label="Run"
+            color={WEEK_RUN}
+            scale={scale}
+          />
+        )}
+        {show("liftVolume") && (data.totalVolumeKg ?? 0) > 0 && (
+          <PrintFigure
+            value={fmtVolume(data.totalVolumeKg, data.liftUnit, " ")}
+            label="Lifted"
+            color={WEEK_LIFT}
+            scale={scale}
           />
         )}
       </div>

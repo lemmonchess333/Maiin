@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  runDaysMarkedDone,
   trainingWeek,
   weekDays,
   weekDone,
@@ -283,6 +284,23 @@ describe("runs done", () => {
       },
     });
     expect(counts.runs).toMatchObject({ done: 1, planned: 2 });
+  });
+
+  it("name the day of a run marked done, for a picture of the week", () => {
+    const marked = (runs: ReturnType<typeof run>[]) =>
+      runDaysMarkedDone({
+        weekKey: MON,
+        workouts: [],
+        runs,
+        programState: {
+          runDays: [runDay(TUE), runDay(THU)],
+          manualCompletions: { [`day-${TUE}`]: { completedAt: 0 } },
+        },
+        now: NOW,
+      });
+    expect(marked([])).toEqual([TUE]);
+    // With a run that counts on it, the run is the session.
+    expect(marked([run(TUE)])).toEqual([]);
   });
 
   it("count a marked run once when a run that counts is on that day", () => {

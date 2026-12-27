@@ -5,6 +5,7 @@ import {
   MUSCLE_GROUPS,
   mostWorkedLine,
   reviewSessions,
+  weekPrintSessions,
   workedWords,
 } from "@/lib/reviewWeek";
 import type { SavedRun } from "@/lib/savedRuns";
@@ -57,6 +58,49 @@ describe("reviewSessions", () => {
   it("leaves out a run the week's count does not count", () => {
     expect(
       reviewSessions([], [run("car", "2027-01-05", { isInvalid: true })])
+    ).toEqual([]);
+  });
+});
+
+/* The weekly print (§14bf): its peaks and the count under them are of the
+   same sessions. */
+describe("weekPrintSessions", () => {
+  const MONDAY = "2027-01-04";
+  const timed = (day: string, durationMinutes?: number) => ({
+    ...lift(day, day),
+    durationMinutes: durationMinutes as number,
+  });
+
+  it("gives each session its day and whole minutes, a lift before a run", () => {
+    expect(
+      weekPrintSessions(
+        MONDAY,
+        [timed("2027-01-08", 52.4), timed("2027-01-04", 49)],
+        [run("r", "2027-01-08", { duration: 1995 })]
+      )
+    ).toEqual([
+      { day: 0, sport: "lift", minutes: 49 },
+      { day: 4, sport: "lift", minutes: 52 },
+      { day: 4, sport: "run", minutes: 33 },
+    ]);
+  });
+
+  it("holds a session saved without its time, and a run marked done", () => {
+    expect(
+      weekPrintSessions(MONDAY, [timed("2027-01-05")], [], ["2027-01-10"])
+    ).toEqual([
+      { day: 1, sport: "lift", minutes: null },
+      { day: 6, sport: "run", minutes: null },
+    ]);
+  });
+
+  it("leaves out a run the count leaves out, and another week's", () => {
+    expect(
+      weekPrintSessions(
+        MONDAY,
+        [timed("2027-01-03", 40), timed("2027-01-11", 40)],
+        [run("car", "2027-01-05", { isInvalid: true })]
+      )
     ).toEqual([]);
   });
 });

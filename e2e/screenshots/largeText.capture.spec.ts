@@ -1021,6 +1021,20 @@ test.describe("large text", () => {
         })
       );
       await measure(page, "weekly-review", width, found);
+      // Its share sheet: the weekly print, with a switch for the minutes.
+      await page.getByRole("button", { name: "Share your week" }).click();
+      await page
+        .getByRole("button", { name: "Minutes" })
+        .waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(1_200);
+      await measure(
+        page,
+        "weekly-review-share",
+        width,
+        found,
+        undefined,
+        "[role=dialog]"
+      );
 
       // A meal's edit sheet, from yesterday's diary. seed:rich logs meals
       // on the five days up to the one it ran on, so yesterday has them

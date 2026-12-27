@@ -68,7 +68,11 @@ import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
 import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { startDayKey } from "@/lib/startDay";
-import { trainingWeek, type TrainingWeekInput } from "@/lib/trainingWeek";
+import {
+  runDaysMarkedDone,
+  trainingWeek,
+  type TrainingWeekInput,
+} from "@/lib/trainingWeek";
 import {
   resolveDeloadRecommended,
   resolveLoadBand,
@@ -446,6 +450,8 @@ export interface ReviewedWeek {
   name: WeekName;
   workouts: readonly Workout[];
   runs: readonly SavedRun[];
+  /** Days whose planned run was marked done by hand (`runDaysMarkedDone`). */
+  markedRunDays: readonly string[];
 }
 
 interface WeeklyReviewState {
@@ -767,6 +773,13 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
             ),
             workouts: weekWorkoutDocs,
             runs: savedRuns,
+            markedRunDays: runDaysMarkedDone({
+              weekKey,
+              profile,
+              programState: planState,
+              workouts: weekWorkoutDocs,
+              runs: savedRuns,
+            }),
           },
           weekKey,
           failed: false,

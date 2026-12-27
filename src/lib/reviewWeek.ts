@@ -1,8 +1,14 @@
 import { JUDGEMENT_MUSCLE_LABEL } from "@/features/program/volumeModel";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import { runTitle } from "@/lib/runLabels";
 import type { SavedRun } from "@/lib/savedRuns";
+import type { PrintSession } from "@/lib/shareCard/weekPrint";
 import type { Workout } from "@/lib/savedWorkouts";
 import type { SessionMuscleRow } from "@/lib/sessionMuscleMap";
 import type { RunTemplate } from "@/lib/workoutTemplates";
@@ -58,6 +64,56 @@ export function reviewSessions(
     to: `/run/${run.id}`,
   }));
   return [...lifts, ...ran].sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/**
+ * The reviewed week's sessions for its print, Monday first and a lift before
+ * a run on a day with both: the ones its count counts (`countedSessions`,
+ * and the planned runs marked done by hand), so the peaks and the figure
+ * under them agree.
+ */
+export function weekPrintSessions(
+  weekKey: string,
+  workouts: readonly { date: string; durationMinutes?: number }[],
+  runs: Parameters<typeof countedSessions>[1] &
+    readonly { day: string; duration?: number }[],
+  markedRunDays: readonly string[] = []
+): PrintSession[] {
+  const monday = parseLocalDate(weekKey);
+  const dayOf = new Map(
+    Array.from({ length: 7 }, (_, i) => [
+      localDateString(addLocalDays(monday, i)),
+      i,
+    ])
+  );
+  const minutes = (value: number | undefined) => {
+    const whole = Math.round(value ?? 0);
+    return Number.isFinite(whole) && whole > 0 ? whole : null;
+  };
+  const counted = countedSessions(workouts, runs);
+  const all = [
+    ...counted.lifts.map((w) => ({
+      date: w.date,
+      sport: "lift" as const,
+      minutes: minutes(w.durationMinutes),
+    })),
+    ...counted.runs.map((run) => ({
+      date: run.day,
+      sport: "run" as const,
+      minutes: minutes((run.duration ?? 0) / 60),
+    })),
+    ...markedRunDays.map((date) => ({
+      date,
+      sport: "run" as const,
+      minutes: null,
+    })),
+  ];
+  return all
+    .flatMap(({ date, ...session }) => {
+      const day = dayOf.get(date);
+      return day === undefined ? [] : [{ day, ...session }];
+    })
+    .sort((a, b) => a.day - b.day);
 }
 
 /** How many muscle groups the app counts. */

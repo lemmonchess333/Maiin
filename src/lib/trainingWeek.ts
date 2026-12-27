@@ -309,6 +309,29 @@ export function weekDone({
   );
 }
 
+/**
+ * The days of the week whose planned run was marked done by hand and is
+ * counted so, with no run behind it: the runs a picture of the week's
+ * sessions would otherwise be short of.
+ */
+export function runDaysMarkedDone({
+  weekKey,
+  profile = null,
+  programState = null,
+  workouts,
+  runs,
+  now = new Date(),
+}: WeekDoneInput): string[] {
+  const days = weekDays(weekKey);
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const inWeek = runs.filter((run) => run.day >= days[0] && run.day <= days[6]);
+  return runsDoneByHand(
+    plannedRunDays(days, runWeek, startDayKey(profile?.createdAt)),
+    runWeek.manual,
+    countedSessions(workouts, inWeek).runs
+  ).map(({ date }) => date);
+}
+
 export function trainingWeek({
   weekKey,
   profile,

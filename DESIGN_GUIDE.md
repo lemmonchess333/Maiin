@@ -451,6 +451,9 @@ reference at `/dev/ui`):
 - **Striped is not eaten yet** (§14bd). A sheet that asks how much draws the
   day's ring: eaten solid, this portion striped, what is left empty. Hollow is
   planned and filled is done, on the week's bars too. Stripes mean nothing else.
+- **A shared week is a print** (§14bf): a peak a session, as tall as its minutes,
+  on one scale for every week. What a card shares is drawn with plain paths and
+  inline styles, never a mask, gradient or filter found by an id.
 - **A log is on the page, not in a card** (§14bd): a heading with its total, a
   row for each thing with its picture and its two actions showing, thin lines
   between. Food's holds sessions too, in the same line of time and quieter.

@@ -631,7 +631,22 @@ describe("WeeklyReview — sharing the week", () => {
       sessionsCount: 4,
       distanceKm: 11,
       totalVolumeKg: 13280,
+      // Last week by the time it is shared: never "This week".
+      recapTitle: "My week",
+      week: [],
     });
+  });
+
+  it("hands the card the week's sessions, for the weekly print", async () => {
+    mockReview = normal();
+    mockWeek = WEEK_HELD;
+    renderRecap();
+    fireEvent.click(screen.getByRole("button", { name: "Share your week" }));
+    const sheet = await screen.findByTestId("share-sheet");
+    const { week } = JSON.parse(sheet.textContent ?? "{}");
+    expect(week).toHaveLength(
+      WEEK_HELD.workouts.length + WEEK_HELD.runs.length
+    );
   });
 
   it("offers nothing to share for a quiet week", () => {

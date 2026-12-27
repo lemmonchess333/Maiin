@@ -1511,3 +1511,17 @@ The owner asked for an app people look forward to opening. Four moments were dra
 **The day after a first or a best.**
 
 - **"Yesterday · Your first lift", "Your first run", "Your best squat · 57.5 kg × 10, up from 9 reps".** A first lift, a first run or a record, and nothing after an ordinary session. It is what the finish screen said, kept on the phone (`lastReward.ts`), and never worked out again on Home, so the two cannot disagree. An easy run later the same day leaves it standing, and a session deleted or corrected since is not celebrated.
+
+### 14bf. The weekly print (owner, 27 December 2026)
+
+From the owner's design kit, drawn first and then built: "Share your week" makes a picture worth keeping. It was three small figures on a black card, headed "This week" over last week's numbers.
+
+- **A peak for each session, as tall as its minutes**, on the day it was done: lilac for a lift, coral for a run, flat lines on a rest day. Two on a day stand side by side. The minutes are over each peak, and "Minutes" is a switch of its own.
+- **One scale for every week**: 100 minutes is full height, so a quiet week looks quiet. A longer session stretches its own week's, which stays in proportion. A session saved without its time, or a run marked done by hand, has a small peak and no figure.
+- **The title is the week's one double** ("A double on Friday"), else its number of sessions. Hiding Sessions takes the count out of the title too.
+- **A key under the title**: a dot and "Lifts", a dot and "Runs", "in minutes". The owner, on the first pictures: "What do these mean? The numbers attached to the red and purple?" A friend sees the picture with nobody to ask.
+- **On a photo everything keeps to the lower half**, clear of whoever is in it. A square has no lower half to spare, so there the photo is dimmed.
+- **Colour is both sports' colours at the ends of the dark stage**, the one card with a graded field: a week is of both, and white lines would say neither. §14o's flat field stands for the rest.
+- **For the share picture and nowhere else.** The month's and the year's recap have no single week and keep their figures. The card's public page keeps its words and figures too: the sessions and their minutes are never sent (`sharedCardShare.ts` lists what is).
+- **Plain lines, no mask, gradient or filter found by an id** (`weekPrint.ts`): the picture is a copy of the DOM, where one may not be found.
+- **Kept**: Story and Square, the four backgrounds, a switch for each figure, the public link. A sport the week had none of is left out, where it read "0km".

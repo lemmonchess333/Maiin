@@ -46,7 +46,7 @@ import {
 } from "@/lib/weightUnits";
 import { formatLoad, liftUnitLabel, loadIn } from "@/lib/liftLoad";
 import { reviewPhoto } from "@/lib/reviewPhoto";
-import { reviewSessions } from "@/lib/reviewWeek";
+import { reviewSessions, weekPrintSessions } from "@/lib/reviewWeek";
 import { buildSessionMuscleMap } from "@/lib/sessionMuscleMap";
 import { LAST_WEEK, type WeekName } from "@/lib/weekName";
 import { haptic } from "@/lib/haptic";
@@ -375,6 +375,18 @@ export default function WeeklyReview() {
     () => (week ? reviewSessions(week.workouts, week.runs) : []),
     [week]
   );
+  const print = useMemo(
+    () =>
+      week
+        ? weekPrintSessions(
+            weekKey,
+            week.workouts,
+            week.runs,
+            week.markedRunDays
+          )
+        : [],
+    [week, weekKey]
+  );
   const muscles = useMemo(
     () =>
       week
@@ -664,6 +676,8 @@ export default function WeeklyReview() {
               (training.lifts?.done ?? 0) + (training.runs?.count ?? 0),
             distanceKm: training.runs?.km ?? 0,
             totalVolumeKg: training.lifts?.tonnageKg ?? 0,
+            recapTitle: "My week",
+            week: print,
           }}
         />
       )}

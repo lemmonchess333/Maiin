@@ -227,6 +227,15 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* The weekly print's field, in the share sheet (§14bf). */
+  .ds-print-field {
+    transform-origin: bottom;
+    animation: ds-bar-rise 700ms var(--ease-out) 180ms both;
+  }
+  /* Its minutes, once the peaks have reached them. */
+  .ds-print-minutes {
+    animation: ds-plan-mark-in 320ms var(--ease-out) 620ms both;
+  }
   .ds-plan-bar {
     transform-origin: bottom;
     animation: ds-bar-rise 420ms var(--ease-out) both;
