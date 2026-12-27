@@ -19,6 +19,7 @@ import {
 } from "@/lib/homeHero";
 import type { LiftUnit } from "@/lib/liftLoad";
 import InProgressStrip from "@/components/session/InProgressStrip";
+import HeroActions from "@/components/home/HeroActions";
 import SessionHero from "@/components/home/SessionHero";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
@@ -147,6 +148,7 @@ export default function LiftCTACard({
       : []),
   ];
 
+  const openLabel = `Open ${dayLabel ?? liftDayLine(nextWorkout.dayName)} in Train`;
   const openDay = function () {
     haptic();
     trackHomeEvent("home_card_tapped", {
@@ -201,14 +203,16 @@ export default function LiftCTACard({
           )}
           {/* The screen's one full-width filled button is neutral (DS4,
               DESIGN_GUIDE §14i): the lifting colour stays on the data. */}
-          <Button
-            variant="neutral"
-            className="pointer-events-auto w-full text-base"
-            onClick={start}
-          >
-            <Play className="size-4 fill-current" aria-hidden="true" />
-            Start workout
-          </Button>
+          <HeroActions openLabel={openLabel} onOpen={openDay}>
+            <Button
+              variant="neutral"
+              className="pointer-events-auto w-full min-w-0 text-base"
+              onClick={start}
+            >
+              <Play className="size-4 fill-current" aria-hidden="true" />
+              Start workout
+            </Button>
+          </HeroActions>
         </div>
       ) : (
         /* The compact card under the hero keeps the screen to one filled
@@ -254,8 +258,9 @@ export default function LiftCTACard({
       line={line}
       action={action}
       preview={{
-        label: `Open ${dayLabel ?? liftDayLine(nextWorkout.dayName)} in Train`,
+        label: openLabel,
         onOpen: openDay,
+        hasButton: state === "planned" && !inProgress && variant === "hero",
       }}
     />
   );

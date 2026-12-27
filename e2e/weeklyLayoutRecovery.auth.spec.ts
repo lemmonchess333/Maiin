@@ -17,10 +17,9 @@ test.describe("weekly layout confirmation on mobile", () => {
         content: ".firebase-emulator-warning { display: none !important; }",
       });
       await page.getByRole("link", { name: "Train", exact: true }).click();
-      await page
-        .getByRole("button", { name: "More options", exact: true })
-        .click();
-      await page.getByRole("button", { name: /Edit weekly layout/ }).click();
+      // The usual week is one of Your plan's settings.
+      await page.getByRole("link", { name: "Your plan", exact: true }).click();
+      await page.getByRole("button", { name: "Usual weekly layout" }).click();
       await page.evaluate(
         (dark) => document.documentElement.classList.toggle("dark", dark),
         colorScheme === "dark"
@@ -67,10 +66,7 @@ test.describe("weekly layout confirmation on mobile", () => {
       ).toBeVisible();
       await sheet.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(sheet).not.toBeVisible();
-      await page
-        .getByRole("button", { name: "More options", exact: true })
-        .click();
-      await page.getByRole("button", { name: /Edit weekly layout/ }).click();
+      await page.getByRole("button", { name: "Usual weekly layout" }).click();
       await expect(
         sheet.getByRole("button", { name: originalLabel!, exact: true })
       ).toBeVisible();

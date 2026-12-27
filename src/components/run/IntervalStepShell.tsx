@@ -113,7 +113,7 @@ export default function IntervalStepShell({
   if (isComplete) {
     return (
       <div className="text-center">
-        <p className="inline-flex items-center gap-1.5 text-lg font-bold text-white">
+        <p className="inline-flex items-center gap-1.5 text-h3 font-bold text-white">
           <Check
             className="size-5 shrink-0"
             style={{ color: THEME.success }}
@@ -194,7 +194,7 @@ export default function IntervalStepShell({
             </p>
           )}
           <p
-            className={`${manualDistance && isDistanceBased ? "text-lg" : "text-[length:clamp(24px,7.6vw,32px)]"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
+            className={`${manualDistance && isDistanceBased ? "text-h3" : "text-[length:clamp(24px,7.6vw,32px)]"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
             {isDistanceBased
               ? (() => {
@@ -239,7 +239,7 @@ export default function IntervalStepShell({
         </div>
 
         {/* The prescription IS the headline — white for maximum contrast. */}
-        <p className="text-lg font-bold leading-tight text-white">
+        <p className="text-h3 font-bold text-white">
           {headlineFor(current, unit, band)}
         </p>
 

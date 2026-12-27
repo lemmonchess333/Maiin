@@ -250,7 +250,7 @@ test.describe("analytics tab screenshots", () => {
     // page behind the overview's Go deeper tiles, so the check opens each
     // page, and comes back the way a user does.
     const overview = page.getByRole("button", {
-      name: "Overview",
+      name: "Back to Progress",
       exact: true,
     });
     await page.getByRole("button", { name: /^Lifting/ }).click();

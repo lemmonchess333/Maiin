@@ -15,7 +15,8 @@ import {
   MAX_RECIPE_SERVINGS,
   scaleRecipePortion,
 } from "@/lib/recipeMath";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import FigureField from "@/components/food/FigureField";
+import PortionFigures from "@/components/nutrition/PortionFigures";
 import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
 import type { DayBudget } from "@/lib/portionLeft";
 import { haptic } from "@/lib/haptic";
@@ -104,9 +105,10 @@ export default function QuickMealPortionSheet({
     }
   };
 
+  const weighing = mode === "grams" && cookedGrams !== null;
   const inputLabel = recipe
-    ? mode === "grams"
-      ? "Portion weight (g)"
+    ? weighing
+      ? "Portion weight"
       : "Servings"
     : "Number of usual portions";
 
@@ -195,27 +197,55 @@ export default function QuickMealPortionSheet({
             ]}
           />
         )}
-        <p className="text-sm text-muted-foreground">
-          {recipe
-            ? mode === "grams" && cookedGrams
-              ? `Weighed from a ${cookedGrams} g cooked pot. This only changes the entry you log now.`
-              : `Recipe makes ${formatRecipeSummary(recipe)}. This only changes the entry you log now.`
-            : `Usual portion: ${meal.portionSize}. This only changes the entry you log now.`}
-        </p>
-        <label htmlFor="quick-portion" className="block text-sm">
-          {inputLabel}
-        </label>
-        <input
-          id="quick-portion"
-          className="ds-input w-full min-h-11 font-mono tabular-nums"
-          inputMode="decimal"
-          value={amount}
-          disabled={saving}
-          onChange={(e) => setAmount(e.target.value)}
-          aria-invalid={!valid}
+        <PortionFigures
+          figures={
+            valid
+              ? {
+                  calories: scaledCal,
+                  protein: scaledPro,
+                  carbs: scaledCarb,
+                  fat: scaledFat,
+                }
+              : null
+          }
+          macroText={String}
+          caloriesClassName={readoutTickClass}
         />
+        {valid && (
+          <PortionLeftLine
+            day={day}
+            portion={{
+              calories: recipeScaled
+                ? recipeScaled.calories
+                : meal.cal * number,
+              protein: recipeScaled ? recipeScaled.protein : meal.pro * number,
+            }}
+          />
+        )}
+        <FigureField
+          id="quick-portion"
+          type="text"
+          large
+          label={inputLabel}
+          ariaLabel={weighing ? "Portion weight (g)" : undefined}
+          unit={weighing ? "g" : "×"}
+          value={amount}
+          invalid={!valid}
+          describedBy={valid ? "quick-portion-of" : "quick-portion-error"}
+          disabled={saving}
+          onChange={setAmount}
+        />
+        {!valid && (
+          <p
+            id="quick-portion-error"
+            role="alert"
+            className="text-sm text-destructive-strong"
+          >
+            {errorCopy}
+          </p>
+        )}
         {/* One-tap portion multipliers (or ±50 g steps when weighing a pot). */}
-        {mode === "grams" && recipe && cookedGrams ? (
+        {weighing ? (
           <div
             role="group"
             aria-label="Quick gram adjustments"
@@ -228,9 +258,7 @@ export default function QuickMealPortionSheet({
               disabled={saving || (valid && number <= GRAM_STEP)}
               onClick={() => stepGrams(-GRAM_STEP)}
             >
-              <span>
-                −<span className="font-mono tabular-nums">{GRAM_STEP}</span> g
-              </span>
+              −{GRAM_STEP} g
             </Button>
             <Button
               variant="secondary"
@@ -239,9 +267,7 @@ export default function QuickMealPortionSheet({
               disabled={saving || (valid && number >= MAX_GRAMS)}
               onClick={() => stepGrams(GRAM_STEP)}
             >
-              <span>
-                +<span className="font-mono tabular-nums">{GRAM_STEP}</span> g
-              </span>
+              +{GRAM_STEP} g
             </Button>
           </div>
         ) : (
@@ -260,7 +286,7 @@ export default function QuickMealPortionSheet({
                   aria-pressed={active}
                   disabled={saving}
                   className={cn(
-                    "min-h-11 font-mono tabular-nums",
+                    "min-h-11",
                     active &&
                       "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected"
                   )}
@@ -275,32 +301,18 @@ export default function QuickMealPortionSheet({
             })}
           </div>
         )}
-        {valid ? (
-          <>
-            <p
-              className={cn("text-sm font-mono tabular-nums", readoutTickClass)}
-            >
-              {scaledCal} {CALORIE_UNIT} · P {scaledPro}g · C {scaledCarb}g · F{" "}
-              {scaledFat}g
-            </p>
-            <PortionLeftLine
-              day={day}
-              portion={{
-                calories: recipeScaled
-                  ? recipeScaled.calories
-                  : meal.cal * number,
-                protein: recipeScaled
-                  ? recipeScaled.protein
-                  : meal.pro * number,
-              }}
-            />
-          </>
-        ) : (
-          <p role="alert" className="text-sm text-destructive-strong">
-            {errorCopy}
-          </p>
-        )}
-        <label htmlFor="quick-meal-slot" className="block text-sm">
+        {/* What one portion is, under the amount it explains. */}
+        <p id="quick-portion-of" className="text-xs text-muted-foreground">
+          {recipe
+            ? weighing
+              ? `Weighed from a ${cookedGrams} g cooked pot. This only changes the entry you log now.`
+              : `Recipe makes ${formatRecipeSummary(recipe)}. This only changes the entry you log now.`
+            : `Usual portion: ${meal.portionSize}. This only changes the entry you log now.`}
+        </p>
+        <label
+          htmlFor="quick-meal-slot"
+          className="block text-sm text-muted-foreground"
+        >
           Add to
         </label>
         <Select

@@ -120,6 +120,16 @@ describe("AccountSection — sign out", () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     render(<AccountSection inline user={makeUser()} signOut={signOut} />);
     fireEvent.click(screen.getByText("Sign out"));
+    // Asked first: it stops the phone's reminders.
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      /Reminders stop on this phone/
+    );
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "Sign out",
+      })
+    );
     await waitFor(() =>
       expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(
         "Signing out needs a connection, so this phone stops getting this account’s notifications. Try again when you’re online."

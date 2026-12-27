@@ -147,10 +147,19 @@ describe("the band's words", () => {
 
   it("with no streak and no record, says nothing of a longest", () => {
     expect(words(0, 0)).toEqual({
-      title: "3 days to a 3-day streak",
+      title: "First streak badge at 3 days",
       progress: "0 of 3 days",
       held: null,
       best: null,
+    });
+  });
+
+  it("between streaks, names the next badge not yet held", () => {
+    expect(words(0, 9, ["three_day", "week_warrior"])).toEqual({
+      title: "Next streak badge at 14 days",
+      progress: "0 of 14 days",
+      held: null,
+      best: "Longest 9 days",
     });
   });
 });

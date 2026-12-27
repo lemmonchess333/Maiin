@@ -68,7 +68,9 @@ async function startFromTrain(page: Page) {
     const open: Locator[] = [];
     for (const tab of await week.getByRole("tab").all()) {
       const label = (await tab.getAttribute("aria-label")) ?? "";
-      if (label.includes(",") && !label.endsWith(", completed")) open.push(tab);
+      if (/, (completed lift|rest day|before you started)/.test(label))
+        continue;
+      if (label.includes(",")) open.push(tab);
     }
     open.push(
       ...(await page

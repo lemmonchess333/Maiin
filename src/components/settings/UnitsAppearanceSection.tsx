@@ -1,18 +1,17 @@
+import { Palette, Ruler, EyeOff, Vibrate } from "lucide-react";
 import {
-  Palette,
-  Weight,
-  Ruler,
-  Moon,
-  EyeOff,
-  Footprints,
-  Dumbbell,
-} from "lucide-react";
+  BodyWeightIcon,
+  LiftIcon,
+  RunIcon,
+  ThemeIcon,
+} from "@/components/icons/TroposIcons";
 import AccordionSection from "@/components/AccordionSection";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toggle } from "@/components/ui/Toggle";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
+import { useHapticsEnabled } from "@/lib/hapticsPreference";
 import type { UserProfile } from "@/lib/auth";
 import type { ThemePreference } from "@/lib/themePreference";
 import { resolveLiftUnit } from "@/lib/liftLoad";
@@ -28,9 +27,8 @@ interface UnitsAppearanceSectionProps {
     current: string,
     next?: string
   ) => void;
-  toggleDark: () => void;
-  themeMode?: ThemePreference;
-  selectTheme?: (next: ThemePreference) => void;
+  theme: ThemePreference;
+  selectTheme: (next: ThemePreference) => void;
   toggleHideWeightNumber: () => void;
   inline?: boolean;
 }
@@ -45,14 +43,12 @@ const THEME_CONTROL = "w-[196px] shrink-0";
 export default function UnitsAppearanceSection({
   profile,
   toggleUnit,
-  toggleDark,
-  themeMode,
+  theme,
   selectTheme,
   toggleHideWeightNumber,
   inline = false,
 }: UnitsAppearanceSectionProps) {
-  const theme: ThemePreference =
-    themeMode ?? (profile.darkMode ? "dark" : "light");
+  const [haptics, setHaptics] = useHapticsEnabled();
   const liftUnit = resolveLiftUnit(profile.liftingWeightUnit);
   return (
     <AccordionSection
@@ -61,10 +57,10 @@ export default function UnitsAppearanceSection({
       title="Units & appearance"
       subtitle="Weight, distance, height, theme"
     >
-      <div className="space-y-4">
+      <div className="space-y-6">
         <SettingsGroup title="Units">
           <SettingsRow
-            icon={Weight}
+            icon={BodyWeightIcon}
             label="Body weight"
             description="Weigh-ins and goal weight"
             trailing={
@@ -97,7 +93,7 @@ export default function UnitsAppearanceSection({
               in in stone lifts in kg. Loads stay stored in kg; this is
               how they read, and the plates the plan rounds to. */}
           <SettingsRow
-            icon={Dumbbell}
+            icon={LiftIcon}
             label="Lifting loads"
             description="Sets, targets, plates and bests"
             trailing={
@@ -122,7 +118,7 @@ export default function UnitsAppearanceSection({
             }
           />
           <SettingsRow
-            icon={Footprints}
+            icon={RunIcon}
             label="Distance & pace"
             description="Runs, splits, elevation and spoken cues"
             trailing={
@@ -180,7 +176,7 @@ export default function UnitsAppearanceSection({
 
         <SettingsGroup title="Appearance">
           <SettingsRow
-            icon={Moon}
+            icon={ThemeIcon}
             label="Theme"
             trailing={
               <SegmentedControl
@@ -199,11 +195,7 @@ export default function UnitsAppearanceSection({
                     toggle: "theme",
                     value: next,
                   });
-                  if (selectTheme) {
-                    selectTheme(next);
-                  } else {
-                    toggleDark();
-                  }
+                  selectTheme(next);
                 }}
               />
             }
@@ -227,6 +219,29 @@ export default function UnitsAppearanceSection({
                     value: profile.hideWeightNumber ? "off" : "on",
                   });
                   toggleHideWeightNumber();
+                }}
+              />
+            }
+          />
+          {/* Kept on this phone, like the sound switches: an iPhone and an
+              iPad on one account can differ. */}
+          <SettingsRow
+            icon={Vibrate}
+            label="Haptics"
+            description="A tap you feel on buttons, sets and rewards"
+            trailing={
+              <Toggle
+                label="Haptics"
+                checked={haptics}
+                onChange={() => {
+                  const next = !haptics;
+                  setHaptics(next);
+                  // Felt only as it comes on, which is the switch working.
+                  haptic("light");
+                  trackSettingsEvent("settings_toggle_changed", {
+                    toggle: "haptics",
+                    value: next ? "on" : "off",
+                  });
                 }}
               />
             }

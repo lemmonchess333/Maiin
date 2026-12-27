@@ -84,7 +84,7 @@ export default function ActivityCommentRows({
                   <p className="text-micro text-muted-foreground">{timeAgo}</p>
                   {/* One-tap reactions. p-2.5/-m-1.5 inflates each chip's
                   hit area toward the 44px floor without bloating the
-                  row visually (the sibling flame's -m trick). */}
+                  row visually (the sibling hand's -m trick). */}
                   {REACTION_KEYS.map((k) => {
                     const uids = c.reactions?.[k] ?? [];
                     const mine = !!viewerUid && uids.includes(viewerUid);
@@ -117,9 +117,7 @@ export default function ActivityCommentRows({
                         >
                           {REACTION_EMOJI[k]}
                           {uids.length > 0 && (
-                            <span className="font-mono tabular-nums font-medium">
-                              {uids.length}
-                            </span>
+                            <span className="font-medium">{uids.length}</span>
                           )}
                         </span>
                       </button>

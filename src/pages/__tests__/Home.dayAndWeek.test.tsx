@@ -129,6 +129,7 @@ vi.mock("@/lib/auth", () => ({
     refreshProfile: h.refreshProfile,
   }),
   useUid: () => "u1",
+  useUidForStorageKey: () => "u1",
 }));
 vi.mock("@/lib/subscription", () => ({
   useSubscription: () => ({ isPro: true, isInTrial: false, trialDaysLeft: 0 }),
@@ -529,6 +530,19 @@ describe("Home — the date follows the clock", () => {
     expect(
       screen.queryByText(formatShortWeekdayDayMonth(lateSunday))
     ).toBeNull();
+  });
+
+  /* At large text on a narrow phone a two-figure streak left the mark on a
+     line of its own above the date. */
+  it("keeps the mark and the date on one line", () => {
+    const { container } = renderHome();
+    const mark = container.querySelector("[data-brand-mark]")!;
+    const together = mark.parentElement!;
+    expect(together.className.split(" ")).toContain("whitespace-nowrap");
+    expect(together.className).not.toContain("flex-wrap");
+    expect(together.textContent).toContain(
+      formatShortWeekdayDayMonth(new Date())
+    );
   });
 
   it("shows the new day's food once the app comes back after midnight", () => {

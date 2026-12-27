@@ -152,7 +152,7 @@ describe("WorkoutFeedShareSheet", () => {
       {
         name: "Barbell Bench Press",
         exerciseId: "bench-press",
-        summary: "2×8×60 kg",
+        summary: "2 × 60 kg × 8",
         setCount: 2,
         targetReps: 8,
         targetWeightKg: 60,

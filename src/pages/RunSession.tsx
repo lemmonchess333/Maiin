@@ -1,6 +1,6 @@
+import { BackButton } from "@/components/ui/BackButton";
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { Navigate, useParams } from "react-router-dom";
 import PageShell from "@/components/ui/PageShell";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import DayActionContent from "@/components/program/DayActionContent";
@@ -127,17 +127,15 @@ function RunSessionPage({ dateKey }: { dateKey: string }) {
       titleHidden
       banner={<ProgramOfflineBanner />}
       eyebrow={
-        <Link
+        <BackButton
           to={trainFor(dateKey)}
           onClick={(e) => {
             e.preventDefault();
             back();
           }}
-          className="inline-flex min-h-[44px] items-center gap-1 -ml-2 px-2"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          Train
-        </Link>
+          label="Train"
+          quiet
+        />
       }
     >
       <div className="space-y-4">

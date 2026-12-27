@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * from the app's own plugin; on the web from the media query.
  */
 
+type Prefs = { reduceTransparency?: unknown; boldText?: unknown };
+
 const native = vi.hoisted(() => ({ value: false }));
 const prefs = vi.hoisted(() => ({
-  get: vi.fn<() => Promise<{ reduceTransparency?: unknown }>>(),
-  listeners: [] as ((p: { reduceTransparency?: unknown }) => void)[],
+  get: vi.fn<() => Promise<Prefs>>(),
+  listeners: [] as ((p: Prefs) => void)[],
   removed: 0,
 }));
 const registered = vi.hoisted(() => [] as string[]);
@@ -38,10 +40,7 @@ vi.mock("@capacitor/core", async () => {
       registered.push(name);
       return capacitorPlugin({
         get: prefs.get,
-        addListener: async (
-          _event: string,
-          cb: (p: { reduceTransparency?: unknown }) => void
-        ) => {
+        addListener: async (_event: string, cb: (p: Prefs) => void) => {
           prefs.listeners.push(cb);
           return {
             remove: async () => {
@@ -55,6 +54,7 @@ vi.mock("@capacitor/core", async () => {
 });
 
 import {
+  BOLD_TEXT_ATTRIBUTE,
   REDUCED_TRANSPARENCY_ATTRIBUTE,
   startReducedTransparencySync,
   __resetReducedTransparencyForTests,
@@ -94,6 +94,7 @@ beforeEach(() => {
   registered.length = 0;
   appState.length = 0;
   document.documentElement.removeAttribute(REDUCED_TRANSPARENCY_ATTRIBUTE);
+  document.documentElement.removeAttribute(BOLD_TEXT_ATTRIBUTE);
 });
 
 afterEach(() => {
@@ -130,6 +131,20 @@ describe("on iPhone, from the phone's own setting", () => {
     expect(marked()).toBe(true);
     prefs.listeners[0]({ reduceTransparency: false });
     expect(marked()).toBe(false);
+  });
+
+  it("marks the page for Bold Text, and follows it on its own", async () => {
+    const bold = () =>
+      document.documentElement.hasAttribute(BOLD_TEXT_ATTRIBUTE);
+    native.value = true;
+    prefs.get.mockResolvedValue({ reduceTransparency: false, boldText: true });
+    stop = startReducedTransparencySync();
+    await settle();
+    expect(bold()).toBe(true);
+    expect(marked()).toBe(false);
+    prefs.listeners[0]({ reduceTransparency: true, boldText: false });
+    expect(bold()).toBe(false);
+    expect(marked()).toBe(true);
   });
 
   it("reads the setting again when the app comes back", async () => {

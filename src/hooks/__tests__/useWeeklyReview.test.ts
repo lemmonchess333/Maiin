@@ -61,6 +61,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   sessionStorage.clear();
+  localStorage.clear();
   mockIsPro = false;
   mockProfile = {
     targetCalories: 2400,
@@ -317,6 +318,36 @@ describe("useWeeklyReview assembly", () => {
 });
 
 describe("useReviewEligibility", () => {
+  it("knows at once, when the app is opened again, that the week has a review", async () => {
+    seedFirestore({
+      "users/u1/workouts/a": { ...lift("2026-07-07", 80, 5) },
+      "users/u1/workouts/b": { ...lift("2026-07-09", 80, 5) },
+    });
+    const first = renderHook(() => useReviewEligibility());
+    await waitFor(() =>
+      expect(first.result.current.eligibility).toBe("eligible")
+    );
+    first.unmount();
+    // The app closed: what a session keeps is gone.
+    sessionStorage.clear();
+    const again = renderHook(() => useReviewEligibility());
+    expect(again.result.current.eligibility).toBe("eligible");
+    again.unmount();
+
+    // Still asked behind that: the week's sessions may have been deleted.
+    sessionStorage.clear();
+    resetFirestore();
+    const emptied = renderHook(() => useReviewEligibility());
+    expect(emptied.result.current.eligibility).toBe("eligible");
+    await waitFor(() =>
+      expect(emptied.result.current.eligibility).toBe("none")
+    );
+    emptied.unmount();
+    sessionStorage.clear();
+    const after = renderHook(() => useReviewEligibility());
+    expect(after.result.current.eligibility).toBe("unknown");
+  });
+
   it("is eligible when the reviewed week has any activity", async () => {
     seedFirestore({
       "users/u1/runs/r1": savedRunDoc("2026-07-07", { distance: 5000 }),
@@ -329,6 +360,18 @@ describe("useReviewEligibility", () => {
     seedFirestore({ "users/u1/meals/m0": { date: "2026-05-02" } });
     const { result } = renderHook(() => useReviewEligibility());
     await waitFor(() => expect(result.current.eligibility).toBe("eligible"));
+  });
+
+  it("asks again when the app is left open past Sunday night", async () => {
+    vi.setSystemTime(new Date(2026, 6, 19, 21, 0, 0)); // a first week's Sunday
+    seedFirestore({ "users/u1/workouts/w1": lift("2026-07-15", 60, 5) });
+    const { result, rerender } = renderHook(() => useReviewEligibility());
+    await waitFor(() => expect(result.current.eligibility).toBe("none"));
+
+    vi.setSystemTime(new Date(2026, 6, 20, 8, 0, 0));
+    rerender();
+    await waitFor(() => expect(result.current.eligibility).toBe("eligible"));
+    expect(result.current.weekKey).toBe("2026-07-13");
   });
 
   it("is 'none' for a brand-new user with no history at all", async () => {

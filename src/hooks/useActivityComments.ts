@@ -286,7 +286,7 @@ export function useActivityComments({
   };
 
   // Optimistic reaction toggle — flip locally, reconcile via the callable,
-  // revert on failure (same optimistic pattern as the feed's kudos flame).
+  // revert on failure (same optimistic pattern as the feed's props).
   const applyReaction = (
     prev: ActivityComment[],
     commentId: string,

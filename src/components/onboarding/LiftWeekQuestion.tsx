@@ -31,10 +31,15 @@ export default function LiftWeekQuestion({
         value={days}
         options={([2, 3, 4, 5, 6] as const).map((n) => ({
           value: n,
-          label: <span className="font-figure tabular-nums text-xl">{n}</span>,
+          label: (
+            /* No taller than a line of the minutes under it, so the two
+               controls are one height. */
+            <span className="block font-figure tabular-nums text-xl leading-none">
+              {n}
+            </span>
+          ),
         }))}
         onChange={onDaysChange}
-        className="py-2"
       />
       <SegmentedControl<SessionMinutesChoice>
         ariaLabel="Minutes per lift session"

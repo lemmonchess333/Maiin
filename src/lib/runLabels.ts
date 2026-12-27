@@ -70,23 +70,6 @@ export function paceLabel(paceSec: number, unit: DistanceUnit): string {
 }
 
 /**
- * Format an elapsed duration (seconds) as either `M:SS` or
- * `Hh MMm` once we cross the hour boundary. Used on per-leg
- * splits and on the run-summary total.
- */
-export function durationLabel(durationSec: number): string {
-  const m = Math.floor(durationSec / 60);
-  const s = Math.round(durationSec % 60);
-  if (m >= 60) {
-    const h = Math.floor(m / 60);
-    const mm = m % 60;
-    // eslint-disable-next-line tropos/unit-treatment -- durationLabel's hour form waits on this file's own rewording pass, which routes it through formatDuration
-    return `${h}h ${String(mm).padStart(2, "0")}m`;
-  }
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-/**
  * Format a pace band as the coaching range Runna popularised —
  * `5:25–5:45 /km`. Bands are [fast, slow] sec/km (the runPaces contract).
  */
@@ -123,9 +106,8 @@ export function sessionPaceDisplay(
 
 /**
  * Format a race finish time (seconds) the way results are printed:
- * `m:ss` under an hour, `h:mm:ss` over (25:00 · 1:01:01). Distinct from
- * `durationLabel`'s "1h 05m" style — predictions/results read as clock
- * times, not elapsed-time prose.
+ * `m:ss` under an hour, `h:mm:ss` over (25:00 · 1:01:01). With no time to
+ * show it is "--:--".
  */
 export function finishTimeLabel(timeS: number): string {
   if (!Number.isFinite(timeS) || timeS <= 0) return "--:--";

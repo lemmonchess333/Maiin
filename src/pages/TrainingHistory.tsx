@@ -8,13 +8,9 @@ import {
 import type { MouseEvent } from "react";
 import { cameFromInApp } from "@/lib/backNavigation";
 import {
-  ChevronLeft,
   CalendarDays,
   ChevronDown,
-  ChevronRight,
   CloudUpload,
-  Dumbbell,
-  Footprints,
   Search,
   X,
 } from "lucide-react";
@@ -27,8 +23,10 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import SectionHeading from "@/components/ui/SectionHeading";
-import MetaLine from "@/components/ui/MetaLine";
+import { BackButton } from "@/components/ui/BackButton";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { Skeleton } from "@/components/LoadingSkeleton";
+import RouteShape from "@/components/run/RouteShape";
 import HistoryDateSheet from "@/components/analytics/HistoryDateSheet";
 import { useAuthUser } from "@/lib/auth";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
@@ -66,67 +64,86 @@ import { computeWorkoutsWithBests } from "@/lib/workoutBests";
 import {
   formatMonthYear,
   formatShortWeekdayDayMonth,
+  joinFacts,
 } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
+import ExerciseThumb from "@/components/program/ExerciseThumb";
+import { findCatalogueExercise } from "@/lib/exercises";
+import { sessionLeadArt } from "@/lib/formArtCutouts";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
 
-function MiniRouteThumb({
-  points,
-}: {
-  points: ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>;
-}) {
-  const path = useMemo(() => {
-    if (points.length < 2) return null;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    for (const p of points) {
-      if (p.lat < minLat) minLat = p.lat;
-      if (p.lat > maxLat) maxLat = p.lat;
-      if (p.lon < minLon) minLon = p.lon;
-      if (p.lon > maxLon) maxLon = p.lon;
-    }
-    const latSpan = maxLat - minLat;
-    const lonSpan = maxLon - minLon;
-    if (latSpan === 0 && lonSpan === 0) return null;
-    const pad = 5;
-    const box = 36 - pad * 2;
-    const scale = Math.max(latSpan, lonSpan);
-    const xOffset = pad + (box - (lonSpan / scale) * box) / 2;
-    const yOffset = pad + (box - (latSpan / scale) * box) / 2;
-    const segments: string[] = [];
-    points.forEach((p, idx) => {
-      const x = xOffset + ((p.lon - minLon) / scale) * box;
-      const y = yOffset + ((maxLat - p.lat) / scale) * box;
-      const cmd = idx === 0 || p.breakBefore ? "M" : "L";
-      segments.push(`${cmd}${x.toFixed(1)} ${y.toFixed(1)}`);
-    });
-    return segments.join(" ");
-  }, [points]);
+/** Which half of the body a session trained: its movements say. */
+function halfTrained(categories: readonly string[]): "upper" | "legs" | null {
+  const legs = categories.filter(
+    (c) => c === "knee_dominant" || c === "hip_dominant"
+  ).length;
+  const upper = categories.length - legs;
+  if (legs > upper) return "legs";
+  return upper > legs ? "upper" : null;
+}
 
-  if (!path) return null;
+/** What the session looked like, in 44px: its main lift's drawing, as Your
+ *  plan's rows have it, or the shape of the route. A session with no drawn
+ *  lift shows the half of the body it trained: the whole figure drew a leg
+ *  day and a pull day as the same 14px man. */
+function SessionPicture({
+  kind,
+  lead,
+  categories,
+  route,
+}: {
+  kind: HistorySession["kind"];
+  /** The exercise that pictures a lift (`sessionLeadArt`). */
+  lead?: string;
+  categories?: string[];
+  route?: ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>;
+}) {
+  if (lead)
+    return (
+      <span
+        role="img"
+        aria-label="Lift"
+        className="shrink-0 @max-[12rem]:hidden"
+      >
+        <ExerciseThumb exerciseId={lead} className="size-[44px]" />
+      </span>
+    );
+  const half = categories ? halfTrained(categories) : null;
   return (
-    <svg
-      viewBox="0 0 36 36"
-      className="size-9"
-      aria-hidden="true"
-      focusable="false"
+    <span
+      role="img"
+      className={cn(
+        "size-[44px] rounded-lg shrink-0 inline-flex justify-center overflow-hidden @max-[12rem]:hidden",
+        half ? "items-start" : "items-center",
+        categories
+          ? "bg-muted"
+          : kind === "lift"
+            ? "bg-lifting/12 text-lifting-strong"
+            : "bg-running/10 text-running-strong"
+      )}
+      aria-label={kind === "lift" ? "Lift" : "Run"}
     >
-      <path
-        d={path}
-        fill="none"
-        stroke={THEME.running}
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+      {categories ? (
+        <MiniMuscleFigure
+          categories={categories}
+          className={cn(
+            "w-auto shrink-0",
+            half ? "h-[96px]" : "h-[40px]",
+            half === "legs" && "-translate-y-[46px]"
+          )}
+        />
+      ) : route ? (
+        <RouteShape points={route} className="size-9 text-running" />
+      ) : kind === "lift" ? (
+        <LiftIcon className="size-5" aria-hidden="true" />
+      ) : (
+        <RunIcon className="size-5" aria-hidden="true" />
+      )}
+    </span>
   );
 }
 
@@ -352,6 +369,22 @@ export default function TrainingHistory() {
     return map;
   }, [liftItems]);
 
+  const liftLeadById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const w of liftItems) {
+      const lead = sessionLeadArt(
+        (w.exercises ?? []).map((ex) => ({
+          exerciseId:
+            findCatalogueExercise(ex.exerciseId ?? ex.exerciseName)?.id ??
+            ex.exerciseId,
+          name: ex.exerciseName,
+        }))
+      );
+      if (lead) map.set(w.id, lead.exerciseId);
+    }
+    return map;
+  }, [liftItems]);
+
   const runRouteById = useMemo(() => {
     const map = new Map<
       string,
@@ -365,12 +398,48 @@ export default function TrainingHistory() {
     return map;
   }, [runItems]);
 
+  const noun =
+    filters.sport === "runs"
+      ? "run"
+      : filters.sport === "lifts"
+        ? "lift"
+        : "session";
   const groups = new Map<string, HistorySession[]>();
   for (const session of visible) {
     const month = session.day.slice(0, 7);
     const rows = groups.get(month) ?? [];
     rows.push(session);
     groups.set(month, rows);
+  }
+  /* Each month's own total, from every session read for it and not only
+     the rows shown so far. Two months or more: one month's is the period's,
+     said above the list. Not the oldest while there is more to read, since
+     the rest of that month is what is still to come. */
+  const runMetresById = new Map(runItems.map((r) => [r.id, r.distance]));
+  const monthTotals = new Map<string, string>();
+  const months = [...groups.keys()];
+  for (const month of months.length > 1
+    ? more
+      ? months.slice(0, -1)
+      : months
+    : []) {
+    const inMonth = sessions.filter((row) => row.day.startsWith(month));
+    const metres = inMonth.reduce((sum, row) => {
+      const distance =
+        row.kind === "run" ? (runMetresById.get(row.id) ?? 0) : 0;
+      return sum + (Number.isFinite(distance) ? distance : 0);
+    }, 0);
+    monthTotals.set(
+      month,
+      joinFacts([
+        `${inMonth.length} ${noun}${inMonth.length === 1 ? "" : "s"}`,
+        ...(metres > 0
+          ? [
+              `${Math.round(distanceIn(metres, unit)).toLocaleString()} ${distanceUnitLabel(unit)}`,
+            ]
+          : []),
+      ])
+    );
   }
   const queued = new Set(
     user
@@ -425,29 +494,20 @@ export default function TrainingHistory() {
       : runs.readFailed
         ? "Run"
         : "Lift";
-  const noun =
-    filters.sport === "runs"
-      ? "run"
-      : filters.sport === "lifts"
-        ? "lift"
-        : "session";
 
   return (
     <PageShell
       title="Training history"
-      subtitle="Your saved lifts and runs"
       className="min-w-0"
       eyebrow={
-        <Link
+        <BackButton
           to={backTo}
           state={entered?.returnState}
           replace
           onClick={back}
-          className="inline-flex min-h-[44px] items-center gap-1 -ml-2 px-2"
-        >
-          <ChevronLeft className="size-4" aria-hidden="true" />
-          {backTo.startsWith("/program") ? "Your plan" : "Progress"}
-        </Link>
+          label={backTo.startsWith("/program") ? "Your plan" : "Progress"}
+          quiet
+        />
       }
     >
       <section aria-label="Filter saved sessions" className="space-y-3">
@@ -541,63 +601,62 @@ export default function TrainingHistory() {
             go without moving a row. */}
         <div role="status" aria-live="polite" className="mb-0">
           <div className="flex flex-wrap justify-between items-baseline gap-2">
-            <p className="text-sm font-semibold font-mono tabular-nums">
+            <p className="text-sm font-semibold">
               {waiting
                 ? "Loading sessions…"
                 : failed && sessions.length === 0
                   ? "History unavailable"
                   : `${visible.length} ${noun}${visible.length === 1 ? "" : "s"}${complete && !more ? "" : " shown"}`}
             </p>
-            <span className="text-xs text-muted-foreground">Newest first</span>
-          </div>
-          {!waiting &&
-            visible.length > 0 &&
-            (() => {
-              const shownKeys = new Set(visible.map((row) => row.key));
-              const liftCount = visible.filter(
-                (row) => row.kind === "lift"
-              ).length;
-              const visibleRuns = runItems.filter((r) =>
-                shownKeys.has(`run:${r.id}`)
-              );
-              const runDistanceM = visibleRuns.reduce(
-                (sum, r) =>
-                  sum + (Number.isFinite(r.distance) ? r.distance : 0),
-                0
-              );
-              const distancePart =
-                runDistanceM > 0
-                  ? `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
-                  : null;
-              // When only runs are shown the count heading already says "N runs",
-              // so show total distance alone instead of repeating "N runs · X km".
-              if (liftCount === 0 && visibleRuns.length > 0) {
-                if (!distancePart) return null;
+            {!waiting &&
+              visible.length > 0 &&
+              (() => {
+                const shownKeys = new Set(visible.map((row) => row.key));
+                const liftCount = visible.filter(
+                  (row) => row.kind === "lift"
+                ).length;
+                const visibleRuns = runItems.filter((r) =>
+                  shownKeys.has(`run:${r.id}`)
+                );
+                const runDistanceM = visibleRuns.reduce(
+                  (sum, r) =>
+                    sum + (Number.isFinite(r.distance) ? r.distance : 0),
+                  0
+                );
+                const distancePart =
+                  runDistanceM > 0
+                    ? `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                    : null;
+                // When only runs are shown the count heading already says "N runs",
+                // so show total distance alone instead of repeating "N runs · X km".
+                if (liftCount === 0 && visibleRuns.length > 0) {
+                  if (!distancePart) return null;
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      {distancePart} total
+                    </p>
+                  );
+                }
+                const parts: string[] = [];
+                if (liftCount > 0) {
+                  parts.push(
+                    `${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`
+                  );
+                }
+                if (visibleRuns.length > 0) {
+                  parts.push(
+                    `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
+                  );
+                  if (distancePart) parts.push(distancePart);
+                }
+                if (parts.length < 2) return null;
                 return (
-                  <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
-                    {distancePart} total
+                  <p className="text-xs text-muted-foreground">
+                    {parts.join(" · ")}
                   </p>
                 );
-              }
-              const parts: string[] = [];
-              if (liftCount > 0) {
-                parts.push(
-                  `${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`
-                );
-              }
-              if (visibleRuns.length > 0) {
-                parts.push(
-                  `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
-                );
-                if (distancePart) parts.push(distancePart);
-              }
-              if (parts.length < 2) return null;
-              return (
-                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
-                  {parts.join(" · ")}
-                </p>
-              );
-            })()}
+              })()}
+          </div>
           <p
             data-testid="sessions-reading"
             className="min-h-4 text-xs leading-4 text-muted-foreground"
@@ -634,7 +693,16 @@ export default function TrainingHistory() {
                   aria-label={formatMonthYear(parseLocalDate(`${month}-01`))}
                   className="space-y-2"
                 >
-                  <SectionHeading size="compact">
+                  <SectionHeading
+                    size="compact"
+                    action={
+                      monthTotals.has(month) ? (
+                        <span className="text-xs text-muted-foreground">
+                          {monthTotals.get(month)}
+                        </span>
+                      ) : undefined
+                    }
+                  >
                     {formatMonthYear(parseLocalDate(`${month}-01`))}
                   </SectionHeading>
                   <Card
@@ -643,9 +711,14 @@ export default function TrainingHistory() {
                     tone="flat"
                     className="overflow-hidden @container"
                   >
-                    <ul className="divide-y divide-border/50">
+                    {/* Rows start at 72px: a 16px margin, the 44px picture and
+                        the 12px beside it. */}
+                    <ul className="[--row-start:72px]">
                       {rows.map((session) => (
-                        <li key={session.key} className="ds-cv-history-row">
+                        <li
+                          key={session.key}
+                          className="ds-cv-history-row row-divider"
+                        >
                           <Link
                             to={session.href}
                             state={{
@@ -660,87 +733,77 @@ export default function TrainingHistory() {
                                 behavior: "instant",
                               });
                             }}
-                            className="flex min-h-[100px] items-center gap-[12px] p-[12px] text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                            className="flex min-h-[72px] items-center gap-[12px] px-[16px] py-[12px] text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                           >
-                            <span
-                              className={cn(
-                                "size-10 rounded-lg shrink-0 inline-flex items-center justify-center overflow-hidden @max-[12rem]:hidden",
-                                session.kind === "lift"
-                                  ? liftCategoriesById.has(session.id)
-                                    ? "bg-muted/70"
-                                    : "bg-lifting/12 text-lifting-strong"
-                                  : runRouteById.has(session.id)
-                                    ? "bg-running/10"
-                                    : "bg-running/12 text-running-strong"
-                              )}
-                              aria-label={
-                                session.kind === "lift" ? "Lift" : "Run"
-                              }
-                            >
-                              {session.kind === "lift" ? (
-                                liftCategoriesById.has(session.id) ? (
-                                  <MiniMuscleFigure
-                                    categories={liftCategoriesById.get(
-                                      session.id
-                                    )!}
-                                    className="h-9 w-auto"
-                                  />
-                                ) : (
-                                  <Dumbbell
-                                    className="size-5"
-                                    aria-hidden="true"
-                                  />
-                                )
-                              ) : runRouteById.has(session.id) ? (
-                                <MiniRouteThumb
-                                  points={runRouteById.get(session.id)!}
-                                />
-                              ) : (
-                                <Footprints
-                                  className="size-5"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </span>
-                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                              <time
-                                dateTime={session.day}
-                                className="text-xs text-muted-foreground"
-                              >
-                                {/* The month over the list has the year. */}
-                                {formatShortWeekdayDayMonth(
-                                  parseLocalDate(session.day)
+                            <SessionPicture
+                              kind={session.kind}
+                              lead={liftLeadById.get(session.id)}
+                              categories={liftCategoriesById.get(session.id)}
+                              route={runRouteById.get(session.id)}
+                            />
+                            {/* The name and the session's number, on one line
+                                while both fit; the number goes under the
+                                name at larger text. It wraps as well as
+                                asking the card, because a row off screen
+                                keeps its old answer when the phone's text
+                                size changes with the list open. */}
+                            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 @max-[16em]:flex-col @max-[16em]:items-start">
+                              <div className="flex min-w-[min(100%,6rem)] flex-1 flex-col gap-0.5 @max-[16em]:flex-none">
+                                <span className="text-base font-semibold break-words [overflow-wrap:anywhere]">
+                                  {session.title}
+                                  {bestIds.has(session.id) &&
+                                    session.kind === "lift" && (
+                                      <span className="ml-2 text-xs font-semibold text-achievement-strong">
+                                        Best
+                                      </span>
+                                    )}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  <time dateTime={session.day}>
+                                    {/* The month over the list has the year. */}
+                                    {formatShortWeekdayDayMonth(
+                                      parseLocalDate(session.day)
+                                    )}
+                                  </time>
+                                  {session.summary.length > 0 &&
+                                    `\u00a0· ${joinFacts([
+                                      ...session.summary,
+                                      ...(session.figure || !session.note
+                                        ? []
+                                        : [session.note]),
+                                    ])}`}
+                                </span>
+                                {session.notCounted && (
+                                  <span className="text-xs text-muted-foreground">
+                                    Saved · Not counted
+                                  </span>
                                 )}
-                              </time>
-                              <span className="text-base font-bold break-words [overflow-wrap:anywhere]">
-                                {session.title}
-                                {bestIds.has(session.id) &&
-                                  session.kind === "lift" && (
-                                    <span className="ml-2 text-micro font-semibold text-achievement-strong">
-                                      Best
+                                {queued.has(session.key) && (
+                                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                    <CloudUpload
+                                      className="size-3.5 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    Saved on this device · Waiting to sync
+                                  </span>
+                                )}
+                              </div>
+                              {session.figure && (
+                                <div className="flex shrink-0 flex-col items-end gap-0.5 @max-[16em]:flex-row @max-[16em]:items-baseline @max-[16em]:gap-2">
+                                  <span className="text-base font-bold font-mono text-foreground">
+                                    {session.figure.value}{" "}
+                                    <span className="font-sans text-xs font-medium text-muted-foreground">
+                                      {session.figure.unit}
+                                    </span>
+                                  </span>
+                                  {session.note && (
+                                    <span className="text-xs text-muted-foreground">
+                                      {session.note}
                                     </span>
                                   )}
-                              </span>
-                              <MetaLine size="xs" items={session.summary} />
-                              {session.notCounted && (
-                                <span className="text-xs text-muted-foreground">
-                                  Saved · Not counted
-                                </span>
-                              )}
-                              {queued.has(session.key) && (
-                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                                  <CloudUpload
-                                    className="size-3.5 shrink-0"
-                                    aria-hidden="true"
-                                  />
-                                  Saved on this device · Waiting to sync
-                                </span>
+                                </div>
                               )}
                             </div>
-                            <ChevronRight
-                              className="size-4 shrink-0 text-muted-foreground @max-[12rem]:hidden"
-                              aria-hidden="true"
-                            />
                           </Link>
                         </li>
                       ))}

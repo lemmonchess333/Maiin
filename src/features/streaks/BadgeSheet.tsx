@@ -78,7 +78,7 @@ export default function BadgeSheet({
             {/* formatEarnedDate says "Earned 7 Dec 2026" itself: written
                 after "Earned " here it read "Earned Earned 7 Dec 2026". */}
             {formatEarnedDate(badge.earnedAt) && (
-              <p className="text-xs font-mono tabular-nums text-muted-foreground pt-1">
+              <p className="text-xs text-muted-foreground pt-1">
                 {formatEarnedDate(badge.earnedAt)}
               </p>
             )}

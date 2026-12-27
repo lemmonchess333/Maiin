@@ -48,6 +48,9 @@ export const SETUP = {
    *  already. */
   weekMinutes: "Minutes a week",
   longestRun: "Longest run, min",
+  /** The running step's closed row: climb, leg sessions, a recent race and
+   *  the days. */
+  fineTune: "Fine-tune",
   legTrim: "Lighten leg sessions while your runs build",
   /** "What do you have?" beside a home gym, Minimal and no equipment. */
   pullUpBar: "A pull-up bar",
@@ -61,7 +64,7 @@ export const SETUP = {
   sex: "Sex (used for calories and first weights)",
   /** App1 (Q57): the year of birth that replaced the age range. */
   birthYear: "Year of birth",
-  name: "Your public display name",
+  name: "What should we call you?",
   start: "Start my plan",
   /** Signed out, the review's button: Save your plan comes next, where
    *  the account is made (A6). */

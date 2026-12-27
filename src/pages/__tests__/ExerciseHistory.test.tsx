@@ -191,8 +191,8 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
       ],
     } as any;
     renderAt("Plank");
-    expect(screen.getByText("Longest hold")).toBeInTheDocument();
-    expect(screen.getByText("45 s")).toBeInTheDocument();
+    expect(screen.getByText(/^Longest hold, /)).toBeInTheDocument();
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(/^45 s$/);
     expect(screen.getByText("45 s · 2 sets")).toBeInTheDocument();
     expect(screen.queryByText("Bests by reps")).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { effortCueFor, rpeReserveWords } from "../effortCue";
+import { effortCueFor, RPE_OPTIONS, rpeReserveWords } from "../effortCue";
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 
 /** A real catalogue exercise in a given slot: the cue reads the catalogue
@@ -92,10 +92,8 @@ describe("effortCueFor (backlog #4 — effort cues as words)", () => {
 
 describe("rpeReserveWords", () => {
   it("covers every chip on the session RPE scale", () => {
-    // Must match WorkoutSession's RPE_OPTIONS exactly — a new chip value
-    // without words here would render a bare number scale, which the
-    // presentation policy forbids.
-    const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+    // A chip value without words here would render a bare number scale,
+    // which the presentation policy forbids.
     const words = RPE_OPTIONS.map(rpeReserveWords);
     expect(words).toEqual([
       "4+ to spare",

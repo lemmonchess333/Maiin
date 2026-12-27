@@ -190,6 +190,14 @@ describe("WeeklyReview — a review that could not be read", () => {
   });
 });
 
+/** Each slide's one large figure, with what it counts. */
+const heroes = () =>
+  [...document.querySelectorAll("[data-recap-hero]")].map((el) =>
+    el.textContent?.trim()
+  );
+/** The ruled row of that name. */
+const row = (name: string) => screen.getByText(name).closest("li")!;
+
 describe("WeeklyReview — the recap as cards", () => {
   it("tells the week in three cards when a new best was set", () => {
     mockReview = normal();
@@ -212,19 +220,15 @@ describe("WeeklyReview — the recap as cards", () => {
     ).toBeInTheDocument();
   });
 
-  it("gives the week's numbers big, each over what it counts", () => {
+  it("gives the week one figure, and the rest as rows", () => {
     mockReview = normal();
     renderRecap();
-    /* The figure over its own words: a bare "4" also matched a day of the
-       week ahead's strip wherever today made that day the 4th (Auckland
-       and Kiritimati on 29 November 2026). */
-    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
-    expect(sessions.previousElementSibling?.textContent).toBe("4");
-    expect(screen.getByText("kg lifted")).toBeInTheDocument();
-    expect(screen.getByText("11.0")).toBeInTheDocument();
-    expect(screen.getByText("km run, longest 6.2 km")).toBeInTheDocument();
-    expect(screen.getByText("5 of 7")).toBeInTheDocument();
-    expect(screen.getByText("days with food logged")).toBeInTheDocument();
+    /* One figure leads, the week's sessions; the rest are rows. */
+    expect(heroes()[0]).toBe("4 sessions");
+    expect(screen.getByText("2 of 3 lifts and 2 runs")).toBeInTheDocument();
+    expect(row("Lifted")).toHaveTextContent(/kg$/);
+    expect(row("Ran")).toHaveTextContent("Ran11.0 kmLongest 6.2 km");
+    expect(row("Food logged")).toHaveTextContent("5 of 7 days");
   });
 
   it("says a new calorie target in the words Food uses, only in its week", () => {
@@ -252,7 +256,7 @@ describe("WeeklyReview — the recap as cards", () => {
     try {
       mockReview = normal();
       renderRecap();
-      const lifted = screen.getByText("kg lifted").previousElementSibling!;
+      const lifted = row("Lifted").querySelector("[data-stat-job]")!;
       expect(lifted.textContent).toBe("0");
       await waitFor(() =>
         expect(lifted.textContent).toBe((13280).toLocaleString())
@@ -303,8 +307,7 @@ describe("WeeklyReview — the recap as cards", () => {
     });
     renderRecap();
     expect(screen.getByText("Down")).toBeInTheDocument();
-    expect(screen.getByText("weight trend this week")).toBeInTheDocument();
-    expect(screen.queryByText(/kg, weight trend/)).toBeNull();
+    expect(row("Weight trend")).not.toHaveTextContent(/\d|kg/);
   });
 
   /* The plan's week at the recap's size, then its days (App1 Q36). */
@@ -312,9 +315,7 @@ describe("WeeklyReview — the recap as cards", () => {
     mockProfile = { weekSchedule: LIFT_WEEK } as Partial<UserProfile>;
     mockReview = normal();
     renderRecap();
-    expect(
-      screen.getByText("lifts planned").previousElementSibling?.textContent
-    ).toBe("3");
+    expect(heroes().at(-1)).toBe("3 lifts");
     expect(
       within(screen.getByRole("list", { name: "Your week" })).getAllByRole(
         "listitem"
@@ -368,7 +369,7 @@ describe("WeeklyReview — the recap as cards", () => {
     expect(
       screen.getByRole("heading", { name: "The week ahead" })
     ).toBeInTheDocument();
-    expect(screen.getByText("lifts planned")).toBeInTheDocument();
+    expect(heroes()).toEqual(["3 lifts"]);
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Looks good" })).toBeNull();
   });
@@ -494,7 +495,7 @@ describe("WeeklyReview — the week's seven days lead", () => {
       "Saturday 4 July, rest day",
       "Sunday 5 July, rest day",
     ]);
-    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
+    const sessions = screen.getByText("2 of 3 lifts and 2 runs");
     expect(
       week().compareDocumentPosition(sessions) &
         Node.DOCUMENT_POSITION_FOLLOWING
@@ -549,7 +550,7 @@ describe("WeeklyReview — the week's seven days lead", () => {
     });
     renderRecap();
     expect(document.querySelector("[data-week-before]")?.textContent).toBe(
-      "2 more than the week before"
+      ", 2 more than the week before"
     );
   });
 
@@ -559,7 +560,7 @@ describe("WeeklyReview — the week's seven days lead", () => {
     });
     renderRecap();
     expect(document.querySelector("[data-week-before]")?.textContent).toBe(
-      "1 more than the week before"
+      ", 1 more than the week before"
     );
   });
 
@@ -568,7 +569,9 @@ describe("WeeklyReview — the week's seven days lead", () => {
       training: { ...normal().training, moreThanWeekBefore: 0 },
     });
     renderRecap();
-    expect(screen.getByText("As many as the week before")).toBeInTheDocument();
+    expect(
+      screen.getByText(", as many as the week before")
+    ).toBeInTheDocument();
   });
 
   it("says nothing of the week before on a week down", () => {
@@ -592,7 +595,7 @@ describe("WeeklyReview — the week's seven days lead", () => {
     );
     expect(foot).toHaveTextContent("You trained more than your usual week.");
     // Under the counts, so they scroll beneath it.
-    const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");
+    const sessions = screen.getByText("2 of 3 lifts and 2 runs");
     expect(
       sessions.compareDocumentPosition(foot!) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -602,9 +605,7 @@ describe("WeeklyReview — the week's seven days lead", () => {
     mockReview = normal({ training: { ...normal().training, days: [] } });
     renderRecap();
     expect(screen.queryByRole("list", { name: /^Week of / })).toBeNull();
-    expect(
-      screen.getByText("sessions, 2 of 3 lifts and 2 runs")
-    ).toBeInTheDocument();
+    expect(screen.getByText("2 of 3 lifts and 2 runs")).toBeInTheDocument();
   });
 
   it("renders a fastest 5K running PB on the Best moment slide", () => {

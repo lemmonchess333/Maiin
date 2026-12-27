@@ -38,7 +38,7 @@ describe("the meal is chosen in neutral controls", () => {
   it("the edit sheet's four meals are on the neutral track, on the shared grid", () => {
     const sheet = read("components/food/EditServingsSheet.tsx");
     expect(sheet).toContain("<SegmentedControl");
-    expect(sheet).toContain('ariaLabel="Meal slot"');
+    expect(sheet).toContain('ariaLabel="Meal"');
     expect(sheet).toContain("MEAL_PICKER_LAYOUT");
     expect(sheet).not.toMatch(/tone="nutrition"|emphasis="solid"/);
   });

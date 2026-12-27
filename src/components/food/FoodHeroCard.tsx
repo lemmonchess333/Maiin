@@ -1,3 +1,4 @@
+import { formatDayMonthYear } from "@/utils/formatters";
 import { memo, useEffect, useRef, useState } from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
@@ -7,7 +8,7 @@ import {
 import { m, AnimatePresence } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
-import { Check, ChevronRight, Share2 } from "lucide-react";
+import { Check, ChevronRight, Share } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
@@ -21,13 +22,8 @@ import { buildGlanceLine } from "@/lib/foodDailySummary";
 import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
-import AdaptiveWarmupBar from "./AdaptiveWarmupBar";
-import WarmupWeighIn from "./WarmupWeighIn";
-import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import PlanLevelOffer from "./PlanLevelOfferCard";
-import RaceCutOffer from "./RaceCutOfferCard";
 
 interface DailyTotals {
   calories: number;
@@ -259,14 +255,15 @@ function FoodHeroCard({
 
   return (
     <>
-      {/* ── THE WHEEL — on the page, the screen's one hero ──────────────── */}
-      {/* Food11 call 2. The wheel stood in a card, 176px, under the week
-          strip: a quarter of the first screen, starting 170px down. It is
-          264px on the page now, with Details under it. No box: the wheel
-          is the shape. */}
+      {/* ── THE WHEEL — the screen's one hero ───────────────────────────── */}
+      {/* Food11 call 2: 264px, with Details under it, where it was 176px a
+          third of the way down the screen. In dark it stands on the page.
+          In light the day's card (`food-day-card`, drawn by the page round
+          the wheel, the week and the macros) holds it: on the pale page
+          the arc's track had almost no ground to be seen against. */}
       {/* `data-hero` is the screen scorer's mark (`npm run score:screens`),
-          as on Home's session hero. The wheel stands on the flat page with
-          no light behind it (DESIGN_GUIDE §14o): its arc is the colour. */}
+          as on Home's session hero. Nothing is drawn behind the wheel
+          (DESIGN_GUIDE §14o): its arc is the colour. */}
       <div data-hero="" className="relative flex flex-col items-center">
         {/* Top left: the goal-hit caption, for the two seconds after the
             day's last goal is met. */}
@@ -303,7 +300,7 @@ function FoodHeroCard({
               }}
               className="size-[44px] flex items-center justify-center rounded-lg text-nutrition-strong hover:bg-muted/60 active:scale-95 transition-[background-color,transform] duration-fast"
             >
-              <Share2 className="size-4" aria-hidden="true" />
+              <Share className="size-4" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -319,10 +316,6 @@ function FoodHeroCard({
           </div>
         ) : (
           <div className="relative flex items-center justify-center">
-            <div
-              aria-hidden="true"
-              className="food-hero-glow pointer-events-none absolute inset-0 rounded-full"
-            />
             <CalorieRing
               consumed={holdWheel ? wheelCalories : dailyTotals.calories}
               target={dailyTargets.finalTarget}
@@ -376,40 +369,6 @@ function FoodHeroCard({
         )}
       </div>
 
-      {/* Nutr2 / #981 — adaptive warmup bar, today-only, ambient under the
-          wheel. Reads from the single source of truth
-          (useEffectiveTargets). Hidden once the gate clears (learned
-          takeover, #982). A free account sees it too since Q87. */}
-      {isToday && dailyTargets.showWarmup && (
-        <AdaptiveWarmupBar
-          fraction={dailyTargets.warmupFraction}
-          stalled={dailyTargets.adaptiveStalled}
-          need={dailyTargets.warmupNeed}
-          action={
-            (dailyTargets.warmupNeed === "firstWeighIn" ||
-              dailyTargets.warmupNeed === "weighIns") && <WarmupWeighIn />
-          }
-        />
-      )}
-      {/* Where the bar leads for a free account (whole-app grill Q49, Q71,
-          Q87), its personal target and the 7-day trial, is the page's one
-          Pro offer, at its foot (`FoodProOffer`), not here between the
-          wheel and the week. */}
-      {/* A plan that now holds more or less training than the target counts
-          offers the target that fits it (G1), for every account. With
-          nothing to ask, someone losing weight through a race build whose
-          running leaves little is offered a slower cut (G2), and then last
-          week's steps against the activity level the target assumes
-          (whole-app grill Q31): an offer of the level they fall in. The
-          steps' offer is the phone's only; never on the web. */}
-      {isToday && (
-        <PlanLevelOffer targets={dailyTargets}>
-          <RaceCutOffer targets={dailyTargets}>
-            <StepActivityOffer targets={dailyTargets} />
-          </RaceCutOffer>
-        </PlanLevelOffer>
-      )}
-
       {/* Only actionable setup guidance belongs here; the wheel and the
           macros under it already show the day's numbers. */}
       {glanceLine && (
@@ -440,11 +399,7 @@ function FoodHeroCard({
           data={{
             template: "nutrition",
             handle: profile?.displayName || "Athlete",
-            date: parseLocalDate(selectedDate).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }),
+            date: formatDayMonthYear(parseLocalDate(selectedDate)),
             calories: dailyTotals.calories,
             calorieTarget: dailyTargets.finalTarget,
             protein: dailyTotals.protein,

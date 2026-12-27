@@ -337,6 +337,10 @@ jobs:
           # en-GB, the owner's own, before the app first starts.
           xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLanguages -array en-GB
           xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLocale -string en_GB
+          # Dark, as the frames have always been: the app follows the phone
+          # until a theme is picked, and a new Simulator is in light. The
+          # seeded account picked light, so the signed-in frames stay light.
+          xcrun simctl ui "$SIM_UDID" appearance dark
           # Reduce Motion, as the capture rig takes its frames with
           # animations off: Home's endless water animation kept the
           # Simulator, which draws without a GPU on a runner, too busy to

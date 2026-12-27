@@ -1,9 +1,8 @@
 /**
- * The weekly layout's day cells are cards with their session's tint over
- * them, and their words clear §10. The tint was set with the `background`
- * shorthand, which reset `bg-card` and laid it over the sheet: a grey
- * wash on light. On the card, the identity colour as text measures 3.3 to
- * 4.7:1 at caption size, so the label takes the colour's -strong step.
+ * The weekly layout's day cells are plain cards: the dot and the word
+ * carry the session's colour, not a wash and a coloured edge as well. On
+ * the card, the identity colour as text is under 4.5:1 at caption size, so
+ * the label takes the colour's -strong step.
  *
  * vaul's BottomSheet portals out of the test container, so queries use
  * `screen`.
@@ -43,14 +42,14 @@ const cells = (label: string) =>
   });
 
 describe("the weekly layout's day cells", () => {
-  it("lay their session's tint over the card, never in its place", () => {
+  it("are plain cards on a training day and quiet on a rest day", () => {
     open();
     for (const cell of [...cells("Lift"), ...cells("Run")]) {
       expect(cell.className.split(/\s+/)).toContain("bg-card");
-      const style = cell.getAttribute("style") ?? "";
-      expect(style).toMatch(/background-image:\s*linear-gradient/);
-      expect(style).not.toMatch(/(^|;)\s*background:/);
+      expect(cell.getAttribute("style")).toBeNull();
     }
+    for (const cell of cells("Rest"))
+      expect(cell.className.split(/\s+/)).toContain("bg-muted");
   });
 
   it("name the session in its colour's text step", () => {

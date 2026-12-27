@@ -1,4 +1,4 @@
-import { Suspense, useId, useState, type CSSProperties } from "react";
+import { Suspense, useId, useState } from "react";
 import { MapPin } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -17,6 +17,8 @@ import {
 } from "@/lib/distanceUnits";
 import { cn } from "@/lib/utils";
 import { routePaceColor } from "./routePace";
+import PaceBar from "./PaceBar";
+import { paceBarShare } from "./paceBarShare";
 
 const LapSplitsTable = lazyRetry(() => import("./LapSplitsTable"));
 
@@ -71,11 +73,10 @@ function signedClimb(split: Split, unit: DistanceUnit): string {
 /**
  * A run's splits as one table (DS3, Strava's activity page as the bar):
  * the lap, its pace with its unit, its height change when the run has
- * any, and a coral bar whose length is the lap's SPEED against the
- * fastest lap's, so the fastest lap's bar is the full width and a lap 10%
- * slower has a bar 10% shorter. The bars start at zero on purpose: a
- * clipped baseline would make an evenly paced run look ragged. Given the
- * run's average pace, each bar is shaded as the route over it is.
+ * any, and a coral bar out from a line at the run's average: right for a
+ * lap faster than it, left for one slower, on one scale for every run
+ * (`PaceBar`), so an even run still looks even. Given the run's average
+ * pace, each bar is shaded as the route over it is.
  *
  * When a run also recorded per-interval or manual laps (`lapSplits`), a
  * lazy sibling mounts the compact switcher between distance splits and
@@ -214,8 +215,21 @@ export default function SplitsTable({
                 {lapUnit === "mi" ? "Mi" : "Km"}
               </SectionLabel>
             </th>
-            <th scope="col" className="pb-2 text-right font-normal">
-              <SectionLabel as="span">Pace</SectionLabel>
+            <th scope="col" className="pb-2 font-normal">
+              <div className="flex items-end gap-3">
+                {/* What the line down the bars is, over the line. The bars
+                    are drawn for the eye alone, and so is their key. */}
+                <span aria-hidden="true" className="min-w-0 flex-1 text-center">
+                  {compared && avgPace !== null && (
+                    <SectionLabel as="span">
+                      Average {paceMinSec(avgPace, unit)}
+                    </SectionLabel>
+                  )}
+                </span>
+                <span className="w-[4.75rem] shrink-0 text-right">
+                  <SectionLabel as="span">Pace</SectionLabel>
+                </span>
+              </div>
             </th>
             {hasClimb && (
               <th scope="col" className="w-16 pb-2 text-right font-normal">
@@ -270,33 +284,29 @@ export default function SplitsTable({
                   {split.km}
                   {isFastest && <span className="sr-only">, fastest</span>}
                 </th>
-                <td className="py-2.5">
-                  <div className="flex items-center gap-3">
-                    <div className="h-2 min-w-0 flex-1" aria-hidden="true">
-                      {compared && pace !== null && fastestPace !== null && (
-                        <div
-                          data-testid="split-bar"
-                          className={cn(
-                            "h-full rounded-r-full ds-split-bar-in",
-                            !shaded && "bg-running"
-                          )}
-                          style={
-                            {
-                              width: `${(fastestPace / pace) * 100}%`,
-                              "--bar-delay": `${Math.min(rowIndex, 10) * 28}ms`,
-                              ...(shaded
-                                ? {
-                                    background: routePaceColor(
-                                      pace / (averagePaceSeconds as number)
-                                    ),
-                                  }
-                                : {}),
-                            } as CSSProperties
-                          }
-                        />
-                      )}
-                    </div>
-                    <p className="w-[4.75rem] shrink-0 text-right text-sm text-foreground">
+                {/* No padding here: the average's line runs through the rows
+                    unbroken. */}
+                <td className="h-px p-0">
+                  <div className="flex h-full items-center gap-3">
+                    {compared && (
+                      <PaceBar
+                        testId="split-bar"
+                        share={
+                          pace !== null && avgPace !== null
+                            ? paceBarShare(pace, avgPace)
+                            : null
+                        }
+                        color={
+                          shaded && pace !== null
+                            ? routePaceColor(
+                                pace / (averagePaceSeconds as number)
+                              )
+                            : undefined
+                        }
+                        delayMs={Math.min(rowIndex, 10) * 28}
+                      />
+                    )}
+                    <p className="ml-auto w-[4.75rem] shrink-0 py-2.5 text-right text-sm text-foreground">
                       <span
                         className={cn(
                           "font-mono tabular-nums",
@@ -409,6 +419,7 @@ export default function SplitsTable({
             hasDistanceSplits={hasDistanceSplits}
             fastestDistanceLine={distanceHeaderLines}
             distanceTable={distanceTable}
+            averagePaceSeconds={shaded ? (averagePaceSeconds as number) : null}
           />
         </Suspense>
       ) : (

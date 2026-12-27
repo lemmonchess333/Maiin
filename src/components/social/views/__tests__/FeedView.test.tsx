@@ -303,7 +303,7 @@ describe("FeedView — a source keeps what it read", () => {
     feedFlags = { loaded: true, loading: true };
     setup({ feedSubTab: "following", followingCount: 1 });
     expect(
-      screen.getByText("Nothing from people you follow yet")
+      screen.getByText("Nobody you follow has posted yet")
     ).toBeInTheDocument();
     expect(placeholder()).toBeNull();
   });
@@ -461,7 +461,7 @@ describe("FeedView — before the visit's source is chosen", () => {
     pending({ followingCount: 0 });
     expect(screen.queryByText(/sessions shared publicly/i)).toBeNull();
     expect(screen.queryByText(/^You follow/)).toBeNull();
-    expect(screen.queryByText("Nothing from people you follow yet")).toBeNull();
+    expect(screen.queryByText("Nobody you follow has posted yet")).toBeNull();
     expect(screen.queryByTestId("people-row")).toBeNull();
     expect(screen.queryByTestId("points")).toBeNull();
   });
@@ -698,7 +698,7 @@ describe("FeedView — following nobody (the retired solo-first stack)", () => {
       followingFeedUnlocked: false,
     });
     expect(
-      screen.getByText("Nothing from people you follow yet")
+      screen.getByText("Nobody you follow has posted yet")
     ).toBeInTheDocument();
   });
 });

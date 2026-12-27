@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { Select } from "../Select";
+import { Select, SelectPlate } from "../Select";
 
 /**
  * The Select primitive: a native <select> (so the platform picker opens)
@@ -74,5 +74,29 @@ describe("Select", () => {
     expect(
       screen.getByTestId("glyph").closest('[aria-hidden="true"]')
     ).toBeTruthy();
+  });
+});
+
+describe("SelectPlate", () => {
+  it("is the phone's own picker under the word it is set to", () => {
+    const onChange = vi.fn();
+    const draw = (value: "Any kit" | "Barbell") => (
+      <SelectPlate
+        aria-label="Filter by equipment"
+        value={value}
+        options={["Any kit", "Barbell"]}
+        onChange={onChange}
+        filled={value !== "Any kit"}
+      />
+    );
+    const { rerender } = render(draw("Any kit"));
+    const field = screen.getByRole("combobox", { name: "Filter by equipment" });
+    expect(field.tagName).toBe("SELECT");
+    fireEvent.change(field, { target: { value: "Barbell" } });
+    expect(onChange).toHaveBeenCalledWith("Barbell");
+    // Filled once it narrows the list, and not before.
+    expect(field.parentElement).not.toHaveClass("bg-foreground");
+    rerender(draw("Barbell"));
+    expect(field.parentElement).toHaveClass("bg-foreground");
   });
 });

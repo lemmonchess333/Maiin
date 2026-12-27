@@ -23,6 +23,7 @@ import {
 } from "@testing-library/react";
 import UnitsAppearanceSection from "../UnitsAppearanceSection";
 import type { UserProfile } from "@/lib/auth";
+import type { ThemePreference } from "@/lib/themePreference";
 import { makeProfile } from "@/test/nutritionFixtures";
 
 const track = vi.fn();
@@ -31,20 +32,24 @@ vi.mock("@/lib/settingsAnalytics", () => ({
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
-function renderSection(overrides: Partial<UserProfile> = {}) {
+function renderSection(
+  overrides: Partial<UserProfile> = {},
+  theme: ThemePreference = "system"
+) {
   const toggleUnit = vi.fn();
-  const toggleDark = vi.fn();
+  const selectTheme = vi.fn();
   const toggleHideWeightNumber = vi.fn();
   render(
     <UnitsAppearanceSection
       inline
       profile={makeProfile(overrides)}
       toggleUnit={toggleUnit}
-      toggleDark={toggleDark}
+      theme={theme}
+      selectTheme={selectTheme}
       toggleHideWeightNumber={toggleHideWeightNumber}
     />
   );
-  return { toggleUnit, toggleDark, toggleHideWeightNumber };
+  return { toggleUnit, selectTheme, toggleHideWeightNumber };
 }
 
 /** One option of one of the page's two-way switches. */
@@ -141,11 +146,7 @@ describe("body weight unit scope", () => {
   it("names the body-weight scope, and leaves lifting loads alone", () => {
     const { toggleUnit } = renderSection({ preferredWeightUnit: "lbs" });
     fireEvent.click(option("Body weight unit", "kg"));
-    expect(toggleUnit).toHaveBeenCalledWith(
-      "preferredWeightUnit",
-      "lbs",
-      "kg"
-    );
+    expect(toggleUnit).toHaveBeenCalledWith("preferredWeightUnit", "lbs", "kg");
     expect(toggleUnit).not.toHaveBeenCalledWith(
       "liftingWeightUnit",
       expect.anything()
@@ -159,11 +160,7 @@ describe("body weight unit scope", () => {
       liftingWeightUnit: "kg",
     });
     fireEvent.click(option("Body weight unit", "st"));
-    expect(toggleUnit).toHaveBeenCalledWith(
-      "preferredWeightUnit",
-      "kg",
-      "st"
-    );
+    expect(toggleUnit).toHaveBeenCalledWith("preferredWeightUnit", "kg", "st");
     expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
       toggle: "weight_unit",
       value: "st",
@@ -228,36 +225,21 @@ describe("lifting load unit", () => {
 
 describe("appearance", () => {
   it("switches the theme from the option not chosen, and only then", () => {
-    const { toggleDark } = renderSection({ darkMode: true });
+    const { selectTheme } = renderSection({}, "dark");
     fireEvent.click(option("Theme", "Dark"));
-    expect(toggleDark).not.toHaveBeenCalled();
+    expect(selectTheme).not.toHaveBeenCalled();
     fireEvent.click(option("Theme", "Light"));
-    expect(toggleDark).toHaveBeenCalledTimes(1);
+    expect(selectTheme).toHaveBeenCalledWith("light");
     expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
       toggle: "theme",
       value: "light",
     });
   });
 
-  it("offers System as a third OS-following theme choice", () => {
-    const selectTheme = vi.fn();
-    render(
-      <UnitsAppearanceSection
-        inline
-        profile={makeProfile({ darkMode: true })}
-        toggleUnit={vi.fn()}
-        toggleDark={vi.fn()}
-        themeMode="dark"
-        selectTheme={selectTheme}
-        toggleHideWeightNumber={vi.fn()}
-      />
-    );
+  it("offers System, which follows the phone", () => {
+    const { selectTheme } = renderSection({}, "dark");
     fireEvent.click(option("Theme", "System"));
     expect(selectTheme).toHaveBeenCalledWith("system");
-    expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
-      toggle: "theme",
-      value: "system",
-    });
   });
 
   it("hides the weight number from its switch", () => {

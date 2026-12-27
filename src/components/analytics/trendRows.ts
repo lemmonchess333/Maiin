@@ -4,7 +4,7 @@
  * History. A row that has nothing true to say is left out rather than
  * shown with a dash.
  */
-import type { AnalyticsPage } from "@/components/analytics/AnalyticsGoDeeper";
+import type { AnalyticsPage } from "@/components/analytics/analyticsPages";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { finishTimeLabel } from "@/lib/runLabels";
@@ -14,7 +14,7 @@ import {
   formatWeightInUnit,
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
@@ -137,7 +137,7 @@ export function nutritionRows({
       label: "Calories",
       detail:
         targetCalories > 0
-          ? `Daily average · ${keepTogether(
+          ? `Daily average, ${keepTogether(
               `target ${formatCalories(targetCalories)}`
             )}`
           : "Daily average",
@@ -154,7 +154,7 @@ export function nutritionRows({
       label: "Protein",
       detail:
         targetProtein > 0
-          ? `Daily average · ${keepTogether(
+          ? `Daily average, ${keepTogether(
               `target ${Math.round(targetProtein)} g`
             )}`
           : "Daily average",
@@ -183,7 +183,7 @@ export function predictionRow({
     label: "10K prediction",
     detail: (source && PREDICTION_SOURCE[source]) || "Estimated",
     value: finishTimeLabel(tenKSeconds),
-    color: THEME.running,
+    color: dataColour("running"),
     page: "running",
   };
 }

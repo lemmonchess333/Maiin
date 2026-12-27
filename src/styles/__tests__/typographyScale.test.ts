@@ -5,13 +5,13 @@
  *   1. Every custom `--text-*` scale token in `src/index.css` declares a paired
  *      `--text-*--line-height`, so non-heading elements (`<p>`, `<span>`) using
  *      a scale token never inherit paragraph leading.
- *   2. Display-size utilities (`text-2xl` through `text-5xl`) use additive
- *      Dynamic Type scaling (`calc(1rem + Npx)` / `--ds-text-hero` /
- *      `--ds-text-display`) so KPI figures never invert `text-h1` at 2x text.
+ *   2. A size has one step whichever name asks for it (`text-2xl` is
+ *      `text-h2`), and the titles grow by a fixed step at larger text
+ *      (`calc(1rem + Npx)`), so none outgrows a 320pt screen.
  *   3. `tracking-tight` (-0.025em) is never applied to small Barlow UI text
  *      (`text-xs`, `text-sm`, `text-micro`, `text-small`, `text-caption`).
  *   4. `blockquote` / `q` declare progressive `hanging-punctuation`.
- *   5. Long-form legal and support pages render at `text-body` (16px) capped
+ *   5. Long-form legal and support pages render at `text-body` (17px) capped
  *      at `max-w-prose` (65ch).
  */
 import { describe, it, expect } from "vitest";
@@ -85,17 +85,48 @@ describe("typography scale contracts", () => {
     }
   });
 
-  it("scales display-size Tailwind utilities (xl-5xl) additively for Dynamic Type", () => {
-    expect(indexCss).toMatch(/--text-xl:\s*calc\(1rem \+ 4px\);/);
-    expect(indexCss).toMatch(/--text-xl--line-height:\s*[0-9.]+;/);
-    expect(indexCss).toMatch(/--text-2xl:\s*calc\(1rem \+ 8px\);/);
-    expect(indexCss).toMatch(/--text-2xl--line-height:\s*[0-9.]+;/);
-    expect(indexCss).toMatch(/--text-3xl:\s*calc\(1rem \+ 14px\);/);
-    expect(indexCss).toMatch(/--text-3xl--line-height:\s*[0-9.]+;/);
-    expect(indexCss).toMatch(/--text-4xl:\s*var\(--ds-text-hero\);/);
-    expect(indexCss).toMatch(/--text-4xl--line-height:\s*[0-9.]+;/);
-    expect(indexCss).toMatch(/--text-5xl:\s*var\(--ds-text-display\);/);
-    expect(indexCss).toMatch(/--text-5xl--line-height:\s*[0-9.]+;/);
+  it("gives each size one step, whichever of its two names is used", () => {
+    // Tailwind's own xl, 2xl and 3xl sat up to 1.25px off h3, h2 and h1,
+    // so two titles on one screen did not match.
+    const SAME: [string, string][] = [
+      ["xs", "micro"],
+      ["sm", "small"],
+      ["base", "body"],
+      ["xl", "h3"],
+      ["2xl", "h2"],
+      ["3xl", "h1"],
+      ["4xl", "hero"],
+      ["5xl", "display"],
+    ];
+    const paired = (name: string, what: string) =>
+      new RegExp(`--text-${name}--${what}:\\s*([-0-9.a-z]+);`).exec(
+        indexCss
+      )?.[1];
+    for (const [tailwind, ours] of SAME) {
+      expect(indexCss, tailwind).toMatch(
+        new RegExp(`--text-${tailwind}:\\s*var\\(--ds-text-${ours}\\);`)
+      );
+      for (const what of ["line-height", "letter-spacing"])
+        expect(paired(tailwind, what), `${tailwind} ${what}`).toBe(
+          paired(ours, what)
+        );
+    }
+  });
+
+  it("reads at 13, 15 and 17px, and titles grow by a step at large text", () => {
+    const tokens = readFileSync(resolve(srcRoot, "styles/tokens.css"), "utf8");
+    for (const [step, rem] of [
+      ["micro", "0.8125rem"],
+      ["small", "0.9375rem"],
+      ["body", "1.0625rem"],
+      ["caption", "0.6875rem"],
+    ])
+      expect(tokens).toContain(`--ds-text-${step}: ${rem};`);
+    // 1rem plus px: at double text a 32px title is 48px, not 64px.
+    for (const step of ["h3", "h2", "h1", "hero", "display"])
+      expect(tokens).toMatch(
+        new RegExp(`--ds-text-${step}:\\s*calc\\(1rem \\+ \\d+px\\);`)
+      );
   });
 
   it("enables progressive hanging-punctuation for quotes", () => {
@@ -104,7 +135,7 @@ describe("typography scale contracts", () => {
     );
   });
 
-  it("does not apply tracking-tight to small Barlow UI text (<= 14px)", () => {
+  it("does not apply tracking-tight to small Barlow UI text (<= 15px)", () => {
     const offenders: string[] = [];
     for (const file of walkTsx(srcRoot)) {
       const rel = relative(repoRoot, file).replaceAll("\\", "/");
@@ -120,21 +151,26 @@ describe("typography scale contracts", () => {
     }
     expect(
       offenders,
-      `tracking-tight (-0.025em) compresses small Barlow text. Leave <= 14px text at default tracking:\n  ` +
+      `tracking-tight (-0.025em) compresses small Barlow text. Leave <= 15px text at default tracking:\n  ` +
         offenders.join("\n  ")
     ).toEqual([]);
   });
 
-  it("sets long-form legal and support reading copy to 16px text-body with max-w-prose", () => {
+  it("sets long-form legal and support reading copy to text-body with max-w-prose", () => {
     for (const page of [
       "src/pages/TermsOfService.tsx",
       "src/pages/PrivacyPolicy.tsx",
       "src/pages/Support.tsx",
     ]) {
       const src = readFileSync(resolve(repoRoot, page), "utf8");
-      expect(src, `${page} missing max-w-prose`).toContain("max-w-prose");
-      expect(src, `${page} missing text-body`).toContain("text-body");
+      expect(src, `${page} is not in LegalPage`).toContain("<LegalPage");
     }
+    const shell = readFileSync(
+      resolve(srcRoot, "components/legal/LegalPage.tsx"),
+      "utf8"
+    );
+    expect(shell).toContain("max-w-prose");
+    expect(shell).toContain("text-body");
   });
 
   it("caps UI extrabold at Barlow 700, disables faux-bold, and sets clocks and finishes in the UI face", () => {
@@ -166,6 +202,7 @@ describe("typography scale contracts", () => {
   it("keeps Archivo to words over a photograph, medals and share cards", () => {
     const ALLOWED = new Set([
       "components/home/SessionHero.tsx",
+      "components/review/TrainingRecapStory.tsx",
       "components/share/ShareCardRenderer.tsx",
       "features/challenges/MedalArt.tsx",
       "features/challenges/MedalShareCard.tsx",
@@ -189,7 +226,8 @@ describe("typography scale contracts", () => {
     };
     visit(srcRoot);
     expect(found.sort()).toEqual([...ALLOWED].sort());
-    // The stylesheet's one use is the title over Home's and Train's photo.
+    // The stylesheet's one use is the title over a photograph: Home's,
+    // Train's and a month's recap.
     const uses = readFileSync(
       resolve(srcRoot, "styles/components.css"),
       "utf8"

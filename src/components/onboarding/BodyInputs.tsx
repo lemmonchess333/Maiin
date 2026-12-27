@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import WeightScaleDial from "@/components/home/WeightScaleDial";
 import { HEIGHT_CM, WEIGHT_KG, heightRangeInFeet } from "@/lib/bodyMetrics";
@@ -12,19 +12,58 @@ import {
 
 type WeightUnit = "kg" | "lbs" | "st";
 const valueBaseClass =
-  "ds-input w-full min-w-0 min-h-16 text-center font-figure tabular-nums placeholder:text-muted-foreground";
-/* Each box says its unit under it, and, before anything is entered, shows
-   the figure the dial points at as its placeholder: an unanswered box
-   stays empty (nothing advances on numbers nobody entered), but an empty
-   80px box with no unit read as a fault, not a field. */
-function UnitCaption({ children }: { children: string }) {
+  /* `!`: the global input rule's own height wins over a plain class. The
+     figure someone typed is the heaviest thing here, and the one waiting to
+     be typed over is grey and light. */
+  "ds-input w-full min-w-0 min-h-16! text-center font-figure font-bold tabular-nums placeholder:font-normal placeholder:text-muted-foreground";
+/* A box says its unit straight after the figure, on the figure's line, and,
+   before anything is entered, shows the figure the dial points at as its
+   placeholder: an unanswered box stays empty (nothing advances on numbers
+   nobody entered), but an empty 80px box with no unit read as a fault, not
+   a field. The figure is drawn once more, unseen, to stand the unit beside
+   it, so the figure itself stays centred. In a box too narrow for both
+   (larger text, stone and pounds side by side) the unit goes under it. */
+function FigureBox({
+  figure,
+  unit,
+  className,
+  children,
+}: {
+  /** What the box shows: the text typed, or its placeholder. */
+  figure: string;
+  unit: string;
+  /** The figure's own size class, as the input has it. */
+  className: string;
+  children: ReactNode;
+}) {
   return (
-    <span
-      aria-hidden="true"
-      className="block text-center text-sm text-muted-foreground"
-    >
-      {children}
-    </span>
+    <div className="@container">
+      <div className="relative">
+        {children}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl @max-[9em]:hidden"
+        >
+          <span
+            className={cn(
+              "relative whitespace-pre font-figure font-bold tabular-nums",
+              className
+            )}
+          >
+            <span className="invisible">{figure}</span>
+            <span className="absolute left-full bottom-[0.32em] ml-[6px] font-sans text-base font-normal text-muted-foreground">
+              {unit}
+            </span>
+          </span>
+        </span>
+      </div>
+      <span
+        aria-hidden="true"
+        className="mt-1 hidden text-center text-sm text-muted-foreground @max-[9em]:block"
+      >
+        {unit}
+      </span>
+    </div>
   );
 }
 const numeric = (text: string) =>
@@ -204,43 +243,51 @@ export default function BodyInputs({
         </div>
         <div className="flex gap-3">
           <div className="flex-1 min-w-0">
-            <label className="block">
-              <span className="sr-only">
-                Weight ({weightUnit === "lbs" ? "lb" : weightUnit})
-              </span>
-              <input
-                inputMode="decimal"
-                className={cn(
-                  "ds-input",
-                  valueBaseClass,
-                  weightUnit === "st" ? "px-2 text-h1" : "text-display"
-                )}
-                value={weight}
-                placeholder={weightText(weightKg, weightUnit)}
-                aria-invalid={!weightValid}
-                aria-describedby={!weightValid ? weightErrorId : undefined}
-                onChange={(event) => editWeight(event.target.value, pounds)}
-              />
-            </label>
-            <UnitCaption>
-              {weightUnit === "lbs" ? "lb" : weightUnit}
-            </UnitCaption>
+            <FigureBox
+              figure={weight || weightText(weightKg, weightUnit)}
+              unit={weightUnit === "lbs" ? "lb" : weightUnit}
+              className={weightUnit === "st" ? "text-h1" : "text-display"}
+            >
+              <label className="block">
+                <span className="sr-only">
+                  Weight ({weightUnit === "lbs" ? "lb" : weightUnit})
+                </span>
+                <input
+                  inputMode="decimal"
+                  className={cn(
+                    "ds-input",
+                    valueBaseClass,
+                    weightUnit === "st" ? "px-2 text-h1" : "text-display"
+                  )}
+                  value={weight}
+                  placeholder={weightText(weightKg, weightUnit)}
+                  aria-invalid={!weightValid}
+                  aria-describedby={!weightValid ? weightErrorId : undefined}
+                  onChange={(event) => editWeight(event.target.value, pounds)}
+                />
+              </label>
+            </FigureBox>
           </div>
           {weightUnit === "st" && (
             <div className="flex-1 min-w-0">
-              <label className="block">
-                <span className="sr-only">Pounds</span>
-                <input
-                  inputMode="decimal"
-                  className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
-                  value={pounds}
-                  placeholder={String(kgToStonePounds(weightKg).pounds)}
-                  aria-invalid={!weightValid}
-                  aria-describedby={!weightValid ? weightErrorId : undefined}
-                  onChange={(event) => editWeight(weight, event.target.value)}
-                />
-              </label>
-              <UnitCaption>lb</UnitCaption>
+              <FigureBox
+                figure={pounds || String(kgToStonePounds(weightKg).pounds)}
+                unit={"lb"}
+                className={"text-h1"}
+              >
+                <label className="block">
+                  <span className="sr-only">Pounds</span>
+                  <input
+                    inputMode="decimal"
+                    className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
+                    value={pounds}
+                    placeholder={String(kgToStonePounds(weightKg).pounds)}
+                    aria-invalid={!weightValid}
+                    aria-describedby={!weightValid ? weightErrorId : undefined}
+                    onChange={(event) => editWeight(weight, event.target.value)}
+                  />
+                </label>
+              </FigureBox>
             </div>
           )}
         </div>
@@ -303,41 +350,51 @@ export default function BodyInputs({
         </div>
         <div className="flex gap-3">
           <div className="flex-1 min-w-0">
-            <label className="block">
-              <span className="sr-only">Height ({heightUnit})</span>
-              <input
-                inputMode="decimal"
-                enterKeyHint={heightUnit === "ft" ? "next" : "done"}
-                className={cn(
-                  "ds-input",
-                  valueBaseClass,
-                  heightUnit === "ft" ? "px-2 text-h1" : "text-display"
-                )}
-                value={height}
-                placeholder={heightText(heightCm, heightUnit)}
-                aria-invalid={!heightValid}
-                aria-describedby={!heightValid ? heightErrorId : undefined}
-                onChange={(event) => editHeight(event.target.value, inches)}
-              />
-            </label>
-            <UnitCaption>{heightUnit}</UnitCaption>
+            <FigureBox
+              figure={height || heightText(heightCm, heightUnit)}
+              unit={heightUnit}
+              className={heightUnit === "ft" ? "text-h1" : "text-display"}
+            >
+              <label className="block">
+                <span className="sr-only">Height ({heightUnit})</span>
+                <input
+                  inputMode="decimal"
+                  enterKeyHint={heightUnit === "ft" ? "next" : "done"}
+                  className={cn(
+                    "ds-input",
+                    valueBaseClass,
+                    heightUnit === "ft" ? "px-2 text-h1" : "text-display"
+                  )}
+                  value={height}
+                  placeholder={heightText(heightCm, heightUnit)}
+                  aria-invalid={!heightValid}
+                  aria-describedby={!heightValid ? heightErrorId : undefined}
+                  onChange={(event) => editHeight(event.target.value, inches)}
+                />
+              </label>
+            </FigureBox>
           </div>
           {heightUnit === "ft" && (
             <div className="flex-1 min-w-0">
-              <label className="block">
-                <span className="sr-only">Inches</span>
-                <input
-                  inputMode="decimal"
-                  enterKeyHint="done"
-                  className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
-                  value={inches}
-                  placeholder={String(Math.round(heightCm / 2.54) % 12)}
-                  aria-invalid={!heightValid}
-                  aria-describedby={!heightValid ? heightErrorId : undefined}
-                  onChange={(event) => editHeight(height, event.target.value)}
-                />
-              </label>
-              <UnitCaption>in</UnitCaption>
+              <FigureBox
+                figure={inches || String(Math.round(heightCm / 2.54) % 12)}
+                unit={"in"}
+                className={"text-h1"}
+              >
+                <label className="block">
+                  <span className="sr-only">Inches</span>
+                  <input
+                    inputMode="decimal"
+                    enterKeyHint="done"
+                    className={cn("ds-input", valueBaseClass, "px-2 text-h1")}
+                    value={inches}
+                    placeholder={String(Math.round(heightCm / 2.54) % 12)}
+                    aria-invalid={!heightValid}
+                    aria-describedby={!heightValid ? heightErrorId : undefined}
+                    onChange={(event) => editHeight(height, event.target.value)}
+                  />
+                </label>
+              </FigureBox>
             </div>
           )}
         </div>

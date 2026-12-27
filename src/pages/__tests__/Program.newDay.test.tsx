@@ -35,6 +35,8 @@ import {
   resetFirestore,
   seedFirestore,
 } from "@/test/firestoreHarness";
+import { FIRST_LIFT_STEP, FIRST_WEIGHT_NOTE } from "@/lib/homeHero";
+import { rememberedTrainCard } from "@/lib/trainCardMemory";
 import { WORKOUT } from "@/test/journeyScreens";
 
 vi.mock("firebase/firestore");
@@ -353,6 +355,44 @@ describe("Train on a new day", () => {
   });
 });
 
+describe("Train's photograph card", () => {
+  it("says a first session's step, and not the weight the list's first row has", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    renderTrain("/program?day=0");
+    await screen.findByRole("button", { name: WORKOUT.start });
+    const card = document.querySelector<HTMLElement>("[data-session-photo]")!;
+    const [first] = plan.workouts[0].exercises;
+    expect(card).toHaveTextContent(
+      first.weight > 0 ? FIRST_WEIGHT_NOTE : FIRST_LIFT_STEP
+    );
+    expect(card).not.toHaveTextContent(first.name);
+    expect(screen.getByText(first.name)).toBeInTheDocument();
+  });
+
+  it("is remembered as the card this weekday opens on, for the placeholder next time", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.set(plan);
+    // A linked day is not the day Train opens on.
+    renderTrain("/program?day=0");
+    await screen.findByRole("button", { name: WORKOUT.start });
+    expect(rememberedTrainCard({ uid: "u1" }, 3)).toBe("short");
+    expect(localStorage.getItem("tropos.train.card.3:u1")).toBeNull();
+    cleanup();
+
+    // Wednesday (3) is a run day of this plan.
+    renderTrain();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-session-photo="run"]')
+      ).not.toBeNull()
+    );
+    expect(rememberedTrainCard({ uid: "u1" }, 3)).toBe("tall");
+  });
+});
+
 /* The owner's recording, 1 December 2026: the day's card and its rows were
    two siblings keyed by the day both, and React never took the first away,
    so each day picked left the last day's card above the new one. */
@@ -425,7 +465,7 @@ describe("Train's lighter-week offer on a later visit", () => {
       : (JSON.parse(record) as { week: string; reason: string });
   };
   const offer = () =>
-    screen.queryByRole("region", { name: "Lighter week suggested" });
+    screen.queryByRole("button", { name: "Consider a lighter week" });
 
   /** Train open on the plan's first week, the read as the test left it. */
   async function openTrain(at = "/program?day=0") {
@@ -442,7 +482,8 @@ describe("Train's lighter-week offer on a later visit", () => {
     perf.set(UNREAD);
     await openTrain();
     expect(offer()).not.toBeNull();
-    expect(screen.getByText(REMEMBERED)).toBeInTheDocument();
+    fireEvent.click(offer()!);
+    expect(await screen.findByText(REMEMBERED)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Take a lighter week" })
     ).toBeInTheDocument();
@@ -453,9 +494,10 @@ describe("Train's lighter-week offer on a later visit", () => {
     perf.set(UNREAD);
     await openTrain("/program?tab=run");
     expect(
-      await screen.findByRole("region", { name: "Lighter week suggested" })
+      await screen.findByRole("button", { name: "Consider a lighter week" })
     ).toBeInTheDocument();
-    expect(screen.getByText(REMEMBERED)).toBeInTheDocument();
+    fireEvent.click(offer()!);
+    expect(await screen.findByText(REMEMBERED)).toBeInTheDocument();
   });
 
   it("keeps it in place when the read agrees, with the sentence the read gives", async () => {
@@ -466,11 +508,12 @@ describe("Train's lighter-week offer on a later visit", () => {
     act(() => perf.set(answered([FLAGGED])));
     // The same banner, not one taken away and put back.
     expect(offer()).toBe(drawn);
-    expect(screen.queryByText(REMEMBERED)).toBeNull();
+    fireEvent.click(drawn!);
     const now = kept();
     expect(now?.week).toBe("w1");
     expect(now?.reason).not.toBe(REMEMBERED);
-    expect(within(drawn!).getByText(now!.reason)).toBeInTheDocument();
+    expect(await screen.findByText(now!.reason)).toBeInTheDocument();
+    expect(screen.queryByText(REMEMBERED)).toBeNull();
   });
 
   it("closes it and forgets it when the read withdraws it", async () => {
@@ -505,10 +548,9 @@ describe("Train's lighter-week offer on a later visit", () => {
     remember();
     perf.set(UNREAD);
     await openTrain();
+    fireEvent.click(offer()!);
     fireEvent.click(
-      screen.getByRole("button", {
-        name: "Dismiss the lighter week suggestion",
-      })
+      await screen.findByRole("button", { name: "Not this week" })
     );
     await waitFor(() => expect(offer()).toBeNull());
     expect(kept()).toBeNull();
@@ -593,10 +635,9 @@ describe("Train — pull to refresh", () => {
     const { container } = renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
 
-    fireEvent.click(screen.getByRole("button", { name: "More options" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Reorder exercises/i })
-    );
+    // The session's own menu is the one place its order is changed.
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Reorder/i }));
     await screen.findByRole("button", { name: "Done", hidden: true });
 
     const shell = container.querySelector(
@@ -637,8 +678,8 @@ describe("Train — historical week read-only guard", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /Add exercise/i })).toBeNull();
 
-    // Header overflow menu must not offer Reorder exercises on past weeks
-    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    // Nor the session's own menu, which holds Reorder
+    expect(screen.queryByRole("button", { name: "Manage session" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /Reorder exercises/i })
     ).toBeNull();
@@ -816,7 +857,7 @@ describe("Train — an easier week offered to a runner", () => {
     await openRunDay();
     await waitFor(() => expect(nudge()).not.toBeNull());
     expect(
-      screen.queryByRole("region", { name: "Lighter week suggested" })
+      screen.queryByRole("button", { name: "Consider a lighter week" })
     ).toBeNull();
   });
 
@@ -827,7 +868,7 @@ describe("Train — an easier week offered to a runner", () => {
     );
     perf.set({ loading: true, failed: false, weeks: [] });
     await openRunDay();
-    await screen.findByRole("region", { name: "Lighter week suggested" });
+    await screen.findByRole("button", { name: "Consider a lighter week" });
     await act(() => flushSnapshots());
     expect(nudge()).toBeNull();
     // The read takes the offer back, and the nudge has its turn.

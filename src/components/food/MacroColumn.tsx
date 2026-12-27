@@ -1,6 +1,7 @@
 import { DURATION_BASE, EASE_DRAWER, EASE_OUT } from "@/lib/motion";
-import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
+import { useEffect, useRef } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { MACRO_ICON } from "@/components/icons/macroIcons";
 import { SkeletonText } from "@/components/LoadingSkeleton";
 import {
   m,
@@ -23,27 +24,18 @@ import type { CalorieRingMode } from "./CalorieRing";
 
 export type MacroColumnKey = "protein" | "carbs" | "fat";
 
-// Accepts lucide-react icons and our own custom SVG icons (e.g. Avocado)
-// via a shared shape. Both export a component that takes SVG props,
-// className, and strokeWidth.
-type IconComponent = ComponentType<
-  SVGProps<SVGSVGElement> & { strokeWidth?: number | string }
->;
+/** Every macro's bar is the one food orange, the calorie wheel's: words and
+ *  marks tell the three apart (DESIGN_GUIDE section 2). */
+const FILL = "hsl(var(--nutrition))";
 
 interface MacroColumnProps {
   macroKey: MacroColumnKey;
   /** Optional 0-based column index for the left-to-right mode-flip ripple. */
   swapIndex?: number;
-  Icon: IconComponent;
   consumed: number;
   target: number;
   /** The macro's name, as said: "Protein". */
   label: string;
-  /** The macro's colour, for its bar (and icon fallback). */
-  color: string;
-  /** Optional AA-contrast colour override for the macro glyph icon (e.g.
-   *  `useMacroPalette().icon.*` so yellow Carbs icons clear 3:1+ on light cards). */
-  iconColor?: string;
   /** Display mode — "left" shows remaining, "eaten" shows what's logged */
   mode: CalorieRingMode;
   /** Forward-compat tap hook (no-op for phase 1) */
@@ -61,10 +53,10 @@ interface MacroColumnProps {
    * figure with its word beside it, then a thin bar. Three of them make
    * one row under the calorie wheel.
    *
-   * "tile" is the centred form on a card. "compact" is that tile at
-   * the size Home's food card draws it, on a tinted tile beside the calorie ring: a smaller
-   * icon and number, the 12px labels unchanged, and a bar track that
-   * shows on the tint.
+   * "tile" is the centred form on a card. "compact" is Home's food card's,
+   * beside the calorie ring: the name leads with a small icon, as the Water
+   * and Weight tiles under it do, then the figure, its word and the bar.
+   * The name was the last of five rows, 38 px under its number.
    */
   size?: "tile" | "compact" | "row";
   /** When the calorie wheel beside/above already states "kcal logged",
@@ -108,8 +100,14 @@ const barClass = (size: MacroSize) =>
         : "h-1.5 mt-2.5"
   );
 const iconClass = (size: MacroSize) =>
-  size === "row" ? "size-4" : size === "compact" ? "size-5" : "size-6";
-const nameClass = (size: MacroSize) => (size === "compact" ? "mt-1.5" : "mt-2");
+  size === "row"
+    ? "size-4"
+    : size === "compact"
+      ? "size-3.5 @max-[3.9em]:hidden"
+      : "size-6";
+/** Home's name line. The icon gives its room to the name in a column too
+ *  narrow for both (a 320 pt phone, or larger text). */
+const COMPACT_NAME = "flex max-w-full items-center justify-center gap-1";
 
 /**
  * A tile's place while the day's meals are read: the tile's own lines in
@@ -129,12 +127,26 @@ export function MacroColumnPlaceholder({
       className="flex min-w-0 flex-1 flex-col items-center text-center"
     >
       <div aria-hidden="true" className="contents">
-        <span
-          className={cn(
-            "ds-skeleton rounded-md bg-muted dark:bg-muted/60",
-            iconClass(size)
-          )}
-        />
+        {size === "compact" ? (
+          <span className={COMPACT_NAME}>
+            <span
+              className={cn(
+                "ds-skeleton shrink-0 rounded-md bg-muted dark:bg-muted/60",
+                iconClass(size)
+              )}
+            />
+            <SectionLabel>
+              <SkeletonText>{label}</SkeletonText>
+            </SectionLabel>
+          </span>
+        ) : (
+          <span
+            className={cn(
+              "ds-skeleton rounded-md bg-muted dark:bg-muted/60",
+              iconClass(size)
+            )}
+          />
+        )}
         <div className="flex flex-col items-center">
           <p className={figureClass(size)}>
             <SkeletonText>00</SkeletonText>
@@ -150,9 +162,11 @@ export function MacroColumnPlaceholder({
             "ds-skeleton bg-muted dark:bg-muted/60"
           )}
         />
-        <SectionLabel className={nameClass(size)}>
-          <SkeletonText>{label}</SkeletonText>
-        </SectionLabel>
+        {size === "tile" && (
+          <SectionLabel className="mt-2">
+            <SkeletonText>{label}</SkeletonText>
+          </SectionLabel>
+        )}
       </div>
     </div>
   );
@@ -161,12 +175,9 @@ export function MacroColumnPlaceholder({
 export default function MacroColumn({
   macroKey,
   swapIndex,
-  Icon,
   consumed,
   target,
   label,
-  color,
-  iconColor,
   mode,
   onTap = () => {},
   numberDurationSec = 0.6,
@@ -177,6 +188,7 @@ export default function MacroColumn({
 }: MacroColumnProps) {
   const compact = size === "compact";
   const row = size === "row";
+  const Icon = MACRO_ICON[macroKey];
   const framerReduce = useFramerReducedMotion();
   const reduce = framerReduce === true;
   const settled = reduce || !drawIn;
@@ -240,9 +252,10 @@ export default function MacroColumn({
   /* The tile's words as drawn, for the start of its name: the figure as
      `AnimatedNumber` settles on it, with its "g". */
   const figureWords = `${Math.round(displayValue).toLocaleString()}g`;
-  const shownWords = row
-    ? `${label} ${figureWords} ${displayLabel}`
-    : `${figureWords} ${displayLabel} ${label}`;
+  const shownWords =
+    row || compact
+      ? `${label} ${figureWords} ${displayLabel}`
+      : `${figureWords} ${displayLabel} ${label}`;
 
   // Food7 (audit #34 — calm the loudest screen): the macro hue lives ONLY
   // on the progress bar (the icon went grey on 28 November 2026, see the
@@ -257,8 +270,6 @@ export default function MacroColumn({
   // made the hero read as a failure state even though "over carbs by 10g"
   // isn't a failure. Over-target is communicated by the "over" label + the
   // tertiary "X / Yg" row + the overshoot overlay. No red, no amber.
-  const overColor = color;
-
   // Pulse-once-on-cross: compare current consumed against previous, fire a
   // one-shot opacity pulse via an imperative animate() call on a MotionValue.
   // No setState → avoids react-hooks/set-state-in-effect lint rule.
@@ -367,14 +378,8 @@ export default function MacroColumn({
       style={{ scale: iconScale }}
     >
       <Icon
+        filled
         className={cn("relative text-muted-foreground", iconClass(size))}
-        style={
-          iconColor && iconColor !== "hsl(var(--muted-foreground))"
-            ? { color: iconColor }
-            : undefined
-        }
-        strokeWidth={2}
-        aria-hidden="true"
       />
     </m.span>
   );
@@ -453,8 +458,13 @@ export default function MacroColumn({
           width redrew the tile every frame while Food's wheel was
           drawing in beside it. */}
       <m.div
-        className="h-full w-full rounded-full progress-fill-sheen"
-        style={{ background: overColor, opacity: pulseOpacity }}
+        className={cn(
+          "h-full w-full rounded-full",
+          // A 4px line has no room for a highlight; the wheel and the
+          // week bars beside it carry none.
+          !row && "progress-fill-sheen"
+        )}
+        style={{ background: FILL, opacity: pulseOpacity }}
         initial={{ x: settled ? slid(barFillPct) : "-100%" }}
         animate={{ x: slid(barFillPct) }}
         transition={{
@@ -467,9 +477,12 @@ export default function MacroColumn({
           rather than racing the base bar. */}
       {isOver && (
         <m.div
-          className="absolute inset-0 rounded-full progress-fill-sheen"
+          className={cn(
+            "absolute inset-0 rounded-full",
+            !row && "progress-fill-sheen"
+          )}
           style={{
-            background: overColor,
+            background: FILL,
             filter: "brightness(0.65) saturate(1.2)",
             opacity: pulseOpacity,
           }}
@@ -493,7 +506,7 @@ export default function MacroColumn({
       data-macro={macroKey}
       onClick={onTap}
       /* Starts with the tile's words in the order they are drawn
-         ("78g left Protein", or "Protein 78g left" as a row): Voice
+         ("Protein 78g left", or "78g left Protein" on the tile): Voice
          Control is spoken to with the words on the screen, so every one
          of them is in the name, first (WCAG 2.5.3, Label in Name). The
          figure is the one `AnimatedNumber` settles on. Then what a
@@ -566,7 +579,14 @@ export default function MacroColumn({
         </>
       ) : (
         <>
-          {icon}
+          {compact ? (
+            <span className={COMPACT_NAME}>
+              {icon}
+              <SectionLabel>{label}</SectionLabel>
+            </span>
+          ) : (
+            icon
+          )}{" "}
           {/* The figure and its word snap together directionally on the
               left and logged switch, in step with the wheel (`SwapFade`). */}
           <SwapFade
@@ -591,11 +611,8 @@ export default function MacroColumn({
             )}
           </SwapFade>{" "}
           {bar}
-          {/* Macro label — intentionally muted (same tone as the
-              `X / Yg` ratio line above) so the card's colour identity is
-              carried by the icon + big number + progress bar, not duplicated
-              four times. The label is a caption, not a headline. */}
-          <SectionLabel className={nameClass(size)}>{label}</SectionLabel>
+          {/* The tile's name is a caption, in the grey of the lines above. */}
+          {!compact && <SectionLabel className="mt-2">{label}</SectionLabel>}
         </>
       )}
     </button>

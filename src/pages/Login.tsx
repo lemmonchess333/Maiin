@@ -9,9 +9,10 @@ import { readString, remove } from "@/lib/localStore";
 import { cancelSetupSave } from "@/lib/setupSave";
 import { pendingEmailChange } from "@/lib/emailChangeNote";
 import { hasSignedInOnThisDevice } from "@/lib/auth";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { IconButton } from "@/components/ui/IconButton";
+import BackButton from "@/components/ui/BackButton";
+import { INLINE_LINK } from "@/components/auth/inlineLink";
 import { hasFreshSignedOutDraft } from "@/lib/signedOutDraft";
 import InviteNote from "@/components/onboarding/InviteNote";
 import AuthLockup from "@/components/auth/AuthLockup";
@@ -111,7 +112,7 @@ export default function Login() {
           <AuthLockup className="welcome-lockup text-stage-foreground" />
           <div className="welcome-copy">
             <div>
-              <h1 className="text-h2 font-extrabold leading-[1.12] tracking-tight text-stage-foreground text-balance">
+              <h1 className="text-h2 font-extrabold text-stage-foreground text-balance">
                 Your training and food, planned together
               </h1>
               <p className="mt-1.5 text-sm text-stage-foreground/80">
@@ -133,7 +134,7 @@ export default function Login() {
               <Button
                 variant="neutral"
                 fullWidth
-                size="md"
+                size="lg"
                 className="bg-stage-foreground text-stage hover:bg-stage-foreground/90 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
                 onClick={startSetup}
               >
@@ -176,17 +177,16 @@ export default function Login() {
       <div className="ds-auth-page ds-page-stack">
         {/* The lockup, then the heading at the foot of the lifter. */}
         <div className="signin-head">
-          <div className="-ml-2 mb-1">
-            <IconButton
+          <div className="mb-1">
+            <BackButton
               aria-label="Back to welcome"
               onClick={() => setView("welcome")}
-              icon={<ArrowLeft className="size-5 text-foreground" />}
             />
           </div>
           <div className="signin-row">
             <AuthLockup />
             <SignInFigure />
-            <h1 className="signin-heading text-h1 font-extrabold leading-[1.1] tracking-tight text-foreground text-balance">
+            <h1 className="signin-heading text-h1 font-extrabold text-foreground text-balance">
               Welcome back
             </h1>
           </div>
@@ -231,11 +231,7 @@ export default function Login() {
             (A6). */}
         <p className="text-center text-sm text-muted-foreground">
           Don’t have an account?{" "}
-          <button
-            type="button"
-            onClick={startSetup}
-            className="inline-flex items-center align-middle min-h-[44px] px-2 -my-3 font-semibold link-inline hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
-          >
+          <button type="button" onClick={startSetup} className={INLINE_LINK}>
             Get started
           </button>
         </p>

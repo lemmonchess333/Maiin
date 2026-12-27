@@ -1,3 +1,4 @@
+import { keepHyphens } from "@/utils/formatters";
 import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -70,7 +71,9 @@ export default function PersonalTargetCard({
           icon={<X className="size-4" aria-hidden="true" />}
         />
       </div>
-      <p className="mt-1 text-sm text-foreground text-pretty">{words.line}</p>
+      <p className="mt-1 text-sm text-foreground text-pretty">
+        {keepHyphens(words.line)}
+      </p>
       <p className="mt-1 text-xs text-muted-foreground text-pretty">
         {words.pro}
       </p>

@@ -58,7 +58,7 @@ interface FoodComposerCardProps {
   showSuggestions: boolean;
   suggestions: FoodSuggestion[];
   offResults: OFFResult[];
-  /** F2d PR 4: "Your pantry" matches at the top of the dropdown.
+  /** F2d PR 4: "My foods" matches at the top of the dropdown.
    *  Gate-OFF substring search across the user's full favourites
    *  collection — typing 2+ chars is intent enough; no graduation
    *  filter here. Max 3 enforced upstream. */
@@ -167,7 +167,6 @@ function FoodComposerCard({
 
   return (
     <div
-      className="pb-2"
       onFocus={cancelBlur}
       onBlur={(event) => {
         // Tab moves through the send/scan controls to suggestion rows.

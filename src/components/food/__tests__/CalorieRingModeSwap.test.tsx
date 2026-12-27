@@ -31,7 +31,6 @@ vi.mock("@/hooks/useReducedMotion", () => ({
 
 import CalorieRing, { type CalorieRingMode } from "../CalorieRing";
 import MacroColumn from "../MacroColumn";
-import { Beef } from "lucide-react";
 
 afterEach(cleanup);
 
@@ -86,11 +85,9 @@ function Food({ calories, protein }: { calories: number; protein: number }) {
       <MacroColumn
         size="row"
         macroKey="protein"
-        Icon={Beef}
         consumed={protein}
         target={150}
         label="Protein"
-        color="currentColor"
         mode={mode}
         onTap={toggle}
         numberDurationSec={0.3}

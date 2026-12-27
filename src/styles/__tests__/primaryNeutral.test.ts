@@ -113,7 +113,7 @@ describe("links", () => {
     ["src/components/home/WeeklyReviewEntry.tsx", "link-standalone"],
     ["src/features/streaks/BadgeShelf.tsx", "link-standalone"],
     ["src/components/social/views/FeedView.tsx", "link-standalone"],
-    ["src/pages/Login.tsx", "link-inline"],
+    ["src/components/auth/inlineLink.ts", "link-inline"],
   ])("%s takes %s", (file, cls) => {
     expect(read(file)).toContain(cls);
   });

@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
+import { groupTextRe } from "@/test/localeGrouping";
 
 const h = vi.hoisted(() => ({
   workouts: [] as unknown[],
@@ -29,7 +30,7 @@ vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("framer-motion", () => {
   const div = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
-    m: { div },
+    m: { div, header: div },
     motion: { div },
     AnimatePresence: ({ children }: { children?: ReactNode }) => (
       <>{children}</>
@@ -97,12 +98,15 @@ async function open(name = "Bench Press") {
 function chart() {
   return JSON.parse(screen.getByTestId("exercise-chart").textContent ?? "{}");
 }
-function select(metric: string) {
-  const label = metric === "1RM" ? "Est. 1RM" : metric;
-  fireEvent.click(
-    screen.queryByRole("radio", { name: label }) ??
-      screen.getByRole("button", { name: metric })
-  );
+/** The row under the chart holds the all-time bests, and picks what the
+ *  chart draws. */
+const METRIC_NAME = {
+  "1RM": /^Best est\. max /,
+  "Max weight": /^Heaviest /,
+  Volume: /^Most volume /,
+};
+function select(metric: keyof typeof METRIC_NAME) {
+  fireEvent.click(screen.getByRole("radio", { name: METRIC_NAME[metric] }));
 }
 
 describe("charts older than 3 months are Pro (whole-app grill Q84)", () => {
@@ -147,20 +151,22 @@ describe("exercise chart metric records", () => {
     ]);
   });
 
-  it("counts every matching exercise entry and marks volume records independently of estimated strength", async () => {
+  it("counts every matching exercise entry and marks the one volume best apart from estimated strength", async () => {
     await open();
     select("Volume");
     expect(chart().data.map((p: { value: number }) => p.value)).toEqual([
       450, 760, 1237.5,
     ]);
+    // One gold point, on the best that stands: a session that was the best
+    // on its day and has been passed since is not one.
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
-      true,
+      false,
+      false,
       true,
     ]);
     select("1RM");
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
+      false,
       false,
       true,
     ]);
@@ -184,7 +190,7 @@ describe("exercise chart metric records", () => {
     ];
     await open("Push-Ups");
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
+      false,
       false,
       true,
     ]);
@@ -205,7 +211,7 @@ describe("exercise chart metric records", () => {
       40, 35, 45,
     ]);
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
-      true,
+      false,
       false,
       true,
     ]);
@@ -234,15 +240,46 @@ describe("exercise chart metric records", () => {
     const group = screen.getByRole("radiogroup", {
       name: "Progression metric",
     });
-    const estimate = within(group).getByRole("radio", { name: "Est. 1RM" });
+    const estimate = within(group).getByRole("radio", {
+      name: METRIC_NAME["1RM"],
+    });
     expect(estimate).toHaveAttribute("aria-checked", "true");
     estimate.focus();
     fireEvent.keyDown(estimate, { key: "End" });
-    const volume = within(group).getByRole("radio", { name: "Volume" });
+    const volume = within(group).getByRole("radio", {
+      name: METRIC_NAME.Volume,
+    });
     expect(volume).toHaveFocus();
     expect(volume).toHaveAttribute("aria-checked", "true");
-    await waitFor(() =>
-      expect(chart().data.every((p: { isPR: boolean }) => p.isPR)).toBe(true)
+    await waitFor(() => expect(chart().metricLabel).toBe("Volume"));
+  });
+
+  it("leads with the latest session's figure for the chosen metric, and keeps the bests in the row", async () => {
+    await open();
+    select("Max weight");
+    expect(screen.getByTestId("exercise-figure")).toHaveTextContent(
+      new RegExp(`^${groupTextRe(82.5)} kg$`)
     );
+    // 100 kg, 120 days ago: outside the range, and still the heaviest.
+    expect(
+      screen.getByRole("radio", { name: "Heaviest 100 kg" })
+    ).toBeChecked();
+  });
+
+  it("offers only loads the bar can take for a share of the best max", async () => {
+    h.workouts = [session("one", 3, 80, 8), session("two", 1, 80, 8)];
+    await open();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Weights for your level" })
+    );
+    // An 80 kg set of 8 is a 101.3 kg max: 95% of it is 96.27 kg, which no
+    // pair of plates makes.
+    const loads = screen
+      .getAllByText(/^\d+(\.\d+)? kg$/)
+      .map((node) => parseFloat(node.textContent ?? ""));
+    expect(loads).toEqual(
+      expect.arrayContaining([95, 90, 85, 80, 75, 70, 65, 60])
+    );
+    expect(loads.every((load) => load % 2.5 === 0)).toBe(true);
   });
 });

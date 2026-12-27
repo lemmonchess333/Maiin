@@ -1,20 +1,19 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Heart,
   MessageCircle,
   UserPlus,
   UserCheck,
-  Trophy,
   Bell,
   Users,
   HeartHandshake,
   ClipboardList,
-  Flame,
   Medal,
   CalendarClock,
   CalendarX,
+  type LucideIcon,
 } from "lucide-react";
+import { PropsIcon, type TroposIcon } from "@/components/icons/TroposIcons";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -28,6 +27,8 @@ import type {
 import { notificationTarget } from "@/lib/notificationTarget";
 import { useFollowRequests } from "@/hooks/useFollowRequests";
 import FollowRequestAnswer from "@/components/social/FollowRequestAnswer";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * The in-app notification tray (kudos / comment / follow / milestone).
@@ -46,16 +47,16 @@ import FollowRequestAnswer from "@/components/social/FollowRequestAnswer";
 
 const TYPE_ICON: Record<
   NotificationType,
-  { Icon: typeof Heart; color: string }
+  { Icon: LucideIcon | TroposIcon; color: string }
 > = {
-  kudos: { Icon: Heart, color: THEME.chrome.text },
+  kudos: { Icon: PropsIcon, color: THEME.chrome.text },
   comment: { Icon: MessageCircle, color: THEME.chrome.text },
   follow: { Icon: UserPlus, color: THEME.chrome.text },
   follow_request: { Icon: UserPlus, color: THEME.chrome.text },
   follow_accepted: { Icon: UserCheck, color: THEME.chrome.text },
-  challenge_milestone: { Icon: Trophy, color: THEME.chrome.text },
+  challenge_milestone: { Icon: Medal, color: THEME.chrome.text },
   circle_focus_backed: { Icon: Users, color: THEME.chrome.text },
-  circle_milestone: { Icon: Trophy, color: THEME.chrome.text },
+  circle_milestone: { Icon: Medal, color: THEME.chrome.text },
   circle_needs_support: { Icon: HeartHandshake, color: THEME.chrome.text },
   circle_joined: { Icon: UserPlus, color: THEME.chrome.text },
   circle_routine_shared: { Icon: ClipboardList, color: THEME.chrome.text },
@@ -65,7 +66,7 @@ const TYPE_ICON: Record<
   circle_handed_on: { Icon: Users, color: THEME.chrome.text },
   // SOC-P2g — space-post engagement, in neutral chrome like every other
   // social notification (coral is strictly reserved for running).
-  space_post_like: { Icon: Flame, color: THEME.chrome.text },
+  space_post_like: { Icon: PropsIcon, color: THEME.chrome.text },
   space_post_comment: { Icon: MessageCircle, color: THEME.chrome.text },
   invite_joined: { Icon: UserCheck, color: THEME.chrome.text },
   // Soc15 call 3: the league's result, in the chrome's colour as every
@@ -167,7 +168,7 @@ export default function NotificationsSheet({
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Notifications">
-      <div className="overflow-y-auto min-h-0 px-4 pb-6">
+      <div className="overflow-y-auto min-h-0 px-[16px] pb-6">
         {loading ? (
           <div className="flex justify-center py-10">
             <Spinner />
@@ -176,7 +177,7 @@ export default function NotificationsSheet({
           <EmptyState
             compact
             icon={Bell}
-            accent={THEME.warning}
+            accent="hsl(var(--warning))"
             headline="Notifications unavailable"
             sub="Couldn’t load your notifications. Check your connection and try again."
             action={
@@ -193,7 +194,7 @@ export default function NotificationsSheet({
             sub="Props and comments on your sessions, and news from your circles and spaces, show up here."
           />
         ) : (
-          <ul className="divide-y divide-border/40">
+          <ul>
             {items.map((n) => {
               const { Icon, color } = TYPE_ICON[n.type] ?? {
                 Icon: Bell,
@@ -204,7 +205,10 @@ export default function NotificationsSheet({
               return (
                 /* The answers sit beside the row's button, never in it;
                    at large text they wrap under it. */
-                <li key={n.id} className="flex flex-wrap items-center gap-x-3">
+                <li
+                  key={n.id}
+                  className="row-divider flex flex-wrap items-center gap-x-3 [--row-start:32px] [--row-end:0px]"
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -217,7 +221,10 @@ export default function NotificationsSheet({
                         navigate(target.to);
                       }
                     }}
-                    className="flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left active:scale-[0.99] transition-transform"
+                    className={cn(
+                      "flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left",
+                      PRESS_CARD
+                    )}
                   >
                     <Icon
                       className="size-5 shrink-0"

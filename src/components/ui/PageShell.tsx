@@ -184,11 +184,10 @@ export default function PageShell({
     window.scrollTo({ top: 0 });
   };
 
-  const titleClass =
-    "text-h1 leading-tight tracking-tight font-extrabold text-foreground";
+  const titleClass = "text-h1 font-extrabold text-foreground";
 
   /* Under the title row, which is the actions' 44pt and so already
-     leaves room below the title's 39, the line needs no gap of its own. */
+     leaves room below the title's 36, the line needs no gap of its own. */
   const subtitleGap = subtitleBelow ? "mt-0" : "mt-1";
   const subtitleLine =
     subtitle === undefined ? null : subtitleAlternates?.length ? (
@@ -222,15 +221,13 @@ export default function PageShell({
                   key="compact-page-header"
                   data-testid="compact-page-header"
                   initial={
-                    prefersReducedMotion
-                      ? false
-                      : { opacity: 0, y: -10, scale: 0.94 }
+                    prefersReducedMotion ? false : { opacity: 0, y: -10 }
                   }
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: -8, scale: 0.96 }
+                      : { opacity: 0, y: -8 }
                   }
                   transition={
                     prefersReducedMotion
@@ -300,13 +297,24 @@ export default function PageShell({
               </p>
             )}
             {lead !== undefined && <div>{lead}</div>}
-            <h1 ref={titleRef} className={titleHidden ? "sr-only" : titleClass}>
+            {/* The actions are 44px tall and a title's line 36, so beside
+                them the title stands in the same 44, on their centre line. */}
+            <h1
+              ref={titleRef}
+              className={
+                titleHidden
+                  ? "sr-only"
+                  : cn(titleClass, actions && "flex min-h-[44px] items-center")
+              }
+            >
               {title}
             </h1>
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
-            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+            /* A plain word that ends the row ends on the page's margin, as
+               the way back at the other end does; its padding hangs out. */
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>.ghost-word:last-child]:-mr-[16px]">
               {actions}
             </div>
           )}

@@ -6,6 +6,7 @@ import { toast } from "@/lib/toast";
 import { haptic } from "../../lib/haptic";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/utils";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 
 interface FollowButtonProps {
   targetUid: string;
@@ -120,12 +121,16 @@ export default function FollowButton({
       }
       aria-busy={showSpinner}
       className={cn(
-        "inline-flex items-center justify-center h-11 w-24 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 aria-disabled:opacity-50",
-        engaged
-          ? "bg-muted text-muted-foreground border border-border"
-          : /* Neutral (DS4 call 1): Follow is a generic action, and
-               purple means lifting and the brand. */
-            "bg-foreground text-background",
+        "inline-flex items-center justify-center h-11 w-24 rounded-xl text-xs font-medium",
+        PRESS_BUTTON,
+        disabled || refused
+          ? /* Cannot be pressed: the plain plate every other button turns to. */
+            "bg-foreground/8 text-muted-foreground active:scale-100"
+          : engaged
+            ? "bg-muted text-foreground border border-transparent dark:border-border dark:text-muted-foreground"
+            : /* Neutral (DS4 call 1): Follow is a generic action, and
+                 purple means lifting and the brand. */
+              "bg-foreground text-background",
         className
       )}
     >

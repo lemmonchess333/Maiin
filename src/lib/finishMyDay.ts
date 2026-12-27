@@ -29,6 +29,7 @@ import {
 } from "@/lib/dateHelpers";
 import { isFoodDay } from "@/lib/foodDay";
 import { foodKey, mealAsQuickAdd } from "@/lib/mealAsQuickAdd";
+import { describePortion } from "@/lib/mealPortion";
 import { mealLoggedAt, mealSlotFor } from "@/lib/mealSlots";
 import { isActiveMealDoc } from "@/lib/mealTotals";
 import type { DayBudget } from "@/lib/portionLeft";
@@ -269,16 +270,16 @@ export function finishGapText(gap: FinishGap): string {
     : `${calories} left`;
 }
 
-/** The portion as the diary will show it once logged ("1.5 × 1 bowl"),
- *  the same words `scaleQuickMeal` stores. A whole meal of several foods
+/** The portion as the diary's row says it once logged ("1.5 bowls",
+ *  `describePortion`), not the "1.5 × 1 bowl" it is stored as. A whole meal of several foods
  *  at one portion has none to show. */
 export function finishPortionText(suggestion: FinishSuggestion): string | null {
   const { food, portions } = suggestion;
-  if (portions === 1) return food.bundle ? null : food.portionSize;
-  return `${portions} × ${food.portionSize}`;
+  if (portions === 1 && food.bundle) return null;
+  return describePortion(`${portions} × ${food.portionSize}`);
 }
 
-/** A row's figures: "420 kcal · 32g protein · 1.5 × 1 bowl". */
+/** A row's figures: "420 kcal · 32g protein · 1.5 bowls". */
 export function finishRowText(suggestion: FinishSuggestion): string {
   const portion = finishPortionText(suggestion);
   return [

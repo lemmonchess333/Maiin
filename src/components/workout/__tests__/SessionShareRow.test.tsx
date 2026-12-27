@@ -184,9 +184,9 @@ describe("no saved answer: ask once", () => {
     ].map((name) => screen.getByRole("button", { name }));
     const classes = new Set(answers.map((b) => b.className));
     expect(classes.size).toBe(1);
-    // Secondary buttons are filled with the muted tone. On a muted card
-    // they had no edge at all, and read as three lines of text.
-    expect(answers[0]).toHaveClass("bg-muted");
+    // Secondary buttons take the quiet plate from the card they stand on. On
+    // a muted card they had no edge at all, and read as three lines of text.
+    expect(answers[0]).toHaveClass("bg-[var(--quiet-fill)]");
     expect(screen.getByRole("region", QUESTION)).toHaveClass("bg-card");
   });
 

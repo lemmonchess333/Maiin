@@ -53,8 +53,14 @@ import {
   type WeekAheadDay,
   type WeekAheadView,
 } from "@/lib/weekAhead";
-import { formatShortWeekday, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatWeekdayDayMonth,
+  joinFacts,
+} from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
+import RecapHero from "@/components/review/RecapHero";
+import SlideFoot from "@/components/review/SlideFoot";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { RaceDistance } from "@/features/program/programTypes";
 import MomentumCheckinCard from "./MomentumCheckinCard";
@@ -89,20 +95,32 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
-/** "5 sessions planned, 3 lifts and 2 runs": the recap's first-card form. */
-function plannedCaption(lifts: number | null, runs: number | null): string {
+/** What the week holds: "6 sessions" over "3 lifts and 3 runs", or one
+ *  sport's count alone. */
+function weekCount(
+  lifts: number | null,
+  runs: number | null
+): { value: number; noun: string; parts: string | null } {
+  const lift = plural(lifts ?? 0, "lift", "lifts");
+  const run = plural(runs ?? 0, "run", "runs");
   if (lifts !== null && runs !== null) {
-    return `${plural(lifts + runs, "session", "sessions")} planned, ${lifts} ${plural(lifts, "lift", "lifts")} and ${runs} ${plural(runs, "run", "runs")}`;
+    const value = lifts + runs;
+    return {
+      value,
+      noun: plural(value, "session", "sessions"),
+      parts: `${lifts} ${lift} and ${runs} ${run}`,
+    };
   }
-  if (lifts !== null) return `${plural(lifts, "lift", "lifts")} planned`;
-  return `${plural(runs ?? 0, "run", "runs")} planned`;
+  return lifts !== null
+    ? { value: lifts, noun: lift, parts: null }
+    : { value: runs ?? 0, noun: run, parts: null };
 }
 
 function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
   return (
-    <li className="flex min-h-11 items-start gap-3 py-2">
+    <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
           inside it. */}
       <p className="w-[3.5em] shrink-0 text-sm leading-snug">
@@ -157,8 +175,8 @@ function DayRow({ day }: { day: WeekAheadDay }) {
                   {day.run.name}
                   {day.run.dose && (
                     <span className="text-muted-foreground">
-                      {" "}
-                      · {day.run.dose}
+                      {"\u00A0· "}
+                      {day.run.dose}
                     </span>
                   )}
                 </span>
@@ -183,7 +201,13 @@ function WeekPlan({
   loading: boolean;
   className?: string;
 }) {
-  const { days, lifts, runs, liftOrder, planLine } = view;
+  const { days, lifts, liftOrder, planLine } = view;
+  /* A runner with no run plan has no count of runs, but the rows below
+     still draw the days they run: the figure counted the lifts alone over
+     a list that held both. */
+  const drawnRuns = days.filter((d) => d.run && !d.beforeStart).length;
+  const runs = view.runs ?? (drawnRuns > 0 ? drawnRuns : null);
+  const count = weekCount(lifts, runs);
   if (loading) {
     return (
       <div
@@ -201,30 +225,27 @@ function WeekPlan({
       {planLine && <p className="text-sm text-muted-foreground">{planLine}</p>}
       {lifts !== null || runs !== null ? (
         <div>
-          <p className="text-display font-extrabold leading-none font-figure tabular-nums text-foreground">
-            {(lifts ?? 0) + (runs ?? 0)}
-          </p>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {plannedCaption(lifts, runs)}
-          </p>
+          <RecapHero value={count.value} noun={count.noun}>
+            {count.parts}
+          </RecapHero>
+          {/* Lifts follow their order, not a weekday (ADR-0002): the order
+              is said once, as Train's plan says it. */}
+          {liftOrder.length > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Lifts in order: {joinFacts(liftOrder)}
+            </p>
+          )}
         </div>
       ) : (
         <p className="text-base text-muted-foreground">
           Train when it suits you. Log it and it counts.
         </p>
       )}
-      <ul aria-label="Your week" className="divide-y divide-border/60">
+      <ul aria-label="Your week">
         {days.map((day) => (
           <DayRow key={day.dateKey} day={day} />
         ))}
       </ul>
-      {/* Lifts follow their order, not a weekday (ADR-0002): the order is
-          said once, as Train's plan says it. */}
-      {liftOrder.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Lifts in order: {liftOrder.join(" · ")}
-        </p>
-      )}
     </div>
   );
 }
@@ -623,8 +644,8 @@ function WeekAgreement({
           ))}
         </div>
       )}
-      <div className="mt-6 space-y-6">{children}</div>
-      <div className="mt-auto pt-8">
+      <div className="mt-6 mb-6 space-y-6">{children}</div>
+      <SlideFoot>
         <Button
           variant="neutral"
           fullWidth
@@ -634,7 +655,7 @@ function WeekAgreement({
         >
           {open.length > 0 ? "Keep my plan" : "Looks good"}
         </Button>
-      </div>
+      </SlideFoot>
     </>
   );
 }
@@ -680,7 +701,7 @@ export default function WeekAheadEnding({
       {trainingWhy && !preview && (
         <div className="space-y-2">
           <SectionHeading size="compact">Why you train</SectionHeading>
-          <p className="text-lg font-semibold leading-snug text-foreground">
+          <p className="text-xl font-semibold text-foreground">
             &ldquo;{trainingWhy}&rdquo;
           </p>
           <p className="text-sm text-muted-foreground">
@@ -709,9 +730,7 @@ export default function WeekAheadEnding({
   return (
     <div className="flex flex-1 flex-col">
       {program.controller}
-      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-        The week ahead
-      </h2>
+      <h2 className="text-h1 font-extrabold text-foreground">The week ahead</h2>
       <WeekPlan view={view} loading={program.loading} className="mt-6" />
       <WeekAgreement
         program={program}

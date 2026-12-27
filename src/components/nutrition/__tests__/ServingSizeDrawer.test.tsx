@@ -40,23 +40,6 @@ vi.mock("vaul", () => ({
   },
 }));
 
-vi.mock("@/hooks/useMacroPalette", () => ({
-  useMacroPalette: () => ({
-    accent: {
-      nutrition: "#000",
-      protein: "#000",
-      carbs: "#000",
-      fat: "#000",
-    },
-    text: {
-      nutrition: "#000",
-      protein: "#000",
-      carbs: "#000",
-      fat: "#000",
-    },
-  }),
-}));
-
 import { ServingSizeDrawer } from "../ServingSizeDrawer";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
 
@@ -168,7 +151,8 @@ describe("ServingSizeDrawer — the quantity is typeable", () => {
 
   it("keeps servings as the unit for a food with a real serving size", () => {
     const onConfirm = open({ ...baseFood, unitConfidence: "high" as const });
-    expect(screen.getByText("servings")).toBeInTheDocument();
+    // "serving" at 1, as the diary says it.
+    expect(screen.getByText("serving")).toBeInTheDocument();
     expect(screen.getByLabelText("Servings")).toHaveValue("1");
     fireEvent.change(screen.getByLabelText("Servings"), {
       target: { value: "2.5" },

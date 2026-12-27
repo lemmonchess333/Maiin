@@ -152,7 +152,7 @@ describe("buildConsistencyCalendar", () => {
 
     expect(model.monthLabels.map((m) => m.label)).toEqual([
       "Aug",
-      "Sept",
+      "Sep",
       "Oct",
     ]);
     expect(model.monthLabels[0].weekIndex).toBe(1);

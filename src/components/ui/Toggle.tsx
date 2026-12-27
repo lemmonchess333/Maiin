@@ -171,7 +171,7 @@ export function Toggle({
         triggerFlip();
       }}
       className={cn(
-        "size-[44px] -my-[10px] shrink-0 flex items-center justify-center rounded-full touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed",
+        "w-[48px] h-[44px] -my-[8px] shrink-0 flex items-center justify-center rounded-full touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed",
         className
       )}
     >
@@ -180,27 +180,25 @@ export function Toggle({
       <span
         ref={trackRef}
         className={cn(
-          "w-[40px] h-[24px] rounded-full transition-colors duration-200 flex items-center px-[4px]",
-          checked
-            ? "bg-primary justify-end"
-            : // The off track's edge is the switch's boundary: 3:1 against
-              // the white card in light (muted-foreground/80), while the
-              // dark track already clears it with its own hairline.
-              "bg-muted border border-muted-foreground/80 dark:border-border justify-start"
+          "w-[48px] h-[28px] rounded-full transition-colors duration-200 flex items-center px-[3px]",
+          /* Off is a solid grey, 3:1 on the card and the page in both
+             themes, so the switch needs no outline: an outline means
+             "type here" (DESIGN_GUIDE §7). */
+          checked ? "bg-primary justify-end" : "bg-switch-off justify-start"
         )}
       >
         {/* On, the track is the text colour (DS10 call 1: a switch is
             chrome, and chrome is neutral) and the knob the colour that
             reads on it, white in light and the page in dark. Off, the
-            knob is white on the muted track in both themes. */}
+            knob is white on the grey track in both themes. */}
         <span
           ref={knobRef}
           data-pressed={pressed ? "true" : undefined}
           className={cn(
-            "size-[16px] rounded-full toggle-knob-glass",
+            "size-[22px] rounded-full toggle-knob-glass",
             checked
               ? "bg-primary-foreground"
-              : // eslint-disable-next-line no-restricted-syntax -- the off knob is white in BOTH themes; the muted track carries the theme.
+              : // eslint-disable-next-line no-restricted-syntax -- the off knob is white in BOTH themes; the track carries the theme.
                 "bg-white"
           )}
         />

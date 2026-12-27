@@ -61,11 +61,35 @@ describe("the words", () => {
       />
     );
     expect(read(container)).toBe(
-      "Run · 16 km · about 100 minLong 16KAbout 6:11 /kmYour confirmed easy paceStart run"
+      "Run · 16 km · about 100 minLong 16KAbout 6:11 /km · Your confirmed easy paceStart run"
     );
     expect(screen.getByRole("heading", { name: "Long 16K" })).toHaveClass(
       "photo-hero__title"
     );
+  });
+
+  it("keeps a short figure whole, and lets one wider than its line break", () => {
+    render(
+      <SessionHero
+        sport="run"
+        title="5K time trial"
+        meta={["about 50 min", "Z5 166–184 bpm"]}
+      />
+    );
+    const fact = (text: string) =>
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent === text &&
+          !el.querySelector("[data-meta-separator]")
+      );
+    expect(fact("about 50 min")).toHaveClass("whitespace-nowrap");
+    expect(fact("Z5 166–184 bpm")).toHaveClass("min-w-0");
+    expect(fact("Z5 166–184 bpm")).not.toHaveClass("whitespace-nowrap");
+    // After the zone, never inside the range.
+    expect(
+      screen.getAllByText((_, el) => el?.textContent === "166–184 bpm")[0]
+    ).toHaveClass("whitespace-nowrap");
   });
 
   it("always has a line above the name", () => {
@@ -156,6 +180,62 @@ describe("words on a photograph are dark-theme words in both themes", () => {
     expect(container.querySelector(".photo-hero__words")).toHaveClass(
       "dark",
       "on-photo"
+    );
+  });
+});
+
+/* Reduce Motion gives every element a 0.01 ms transition of every property,
+   so a value written just before the paint is drawn once at its old one. */
+describe("with Reduce Motion on, the photograph is in its place at once", () => {
+  const css = (path: string) =>
+    readFileSync(resolve(process.cwd(), path), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      ""
+    );
+  /** Each rule's selectors and declarations, innermost braces only. */
+  const rules = (text: string) =>
+    [...text.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
+      parts: selectors.split(",").map((s) =>
+        s
+          .trim()
+          .split(/[\s>]+/)
+          .at(-1)!
+      ),
+      body,
+    }));
+
+  it("moves nothing that usePhotoCover's measurements place", () => {
+    const placed = new Set(
+      rules(css("src/styles/components.css"))
+        .filter(({ body }) =>
+          /:[^;]*var\(--cover-(top|left|right|words)\b/.test(body)
+        )
+        .flatMap(({ parts }) => parts)
+        .map((part) => part.replace(/^:root|:not\([^)]*\)|--short|--card/g, ""))
+    );
+    expect(placed).toContain(".photo-hero::after");
+    expect(placed).toContain(".photo-hero__photo::before");
+    const animations = css("src/styles/animations.css");
+    const still = rules(
+      animations.slice(
+        animations.indexOf("@media (prefers-reduced-motion: reduce)")
+      )
+    )
+      .filter(({ body }) =>
+        body.includes("transition-property: none !important")
+      )
+      .flatMap(({ parts }) => parts);
+    for (const part of placed) expect(still).toContain(part);
+  });
+});
+
+describe("a distance in the name", () => {
+  it("stays with its unit when the name takes two lines", () => {
+    render(
+      <SessionHero sport="run" title="Long 12.4 mi with half marathon pace" />
+    );
+    expect(screen.getByRole("heading").textContent).toBe(
+      "Long 12.4\u00a0mi with half marathon pace"
     );
   });
 });

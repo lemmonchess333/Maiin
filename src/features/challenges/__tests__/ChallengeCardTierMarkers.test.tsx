@@ -127,10 +127,11 @@ describe("featured monthly progress units", () => {
     expect(screen.getByText("6 days")).toBeInTheDocument();
     expect(screen.getByText("12 days")).toBeInTheDocument();
     expect(screen.getByText("20 days")).toBeInTheDocument();
-    expect(screen.getByText("5 days")).toBeInTheDocument();
-    expect(screen.getByText(/You’re at/)).toHaveTextContent(
-      "You’re at 5 days · Bronze at 6 days"
+    // The person's own figure leads the header, with what is left under it.
+    expect(document.querySelector("[data-challenge-figure]")).toHaveTextContent(
+      "5 days"
     );
+    expect(screen.getByText("1 day to bronze")).toBeInTheDocument();
   });
 
   it("labels minute goals and floors fractional personal progress", () => {
@@ -149,10 +150,11 @@ describe("featured monthly progress units", () => {
     expect(screen.getByText("150 min")).toBeInTheDocument();
     expect(screen.getByText("300 min")).toBeInTheDocument();
     expect(screen.getByText("600 min")).toBeInTheDocument();
-    expect(screen.getByText("149 min")).toBeInTheDocument();
-    expect(screen.getByText(/You’re at/)).toHaveTextContent(
-      "You’re at 149 min · Bronze at 150 min"
+    // The person's own figure leads the header, with what is left under it.
+    expect(document.querySelector("[data-challenge-figure]")).toHaveTextContent(
+      "149 min"
     );
+    expect(screen.getByText("1 min to bronze")).toBeInTheDocument();
   });
 });
 
@@ -184,7 +186,9 @@ describe("tier labels at the extremes", () => {
       }),
       44
     );
-    expect(labelFor(groupText(15000)).className).toContain("-translate-x-1/2");
+    const label = labelFor(groupText(15000));
+    expect(label).toHaveClass("absolute", "right-1/2");
+    expect(label.className).not.toContain("translate-x");
   });
 
   it("leaves a mid-bar label centred on its threshold", () => {
@@ -199,7 +203,10 @@ describe("tier labels at the extremes", () => {
       }),
       44
     );
-    expect(labelFor(groupText(8000)).className).not.toContain("translate-x");
+    expect(labelFor(groupText(8000))).toHaveClass(
+      "left-1/2",
+      "-translate-x-1/2"
+    );
   });
 
   it("keeps the label on one line so it cannot wrap instead of clipping", () => {

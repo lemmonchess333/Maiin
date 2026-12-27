@@ -12,16 +12,18 @@
  *   1. The bar is read out of `src/assets/brand/app-icon.svg` by its id
  *      (`scripts/art/brand-mark.mjs`), the file every icon is rendered
  *      from.
- *   2. The ground colour is read out of the `.dark { --background }`
- *      token in `src/index.css`. The launch image's whole job is to hand
- *      over to the app's first real frame with nothing to flash through,
- *      so it has to be the SAME colour the app paints — not a hardcoded
- *      approximation of it. (`#121214` in DESIGN_GUIDE prose is the
- *      approximation; the token resolves a shade under it.)
+ *   2. The two grounds and the mark's two purples are read out of the
+ *      `--launch-*` tokens in `src/index.css`, which are the light and the
+ *      dark page's. The launch image's whole job is to hand over to the
+ *      app's first real frame with nothing to flash through, so each has to
+ *      be the SAME colour the app paints, not a hardcoded approximation.
  *
- * `coldStartChrome.test.ts` reads this image's corner pixel back and
- * pins it against the token, so a drift between the two converters here
- * and there is a test failure rather than an invisible mismatch.
+ * There are two images, one per appearance, and iOS shows the one the
+ * phone is set to: a new account follows its phone, so the launch does.
+ *
+ * `coldStartChrome.test.ts` reads each image's corner pixel back and pins
+ * it against the token, so a drift between the two converters here and
+ * there is a test failure rather than an invisible mismatch.
  *
  * MARK_SHARE is set against the DEVICE CROP, not the square. The
  * storyboard image view is `scaleAspectFill`, so a 2732 square on a
@@ -78,38 +80,42 @@ function hslTokenToHex(token) {
 }
 
 const css = readFileSync(resolve(root, "src/index.css"), "utf8");
-const darkBlock = /\.dark\s*\{([\s\S]*?)\n\}/.exec(css)?.[1];
-const bgToken = darkBlock && /--background:\s*([^;]+);/.exec(darkBlock)?.[1];
-if (!bgToken)
-  throw new Error("src/index.css: could not read .dark --background");
-const GROUND = hslTokenToHex(bgToken);
+const token = (name) => {
+  const value = new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1];
+  if (!value) throw new Error(`src/index.css: could not read --${name}`);
+  return hslTokenToHex(value);
+};
 
 const { bar } = readMark(root);
 
 const mark = Math.round(SIZE * MARK_SHARE);
 /* The bar alone, where the icon draws it in the mark's 1024 box. */
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
-  <rect width="${SIZE}" height="${SIZE}" fill="${GROUND}"/>
+const draw = (theme) => {
+  const ground = token(`launch-${theme}`);
+  const purple = token(`launch-${theme}-mark`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
+  <rect width="${SIZE}" height="${SIZE}" fill="${ground}"/>
   <g transform="translate(${(SIZE - mark) / 2}, ${(SIZE - mark) / 2}) scale(${mark / 1024})">
-    <path d="${bar}" fill="#7B72E9"/>
+    <path d="${bar}" fill="${purple}"/>
   </g>
 </svg>`;
+};
 
-const out = await sharp(Buffer.from(svg))
-  .png({ compressionLevel: 9 })
-  .toBuffer();
-for (const name of [
-  "splash-2732x2732.png",
-  "splash-2732x2732-1.png",
-  "splash-2732x2732-2.png",
-]) {
-  // Capacitor's imageset declares the same file at 1x/2x/3x; the asset is
-  // already larger than any device needs, so one render serves all three.
+// The asset is already larger than any device needs, so one file per
+// appearance serves every scale.
+for (const theme of ["light", "dark"]) {
+  const out = await sharp(Buffer.from(draw(theme)))
+    .png({ compressionLevel: 9 })
+    .toBuffer();
   writeFileSync(
-    resolve(root, "ios/App/App/Assets.xcassets/Splash.imageset", name),
+    resolve(
+      root,
+      "ios/App/App/Assets.xcassets/Splash.imageset",
+      `splash-${theme}.png`
+    ),
     out
   );
+  console.log(
+    `wrote the ${theme} launch image, ${SIZE}px on ${token(`launch-${theme}`)}, ${(out.length / 1024) | 0} KB`
+  );
 }
-console.log(
-  `wrote 3 x ${SIZE}px launch images on ${GROUND}, ${(out.length / 1024) | 0} KB each`
-);

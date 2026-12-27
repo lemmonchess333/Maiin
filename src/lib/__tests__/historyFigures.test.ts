@@ -340,9 +340,20 @@ describe("nutritionFigures", () => {
       ],
       range30()
     );
-    expect(figures.avgCalories).toBe(1900);
+    // Today's 2,000 so far is a day logged and in no figure yet.
+    expect(figures.daysLogged).toBe(2);
+    expect(figures.avgCalories).toBe(1800);
     expect(figures.prevAvgCalories).toBe(3000);
-    expect(figures.caloriesSparkline).toEqual([1800, 2000]);
+    expect(figures.caloriesSparkline).toEqual([1800]);
+  });
+
+  it("counts today when it is the only day there is", () => {
+    const figures = nutritionFigures(
+      [{ date: key(0), totalCalories: 1400 }],
+      range30()
+    );
+    expect(figures.avgCalories).toBe(1400);
+    expect(figures.caloriesSparkline).toEqual([1400]);
   });
 
   it("counts and averages food days only: a day short of 800 kcal is neither", () => {
