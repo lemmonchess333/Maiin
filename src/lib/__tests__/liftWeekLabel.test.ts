@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { planPosition } from "../homeHero";
 import { liftWeekLabel } from "../liftWeekLabel";
 import { generateWeekPrescription } from "@/features/program/weekPrescription";
 import { FOCUS_ORDER, focusLabel } from "@/features/program/trainingBlock";
 import type {
   ActiveTrainingBlock,
+  ProgramState,
   RunPlan,
   WorkoutDay,
 } from "@/features/program/programTypes";
@@ -132,6 +134,48 @@ describe("the lift week label derives from programme facts", () => {
       expect(liftWeekLabel(after, today, "intermediate")).toBe(
         "Week 1 of 4 · Get stronger"
       );
+    });
+    /* Home's date line and the run side count the recovery ("Recovery week
+       1 of 4"), so the lifting plan's own "Week 4 of 4" beside it read as
+       another answer to the same question. */
+    it("counts the recovery's weeks while one runs, as Home and the runs do", () => {
+      const recovering = (over = {}) =>
+        race(15, {
+          runPlan: {
+            mode: "race_prep",
+            raceGoal: { distance: "marathon", targetDate: "2026-12-20" },
+            currentWeek: 15,
+            totalWeeks: 16,
+            phase: "recovery",
+            recoveryEndDate: "2027-01-17",
+          } as RunPlan,
+          ...over,
+        });
+      const first = recovering({
+        weekNumber: 8,
+        currentPhase: "deload",
+        raceWeek: "after",
+      });
+      expect(liftWeekLabel(first, "2026-12-21", "intermediate")).toBe(
+        "Recovery week 1 of 4"
+      );
+      expect(planPosition(first as unknown as ProgramState, "2026-12-21")).toBe(
+        "Recovery week 1 of 4"
+      );
+      expect(
+        liftWeekLabel(
+          recovering({ weekNumber: 9 }),
+          "2026-12-30",
+          "intermediate"
+        )
+      ).toBe("Recovery week 2 of 4 · Get stronger");
+      expect(
+        liftWeekLabel(
+          recovering({ weekNumber: 9 }),
+          "2027-01-18",
+          "intermediate"
+        )
+      ).toBe("Week 1 of 4 · Get stronger");
     });
     /* Owner, 1 Nov 2026: the run side said "Week 15 of 15" two weeks after
        the marathon, and the lifting counted the same race block. The run

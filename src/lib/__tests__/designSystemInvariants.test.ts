@@ -442,7 +442,10 @@ describe("DS ratchets — surface-level drift", () => {
   // 219 → 221: Home's line for the person, the whole row the control as the
   // badge and recap rows are, and "Go easier today", an underlined link in
   // the hero (§14be, 26 December 2026).
-  const RAW_BUTTON_BASELINE = 221;
+  // Adjust this week adds two controls: Adjust this week's two pickers (December 2026): how many runs fit,
+  // whose row wraps, and what hurts, a two-line option card, the shape
+  // `SegmentedControl` says it is not for.
+  const RAW_BUTTON_BASELINE = 223;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

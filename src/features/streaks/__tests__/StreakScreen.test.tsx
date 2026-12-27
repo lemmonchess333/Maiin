@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   active: new Set<string>(),
   bridged: [] as string[],
   rested: [] as string[],
+  held: [] as string[],
   logs: {} as Record<
     string,
     { workouts: string[]; runs: string[]; meals: number }
@@ -45,6 +46,7 @@ vi.mock("../useStreaks", async (importOriginal) => ({
     activeDates: h.active,
     bridgedDates: h.bridged,
     restDates: h.rested,
+    heldDates: h.held,
     loggedOn: (day: string) =>
       h.logs[day] ?? { workouts: ["Push"], runs: [], meals: 0 },
     retryLoad: h.retryLoad,
@@ -87,6 +89,7 @@ beforeEach(() => {
   );
   h.bridged = ["2026-10-22"];
   h.rested = ["2026-10-25"];
+  h.held = [];
   h.logs = {};
   h.today = "2026-10-27";
   onClose.mockClear();
@@ -170,6 +173,29 @@ describe("Your streak", () => {
     // Nobody without a plan is told of its rest days.
     h.rested = [];
     expect(within(open()).queryByText("Rest day")).toBeNull();
+  });
+
+  it("keeps paused days separate from rest, with a meal taking priority", () => {
+    h.active.delete(h.today);
+    h.active.delete("2026-10-24");
+    h.held = [h.today, "2026-10-24"];
+    h.streak = 10;
+    h.logs = { "2026-10-26": { workouts: [], runs: [], meals: 1 } };
+    expect(open()).toHaveTextContent("Streak on hold");
+    expect(day("Tuesday 27 October, today, held")).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(card()).toHaveTextContent("Logging a meal still counts.");
+    expect(
+      day("Saturday 24 October, held").querySelector("[data-mark]")
+    ).toHaveAttribute("data-mark", "held");
+    fireEvent.click(day("Saturday 24 October, held"));
+    expect(card()).toHaveTextContent(
+      "Your streak stayed the same while you rested."
+    );
+    fireEvent.click(day("Monday 26 October, logged"));
+    expect(card()).toHaveTextContent("1 meal");
   });
 
   it("opens on today, and says what the tapped day was", () => {

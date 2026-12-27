@@ -62,6 +62,19 @@ beforeEach(() => {
 });
 
 describe("useSteps pending", () => {
+  it("never reaches Health while the activity check is disabled", async () => {
+    isHealthAvailable.mockResolvedValue(true);
+    seedFirestore({ [FLAG_DOC]: { connected: true, primingShown: true } });
+    const { rerender } = renderHook((enabled) => useSteps(enabled), {
+      initialProps: false,
+    });
+    await act(async () => void (await Promise.resolve()));
+    expect(isHealthAvailable).not.toHaveBeenCalled();
+    expect(requestStepsReadPermission).not.toHaveBeenCalled();
+    rerender(true);
+    await waitFor(() => expect(getTodayStepTotal).toHaveBeenCalledTimes(1));
+  });
+
   /* Settings → Health showed 0 and "No steps yet" while it loaded: the
      status reads "ambiguous" for a connected account until the first
      step read lands. */

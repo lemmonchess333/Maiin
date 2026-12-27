@@ -34,13 +34,30 @@ describe("pickUpDaysOff", () => {
     expect(pickUpDaysOff(logged, null, now, new Set(["2027-01-07"]))).toEqual({
       restDates: ["2027-01-07"],
       bridgedDates: [],
+      heldDates: [],
     });
   });
 
   it("has none where there were none", () => {
     expect(
       pickUpDaysOff(new Set(["2027-01-08", "2027-01-09"]), null, now)
-    ).toEqual({ restDates: [], bridgedDates: [] });
+    ).toEqual({ restDates: [], bridgedDates: [], heldDates: [] });
+  });
+
+  it("keeps the pause after the last log when yesterday was missed", () => {
+    expect(
+      pickUpDaysOff(
+        new Set(["2027-01-06"]),
+        null,
+        now,
+        new Set(["2027-01-07"]),
+        new Set(["2027-01-08", "2027-01-09"])
+      )
+    ).toEqual({
+      restDates: ["2027-01-07"],
+      heldDates: ["2027-01-09", "2027-01-08"],
+      bridgedDates: [],
+    });
   });
 });
 

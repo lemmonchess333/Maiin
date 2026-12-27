@@ -1,3 +1,4 @@
+import { SWAP_RUN } from "@/features/program/swapRuns";
 import { useState } from "react";
 import { m } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
@@ -36,6 +37,8 @@ export interface SwapToKeep {
  */
 export default function KeepSwapSheet({
   open,
+  repeated,
+  onDay,
   dayName,
   swaps,
   onDecide,
@@ -43,6 +46,8 @@ export default function KeepSwapSheet({
   open: boolean;
   /** The day as Train names it ("Push A"). */
   dayName: string;
+  repeated?: boolean;
+  onDay?: string;
   swaps: SwapToKeep[];
   /** The places of the swaps to keep; none keeps the plan as it was. */
   onDecide: (kept: number[]) => void;
@@ -71,13 +76,20 @@ export default function KeepSwapSheet({
       }}
       title={
         one
-          ? `Keep ${one.today.name} in ${dayName}?`
+          ? repeated
+            ? `Put ${one.today.name} in your plan?`
+            : `Keep ${one.today.name} in ${dayName}?`
           : `Which swaps stay in ${dayName}?`
       }
       description="From your next session"
       maxHeight="max-h-[92dvh]"
     >
       <div className="@container min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-[16px] pt-1 pb-1">
+        {repeated && one && (
+          <p className="text-sm text-muted-foreground">
+            {`You’ve done it in place of ${one.planned.name} the last ${SWAP_RUN} times${onDay ? ` on ${onDay}` : ""}. Swapped for the day, it starts where you left it. In your plan, it moves up as you do.`}
+          </p>
+        )}
         {swaps.map((swap) => (
           <Swap
             key={swap.index}
@@ -95,7 +107,9 @@ export default function KeepSwapSheet({
           onClick={() => decide(kept)}
         >
           {one
-            ? "Keep it in my plan"
+            ? repeated
+              ? "Change my plan"
+              : "Keep it in my plan"
             : count === 0
               ? "Keep original plan"
               : count === swaps.length
@@ -112,7 +126,7 @@ export default function KeepSwapSheet({
           )}
           onClick={() => decide([])}
         >
-          Just for today
+          {repeated ? "Keep my plan" : "Just for today"}
         </Button>
       </div>
     </BottomSheet>

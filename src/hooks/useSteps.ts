@@ -72,12 +72,12 @@ export interface UseStepsResult {
   pending: boolean;
 }
 
-export function useSteps(): UseStepsResult {
+export function useSteps(enabled = true): UseStepsResult {
   const { user } = useAuth();
   // Key effects on the uid string, NOT the `user` object — the object
   // reference can change across renders without the identity changing, and a
   // uid-keyed effect can't loop on that churn.
-  const uid = user?.uid ?? null;
+  const uid = enabled ? (user?.uid ?? null) : null;
   const [available, setAvailable] = useState(false);
   const [flags, setFlags] = useState<HealthKitFlags>(DEFAULT_FLAGS);
   /** Whose saved flags are loaded: compared with the uid, so another
@@ -135,6 +135,7 @@ export function useSteps(): UseStepsResult {
 
   // Load: availability + persisted flags, then today's steps if connected.
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     flagsDirtyRef.current = false;
     flagsRef.current = DEFAULT_FLAGS;
@@ -189,7 +190,7 @@ export function useSteps(): UseStepsResult {
     return () => {
       alive = false;
     };
-  }, [uid, fetchSteps]);
+  }, [enabled, uid, fetchSteps]);
 
   const refresh = useCallback(async () => {
     if (!availableRef.current || !flagsRef.current.connected) return;
@@ -198,12 +199,13 @@ export function useSteps(): UseStepsResult {
 
   // Foreground refresh via the existing visibilitychange seam.
   useEffect(() => {
+    if (!enabled) return;
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [refresh]);
+  }, [enabled, refresh]);
 
   const connect = useCallback(async () => {
     // iOS never reports a denied READ scope, so this resolves "granted" on a

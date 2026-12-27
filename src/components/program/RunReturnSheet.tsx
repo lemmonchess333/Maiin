@@ -1,3 +1,6 @@
+import StageReturnSheet, { type StageReturnProps } from "./StageReturnSheet";
+import { ladderPlace } from "@/features/program/ladderChoice";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 /** The free runner's first day back. The assessment belongs to Home.
  * Selection and preview stay here. Only Start can enter the GPS flow. */
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
@@ -39,7 +42,23 @@ interface RunReturnSheetProps {
 const template = (id?: string) => RUN_TEMPLATES.find((run) => run.id === id);
 const short = template(RETURN_RUN_TEMPLATE_ID)!;
 
-export default function RunReturnSheet(props: RunReturnSheetProps) {
+export default function RunReturnSheet(
+  props:
+    | RunReturnSheetProps
+    | StageReturnProps
+    | (RunReturnSheetProps & StageReturnProps)
+) {
+  if (
+    "onStart" in props &&
+    (!("onEasyRun" in props) ||
+      ladderPlace(
+        props.programState,
+        props.profile,
+        localWeekKey(parseLocalDate(props.todayKey))
+      ))
+  ) {
+    return <StageReturnSheet {...props} />;
+  }
   // A changed day or prescription voids the preview, including after a sync.
   return (
     <ReturnOffer

@@ -330,3 +330,35 @@ describe("the knobs still win", () => {
     expect(types.has("intervals")).toBe(false);
   });
 });
+
+describe("Harder where the week holds two already (B8)", () => {
+  it("is one rung larger, within the distance's own top, and never in a step-back week", () => {
+    const work = (id: string) =>
+      RUN_TEMPLATES.find((t) => t.id === id)!.estimatedDuration!;
+    for (const distance of DISTANCES)
+      for (const flavour of ["tempo", "intervals"] as const) {
+        const taperWeeks = TAPER_WEEKS_BY_DISTANCE[distance];
+        const week = (weekIndex: number, rungLarger: boolean) =>
+          qualityTemplateId({
+            flavour,
+            weekIndex,
+            totalWeeks: 16,
+            taperWeeks,
+            distance,
+            difficulty: "harder",
+            rungLarger,
+          });
+        const weeks = Array.from({ length: 16 - taperWeeks }, (_, w) => w);
+        const top = Math.max(...weeks.map((w) => work(week(w, false))));
+        const larger = weeks.filter((w) => week(w, true) !== week(w, false));
+        // A ladder with one rung for the distance has none over it.
+        if (top > work(week(0, false)))
+          expect(larger.length, `${distance} ${flavour}`).toBeGreaterThan(0);
+        for (const w of larger) {
+          expect(work(week(w, true))).toBeGreaterThan(work(week(w, false)));
+          expect(work(week(w, true))).toBeLessThanOrEqual(top);
+          expect((w + 1) % 4).not.toBe(0);
+        }
+      }
+  });
+});

@@ -91,12 +91,18 @@ export function planShapeLinkLabel(outline: PlanShapeOutline): string {
  *  outside the race's own weeks, a lighter lifting week. */
 export function planWeekTitle(
   outline: Pick<PlanShapeOutline, "kind">,
-  week: Pick<PlanShapeWeek, "number" | "phase" | "lighter">
+  week: Pick<PlanShapeWeek, "number" | "phase" | "lighter" | "easing">
 ): string {
   const parts = [`Week ${weekNumberLabel(outline, week)}`];
   if (week.phase === "race") parts.push("Race week");
+  else if (week.easing) parts.push(week.easing);
   else if (week.phase) parts.push(PHASE_NAMES[week.phase]);
-  if (week.lighter && week.phase !== "taper" && week.phase !== "race")
+  if (
+    week.lighter &&
+    !week.easing &&
+    week.phase !== "taper" &&
+    week.phase !== "race"
+  )
     parts.push("Lighter week");
   return parts.join(" · ");
 }

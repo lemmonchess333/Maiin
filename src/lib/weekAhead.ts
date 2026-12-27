@@ -17,11 +17,14 @@ import { nextUpIndex } from "@/features/program/nextUpCursor";
 import type { UserProfile } from "./auth";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
 import type { DistanceUnit } from "./distanceUnits";
+import { nameWithOffer } from "./offeredTrial";
 import { runHeaderLine } from "./runHeaderLine";
 import { runTemplateName, runTypeTitle } from "./runLabels";
 import { plannedRunDose } from "./runDose";
 import { longRunPaceSPerKm } from "./sizingPace";
+import { offOn, pauseStatusOn, runsAreOff } from "./runPause";
 import { resolveRunPlan } from "./runPlanResolver";
+import { isNotThisWeek } from "./scheduledRunStatus";
 import { beforeStart, startDayKey } from "./startDay";
 import {
   dayTypeFor,
@@ -41,8 +44,10 @@ export interface WeekAheadDay {
   beforeStart: boolean;
   lift: boolean;
   /** The day's run, named in the reader's unit with its dose; a run day
-   *  whose run the plan has not written (free running) is "Run" alone. */
-  run: { name: string; dose: string | null } | null;
+   *  whose run the plan has not written (free running) is "Run" alone. One
+   *  taken out of a crowded week (D1) is named and marked, as Your plan
+   *  marks it, and is not in the count. */
+  run: { name: string; dose: string | null; notThisWeek?: true } | null;
 }
 
 export interface WeekAheadView {
@@ -55,6 +60,9 @@ export interface WeekAheadView {
   runs: number | null;
   /** The week's lifts in their order, from the next one ("Push", "Pull"). */
   liftOrder: string[];
+  /** What the plan says of runs that are off (D2, `pauseStatusOn`): why the
+   *  week holds none, and with an illness no lifts either. Null otherwise. */
+  runsOff: { title: string; body: string } | null;
   /** Where a race or starter plan stands, in Train's words; else null. */
   planLine: string | null;
 }
@@ -134,11 +142,8 @@ export function weekAheadView({
   });
   // One week, so one answer: are its runs written? A run then sits on the
   // date the plan holds it, whatever the weekday (`dayTypeFor`).
-  const runsWritten = runsWrittenForWeek(
-    programState?.runDays,
-    weekKey,
-    weekKey
-  );
+  const pause = programState?.runPlan?.pause;
+  const runsWritten = runsWrittenForWeek(programState, weekKey, weekKey);
   const days = resolveTrainingWindow({
     startDate: parseLocalDate(weekKey),
     days: 7,
@@ -156,15 +161,22 @@ export function weekAheadView({
       isToday: day.dateKey === todayKey,
       past: day.dateKey < todayKey,
       beforeStart: before,
-      lift: type === "lift" || type === "both",
+      // A day an illness holds the lifts on asks for none, as `trainingWeek`
+      // counts it.
+      lift:
+        (type === "lift" || type === "both") &&
+        !offOn(programState, day.dateKey).lifts,
       run: !running
         ? null
         : !runDay
           ? { name: "Run", dose: null }
           : {
-              name: template
-                ? runTemplateName(template.name, unit)
-                : runTypeTitle(runDay.type),
+              name: nameWithOffer(
+                template
+                  ? runTemplateName(template.name, unit)
+                  : runTypeTitle(runDay.type),
+                day.run.isCompleted ? null : runDay
+              ),
               dose: template
                 ? plannedRunDose(
                     template,
@@ -173,6 +185,7 @@ export function weekAheadView({
                     longRunPaceSPerKm(profile, programState?.runPlan)
                   )
                 : null,
+              ...(isNotThisWeek(runDay) && { notThisWeek: true as const }),
             },
     };
   });
@@ -182,6 +195,7 @@ export function weekAheadView({
     lifts: counts.lifts.planned,
     runs: counts.runs.planned,
     liftOrder: liftOrder(programState, counts.lifts.planned),
+    runsOff: pause && runsAreOff(pause) ? pauseStatusOn(pause, todayKey) : null,
     planLine: planLine(profile, programState, todayKey),
   };
 }

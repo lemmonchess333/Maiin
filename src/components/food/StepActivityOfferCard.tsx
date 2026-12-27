@@ -70,6 +70,7 @@ export default function StepActivityOfferCard({
           {words.keep}
         </Button>
         <Button
+          variant={words.evenly ? "secondary" : undefined}
           className="flex-1 min-w-[min(8rem,100%)]"
           disabled={busy !== null}
           loading={busy === "accept"}
@@ -105,7 +106,8 @@ function PhoneStepActivityOffer({ targets }: { targets: EffectiveTargets }) {
 }
 
 function StepActivityOfferReader({ currentTarget }: { currentTarget: number }) {
-  const { offer, nextTarget, accept, keep } = useStepActivityOffer();
+  const { offer, nextTarget, accept, keep } =
+    useStepActivityOffer(currentTarget);
   if (!offer || nextTarget == null) return null;
   const words = stepActivityOfferWords(
     offer,

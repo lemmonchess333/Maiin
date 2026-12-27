@@ -53,10 +53,14 @@ export default function PhaseRail({ activePhase, className }: PhaseRailProps) {
 export function SeasonRail({
   phases,
   currentWeek,
+  namesPhase = true,
 }: {
   phases: readonly { label: string; weeks: number }[];
   /** 0-based. */
   currentWeek: number;
+  /** False in a week that is not trained as its phase: the ones kept easy
+   *  after a marathon. The week is still marked, and no phase is. */
+  namesPhase?: boolean;
 }) {
   const starts = phases.map((_, i) =>
     phases.slice(0, i).reduce((sum, phase) => sum + phase.weeks, 0)
@@ -65,7 +69,9 @@ export function SeasonRail({
     <div className="flex gap-[2px]" aria-hidden="true">
       {phases.map((phase, i) => {
         const active =
-          currentWeek >= starts[i] && currentWeek < starts[i] + phase.weeks;
+          namesPhase &&
+          currentWeek >= starts[i] &&
+          currentWeek < starts[i] + phase.weeks;
         return (
           /* As wide as its weeks, and never narrower than its name: race
              week is one of twenty. */
@@ -100,8 +106,11 @@ export function SeasonRail({
               })}
             </div>
             <p
+              /* No larger than 16 px: at twice the text on a 320 px phone
+                 the four names ran into each other and past the card. The
+                 week's own name stands under them at full size. */
               className={cn(
-                "text-xs",
+                "pe-1 text-[length:min(var(--text-xs),16px)] leading-[1.35]",
                 active
                   ? "font-semibold text-running-strong"
                   : "text-muted-foreground"

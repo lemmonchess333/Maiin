@@ -11,6 +11,7 @@
  * picture gives one figure and its comparison ("2.5 kg more than last
  * time"), and the reasons stay behind "Why this session" on Train.
  */
+import { FIRST_HARD_BACK_LINE } from "@/lib/returnRunWhy";
 import type {
   ProgramExercise,
   ProgramState,
@@ -21,12 +22,14 @@ import { weekDone, type WeekRun } from "@/lib/trainingWeek";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { blockWeekOf } from "@/features/program/trainingBlock";
+import { easingWeekPosition } from "@/lib/easyWeeksAfterRace";
 import { racePlanWeek, racePlanWeekLabel } from "@/lib/racePlanWeek";
 import { sessionLeadIndex } from "@/lib/formArtCutouts";
 import type { LighterThan } from "@/features/program/fullLoad";
 import { lastTimeOf, type LastSet } from "@/features/program/lastSets";
 import { isBodyweightExerciseId } from "@/lib/exercises";
 import { distanceValue, paceLabel } from "@/lib/runLabels";
+import type { HeroEasyPace } from "@/lib/runPaces";
 import { distanceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import {
   addLocalDays,
@@ -82,9 +85,10 @@ export function heroLead(session: TodaySession): HeroLead {
 /**
  * Where the plan stands today, for the kicker beside the date: a training
  * block's week ("Week 9 of 12"), else a race plan's or its recovery's
- * (`racePlanWeek`), the count Train's lifting week takes during a race
- * plan too (`liftPlanWeek`, read here from its two sources so Home does
- * not carry Train's week labels). Null for a plan with no length to count
+ * (`racePlanWeek`; the next race's plan counts the weeks it keeps easy
+ * after a marathon as the recovery they are), the count Train's lifting
+ * week takes during a race plan too (`liftPlanWeek`, read here from its two
+ * sources so Home does not carry Train's week labels). Null for a plan with no length to count
  * against: "Week 7" on its own says nothing about where the plan ends.
  */
 export function planPosition(
@@ -102,6 +106,10 @@ export function planPosition(
     todayKey,
   });
   if (!race || race.week == null || race.of == null) return null;
+  if (race.kind === "plan") {
+    const easing = easingWeekPosition(runPlan, todayKey);
+    if (easing) return easing;
+  }
   return racePlanWeekLabel(race, "long");
 }
 
@@ -150,7 +158,13 @@ export function heroKicker(
 export type HeroExercise = Partial<
   Pick<
     ProgramExercise,
-    "exerciseId" | "instanceId" | "sets" | "reps" | "repUnit" | "weight"
+    | "exerciseId"
+    | "instanceId"
+    | "sets"
+    | "reps"
+    | "repUnit"
+    | "weight"
+    | "preDeloadWeight"
   >
 > & { name: string };
 
@@ -357,10 +371,14 @@ function liftLine(
         line: { title, ...backTowards(weight, reps, own, unit) },
         note: true,
       };
+    // The plan has the lift down on purpose while it keeps the weight to go
+    // back to: a lighter week, or the legs before and after a race. "52.5 kg
+    // less than last time" three days before a race read as a fault.
+    const planned = diff < 0 && (lead.preDeloadWeight ?? 0) > weight;
     return {
       line: {
         title,
-        detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time`,
+        detail: `${formatLoad(Math.abs(diff), unit)} ${diff > 0 ? "more" : "less"} than last time${planned ? ", as planned" : ""}`,
         mark: diff > 0 ? "up" : "down",
       },
       note: false,
@@ -410,11 +428,21 @@ export type HeroRunTemplate = Pick<RunTemplate, "type" | "config">;
  */
 export function runHeroLine(
   template: HeroRunTemplate | null | undefined,
-  /** The confirmed easy pace (`planningEasyPaceSPerKm`), s/km. */
-  easyPaceSPerKm: number | null | undefined,
-  unit: DistanceUnit
+  easyPaceSPerKm: HeroEasyPace | undefined,
+  unit: DistanceUnit,
+  /** F3: the first hard session back from three weeks off, run by feel. */
+  firstHard = false
 ): HeroLine | null {
   if (!template) return null;
+  const line = ownNumbers(template, easyPaceSPerKm, unit);
+  return firstHard && line ? { ...line, detail: FIRST_HARD_BACK_LINE } : line;
+}
+
+function ownNumbers(
+  template: HeroRunTemplate,
+  easyPaceSPerKm: HeroEasyPace | undefined,
+  unit: DistanceUnit
+): HeroLine | null {
   const { intervals, tempo, runWalk } = template.config;
   if (intervals && intervals.reps > 0) {
     const rep = intervals.workDistance
@@ -453,11 +481,14 @@ export function runHeroLine(
       mark: "run",
     };
   }
-  if (
-    (template.type === "easy" || template.type === "long") &&
-    finite(easyPaceSPerKm) &&
-    easyPaceSPerKm > 0
-  ) {
+  const isEasy = template.type === "easy" || template.type === "long";
+  if (isEasy && easyPaceSPerKm === "by_feel")
+    return {
+      title: "By feel",
+      detail: "You should be able to talk the whole way",
+      mark: "run",
+    };
+  if (isEasy && finite(easyPaceSPerKm) && easyPaceSPerKm > 0) {
     return {
       title: `About ${paceLabel(easyPaceSPerKm, unit)}`,
       detail: "Your confirmed easy pace",

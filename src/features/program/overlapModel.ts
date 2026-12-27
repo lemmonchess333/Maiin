@@ -505,11 +505,10 @@ export function sessionsBeforeQualityRuns(
  * long run keeps the full weight (a Tropos heuristic, from the same
  * day-after evidence: running-evidence finding 8, Doma 2013 and 2019).
  *
- * Returns the input untouched when there is nothing to do — no back-to-back
- * pairs (the Mon/Wed/Fri case) and no lift the day before the long run, a
- * single session, or no ordering that improves on the one the builders
- * produced. Deterministic: ties keep the earlier permutation, so the same
- * week in always gives the same week out.
+ * The same day as a demanding run costs the most, and a day after one
+ * also counts. These are scheduling preferences in leg-set units, not
+ * readiness estimates. A completed week only changes order when there is
+ * a clash, and a tie always keeps the original order.
  *
  * It moves whole days, each with its own lifts and their history, so a
  * caller may apply it to a plan the person has: the rollover does, keeping
@@ -530,6 +529,12 @@ export function orderForAdjacency(
     /** The weekdays of the week's real quality runs
      *  (`plannedQualityRunDays`); absent or empty, none is weighed. */
     qualityRunDays?: readonly number[];
+    /** Actual long runs on rollover. An empty list is a week without one. */
+    longRunDays?: readonly number[];
+    /** The Sunday just gone. Only a saved effort carries into Monday. */
+    hardRunOnSunday?: boolean;
+    /** Keep a settled order unless a leg session conflicts with running. */
+    onlyForRunClash?: boolean;
     /** Weigh only the rotations of the given order (Eng1 call 9): the week
      *  keeps the builders' sequence, Pull, Push, Legs and so on, and only
      *  which session opens it moves. */
@@ -542,24 +547,34 @@ export function orderForAdjacency(
   // Under three sessions no seam is worth a reorder; the long run's eve is.
   const adjacency = n < 3 ? [] : backToBackPairs(schedule, n);
   const wrapAdjacent = n >= 3 && weekWrapsBackToBack(schedule, n);
-  const eves = sessionsBeforeLongRuns(schedule, n, backToBacks);
-  const qualityEves = sessionsBeforeQualityRuns(
-    schedule,
-    n,
-    options?.qualityRunDays,
-    backToBacks
+  const longs = new Set(
+    options?.longRunDays ?? longRunDaysOf(schedule ?? [], backToBacks)
   );
-  if (
-    !adjacency.some(Boolean) &&
-    !wrapAdjacent &&
-    eves.length === 0 &&
-    qualityEves.length === 0
-  )
+  const quality = new Set(options?.qualityRunDays);
+  const demanding = (day: number) => longs.has(day) || quality.has(day);
+  const liftDays = (schedule ?? [])
+    .filter((d) => d.type === "lift" || d.type === "both")
+    .map((d) => d.day)
+    .sort((a, b) => weekPosition(a) - weekPosition(b))
+    .slice(0, n);
+  const pressure = liftDays.map((day) => {
+    const next = (day + 1) % 7;
+    const eve = longs.has(next) ? 1 : quality.has(next) ? 0.5 : 0;
+    // The coming Sunday tells us nothing about the last one. Only an
+    // actual hard effort on the previous Sunday affects Monday.
+    const after = day === 1 ? options?.hardRunOnSunday : demanding((day + 6) % 7);
+    return eve + (demanding(day) ? 1.5 : 0) + (after ? 0.5 : 0);
+  });
+  const nearRun = pressure.some(Boolean);
+  if (!nearRun && (options?.onlyForRunClash || (!adjacency.some(Boolean) && !wrapAdjacent)))
     return workouts;
 
   // Each session's leg sets and each pair's back-to-back cost, worked out
   // once: the search below scores up to 720 orders.
   const legsOf = workouts.map(legSets);
+  if (options?.onlyForRunClash &&
+      !pressure.some((weight, i) => weight > 0 && legsOf[i] > 0 && !(i === 0 && options.pinFirst)))
+    return workouts;
   const seams = new Map<number, number>();
   const seam = (a: number, b: number) => {
     const key = a * n + b;
@@ -572,8 +587,7 @@ export function orderForAdjacency(
   };
   const cost = (order: number[]) => {
     let total = 0;
-    for (const eve of eves) total += legsOf[order[eve]];
-    for (const qEve of qualityEves) total += legsOf[order[qEve]] * 0.5;
+    for (let i = 0; i < pressure.length; i++) total += legsOf[order[i]] * pressure[i];
     for (let i = 0; i + 1 < order.length; i += 1) {
       if (!adjacency[i]) continue; // only back-to-back seams are penalised
       total += seam(order[i], order[i + 1]);
@@ -585,11 +599,16 @@ export function orderForAdjacency(
   const identity = workouts.map((_, i) => i);
   let best = identity;
   let bestCost = cost(identity);
+  // Prefer the smallest change to a familiar split among equally safe
+  // alternatives. No candidate may move a session just to break a tie.
+  const displacement = (order: number[]) =>
+    order.reduce((sum, index, i) => sum + Math.abs(index - i), 0);
   // n <= 6 in every split the engine emits, so exhaustive is 720 at worst.
   const permute = (rest: number[], acc: number[]) => {
     if (rest.length === 0) {
       const c = cost(acc);
-      if (c < bestCost) {
+      if (c < bestCost || (c === bestCost && best !== identity &&
+          options?.onlyForRunClash && displacement(acc) < displacement(best))) {
         bestCost = c;
         best = acc;
       }

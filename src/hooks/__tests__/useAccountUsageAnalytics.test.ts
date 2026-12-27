@@ -16,6 +16,7 @@ vi.mock("@/lib/analyticsProvider", () => ({
 }));
 
 import { useAccountUsageAnalytics } from "../useAccountUsageAnalytics";
+import { HEALTH_DATA_CONSENT_VERSION } from "@/lib/healthConsent";
 
 type Profile = Parameters<typeof useAccountUsageAnalytics>[0];
 
@@ -91,7 +92,11 @@ describe("useAccountUsageAnalytics", () => {
       { initialProps: { profile: null as Profile } }
     );
     rerender({ profile: {} });
-    rerender({ profile: { healthDataConsent: { at: null, version: 1 } } });
+    rerender({
+      profile: {
+        healthDataConsent: { at: null, version: HEALTH_DATA_CONSENT_VERSION },
+      },
+    });
     rerender({ profile: null });
     expect(setAccountMetAnalyticsNotice.mock.calls).toEqual([
       [false],

@@ -147,7 +147,8 @@ describe("a half-marathon plan after three weeks off", () => {
     }).weeks[0];
     const none = weekOf(day(56), [], "none");
     expect(long(none)).toBe(long(without));
-    expect(long(none)).toBe("long_18k_hmp");
+    // B6: counted back from the race, the blocks fall in the weeks beside it.
+    expect(long(none)).toBe("long_18k");
     expect(none.some((r) => r.trainingBasis)).toBe(false);
   });
 

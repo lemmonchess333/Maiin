@@ -159,7 +159,7 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // Written by completeOnboarding from its own `healthDataConsent`
   // argument (never through the sanitiser) and by the gate an older
   // account meets, which firestore.rules hold to exactly
-  // `{ at: request.time, version: 1 }` (`healthDataConsentValid`).
+  // `{ at: request.time, version: 2 }` (`healthDataConsentValid`).
   { field: "healthDataConsent", sanitized: false },
   { field: "heightCm", sanitized: true },
   { field: "hideSharedRouteEnds", sanitized: true },

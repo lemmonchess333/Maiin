@@ -125,9 +125,17 @@ import {
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { isRaceRestDay } from "@/features/program/raceRest";
-import { afterRaceOrder, legFreeWindow } from "@/features/program/afterRace";
+import {
+  afterRaceOrder,
+  legFreeWindow,
+  openingOrder,
+  raceNotRun,
+} from "@/features/program/afterRace";
+import { opensAroundCarried } from "@/features/program/carriedLifts";
+import { awaitsRollover } from "@/features/program/carriedRun";
 import { legSets } from "@/features/program/legSets";
-import { isLongScheduledRun } from "./runSpacing";
+import { countedHardRun } from "./hybridGuidance";
+import { isDemandingScheduledRun, isLongScheduledRun } from "./runSpacing";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
 import {
   addLocalDays,
@@ -340,8 +348,8 @@ export interface WeekLayout {
  * never "missed"), and the ones the week has no day left for.
  *
  * Eng1 call 3 (28 November 2026; deep dive decision 15): a leg day that has
- * slid from its own day onto the day before the week's long run gives that
- * day to the next waiting lift with fewer leg sets (`legSets`, Lift13's
+ * slid from its own day onto the day of a demanding run or the day before
+ * a long run gives that day to the next lift with fewer leg sets (`legSets`, Lift13's
  * weight), and takes the next free day after it. Nothing is dropped, no lift
  * is pinned to a weekday, and a leg day on its own planned day stays, as
  * Lift13 placed it when the plan was made. Without a lighter lift waiting,
@@ -353,7 +361,7 @@ export function layLiftsOnDays(
   week: {
     plannedOn: (index: number) => string | null;
     legSets: (index: number) => number;
-    longRunEve: (date: string) => boolean;
+    protectLegs: (date: string) => boolean;
   }
 ): { days: Map<number, string>; left: number[] } {
   const waiting = [...order];
@@ -364,7 +372,7 @@ export function layLiftsOnDays(
     const first = waiting[0];
     const planned = week.plannedOn(first);
     const slid = planned !== null && planned < date;
-    if (slid && week.longRunEve(date)) {
+    if (slid && week.protectLegs(date)) {
       const legs = week.legSets(first);
       const lighter = waiting.findIndex(
         (index, k) => k > 0 && week.legSets(index) < legs
@@ -378,35 +386,46 @@ export function layLiftsOnDays(
 }
 
 /** What `layLiftsOnDays` asks of the week: each lift's own day in the
- *  plan's week, its leg sets, and the days before the week's long runs
- *  (the plan's own run days, as the run plan dates them). */
+ *  plan's week, its leg sets, and demanding run dates. A deliberate
+ *  choice of next lift or a race-specific order takes priority. */
 function slideRules(
   programState: ProgramState,
   dates: readonly string[],
-  firstDays: readonly string[]
+  firstDays: readonly string[],
+  today: string,
+  runs: readonly WeekRun[]
 ) {
   const inWeek = new Set(dates);
-  const longRunEves = new Set(
-    (programState.runDays ?? [])
-      .filter(
-        (rd): rd is ScheduledRunDay & { date: string } =>
-          !!rd.date && inWeek.has(rd.date) && isLongScheduledRun(rd)
-      )
-      .map((rd) => localDateString(addLocalDays(parseLocalDate(rd.date), -1)))
-  );
+  const protectedDates = new Set<string>();
+  if (
+    typeof programState.nextWorkoutOverride !== "number" &&
+    (!programState.raceWeek || programState.raceWeek === "build")
+  ) {
+    // Yesterday's prescription is not evidence it happened. A saved
+    // hard run counts on its actual day, even if it was off the plan.
+    const yesterday = localDateString(addLocalDays(parseLocalDate(today), -1));
+    if (runs.some((run) => run.day === yesterday && countedHardRun(run)))
+      protectedDates.add(today);
+    for (const run of programState.runDays ?? []) {
+      if (!run.date || !inWeek.has(run.date)) continue;
+      const long = isLongScheduledRun(run);
+      if (long || isDemandingScheduledRun(run)) protectedDates.add(run.date);
+      if (long) protectedDates.add(localDateString(addLocalDays(parseLocalDate(run.date), -1)));
+    }
+  }
   return {
     plannedOn: (index: number) => firstDays[index] ?? null,
     legSets: (index: number) =>
       programState.workouts[index] ? legSets(programState.workouts[index]) : 0,
-    longRunEve: (date: string) => longRunEves.has(date),
+    protectLegs: (date: string) => protectedDates.has(date),
   };
 }
 
 /**
  * The plan's lift the week lays on its next free lift day from `today`,
  * by `layOutWeek`'s own rule (Eng1 call 3): the next-up cursor's lift,
- * unless it is a leg day that slid onto the long run's eve and a lighter
- * lift waits. Train's "today" reads this, as Home reads the week's next,
+ * unless a leg day slid into conflict with a run and a lighter lift waits.
+ * Train's "today" reads this, as Home reads the week's next,
  * so the two name the same session. With no free lift day left this week,
  * the cursor's lift (it waits in Still to do); -1 with none left to do.
  */
@@ -416,7 +435,8 @@ export function nextPlanLiftIndex(
   today: string,
   /** The saved lift sessions (`useWorkouts`): a day a plan lift was done
    *  on is taken, as `layOutWeek` takes it. */
-  saved: ReadonlyArray<{ id: string; date: string }> = []
+  saved: ReadonlyArray<{ id: string; date: string }> = [],
+  runs: readonly WeekRun[] = []
 ): number {
   const order = cursorOrder(programState);
   if (!programState || order.length === 0) return -1;
@@ -446,7 +466,7 @@ export function nextPlanLiftIndex(
   const { days } = layLiftsOnDays(
     order,
     free.slice(0, 1),
-    slideRules(programState, dates, firstDays)
+    slideRules(programState, dates, firstDays, today, runs)
   );
   return [...days.keys()][0] ?? order[0];
 }
@@ -564,14 +584,13 @@ export function layOutWeek(input: LayOutWeekInput): WeekLayout {
         !isRaceRestDay(runPlan, d) &&
         !taken.has(d)
     );
-    // Eng1 call 3: the days before this week's long runs. A leg day sliding
-    // onto one gives the day to the next waiting lift that loads the legs
-    // less; nothing is dropped and no lift is pinned to a weekday.
+    // Give a lighter lift priority if a delayed leg day now lands on a
+    // demanding run or the eve of a long run. Nothing is dropped.
     const laidOn = (order: number[]) =>
       layLiftsOnDays(
         order,
         freeLiftDays,
-        slideRules(programState!, dates, firstDays)
+        slideRules(programState!, dates, firstDays, today, runs)
       );
     const order = cursorOrder(programState).filter(
       (index) => index !== underWayIndex
@@ -887,7 +906,8 @@ export function manageLiftOn(day: LayoutDay | null): ResolvedLift {
  * (Home's "tomorrow"); the week itself is laid out when it comes. Tropos
  * heuristic: a race week's single session (`raceWeekSession`) is decided
  * at the rollover, so it is not foreseen here. The week after a race is
- * (`layAfterRace`): it is what "tomorrow" says on race day.
+ * (`layAfterRace`): it is what "tomorrow" says on race day, unless the race
+ * was not run (`raceNotRun`, by the runs saved in the week laid out).
  */
 export function liftsOpeningNextWeek(
   week: WeekLayout,
@@ -896,7 +916,7 @@ export function liftsOpeningNextWeek(
 ): { date: string; lift: LayoutLift }[] {
   const plan = programState?.workouts ?? [];
   if (plan.length === 0) return [];
-  const lead = week.stillToDo[0]?.index ?? 0;
+  const lead = week.stillToDo[0]?.index ?? -1;
   const isLiftDay = liftDayTest(profile);
   const startKey = startDayKey(profile?.createdAt);
   const nextWeek = weekDays(
@@ -907,9 +927,18 @@ export function liftsOpeningNextWeek(
       !beforeStart(d, startKey) &&
       !isRaceRestDay(programState?.runPlan, d)
   );
-  const rotated = plan.map((_, k) => (lead + k) % plan.length);
+  const rotated = openingOrder(
+    plan,
+    lead,
+    lead !== 0 || plan.some((day) => day.completed)
+  );
+  const saved = week.entries.flatMap((entry) =>
+    entry.sport === "run" && entry.savedRunId !== null
+      ? [{ date: entry.doneOn ?? entry.date }]
+      : []
+  );
   const order =
-    programState?.raceWeek === "race"
+    programState?.raceWeek === "race" && !raceNotRun(programState, saved)
       ? afterRaceOrder(
           rotated.map((i) => ({
             ...plan[i],
@@ -920,6 +949,17 @@ export function liftsOpeningNextWeek(
           legFreeWindow(programState)
         ).order.map((k) => rotated[k])
       : rotated;
+  // D4: Sunday's long run put on tomorrow has a lift with no leg work first,
+  // where there is one (`withLiftsAroundCarried`). The rollover settles the
+  // days after it.
+  if (
+    programState?.runDays?.some(
+      (run) => awaitsRollover(run) && run.date === nextWeek[0]
+    )
+  )
+    order.unshift(
+      ...order.splice(opensAroundCarried(order.map((i) => plan[i])), 1)
+    );
   return nextWeek.slice(0, plan.length).map((date, k) => {
     const index = order[k];
     return {

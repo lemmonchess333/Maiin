@@ -864,6 +864,54 @@ describe("advanceWeek — the week opens with the session not reached", () => {
       expect(names(next).slice(2)).toContain("Squat");
     });
 
+    it("responds to a new fast Wednesday even after all lifts were completed", () => {
+      const weekSchedule = [
+        {day: 1, type: "lift"},
+        {day: 3, type: "run"},
+        {day: 4, type: "lift"},
+        {day: 5, type: "lift"},
+        {day: 0, type: "run"},
+      ];
+      const previous = trained(week([upperA(), deadliftDay(), upperB()]));
+      const wednesday = {dayIndex: 3, type: "intervals", templateId: "fartlek_30"};
+      const long = {dayIndex: 0, type: "long", templateId: "long_10k"};
+      const next = advanceWeek(previous, "intermediate", "2026-07-20", null, {
+        weekSchedule,
+        nextRunDays: [long, wednesday],
+      });
+      expect(names(next)[1]).not.toBe("Deadlift");
+      expect(names(next).sort()).toEqual(["Deadlift", "Upper A", "Upper B"]);
+      expect(names(previous)).toEqual(["Upper A", "Deadlift", "Upper B"]);
+      for (const easier of [{userOverride:"easy_30"}, {status:"skipped" as const,skipReason:"crowded" as const}]) {
+        expect(names(advanceWeek(previous, "intermediate", "2026-07-20", null, {
+          weekSchedule,
+          nextRunDays: [long, {...wednesday, ...easier}],
+        }))).toEqual(names(previous));
+      }
+    });
+
+    it("uses the Sunday just run, not a future long run or a rejected record, for Monday", () => {
+      const weekSchedule = [
+        {day: 1, type:"lift"},
+        {day: 4, type:"lift"},
+        {day: 0, type:"run"},
+      ];
+      const previous = trained(week([squatDay(), upperA()]));
+      const saved = {date:"2026-07-19", duration: 5100, distance: 10000, activityType: "long"};
+      const options = {
+        weekSchedule,
+        nextRunDays: [{dayIndex: 0, type:"long", templateId: "long_10k"}],
+      };
+      for (const recentRuns of [[], [{...saved,isInvalid:true}], [{...saved,savedAnyway:true}], [{...saved,activityType:"easy"}], [{...saved,date:"2026-07-12"}]]) {
+        expect(names(advanceWeek(previous, "intermediate", "2026-07-20", null, {...options,recentRuns}))).toEqual(["Squat","Upper A"]);
+      }
+      const actual = {...options, recentRuns:[saved]};
+      expect(names(advanceWeek(previous, "intermediate", "2026-07-20", null, actual))).toEqual(["Upper A","Squat"]);
+      // "Make this next" and an unfinished rotation still own the opener.
+      const chosen = week([upperA(),squatDay()], {nextWorkoutOverride:1});
+      expect(names(advanceWeek(chosen,"intermediate","2026-07-20",null,actual))[0]).toBe("Squat");
+    });
+
     it("leaves a week finished as planned in its order", () => {
       const next = advanceWeek(
         week([

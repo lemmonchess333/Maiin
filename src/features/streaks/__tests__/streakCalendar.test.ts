@@ -64,6 +64,20 @@ describe("streakMonth", () => {
     });
   });
 
+  it("gives a meal priority over a hold", () => {
+    const calendar = streakMonth(
+      monthOf(TODAY),
+      new Set([TODAY]),
+      {
+        ...KEPT_NONE,
+        held: [TODAY, "2026-10-26"],
+      },
+      TODAY
+    );
+    expect(calendar.days[26].state).toBe("logged");
+    expect(calendar.days[25].state).toBe("held");
+  });
+
   it("says nothing about today before anything is logged: no at-risk day", () => {
     const quiet = streakMonth(monthOf(TODAY), new Set(), KEPT_NONE, TODAY);
     expect(quiet.days[26]).toMatchObject({
@@ -107,7 +121,12 @@ describe("earliestStreakMonth", () => {
 describe("streakDatesLine", () => {
   const line = (
     streak: number,
-    over: { todayKept?: boolean; off?: string[]; todayKey?: string } = {}
+    over: {
+      todayKept?: boolean;
+      off?: string[];
+      held?: string[];
+      todayKey?: string;
+    } = {}
   ) =>
     streakDatesLine({
       streak,
@@ -130,6 +149,13 @@ describe("streakDatesLine", () => {
 
   it("says a streak of one day began today", () => {
     expect(line(1)).toBe("Started today");
+  });
+
+  it("preserves the actual start date when unlogged days are held", () => {
+    const held = ["2026-10-25", "2026-10-26"];
+    expect(line(2, { held })).toBe("24–27 October");
+    expect(line(1, { held, todayKept: false })).toBe("Since 24 October");
+    expect(line(1, { held: [...held, TODAY] })).toBe("Streak on hold");
   });
 
   it("reassures about yesterday, after the fact and for that day alone", () => {

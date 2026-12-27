@@ -21,6 +21,7 @@
  * reader's call (`runStatsEligibility.ts` keeps its three policies apart on
  * purpose); every `SavedRun` carries the fields those policies read.
  */
+import { PACE_VERDICT_TONES, type PaceVerdictTone } from "./paceVerdict";
 import {
   collection,
   getDocs,
@@ -57,7 +58,7 @@ import { detectBestEfforts, hasImpossibleStep, type GPSPoint } from "./gps";
 import { pinnedWorkPace, type SessionSegment } from "./runSegments";
 import { isTreadmillRun } from "./runGuards";
 import { elapsedSecondsOf } from "./runElapsed";
-import type { RunPlace } from "@/types/run";
+import type { RanAll, RunPlace } from "@/types/run";
 import type { RunStartWeather } from "./heatAdjustment";
 import { healthImportOf, type HealthImport } from "./healthRunRecord";
 
@@ -85,12 +86,15 @@ export interface RunSummaryItem {
   /** Post-run effort check-in (#1523). null when skipped. Read by the
    *  Run14 ease-week nudge (harder-streak trigger). */
   relativeEffort: "easier" | "matched" | "harder" | null;
+  /** "Did you run all of it?" (`ranAllOfIt.ts`). Absent when it was skipped
+   *  or never asked, as for a run from Apple Health. */
+  ranAll?: RanAll;
   /** A6: persisted pace-verdict tone. null when the session had no
    *  judgeable target (freeform / custom / pre-A6 runs). Read by the
    *  adaptive-intensity trigger + post-ease bounce check. Optional so
    *  existing item builders (tests, fixtures) stay assignable — the
    *  parser always sets it. */
-  paceVerdictTone?: "on" | "fast" | "easy-too-fast" | "slow" | "heat" | null;
+  paceVerdictTone?: PaceVerdictTone | null;
   routePreview?: RouteCoordinate[];
   /* Validity metadata persisted by PR #480. Carried on the item so
      downstream UI (Recent Runs badges) can render transparency
@@ -386,14 +390,13 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
       data.relativeEffort === "harder"
         ? data.relativeEffort
         : null,
+    ...(data.ranAll === "all" ||
+    data.ranAll === "some" ||
+    data.ranAll === "short"
+      ? { ranAll: data.ranAll }
+      : {}),
     paceVerdictTone:
-      data.paceVerdictTone === "on" ||
-      data.paceVerdictTone === "fast" ||
-      data.paceVerdictTone === "easy-too-fast" ||
-      data.paceVerdictTone === "slow" ||
-      data.paceVerdictTone === "heat"
-        ? data.paceVerdictTone
-        : null,
+      PACE_VERDICT_TONES.find((tone) => tone === data.paceVerdictTone) ?? null,
     isInvalid: data.isInvalid === true,
     savedAnyway: data.savedAnyway === true,
     kmSplitSeconds:

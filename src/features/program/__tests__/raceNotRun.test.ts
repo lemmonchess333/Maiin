@@ -14,6 +14,7 @@ import { liftSessionPurpose } from "@/lib/liftSessionPurpose";
 import { liftWeekLabel } from "@/lib/liftWeekLabel";
 import { lastRaceWas, legFreeLine, weekAfterNextLine } from "../afterRace";
 import { loadsTheLegs } from "../easierToday";
+import { weekAsRaceSaid } from "../lateRace";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { advanceWeek, raceWeekSession } from "../programEngine";
 import type {
@@ -172,11 +173,21 @@ describe("a race never run", () => {
     expectOwnWeek(roll(rebuilt, SECOND));
   });
 
-  it("gives the weights back on a rebuild once its day is skipped", () => {
-    const rebuilt = rebuild({ ...week, runDays: [raceDay("skipped")] });
+  it("gives the weights back once its day is skipped, a rebuild after it too", () => {
+    const skipped = weekAsRaceSaid(
+      { ...week, runDays: [raceDay("skipped")] },
+      [],
+      plus(AFTER, 3),
+      built.weekSchedule
+    )!;
+    expectOwnWeek(skipped);
+    const rebuilt = rebuild(skipped);
     expect(rebuilt.raceRun).toBeUndefined();
-    for (const ex of legs(rebuilt))
-      expect(ex.weight).toBe(ex.preDeloadWeight ?? ex.weight);
+    expect(rebuilt.raceWeek).toBeUndefined();
+    for (const ex of legs(rebuilt)) {
+      expect(ex.preDeloadWeight).toBeUndefined();
+      expect(ex.lowered).toBeUndefined();
+    }
   });
 });
 

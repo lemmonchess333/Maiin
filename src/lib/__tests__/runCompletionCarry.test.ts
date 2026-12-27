@@ -171,3 +171,27 @@ describe("carryCompletionsAcrossRegen — terminal status re-stamp", () => {
     expect(runDays[0].status).toBe("planned");
   });
 });
+
+describe("carryCompletionsAcrossRegen: a crowded week (D1)", () => {
+  it("keeps a run out of the week, and why, when the plan is rebuilt", () => {
+    const out = carryCompletionsAcrossRegen(
+      [rd({ status: "skipped", skipReason: "crowded" })],
+      [rd({ id: "new", templateId: "easy_40" })],
+      {}
+    );
+    expect(out.runDays[0]).toMatchObject({
+      id: "new",
+      status: "skipped",
+      skipReason: "crowded",
+    });
+  });
+
+  it("gives a run skipped on the day no reason", () => {
+    const out = carryCompletionsAcrossRegen(
+      [rd({ status: "skipped" })],
+      [rd({ id: "new" })],
+      {}
+    );
+    expect(out.runDays[0]).not.toHaveProperty("skipReason");
+  });
+});

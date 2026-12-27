@@ -5,6 +5,7 @@ import {
   weekCountLabel,
 } from "../trainingPlanWorkspace";
 import { layOutWeek, planLiftOn } from "../layOutWeek";
+import { buildWeekRhythm } from "../hybridTrainingPath";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { UserProfile } from "../auth";
@@ -121,6 +122,19 @@ const build = (
   });
 
 describe("training plan workspace", () => {
+  it("explains an unavoidable leg session beside a hard run using the workout and saved effort", () => {
+    const lower = {...lift("Session B"), exercises:[{exerciseId:"squat",movementCategory:"knee_dominant",sets:3}] as WorkoutDay["exercises"]};
+    const legs = programme({workouts:[lift("Upper", true),lower,lift("Pull")]});
+    const line = (state:ProgramState, runs:SavedRun[]=[])=>buildWeekRhythm(build({programState:state,runs}).days).spacingInsight;
+    expect(line(legs)?.text).toMatch(/Wed.*legs.*Thu/);
+    const yesterday = savedRun({day:"2026-10-27",activityType:"tempo"});
+    expect(line(legs, [yesterday])?.text).toMatch(/ran hard yesterday/);
+    expect(line(legs, [{...yesterday,savedAnyway:true}])?.text).not.toMatch(/ran hard yesterday/);
+    expect(line({...legs, raceWeek:"taper"}, [yesterday])?.text).not.toMatch(/ran hard yesterday/);
+    expect(line({...legs,runDays:[runDay({userOverride:"easy_30"})]})?.tone).not.toBe("warn");
+    expect(line(programme())?.tone).not.toBe("warn");
+  });
+
   it("names a lift to do on the day the week lays it, and leaves a passed day unnamed", () => {
     const result = build({
       programState: programme({
@@ -250,6 +264,53 @@ describe("training plan workspace", () => {
       restDays: 1,
     });
     expect(result.days[5].activities[0].title).toBe("Extra lift");
+  });
+
+  it("says which run to keep: the long run, while others are still to do (D4)", () => {
+    const long = runDay({
+      id: "long",
+      date: "2026-11-01",
+      dayIndex: 0,
+      templateId: "long_12k",
+      type: "long",
+    });
+    const metas = (
+      over: Partial<Parameters<typeof buildTrainingPlanWorkspace>[0]>
+    ) =>
+      build(over).days.flatMap((day) =>
+        day.activities.filter((a) => a.runDay).map((a) => a.meta)
+      );
+    const kept = metas({
+      programState: programme({ runDays: [runDay(), long] }),
+    });
+    expect(kept.filter((meta) => meta.endsWith("· Keep this one"))).toEqual([
+      kept.at(-1),
+    ]);
+    // The one run left has no other to be kept over.
+    const alone = metas({
+      todayKey: "2026-10-31",
+      programState: programme({ runDays: [runDay(), long] }),
+    });
+    expect(alone.join()).not.toContain("Keep");
+    // Race week keeps the race.
+    const race = runDay({
+      id: "race",
+      date: "2026-11-01",
+      dayIndex: 0,
+      templateId: "10k_race",
+      type: "race",
+    });
+    expect(
+      metas({
+        programState: programme({
+          runDays: [
+            runDay(),
+            { ...long, date: "2026-10-30", dayIndex: 5 },
+            race,
+          ],
+        }),
+      }).join()
+    ).not.toContain("Keep");
   });
 
   it("shows a moved run only on its instance date, leaving its old date empty", () => {
@@ -517,6 +578,26 @@ describe("training plan workspace", () => {
       runs: [savedRun({ day: "2026-10-31" })],
     });
     expect(result.days[5].activities[0].meta).toContain("3.1 mi");
+  });
+
+  it("names the time trial an easy run offers, as Home and Train do", () => {
+    const offers = runDay({
+      templateId: "easy_40",
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: "2026-10-26",
+        reason: "trialOffer",
+      },
+    });
+    const titles = (run: ScheduledRunDay) =>
+      build({ programState: programme({ runDays: [run] }) })
+        .days.flatMap((d) => d.activities)
+        .filter((a) => a.kind === "run")
+        .map((a) => a.title);
+    expect(titles(offers)).toEqual(["Easy 40 or 5K time trial"]);
+    expect(
+      titles({ ...offers, completed: true, status: "completed_exact" })
+    ).toEqual(["Easy 40"]);
   });
 
   it("converts the distance and title of a planned long run to the preferred unit", () => {

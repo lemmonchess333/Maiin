@@ -10,16 +10,19 @@
  */
 export default function StartCountdown({
   seconds,
+  note = null,
   onSkip,
 }: {
   seconds: number;
+  /** A line about the run to come, under the figure. */
+  note?: string | null;
   onSkip: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onSkip}
-      aria-label="Start now"
+      aria-label={note ? `Start now. ${note}` : "Start now"}
       className="flex flex-1 flex-col items-center justify-center gap-8 px-8 text-white"
     >
       <span
@@ -29,6 +32,11 @@ export default function StartCountdown({
       >
         {seconds}
       </span>
+      {note && (
+        <span className="text-balance text-center text-h3 font-semibold">
+          {note}
+        </span>
+      )}
       <span className="text-sm text-white/60">Tap to start now</span>
     </button>
   );

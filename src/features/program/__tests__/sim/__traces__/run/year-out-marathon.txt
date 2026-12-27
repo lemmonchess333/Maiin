@@ -1,4 +1,4 @@
-year-out-marathon · seed 1 · base model · 59 weeks from 2026-03-09 · race: marathon on 2027-03-07
+year-out-marathon · seed 1 · base model · 72 weeks from 2026-03-09 · race: marathon on 2027-03-07
 runner: VDOT 40.0 · 195 min a week · 150 weeks running · entered 10000 m in 50:00
 
 w1 2026-03-09  base, plan week 1 of 52  counted 4/4  plan 184 min, long 10.0 km, quality 1
@@ -193,45 +193,45 @@ w38 2026-11-23  build, plan week 38 of 52  counted 4/4  plan 265 min, long 22.0 
   week    264 min · 42.3 km · easy 95% · longest ×1.10 the month's
   runner  VDOT 40.75 · fitness 225 min · easy own 5:56–6:41, prescribed 5:59–6:44
 w39 2026-11-30  build, plan week 39 of 52  counted 4/4  plan 270 min, long 22.0 km, quality 1
-  planned Tue:easy_60 · Thu:tempo_20 · Sat:easy_40_strides · Sun:long_22k
-  ran     Tue easy_60 9.3 km/60 min 6:28 [on target] · Thu tempo_20 5.3 km/30 min 5:37 [on target] (target too fast) · Sat easy_40_strides 6.6 km/40 min 6:05 [on target] · Sun long_22k 22.0 km/136 min 6:10 [on target]
-  week    266 min · 43.2 km · easy 92% · longest ×1.00 the month's
-  runner  VDOT 40.94 · fitness 233 min · easy own 5:55–6:39, prescribed 5:59–6:44
+  planned Tue:easy_60 · Thu:tempo_20 · Sat:easy_40_strides · Sun:long_22k_mp
+  ran     Tue easy_60 9.3 km/60 min 6:28 [on target] · Thu tempo_20 5.3 km/30 min 5:37 [on target] (target too fast) · Sat easy_40_strides 6.6 km/40 min 6:05 [on target] · Sun long_22k_mp 22.0 km/127 min 5:46
+  week    257 min · 43.2 km · easy 74% · longest ×1.00 the month's
+  runner  VDOT 40.93 · fitness 233 min · easy own 5:55–6:39, prescribed 5:59–6:44
 w40 2026-12-07  build, plan week 40 of 52  counted 3/4  plan 229 min, long 18.0 km, quality 1
   planned Tue:easy_40 · Thu:4x1k · Sat:easy_40_strides · Sun:long_18k
   ran     Tue easy_40 6.4 km/40 min 6:16 [on target] · Sat easy_40_strides 6.6 km/40 min 6:06 [on target] · Sun long_18k 18.0 km/113 min 6:17 [on target]
   week    193 min · 30.9 km · easy 99% · longest ×0.82 the month's
-  runner  VDOT 40.83 · fitness 228 min · easy own 5:55–6:40, prescribed 5:59–6:44
+  runner  VDOT 40.82 · fitness 228 min · easy own 5:55–6:40, prescribed 5:59–6:44
 w41 2026-12-14  build, plan week 41 of 52  counted 4/4  plan 291 min, long 24.0 km, quality 1
-  planned Tue:easy_50 · Thu:cruise_3x10 · Sat:easy_40_strides · Sun:long_24k
-  ran     Tue easy_50 8.0 km/50 min 6:16 [on target] · Thu cruise_3x10 8.7 km/48 min 5:32 [on target] · Sat easy_40_strides 6.5 km/40 min 6:07 [on target] · Sun long_24k 24.0 km/151 min 6:18 [on target]
-  week    289 min · 47.2 km · easy 89% · longest ×1.09 the month's
-  runner  VDOT 41.09 · fitness 240 min · easy own 5:54–6:39, prescribed 5:59–6:44
+  planned Tue:easy_50 · Thu:cruise_3x10 · Sat:easy_40_strides · Sun:long_24k_mp
+  ran     Tue easy_50 8.0 km/50 min 6:16 [on target] · Thu cruise_3x10 8.7 km/48 min 5:32 [on target] · Sat easy_40_strides 6.5 km/40 min 6:07 [on target] · Sun long_24k_mp 24.0 km/141 min 5:53
+  week    279 min · 47.2 km · easy 70% · longest ×1.09 the month's
+  runner  VDOT 41.11 · fitness 241 min · easy own 5:54–6:39, prescribed 5:59–6:44
 w42 2026-12-21  build, plan week 42 of 52  counted 4/4  plan 298 min, long 24.0 km, quality 1
   planned Tue:easy_60 · Thu:time_trial_5k · Sat:easy_40_strides · Sun:long_24k
   ran     Tue easy_60 9.6 km/60 min 6:14 [on target] · Thu time_trial_5k 9.0 km/48 min 5:18 · Sat easy_40_strides 6.4 km/40 min 6:13 [on target] · Sun long_24k 24.0 km/149 min 6:12 [on target]
   week    297 min · 49.1 km · easy 92% · longest ×1.00 the month's
-  runner  VDOT 41.33 · fitness 251 min · easy own 5:52–6:36, prescribed 5:59–6:44
+  runner  VDOT 41.34 · fitness 252 min · easy own 5:52–6:36, prescribed 5:59–6:44
 w43 2026-12-28  build, plan week 43 of 52  counted 4/4  plan 316 min, long 26.0 km, quality 1
   planned Tue:easy_60 · Thu:progression_50 · Sat:easy_40_strides · Sun:long_26k_mp
-  ran     Tue easy_60 9.7 km/60 min 6:11 [on target] · Thu progression_50 8.5 km/50 min 5:53 [on target] · Sat easy_40_strides 6.5 km/40 min 6:12 [on target] · Sun long_26k_mp 26.0 km/152 min 5:51
-  week    302 min · 50.7 km · easy 79% · longest ×1.08 the month's
-  runner  VDOT 41.56 · fitness 262 min · easy own 5:51–6:35, prescribed 5:59–6:44
+  ran     Tue easy_60 9.7 km/60 min 6:11 [on target] · Thu progression_50 8.5 km/50 min 5:53 [on target] · Sat easy_40_strides 6.5 km/40 min 6:12 [on target] · Sun long_26k_mp 26.0 km/149 min 5:44
+  week    299 min · 50.7 km · easy 74% · longest ×1.08 the month's
+  runner  VDOT 41.57 · fitness 263 min · easy own 5:51–6:35, prescribed 5:59–6:44
 w44 2027-01-04  build, plan week 44 of 52  counted 4/4  plan 253 min, long 20.0 km, quality 1
   planned Tue:easy_50 · Thu:hills_6x60s · Sat:easy_40_strides · Sun:long_20k
-  ran     Tue easy_50 8.0 km/50 min 6:17 [on target] · Thu hills_6x60s 6.2 km/36 min 5:49 · Sat easy_40_strides 6.5 km/40 min 6:10 [on target] · Sun long_20k 20.0 km/124 min 6:12 [on target]
+  ran     Tue easy_50 8.0 km/50 min 6:17 [on target] · Thu hills_6x60s 6.2 km/36 min 5:49 · Sat easy_40_strides 6.5 km/40 min 6:09 [on target] · Sun long_20k 20.0 km/124 min 6:12 [on target]
   week    250 min · 40.7 km · easy 97% · longest ×0.77 the month's
-  runner  VDOT 41.55 · fitness 262 min · easy own 5:50–6:34, prescribed 5:59–6:44
+  runner  VDOT 41.56 · fitness 262 min · easy own 5:50–6:34, prescribed 5:59–6:44
 w45 2027-01-11  build, plan week 45 of 52  counted 3/4  plan 336 min, long 28.0 km, quality 1
   planned Tue:easy_60 · Thu:tempo_40 · Sat:easy_40_strides · Sun:long_28k
   ran     Tue easy_60 9.6 km/60 min 6:16 [on target] · Thu tempo_40 10.7 km/58 min 5:26 [on target] · Sat easy_40_strides 6.6 km/40 min 6:04 [on target]
-  week    158 min · 26.8 km · easy 74% · longest ×0.41 the month's
-  runner  VDOT 41.24 · fitness 247 min · easy own 5:49–6:33, prescribed 5:59–6:44
+  week    158 min · 26.9 km · easy 74% · longest ×0.41 the month's
+  runner  VDOT 41.25 · fitness 247 min · easy own 5:49–6:33, prescribed 5:59–6:44
 w46 2027-01-18  build, plan week 46 of 52  counted 4/4  plan 331 min, long 28.0 km, quality 1
   planned Tue:easy_75 · Thu:5x3min · Sat:easy_40_strides · Sun:long_28k_mp
-  ran     Tue easy_75 12.2 km/75 min 6:09 [on target] · Thu 5x3min 7.0 km/38 min 5:26 · Sat easy_40_strides 6.6 km/40 min 6:03 [on target] · Sun long_28k_mp 28.0 km/161 min 5:46
-  week    314 min · 53.8 km · easy 80% · longest ×1.08 the month's
-  runner  VDOT 41.52 · fitness 260 min · easy own 5:51–6:35, prescribed 5:59–6:44
+  ran     Tue easy_75 12.2 km/75 min 6:09 [on target] · Thu 5x3min 7.0 km/38 min 5:26 · Sat easy_40_strides 6.6 km/40 min 6:03 [on target] · Sun long_28k_mp 28.0 km/158 min 5:39
+  week    311 min · 53.8 km · easy 75% · longest ×1.08 the month's
+  runner  VDOT 41.53 · fitness 261 min · easy own 5:51–6:35, prescribed 5:59–6:44
 w47 2027-01-25  build, plan week 47 of 52  counted 4/4  plan 338 min, long 28.0 km, quality 1
   planned Tue:easy_75 · Thu:time_trial_5k · Sat:easy_40_strides · Sun:long_28k
   ran     Tue easy_75 12.0 km/75 min 6:14 [on target] · Thu time_trial_5k 9.0 km/48 min 5:16 · Sat easy_40_strides 6.6 km/40 min 6:06 [on target] · Sun long_28k 28.0 km/175 min 6:16 [on target]
@@ -241,22 +241,22 @@ w48 2027-02-01  build, plan week 48 of 52  counted 3/4  plan 349 min, long 28.0 
   planned Tue:easy_75 · Thu:6x1k · Sat:easy_50_strides · Sun:long_28k
   ran     Tue easy_75 11.9 km/75 min 6:19 [on target] · Thu 6x1k 11.2 km/60 min 5:25 · Sun long_28k 28.0 km/173 min 6:10 [on target]
   week    308 min · 51.1 km · easy 91% · longest ×1.00 the month's
-  runner  VDOT 41.94 · fitness 282 min · easy own 5:48–6:32, prescribed 5:59–6:44
+  runner  VDOT 41.95 · fitness 282 min · easy own 5:48–6:32, prescribed 5:59–6:44
 w49 2027-02-08  taper, plan week 49 of 52  counted 2/4  plan 258 min, long 20.0 km, quality 1
   planned Tue:easy_60 · Thu:sharpener_marathon · Sat:easy_30 · Sun:long_20k
   ran     Sat easy_30 4.9 km/30 min 6:08 [on target] · Sun long_20k 20.0 km/121 min 6:02 [on target]
   week    151 min · 24.9 km · easy 100% · longest ×0.71 the month's
-  runner  VDOT 41.58 · fitness 263 min · easy own 5:50–6:34, prescribed 5:59–6:44
+  runner  VDOT 41.59 · fitness 263 min · easy own 5:50–6:34, prescribed 5:59–6:44
 w50 2027-02-15  taper, plan week 50 of 52  counted 4/4  plan 223 min, long 16.0 km, quality 1
   planned Tue:easy_50 · Thu:sharpener_marathon · Sat:easy_30 · Sun:long_16k
   ran     Tue easy_50 8.0 km/50 min 6:15 [on target] · Thu sharpener_marathon 7.5 km/41 min 5:29 [on target] · Sat easy_30 4.8 km/30 min 6:12 [on target] · Sun long_16k 16.0 km/98 min 6:06 [on target]
   week    219 min · 36.3 km · easy 89% · longest ×0.57 the month's
-  runner  VDOT 41.47 · fitness 258 min · easy own 5:50–6:34, prescribed 5:59–6:44
+  runner  VDOT 41.48 · fitness 258 min · easy own 5:50–6:34, prescribed 5:59–6:44
 w51 2027-02-22  taper, plan week 51 of 52  counted 4/4  plan 131 min, long 0.0 km, quality 1
   planned Tue:easy_30 · Thu:sharpener_marathon · Sat:easy_30 · Sun:easy_30
-  ran     Tue easy_30 4.9 km/30 min 6:08 [on target] · Thu sharpener_marathon 7.4 km/41 min 5:31 [on target] · Sat easy_30 4.8 km/30 min 6:19 [on target] · Sun easy_30 4.9 km/30 min 6:06 [on target]
+  ran     Tue easy_30 4.9 km/30 min 6:08 [on target] · Thu sharpener_marathon 7.4 km/41 min 5:31 [on target] · Sat easy_30 4.8 km/30 min 6:18 [on target] · Sun easy_30 4.9 km/30 min 6:06 [on target]
   week    131 min · 22.0 km · easy 82% · longest ×0.27 the month's
-  runner  VDOT 41.08 · fitness 239 min · easy own 5:51–6:35, prescribed 5:59–6:44
+  runner  VDOT 41.08 · fitness 240 min · easy own 5:51–6:35, prescribed 5:59–6:44
 w52 2027-03-01  recovery, plan week 52 of 52  counted 4/4  plan 329 min, long 0.0 km, quality 0
   planned Tue:easy_20 · Thu:easy_20 · Sat:easy_20 · Sun:marathon_race
   ran     Tue easy_20 3.2 km/20 min 6:14 [on target] · Thu easy_20 3.4 km/20 min 5:55 [on target] · Sat easy_20 3.2 km/20 min 6:11 [on target] · Sun marathon_race 42.2 km/242 min 5:44 [slow] finish 4:01:53
@@ -268,9 +268,9 @@ w53 2027-03-08  recovery, plan week 52 of 52  counted 0/0  plan 0 min, long 0.0 
   runner  VDOT 40.71 · fitness 223 min
 w54 2027-03-15  recovery, plan week 52 of 52  counted 3/4  plan 90 min, long 0.0 km, quality 0
   planned Tue:easy_20 · Thu:easy_20 · Sat:easy_20 · Sun:easy_30
-  ran     Thu easy_20 3.2 km/20 min 6:12 [on target] · Sat easy_20 3.2 km/20 min 6:15 [on target] · Sun easy_30 4.9 km/30 min 6:07 [on target]
+  ran     Thu easy_20 3.2 km/20 min 6:11 [on target] · Sat easy_20 3.2 km/20 min 6:15 [on target] · Sun easy_30 4.9 km/30 min 6:07 [on target]
   week    70 min · 11.3 km · easy 100% · longest ×0.12 the month's
-  runner  VDOT 40.13 · fitness 200 min · easy own 5:58–6:43, prescribed 5:59–6:44
+  runner  VDOT 40.14 · fitness 200 min · easy own 5:58–6:42, prescribed 5:59–6:44
 w55 2027-03-22  recovery, plan week 52 of 52  counted 4/4  plan 130 min, long 0.0 km, quality 0
   planned Tue:easy_30 · Thu:easy_30 · Sat:easy_30 · Sun:easy_40
   ran     Tue easy_30 4.9 km/30 min 6:06 [on target] · Thu easy_30 4.9 km/30 min 6:11 [on target] · Sat easy_30 4.8 km/30 min 6:19 [on target] · Sun easy_40 6.4 km/40 min 6:15 [on target]
@@ -280,22 +280,94 @@ w56 2027-03-29  recovery, plan week 52 of 52  counted 3/4  plan 160 min, long 0.
   planned Tue:easy_40 · Thu:easy_40 · Sat:easy_40 · Sun:easy_40
   ran     Tue easy_40 6.3 km/40 min 6:22 [on target] · Thu easy_40 6.5 km/40 min 6:10 [on target] · Sat easy_40 6.5 km/40 min 6:11 [on target]
   week    120 min · 19.2 km · easy 100% · longest ×0.15 the month's
-  runner  VDOT 39.56 · fitness 179 min · easy own 6:01–6:47, prescribed 5:59–6:44
-w57 2027-04-05  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
+  runner  VDOT 39.57 · fitness 179 min · easy own 6:01–6:47, prescribed 5:59–6:44
+w57 2027-04-05  base, plan week 1 of 12  counted 4/4  plan 186 min, long 12.0 km, quality 1
+  planned Tue:easy_40 · Thu:fartlek_30 · Sat:easy_40_strides · Sun:long_12k
+  ran     Tue easy_40 6.4 km/40 min 6:17 [on target] · Thu fartlek_30 5.0 km/30 min 5:57 · Sat easy_40_strides 6.4 km/40 min 6:16 [on target] · Sun long_12k 12.0 km/77 min 6:24 [on target]
+  week    187 min · 29.8 km · easy 96% · longest ×1.85 the month's
+  runner  VDOT 39.63 · fitness 181 min · easy own 6:03–6:48, prescribed 5:59–6:44
+  · 2027-04-05: saved a half on 2027-06-27, from their last block (191 min a week, longest 88 min)
+w58 2027-04-12  base, plan week 2 of 12  counted 3/4  plan 186 min, long 12.0 km, quality 1
+  planned Tue:easy_40 · Thu:hills_6x30s · Sat:easy_40_strides · Sun:long_12k
+  ran     Tue easy_40 6.4 km/40 min 6:18 [on target] · Sat easy_40_strides 6.3 km/40 min 6:19 [on target] · Sun long_12k 12.0 km/76 min 6:22 [on target]
+  week    156 min · 24.7 km · easy 99% · longest ×1.00 the month's
+  runner  VDOT 39.55 · fitness 178 min · easy own 6:04–6:49, prescribed 5:59–6:44
+w59 2027-04-19  base, plan week 3 of 12  counted 3/4  plan 189 min, long 14.0 km, quality 1
+  planned Tue:easy_40 · Thu:fartlek_30 · Sat:easy_30_strides · Sun:long_14k
+  ran     Tue easy_40 6.3 km/40 min 6:24 [on target] · Sat easy_30_strides 4.8 km/30 min 6:17 [on target] · Sun long_14k 14.0 km/89 min 6:24 [on target]
+  week    159 min · 25.0 km · easy 99% · longest ×1.17 the month's
+  runner  VDOT 39.49 · fitness 176 min · easy own 6:05–6:50, prescribed 5:59–6:44
+w60 2027-04-26  build, plan week 4 of 12  counted 3/4  plan 170 min, long 12.0 km, quality 1
+  planned Tue:easy_30 · Thu:4x1k · Sat:easy_30_strides · Sun:long_12k
+  ran     Thu 4x1k 8.0 km/44 min 5:32 · Sat easy_30_strides 4.9 km/30 min 6:09 [on target] · Sun long_12k 12.0 km/78 min 6:28 [on target]
+  week    152 min · 24.9 km · easy 87% · longest ×0.86 the month's
+  runner  VDOT 39.43 · fitness 174 min · easy own 6:05–6:50, prescribed 5:59–6:44
+w61 2027-05-03  build, plan week 5 of 12  counted 4/4  plan 212 min, long 16.0 km, quality 1
+  planned Tue:easy_40 · Thu:tempo_20 · Sat:easy_40_strides · Sun:long_16k
+  ran     Tue easy_40 6.2 km/40 min 6:28 [on target] · Thu tempo_20 5.5 km/30 min 5:30 [on target] · Sat easy_40_strides 6.4 km/40 min 6:12 [on target] · Sun long_16k 16.0 km/103 min 6:27 [on target]
+  week    213 min · 34.1 km · easy 90% · longest ×1.14 the month's
+  runner  VDOT 39.64 · fitness 182 min · easy own 6:04–6:49, prescribed 5:59–6:44
+w62 2027-05-10  build, plan week 6 of 12  counted 4/4  plan 220 min, long 16.0 km, quality 1
+  planned Tue:easy_40 · Thu:5x3min · Sat:easy_40_strides · Sun:long_16k_hmp
+  ran     Tue easy_40 6.2 km/40 min 6:25 [on target] · Thu 5x3min 6.7 km/38 min 5:41 (target too fast) · Sat easy_40_strides 6.4 km/40 min 6:17 [on target] · Sun long_16k_hmp 16.0 km/96 min 6:00
+  week    214 min · 35.3 km · easy 78% · longest ×1.00 the month's
+  runner  VDOT 39.85 · fitness 189 min · easy own 6:02–6:48, prescribed 5:59–6:44
+w63 2027-05-17  build, plan week 7 of 12  counted 3/4  plan 240 min, long 18.0 km, quality 1
+  planned Tue:easy_40 · Thu:time_trial_5k · Sat:easy_40_strides · Sun:long_18k
+  ran     Tue easy_40 6.2 km/40 min 6:30 [on target] · Sat easy_40_strides 6.3 km/40 min 6:19 [on target] · Sun long_18k 18.0 km/115 min 6:23 [on target]
+  week    195 min · 30.5 km · easy 99% · longest ×1.13 the month's
+  runner  VDOT 39.90 · fitness 191 min · easy own 6:02–6:48, prescribed 5:59–6:44
+w64 2027-05-24  build, plan week 8 of 12  counted 3/4  plan 205 min, long 14.0 km, quality 1
+  planned Tue:easy_50 · Thu:hills_6x60s · Sat:easy_30_strides · Sun:long_14k
+  ran     Tue easy_50 7.9 km/50 min 6:21 [on target] · Thu hills_6x60s 5.9 km/36 min 6:08 · Sun long_14k 14.0 km/89 min 6:24 [on target]
+  week    175 min · 27.8 km · easy 97% · longest ×0.78 the month's
+  runner  VDOT 39.86 · fitness 190 min · easy own 6:02–6:47, prescribed 5:59–6:44
+w65 2027-05-31  build, plan week 9 of 12  counted 4/4  plan 255 min, long 20.0 km, quality 1
+  planned Tue:easy_40 · Thu:cruise_3x10 · Sat:easy_40_strides · Sun:long_20k
+  ran     Tue easy_40 6.2 km/40 min 6:27 [on target] · Thu cruise_3x10 8.7 km/48 min 5:31 [on target] · Sat easy_40_strides 6.4 km/40 min 6:18 [on target] · Sun long_20k 20.0 km/129 min 6:27 [on target]
+  week    257 min · 41.3 km · easy 88% · longest ×1.11 the month's
+  runner  VDOT 40.19 · fitness 202 min · easy own 6:01–6:46, prescribed 5:59–6:44
+w66 2027-06-07  taper, plan week 10 of 12  counted 4/4  plan 183 min, long 12.0 km, quality 1
+  planned Tue:easy_40 · Thu:sharpener_half · Sat:easy_30 · Sun:long_12k
+  ran     Tue easy_40 6.1 km/40 min 6:34 [on target] · Thu sharpener_half 6.5 km/37 min 5:41 [on target] (target too fast) · Sat easy_30 4.6 km/30 min 6:28 [on target] · Sun long_12k 12.0 km/77 min 6:26 [on target]
+  week    184 min · 29.2 km · easy 89% · longest ×0.60 the month's
+  runner  VDOT 40.16 · fitness 201 min · easy own 5:59–6:44, prescribed 5:59–6:44
+w67 2027-06-14  taper, plan week 11 of 12  counted 3/4  plan 127 min, long 0.0 km, quality 1
+  planned Tue:easy_30 · Thu:sharpener_half · Sat:easy_30 · Sun:easy_30
+  ran     Tue easy_30 4.8 km/30 min 6:15 [on target] · Thu sharpener_half 6.6 km/37 min 5:38 [on target] · Sun easy_30 4.8 km/30 min 6:17 [on target]
+  week    97 min · 16.1 km · easy 79% · longest ×0.33 the month's
+  runner  VDOT 39.75 · fitness 186 min · easy own 6:01–6:46, prescribed 5:59–6:44
+w68 2027-06-21  recovery, plan week 12 of 12  counted 4/4  plan 194 min, long 0.0 km, quality 0
+  planned Tue:easy_20 · Thu:easy_20 · Sat:easy_20 · Sun:half_race
+  ran     Tue easy_20 3.2 km/20 min 6:18 [on target] · Thu easy_20 3.2 km/20 min 6:18 [on target] · Sat easy_20 3.2 km/20 min 6:21 [on target] · Sun half_race 21.1 km/109 min 5:10 [on target] finish 1:48:58
+  week    169 min · 30.6 km · easy 36% · longest ×1.05 the month's
+  runner  VDOT 39.86 · fitness 190 min · easy own 6:04–6:49, prescribed 5:59–6:44
+  · 2027-06-27: server entered recovery until 2027-07-18
+w69 2027-06-28  recovery, plan week 12 of 12  counted 1/1  plan 20 min, long 0.0 km, quality 0
+  planned Sat:easy_20
+  ran     Sat easy_20 3.2 km/20 min 6:14 [on target]
+  week    20 min · 3.2 km · easy 100% · longest ×0.15 the month's
+  runner  VDOT 39.12 · fitness 164 min · easy own 6:04–6:49, prescribed 5:59–6:44
+w70 2027-07-05  recovery, plan week 12 of 12  counted 3/4  plan 110 min, long 0.0 km, quality 0
+  planned Tue:easy_20 · Thu:easy_30 · Sat:easy_30 · Sun:easy_30
+  ran     Tue easy_20 3.1 km/20 min 6:26 [on target] · Thu easy_30 4.7 km/30 min 6:20 [on target] · Sun easy_30 4.6 km/30 min 6:35 [on target]
+  week    80 min · 12.4 km · easy 100% · longest ×0.22 the month's
+  runner  VDOT 38.73 · fitness 151 min · easy own 6:08–6:54, prescribed 5:59–6:44
+w71 2027-07-12  recovery, plan week 12 of 12  counted 2/4  plan 150 min, long 0.0 km, quality 0
+  planned Tue:easy_30 · Thu:easy_40 · Sat:easy_40 · Sun:easy_40
+  ran     Sat easy_40 6.2 km/40 min 6:27 [on target] · Sun easy_40 6.2 km/40 min 6:25 [on target]
+  week    80 min · 12.4 km · easy 100% · longest ×0.30 the month's
+  runner  VDOT 38.40 · fitness 141 min · easy own 6:11–6:57, prescribed 5:59–6:44
+w72 2027-07-19  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 38.74 · fitness 152 min
-  · 2027-04-11: server ended recovery
-w58 2027-04-12  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
-  week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 37.98 · fitness 128 min
-w59 2027-04-19  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
-  week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 37.27 · fitness 109 min
+  runner  VDOT 37.66 · fitness 119 min
+  · 2027-07-25: server ended recovery
 
-runs 191 · counted 191 of the 191 planned · injuries 0 · VDOT 40.0 → 37.27
+runs 239 · counted 239 of the 239 planned · injuries 0 · VDOT 40.0 → 37.66
 race 2027-03-07 marathon_race 4:01:53 at VDOT 40.56
+race 2027-06-27 half_race 1:48:58 at VDOT 39.32
 
-year-out-marathon · seed 1 · base model · 59 weeks from 2026-03-09 · sessions fitted to 60 minutes
+year-out-marathon · seed 1 · base model · 72 weeks from 2026-03-09 · sessions fitted to 60 minutes
 
 w1 2026-03-09  plan week 1 progression  2/3 sessions  60–62 min
   squat           plan 85 × 8 × 3  1RM 100.9 logged 107.7  85×[8,7,6] miss
@@ -709,7 +781,7 @@ w57 2027-04-05  plan week 8 deload  3/3 sessions  44–46 min
   deadlift        plan 127.5 × 8 × 2  1RM 145.9 logged 153.0  127.5×[6,5] hold
   overhead-press  plan 45 × 10 × 2  1RM 54.5 logged 58.5  45×[9,7] hold
   sets/days: Chest 6/3 · FrontDelts 6/3 · RearDelts 6/3 · Triceps 6/3 · Lats 6/3 · UpperBack 6/2 · LowerBack 4/2 · Biceps 8/3 · Quads 6/3 · Hamstrings 10/3 · Glutes 10/3 · Calves 4/2 · Abs 2/1
-  · 2027-04-11: server ended recovery
+  · 2027-04-05: saved a half on 2027-06-27, from their last block (191 min a week, longest 88 min)
 
 w58 2027-04-12  plan week 9 progression  3/3 sessions  60–62 min
   squat           plan 92.5 × 10 × 3  1RM 112.3 logged 122.5  87.5×[12,12,10,8] step | 92.5×[9,9,9] reps
@@ -725,9 +797,103 @@ w59 2027-04-19  plan week 10 progression  3/3 sessions  60–62 min
   overhead-press  plan 45 × 11 × 3  1RM 54.5 logged 58.5  45×[9,7,5] miss
   sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 10/2 · LowerBack 7/2 · Biceps 12/3 · Quads 10/3 · Hamstrings 17/3 · Glutes 17/3 · Calves 6/2 · Abs 3/1
 
+w60 2027-04-26  plan week 11 deload  2/3 sessions  44–46 min
+  squat           plan 92.5 × 10 × 2  1RM 112.4 logged 120.0  90×[10,8] hold
+  bench-press     plan 70 × 10 × 2  1RM 88.3 logged 95.7  70×[9,7] hold | 70×[11,10] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.1 logged -
+  overhead-press  plan 45 × 11 × 2  1RM 54.4 logged -
+  sets/days: Chest 4/2 · FrontDelts 4/2 · RearDelts 4/2 · Triceps 4/2 · Lats 4/2 · UpperBack 2/1 · LowerBack 2/1 · Biceps 4/2 · Quads 4/2 · Hamstrings 6/2 · Glutes 6/2 · Calves 4/2 · Abs 2/1
+
+w61 2027-05-03  plan week 12 progression (race: build)  3/3 sessions  54–55 min
+  squat           plan 92.5 × 10 × 2  1RM 112.5 logged 126.0  92.5×[10,8] hold | 90×[12,10,8] hold
+  bench-press     plan 70 × 11 × 3  1RM 88.3 logged 93.3  70×[10,8,6] hold | 70×[10,10,8] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.2 logged 157.3  127.5×[7,6] hold
+  overhead-press  plan 45 × 11 × 3  1RM 54.5 logged 60.0  45×[10,8,6] hold
+  sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 8/2 · LowerBack 5/2 · Biceps 12/3 · Quads 7/3 · Hamstrings 12/3 · Glutes 12/3 · Calves 4/2 · Abs 3/1
+
+w62 2027-05-10  plan week 13 progression (race: build)  3/3 sessions  54–55 min
+  squat           plan 92.5 × 10 × 2  1RM 112.5 logged 126.0  92.5×[9,7] hold | 90×[12,10,8] hold
+  bench-press     plan 70 × 11 × 3  1RM 88.4 logged 95.7  70×[11,11,9] hold | 70×[10,9,7] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.2 logged 157.3  127.5×[7,5] hold
+  overhead-press  plan 45 × 11 × 3  1RM 54.5 logged 58.5  45×[9,7,6] miss
+  sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 8/2 · LowerBack 5/2 · Biceps 12/3 · Quads 7/3 · Hamstrings 12/3 · Glutes 12/3 · Calves 4/2 · Abs 3/1
+
+w63 2027-05-17  plan week 14 progression (race: build)  3/3 sessions  54–55 min
+  squat           plan 92.5 × 10 × 2  1RM 112.5 logged 126.0  92.5×[10,8] hold | 90×[12,12,12] step
+  bench-press     plan 70 × 11 × 3  1RM 88.4 logged 93.3  70×[9,7,6] miss | 70×[10,10,10] reps
+  deadlift        plan 127.5 × 8 × 2  1RM 146.3 logged 161.5  127.5×[8,6] hold
+  overhead-press  plan 45 × 11 × 3  1RM 54.6 logged 60.0  45×[10,8,7] hold
+  sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 8/2 · LowerBack 5/2 · Biceps 12/3 · Quads 7/3 · Hamstrings 12/3 · Glutes 12/3 · Calves 4/2 · Abs 3/1
+
+w64 2027-05-24  plan week 15 deload  3/3 sessions  44–46 min
+  squat           plan 92.5 × 10 × 2  1RM 112.6 logged 123.3  92.5×[10,10] hold | 90×[8,8] hold
+  bench-press     plan 70 × 11 × 2  1RM 88.4 logged 95.7  70×[11,11] hold | 70×[11,9] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.3 logged 161.5  127.5×[8,8] hold
+  overhead-press  plan 45 × 11 × 2  1RM 54.6 logged 61.5  45×[11,11] hold
+  sets/days: Chest 6/3 · FrontDelts 6/3 · RearDelts 6/3 · Triceps 6/3 · Lats 6/3 · UpperBack 6/2 · LowerBack 4/2 · Biceps 8/3 · Quads 6/3 · Hamstrings 10/3 · Glutes 10/3 · Calves 4/2 · Abs 2/1
+
+w65 2027-05-31  plan week 16 progression (race: build)  2/3 sessions  54–54 min
+  squat           plan 92.5 × 10 × 2  1RM 112.6 logged 123.3  92.5×[10,8] hold
+  bench-press     plan 70 × 11 × 3  1RM 88.4 logged 95.7  70×[11,11,9] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.4 logged 157.3  127.5×[7,6] hold
+  overhead-press  plan 45 × 11 × 3  1RM 54.6 logged 60.0  45×[10,8,6] hold
+  sets/days: Chest 6/2 · FrontDelts 6/2 · RearDelts 6/2 · Triceps 6/2 · Lats 6/2 · UpperBack 8/2 · LowerBack 5/2 · Biceps 9/2 · Quads 4/2 · Hamstrings 7/2 · Glutes 9/2 · Calves 2/1
+
+w66 2027-06-07  plan week 17 deload (race: taper)  2/3 sessions  44–46 min
+  squat           plan 92.5 × 10 × 2  1RM 112.6 logged 114.0  90×[8,8] hold
+  bench-press     plan 70 × 11 × 2  1RM 88.5 logged 95.7  70×[10,8] hold | 70×[11,11] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.4 logged -
+  overhead-press  plan 45 × 11 × 2  1RM 54.5 logged -
+  sets/days: Chest 4/2 · FrontDelts 4/2 · RearDelts 4/2 · Triceps 4/2 · Lats 4/2 · UpperBack 2/1 · LowerBack 2/1 · Biceps 4/2 · Quads 4/2 · Hamstrings 6/2 · Glutes 6/2 · Calves 4/2 · Abs 2/1
+
+w67 2027-06-14  plan week 18 deload (race: taper)  2/3 sessions  44–46 min
+  squat           plan 92.5 × 10 × 2  1RM 112.7 logged 123.3  92.5×[10,10] hold | 90×[8,8] hold
+  bench-press     plan 70 × 11 × 2  1RM 88.5 logged 95.7  70×[11,10] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.4 logged 161.5  127.5×[8,7] hold
+  overhead-press  plan 45 × 11 × 2  1RM 54.6 logged 61.5  45×[11,9] hold
+  sets/days: Chest 4/2 · FrontDelts 4/2 · RearDelts 4/2 · Triceps 4/2 · Lats 4/2 · UpperBack 4/1 · LowerBack 2/1 · Biceps 6/2 · Quads 4/2 · Hamstrings 8/2 · Glutes 6/2 · Calves 2/1 · Abs 2/1
+
+w68 2027-06-21  plan week 19 deload (race: race)  1/1 sessions  42–42 min
+  squat           plan 92.5 × 10 × 2  1RM 112.4 logged -
+  bench-press     plan 70 × 11 × 2  1RM 88.5 logged 91.0  70×[9,7] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.1 logged -
+  overhead-press  plan 45 × 11 × 2  1RM 54.5 logged -
+  sets/days: Chest 2/1 · FrontDelts 2/1 · RearDelts 2/1 · Triceps 2/1 · Lats 2/1 · UpperBack 2/1 · LowerBack 2/1 · Biceps 2/1 · Quads 2/1 · Hamstrings 2/1 · Glutes 4/1 · Calves 2/1
+  · 2027-06-27: server entered recovery until 2027-07-18
+
+w69 2027-06-28  plan week 20 deload (race: after)  3/3 sessions  42–46 min
+  squat           plan 92.5 × 10 × 2  1RM 112.5 logged 114.1  92.5×[7,6] hold | 90×[8,8] hold
+  bench-press     plan 70 × 11 × 2  1RM 88.5 logged 95.7  70×[11,11] hold | 70×[11,11] hold
+  deadlift        plan 127.5 × 8 × 2  1RM 146.2 logged 148.8  127.5×[5,3] hold
+  overhead-press  plan 45 × 11 × 2  1RM 54.5 logged 55.5  45×[7,6] hold
+  sets/days: Chest 6/3 · FrontDelts 6/3 · RearDelts 6/3 · Triceps 6/3 · Lats 6/3 · UpperBack 6/2 · LowerBack 4/2 · Biceps 8/3 · Quads 6/3 · Hamstrings 10/3 · Glutes 10/3 · Calves 4/2 · Abs 2/1
+
+w70 2027-07-05  plan week 21 progression  3/3 sessions  60–62 min
+  squat           plan 92.5 × 10 × 3  1RM 112.5 logged 120.3  92.5×[9,7,6] miss | 92.5×[8,8,8,8] reps
+  bench-press     plan 70 × 11 × 3  1RM 88.5 logged 95.7  70×[11,9,7] hold | 70×[11,9,7] hold
+  deadlift        plan 127.5 × 8 × 3  1RM 146.2 logged 157.3  127.5×[7,5,2] miss
+  overhead-press  plan 45 × 11 × 3  1RM 54.5 logged 58.5  45×[9,7,6] miss
+  sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 10/2 · LowerBack 7/2 · Biceps 12/3 · Quads 10/3 · Hamstrings 17/3 · Glutes 17/3 · Calves 6/2 · Abs 3/1
+
+w71 2027-07-12  plan week 22 progression  3/3 sessions  60–62 min
+  squat           plan 92.5 × 9 × 4  1RM 112.5 logged 120.3  92.5×[9,7,6] LOWERED | 92.5×[9,7,5,3] miss
+  bench-press     plan 70 × 11 × 3  1RM 88.6 logged 91.0  70×[8,6,5] miss | 70×[9,7,6] miss
+  deadlift        plan 127.5 × 8 × 3  1RM 146.3 logged 157.3  127.5×[7,5,3] hold
+  overhead-press  plan 45 × 11 × 3  1RM 54.6 logged 60.0  45×[10,8,6] hold
+  sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 10/2 · LowerBack 7/2 · Biceps 12/3 · Quads 10/3 · Hamstrings 17/3 · Glutes 17/3 · Calves 6/2 · Abs 3/1
+  · 2027-07-12: took romanian-deadlift down to 62.5 kg (plan 80 × 11)
+
+w72 2027-07-19  plan week 23 progression  3/3 sessions  60–62 min
+  squat           plan 85 × 10 × 3  1RM 112.6 logged 120.3  82.5×[10,10,10] step | 92.5×[9,7,5,3] LOWERED
+  bench-press     plan 70 × 11 × 3  1RM 88.6 logged 95.7  70×[11,9,7] hold | 70×[9,7,5] LOWERED
+  deadlift        plan 127.5 × 8 × 3  1RM 146.3 logged 161.5  127.5×[8,6,5] hold
+  overhead-press  plan 45 × 11 × 3  1RM 54.6 logged 61.5  45×[11,9,7] hold
+  sets/days: Chest 9/3 · FrontDelts 9/3 · RearDelts 9/3 · Triceps 9/3 · Lats 9/3 · UpperBack 10/2 · LowerBack 7/2 · Biceps 12/3 · Quads 10/3 · Hamstrings 17/3 · Glutes 17/3 · Calves 6/2 · Abs 3/1
+  · 2027-07-25: server ended recovery
+
 summary
-  sessions 154/175 · lighter weeks 16 · rule failures none
-  squat           1RM 100.0 → 112.4 (12.4%) · plan 85 → 92.5 kg · 101 sessions: 14 steps, 26 rep climbs, 52 holds, 8 misses, 1 lowered, 0 own weight
-  bench-press     1RM 80.0 → 88.3 (10.4%) · plan 65 → 70 kg · 102 sessions: 7 steps, 21 rep climbs, 59 holds, 12 misses, 1 lowered, 2 own weight
-  deadlift        1RM 130.0 → 146.1 (12.4%) · plan 117.5 → 127.5 kg · 52 sessions: 7 steps, 15 rep climbs, 24 holds, 5 misses, 0 lowered, 1 own weight
-  overhead-press  1RM 50.0 → 54.5 (9.1%) · plan 42.5 → 45 kg · 52 sessions: 9 steps, 7 rep climbs, 23 holds, 8 misses, 4 lowered, 1 own weight
+  sessions 187/212 · lighter weeks 22 · rule failures none
+  squat           1RM 100.0 → 112.6 (12.6%) · plan 85 → 85 kg · 122 sessions: 16 steps, 27 rep climbs, 66 holds, 10 misses, 3 lowered, 0 own weight
+  bench-press     1RM 80.0 → 88.6 (10.7%) · plan 65 → 70 kg · 125 sessions: 7 steps, 22 rep climbs, 77 holds, 15 misses, 2 lowered, 2 own weight
+  deadlift        1RM 130.0 → 146.3 (12.6%) · plan 117.5 → 127.5 kg · 62 sessions: 7 steps, 15 rep climbs, 33 holds, 6 misses, 0 lowered, 1 own weight
+  overhead-press  1RM 50.0 → 54.6 (9.2%) · plan 42.5 → 45 kg · 62 sessions: 9 steps, 7 rep climbs, 31 holds, 10 misses, 4 lowered, 1 own weight

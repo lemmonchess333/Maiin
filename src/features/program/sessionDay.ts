@@ -1,3 +1,8 @@
+import {
+  legCaution,
+  painAdjustedLift,
+  type LegCaution,
+} from "./painAdjustedLift";
 import type { ProgramState, WorkoutDay } from "./programTypes";
 import type { RestContext } from "./restTime";
 import type { LiftUnit } from "@/lib/liftLoad";
@@ -27,6 +32,7 @@ export interface SessionDayContext {
   budgetMinutes: number;
   smallPlates: boolean;
   loadUnit?: LiftUnit;
+  legCaution?: LegCaution;
 }
 
 /**
@@ -44,19 +50,24 @@ export function usualLiftBudget(
 }
 
 export function sessionDayContext(
-  programState: Pick<ProgramState, "sessionMinutes" | "settings"> | null,
+  programState: Pick<
+    ProgramState,
+    "sessionMinutes" | "settings" | "runPlan"
+  > | null,
   profile: {
     defaultRestSeconds?: number;
     liftTimeBudgetMinutes?: number | null;
   } | null
 ): SessionDayContext {
   const loadUnit = programState?.settings?.loadUnit;
+  const caution = legCaution(programState?.runPlan?.pause?.kind);
   return {
     rest: {
       fixedRest: profile?.defaultRestSeconds,
       sessionMinutes: programState?.sessionMinutes,
       ...(loadUnit ? { loadUnit } : {}),
     },
+    ...(caution && { legCaution: caution }),
     budgetMinutes:
       usualLiftBudget(programState, profile?.liftTimeBudgetMinutes) ?? 60,
     smallPlates: programState?.settings?.smallPlates === true,
@@ -97,7 +108,11 @@ export function sessionDayFor(
   context: SessionDayContext
 ): WorkoutDay {
   const plan = sessionPlanFor(storedDay, variant, context);
-  return plan ? { ...storedDay, exercises: plan.exercises } : storedDay;
+  return painAdjustedLift(
+    plan ? { ...storedDay, exercises: plan.exercises } : storedDay,
+    context,
+    storedDay
+  );
 }
 
 /** The identity the workout screen gives the draft of a programme day

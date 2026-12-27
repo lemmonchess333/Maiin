@@ -16,6 +16,7 @@ import {
   wholeWeeksBetween,
 } from "@/lib/dateHelpers";
 import { legFreeDays, liftDatesOf, stepsBackIn } from "../afterRace";
+import { lightLegsFrom } from "../beforeRace";
 import { loadsTheLegs } from "../easierToday";
 import { loadGridFor } from "../loadSteps";
 import { applySessionProgression } from "../sessionCompletion";
@@ -286,9 +287,13 @@ describe("the next race booked two to six weeks after a long one", () => {
             const name = `${at(ex)} in the second week`;
             expect(ex.weight, name).toBeLessThan(planWeightOf(ex));
             // A step back, not the days after the race again; at half in
-            // the next race's own race week.
+            // the next race's own race week, and in the five days before it
+            // where it falls early in the next (`layBeforeRace`).
+            const close =
+              away === 0 ||
+              (away === 1 && lightLegsFrom(state.runPlan)! <= plus(SECOND, 6));
             expect(ex.weight / planWeightOf(ex), name).toBeGreaterThan(
-              away === 0 ? 0.3 : 0.7
+              close ? 0.3 : 0.7
             );
           }
         };

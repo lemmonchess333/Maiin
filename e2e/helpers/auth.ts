@@ -29,6 +29,7 @@
 
 import { type Page, expect } from "@playwright/test";
 import { SAVE_PLAN, SETUP } from "../../src/test/journeyScreens";
+import { HEALTH_DATA_CONSENT_VERSION } from "../../src/lib/healthConsent";
 import type { OnboardingDraft } from "../../src/lib/onboardingDraft";
 /* The draft's key, owner and version from the one module of the draft's
    that reads no `import.meta.env`, which Playwright's Node has none of. */
@@ -93,7 +94,7 @@ export const SIGNED_OUT_REVIEW: OnboardingDraft = {
   bodyAnswered: true,
   displayName: "Save tester",
   trainingActivity: "lifting",
-  healthConsentVersion: 1,
+  healthConsentVersion: HEALTH_DATA_CONSENT_VERSION,
 };
 
 /** Signed out, straight to Save your plan: setup's answers planted at its

@@ -12,11 +12,19 @@ import { paceBandLabel, paceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   benchmarkFromRaceTime,
+  easyRunAdvice,
+  isOldRace,
   manualRunFitness,
   paceTableFromFitness,
   type RaceDistanceKey,
   type RaceTimeError,
 } from "@/lib/runPaces";
+import {
+  oldRacePacesLine,
+  RACE_AGE_OPTIONS,
+  raceIsOld,
+  type RaceAge,
+} from "@/lib/raceAge";
 import { usePaceInsight } from "@/hooks/usePaceInsight";
 import PaceInsightCard from "@/components/run/PaceInsightCard";
 import { formatDayMonth } from "@/utils/formatters";
@@ -66,6 +74,8 @@ export default function RunFitnessSection({
   const [editing, setEditing] = useState(false);
   const [distance, setDistance] = useState<RaceDistanceKey>("5k");
   const [timeStr, setTimeStr] = useState("");
+  /** C2: how long ago it was; no answer is assumed. */
+  const [age, setAge] = useState<RaceAge | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -123,17 +133,22 @@ export default function RunFitnessSection({
       setError(RACE_TIME_ERRORS[entry.error]);
       return;
     }
+    if (age === null) {
+      setError("Say when it was, so an old time doesn’t set today’s paces.");
+      return;
+    }
     savingRef.current = true;
     setError(null);
     setSaving(true);
     try {
       await updateProfile(
-        { runFitness: manualRunFitness(entry, new Date()) },
+        { runFitness: manualRunFitness(entry, new Date(), raceIsOld(age)) },
         { throwOnError: true }
       );
       haptic("success");
       setEditing(false);
       setTimeStr("");
+      setAge(null);
     } catch {
       setError("Couldn’t save. Check your connection and try again.");
     } finally {
@@ -172,7 +187,9 @@ export default function RunFitnessSection({
                       ? fitness?.sourceRunAt
                         ? `run on ${formatDayMonth(new Date(fitness.sourceRunAt))}`
                         : "recent runs"
-                      : "recent race"}{" "}
+                      : isOldRace(fitness)
+                        ? "past race"
+                        : "recent race"}{" "}
                     · VDOT <span>{paceTable.vdot}</span>
                   </p>
                 </div>
@@ -196,8 +213,9 @@ export default function RunFitnessSection({
               {fitness?.pendingConfirmation && (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">
-                    Set from a race, time trial or tempo you ran. Accept it to
-                    set your session paces, or remove it to keep standard paces.
+                    {isOldRace(fitness)
+                      ? "From over three months ago, so it sets your goals and predictions, and your session paces wait for a newer race, time trial or tempo. Use it now if you’re as fit as you were then."
+                      : "Set from a race, time trial or tempo you ran. Accept it to set your session paces, or remove it to keep standard paces."}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -224,7 +242,12 @@ export default function RunFitnessSection({
                 and a pace is never cut. A range still wraps after its
                 dash where one row is too narrow for it. Wide-first. */}
               <div className="grid grid-cols-2 @max-[10em]:grid-cols-1 gap-x-4 gap-y-3">
-                <PaceRow label="Easy" band={paceTable.easy} />
+                {/* F2: an easy band that could only be walked is not given. */}
+                {easyRunAdvice(paceTable) === "by_feel" ? (
+                  <PaceRow label="Easy" words="By feel" />
+                ) : (
+                  <PaceRow label="Easy" band={paceTable.easy} />
+                )}
                 {/* Named for the sessions run at them (Run21 (2)): the
                   physiology names, threshold and VO2 max, are the "Coaches
                   also call this" line in each run's "Why this run". */}
@@ -272,7 +295,7 @@ export default function RunFitnessSection({
                   ariaLabel="Benchmark race distance"
                   value={distance}
                   onChange={(v) => setDistance(v as RaceDistanceKey)}
-                  layout="fill"
+                  layout="fill-wrap"
                   options={RACE_OPTIONS.map((o) => ({
                     value: o.value,
                     label: o.label,
@@ -295,6 +318,27 @@ export default function RunFitnessSection({
                   onChange={(e) => setTimeStr(e.target.value)}
                   className="ds-input mt-1"
                 />
+              </div>
+              <div>
+                <SectionLabel as="span">When was it?</SectionLabel>
+                <SegmentedControl<RaceAge>
+                  ariaLabel="When was it?"
+                  value={age}
+                  onChange={(next) => {
+                    setAge(next);
+                    setError(null);
+                  }}
+                  layout="fill-wrap"
+                  options={[...RACE_AGE_OPTIONS]}
+                />
+                {age !== null && raceIsOld(age) && (
+                  <p
+                    role="status"
+                    className="mt-2 text-xs text-muted-foreground"
+                  >
+                    {oldRacePacesLine(null)}
+                  </p>
+                )}
               </div>
               {error && (
                 <p role="alert" className="text-xs text-destructive-strong">
@@ -321,24 +365,29 @@ function PaceRow({
   label,
   band,
   value,
+  words,
 }: {
   label: string;
   band?: [number, number];
   value?: number;
+  /** In the place of a pace. */
+  words?: string;
 }) {
   const unit = useDistanceUnit();
   return (
     <div>
       <SectionLabel>{label}</SectionLabel>
       <p className="text-base font-semibold text-foreground">
-        {band
-          ? paceBandLabel(band, unit)
-          : value
-            ? /* `paceLabel` already appends the unit (runLabels.ts:66), so
+        {words
+          ? words
+          : band
+            ? paceBandLabel(band, unit)
+            : value
+              ? /* `paceLabel` already appends the unit (runLabels.ts:66), so
                  the extra `paceUnitLabel` here printed it twice — the 10K
                  tile read "5:34/km/km". */
-              paceLabel(value, unit)
-            : "—"}
+                paceLabel(value, unit)
+              : "—"}
       </p>
     </div>
   );

@@ -51,6 +51,7 @@ const runDays = [
   planned("r-strides", "2027-03-04", 4, "easy_30_strides", "easy"),
   planned("r-long", "2027-03-06", 6, "long_15k", "long"),
   planned("r-reps", "2027-03-07", 0, "5x1k", "intervals"),
+  planned("r-walk", "2027-03-01", 1, "run_walk_2", "easy"),
 ];
 const plan: Pick<ProgramState, "runPlan" | "runDays"> = {
   runDays,
@@ -90,6 +91,7 @@ function finished(input: JourneyRun): FinishedRun {
     intervalData: runConfig.intervals,
     notes: "",
     relativeEffort: null,
+    ...(input.run.templateId === "run_walk_2" ? { ranAll: "all" } : {}),
     paceVerdictTone: null,
     isInvalid: false,
     invalidReason: null,
@@ -106,6 +108,7 @@ describe("a journey's run is saved as the Run page saves it", () => {
     ["strides", runDays[2], 5, 30],
     ["the long run", runDays[3], 15, 95],
     ["intervals", runDays[4], 7, 35],
+    ["a run-walk session, run in full", runDays[5], 3, 29],
   ])("%s", (_name, run, km, minutes) => {
     const input = journeyRun(run, km, minutes);
     const app = runDocument(finished(input), input.finishedAt);

@@ -252,6 +252,8 @@ export interface ActivityOfferWords {
   caveat: string | null;
   accept: string;
   keep: string;
+  /** Neither answer stands out: less food is not the app's to push. */
+  evenly?: true;
 }
 
 /** The card's words, apart from its drawing so each case is tested. */
@@ -277,5 +279,6 @@ export function stepActivityOfferWords(
         : null,
     accept: `Use ${to}`,
     keep: `Keep ${from}`,
+    ...(offer.direction === "down" ? { evenly: true as const } : {}),
   };
 }

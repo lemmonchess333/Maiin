@@ -15,6 +15,10 @@
  *    long-shot from the gun is the classic blow-up.
  *  - Goal tiers are labelled by their source ("Your goal" / "What your
  *    recent running implies" / a named Tropos heuristic) — no promises.
+ *  - Fitness from before a break is not recent running (F3): with a break
+ *    behind the runner and nothing measured since (`fitnessAge.ts`), its
+ *    line says where the time came from, and the slower plan is the one the
+ *    card opens with and paces.
  *  - Weather: deliberately NOT wired. `weather.ts` fetches CURRENT
  *    conditions; a race days out needs a forecast for the race date,
  *    which we don't have. A caution line from today's weather would be
@@ -144,6 +148,9 @@ function buildSplits(
   });
 }
 
+/** The line on a time the runner's fitness gives. */
+const RECENT_DETAIL = "What your recent running implies";
+
 export function buildRaceDayPlan(input: {
   distance: RaceDistance;
   targetTimeS?: number | null;
@@ -151,11 +158,14 @@ export function buildRaceDayPlan(input: {
   recentWeeklyKm?: number | null;
   /** The runner is just back from a break: the times are from before it. */
   beforeBreak?: boolean;
+  /** F3: back from a break, or still on one, with nothing measured since
+   *  (`pacedFromBeforeBreak`). */
+  afterBreak?: boolean;
 }): RaceDayPlanVM | null {
   const { distance } = input;
   const fromRunning = input.beforeBreak
     ? "What your running before the break implied"
-    : "What your recent running implies";
+    : RECENT_DETAIL;
   const km = DISTANCE_KM[distance];
   const target =
     input.targetTimeS && input.targetTimeS > 0 ? input.targetTimeS : null;
@@ -259,7 +269,30 @@ export function buildRaceDayPlan(input: {
     });
   }
   candidates.sort((a, b) => a.timeS - b.timeS);
-  if (candidates.length === 1) {
+  if (input.afterBreak) {
+    // The time the fitness gives is from before the break, and the slower
+    // plan comes first: the splits pace it.
+    for (const candidate of candidates)
+      if (candidate.detail === fromRunning)
+        candidate.detail = "From before your break";
+    // The same 2.5% as the back-off below: a Tropos heuristic, as the note says.
+    if (candidates.length === 1)
+      candidates.push({
+        timeS: Math.round(candidates[0].timeS * 1.025),
+        detail: "Eased for your break",
+      });
+    candidates.sort((a, b) => b.timeS - a.timeS);
+    planTimeS = candidates[0].timeS;
+    paceSource = target === planTimeS ? "target" : "fitness";
+    note = [
+      "You’ve had time off, so the splits pace the slower time. They open about 2% easier and close faster (a Tropos estimate, not a promise).",
+      ...(distance === "marathon"
+        ? [
+            "Marathoners with a week or more off before the race often finish slower.",
+          ]
+        : []),
+    ].join(" ");
+  } else if (candidates.length === 1) {
     candidates.push({
       timeS: candidates[0].timeS * 1.025,
       detail: "A back-off if the day fights you (Tropos heuristic)",

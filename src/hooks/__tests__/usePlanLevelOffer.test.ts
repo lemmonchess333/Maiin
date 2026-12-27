@@ -10,15 +10,39 @@ import type { PlannedTraining } from "@/lib/trainingActivityLevel";
 const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   planned: null as unknown,
+  steps: [] as { dateKey: string; value: number }[],
+  connected: false,
+  sessions: [] as unknown[],
+  paused: false,
+  weights: [] as { date: string; trend: number }[],
+  weightLoading: false,
+  weightFailed: false,
   pending: false,
   updateProfile: vi.fn(),
+}));
+vi.mock("@/hooks/useBodyweightTrend", () => ({
+  useBodyweightTrend: () => ({
+    points: h.weights,
+    loading: h.weightLoading,
+    failed: h.weightFailed,
+  }),
+}));
+vi.mock("@/hooks/useSteps", () => ({
+  useSteps: () => ({
+    status: h.connected ? "connected" : "unavailable",
+    pending: false,
+  }),
+}));
+vi.mock("@/lib/healthKit", () => ({
+  readDailyStepTotals: async () => h.steps,
 }));
 vi.mock("@/hooks/useLocalDateKey", () => ({
   useLocalDateKey: () => "2026-11-11",
 }));
 vi.mock("@/hooks/useTrainingFuelData", () => ({
   useTrainingFuelData: (uid: string | null) => ({
-    program: uid ? {} : null,
+    program: uid ? { runPlan: { pause: h.paused ? {} : null } } : null,
+    sessions: h.sessions,
     workouts: [],
     runs: [],
     workoutsLoaded: !!uid,
@@ -98,6 +122,13 @@ beforeEach(() => {
   h.profile = { ...RUNNER };
   h.planned = week(65);
   h.pending = false;
+  h.weights = [];
+  h.weightLoading = false;
+  h.weightFailed = false;
+  h.connected = false;
+  h.paused = false;
+  h.sessions = [];
+  h.steps = [];
   h.updateProfile.mockResolvedValue({ ok: true });
 });
 
@@ -150,6 +181,117 @@ describe("usePlanLevelOffer", () => {
   it("asks down when a new plan holds less", async () => {
     h.planned = week(20);
     const { result } = renderHook(() => usePlanLevelOffer(2054));
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "light" })
+    );
+  });
+
+  it("asks the six-day lifter to come down a step, and Keep is remembered", async () => {
+    h.profile = {
+      ...RUNNER,
+      weightKg: 80,
+      goalWeightKg: 80,
+      activityLevel: "very_active",
+    };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    const { result } = renderHook(() => usePlanLevelOffer(2860));
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "active" })
+    );
+    await act(async () => void (await result.current.keep()));
+    expect(result.current.offer).toBeNull();
+    expect(setDocGuarded).toHaveBeenCalledWith(
+      expect.anything(),
+      { declined: "very_active>active@none" },
+      { merge: true }
+    );
+    expect(h.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("checks logged training, extra walking, recovery and real weight trends before offering six-day lifters a decrease", async () => {
+    h.profile = {
+      ...RUNNER,
+      weightKg: 80,
+      goalWeightKg: 80,
+      activityLevel: "very_active",
+    };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 45 };
+    h.weightLoading = true;
+    const { result, rerender } = renderHook(() => usePlanLevelOffer(2860));
+    await settle();
+    expect(result.current).toMatchObject({ offer: null, reading: true });
+    h.weightLoading = false;
+    h.weightFailed = true;
+    rerender();
+    await settle();
+    expect(result.current.offer).toBeNull();
+    h.weightFailed = false;
+    h.weights = ["10-01", "10-10", "10-16", "10-23", "10-29", "11-05"].map(
+      (d) => ({ date: "2026-" + d, trend: 80 })
+    );
+    rerender();
+    await settle();
+    expect(result.current.offer).toBeNull();
+    h.weights = [];
+    h.paused = true;
+    rerender();
+    await settle();
+    expect(result.current.offer).toBeNull();
+    h.paused = false;
+    const dates = ["02", "03", "04", "05", "06", "07"].map(
+      (d) => "2026-11-" + d
+    );
+    h.sessions = dates.map((date) => ({
+      kind: "lift",
+      date,
+      durationMinutes: 100,
+    }));
+    rerender();
+    await settle();
+    expect(result.current.offer).toBeNull();
+    h.sessions = [];
+    h.connected = true;
+    h.steps = dates.map((dateKey) => ({ dateKey, value: 14600 }));
+    rerender();
+    await settle();
+    expect(result.current.offer).toBeNull();
+    await act(async () => void (await result.current.accept()));
+    expect(h.updateProfile).not.toHaveBeenCalled();
+    h.connected = false;
+    rerender();
+    await waitFor(() =>
+      expect(result.current.offer).toMatchObject({ to: "active" })
+    );
+  });
+
+  it("never asks someone losing weight down", async () => {
+    // Losing 0.5 kg a week, and the new plan holds less running.
+    h.profile = {
+      ...RUNNER,
+      goalWeightKg: 55,
+      weeklyRateKg: -0.5,
+      program: { goal: "cut", currentPhase: "base" },
+    };
+    h.planned = week(20);
+    const { result, rerender } = renderHook(
+      (target: number) => usePlanLevelOffer(target),
+      { initialProps: 1504 }
+    );
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // A six-day lifter who is cutting, whose level came down a step.
+    h.profile = { ...h.profile, activityLevel: "very_active" };
+    h.planned = { runs: 0, runKm: 0, liftDays: 6, sessionMinutes: 60 };
+    rerender(1968);
+    await settle();
+    expect(result.current.offer).toBeNull();
+    // Up is still asked, and down once the weight is where they want it.
+    h.profile = { ...h.profile, activityLevel: "light" };
+    rerender(1272);
+    await waitFor(() => expect(result.current.offer).not.toBeNull());
+    h.profile = { ...RUNNER };
+    h.planned = week(20);
+    rerender(2054);
     await waitFor(() =>
       expect(result.current.offer).toMatchObject({ to: "light" })
     );

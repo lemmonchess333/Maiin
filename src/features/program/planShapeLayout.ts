@@ -25,6 +25,7 @@
  *     its recovery. (`planShape` adds one only its walk can tell: a plan
  *     whose every week plans nothing.)
  */
+import { easingWeekName } from "@/lib/easyWeeksAfterRace";
 import type { UserProfile } from "@/lib/auth";
 import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { racePlanWeek } from "@/lib/racePlanWeek";
@@ -86,6 +87,9 @@ export interface PlanShapeSlot {
   /** The race plan's phase (`getPhaseForWeek`); null for a plan with no
    *  race date. */
   phase: PlanPhase | null;
+  /** One of the weeks a race plan keeps easy after a marathon or longer, or
+   *  steps back up in after them (`easingWeekName`), whatever its phase. */
+  easing?: "Recovery" | "Building back";
   /** The race is in this week. */
   raceWeek: boolean;
   /** The run plan steps back: its long run and easy runs ease off
@@ -276,11 +280,15 @@ function slotAt(
       frame.distance,
       state.runPlan?.shortBase
     );
+    const easing =
+      phase === "race" ? null : easingWeekName(state.runPlan, weekKey);
     return {
       weekKey,
       number,
       when,
-      phase,
+      // The build starts once the weeks after the last race are over.
+      phase: easing ? null : phase,
+      ...(easing ? { easing } : {}),
       raceWeek: phase === "race",
       runStepBack: isRunStepBackWeek(index, frame.totalWeeks, frame.distance),
     };

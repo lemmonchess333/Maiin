@@ -113,6 +113,24 @@ describe("firstWeekNudgeAction", () => {
     );
   });
 
+  it("cancels an armed nudge when the plan changes to a rest or held day", () => {
+    expect(
+      firstWeekNudgeAction({
+        ...fwBase,
+        firstWeekNudgeDateKey: fwBase.todayKey,
+        hasLoggedToday: false,
+        restToday: true,
+      })
+    ).toBe("cancel");
+    expect(
+      firstWeekNudgeAction({
+        ...fwBase,
+        sharedNudge: { dateKey: "2026-06-02", mine: true },
+        restTomorrow: true,
+      })
+    ).toBe("cancel");
+  });
+
   it("is once-ever: a consumed marker never re-schedules, even in a later streak-1 window", () => {
     expect(
       firstWeekNudgeAction({
