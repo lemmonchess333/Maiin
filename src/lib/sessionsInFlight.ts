@@ -126,6 +126,7 @@ const VARIANTS: readonly SessionVariant[] = [
   "easier_today",
   "express45",
   "express30",
+  "express20",
 ];
 
 function newestFirst(drafts: readonly WorkoutDraft[]): WorkoutDraft[] {

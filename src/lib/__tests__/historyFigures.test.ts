@@ -562,6 +562,7 @@ describe("runRecordRows", () => {
     ).toEqual([
       {
         label: "Fastest 1K",
+        print: { meters: 1000, seconds: 270, previousSeconds: 300 },
         value: "4:30",
         date: formatDayMonth(parseLocalDate(key(3))),
         dayKey: key(3),
@@ -580,6 +581,7 @@ describe("runRecordRows", () => {
       },
       {
         label: "Fastest 5K",
+        print: { meters: 5000, seconds: 1450, previousSeconds: 1500 },
         value: "24:10",
         date: formatDayMonth(parseLocalDate(key(3))),
         dayKey: key(3),
@@ -597,6 +599,7 @@ describe("runRecordRows", () => {
       },
       {
         label: "Fastest 10K",
+        print: { meters: 10000, seconds: 3000 },
         value: "50:00",
         date: formatDayMonth(parseLocalDate(key(40))),
         dayKey: key(40),

@@ -74,6 +74,18 @@ async function readComment(
   path: [string, ...string[]],
   n: NotificationItem
 ): Promise<string | undefined> {
+  if (n.commentId && n.activityId && n.type === "comment") {
+    const snap = await getDoc(
+      doc(db, "comments", n.activityId, "items", n.commentId)
+    );
+    const row = snap.exists() ? snap.data() : null;
+    if (!row || row.authorId !== n.fromUserId || typeof row.text !== "string")
+      return undefined;
+    const text = row.text.replace(/\s+/g, " ").trim();
+    return text.length > COMMENT_MAX
+      ? text.slice(0, COMMENT_MAX).trimEnd() + "…"
+      : text || undefined;
+  }
   if (!n.createdAt) return undefined;
   const told = n.createdAt.getTime();
   const snap = await getDocs(
@@ -125,13 +137,15 @@ export async function inboxDetail(
     const { activityId } = n;
     const [post, comment] = await Promise.all([
       quiet(once(`${reader}/post/${activityId}`, () => readPost(activityId))),
-      n.type === "comment"
-        ? quiet(
-            once(`${reader}/comment/${n.id}`, () =>
-              readComment(["comments", activityId, "items"], n)
+      n.type === "comment" && n.commentId
+        ? quiet(readComment(["comments", activityId, "items"], n))
+        : n.type === "comment"
+          ? quiet(
+              once(`${reader}/comment/${n.id}`, () =>
+                readComment(["comments", activityId, "items"], n)
+              )
             )
-          )
-        : undefined,
+          : undefined,
     ]);
     return { ...post, comment };
   }

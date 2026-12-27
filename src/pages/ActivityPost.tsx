@@ -224,6 +224,11 @@ function ActivityPostPage({
             />
           )}
           <ActivityPostComments
+            targetCommentId={
+              openComments
+                ? (searchParams.get("comment") ?? undefined)
+                : undefined
+            }
             activityId={activityId}
             activityAuthorId={read.item.authorId}
             commentCount={Math.max(

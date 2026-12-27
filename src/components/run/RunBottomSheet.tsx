@@ -119,6 +119,8 @@ interface RunBottomSheetProps {
      getInvalidRunReason; the dialog never re-derives. */
   isInvalid?: boolean;
   intervalDisplay?: ReactNode;
+  /** The current timed effort already owns the large clock. */
+  timedEfforts?: boolean;
   /** The guided run's name, a line over the big figure. */
   name?: string;
   weightKg: number;
@@ -548,6 +550,7 @@ export default function RunBottomSheet({
   manualLapCount = 0,
   isInvalid = false,
   intervalDisplay,
+  timedEfforts = false,
   name,
   weightKg,
   uid,
@@ -1027,7 +1030,7 @@ export default function RunBottomSheet({
                 >
                   <div
                     ref={contentRef}
-                    className="flex flex-col gap-[20px] px-[20px] pb-[8px] pt-[4px]"
+                    className={`flex flex-col ${timedEfforts ? "gap-2" : "gap-[20px]"} px-[20px] pb-[8px] pt-[4px]`}
                   >
                     {intervalDisplay}
                     {paceZone && (
@@ -1064,7 +1067,9 @@ export default function RunBottomSheet({
                             hero.key === "time" ? "run-hud-time" : undefined
                           }
                           style={{
-                            fontSize: heroFontSize(hero.value),
+                            fontSize: timedEfforts
+                              ? 36
+                              : heroFontSize(hero.value),
                             fontWeight: 700,
                             fontVariantNumeric: "tabular-nums",
                             fontFamily: "var(--font-figure)",

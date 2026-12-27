@@ -5,7 +5,42 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { RPE_OPTIONS, rpeReserveWords } from "@/features/program/effortCue";
 import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
-import { kitLoadIn, kitLoadToKg } from "@/features/program/loadSteps";
+import { Timer } from "lucide-react";
+import { formatClock } from "@/utils/formatters";
+import {
+  elapsedSecondsSince,
+  useElapsedSeconds,
+} from "@/hooks/useElapsedSeconds";
+import type { LiftRest } from "@/lib/liftRest";
+import {
+  kitLoadIn,
+  kitLoadToKg,
+  loadGridFor,
+} from "@/features/program/loadSteps";
+
+/** The correction sheet observes the existing timer and owns no pause or
+ * dismissal. Its draft is untouched when the countdown reaches zero. */
+function EditingRest({ rest }: { rest: LiftRest }) {
+  const elapsed = useElapsedSeconds(rest.startedAt);
+  const remaining =
+    rest.target -
+    (rest.pausedAt === undefined
+      ? elapsed
+      : elapsedSecondsSince(rest.startedAt, rest.pausedAt));
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-lifting/10 px-3 py-1.5 text-sm font-semibold font-mono tabular-nums text-foreground">
+      <Timer aria-hidden="true" className="size-4" />
+      {remaining <= 0 ? (
+        <span role="status">Ready</span>
+      ) : (
+        <span role="timer" aria-live="off">
+          {rest.pausedAt === undefined ? "Rest" : "Paused"} ·{" "}
+          {formatClock(remaining)}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** The ask-first question (`SetValidationWarn`'s words). */
 interface SetQuestion {
@@ -17,6 +52,9 @@ interface SetQuestion {
 export default function EditSetSheet({
   set,
   setName,
+  rest,
+  exerciseName,
+  smallPlates = false,
   timed,
   unit,
   exerciseId,
@@ -29,6 +67,9 @@ export default function EditSetSheet({
   set: { weight: number; reps: number; rpe?: number };
   /** The set as the workout screen names it: "set 2", "warm-up 1". */
   setName: string;
+  exerciseName?: string;
+  smallPlates?: boolean;
+  rest?: LiftRest | null;
   timed: boolean;
   /** The unit the weight is shown and typed in; `onSave` gets kg. */
   unit: LiftUnit;
@@ -59,6 +100,50 @@ export default function EditSetSheet({
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<SetQuestion | null>(null);
   const pending = useRef(false);
+  const [field, setField] = useState<"weight" | "reps">("weight");
+  const amount = Number((field === "weight" ? weight : reps).replace(",", "."));
+  const valid = Number.isFinite(amount) && amount >= 0 && amount <= 10000;
+  const grid = loadGridFor(exerciseId, smallPlates, unit);
+  const amountKg =
+    weight === shownWeight
+      ? set.weight
+      : kitLoadToKg(valid ? amount : 0, unit, exerciseId);
+  const step = (direction: -1 | 1) => {
+    const adjusted =
+      field === "weight"
+        ? kitLoadIn(
+            direction === 1 ? grid.above(amountKg) : grid.below(amountKg),
+            unit,
+            exerciseId
+          )
+        : Math.max(0, amount + direction);
+    const delta = Number(Math.abs(adjusted - amount).toFixed(2));
+    const label =
+      field === "weight"
+        ? liftUnitLabel(unit)
+        : timed
+          ? "s"
+          : delta === 1
+            ? "rep"
+            : "reps";
+    return (
+      <Button
+        variant="secondary"
+        disabled={saving || !valid || delta === 0 || !Number.isFinite(adjusted)}
+        className="min-w-11 flex-1 px-2 text-sm font-mono tabular-nums"
+        onClick={() => {
+          haptic("select");
+          if (field === "weight") setWeight(String(adjusted));
+          else setReps(String(adjusted));
+          setQuestion(null);
+          setError(null);
+        }}
+      >
+        {direction === 1 ? "+" : "−"}
+        {valid && Number.isFinite(delta) ? delta : "–"} {label}
+      </Button>
+    );
+  };
   const save = async (confirmed: boolean) => {
     if (pending.current) return;
     if (!weight.trim() || !reps.trim()) {
@@ -121,6 +206,12 @@ export default function EditSetSheet({
           void save(false);
         }}
       >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="break-words text-base font-semibold">
+            {exerciseName}
+          </span>
+          {rest && <EditingRest rest={rest} />}
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <label
             htmlFor={`${id}-weight`}
@@ -131,13 +222,14 @@ export default function EditSetSheet({
               id={`${id}-weight`}
               inputMode="decimal"
               value={weight}
+              onFocus={() => setField("weight")}
               onChange={(event) => {
                 setWeight(event.target.value);
                 setQuestion(null);
               }}
               disabled={saving}
               aria-describedby={error ? `${id}-error` : undefined}
-              className="ds-input min-h-11 font-mono tabular-nums"
+              className="ds-input min-h-16 min-w-0 w-full text-center text-h2 font-extrabold font-figure tabular-nums focus:ring-primary"
             />
           </label>
           <label
@@ -149,15 +241,24 @@ export default function EditSetSheet({
               id={`${id}-reps`}
               inputMode="numeric"
               value={reps}
+              onFocus={() => setField("reps")}
               onChange={(event) => {
                 setReps(event.target.value);
                 setQuestion(null);
               }}
               disabled={saving}
               aria-describedby={error ? `${id}-error` : undefined}
-              className="ds-input min-h-11 font-mono tabular-nums"
+              className="ds-input min-h-16 min-w-0 w-full text-center text-h2 font-extrabold font-figure tabular-nums focus:ring-primary"
             />
           </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {step(-1)}
+          <span className="text-center text-sm text-muted-foreground">
+            Logged {shownWeight} {liftUnitLabel(unit)} × {set.reps}
+            {timed ? " s" : ""}
+          </span>
+          {step(1)}
         </div>
         {askEffort && (
           <div className="space-y-2">

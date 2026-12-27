@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { UserProfile } from "@/lib/auth";
 import type { RunWindow } from "@/lib/savedRuns";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { useSavedRuns } from "@/hooks/useSavedRuns";
 import type { ProgramState } from "./programTypes";
 import { datedRuns, RECENT_RUN_SCAN_LIMIT } from "./fetchRecentLayoff";
@@ -45,24 +46,33 @@ export function useTrainingReturn(input: {
   );
   const lifting = useMemo(() => liftingPlan(profile), [profile]);
   const read = useSavedRuns(running === "none" ? null : RETURN_WINDOW);
-  return useMemo(
-    () =>
-      assessTrainingReturn({
-        workouts,
-        runs:
-          programLoading || !read.evidenceReady ? null : datedRuns(read.runs),
-        todayKey,
-        lifting,
-        running,
-      }),
-    [
+  return useMemo(() => {
+    const assessment = assessTrainingReturn({
       workouts,
-      programLoading,
-      read.evidenceReady,
-      read.runs,
+      runs: programLoading || !read.evidenceReady ? null : datedRuns(read.runs),
       todayKey,
       lifting,
       running,
-    ]
-  );
+    });
+    // Use the same confirmed, counted history as the absence. Never
+    // name a flagged entry or a different run from an earlier date.
+    if (assessment.run.offer !== "easy-run") return assessment;
+    const last = read.runs.find(
+      (run) => run.day === assessment.run.dismissKey && isVolumeEligible(run)
+    );
+    return last?.templateId
+      ? {
+          ...assessment,
+          run: { ...assessment.run, lastRunTemplateId: last.templateId },
+        }
+      : assessment;
+  }, [
+    workouts,
+    programLoading,
+    read.evidenceReady,
+    read.runs,
+    todayKey,
+    lifting,
+    running,
+  ]);
 }

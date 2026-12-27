@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import TimedInterval from "./TimedInterval";
 import { Check } from "lucide-react";
 import { formatClock } from "@/utils/formatters";
 import type { SessionPlayer } from "@/hooks/useSessionPlayer";
@@ -74,12 +75,14 @@ function eyebrowLine(eyebrow: string): string {
 
 export default function IntervalStepShell({
   player,
+  timedEfforts = false,
   band,
   onSkip,
   manualDistance = false,
   paused = false,
 }: {
   player: SessionPlayer;
+  timedEfforts?: boolean;
   band?: [number, number];
   onSkip: () => void;
   /** Typed whole-run distance supplies no live segment odometer. */
@@ -131,6 +134,19 @@ export default function IntervalStepShell({
   }
 
   if (!current) return null;
+  // Only timed repeat sessions take the phase clock. A distance step,
+  // mixed prescription and treadmill keep their pace or belt controls.
+  if (timedEfforts && !manualDistance && current.target.kind === "duration") {
+    return (
+      <TimedInterval
+        player={player}
+        paused={!!paused}
+        eyebrow={eyebrowLine(stepEyebrow(current))}
+        headline={headlineFor(current, unit, band)}
+        onSkip={onSkip}
+      />
+    );
+  }
   const isDistanceBased = current.target.kind === "distance";
   const targetValue =
     current.target.kind === "distance"

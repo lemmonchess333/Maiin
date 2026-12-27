@@ -15,6 +15,8 @@ export interface WaterAction {
   delta: number;
   targetMl: number;
   undoOf?: string;
+  /** Restore only a removal we own, even across tabs, offline and on retries. */
+  restore?: { receiptId: string; removalId: string };
   /** Set on a drink logged to a day other than today's (the Food diary's
    *  past days): the day's stored target stays, and `targetMl` is only
    *  written when the day has none. */
@@ -38,6 +40,7 @@ export interface WaterAction {
 export interface WaterReceipt {
   delta: number;
   undone?: boolean;
+  removedBy?: string | null;
   rejected?: boolean;
   /** When the tap happened, ms. Taken from the action's own `at`, else its
    *  `queuedAt`, so the optimistic pass and the transaction write the same
@@ -174,6 +177,31 @@ export function applyWaterAction(
   if (receipts[action.id]) return { ml, receipts };
   let delta = action.delta;
   let nextReceipts = { ...receipts };
+  if (action.restore) {
+    const { receiptId, removalId } = action.restore;
+    const original = receipts[receiptId];
+    // A stale Undo must not resurrect a later independent removal.
+    if (
+      !original?.undone ||
+      original.removedBy !== removalId ||
+      !(original.delta > 0)
+    ) {
+      return {
+        ml,
+        receipts: { ...receipts, [action.id]: { delta: 0, rejected: true } },
+      };
+    }
+    // The original receipt reappears at its original time. The marker
+    // records this restore but is never listed as an additional drink.
+    return {
+      ml: clampMl(ml + original.delta),
+      receipts: {
+        ...receipts,
+        [receiptId]: { ...original, undone: false, removedBy: null },
+        [action.id]: { delta: 0 },
+      },
+    };
+  }
   if (action.undoOf) {
     const previous = receipts[action.undoOf];
     if (previous?.undone)
@@ -184,7 +212,11 @@ export function applyWaterAction(
         receipts: { ...receipts, [action.id]: { delta: 0, rejected: true } },
       };
     delta = -previous.delta;
-    nextReceipts[action.undoOf] = { ...previous, undone: true };
+    nextReceipts[action.undoOf] = {
+      ...previous,
+      undone: true,
+      removedBy: action.id,
+    };
   }
   const next = clampMl(ml + delta);
   nextReceipts = {
@@ -217,7 +249,7 @@ export function queueWater(uid: string, action: WaterAction): boolean {
     ...action,
     queuedAt: Math.max(
       Date.now(),
-      ...pendingWater(uid).map((a) => a.queuedAt + 1)
+      ...[...pendingWater(uid), ...settledWater(uid)].map((a) => a.queuedAt + 1)
     ),
   };
   if (!writeJson(`${queuePrefix(uid)}${action.id}`, action)) return false;

@@ -52,6 +52,7 @@ import { pickLiftAdvice } from "@/lib/programNotices";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
 import SupersetBlock from "@/components/program/SupersetBlock";
 import { pairRuns } from "@/features/program/pairSlot";
+import SessionLengthPreview from "./SessionLengthPreview";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import ExerciseFormSheet from "@/components/program/ExerciseFormSheet";
 import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
@@ -880,6 +881,32 @@ export default function LiftSessionView({
                 </button>
               )}
 
+              {status === "today" &&
+                selectedWorkout &&
+                !isViewingHistory &&
+                !session.workoutInFlight &&
+                !session.inFlight?.run &&
+                !reorderMode &&
+                !session.sessionOpen &&
+                readiness === "ready" && (
+                  <SessionLengthPreview
+                    key={JSON.stringify([
+                      user?.uid,
+                      todayKey,
+                      idx,
+                      selectedWorkout.exercises,
+                      restContext,
+                      usualBudget,
+                    ])}
+                    day={selectedWorkout}
+                    rest={restContext}
+                    usual={usualPlan}
+                    onStart={(variant) => {
+                      haptic("light");
+                      session.start(idx, variant);
+                    }}
+                  />
+                )}
               {/* The day's exercises, on screen rather than behind a tap.
                   The list IS the page: a card that states the session
                   above a control that hides it says one thing twice, and

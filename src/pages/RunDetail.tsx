@@ -124,7 +124,11 @@ import {
   splitsForDisplay,
   type GPSPoint,
 } from "@/lib/gps";
-import { parseRunLapSplits } from "@/lib/runLaps";
+import {
+  parseRunLapSplits,
+  uncertainIntervalTotal,
+  reliableEffortTrace,
+} from "@/lib/runLaps";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -463,6 +467,9 @@ function RunDetailContent() {
   );
   const splitCount = displaySplits.length;
   const hasGpsTrace = (run.points?.length ?? 0) > 1;
+  const uncertainTotal =
+    isOutdoorGpsRun(kind) &&
+    uncertainIntervalTotal(lapSplits, run.routeQuality);
   const canCutRoute =
     !!uid && !!runId && hasGpsTrace && isOutdoorGpsRun(kind) && !run.isInvalid;
   const selectedSplit =
@@ -860,10 +867,18 @@ function RunDetailContent() {
             {heading}
           </p>
           <h1 className="mt-1 text-display font-extrabold font-figure leading-none text-foreground">
-            {distanceValue(run.distance, unit, 2)}{" "}
-            <span className="font-sans text-h3 font-semibold text-muted-foreground">
-              {distanceUnitLabel(unit)}
-            </span>
+            {uncertainTotal ? (
+              <span className="font-sans text-h3 font-bold">
+                GPS distance unavailable
+              </span>
+            ) : (
+              <>
+                {distanceValue(run.distance, unit, 2)}{" "}
+                <span className="font-sans text-h3 font-semibold text-muted-foreground">
+                  {distanceUnitLabel(unit)}
+                </span>
+              </>
+            )}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {dateStr}
@@ -889,15 +904,16 @@ function RunDetailContent() {
             runTimeStat(run.duration ?? 0, recordedElapsed, formatTime),
             {
               label: "Average pace",
-              value: paceMinSec(avgPace, unit),
+              value: uncertainTotal ? "—" : paceMinSec(avgPace, unit),
               unit: paceUnitLabel(unit),
               // What the climb cost, under the pace it explains.
-              detail: gap
-                ? {
-                    label: "On the flat",
-                    value: paceMinSec(gap.gapSecondsPerKm, unit),
-                  }
-                : undefined,
+              detail:
+                !uncertainTotal && gap
+                  ? {
+                      label: "On the flat",
+                      value: paceMinSec(gap.gapSecondsPerKm, unit),
+                    }
+                  : undefined,
             },
             // Climb is read from the trace: a treadmill or typed-in run
             // has none to show, and "0 m" would say it was flat.
@@ -1050,17 +1066,25 @@ function RunDetailContent() {
 
         {/* The finish screen's two cards, in its order: best efforts,
             then one splits table. */}
-        <BestEffortsCard efforts={bestEfforts} placings={placings} />
+        {!uncertainTotal && (
+          <BestEffortsCard efforts={bestEfforts} placings={placings} />
+        )}
         {/* Run26 call 3: the segments this run was timed on. */}
         <Suspense fallback={null}>
           <RunSegmentEfforts uid={uid ?? undefined} runId={runId} unit={unit} />
         </Suspense>
         {(displaySplits.length > 0 || lapSplits.length > 0) && (
           <SplitsTable
-            splits={displaySplits}
+            splits={uncertainTotal ? [] : displaySplits}
             lapUnit={lapUnit}
             unit={unit}
             lapSplits={lapSplits}
+            reliableEfforts={
+              hasGpsTrace &&
+              !run.isInvalid &&
+              isOutdoorGpsRun(kind) &&
+              reliableEffortTrace(run.routeQuality)
+            }
             averagePaceSeconds={avgPace}
             selectedSplit={selectedSplitKm}
             onSelectSplit={setSelectedSplitKm}

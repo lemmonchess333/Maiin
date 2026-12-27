@@ -265,6 +265,7 @@ export default function Home() {
     dismissNewBadge,
   } = useStreaks();
   const {
+    day: waterDay,
     ml: waterMl,
     target: waterTargetMl,
     logWater,
@@ -962,10 +963,26 @@ export default function Home() {
   const runReturnSurface = useSurface({
     id: "run-return",
     priority: 27,
-    eligible: runReturn.offer !== null && !runReturnDismissed,
+    eligible:
+      runReturn.offer !== null && !runReturnDismissed && !heroRun?.inProgress,
     suppressedBy: ["fell-behind"],
   });
-  const returnRunId = returnRunTemplateId(programState?.runDays, todayKey);
+  // Today's eligible run only. A return must never borrow a future run,
+  // bring back an earlier one, or bypass a locked or completed plan.
+  const returnRunDay =
+    heroRun?.runDay?.date === todayKey &&
+    !heroRun.locked &&
+    !heroRun.completed &&
+    !heroRun.inProgress &&
+    (heroRun.runDay.status ?? "planned") === "planned"
+      ? heroRun.runDay
+      : null;
+  const returnRunId = returnRunTemplateId(
+    returnRunDay ? [returnRunDay] : undefined,
+    todayKey
+  );
+  const plannedReturnId =
+    returnRunDay?.userOverride || returnRunDay?.templateId;
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -1865,6 +1882,7 @@ export default function Home() {
               <SectionErrorBoundary sectionName="water">
                 <WaterCard
                   compact
+                  day={waterDay}
                   ml={waterMl}
                   targetMl={waterTargetMl}
                   servingMl={servingMl}
@@ -2068,17 +2086,30 @@ export default function Home() {
           <RunReturnSheet
             open={runReturnSurface.active}
             onClose={closeRunReturn}
-            onEasyRun={() => {
-              // Settled before the page goes, so the run back is not
-              // greeted on the way home. Unlock speech inside the tap so
-              // start-on-arrival audio cues work on iOS Safari.
-              unlockSpeech();
-              closeRunReturn();
+            onEasyRun={(templateId = returnRunId) => {
               closePeek();
               navigate(
-                `/run?template=${returnRunId}&${START_ON_ARRIVAL_PARAM}=1`
+                heroRun && templateId === plannedReturnId
+                  ? heroRun.startTarget
+                  : `/run?template=${templateId}&${START_ON_ARRIVAL_PARAM}=1`
               );
             }}
+            todayKey={todayKey}
+            firstName={
+              (profile?.displayName || user?.displayName)
+                ?.trim()
+                .split(/\s+/)[0]
+            }
+            lastRunTemplateId={runReturn.lastRunTemplateId}
+            planned={
+              plannedReturnId && heroRun
+                ? {
+                    id: plannedReturnId,
+                    name: heroRun.name,
+                    dose: heroRun.dose,
+                  }
+                : undefined
+            }
             daysAway={runReturn.daysAway}
             templateId={returnRunId}
           />

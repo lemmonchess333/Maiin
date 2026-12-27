@@ -171,6 +171,10 @@ function Where() {
   return <p data-testid="where">{location.pathname + location.search}</p>;
 }
 
+// Include the sheet transition on slower CI machines.
+const findSheetButton = (name: string | RegExp) =>
+  screen.findByRole("button", { name }, { timeout: 5000 });
+
 function renderFood() {
   return render(
     <MemoryRouter initialEntries={["/food"]}>
@@ -207,6 +211,15 @@ function meal(id: string, foodName: string, calories: number): Meal {
   };
 }
 
+beforeAll(async () => {
+  // Leave DOM query time for the React transition, not the lazy chunk.
+  await Promise.all([
+    import("@/components/food/EditServingsSheet"),
+    import("@/components/food/CopyEntrySheet"),
+    import("@/components/food/CopyMealSheet"),
+  ]);
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   api.meals = [];
@@ -232,9 +245,7 @@ describe("Food — the breakdown's way to the week", () => {
     api.meals = [meal("m1", "Oats", 300)];
     renderFood();
     fireEvent.click(screen.getByRole("button", { name: "Open breakdown" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^Last 7 days/ })
-    );
+    fireEvent.click(await findSheetButton(/^Last 7 days/));
     await waitFor(() =>
       expect(screen.getByTestId("where").textContent).toBe(
         "/history?view=food&range=1W"
@@ -488,12 +499,8 @@ describe("Food — copy an entry to another day", () => {
       </MemoryRouter>
     );
     openRow(/^Chicken & rice .*, edit$/);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Copy to another day" })
-    );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Log to today" })
-    );
+    fireEvent.click(await findSheetButton("Copy to another day"));
+    fireEvent.click(await findSheetButton("Log to today"));
     await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
     const [, entry] = api.createMealEntry.mock.calls[0];
     expect(entry).toMatchObject({
@@ -509,6 +516,104 @@ describe("Food — copy an entry to another day", () => {
       "Copied Chicken & rice to today",
       { path: "copy" }
     );
+  });
+});
+
+describe("Food — copy only the selected foods from a meal", () => {
+  it("starts empty, previews the target day and retries only missing entries", async () => {
+    const yesterday = format(addDays(new Date(), -1), "yyyy-MM-dd");
+    const food = (
+      id: string,
+      name: string,
+      kcal: number,
+      protein: number
+    ): Meal => ({
+      ...meal(id, name, kcal),
+      date: yesterday,
+      meal: "breakfast",
+      totalProtein: protein,
+    });
+    api.meals = [
+      food("a", "Berry oats", 350, 20),
+      food("b", "Flat white", 105, 7),
+      food("c", "Apple", 85, 1),
+      { ...meal("l", "Salad", 550), date: yesterday },
+      meal("today", "Bagel", 1160),
+    ];
+    api.createMealEntry
+      .mockImplementationOnce(async (_uid, _data, id) => ({ id }))
+      .mockRejectedValueOnce(new Error("write failed"))
+      .mockImplementationOnce(async (_uid, _data, id) => ({ id }));
+    render(
+      <MemoryRouter initialEntries={[`/food?date=${yesterday}`]}>
+        <Routes>
+          <Route path="/food" element={<Food />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    openRow(/^Berry oats .*, edit$/);
+    fireEvent.click(await findSheetButton("Copy meal"));
+    expect(await findSheetButton("Choose items")).toBeDisabled();
+    expect(screen.getByLabelText("Copy to")).toHaveValue(localDateString());
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(screen.getByText("3 of 3 selected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Apple / }));
+    expect(screen.getByText("+455 kcal · 27 g protein")).toBeInTheDocument();
+    const projected =
+      (1615).toLocaleString() + " of " + (2200).toLocaleString() + " kcal";
+    expect(screen.getByText(/585 left/)).toHaveTextContent(projected);
+    const log = screen.getByRole("button", { name: "Log 2 items" });
+    fireEvent.click(log);
+    fireEvent.click(log);
+    expect(await screen.findByRole("alert")).toHaveTextContent("1 copied");
+    expect(screen.getByText(/585 left/)).toHaveTextContent(projected);
+    expect(api.createMealEntry).toHaveBeenCalledTimes(2);
+    expect(api.notifyMealsLogged).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Copy to")).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(api.notifyMealsLogged).toHaveBeenCalledOnce());
+    const [first, second, retried] = api.createMealEntry.mock.calls;
+    expect(first[1]).toMatchObject({
+      date: localDateString(),
+      meal: "breakfast",
+      totalCalories: 350,
+    });
+    expect(second[1]).toMatchObject({
+      date: localDateString(),
+      meal: "breakfast",
+      totalCalories: 105,
+    });
+    expect(retried[2]).toBe(second[2]);
+    expect(first[2]).not.toBe(second[2]);
+    expect(api.notifyMealsLogged.mock.calls[0][1]).toEqual([
+      first[2],
+      second[2],
+    ]);
+  });
+
+  it("copies a single ingredient of a grouped entry without changing the source", async () => {
+    const yesterday = format(addDays(new Date(), -1), "yyyy-MM-dd");
+    const source = { ...dish(), date: yesterday };
+    api.meals = [source];
+    render(
+      <MemoryRouter initialEntries={[`/food?date=${yesterday}`]}>
+        <Routes>
+          <Route path="/food" element={<Food />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    openRow(/^Chicken, Rice, Oil .*, edit$/);
+    fireEvent.click(await findSheetButton("Copy meal"));
+    fireEvent.click(await findSheetButton(/^Rice /));
+    fireEvent.click(screen.getByRole("button", { name: "Log 1 item" }));
+    await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
+    expect(api.createMealEntry.mock.calls[0][1]).toMatchObject({
+      foodName: "Rice",
+      totalCalories: 195,
+      items: [source.items[1]],
+    });
+    expect(api.editMeal).not.toHaveBeenCalled();
+    expect(source.items).toHaveLength(3);
   });
 });
 

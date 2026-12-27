@@ -50,7 +50,7 @@ interface ComputeArgs {
   fixTimestamps: number[];
 }
 
-const INTER_FIX_GAP_THRESHOLD_MS = 8_000;
+export const INTER_FIX_GAP_THRESHOLD_MS = 8_000;
 
 /**
  * Median of a numeric array. Returns 0 for an empty array (callers

@@ -82,6 +82,10 @@ export interface WorkoutDraft {
    *  so leaving and resuming mid-rest keeps the countdown alive. */
   restStartedAt?: number;
   restTarget?: number;
+  /** Paused rest, using the same wall clock as restStartedAt. */
+  restPausedAt?: number;
+  /** The set that started the rest, scoped to the draft's own exercise layout. */
+  restSavedSet?: { exIdx: number; setIdx: number; at: number };
 }
 
 /**

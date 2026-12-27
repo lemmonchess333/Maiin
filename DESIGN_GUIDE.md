@@ -391,6 +391,14 @@ Fade in place with Reduce Motion. A screen that cannot show Home never
 waits for the mark. The diary can finish loading after the training card
 is visible. Keep the original full-page timing for comparisons.
 
+### Training, diary and sharing interactions
+
+- **Lifting.** Carry the loaded Home photo into the 47 px workout header when there’s room. Keep the handoff still with Reduce Motion. The progress strip counts working sets. Supersets show both loads and the current round. Between sets, expand the compact timer into a 90-mark dial. Pause holds the remaining time. Collapse and corrections preserve the clock. Skip ends rest and Undo reverses the set. Hide lifting details also hides the Lock Screen photo and suppresses spoken details.
+- **Running.** The voice preview pairs a transcript with Stop. The interval clock drives the cue, phase, track and countdown. Use coral for work and teal for recovery. The phase text changes over 205–225 ms and the marker settles in 375 ms. Keep a selected effort after release, with a 285 ms transition. Compare equal, reliable efforts only. The return sheet has a 2.18 s sunrise, 320 ms outline and 578 ms photo change. Reduce Motion shows the final state.
+- **Today’s plan.** Session length is a preview. Show the exercises and working sets before starting a shortened lift. Keep paired movements together. A dated run move shows its destination’s sessions and checks for conflicts. Recurring changes stay in the weekly editor.
+- **Food.** Keep the dial, week, macros, composer, combined log and tabs in place. Separate the barcode label reference from the actual serving. Give the moving gram scale a fixed pointer, presets and direct input. A meal copy starts with nothing selected. Price the selection against the destination date. The glass and list select the same drink by receipt ID. Four-second Undo restores that receipt on the original date.
+- **Social.** Keep one last-visit boundary while reading a feed. Use a race’s own destination for its page and only the person’s attachments for their post. A saved post is a private reference on this device. Confirm access before drawing it again. A reply stays with its parent, including through retries. The running best print uses the same freshly rendered 1080 × 1350 PNG for preview and export. Use Archivo Cover for the distance and finish time in this share card. Its controls stay in Barlow. Omit a comparison if the prior record is ambiguous.
+
 ### Haptics (`src/lib/haptic.ts` & `TroposHapticsPlugin.swift`)
 
 - Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"setLogged"`, `"newBest"`, `"restOver"`, `"finish"`). Never pass raw millisecond numbers or arrays.

@@ -164,7 +164,10 @@ for (const budget of [null, 30] as const) {
       .getByRole("spinbutton", { name: "Set 1 reps", exact: true })
       .focus();
     await page.getByRole("button", { name: /^Log set 1\b/ }).click();
-    const endRest = page.getByRole("button", { name: "End rest", exact: true });
+    const endRest = page.getByRole("button", {
+      name: "Skip rest",
+      exact: true,
+    });
     if (!capturePrefix) {
       // The rest that follows a working set, when the account rests
       // automatically. Its seconds tick, so the frame's time can differ

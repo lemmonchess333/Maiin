@@ -46,7 +46,7 @@ async function shoot(page: Page, name: string) {
 
 const log = (page: Page) => page.getByRole("button", { name: WORKOUT.logSet });
 const endRest = (page: Page) =>
-  page.getByRole("button", { name: "End rest", exact: true });
+  page.getByRole("button", { name: "Skip rest", exact: true });
 
 /** Train's session up next, started directly on the set table. */
 async function startFromTrain(page: Page) {

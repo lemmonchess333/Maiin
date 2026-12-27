@@ -76,6 +76,7 @@ import {
   Flag,
   Ban,
   BookmarkPlus,
+  Bookmark,
   Medal,
   ChevronRight,
   Trash2,
@@ -96,8 +97,9 @@ import PostPhotoGrid from "./PostPhotoGrid";
 import { postPhotosOf } from "@/lib/postPhotos";
 import { getTimeAgo } from "../../lib/timeAgo";
 import { Spinner } from "../ui/Spinner";
+import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import { distanceValue, paceMinSec } from "@/lib/runLabels";
+import { distanceValue, distanceLabel, paceMinSec } from "@/lib/runLabels";
 import {
   distanceUnitLabel,
   paceUnitLabel,
@@ -140,6 +142,9 @@ const MOMENT_ICONS: Record<
 };
 
 interface ActivityCardProps {
+  fresh?: boolean;
+  bookmarked?: boolean;
+  onBookmark?: () => void;
   feedItem: FeedItem;
   onShare?: (item: FeedItem) => void;
   /** Offer Follow beside the author when the viewer doesn't follow them
@@ -166,6 +171,9 @@ interface ActivityCardProps {
 }
 
 function ActivityCard({
+  fresh,
+  bookmarked,
+  onBookmark,
   feedItem,
   onShare,
   followAuthor,
@@ -1082,7 +1090,19 @@ function ActivityCard({
     );
 
   const liftLead = isLift ? renderLiftLead() : null;
-  const runLead = isRun && !isHybrid ? renderRunLead() : null;
+  const photoFacts = [
+    isRun && activity?.distance ? distanceLabel(activity.distance, unit) : null,
+    isRun && typeof activity?.avgPace === "number" && activity.avgPace > 0
+      ? paceMinSec(activity.avgPace, unit) + " " + paceUnitLabel(unit)
+      : null,
+    activity?.duration ? formatDur(activity.duration) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  // Feed uses only the participant's own photos. On the full post the
+  // map and gallery stay separate, including any privacy-filtered route.
+  const photoLead = !!onBookmark && isRun && !isHybrid && photos.length > 0;
+  const runLead = isRun && !isHybrid && !photoLead ? renderRunLead() : null;
 
   if (removed) return null;
 
@@ -1124,6 +1144,24 @@ function ActivityCard({
           {/* Standard run card: the distance on top, with the route
               beside it; standard lift card: what the person did on top, with the lift's drawing
               beside it, or the muscle figure where it has none. */}
+          {photoLead && (
+            <div className="relative">
+              <PostPhotoGrid
+                photos={photos}
+                authorName={feedItem.authorName}
+                kind="run"
+                className="rounded-none"
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/70 to-transparent px-4 pb-3 pt-14 text-white @max-[18em]:static @max-[18em]:bg-black @max-[18em]:pt-3">
+                <p dir="auto" className="break-words text-h3 font-bold">
+                  {activityTitle || "Run"}
+                </p>
+                <p className="mt-1 break-words text-sm font-semibold">
+                  {photoFacts}
+                </p>
+              </div>
+            </div>
+          )}
           {runLead && toPost(runLead, { focusable: false })}
           {liftLead && toPost(liftLead, { focusable: false })}
 
@@ -1150,8 +1188,18 @@ function ActivityCard({
               ? (hasPostText || !!activity) &&
                 toPost(
                   <>
-                    {renderPostText()}
-                    {renderRunStats()}
+                    {photoLead ? (
+                      <div className="flex min-h-11 items-center break-words text-sm">
+                        {hasCaption
+                          ? (activity?.caption as string)
+                          : "View run"}
+                      </div>
+                    ) : (
+                      <>
+                        {renderPostText()}
+                        {renderRunStats()}
+                      </>
+                    )}
                   </>,
                   { focusable: true }
                 )
@@ -1178,7 +1226,7 @@ function ActivityCard({
             numbers and route, before what happened in it: the same place on
             the run, lift and hybrid cards, as Strava and Hevy put a post's
             photos after its stats. A tap opens them full screen. */}
-        {photos.length > 0 && (
+        {!photoLead && photos.length > 0 && (
           <PostPhotoGrid
             photos={photos}
             authorName={feedItem.authorName}
@@ -1329,7 +1377,7 @@ function ActivityCard({
                   <Check
                     aria-hidden="true"
                     strokeWidth={3}
-                    className="absolute -bottom-1 -right-1 size-3.5 rounded-full bg-card text-success-strong"
+                    className="absolute -bottom-1 -right-1 size-3.5 rounded-full bg-card text-foreground"
                   />
                 )}
               </span>
@@ -1384,6 +1432,26 @@ function ActivityCard({
               </span>
             )}
           </button>
+          {onBookmark && (
+            <IconButton
+              variant="ghost"
+              aria-pressed={bookmarked}
+              aria-label={bookmarked ? "Remove from saved posts" : "Save post"}
+              icon={
+                <Bookmark
+                  className={cn(
+                    "size-5 motion-safe:transition-transform motion-safe:duration-300",
+                    bookmarked && "scale-110"
+                  )}
+                  fill={bookmarked ? "currentColor" : "none"}
+                />
+              }
+              onClick={() => {
+                haptic("light");
+                onBookmark();
+              }}
+            />
+          )}
           {canSaveRoutine && (
             <button
               type="button"
@@ -1426,13 +1494,13 @@ function ActivityCard({
             className="flex flex-wrap items-center gap-x-3 text-sm"
           >
             <span>Couldn’t give props.</span>
-            <button
-              type="button"
-              className="min-h-[44px] min-w-[44px] font-semibold underline"
+            <Button
+              variant="ghost"
+              className="font-semibold underline"
               onClick={handleHighFive}
             >
               Try again
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1519,6 +1587,12 @@ function ActivityCard({
           open={showCommentSheet}
           onOpenChange={setShowCommentSheet}
           commentCount={commentTotal}
+          post={{
+            title:
+              activityTitle || feedItem.summary || (isRun ? "Run" : "Workout"),
+            hasPhoto: photos.length > 0,
+            meta: photoFacts,
+          }}
           quickChips={chips}
           onCountChange={(delta) => setCommentDelta((d) => d + delta)}
         />
@@ -1649,6 +1723,11 @@ function ActivityCard({
               dir="auto"
               className="text-left text-sm font-semibold truncate break-words text-foreground @max-[18em]:whitespace-normal"
             >
+              {fresh && (
+                <span className="mr-2 inline-block size-2 rounded-full bg-lifting">
+                  <span className="sr-only">New post</span>
+                </span>
+              )}
               {feedItem.authorName}
             </p>
             {time}

@@ -25,6 +25,7 @@ import SessionCommandCard from "@/components/program/SessionCommandCard";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
 import InProgressStrip from "@/components/session/InProgressStrip";
+import { canUndoMove, type UndoRunMove } from "@/lib/runMoveUndo";
 import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
 import WeekResetCard, {
   type WeekResetOutcome,
@@ -183,6 +184,7 @@ export default function TrainingPlan() {
   const [notice, setNotice] = useState<{
     text: string;
     queued: boolean;
+    undo?: UndoRunMove | null;
     uid: string;
   } | null>(null);
   const outboxVersion = useSyncExternalStore(
@@ -290,10 +292,59 @@ export default function TrainingPlan() {
       );
     }
   }
-  function handleResult(outcome: ProgramOutcome, text: string) {
+  const undoingRef = useRef(false);
+  const [undoing, setUndoing] = useState(false);
+  const [undoError, setUndoError] = useState("");
+  const snapshot = {
+    todayKey,
+    runs: programState?.runDays ?? [],
+    logged: claims.runs,
+    layout: profile?.weekSchedule ?? [],
+  };
+  const receipt = visibleNotice?.undo;
+  const undoAllowed =
+    receipt &&
+    canEdit &&
+    eligibleRuns.some((r) => r.id === receipt.id) &&
+    canUndoMove(receipt, snapshot);
+
+  async function undoMove() {
+    if (!receipt || !undoAllowed || undoingRef.current) return;
+    undoingRef.current = true;
+    setUndoing(true);
+    setUndoError("");
+    try {
+      const result = await moveRunDay(
+        receipt.id,
+        receipt.day,
+        receipt.expected
+      );
+      if (result.status === "applied" || result.status === "queued") {
+        handleResult(result, "Run moved back to its previous day");
+      } else {
+        setUndoError(
+          (result.status === "declined" && result.reason) ||
+            "Couldn’t move the run back. Check your week and try again."
+        );
+      }
+    } catch {
+      setUndoError("Couldn’t move the run back. Try again.");
+    } finally {
+      undoingRef.current = false;
+      setUndoing(false);
+    }
+  }
+
+  function handleResult(
+    outcome: ProgramOutcome,
+    text: string,
+    undo?: UndoRunMove | null
+  ) {
     if (outcome.status === "applied" || outcome.status === "queued") {
+      setUndoError("");
       setNotice({
         text,
+        undo,
         queued: outcome.status === "queued",
         uid: user?.uid ?? "",
       });
@@ -371,7 +422,23 @@ export default function TrainingPlan() {
                   : "Pending changes checked. Review the updated week."
                 : `${visibleNotice.text}.`
           }
-          onDismiss={() => setNotice(null)}
+          action={
+            receipt && (
+              <div>
+                {(undoAllowed || undoing) && (
+                  <Button
+                    variant="ghost"
+                    loading={undoing}
+                    onClick={() => void undoMove()}
+                  >
+                    Undo
+                  </Button>
+                )}
+                {undoError && <span role="alert">{undoError}</span>}
+              </div>
+            )
+          }
+          onDismiss={undoing ? undefined : () => setNotice(null)}
           dismissLabel="Dismiss plan update"
         />
       )}
@@ -1095,6 +1162,7 @@ export default function TrainingPlan() {
           blocked={!canEdit}
           goalDay={goalDayName(profile.raceGoal)}
           onClose={() => setMove(null)}
+          days={model.days}
           onMove={moveRunDay}
           onResult={handleResult}
         />

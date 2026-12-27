@@ -101,6 +101,7 @@ function WaterPresetRow({ onPick }: { onPick: (ml: number) => void }) {
 const FILL_RISE = { type: "spring", stiffness: 120, damping: 14 } as const;
 
 export default function WaterCard({
+  day,
   ml,
   targetMl,
   onLog,
@@ -111,6 +112,7 @@ export default function WaterCard({
   drinks,
   onRemoveDrink,
 }: {
+  day?: string;
   /** Consumed millilitres today. */
   ml: number;
   /** Daily target in millilitres. */
@@ -333,6 +335,7 @@ export default function WaterCard({
     <Suspense fallback={null}>
       <WaterSizeSheet
         open={sheetOpen}
+        date={compact ? day : undefined}
         onClose={() => setSheetOpen(false)}
         onLog={(v) => {
           const saved = onLog(v);

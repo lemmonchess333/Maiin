@@ -24,8 +24,10 @@
  * `subscriptionReconciliation.js` pattern from prior PRs).
  */
 
+const { createHash } = require("node:crypto");
+const { isBlockedBetweenInTransaction } = require("./blockGuard");
 const {
-  assertCanInteractWithActivity,
+  assertCanInteractWithActivity, notAccessible,
 } = require("./activityAccess");
 const { refusedAddError } = require("./restriction");
 const { publicPhotoUrl, profilePhotoUrl } = require("./publicPhotoUrl");
@@ -207,6 +209,8 @@ async function addComment({
   activityId,
   text,
   authorName,
+  clientId,
+  parentCommentId,
   increment,
   serverTimestamp,
 }) {
@@ -228,12 +232,15 @@ async function addComment({
     .doc(activityId)
     .collection("items");
 
-  // commentsRef.doc() generates a new ID client-side-style; we use
-  // it inside the txn so the same ID applies to both writes.
-  const commentRef = commentsRef.doc();
+  if (clientId !== undefined && (typeof clientId !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(clientId))) throw new Error("Invalid comment request.");
+  if (parentCommentId !== undefined && (typeof parentCommentId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(parentCommentId))) throw notAccessible();
+  // An opaque retry key cannot claim another author's id. Older clients
+  // continue to get server-generated ids. Only the first write counts.
+  const commentRef = clientId
+    ? commentsRef.doc(createHash("sha256").update(JSON.stringify([activityId, uid, clientId])).digest("hex"))
+    : commentsRef.doc();
 
-  let activityAuthorId;
-  await firestore.runTransaction(async (txn) => {
+  return firestore.runTransaction(async (txn) => {
     // Same visibility gate as kudos — a stranger/former-follower must not be
     // able to comment on (and notify the author of) content they can't view.
     const activity = await assertCanInteractWithActivity({
@@ -242,8 +249,22 @@ async function addComment({
       activityRef,
       uid,
     });
-    activityAuthorId = activity.authorId;
+    const activityAuthorId = activity.authorId;
+    if (clientId) {
+      const previous = await txn.get(commentRef);
+      if (previous.exists) {
+        const old = previous.data();
+        if (old.authorId !== uid || old.text !== trimmed || old.parentCommentId !== parentCommentId) throw notAccessible();
+        return { commentId: commentRef.id, activityAuthorId, alreadyPosted: true };
+      }
+    }
+    if (parentCommentId) {
+      const parent = await txn.get(commentsRef.doc(parentCommentId));
+      const writer = parent.exists && parent.data().authorId;
+      if (!writer || await isBlockedBetweenInTransaction(txn, firestore, writer, uid)) throw notAccessible();
+    }
     const data = {
+      ...(parentCommentId ? { parentCommentId } : {}),
       authorId: uid,
       authorName: name,
       text: trimmed,
@@ -253,9 +274,8 @@ async function addComment({
     if (photo) data.authorPhotoURL = photo;
     txn.set(commentRef, data);
     txn.update(activityRef, { commentCount: increment(1) });
+    return { commentId: commentRef.id, activityAuthorId };
   });
-
-  return { commentId: commentRef.id, activityAuthorId };
 }
 
 /**

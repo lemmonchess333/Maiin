@@ -1,5 +1,7 @@
 import ShowAll from "@/components/ui/ShowAll";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import type { BestPrint } from "@/lib/historyFigures";
 import { formatLoad, liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { Button } from "@/components/ui/Button";
@@ -110,7 +112,10 @@ function muscleBucketFor(
    finish screen's "New best" pace chip is a Best pace row.
    `recordBook.test.ts` holds each of them. */
 
+const BestPrintSheet = lazyRetry(() => import("./BestPrintSheet"));
+
 interface RunningPR {
+  print?: BestPrint;
   label: string;
   value: string;
   date: string;
@@ -456,6 +461,7 @@ export default function PRsTab({
 }: PRsTabProps) {
   const liftUnit = useLiftUnit();
   const [chosen, setChosen] = useState<BestsSport | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
   /* Newest first: what a person comes back to see is the one they just
      set, and its New stands at the top rather than nine rows down. */
   const newestFirst = useMemo(
@@ -526,6 +532,9 @@ export default function PRsTab({
   const waiting = sport === "run" ? !hasAnyLifetimeRun : !hasAnyLifetimeWorkout;
   const newLift = newestFirst.find((pr) => pr.isNew);
   const newRun = newestRunBest(runningPRs);
+  const printable = runningPRs.lifetime.flatMap((row) =>
+    row.runId && row.print ? [row.print] : []
+  );
 
   return (
     <section aria-label="Bests" className="space-y-3 mt-4">
@@ -559,6 +568,25 @@ export default function PRsTab({
             }
             prs={runningPRs.lifetime}
           />
+          {printable.length > 0 && (
+            <>
+              <Button
+                className="w-full"
+                variant="secondary"
+                onClick={() => setPrintOpen(true)}
+              >
+                Share your best
+              </Button>
+              {printOpen && (
+                <Suspense fallback={<p role="status">Preparing image…</p>}>
+                  <BestPrintSheet
+                    records={printable}
+                    close={() => setPrintOpen(false)}
+                  />
+                </Suspense>
+              )}
+            </>
+          )}
           {runningPRs.hasAnyRecent && !runningRecentIsDuplicate && (
             <PRCard
               title="Last 30 days"

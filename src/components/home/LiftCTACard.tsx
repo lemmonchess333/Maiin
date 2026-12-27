@@ -3,6 +3,7 @@ import { Check, ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
+import { rememberLiftPhoto } from "@/lib/liftHeaderPhoto";
 import { liftPhoto } from "@/lib/homePhotos";
 import {
   cardSessionMinutes,
@@ -170,6 +171,7 @@ export default function LiftCTACard({
       card: "today_workout",
       action: "start",
     });
+    if (variant === "hero") rememberLiftPhoto(nextWorkout.dayName);
     navigate(startTarget);
   };
   const startEasier =
@@ -181,6 +183,7 @@ export default function LiftCTACard({
         card: "today_workout",
         action: "start",
       });
+      if (variant === "hero") rememberLiftPhoto(nextWorkout.dayName);
       navigate(readiness.easierTarget);
     };
   const easierFirst =

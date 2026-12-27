@@ -84,6 +84,7 @@ import {
   supersetAt,
   supersetWith,
   supersetWithNext,
+  supersetNumbers,
 } from "@/features/program/superset";
 
 import { Button } from "@/components/ui/Button";
@@ -214,7 +215,16 @@ import {
 } from "@/hooks/useWorkoutDraft";
 import { logger } from "@/lib/logger";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
+import WorkoutHeaderPhoto from "@/components/workout/WorkoutHeaderPhoto";
 import WorkoutProgress from "@/components/workout/WorkoutProgress";
+import {
+  adjustedRestTarget,
+  restEnd,
+  restLeft,
+  toggleRest,
+  type LiftRest,
+} from "@/lib/liftRest";
+import SupersetRounds from "@/components/workout/SupersetRounds";
 import WorkoutRestTimer from "@/components/workout/WorkoutRestTimer";
 import WorkoutCoachOffer from "@/components/workout/WorkoutCoachOffer";
 import { useWorkoutCoach } from "@/hooks/useWorkoutCoach";
@@ -853,7 +863,17 @@ export default function WorkoutSession({
   /** The map as loaded: what this session's records are committed over. */
   const loadedRecordsRef = useRef<LiftRecords | null>(null);
   const volumeBaseline = useRef<VolumeBestMap>({});
+  const [correctedSet, setCorrectedSet] = useState<{
+    exIdx: number;
+    setIdx: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!correctedSet) return;
+    const timeout = setTimeout(() => setCorrectedSet(null), 1400);
+    return () => clearTimeout(timeout);
+  }, [correctedSet]);
   const [editingSet, setEditingSet] = useState<{
+    exerciseKey: string;
     exIdx: number;
     setIdx: number;
   } | null>(null);
@@ -1087,28 +1107,102 @@ export default function WorkoutSession({
     typeof profile?.defaultRestSeconds === "number"
       ? profile.defaultRestSeconds
       : undefined;
-  const [rest, setRest] = useState<{
-    id: number;
-    startedAt: number;
-    target: number;
-  } | null>(() => {
+  const [rest, setRest] = useState<
+    | (LiftRest & {
+        id: number;
+        expandOnStart?: boolean;
+      })
+    | null
+  >(() => {
     if (
-      typeof initialDraft?.restStartedAt === "number" &&
-      typeof initialDraft?.restTarget === "number" &&
-      initialDraft.restTarget > 0 &&
-      Date.now() - initialDraft.restStartedAt <
-        initialDraft.restTarget * 1000 + 60_000
+      !initialDraft?.restTarget ||
+      initialDraft.restTarget <= 0 ||
+      typeof initialDraft.restStartedAt !== "number"
+    )
+      return null;
+    const {
+      restStartedAt: startedAt,
+      restTarget: target,
+      restPausedAt: pausedAt,
+    } = initialDraft;
+    if (
+      typeof pausedAt === "number" &&
+      pausedAt >= startedAt &&
+      pausedAt < startedAt + target * 1000
     ) {
-      return {
-        id: 1,
-        startedAt: initialDraft.restStartedAt,
-        target: initialDraft.restTarget,
-      };
+      return { id: 1, startedAt, target, pausedAt };
     }
+    if (Date.now() - startedAt < target * 1000 + 60_000)
+      return { id: 1, startedAt, target };
     return null;
   });
   const isResting = rest !== null;
   const restSequence = useRef(rest ? 1 : 0);
+  const [lastCompleted, setLastCompleted] = useState<LastCompleted | null>(
+    () => {
+      const saved = initialDraft?.restSavedSet;
+      return rest && saved && setLogs[saved.exIdx]?.[saved.setIdx]?.completed
+        ? saved
+        : null;
+    }
+  );
+
+  /** A saved correction and each superset turn must make it to the same
+   * recovery record as an ordinary set before advancing the editor. */
+  const persistLogs = useCallback(
+    (logs: SetLog[][], clock = rest, cursor = currentExIndex) => {
+      const stored = saveDraft({
+        dayIndex,
+        dayName: day.dayName,
+        ...(dayLabel ? { dayLabel } : {}),
+        setLogs: logs,
+        exerciseNotes,
+        elapsedSeconds: elapsedSecondsSince(sessionStartedAt),
+        currentExIndex: cursor,
+        completionId: completionIdRef.current,
+        completionCommandId: completionCommandIdRef.current,
+        startedAt: originalStartedAt,
+        prescription,
+        skippedRows,
+        programmeContext: sessionProgrammeContext,
+        ...(clock
+          ? {
+              restStartedAt: clock.startedAt,
+              restTarget: clock.target,
+              ...(clock.pausedAt === undefined
+                ? {}
+                : { restPausedAt: clock.pausedAt }),
+              ...(lastCompleted
+                ? {
+                    restSavedSet: {
+                      exIdx: lastCompleted.exIdx,
+                      setIdx: lastCompleted.setIdx,
+                      at: lastCompleted.at,
+                    },
+                  }
+                : {}),
+            }
+          : {}),
+      });
+      if (stored) hasRecoveryDraft.current = true;
+      return stored;
+    },
+    [
+      rest,
+      currentExIndex,
+      saveDraft,
+      dayIndex,
+      day.dayName,
+      dayLabel,
+      exerciseNotes,
+      sessionStartedAt,
+      originalStartedAt,
+      prescription,
+      skippedRows,
+      sessionProgrammeContext,
+      lastCompleted,
+    ]
+  );
 
   useEffect(() => {
     const hasProgress = setLogs.some((exSets) =>
@@ -1130,7 +1224,7 @@ export default function WorkoutSession({
           `${exSets.length}:${exSets.map((s) => (s.completed ? "1" : "0")).join("")}`
       )
       .join("|");
-    const immediateSig = `${completedSig}::${currentExIndex}::${Object.keys(skippedRows).join(",")}::${prescription.exercises.length}::${prescription.supersets?.length ?? 0}::${prescription.swaps?.length ?? 0}::${rest?.startedAt ?? ""}:${rest?.target ?? ""}`;
+    const immediateSig = `${completedSig}::${currentExIndex}::${Object.keys(skippedRows).join(",")}::${prescription.exercises.length}::${prescription.supersets?.length ?? 0}::${prescription.swaps?.length ?? 0}::${rest?.startedAt ?? ""}:${rest?.target ?? ""}:${rest?.pausedAt ?? ""}`;
 
     if (
       !hasProgress &&
@@ -1148,25 +1242,7 @@ export default function WorkoutSession({
     }
 
     const persistNow = () => {
-      const stored = saveDraft({
-        dayIndex,
-        dayName: day.dayName,
-        ...(dayLabel ? { dayLabel } : {}),
-        setLogs,
-        exerciseNotes,
-        elapsedSeconds: elapsedSecondsSince(sessionStartedAt),
-        currentExIndex,
-        completionId: completionIdRef.current,
-        completionCommandId: completionCommandIdRef.current,
-        startedAt: originalStartedAt,
-        prescription,
-        skippedRows,
-        programmeContext: sessionProgrammeContext,
-        ...(rest
-          ? { restStartedAt: rest.startedAt, restTarget: rest.target }
-          : {}),
-      });
-      if (stored) hasRecoveryDraft.current = true;
+      persistLogs(setLogs);
     };
 
     if (lastImmediateDraftSigRef.current !== immediateSig) {
@@ -1188,19 +1264,12 @@ export default function WorkoutSession({
   }, [
     setLogs,
     skippedRows,
-    exerciseNotes,
     currentExIndex,
-    dayIndex,
-    day.dayName,
-    dayLabel,
-    saveDraft,
     prescription,
     initialDay.exercises.length,
-    originalStartedAt,
-    sessionProgrammeContext,
-    sessionStartedAt,
     cancelPendingDraft,
     rest,
+    persistLogs,
   ]);
 
   // One after another, and past the rise, whose frames they would share. A
@@ -1391,15 +1460,6 @@ export default function WorkoutSession({
     sendFinish({ type: "finish" });
   }, [sessionStartedAt, sendFinish]);
 
-  // Undo last set. PR E: extended with optional PR-context so undo
-  // can revert the prMap mutation AND firedPRs entry, not just the
-  // setLogs[].completed flag (pre-PR-E undo would leave a fat-
-  // fingered PR persisted to profile even after the user undid the
-  // set).
-  const [lastCompleted, setLastCompleted] = useState<LastCompleted | null>(
-    null
-  );
-
   /* DS3's new-best moment: a set that beat the lifter's best is said on
      the spot, in gold, above the bottom bar, for a few seconds. Undoing
      or correcting that set takes it away with the record it announced;
@@ -1531,10 +1591,39 @@ export default function WorkoutSession({
     Record<number, boolean>
   >({});
 
+  const group = supersetAt(day.exercises, prescription.supersets, safeExIndex);
+  const groupNumber = group
+    ? supersetNumbers(day.exercises, prescription.supersets)[safeExIndex]
+    : undefined;
+  const round =
+    group &&
+    cursorSet &&
+    cursorSet.exerciseIndex === safeExIndex &&
+    cursorSet.set.type !== "warmup"
+      ? setOrdinal(cursorSet.sets, cursorSet.setIndex)
+      : 0;
+  const groupRounds = group
+    ? Math.max(...group.map((i) => countedSets(setLogs[i] ?? []).length))
+    : 0;
+  const roundLabel = round ? `Round ${round} of ${groupRounds}` : undefined;
+  const savedRow =
+    lastCompleted && setLogs[lastCompleted.exIdx]?.[lastCompleted.setIdx];
+  const savedExercise = lastCompleted && day.exercises[lastCompleted.exIdx];
+  const savedSet =
+    savedRow?.completed && savedExercise && lastCompleted
+      ? {
+          name: setName(setLogs[lastCompleted.exIdx], lastCompleted.setIdx),
+          load: nextSetLoad(savedRow, savedExercise, liftUnit),
+          exercise: savedExercise.name,
+        }
+      : undefined;
   const restNext = cursorSet
     ? {
         exerciseId: cursorSet.exercise.exerciseId,
         name: setName(cursorSet.sets, cursorSet.setIndex),
+        round:
+          roundLabel ??
+          `${setName(cursorSet.sets, cursorSet.setIndex)} of ${setCounts(cursorSet.sets, cursorSet.setIndex).total}`,
         load: nextSetLoad(cursorSet.set, cursorSet.exercise, liftUnit),
         exerciseName: cursorSet.exercise.name,
         sameExercise:
@@ -1574,9 +1663,11 @@ export default function WorkoutSession({
             cursorSet && restNext
               ? {
                   exerciseName: cursorSet.exercise.name,
-                  setLabel: `${restNext.name} of ${cursorTotal}`,
+                  setLabel: roundLabel ?? `${restNext.name} of ${cursorTotal}`,
                   load: restNext.load,
-                  fact: `${cursorOrdinal}/${cursorTotal}`,
+                  fact: round
+                    ? `${round}/${groupRounds}`
+                    : `${cursorOrdinal}/${cursorTotal}`,
                 }
               : null,
           setsDone: totalSetsCompleted,
@@ -1640,7 +1731,12 @@ export default function WorkoutSession({
      when set, otherwise the lift's planned rest. */
   const coachOn = coach.on;
   const startRest = useCallback(
-    (exercise: ProgramExercise | undefined, afterWarmup = false) => {
+    (
+      exercise: ProgramExercise | undefined,
+      afterWarmup = false,
+      startedAt = Date.now(),
+      expandOnStart = false
+    ) => {
       if (!coachOn) unlockRestAudio();
       const customSeconds = exercise
         ? restOverrides[exercise.exerciseId]
@@ -1660,7 +1756,8 @@ export default function WorkoutSession({
           : workingTarget;
       setRest({
         id: ++restSequence.current,
-        startedAt: Date.now(),
+        startedAt,
+        expandOnStart,
         target,
       });
     },
@@ -1668,19 +1765,26 @@ export default function WorkoutSession({
   );
 
   const stopRest = useCallback(() => setRest(null), []);
-  const extendRestFromWatch = useCallback((deltaSeconds: number) => {
-    setRest((prev) => {
-      if (!prev) return null;
-      const elapsed = elapsedSecondsSince(prev.startedAt);
-      return { ...prev, target: Math.max(elapsed, prev.target + deltaSeconds) };
-    });
+  const toggleRestPause = useCallback(() => {
+    const now = Date.now();
+    setRest((prev) => prev && toggleRest(prev, now));
   }, []);
-  const syncRestTarget = useCallback((nextTarget: number) => {
-    setRest((prev) =>
-      prev && prev.target !== nextTarget
-        ? { ...prev, target: nextTarget }
-        : prev
+  const extendRestFromWatch = useCallback((deltaSeconds: number) => {
+    const now = Date.now();
+    setRest(
+      (prev) =>
+        prev && { ...prev, target: adjustedRestTarget(prev, deltaSeconds, now) }
     );
+  }, []);
+  const syncRestTarget = useCallback((target: number) => {
+    const now = Date.now();
+    setRest((prev) => {
+      if (!prev || prev.target === target) return prev;
+      const updated = { ...prev, target };
+      if (prev.pausedAt !== undefined && restLeft(updated, now) === 0)
+        return toggleRest(updated, now);
+      return updated;
+    });
   }, []);
 
   /* What the rest timer says to a screen reader (`RestAnnouncer`). */
@@ -2033,17 +2137,42 @@ export default function WorkoutSession({
       return "needs_confirm";
     }
 
-    // Log the set
-    setSetLogs((prev) => {
-      const updated = prev.map((sets) => sets.map((s) => ({ ...s })));
-      updated[targetExIdx][setIdx].weight = set.weight;
-      updated[targetExIdx][setIdx].reps = set.reps;
-      updated[targetExIdx][setIdx].completed = true;
-      if (validation.warn)
-        updated[targetExIdx][setIdx].confirmedWeight = set.weight;
-      return updated;
-    });
-
+    const logged = loggedNow({ exIdx: targetExIdx, setIdx });
+    const updatedLogs = setLogs.map((sets, exIndex) =>
+      sets.map((st, index) =>
+        exIndex === targetExIdx && index === setIdx
+          ? {
+              ...st,
+              weight: set.weight,
+              reps: set.reps,
+              completed: true,
+              ...(validation.warn ? { confirmedWeight: set.weight } : {}),
+            }
+          : st
+      )
+    );
+    const members = supersetAt(
+      day.exercises,
+      prescription.supersets,
+      targetExIdx
+    );
+    const turn = members
+      ? nextInSuperset(updatedLogs, members, targetExIdx, set.type === "warmup")
+      : null;
+    if (members && user?.uid) {
+      if (
+        auth.currentUser?.uid !== user.uid ||
+        !persistLogs(updatedLogs, null, turn?.exerciseIndex ?? targetExIdx)
+      ) {
+        haptic("error");
+        toast.error(
+          "Couldn’t save this set on your phone. Try logging it again."
+        );
+        return "rejected";
+      }
+      cancelPendingDraft();
+    }
+    setSetLogs(updatedLogs);
     haptic("setLogged");
 
     // A lift tried and not done has a step below it to know about (H5),
@@ -2128,15 +2257,8 @@ export default function WorkoutSession({
     // Track for undo. PR E: includes the prContext when this set
     // produced a PR, so handleUndo can revert prMap + firedPRs in
     // addition to setLogs.
-    setLastCompleted(loggedNow({ exIdx: targetExIdx, setIdx, pr: prContext }));
+    setLastCompleted({ ...logged, pr: prContext });
 
-    const updatedLogs = setLogs.map((sets, exIndex) =>
-      sets.map((st, setIndex) =>
-        exIndex === targetExIdx && setIndex === setIdx
-          ? { ...st, weight: set.weight, reps: set.reps, completed: true }
-          : st
-      )
-    );
     const isLastSet = isExerciseDone(updatedLogs[targetExIdx]);
     const next = nextIncompleteSet(updatedLogs, targetExIdx);
     /* In a superset (Mob1 call 2) the next set is the next exercise's in
@@ -2145,14 +2267,6 @@ export default function WorkoutSession({
        comes round again. A warm-up keeps to its exercise until its ramp
        is done. Once the group has nothing left, the session moves on as
        it does from any exercise. */
-    const members = supersetAt(
-      day.exercises,
-      prescription.supersets,
-      targetExIdx
-    );
-    const turn = members
-      ? nextInSuperset(updatedLogs, members, targetExIdx, set.type === "warmup")
-      : null;
     coach.logged({
       best: earnedNewBest,
       done: cuedSetAt(
@@ -2188,7 +2302,7 @@ export default function WorkoutSession({
             restExercise = candidate;
           }
         }
-        startRest(restExercise, afterWarmup);
+        startRest(restExercise, afterWarmup, logged.at, !afterWarmup);
       }
     };
 
@@ -2245,7 +2359,11 @@ export default function WorkoutSession({
         setCurrentExIndex(next.exerciseIndex);
         setCurrentSetIndex(next.setIndex);
         if (autoRest)
-          startRest(day.exercises[targetExIdx], set.type === "warmup");
+          startRest(
+            day.exercises[targetExIdx],
+            set.type === "warmup",
+            logged.at
+          );
       }
     } else if (turn) {
       takeTurn(turn);
@@ -2256,7 +2374,7 @@ export default function WorkoutSession({
       }
       setCurrentSetIndex(next?.setIndex ?? 0);
       if (autoRest)
-        startRest(day.exercises[targetExIdx], set.type === "warmup");
+        startRest(day.exercises[targetExIdx], set.type === "warmup", logged.at);
     }
     return "logged";
   };
@@ -2304,7 +2422,8 @@ export default function WorkoutSession({
               ? isBodyweightExerciseId(cursorSet.exercise.exerciseId)
               : false,
             isTimed: cursorSet?.exercise.repUnit === "seconds",
-            restEndsAtMs: rest ? rest.startedAt + rest.target * 1000 : null,
+            restEndsAtMs:
+              rest && rest.pausedAt === undefined ? restEnd(rest) : null,
             allDone: !cursorSet,
             setsDone: totalSetsCompleted,
           },
@@ -2380,7 +2499,11 @@ export default function WorkoutSession({
     const { exIdx, setIdx } = editingSet;
     const exercise = day.exercises[exIdx];
     const set = setLogs[exIdx]?.[setIdx];
-    if (!exercise || !set?.completed)
+    if (
+      !exercise ||
+      !set?.completed ||
+      editingSet.exerciseKey !== rowKey(exercise, exIdx)
+    )
       throw new Error("This set is no longer available to edit.");
     const best =
       recordBaseline.current[exercise.name]?.[getRepBucket(values.reps)];
@@ -2414,11 +2537,15 @@ export default function WorkoutSession({
     );
     if (correctionUid && auth.currentUser?.uid !== correctionUid)
       throw new Error("Your account changed. Reopen your workout to continue.");
+    if (correctionUid && !persistLogs(next))
+      throw new Error(
+        "Couldn’t save this correction on your phone. Try again."
+      );
+    cancelPendingDraft();
     setSetLogs(next);
     refreshRecords(next);
     dismissNewBest(`${exIdx}:${setIdx}`);
-    setLastCompleted(null);
-    haptic();
+    setCorrectedSet({ exIdx, setIdx });
     toast.success("Set updated");
     return undefined;
   };
@@ -2427,16 +2554,17 @@ export default function WorkoutSession({
      leaving part way through it, Undo widened Log under the thumb about to
      press it. */
   const undoSince = lastCompleted?.at;
-  const restEndsAt = rest ? rest.startedAt + rest.target * 1000 : 0;
+  const restEndsAt = rest ? restEnd(rest) : 0;
+  const restPaused = rest?.pausedAt !== undefined;
   useEffect(() => {
-    if (undoSince === undefined) return;
+    if (undoSince === undefined || restPaused) return;
     const until = Math.max(undoSince + 4000, restEndsAt);
     const timer = setTimeout(
       () => setLastCompleted(null),
       Math.max(0, until - Date.now())
     );
     return () => clearTimeout(timer);
-  }, [undoSince, restEndsAt]);
+  }, [undoSince, restEndsAt, restPaused]);
 
   const handleUndo = () => {
     if (!lastCompleted) return;
@@ -3212,6 +3340,9 @@ export default function WorkoutSession({
         {editingSet && (
           <EditSetSheet
             set={setLogs[editingSet.exIdx][editingSet.setIdx]}
+            smallPlates={smallPlates}
+            rest={rest}
+            exerciseName={day.exercises[editingSet.exIdx]?.name}
             setName={lowerFirst(
               setName(setLogs[editingSet.exIdx], editingSet.setIdx)
             )}
@@ -3272,6 +3403,9 @@ export default function WorkoutSession({
         <div className="@container px-4 pt-1.5">
           <div className="flex min-h-11 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
+              {source === "programme" && (
+                <WorkoutHeaderPhoto dayName={initialDay.dayName} />
+              )}
               <p
                 role="heading"
                 aria-level={1}
@@ -3375,6 +3509,33 @@ export default function WorkoutSession({
               />
             </div>
           </div>
+          {totalSetsTotal > 0 && (
+            <div
+              aria-hidden="true"
+              className="mt-1.5 flex h-1 gap-1 short:hidden"
+            >
+              {totalSetsTotal <= 40 ? (
+                countedInSession.map((set, index) => (
+                  <span
+                    key={index}
+                    className={cn(
+                      "min-w-0 flex-1 rounded-full motion-safe:transition-colors duration-300",
+                      set.completed ? "bg-lifting" : "bg-foreground/15"
+                    )}
+                  />
+                ))
+              ) : (
+                <span className="w-full overflow-hidden rounded-full bg-foreground/15">
+                  <span
+                    className="block h-full rounded-full bg-lifting motion-safe:transition-[width] duration-300"
+                    style={{
+                      width: `${(100 * totalSetsCompleted) / totalSetsTotal}%`,
+                    }}
+                  />
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Exercise navigation rail: Tropos drawn ExerciseThumbs in order,
@@ -3565,6 +3726,18 @@ export default function WorkoutSession({
               />
             )}
           </div>
+
+          {group && groupNumber && round > 0 && (
+            <SupersetRounds
+              members={group}
+              exercises={day.exercises}
+              logs={setLogs}
+              position={group.indexOf(safeExIndex)}
+              round={round}
+              letter={String.fromCharCode(64 + groupNumber)}
+              unit={liftUnit}
+            />
+          )}
 
           {/* A step below or above a push-up or a pull-up (H5), above the
             sets, where it is read before the first one. A lift tried and not
@@ -3856,7 +4029,11 @@ export default function WorkoutSession({
                               <div
                                 className={cn(
                                   "transition-colors",
-                                  isActive && "bg-lifting/10"
+                                  isActive && "bg-lifting/10",
+                                  set.completed &&
+                                    correctedSet?.exIdx === currentExIndex &&
+                                    correctedSet.setIdx === setIdx &&
+                                    "bg-foreground/10"
                                 )}
                               >
                                 <div
@@ -4055,6 +4232,10 @@ export default function WorkoutSession({
                                     onEdit={() => {
                                       haptic("light");
                                       setEditingSet({
+                                        exerciseKey: rowKey(
+                                          currentExercise,
+                                          currentExIndex
+                                        ),
                                         exIdx: currentExIndex,
                                         setIdx,
                                       });
@@ -4380,6 +4561,25 @@ export default function WorkoutSession({
                   key={rest.id}
                   startedAt={rest.startedAt}
                   initialTarget={rest.target}
+                  pausedAt={rest.pausedAt}
+                  onToggle={toggleRestPause}
+                  title={dayLabel ?? liftDayLine(sessionName)}
+                  saved={savedSet}
+                  expandOnStart={rest.expandOnStart}
+                  onUndo={lastCompleted ? handleUndo : undefined}
+                  onEdit={
+                    lastCompleted
+                      ? () =>
+                          setEditingSet({
+                            exerciseKey: rowKey(
+                              day.exercises[lastCompleted.exIdx],
+                              lastCompleted.exIdx
+                            ),
+                            exIdx: lastCompleted.exIdx,
+                            setIdx: lastCompleted.setIdx,
+                          })
+                      : undefined
+                  }
                   exerciseName={day.exercises[currentExIndex]?.name}
                   next={restNext}
                   onStop={stopRest}
@@ -4429,7 +4629,7 @@ export default function WorkoutSession({
           )}
         >
           <div className="flex items-stretch gap-2">
-            {lastCompleted && (
+            {lastCompleted && !rest && (
               <Button
                 variant="secondary"
                 aria-label="Undo last set"

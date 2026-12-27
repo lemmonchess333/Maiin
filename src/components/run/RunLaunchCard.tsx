@@ -2,6 +2,9 @@ import { useState, type ReactNode } from "react";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import type { RacePaceWork } from "@/lib/racePace";
 import RunAbout from "./RunAbout";
+import RecoveryCuePreview from "./RecoveryCuePreview";
+import type { CoachVoice } from "@/lib/coachVoice";
+import { segmentsFromIntervals } from "@/lib/runSegments";
 import RunPurpose from "./RunPurpose";
 import RunLaunchShell, { type LaunchPlace } from "./RunLaunchShell";
 import HeatPanel, {
@@ -92,6 +95,8 @@ interface RunLaunchCardProps {
   } | null;
   /** Run32 step 2 pre-start ghost offer ("Race your best"), shown outdoors. */
   ghostOffer?: ReactNode;
+  coachVoice?: CoachVoice | null;
+  voiceEnabled?: boolean;
 }
 
 export default function RunLaunchCard({
@@ -118,6 +123,8 @@ export default function RunLaunchCard({
   paceRange = null,
   readiness = null,
   ghostOffer = null,
+  coachVoice,
+  voiceEnabled = true,
 }: RunLaunchCardProps) {
   const unit = useDistanceUnit();
   const [localPlace, setLocalPlace] = useState<LaunchPlace>("outdoor");
@@ -143,6 +150,11 @@ export default function RunLaunchCard({
       ? `${paceMinSec(target.value, unit)} ${paceUnitLabel(unit)}`
       : null;
   const intervals = intervalSummary(prefill.intervals);
+  const steps = prefill.segments?.length
+    ? prefill.segments
+    : prefill.intervals
+      ? segmentsFromIntervals(prefill.intervals, unit)
+      : [];
   /* Run21 (2): a long run's race-pace finish, which its name and lines
      only name, with its size and pace before the run starts. Labelled as
      the run's own segment is, in the reader's unit. */
@@ -279,6 +291,14 @@ export default function RunLaunchCard({
           activityType={workout.type}
         />
 
+        {workout.type === "intervals" && (
+          <RecoveryCuePreview
+            segments={steps}
+            voice={coachVoice}
+            enabled={voiceEnabled}
+            showRhythm
+          />
+        )}
         <div className="space-y-2 pt-1">
           <Button
             variant="sport"

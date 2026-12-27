@@ -4,6 +4,8 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { MutableRefObject } from "react";
 import FeedView from "../FeedView";
+import { writeString, remove } from "@/lib/localStore";
+import { socialPreferenceKey } from "@/lib/socialPreferenceKeys";
 
 const emptyFeed = {
   items: [] as unknown[],
@@ -229,6 +231,31 @@ function trajectory(thisWeekSessions: number, lastWeekSessions = 1) {
 }
 
 type FeedViewProps = Partial<React.ComponentProps<typeof FeedView>>;
+
+it("keeps the Last visit boundary and holds new arrivals without retaining deleted posts", () => {
+  const key = socialPreferenceKey("me", "feed-explore-last-viewed");
+  writeString(key, "2026-12-28T09:00:00Z");
+  const newer = { ...post("today"), createdAt: "2026-12-28T10:00:00Z" };
+  const older = { ...post("old"), createdAt: "2026-12-27T09:00:00Z" };
+  const incoming = { ...post("incoming"), createdAt: "2026-12-28T12:00:00Z" };
+  try {
+    feedItems = [newer, older];
+    const view = setup();
+    expect(screen.getByText("Last visit")).toBeInTheDocument();
+    writeString(key, "2026-12-28T12:00:00Z");
+    feedItems = [incoming, newer, older];
+    view.rerender({});
+    expect(screen.getByText("Last visit")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Post incoming")).toBeNull();
+    fireEvent.click(screen.getByText("Show new posts"));
+    expect(screen.getByLabelText("Post incoming")).toBeInTheDocument();
+    feedItems = [incoming, older];
+    view.rerender({});
+    expect(screen.queryByLabelText("Post today")).toBeNull();
+  } finally {
+    remove(key);
+  }
+});
 
 function setup(overrides: FeedViewProps = {}) {
   const selectFeedSubTab = vi.fn();

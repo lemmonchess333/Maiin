@@ -209,6 +209,7 @@ describe("typography scale contracts", () => {
       "features/challenges/MedalArt.tsx",
       "features/challenges/MedalShareCard.tsx",
       "features/streaks/medalTextures.ts",
+      "lib/bestPrint.ts", // The 4:5 running record share card, including its preview.
       "styles/archivo-cover.css",
       "styles/components.css",
     ]);

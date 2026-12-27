@@ -49,7 +49,8 @@ import FoodCameraModal, {
   type ScanFailureKind,
   type ScanMode,
 } from "./FoodCameraModal";
-import PortionAmountField from "./nutrition/PortionAmountField";
+import BarcodeAmount from "./food/BarcodeAmount";
+import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import PortionFigures from "./nutrition/PortionFigures";
 import AfterLogging from "./nutrition/AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
@@ -207,7 +208,7 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
 
   // One converter for OFF data, shared with the Food search results —
   // see src/lib/offNutrition.ts for the per-100 g → per-serving contract.
-  const portion = offProductToPortion(data.product, "Barcode item");
+  const portion = offProductToPortion(data.product, "Barcode item", "label");
   const {
     name,
     brand,
@@ -462,7 +463,14 @@ export default function FoodAnalyzer({
   const isBarcode = activeResult?.confidence === "barcode";
   const amountUnit: AmountUnit =
     barcodeResult?.unitConfidence === "low" ? "grams" : "servings";
-  const typedAmount = parseAmount(amountText);
+  const parsedAmount = parseAmount(amountText);
+  const typedAmount =
+    parsedAmount === null ||
+    !/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(amountText.trim()) ||
+    (amountUnit === "grams" &&
+      (!Number.isInteger(parsedAmount) || parsedAmount > 5000))
+      ? null
+      : parsedAmount;
   /* Servings of what the numbers are per: per 100 g, 30 g is 0.3. Null
      while the field is blank or unreadable, which holds the Log button. */
   const barcodeServings =
@@ -471,8 +479,9 @@ export default function FoodAnalyzer({
       : amountUnit === "grams"
         ? typedAmount / 100
         : typedAmount;
-  /* Mid-edit the figures show one serving rather than zeros, which would
-     read as "this food has no calories". */
+  /* Keep the numeric calculation defined while incomplete. The result
+     sheet shows dashes and suppresses the forecast until the amount is
+     valid. */
   const servings = barcodeServings ?? 1;
 
   /* ── Per-item edit state (PR N) ───────────────────────────────────────
@@ -667,6 +676,7 @@ export default function FoodAnalyzer({
        multiplier edits and skip removed items entirely. The two paths
        converge on the same persisted shape. */
       const s = isBarcode ? servings : 1;
+      const persisted = (n: number) => (isBarcode ? n : Math.round(n));
 
       const scaleOpt = (
         val: unknown,
@@ -676,7 +686,7 @@ export default function FoodAnalyzer({
         const n = Number(val);
         if (!Number.isFinite(n) || n <= 0) return undefined;
         const mult = decimals === 0 ? 1 : 10 ** decimals;
-        return Math.round(n * factor * mult) / mult;
+        return isBarcode ? n * factor : Math.round(n * factor * mult) / mult;
       };
       const scaleMicros = (
         bag: import("@/hooks/useMeals").MealMicros | undefined,
@@ -686,7 +696,9 @@ export default function FoodAnalyzer({
         const out: import("@/hooks/useMeals").MealMicros = {};
         for (const [k, v] of Object.entries(bag)) {
           if (typeof v === "number" && Number.isFinite(v) && v > 0) {
-            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+            out[k as keyof typeof out] = isBarcode
+              ? v * factor
+              : Math.round(v * factor * 10) / 10;
           }
         }
         return Object.keys(out).length > 0 ? out : undefined;
@@ -740,10 +752,10 @@ export default function FoodAnalyzer({
                  otherwise persist NaN into the diary doc (setDocGuarded
                  strips undefined, not NaN) and poison every downstream
                  consumer that sums item macros. */
-              calories: Math.round(modelNumber(item.calories) * s),
-              protein: Math.round(modelNumber(item.protein) * s),
-              carbs: Math.round(modelNumber(item.carbs) * s),
-              fat: Math.round(modelNumber(item.fat) * s),
+              calories: persisted(modelNumber(item.calories) * s),
+              protein: persisted(modelNumber(item.protein) * s),
+              carbs: persisted(modelNumber(item.carbs) * s),
+              fat: persisted(modelNumber(item.fat) * s),
               ...(fiber !== undefined ? { fiber } : {}),
               ...(sugar !== undefined ? { sugar } : {}),
               ...(sodium !== undefined ? { sodium } : {}),
@@ -844,10 +856,10 @@ export default function FoodAnalyzer({
         date,
         foodName: derivedFoodName,
         items: persistedItems,
-        totalCalories: Math.round(displayTotals.calories),
-        totalProtein: Math.round(displayTotals.protein),
-        totalCarbs: Math.round(displayTotals.carbs),
-        totalFat: Math.round(displayTotals.fat),
+        totalCalories: persisted(displayTotals.calories),
+        totalProtein: persisted(displayTotals.protein),
+        totalCarbs: persisted(displayTotals.carbs),
+        totalFat: persisted(displayTotals.fat),
         ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
         ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
         ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
@@ -902,10 +914,10 @@ export default function FoodAnalyzer({
       // the save blocked on this cache round-trip was pure perceived latency.
       void addFavourite({
         name: derivedFoodName,
-        calories: Math.round(displayTotals.calories),
-        protein: Math.round(displayTotals.protein),
-        carbs: Math.round(displayTotals.carbs),
-        fat: Math.round(displayTotals.fat),
+        calories: persisted(displayTotals.calories),
+        protein: persisted(displayTotals.protein),
+        carbs: persisted(displayTotals.carbs),
+        fat: persisted(displayTotals.fat),
         ...(scaledFiber !== undefined ? { fiber: scaledFiber } : {}),
         ...(scaledSugar !== undefined ? { sugar: scaledSugar } : {}),
         ...(scaledSodium !== undefined ? { sodium: scaledSodium } : {}),
@@ -915,7 +927,7 @@ export default function FoodAnalyzer({
       });
 
       notifyMealsLogged(uid, [mealRef.id], `Logged ${derivedFoodName}`, {
-        path: "photo",
+        path: isBarcode ? "barcode" : "photo",
       });
       setSaving(false);
       setSaved(true);
@@ -1158,7 +1170,7 @@ export default function FoodAnalyzer({
       const meal = await fetchOpenFoodFacts(code);
       /* Closed mid-lookup: the scan was abandoned, as with a photo. */
       if (!cameraOpenRef.current) return undefined;
-      setAmountText(meal.unitConfidence === "low" ? "100" : "1");
+      setAmountText(meal.unitConfidence === "low" ? "" : "1");
       setBarcodeResult(meal);
       setCameraOpen(false);
       toast.success("Barcode found");
@@ -1410,9 +1422,25 @@ export default function FoodAnalyzer({
                   The photo is a thumbnail: you took it a second ago, and
                   at full width it pushed the items down by about 215pt. */}
               <div className="flex items-center gap-3">
-                {heroImageSrc && (
+                {(heroImageSrc || isBarcode) && (
                   <img
-                    src={heroImageSrc}
+                    src={
+                      heroImageSrc || foodArtUrl(foodArtKindFor([resultTitle]))
+                    }
+                    onError={
+                      isBarcode
+                        ? (event) => {
+                            const fallback = foodArtUrl(
+                              foodArtKindFor([resultTitle])
+                            );
+                            if (
+                              event.currentTarget.getAttribute("src") !==
+                              fallback
+                            )
+                              event.currentTarget.src = fallback;
+                          }
+                        : undefined
+                    }
                     alt=""
                     className="size-16 shrink-0 rounded-xl bg-muted object-cover"
                   />
@@ -1431,17 +1459,29 @@ export default function FoodAnalyzer({
 
               {/* Totals before the items: the number you are logging
                   reads first, in the part every food sheet says it in. */}
-              <div className="space-y-2">
+              <div
+                className="space-y-2"
+                aria-live={isBarcode ? "polite" : undefined}
+              >
                 <PortionFigures
-                  figures={displayTotals}
+                  figures={
+                    isBarcode && barcodeServings === null ? null : displayTotals
+                  }
+                  macroText={
+                    isBarcode
+                      ? (n) => String(Math.round(n * 10) / 10)
+                      : undefined
+                  }
                   caloriesFigure={
-                    <CountedCalories
-                      value={Math.round(displayTotals.calories)}
-                    />
+                    isBarcode ? undefined : (
+                      <CountedCalories
+                        value={Math.round(displayTotals.calories)}
+                      />
+                    )
                   }
                 />
                 <AfterLogging
-                  day={day}
+                  day={isBarcode && barcodeServings === null ? null : day}
                   portion={{
                     calories: displayTotals.calories,
                     protein: displayTotals.protein,
@@ -1452,12 +1492,26 @@ export default function FoodAnalyzer({
               {/* The amount, typed, with the same control as the search
                   result's sheet. */}
               {isBarcode && (
-                <PortionAmountField
+                <BarcodeAmount
+                  calories={activeResult.totalCalories}
+                  label={activeResult.items[0]?.portionSize || "serving"}
+                  amount={typedAmount}
                   unit={amountUnit}
                   value={amountText}
                   onChange={setAmountText}
                   disabled={saving || saved}
                 />
+              )}
+
+              {isBarcode && activeResult.barcode && onTypeProductDetails && (
+                <Button
+                  variant="ghost"
+                  fullWidth
+                  disabled={saving || saved}
+                  onClick={() => onTypeProductDetails(activeResult.barcode!)}
+                >
+                  Wrong product? Enter details
+                </Button>
               )}
 
               {/* A barcode result is Open Food Facts' data, whose licence

@@ -4,7 +4,7 @@ import WorkoutRise from "@/components/workout/WorkoutRise";
 import ExpressSessionSheet from "@/components/program/ExpressSessionSheet";
 import {
   draftScopeForVariant,
-  type SessionVariant,
+  completionVariant,
 } from "@/features/program/expressSession";
 import { pickLighterDay } from "@/features/program/easierToday";
 import { weekStepOffers } from "@/features/program/bodyweightSteps";
@@ -156,11 +156,7 @@ export default function LiftSessionOverlays({
                     ? `gym:${activeGymOverride.profileId}`
                     : draftScopeForVariant(sessionVariant)
                 }
-                sessionVariant={
-                  plan
-                    ? (plan.variant as Exclude<SessionVariant, "full">)
-                    : undefined
-                }
+                sessionVariant={completionVariant(plan?.variant)}
                 progressionBaseline={storedDay.exercises}
                 equipmentOverride={activeGymOverride?.equipment}
                 planLifts={planLifts}

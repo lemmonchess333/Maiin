@@ -9278,6 +9278,8 @@ exports.addCommentCallable = functions
     );
     try {
       const result = await socialCounters.addComment({
+        clientId: data.clientId,
+        parentCommentId: data.parentCommentId,
         firestore: admin.firestore(),
         uid: context.auth.uid,
         activityId,
@@ -9292,7 +9294,8 @@ exports.addCommentCallable = functions
       try {
         // Notify the author verified inside the addComment txn — no post-txn
         // re-read of a possibly-now-private activity.
-        const activityAuthorId = result && result.activityAuthorId;
+        const activityAuthorId =
+          result && !result.alreadyPosted && result.activityAuthorId;
         if (activityAuthorId && activityAuthorId !== context.auth.uid) {
           await socialFanout.createNotification({
             firestore: admin.firestore(),
@@ -9300,6 +9303,7 @@ exports.addCommentCallable = functions
             toUid: activityAuthorId,
             data: {
               type: "comment",
+              commentId: result.commentId,
               fromName,
               activityId,
               message: `${fromName} commented on your activity`,

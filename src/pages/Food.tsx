@@ -77,6 +77,9 @@ const loadEditServingsSheet = () =>
   import("@/components/food/EditServingsSheet");
 const loadFinishDaySheet = () => import("@/components/food/FinishDaySheet");
 const CopyEntrySheet = lazyRetry(loadCopyEntrySheet);
+const CopyMealSheet = lazyRetry(
+  () => import("@/components/food/CopyMealSheet")
+);
 const QuickMealPortionSheet = lazyRetry(loadQuickMealPortionSheet);
 const HeroDrillDownSheet = lazyRetry(loadHeroDrillDownSheet);
 const ServingSizeDrawer = lazyRetry(loadServingSizeDrawer);
@@ -1491,6 +1494,10 @@ export default function Food() {
 
   /* A row's entries on their way to another day (the edit sheet's Copy to
      another day). */
+  const [copyMeal, setCopyMeal] = useState<{
+    date: string;
+    slot: MealKey;
+  } | null>(null);
   const [copyingEntries, setCopyingEntries] = useState<Meal[] | null>(null);
   const handleCopyEntry = async (
     date: string,
@@ -2902,6 +2909,31 @@ export default function Food() {
           />
         </Suspense>
       )}
+      {copyMeal && uid && (
+        <Suspense fallback={null}>
+          <CopyMealSheet
+            key={uid}
+            uid={uid}
+            slot={copyMeal.slot}
+            sourceDate={copyMeal.date}
+            sources={getMealsForDate(copyMeal.date).filter(
+              (m) =>
+                !pendingDeleteIds.has(m.id) && mealSlotFor(m) === copyMeal.slot
+            )}
+            today={todayStr}
+            minDate={minDateStr}
+            budgetFor={(date, accepted) => ({
+              eaten: sumMealTotals(
+                getMealsForDate(date).filter(
+                  (m) => !pendingDeleteIds.has(m.id) && !accepted.includes(m.id)
+                )
+              ).calories,
+              target: dayTargets.get(date)?.calories,
+            })}
+            onClose={() => setCopyMeal(null)}
+          />
+        </Suspense>
+      )}
       {copyingEntries && (
         <Suspense fallback={null}>
           <CopyEntrySheet
@@ -3347,6 +3379,13 @@ export default function Food() {
             }}
             onCancel={() => setEditingGroup(null)}
             onSave={applyServingsChange}
+            onCopyMeal={() => {
+              setCopyMeal({
+                date: selectedDate,
+                slot: mealSlotFor(editingGroup.meals[0]),
+              });
+              setEditingGroup(null);
+            }}
             onCopy={() => {
               setCopyingEntries(editingGroup.meals);
               setEditingGroup(null);

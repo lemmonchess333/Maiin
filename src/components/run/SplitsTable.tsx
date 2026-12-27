@@ -37,6 +37,8 @@ interface SplitsTableProps {
   unit: DistanceUnit;
   /** Optional per-interval or manual lap splits captured during the run. */
   lapSplits?: readonly RunLapSplit[];
+  /** Positive GPS evidence is required to compare repeated efforts. */
+  reliableEfforts?: boolean;
   /** The run's average pace, seconds per km. Given, each bar takes its
    *  lap's shade of the route's coral (`routePaceColor`, the map's own
    *  steps): deeper for a lap faster than the run's average, lighter for
@@ -87,6 +89,7 @@ export default function SplitsTable({
   lapUnit,
   unit,
   lapSplits,
+  reliableEfforts,
   averagePaceSeconds,
   selectedSplit,
   onSelectSplit,
@@ -414,6 +417,7 @@ export default function SplitsTable({
           <LapSplitsTable
             headingId={headingId}
             laps={laps}
+            reliableEfforts={reliableEfforts}
             lapUnit={lapUnit}
             unit={unit}
             hasDistanceSplits={hasDistanceSplits}

@@ -2,6 +2,16 @@
 
 The sections below record approved designs. They are acceptance criteria for the relevant features. A design entry alone does not establish that a feature has shipped.
 
+## Implementation status
+
+The review branch includes the interactions below. The original Food layout stays in place. Direct run starts still take one tap. The cue preview is on the setup and launch screens. The return sheet offers a choice when today has a different eligible planned run.
+
+Feed bookmarks store activity IDs per account on this device. Reply drafts last for the current app visit. Release the updated comment callable alongside the client for parent validation, retry protection and links to individual comments. Older notifications without comment IDs still use the post.
+
+In Progress → Bests → Running bests, verified outdoor 1K, 5K and 10K records can be saved as a local photo or stats print. The image has no embedded source photo metadata. It does not create a public post.
+
+Before release, verify Live Activities, spoken rest and interval cues, photo selection, the share sheet, camera permissions and haptics on a physical iPhone. Check the timer again after locking the phone, pausing and reopening from an expired rest.
+
 ## Home photography and launch
 
 The rounded mark lands beside the Home date as soon as the training card is ready. Diary loading can finish separately. Keep the short fade when Reduce Motion is on.

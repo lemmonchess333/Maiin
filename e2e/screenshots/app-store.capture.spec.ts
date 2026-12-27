@@ -828,7 +828,7 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(log).toBeVisible({ timeout: 15_000 });
       // The warm-ups and two working sets, each rest ended as it starts.
       const endRest = page.getByRole("button", {
-        name: "End rest",
+        name: "Skip rest",
         exact: true,
       });
       const done = page.getByRole("button", { name: /^Edit completed / });

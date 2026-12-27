@@ -8,11 +8,13 @@ import { paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { formatClock } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import PaceBar from "./PaceBar";
+import EffortReview from "./EffortReview";
 import { PACE_BAR_REACH_S, paceBarShare } from "./paceBarShare";
 
 interface LapSplitsTableProps {
   headingId: string;
   laps: readonly RunLapSplit[];
+  reliableEfforts?: boolean;
   lapUnit: DistanceUnit;
   unit: DistanceUnit;
   hasDistanceSplits: boolean;
@@ -25,6 +27,7 @@ interface LapSplitsTableProps {
 export default function LapSplitsTable({
   headingId,
   laps,
+  reliableEfforts,
   lapUnit,
   unit,
   hasDistanceSplits,
@@ -45,9 +48,21 @@ export default function LapSplitsTable({
       Number.isFinite(lap.paceSecondsPerKm) &&
       lap.paceSecondsPerKm > 0
   );
-  const lapsCompared = timedLaps.length >= 2;
+  const work = laps.filter((lap) => lap.kind === "work");
+  const hasGap = work.some(
+    (lap) => lap.measurementGap || lap.paceSecondsPerKm === null
+  );
+  const ranked =
+    work.length > 0 && reliableEfforts !== undefined ? work : timedLaps;
+  const lapsCompared =
+    ranked.length >= 2 &&
+    !hasGap &&
+    (work.length === 0 ||
+      reliableEfforts === undefined ||
+      (reliableEfforts &&
+        work.every((lap) => lap.durationSeconds === work[0].durationSeconds)));
   const fastestLap = lapsCompared
-    ? timedLaps.reduce((best, lap) =>
+    ? ranked.reduce((best, lap) =>
         (lap.paceSecondsPerKm as number) < (best.paceSecondsPerKm as number)
           ? lap
           : best
@@ -75,6 +90,13 @@ export default function LapSplitsTable({
 
   return (
     <>
+      {work.length >= 2 && (
+        <EffortReview
+          laps={laps}
+          unit={unit}
+          reliable={reliableEfforts === true}
+        />
+      )}
       <div className="space-y-2">
         <div>
           <SectionHeading id={headingId} size="compact">
@@ -147,7 +169,7 @@ export default function LapSplitsTable({
                     )}
                   >
                     <span className="block truncate">{lap.label}</span>
-                    {lap.distanceMeters > 0 && (
+                    {!lap.measurementGap && lap.distanceMeters > 0 && (
                       <span className="block text-xs font-normal font-mono tabular-nums text-muted-foreground">
                         {nearDistanceLabel(lap.distanceMeters, unit)}
                       </span>
@@ -176,7 +198,11 @@ export default function LapSplitsTable({
                             isFastest ? "font-bold" : "font-normal"
                           )}
                         >
-                          {pace !== null ? paceMinSec(pace, unit) : "Rest"}
+                          {pace !== null
+                            ? paceMinSec(pace, unit)
+                            : lap.kind === "work"
+                              ? "—"
+                              : "Rest"}
                         </span>
                         {pace !== null && (
                           <>

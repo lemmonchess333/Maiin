@@ -1,3 +1,4 @@
+import RecoveryCuePreview from "./RecoveryCuePreview";
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -324,6 +325,15 @@ export default function RunSetupModal({
     workDistance: 1000,
     restDuration: 90,
   };
+
+  const intervalSteps =
+    config.activityType === "intervals" && !fixedSession
+      ? config.segments?.length &&
+        JSON.stringify(config.intervals) ===
+          JSON.stringify(savedPreferences?.intervals)
+        ? config.segments
+        : segmentsFromIntervals(intervalConfig, unit)
+      : [];
 
   /* Adaptive Paces — thin wrappers over the pure helpers in
      ./runConfigDefaults so the modal, launch card, and tile picker all derive
@@ -702,14 +712,11 @@ export default function RunSetupModal({
               as planned (Run24 (5): a hill or fartlek session's words,
               a time trial's one effort); built from the repeats once
               they are customised. */}
-          <SessionStructureView
-            segments={
-              config.segments?.length &&
-              JSON.stringify(config.intervals) ===
-                JSON.stringify(savedPreferences?.intervals)
-                ? config.segments
-                : segmentsFromIntervals(intervalConfig, unit)
-            }
+          <SessionStructureView segments={intervalSteps} />
+          <RecoveryCuePreview
+            segments={intervalSteps}
+            voice={coachVoice}
+            enabled={config.audioCues}
           />
           <button
             type="button"

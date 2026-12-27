@@ -270,6 +270,7 @@ import {
 } from "../lib/runLabels";
 import {
   buildManualLapSplits,
+  markWorkGaps,
   lapPaceSecondsPerKm,
   type LapAnchor,
 } from "@/lib/runLaps";
@@ -857,6 +858,10 @@ export default function Run() {
     () => sessionSegmentsFor(runConfig, unit, cueSeed),
     [runConfig, unit, cueSeed]
   );
+  const timedEfforts =
+    runConfig?.activityType === "intervals" &&
+    !!sessionSegments?.some((step) => step.type === "recovery") &&
+    sessionSegments.every((step) => step.target.kind === "duration");
   const player = useSessionPlayer(
     sessionSegments,
     requiresManualDistance(runConfig) ? "manual" : "gps"
@@ -2706,7 +2711,15 @@ export default function Run() {
       finalDistance
     );
     const lapSplits =
-      manualLapSplits.length > 0 ? manualLapSplits : structuredLapSplits;
+      manualLapSplits.length > 0
+        ? manualLapSplits
+        : routeQuality && structuredLapSplits.length > 0
+          ? markWorkGaps(
+              structuredLapSplits,
+              gps.getPoints().map(movingClockMs),
+              recordingStartedAtRef.current
+            )
+          : structuredLapSplits;
 
     const finish: StoredRunFinish = {
       finishedAt,
@@ -3187,6 +3200,8 @@ export default function Run() {
               // the gesture so audio primes). Customise drops to the full modal.
               <RunLaunchCard
                 workout={launchWorkout}
+                coachVoice={coachVoice}
+                voiceEnabled={profile?.audioCues !== false}
                 racePace={launchRacePace}
                 timedForNow={launchTimedLongRun}
                 purpose={
@@ -3702,10 +3717,13 @@ export default function Run() {
                       }
                     }}
                     isInvalid={isInvalid}
+                    timedEfforts={timedEfforts && !player.isComplete}
                     intervalDisplay={
                       sessionSegments ? (
                         <IntervalStepShell
                           player={player}
+                          timedEfforts={timedEfforts}
+                          paused={clockHeld}
                           band={intervalBand}
                           onSkip={() => {
                             haptic();

@@ -575,6 +575,78 @@ it("opened from Resume, carries on with the draft without asking", async () => {
   ).toBeInTheDocument();
 });
 
+it("recovers the paused dial and its logged set, even after the old deadline", async () => {
+  const session = await open();
+  fireEvent.click(logButton());
+  const launch = () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: /Rest time remaining/ })
+    );
+    return within(screen.getByRole("dialog", { name: "Between sets" }));
+  };
+  fireEvent.click(screen.getByRole("button", { name: "Start rest timer" }));
+  fireEvent.click(launch().getByRole("button", { name: "Pause timer" }));
+  const frozen = draft();
+  expect(frozen.restPausedAt).toEqual(expect.any(Number));
+  expect(frozen.restSavedSet).toMatchObject({ exIdx: 0, setIdx: 0 });
+  const time = screen.getByRole("timer", {
+    name: "Rest time remaining",
+  }).textContent;
+  session.unmount();
+  const now = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(frozen.restPausedAt + 300000);
+  try {
+    await open({ resumeDraft: true });
+    const resumed = launch();
+    expect(resumed.getByRole("timer")).toHaveTextContent(time!);
+    expect(
+      resumed.getByRole("button", { name: /Set 1 logged.*Edit/ })
+    ).toBeEnabled();
+    fireEvent.click(resumed.getByRole("button", { name: "Resume timer" }));
+    expect(draft().restStartedAt).toBe(frozen.restStartedAt + 300000);
+    expect(draft().restPausedAt).toBeUndefined();
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it("keeps a failed correction in the editor, then updates only the original set", async () => {
+  await open();
+  fireEvent.click(logButton());
+  fireEvent.click(screen.getByRole("button", { name: "Start rest timer" }));
+  const initial = draft();
+  fireEvent.click(screen.getByRole("button", { name: /Rest time remaining/ }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Between sets" })).getByRole(
+      "button",
+      { name: /Set 1 logged.*Edit/ }
+    )
+  );
+  const reps = await screen.findByRole("textbox", { name: "Reps" });
+  fireEvent.change(reps, { target: { value: "6" } });
+  const save = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("Full");
+  });
+  try {
+    save();
+    expect(
+      await screen.findByText(/Couldn’t save this correction/)
+    ).toBeInTheDocument();
+    expect(reps).toHaveValue("6");
+    expect(draft().setLogs).toEqual(initial.setLogs);
+  } finally {
+    full.mockRestore();
+  }
+  save();
+  await waitFor(() => expect(draft().setLogs[0][0].reps).toBe(6));
+  expect(draft().setLogs[0].slice(1)).toEqual(initial.setLogs[0].slice(1));
+  expect(draft().restStartedAt).toBe(initial.restStartedAt);
+  expect(draft().restTarget).toBe(initial.restTarget);
+});
+
 it("control: a corrected completed set survives real remount and reaches the actual saved workout", async () => {
   const session = await open();
   fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));

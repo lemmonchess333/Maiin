@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 
+import { notificationTarget } from "../notificationTarget";
 import type { NotificationItem } from "@/hooks/useNotifications";
 import {
   deferReads,
@@ -58,6 +59,21 @@ afterEach(() => {
 });
 
 describe("inboxDetail", () => {
+  it("resolves the exact comment and does not substitute a more recent one after deletion", async () => {
+    const notice = item({ commentId: "target" });
+    seedFirestore({
+      ...RUN,
+      "comments/p1/items/target": comment("Older", "alex", 90000),
+      "comments/p1/items/newer": comment("Newer"),
+    });
+    expect(notificationTarget(notice)?.to).toBe(
+      "/activity/p1?comments=1&comment=target"
+    );
+    expect((await inboxDetail("me", notice)).comment).toBe("Older");
+    resetFirestore();
+    seedFirestore({ ...RUN, "comments/p1/items/newer": comment("Newer") });
+    expect((await inboxDetail("me", notice)).comment).toBeUndefined();
+  });
   it("names the run or the workout someone gave props for", async () => {
     seedFirestore({
       ...RUN,

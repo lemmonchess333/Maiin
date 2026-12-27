@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  chooseParent,
+  clearThread,
+  forgetDraft,
+  readDraft,
+  storeDraft,
+  subscribeDrafts,
+} from "@/lib/commentDrafts";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentSnapshot } from "firebase/firestore";
 import { useAuth } from "@/lib/auth";
 import {
   getComments,
+  readActivityComment,
   addComment,
   deleteComment,
   toggleCommentReaction,
@@ -26,6 +35,7 @@ import type { CommentPanel } from "@/components/social/CommentPanels";
 
 export interface ActivityComment {
   id: string;
+  parentCommentId?: string;
   authorId?: string;
   authorName?: string;
   authorPhotoURL?: string;
@@ -48,12 +58,14 @@ export interface ActivityComment {
  */
 export function useActivityComments({
   activityId,
+  targetCommentId,
   activityAuthorId,
   active,
   onCountChange,
   onUnavailable,
 }: {
   activityId: string;
+  targetCommentId?: string;
   activityAuthorId?: string;
   active: boolean;
   onCountChange?: (delta: number) => void;
@@ -65,7 +77,14 @@ export function useActivityComments({
   // A restricted account can read the thread but not add to it (S4e).
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [comments, setComments] = useState<ActivityComment[]>([]);
-  const [text, setText] = useState("");
+  const threadKey = JSON.stringify([user?.uid, activityId]);
+  const draft = useSyncExternalStore(subscribeDrafts, () =>
+    readDraft(threadKey)
+  );
+  const { text, parent } = draft;
+  function setText(value: string) {
+    if (!sendingRef.current) storeDraft(threadKey, { parent, text: value });
+  }
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const loadingMoreRef = useRef(false);
@@ -92,7 +111,16 @@ export function useActivityComments({
      comments yet" under "Comments (3)" while it loaded, and kept saying
      it when the read failed. */
   const [attempt, setAttempt] = useState(0);
-  const loadKey = `${activityId}#${attempt}`;
+  const [wasActive, setWasActive] = useState(active);
+  if (wasActive !== active) {
+    setWasActive(active);
+    if (!active) setAttempt((n) => n + 1);
+  }
+  const loadKey = JSON.stringify([threadKey, targetCommentId, attempt]);
+  const watchParent = useRef(parent);
+  useEffect(() => {
+    watchParent.current = parent;
+  }, [parent]);
   const [settled, setSettled] = useState<{ key: string; failed: boolean }>();
   const loading = settled?.key !== loadKey || !blockedReady;
   const failed = !loading && settled.failed;
@@ -106,9 +134,16 @@ export function useActivityComments({
     if (!active) return;
     let cancelled = false;
     getComments(activityId)
-      .then((result) => {
+      .then(async (result) => {
+        const rows = [...result.comments] as ActivityComment[];
+        const targets = [...new Set([targetCommentId, watchParent.current])];
+        for (const id of targets) {
+          if (!id || rows.some((c) => c.id === id)) continue;
+          const target = await readActivityComment(activityId, id);
+          if (target) rows.push(target);
+        }
         if (cancelled) return;
-        setComments(result.comments as ActivityComment[]);
+        setComments(rows);
         lastDocRef.current = result.lastDoc;
         setHasMore(result.hasMore);
         setSettled({ key: loadKey, failed: false });
@@ -119,6 +154,7 @@ export function useActivityComments({
         // opened. Clear them and say so neutrally rather than leave
         // now-private text on screen.
         if (isPermissionDenied(err)) {
+          clearThread(threadKey);
           setComments([]);
           setHasMore(false);
           onUnavailable();
@@ -131,7 +167,7 @@ export function useActivityComments({
     return () => {
       cancelled = true;
     };
-  }, [activityId, active, onUnavailable, loadKey]);
+  }, [activityId, active, onUnavailable, loadKey, targetCommentId, threadKey]);
 
   const loadMore = async () => {
     if (!lastDocRef.current || loadingMoreRef.current) return;
@@ -177,6 +213,7 @@ export function useActivityComments({
     if (
       !user ||
       !trimmed ||
+      (parent && !replyTo) ||
       sending ||
       sendingRef.current ||
       gate.needsVerification ||
@@ -207,26 +244,48 @@ export function useActivityComments({
       return;
     }
     haptic("light");
+    const attemptDraft = {
+      ...draft,
+      error: undefined,
+      clientId: draft.clientId ?? crypto.randomUUID(),
+    };
+    storeDraft(threadKey, attemptDraft);
     try {
-      await addComment(
+      const result = await addComment(
         targetActivityId,
         user.uid,
         profile?.displayName || "User",
         trimmed,
         activityAuthorId,
-        profile?.photoURL || undefined
+        profile?.photoURL || undefined,
+        {
+          clientId: attemptDraft.clientId,
+          ...(parent ? { parentCommentId: parent } : {}),
+        }
       );
-      onCountChange?.(1);
+      forgetDraft(threadKey, attemptDraft);
+      if (
+        !result?.alreadyPosted ||
+        !comments.some((c) => c.id === result.commentId)
+      )
+        onCountChange?.(1);
       if (!mountedRef.current || activityIdRef.current !== targetActivityId)
         return;
-      setText("");
       // Isolate the post-add refresh so a transient read failure never
       // falsely claims the already-posted comment failed.
       try {
         const result = await getComments(targetActivityId);
         if (!mountedRef.current || activityIdRef.current !== targetActivityId)
           return;
-        setComments(result.comments as ActivityComment[]);
+        const refreshed = [...result.comments] as ActivityComment[];
+        // A reply can land on page one while its parent is on a later page.
+        if (parent && !refreshed.some((c) => c.id === parent)) {
+          const ancestor = await readActivityComment(targetActivityId, parent);
+          if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+            return;
+          if (ancestor) refreshed.push(ancestor);
+        }
+        setComments(refreshed);
         lastDocRef.current = result.lastDoc;
         setHasMore(result.hasMore);
       } catch (refreshErr) {
@@ -235,6 +294,13 @@ export function useActivityComments({
     } catch (err) {
       if (!mountedRef.current || activityIdRef.current !== targetActivityId)
         return;
+      if (readDraft(threadKey) === attemptDraft) {
+        storeDraft(threadKey, {
+          ...attemptDraft,
+          error: parent ? "Reply didn’t send." : "Comment didn’t send.",
+        });
+      }
+      if (parent && isPermissionDenied(err)) setAttempt((n) => n + 1);
       logger.error("[comments] send failed", err);
       if (isRestrictedRefusal(err)) {
         showRestrictedToast();
@@ -338,11 +404,17 @@ export function useActivityComments({
   /* Comments by someone you blocked, or who blocked you, drop out of the
      list, as their posts drop out of the feed (S4a: a block takes effect
      on the next render). Your own are never in the blocked set. */
-  const visible = blockedReady
-    ? comments.filter((c) => !c.authorId || !blocked.has(c.authorId))
-    : [];
+  const visible =
+    blockedReady && !loading && !failed
+      ? comments.filter((c) => !c.authorId || !blocked.has(c.authorId))
+      : [];
+  const replyTo = parent ? visible.find((c) => c.id === parent) : undefined;
 
   return {
+    targetCommentId,
+    reply: (id: string) => {
+      if (!sendingRef.current) chooseParent(threadKey, id);
+    },
     viewerUid: user?.uid ?? null,
     comments: visible,
     status: !blockedReady
@@ -363,6 +435,18 @@ export function useActivityComments({
     remove,
     react,
     composer: {
+      replyName: replyTo ? replyTo.authorName || "Member" : undefined,
+      targetPending: !!parent && (loading || failed),
+      targetGone: !!parent && !loading && !failed && !replyTo,
+      sendError: draft.error,
+      cancelReply: parent
+        ? () => {
+            if (!sendingRef.current) {
+              if (!replyTo || !text) forgetDraft(threadKey, draft);
+              else chooseParent(threadKey);
+            }
+          }
+        : undefined,
       text,
       onTextChange: setText,
       onSend: send,

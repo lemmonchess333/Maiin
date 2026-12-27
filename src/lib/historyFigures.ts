@@ -446,7 +446,14 @@ type RecordRun = RunRecord &
   EffortRun & { id: string; date?: string };
 
 /** A row on the PRs tab's running cards. */
+export interface BestPrint {
+  meters: number;
+  seconds: number;
+  previousSeconds?: number;
+}
+
 export interface RunRecordRow {
+  print?: BestPrint;
   label: string;
   value: string;
   /** "13 Sept": the day the run belongs to. */
@@ -562,18 +569,38 @@ function recordRows<R extends RecordRun>(
           )),
       ...heldBy(effort.run),
     });
-    const runnersUp = topThreeFrom
+    const ranked = topThreeFrom
       ? rankedEfforts(topThreeFrom, effort.meters)
-          .filter((ranked) => ranked.run !== effort.run)
-          .slice(0, 2)
-          .map((ranked, index): RunnerUpRow => ({
-            place: index === 0 ? 2 : 3,
-            label: EFFORT_NAMES[effort.meters] ?? "",
-            value: finishTimeLabel(ranked.seconds),
-            date: day(ranked.run),
-            runId: ranked.run.id,
-          }))
       : [];
+    if (topThreeFrom) {
+      // A runner-up from a later day wasn't the previous record. Where
+      // same-day ordering is unknown, leave the comparison off the print.
+      const date = runEvidenceDate(effort.run);
+      const prior = ranked.find((other) => runEvidenceDate(other.run) < date);
+      const ambiguous = ranked.some(
+        (other) =>
+          other.run !== effort.run && runEvidenceDate(other.run) === date
+      );
+      rows[rows.length - 1].print = {
+        meters: effort.meters,
+        seconds: effort.seconds,
+        ...(!ambiguous &&
+        prior &&
+        Math.round(prior.seconds) > Math.round(effort.seconds)
+          ? { previousSeconds: prior.seconds }
+          : {}),
+      };
+    }
+    const runnersUp = ranked
+      .filter((ranked) => ranked.run !== effort.run)
+      .slice(0, 2)
+      .map((ranked, index): RunnerUpRow => ({
+        place: index === 0 ? 2 : 3,
+        label: EFFORT_NAMES[effort.meters] ?? "",
+        value: finishTimeLabel(ranked.seconds),
+        date: day(ranked.run),
+        runId: ranked.run.id,
+      }));
     if (runnersUp.length > 0) rows[rows.length - 1].runnersUp = runnersUp;
   }
   if (includeLongest) {

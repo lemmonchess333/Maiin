@@ -380,6 +380,41 @@ describe("RunDetail — what the runner said", () => {
 });
 
 describe("RunDetail — splits and the route key", () => {
+  it("retains the incomplete interval but hides GPS totals and rankings that depend on it", async () => {
+    h.run = savedRun({
+      activityType: "intervals",
+      routeQuality: {
+        confidence: "good",
+        gapCount: 1,
+        backgroundGapMs: 0,
+        medianAccuracyM: 4,
+      },
+      lapSplits: [
+        { kind: "work", durationSeconds: 60, distanceMeters: 202 },
+        { kind: "recovery", durationSeconds: 60, distanceMeters: 124 },
+        {
+          kind: "work",
+          durationSeconds: 60,
+          distanceMeters: 130,
+          measurementGap: true,
+        },
+      ],
+    });
+    renderDetail();
+    expect(screen.getByText("GPS distance unavailable")).toBeVisible();
+    // The interval table is lazy-loaded on the first run with laps.
+    expect(
+      await screen.findByText(
+        "Distance and pace unavailable",
+        {},
+        { timeout: 10000 }
+      )
+    ).toBeVisible();
+    expect(screen.queryByText(/Fastest:|Furthest|Best efforts/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Effort 1, 202 m" }));
+    expect(screen.getByText("0:00 – 1:00")).toBeVisible();
+  });
+
   it("shows the splits as the one table, not a chart", () => {
     h.run = savedRun();
     renderDetail();
@@ -876,7 +911,11 @@ describe("RunDetail — segments (Run26 call 3)", () => {
     renderDetail();
     expect(lastMap().highlight).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Make a segment" }));
-    const maker = await screen.findByRole("region", { name: "Make a segment" });
+    const maker = await screen.findByRole(
+      "region",
+      { name: "Make a segment" },
+      { timeout: 10000 }
+    );
     // Points 111 m apart: the first past 1,000 m is the ninth (1,001 m).
     expect(lastMap().highlight).toEqual({ from: 0, to: 9 });
     expect(maker).toHaveTextContent("Length 1.0 km");

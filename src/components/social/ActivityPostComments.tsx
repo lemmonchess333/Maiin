@@ -23,7 +23,9 @@ export default function ActivityPostComments({
   onCountChange,
   onUnavailable,
   focusKey,
+  targetCommentId,
 }: {
+  targetCommentId?: string;
   activityId: string;
   activityAuthorId?: string;
   commentCount: number;
@@ -34,6 +36,7 @@ export default function ActivityPostComments({
   focusKey: number;
 }) {
   const thread = useActivityComments({
+    targetCommentId,
     activityId,
     activityAuthorId,
     active: true,
@@ -43,9 +46,9 @@ export default function ActivityPostComments({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (focusKey === 0) return;
+    if (focusKey === 0 || targetCommentId) return;
     inputRef.current?.focus();
-  }, [focusKey]);
+  }, [focusKey, targetCommentId]);
 
   return (
     <>
@@ -70,7 +73,10 @@ export default function ActivityPostComments({
         ) : (
           <div className="space-y-3">
             <CommentListStatus status={thread.status} onRetry={thread.retry} />
-            <ActivityCommentRows thread={thread} />
+            <ActivityCommentRows
+              thread={thread}
+              onReply={() => inputRef.current?.focus()}
+            />
           </div>
         )}
       </section>

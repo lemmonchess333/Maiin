@@ -50,8 +50,8 @@ export function FocusCheer({
             aria-hidden="true"
             className={
               status === "sent"
-                ? "size-[19px] text-success-strong ds-props-pop"
-                : "size-[19px] text-success-strong"
+                ? "size-[19px] ds-props-pop"
+                : "size-[19px] text-foreground"
             }
           />
         ) : (
@@ -59,8 +59,8 @@ export function FocusCheer({
             aria-hidden="true"
             className={
               status === "sending"
-                ? "size-[19px] text-lifting-strong ds-props-pop"
-                : "size-[19px] text-lifting-strong"
+                ? "size-[19px] ds-props-pop"
+                : "size-[19px] text-foreground"
             }
           />
         )}

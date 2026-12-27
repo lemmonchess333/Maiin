@@ -526,7 +526,8 @@ export async function addComment(
    * profile fetch. Optional — absent when the commenter hasn't
    * uploaded a photo; UI falls back to initials.
    */
-  authorPhotoURL?: string
+  authorPhotoURL?: string,
+  request?: { clientId: string; parentCommentId?: string }
 ) {
   const authedUid = getAuthUid();
   if (authorId !== authedUid) throw new Error("Identity mismatch");
@@ -541,9 +542,10 @@ export async function addComment(
       authorName: string;
       authorPhotoURL?: string;
     },
-    { commentId: string }
+    { commentId: string; alreadyPosted?: boolean }
   >(getFirebaseFunctions(), "addCommentCallable");
-  await fn({
+  const result = await fn({
+    ...request,
     activityId,
     text,
     authorName,
@@ -552,6 +554,7 @@ export async function addComment(
   // The comment notification is written server-side by `addCommentCallable` itself. The
   // client no longer touches /notifications/* — rule layer denies it.
   void activityAuthorId;
+  return result?.data;
 }
 
 export async function deleteComment(
@@ -592,6 +595,12 @@ export async function toggleCommentReaction(
   >(getFirebaseFunctions(), "toggleCommentReactionCallable");
   const res = await fn({ activityId, commentId, reaction });
   return res.data;
+}
+
+export async function readActivityComment(activityId: string, id: string) {
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return null;
+  const snap = await getDoc(doc(db, "comments", activityId, "items", id));
+  return snap.exists() ? { ...snap.data(), id: snap.id } : null;
 }
 
 export async function getComments(

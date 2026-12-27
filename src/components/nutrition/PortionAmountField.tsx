@@ -11,6 +11,8 @@ interface Props {
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
+  /** A blank barcode weight has no previous step. */
+  emptyStep?: number;
   /** The food the amount is of, when one sheet holds several of these
    *  (the items of one entry): it goes into each control's name, so a
    *  screen reader hears "Grams of Rice" rather than "Grams" three times. */
@@ -34,6 +36,7 @@ export default function PortionAmountField({
   onChange,
   disabled = false,
   itemName,
+  emptyStep,
 }: Props) {
   const id = useId();
   const grams = unit === "grams";
@@ -75,7 +78,11 @@ export default function PortionAmountField({
           icon={<Plus className="size-[16px]" aria-hidden="true" />}
           onClick={() => {
             haptic("select");
-            onChange(stepAmount(value, unit, 1));
+            onChange(
+              emptyStep && !value.trim()
+                ? String(emptyStep)
+                : stepAmount(value, unit, 1)
+            );
           }}
           disabled={disabled}
           className="size-[44px] shrink-0 rounded-full"

@@ -134,6 +134,7 @@ interface EditServingsSheetProps {
   /** Opens the copy sheet for this row. When given, the sheet offers
    *  "Copy to another day" above Delete. */
   onCopy?: () => void;
+  onCopyMeal?: () => void;
   /** The entry's day WITHOUT this row's figures, for the line that says
    *  what the day comes to at the edited amount. */
   day?: DayBudget | null;
@@ -171,6 +172,7 @@ function EditServingsSheet({
   onSave,
   onDelete,
   onCopy,
+  onCopyMeal,
   day = null,
 }: EditServingsSheetProps) {
   // The parent mounts this sheet conditionally and keys it on the
@@ -841,6 +843,20 @@ function EditServingsSheet({
         {/* Log this row again on another day, from whichever day it is
             on. The parent closes this sheet and opens the copy sheet; it
             copies what is logged, not what is being edited here. */}
+        {onCopyMeal && (
+          <Button
+            variant="secondary"
+            fullWidth
+            leftIcon={<CopyPlus className="size-4" aria-hidden="true" />}
+            disabled={saving}
+            onClick={() => {
+              haptic("light");
+              onCopyMeal();
+            }}
+          >
+            Copy meal
+          </Button>
+        )}
         {onCopy && (
           <Button
             variant="secondary"

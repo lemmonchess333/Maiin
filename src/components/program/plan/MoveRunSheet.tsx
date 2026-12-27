@@ -1,3 +1,8 @@
+import type { WorkspaceDay } from "@/lib/trainingPlanWorkspace";
+import { planUndo, type UndoRunMove } from "@/lib/runMoveUndo";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { m } from "framer-motion";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { optionTile } from "@/components/ui/buttonClasses";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft } from "lucide-react";
@@ -38,6 +43,7 @@ interface Props {
   allRuns: ScheduledRunDay[];
   savedRuns: readonly SavedRun[];
   runDescriptions?: Record<string, string>;
+  days?: WorkspaceDay[];
   weekSchedule: ScheduleDay[];
   todayKey: string;
   /** The runner's unit: a long run's name carries its distance. */
@@ -54,7 +60,11 @@ interface Props {
     target: number,
     expected: RunMovePrecondition
   ) => Promise<ProgramOutcome>;
-  onResult: (outcome: ProgramOutcome, message: string) => void;
+  onResult: (
+    outcome: ProgramOutcome,
+    message: string,
+    undo?: UndoRunMove | null
+  ) => void;
 }
 
 /** Why a day is not offered. `goalDay` names the goal's last day: "Race
@@ -99,6 +109,7 @@ function plannedRunName(run: ScheduledRunDay, unit: DistanceUnit): string {
 export default function MoveRunSheet({
   runs,
   allRuns,
+  days,
   savedRuns,
   runDescriptions,
   weekSchedule,
@@ -112,6 +123,7 @@ export default function MoveRunSheet({
   onMove,
   onResult,
 }: Props) {
+  const still = useReducedMotion();
   const initial = runs.find((r) => r.id === initialRunId) ?? runs[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? "");
   const [expected, setExpected] = useState<RunMovePrecondition | null>(
@@ -165,7 +177,17 @@ export default function MoveRunSheet({
     () => buildMoveRunPreview(allRuns, weekSchedule, source, target),
     [allRuns, weekSchedule, source, target]
   );
-  const previewContext = `${selectedId}|${target}|${option?.date}|${warning}|${JSON.stringify(weekSchedule)}`;
+  function otherActivities(date: string) {
+    return (
+      days
+        ?.find((d) => d.dateKey === date)
+        ?.activities.filter(
+          (a) => !a.runDay?.id || a.runDay.id !== selectedId
+        ) ?? []
+    );
+  }
+  const companions = option?.date ? otherActivities(option.date) : [];
+  const previewContext = `${selectedId}|${target}|${option?.date}|${warning}|${JSON.stringify([weekSchedule, companions.map((a) => [a.id, a.title, a.completed])])}`;
   const staleReview = review && reviewContext !== previewContext;
   const valid = !stale && !staleReview && !!option?.available;
   const changed = target !== null;
@@ -193,10 +215,24 @@ export default function MoveRunSheet({
     try {
       const result = await onMove(source.id, option.dayIndex, expected);
       if (result.status === "applied" || result.status === "queued") {
-        onResult(
-          result,
-          `${plannedRunName(source, unit)} moved to ${dateLabel(option.date)}`
-        );
+        const message =
+          plannedRunName(source, unit) + " moved to " + dateLabel(option.date);
+        if (result.status === "applied" && days) {
+          onResult(
+            result,
+            message,
+            planUndo(
+              {
+                todayKey,
+                runs: allRuns,
+                logged: savedRuns,
+                layout: weekSchedule,
+              },
+              source.id,
+              option.dayIndex
+            )
+          );
+        } else onResult(result, message);
         onClose();
       } else {
         setError(
@@ -352,124 +388,156 @@ export default function MoveRunSheet({
                   </label>
                 ))}
               </fieldset>
-              {/* Live 7-day projected rhythm strip so the runner sees how the
-                  moved run fits around lifts and other runs before reviewing. */}
-              <div
-                aria-hidden="true"
-                data-testid="move-run-rhythm-preview"
-                className="space-y-2 rounded-xl bg-card p-3 surface-flat"
-              >
-                <div className="flex items-center justify-between gap-2 text-micro text-muted-foreground">
-                  <span className="font-semibold text-foreground">
-                    Your week
-                  </span>
-                  <span>
-                    {option?.date ? "With this move" : "Pick a day below"}
-                  </span>
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {rhythmPreview.map((slot) => (
-                    <div
-                      key={slot.dayIndex}
-                      className={cn(
-                        "flex flex-col items-center justify-center gap-1 rounded-lg py-1.5",
-                        slot.isTarget
-                          ? warning
-                            ? "bg-warning-bg"
-                            : "bg-running/12"
-                          : ""
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "text-micro font-semibold leading-none",
-                          slot.isTarget
-                            ? "text-foreground"
-                            : "text-muted-foreground"
-                        )}
-                      >
-                        {slot.shortLabel}
-                      </span>
-                      <span className="flex h-2.5 items-center justify-center gap-0.5">
-                        {slot.hasLift && (
-                          <span className="size-1.5 rounded-full bg-lifting" />
-                        )}
-                        {slot.hasRun && (
-                          <span
-                            className={cn(
-                              "size-1.5 rounded-full bg-running",
-                              slot.isTarget && "ring-2 ring-running/30"
-                            )}
-                          />
-                        )}
-                        {!slot.hasLift && !slot.hasRun && (
-                          <span className="size-1 rounded-full bg-muted-foreground/30" />
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
               <fieldset className="space-y-2" disabled={saving || stale}>
                 <legend className="mb-2 text-base font-semibold">
                   Move to
                 </legend>
-                {options.map((candidate) => (
-                  <label
-                    key={candidate.dayIndex}
-                    className={cn(
-                      OPTION_ROW,
-                      // A day it cannot go to is a line saying why, not a
-                      // tile: on Thursday three grey tiles that did nothing
-                      // stood above the one that could be picked.
-                      candidate.available
-                        ? optionTile(target === candidate.dayIndex, "sheet")
-                        : "min-h-0 border border-transparent py-1.5 text-muted-foreground"
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="move-destination"
-                      checked={target === candidate.dayIndex}
-                      disabled={!candidate.available}
-                      onChange={() => {
-                        setTarget(candidate.dayIndex);
-                        setAcknowledged(false);
-                        setError("");
-                      }}
-                      className="sr-only"
-                    />
-                    {candidate.available ? (
-                      <OptionMark picked={target === candidate.dayIndex} />
-                    ) : (
-                      <span aria-hidden="true" className="w-[22px] shrink-0" />
-                    )}
-                    <span
-                      className={cn(
-                        !candidate.available &&
-                          "flex flex-wrap items-baseline gap-x-2"
-                      )}
+                <div
+                  data-testid="move-run-rhythm-preview"
+                  className="flex gap-1 overflow-x-auto p-1"
+                >
+                  {options.map((candidate) => {
+                    const selected = target === candidate.dayIndex;
+                    const slot = rhythmPreview.find(
+                      (s) => s.dayIndex === candidate.dayIndex
+                    );
+                    const label = candidate.date
+                      ? dateLabel(candidate.date)
+                      : "Date unavailable";
+                    const details = otherActivities(candidate.date);
+                    const reason = candidate.blockReason
+                      ? blockCopy(candidate.blockReason, goalDay)
+                      : candidate.warning
+                        ? WARNING_COPY[candidate.warning]
+                        : "";
+                    return (
+                      <label
+                        key={candidate.dayIndex}
+                        className={cn(
+                          "relative flex min-w-11 flex-1 flex-col items-center gap-2 rounded-full py-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary",
+                          candidate.available
+                            ? "bg-card"
+                            : "text-muted-foreground",
+                          selected && "bg-running/10"
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          className="sr-only"
+                          name="move-destination"
+                          checked={selected}
+                          disabled={!candidate.available}
+                          aria-label={[
+                            label,
+                            ...details.map((a) => a.title),
+                            reason,
+                          ]
+                            .filter(Boolean)
+                            .join(", ")}
+                          onChange={() => {
+                            setTarget(candidate.dayIndex);
+                            setAcknowledged(false);
+                            setError("");
+                          }}
+                        />
+                        {selected && (
+                          <m.span
+                            layoutId="destination-day"
+                            transition={{ duration: still ? 0 : 0.4 }}
+                            className="absolute inset-0 rounded-full border-2 border-foreground"
+                          />
+                        )}
+                        <span>{slot?.shortLabel}</span>
+                        <span className="font-mono font-bold tabular-nums">
+                          {candidate.date
+                            ? Number(candidate.date.slice(-2))
+                            : "–"}
+                        </span>
+                        <span
+                          className="flex h-3 items-center gap-1"
+                          aria-hidden="true"
+                        >
+                          {slot?.hasLift && (
+                            <span className="size-2 rotate-45 rounded-[2px] bg-lifting" />
+                          )}
+                          {slot?.hasRun && (
+                            <m.span
+                              layoutId={
+                                selected ||
+                                (target === null &&
+                                  source?.dayIndex === candidate.dayIndex)
+                                  ? "moving-run"
+                                  : undefined
+                              }
+                              transition={{ duration: still ? 0 : 0.4 }}
+                              className="size-2 rounded-full bg-running"
+                            />
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {options.map((o) =>
+                  o.blockReason &&
+                  o.blockReason !== "same" &&
+                  o.blockReason !== "past" ? (
+                    <p
+                      key={o.dayIndex}
+                      className="text-xs text-muted-foreground"
                     >
-                      <span className="block font-semibold">
-                        {candidate.date
-                          ? dateLabel(candidate.date)
-                          : "Date unavailable"}
-                      </span>
-                      {candidate.blockReason && (
-                        <span className="block text-xs text-muted-foreground">
-                          {blockCopy(candidate.blockReason, goalDay)}
-                        </span>
-                      )}
-                      {candidate.warning && (
-                        <span className="block text-xs text-muted-foreground">
-                          {WARNING_COPY[candidate.warning]}
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                ))}
+                      {o.date ? dateLabel(o.date) + " · " : ""}
+                      <span>{blockCopy(o.blockReason, goalDay)}</span>
+                    </p>
+                  ) : null
+                )}
               </fieldset>
             </>
+          )}
+          {option?.date && source && (
+            <div
+              role="status"
+              className="space-y-3 rounded-2xl bg-card p-4 surface-flat"
+            >
+              <p className="text-sm font-semibold">
+                {review
+                  ? "On the new day"
+                  : (source.date ? dateLabel(source.date) + " → " : "") +
+                    dateLabel(option.date)}
+              </p>
+              <div className="flex items-center gap-2 text-sm">
+                <RunIcon className="size-5 text-running" />
+                {plannedRunName(reviewSource ?? source, unit)}
+              </div>
+              {companions.map((a) => (
+                <m.div
+                  key={a.id}
+                  initial={still ? false : { opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="flex items-center gap-2 text-sm"
+                >
+                  {a.kind === "lift" ? (
+                    <LiftIcon className="size-5 text-lifting" />
+                  ) : (
+                    <RunIcon className="size-5 text-running" />
+                  )}
+                  {a.title}
+                  {a.completed ? " · Done" : ""}
+                </m.div>
+              ))}
+              {!companions.length && (
+                <p className="text-xs text-muted-foreground">
+                  {rhythmPreview.find((s) => s.isTarget)?.hasLift
+                    ? "Also a lifting day"
+                    : "No other sessions that day"}
+                </p>
+              )}
+              {!review && warning && (
+                <p className="text-sm text-muted-foreground">
+                  {WARNING_COPY[warning]}
+                </p>
+              )}
+            </div>
           )}
           {!saving && (stale || staleReview) && (
             <Banner

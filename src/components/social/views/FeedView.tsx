@@ -15,7 +15,13 @@ import { useSpacesDirectory } from "@/features/spaces/useSpacesDirectory";
 import { ALL_RACE_FILTERS } from "@/features/spaces/raceBrowse";
 import { spaceDef } from "@/features/spaces/spaceDefs";
 import SpaceFeedPost from "./SpaceFeedPost";
-import ActivityCard from "@/components/social/ActivityCard";
+import { Suspense } from "react";
+import { Bookmark } from "lucide-react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { readJson, writeJson } from "@/lib/localStore";
+import { socialPreferenceKey } from "@/lib/socialPreferenceKeys";
+import { toast } from "@/lib/toast";
+import FeedVisit from "./FeedVisit";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
 import { ActivityCardSkeleton, Held } from "@/components/LoadingSkeleton";
 import { Users, Globe } from "lucide-react";
@@ -41,6 +47,22 @@ const FEED_SOURCE_NAMES: Record<FeedSubTab, string> = {
 };
 
 const NO_POSTS: FeedItem[] = [];
+const SavedActivitiesSheet = lazyRetry(() => import("../SavedActivitiesSheet"));
+function savedFor(uid?: string | null) {
+  const ids = uid
+    ? readJson<unknown>(socialPreferenceKey(uid, "saved-posts"), [])
+    : [];
+  return {
+    uid,
+    open: false,
+    ids: Array.isArray(ids)
+      ? ids.filter(
+          (id): id is string =>
+            typeof id === "string" && !!id && !id.includes("/")
+        )
+      : [],
+  };
+}
 
 export interface FeedViewProps {
   /** True when the Feed tab is the active top-level tab. Gates the
@@ -102,6 +124,18 @@ export default function FeedView({
   // so a shared browser doesn't leak account A's "seen" dots to B.
   const uid = useUid();
   const freshnessUid = uid;
+  const [saved, setSaved] = useState(() => savedFor(uid));
+  if (saved.uid !== uid) setSaved(savedFor(uid));
+  if (!active && saved.open) setSaved({ ...saved, open: false });
+  function toggleSaved(id: string) {
+    if (!uid) return;
+    const ids = saved.ids.includes(id)
+      ? saved.ids.filter((value) => value !== id)
+      : [id, ...saved.ids];
+    if (writeJson(socialPreferenceKey(uid, "saved-posts"), ids))
+      setSaved({ ...saved, ids });
+    else toast.error("Couldn’t update saved posts on this device.");
+  }
 
   /* The source on screen, or none while the visit's source is still to
      be chosen. With none, no feed is read, no source is marked, and the
@@ -342,47 +376,71 @@ export default function FeedView({
                 the 44px touch floor and keyboard navigation. Its parts
                 wrap rather than cut a source's name at large text on a
                 narrow phone. */}
-            <SegmentedControl<FeedSubTab>
-              ariaLabel="Feed source"
-              emphasis="tabs"
-              layout="fill-wrap"
-              /* None is picked out until the visit's source is chosen. */
-              value={shown}
-              onChange={(next) => {
-                // Record a deliberate selection even when it matches the
-                // smart default, so a later count read cannot move it.
-                selectFeedSubTab(next);
-                if (next !== feedSubTab)
-                  trackSocialEvent("social_feed_subtab_changed", {
-                    subTab: next,
-                  });
-              }}
-              onReselect={selectFeedSubTab}
-              options={(
-                ["following", "communities", "explore"] as FeedSubTab[]
-              ).map((source) => ({
-                value: source,
-                label: (
-                  <span className="relative inline-flex items-center justify-center gap-1">
-                    {FEED_SOURCE_NAMES[source]}
-                    {shown !== null &&
-                      source !== shown &&
-                      (source === "following"
-                        ? followingHasNew
-                        : source === "explore" && exploreHasNew) && (
-                        <>
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 rounded-full bg-primary"
-                          />
-                          <span className="sr-only">new content</span>
-                        </>
-                      )}
-                  </span>
-                ),
-              }))}
-            />
-
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 flex-1">
+                <SegmentedControl<FeedSubTab>
+                  ariaLabel="Feed source"
+                  emphasis="tabs"
+                  layout="fill-wrap"
+                  /* None is picked out until the visit's source is chosen. */
+                  value={shown}
+                  onChange={(next) => {
+                    // Record a deliberate selection even when it matches the
+                    // smart default, so a later count read cannot move it.
+                    selectFeedSubTab(next);
+                    if (next !== feedSubTab)
+                      trackSocialEvent("social_feed_subtab_changed", {
+                        subTab: next,
+                      });
+                  }}
+                  onReselect={selectFeedSubTab}
+                  options={(
+                    ["following", "communities", "explore"] as FeedSubTab[]
+                  ).map((source) => ({
+                    value: source,
+                    label: (
+                      <span className="relative inline-flex items-center justify-center gap-1">
+                        {FEED_SOURCE_NAMES[source]}
+                        {shown !== null &&
+                          source !== shown &&
+                          (source === "following"
+                            ? followingHasNew
+                            : source === "explore" && exploreHasNew) && (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className="size-1.5 rounded-full bg-primary"
+                              />
+                              <span className="sr-only">new content</span>
+                            </>
+                          )}
+                      </span>
+                    ),
+                  }))}
+                />
+              </div>
+              {uid && (
+                <Button
+                  aria-label="Saved posts"
+                  variant="ghost"
+                  className="w-11 shrink-0 px-0"
+                  onClick={() => setSaved({ ...saved, open: true })}
+                >
+                  <Bookmark aria-hidden className="size-5" />
+                </Button>
+              )}
+            </div>
+            {saved.open && uid && blockedReady && (
+              <Suspense fallback={<Spinner />}>
+                <SavedActivitiesSheet
+                  ids={saved.ids}
+                  blocked={blockedUsers}
+                  hidden={hiddenActivityIds}
+                  onClose={() => setSaved({ ...saved, open: false })}
+                  remove={toggleSaved}
+                />
+              </Suspense>
+            )}
             {/* A thin follow graph gets one line and a route to People.
                 While the source is pending, the line the last count
                 would bring holds its place unseen (`headHeld`). */}
@@ -579,19 +637,16 @@ export default function FeedView({
             )}
 
             {showActivityList && (
-              <div className="mt-3 space-y-3">
-                {shownItems.map((item) => (
-                  <div key={item.id} className="ds-cv-feed-item">
-                    <ActivityCard
-                      feedItem={item}
-                      onShare={
-                        item.authorId === uid ? openShareCard : undefined
-                      }
-                      followAuthor={shown === "explore" && !isRestricted}
-                    />
-                  </div>
-                ))}
-              </div>
+              <FeedVisit
+                key={JSON.stringify([uid, shown])}
+                uid={uid}
+                following={shown === "following"}
+                items={shownItems}
+                saved={saved.ids}
+                toggle={toggleSaved}
+                onShare={openShareCard}
+                canFollow={shown === "explore" && !isRestricted}
+              />
             )}
 
             {shareCardData && (

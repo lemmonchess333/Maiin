@@ -588,8 +588,8 @@ describe("the new-best moment (non-blocking header pill)", () => {
     expect(follows(pill, timer)).toBe(true);
     expect(follows(timer, logButton())).toBe(true);
     expect(timer.closest("[data-workout-dock]")).not.toBeNull();
-    // Undo lives inside the pinned bottom bar beside Log set.
-    expect(undo.closest("[data-workout-bar]")).not.toBeNull();
+    // Undo stays alongside Skip rest, on the same docked clock.
+    expect(undo.closest("[data-workout-dock]")).not.toBeNull();
   });
 
   it("keeps the active set row in view on open and as the lifter advances through the table", () => {
@@ -740,7 +740,7 @@ describe("the new-best moment (non-blocking header pill)", () => {
     expect(
       screen.getByRole("button", { name: "Undo last set" })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await act(async () => vi.advanceTimersByTime(4100));
     vi.useRealTimers();
     expect(screen.queryByRole("button", { name: "Undo last set" })).toBeNull();
@@ -1331,7 +1331,7 @@ describe("completed-set corrections", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     openSession();
     logOutstandingSet(0);
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await act(async () => vi.advanceTimersByTime(4100));
     vi.useRealTimers();
     await vi.waitFor(() =>
@@ -1993,7 +1993,7 @@ describe("WorkoutSession — rest timer", () => {
     expect(restLabel()).toContain("1:45");
 
     // End this rest and complete the next set: a fresh rest, fresh target.
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     logOutstandingSet(0);
     expect(restLabel()).toContain("1:30");
   });
@@ -2213,7 +2213,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
     await background(90_000);
     expect(region).toHaveTextContent(/^Rest over$/);
     // A rest that is put away takes its words with it.
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await vi.waitFor(() =>
       expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull()
     );
@@ -2245,7 +2245,7 @@ describe("WorkoutSession — timers survive a locked phone", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     hidden.mockRestore();
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     await vi.waitFor(() =>
       expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull()
     );
@@ -3071,7 +3071,7 @@ describe("WorkoutSession — the rest after a warm-up", () => {
     logOutstandingSet(0);
     expect(restLabel()).toContain("0:45");
 
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     logOutstandingSet(0);
     expect(restLabel()).toContain("3:00");
   });

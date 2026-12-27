@@ -12,6 +12,11 @@ import { COMMENT_MAX_CHARS } from "@/lib/commentLimit";
 import { haptic } from "@/lib/haptic";
 
 export interface CommentComposerProps {
+  replyName?: string;
+  cancelReply?: () => void;
+  targetPending?: boolean;
+  targetGone?: boolean;
+  sendError?: string;
   text: string;
   onTextChange: (text: string) => void;
   onSend: () => void;
@@ -139,8 +144,13 @@ export function CommentComposer({
   isRestricted,
   quickChips,
   inputRef,
+  replyName,
+  cancelReply,
+  targetGone,
+  targetPending,
+  sendError,
 }: CommentComposerProps) {
-  const held = sending || needsVerification || isRestricted;
+  const held = sending || needsVerification || isRestricted || targetPending;
   return (
     <div className="px-[16px] pt-3 pb-4 space-y-2">
       {isRestricted ? (
@@ -150,7 +160,33 @@ export function CommentComposer({
           <VerifyEmailNotice action="comment" onRecheck={onRecheck} />
         )
       )}
-      {quickChips && quickChips.length > 0 && !isRestricted && (
+      {cancelReply && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+          <p className="min-w-0 flex-1 break-words" role="status">
+            {targetPending
+              ? "Checking comment…"
+              : targetGone
+                ? "Original comment unavailable. You can copy your text."
+                : "Replying to " + replyName}
+          </p>
+          <Button
+            variant="ghost"
+            disabled={sending || targetPending}
+            onClick={cancelReply}
+          >
+            {targetGone ? "Discard reply" : "Cancel reply"}
+          </Button>
+        </div>
+      )}
+      {sendError && !targetGone && (
+        <div role="alert" className="flex items-center justify-between text-sm">
+          <span>{sendError}</span>
+          <Button variant="ghost" disabled={held} onClick={onSend}>
+            Try again
+          </Button>
+        </div>
+      )}
+      {quickChips && quickChips.length > 0 && !isRestricted && !targetGone && (
         <div
           data-no-page-swipe
           className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pt-0.5 pb-1.5"
@@ -189,12 +225,13 @@ export function CommentComposer({
           placeholder="Add a comment…"
           aria-label="Add a comment"
           disabled={held}
+          readOnly={targetGone}
           className="ds-input min-w-0 flex-1 rounded-full px-[16px] text-base"
         />
         <IconButton
           variant="primary"
           onClick={onSend}
-          disabled={held || !text.trim()}
+          disabled={held || targetGone || !text.trim()}
           aria-label="Send"
           icon={<ArrowUp strokeWidth={2.5} />}
           className="self-end rounded-full disabled:bg-foreground/8 disabled:text-muted-foreground disabled:opacity-100"

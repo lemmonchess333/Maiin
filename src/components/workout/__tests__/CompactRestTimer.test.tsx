@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  act,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import CompactRestTimer from "../CompactRestTimer";
 
 /** The rest row between sets: the time left as a clock under a line that
@@ -74,12 +81,12 @@ describe("CompactRestTimer", () => {
     expect(time.className).not.toMatch(/ds-display|italic/);
   });
 
-  it("gives −15 s, +15 s and End rest one shape", () => {
+  it("gives −15 s, +15 s and Skip rest one shape", () => {
     row(10, 90);
     const shapes = [
       "Remove 15 seconds of rest",
       "Add 15 seconds of rest",
-      "End rest",
+      "Skip rest",
     ].map((name) =>
       screen
         .getByRole("button", { name })
@@ -148,7 +155,7 @@ describe("CompactRestTimer", () => {
       screen.getByRole("button", { name: "Add 15 seconds of rest" })
     );
     expect(onExtend).toHaveBeenCalledWith(15);
-    fireEvent.click(screen.getByRole("button", { name: "End rest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip rest" }));
     expect(onStop).toHaveBeenCalled();
   });
 
@@ -171,4 +178,36 @@ describe("CompactRestTimer", () => {
     expect(onExtend).toHaveBeenCalledWith(100); // 180 - 80
     expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
+});
+
+const lockScreen = vi.hoisted(() => ({
+  tap: undefined as undefined | (() => void),
+}));
+vi.mock("@/lib/liftActivityLink", () => ({
+  listenForLiftTap: (onTap: () => void) => {
+    lockScreen.tap = onTap;
+    return () => {
+      lockScreen.tap = undefined;
+    };
+  },
+}));
+it("opens the paused dial from the Lock Screen but leaves an expired rest on the correct set", async () => {
+  const props = {
+    target: 90,
+    seconds: 22,
+    endsAt: Date.now() - 1000,
+    onStop: vi.fn(),
+    onExtend: vi.fn(),
+    onToggle: vi.fn(),
+  };
+  const view = render(<CompactRestTimer {...props} paused />);
+  act(() => lockScreen.tap?.());
+  const dial = within(screen.getByRole("dialog", { name: "Between sets" }));
+  expect(dial.getByRole("timer")).toHaveTextContent("1:08");
+  expect(dial.getByRole("button", { name: "Resume timer" })).toBeEnabled();
+  view.rerender(<CompactRestTimer {...props} />);
+  act(() => lockScreen.tap?.());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(props.onStop).not.toHaveBeenCalled();
+  expect(props.onToggle).not.toHaveBeenCalled();
 });

@@ -1,4 +1,8 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { useWaterLog } from "@/hooks/useWaterLog";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import FoodDateBar from "@/components/food/FoodDateBar";
+import DrinkGlass from "./DrinkGlass";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { WaterIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
@@ -16,7 +20,11 @@ import {
   waterProgress,
   waterTargetWords,
 } from "@/lib/waterUnits";
-import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
 import type { WaterDrink } from "@/lib/waterActions";
 import {
   formatShortWeekdayDayMonth,
@@ -27,16 +35,7 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
 
 const DRINKS_PREVIEW_LIMIT = 4;
 
-export default function WaterSizeSheet({
-  open,
-  onClose,
-  onLog,
-  totalMl,
-  targetMl,
-  drinks,
-  onRemoveDrink,
-  date,
-}: {
+interface Props {
   open: boolean;
   onClose: () => void;
   onLog: (ml: number) => void | boolean;
@@ -47,13 +46,104 @@ export default function WaterSizeSheet({
   targetMl?: number;
   /** The day's drinks, newest first. Each row takes back THAT drink. */
   drinks?: WaterDrink[];
-  onRemoveDrink?: (id: string) => void | boolean;
+  onRemoveDrink?: (id: string) => void | boolean | (() => boolean);
   /** The day the water is for ("YYYY-MM-DD"), when it is not today: the
    *  Food diary opens past days too, and the sheet names the one it adds
    *  to. */
   date?: string;
-}) {
+}
+
+export default function WaterSizeSheet(props: Props) {
+  return props.date ? (
+    <WaterHistory {...props} date={props.date} />
+  ) : (
+    <WaterControls {...props} />
+  );
+}
+
+// The date belongs to the sheet. Browsing it leaves the Food diary and
+// Home untouched, and the opening day's read shares its existing listener.
+function WaterHistory(props: Props & { date: string }) {
+  const [date, setDate] = useState(props.date);
+  const today = useLocalDateKey();
+  const minDate = localDateString(addLocalDays(parseLocalDate(today), -90));
+  const water = useWaterLog(date);
+  const move = (offset: number) =>
+    setDate(localDateString(addLocalDays(parseLocalDate(date), offset)));
+  return (
+    <WaterControls
+      {...props}
+      date={date}
+      totalMl={water.loading ? undefined : water.ml}
+      targetMl={water.target}
+      drinks={water.drinks}
+      onRemoveDrink={water.removeDrinkWithUndo}
+      onLog={date === props.date ? props.onLog : water.logWater}
+      loading={water.loading}
+      header={
+        <>
+          <FoodDateBar
+            selectedDate={date}
+            isToday={date === today}
+            onPrev={() => move(-1)}
+            onNext={() => move(1)}
+            onPick={(next) => {
+              if (next >= minDate && next <= today) setDate(next);
+            }}
+            minDate={minDate}
+            maxDate={today}
+            canGoBack={date > minDate}
+            canGoForward={date < today}
+          />
+          {water.loading && !water.syncStatus && (
+            <p role="status">Loading drinks…</p>
+          )}
+          {water.syncStatus && (
+            <p role="status">
+              {water.syncStatus}{" "}
+              <Button variant="ghost" onClick={water.retry}>
+                Retry sync
+              </Button>
+            </p>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+function WaterControls({
+  open,
+  onClose,
+  onLog,
+  totalMl,
+  targetMl,
+  drinks,
+  onRemoveDrink,
+  date,
+  header,
+  loading,
+}: Props & { header?: React.ReactNode; loading?: boolean }) {
   const amountId = useId();
+  const [selected, setSelected] = useState<{
+    date?: string;
+    id: string;
+  } | null>(null);
+  const [removed, setRemoved] = useState<{
+    undo: () => boolean;
+    volume: string;
+    date?: string;
+    expires: number;
+  } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = window.setTimeout(
+      () => setRemoved(null),
+      Math.max(0, removed.expires - Date.now())
+    );
+    return () => window.clearTimeout(timer);
+  }, [removed]);
+  const selectedId = selected && selected.date === date ? selected.id : null;
   const [customOpen, setCustomOpen] = useState(false);
   const [showAllDrinks, setShowAllDrinks] = useState(false);
   const [amount, setAmount] = useState("");
@@ -66,6 +156,7 @@ export default function WaterSizeSheet({
     value <= MAX_SINGLE_LOG_ML;
 
   function log(ml: number) {
+    if (loading) return;
     if (onLog(ml) === false) {
       setError("Couldn’t save this amount. Try again.");
       return;
@@ -77,11 +168,21 @@ export default function WaterSizeSheet({
   /* Removal keeps the sheet OPEN, unlike a log. Taking one drink back is
      often a correction inside a longer look at the day — closing on the
      first tap would make fixing two mis-taps two trips. */
-  function removeDrink(id: string) {
-    if (onRemoveDrink?.(id) === false) {
+  function removeDrink(drink: WaterDrink) {
+    const undo = onRemoveDrink?.(drink.id);
+    if (undo === false) {
       setError("Couldn’t remove that drink. Try again.");
       return;
     }
+    if (typeof undo === "function") {
+      setRemoved({
+        undo,
+        date,
+        volume: formatWaterVolume(drink.ml),
+        expires: Date.now() + 4000,
+      });
+    }
+    setSelected(null);
     setError("");
     haptic("light");
   }
@@ -112,28 +213,79 @@ export default function WaterSizeSheet({
       title={day ? `Water · ${day}` : "Water today"}
     >
       <div className="min-h-0 space-y-3 overflow-y-auto px-4 pt-1 pb-4">
+        {header}
+        {removed && (
+          <div
+            role="status"
+            className="sticky top-0 z-10 flex flex-wrap items-center justify-between rounded-2xl border border-teal/40 bg-card px-3 text-sm"
+          >
+            <span>
+              {removed.volume} removed
+              {removed.date
+                ? " · " +
+                  formatShortWeekdayDayMonth(parseLocalDate(removed.date))
+                : ""}
+            </span>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                if (Date.now() >= removed.expires) {
+                  setRemoved(null);
+                  return;
+                }
+                if (!removed.undo()) {
+                  setError("Couldn’t undo. Try again.");
+                  return;
+                }
+                haptic("light");
+                setError("");
+                setRemoved(null);
+              }}
+            >
+              Undo
+            </Button>
+          </div>
+        )}
         {/* The day's running total and how far to the target, over the
             sizes that change it. The tile carries this figure too, but the
             sheet covers the tile the moment it opens — without it you are
             adding to a number you can no longer see. */}
         {totalMl !== undefined && (
           <>
-            <p className="text-3xl font-bold leading-none text-foreground">
-              <span className="font-figure tabular-nums">
-                {splitWaterVolume(totalMl).value}
-              </span>{" "}
-              <span className="text-base font-medium text-muted-foreground">
-                {splitWaterVolume(totalMl).unit}
-                {targetSummary ? (
-                  <>
-                    {targetSummary.met && <span aria-hidden="true"> ·</span>}{" "}
-                    <InlineNumerals>{targetSummary.words}</InlineNumerals>
-                  </>
-                ) : (
-                  " today"
-                )}
-              </span>
-            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              {drinks && targetMl !== undefined && (
+                <DrinkGlass
+                  drinks={drinks}
+                  total={totalMl}
+                  target={targetMl}
+                  selected={selectedId}
+                  onSelect={(id) => {
+                    setSelected({ date, id });
+                    setShowAllDrinks(true);
+                    haptic("select");
+                  }}
+                />
+              )}
+              <p
+                aria-live="polite"
+                className="min-w-0 flex-1 basis-[7rem] text-3xl font-bold leading-none text-foreground"
+              >
+                <span className="font-figure tabular-nums">
+                  {splitWaterVolume(totalMl).value}
+                </span>{" "}
+                <span className="text-base font-medium text-muted-foreground">
+                  {splitWaterVolume(totalMl).unit}
+                  {targetSummary ? (
+                    <>
+                      {targetSummary.met && <span aria-hidden="true"> ·</span>}{" "}
+                      <InlineNumerals>{targetSummary.words}</InlineNumerals>
+                    </>
+                  ) : (
+                    " today"
+                  )}
+                </span>
+              </p>
+            </div>
             {targetMl !== undefined && (
               <span
                 data-water-bar=""
@@ -155,6 +307,7 @@ export default function WaterSizeSheet({
             <Button
               key={preset.id}
               variant="secondary"
+              disabled={loading}
               onClick={() => log(preset.ml)}
               aria-label={`Add ${preset.ml} ml ${preset.label.toLowerCase()}`}
               className="h-auto min-h-[92px] flex-col justify-end gap-1.5 rounded-xl px-1 py-3 text-teal"
@@ -230,7 +383,7 @@ export default function WaterSizeSheet({
                 </div>
                 <Button
                   type="submit"
-                  disabled={!valid}
+                  disabled={!valid || loading}
                   className="min-h-12 px-5"
                 >
                   Add
@@ -268,30 +421,43 @@ export default function WaterSizeSheet({
               {visibleDrinks.map((drink) => (
                 <li
                   key={drink.id}
-                  className="row-divider flex min-h-[52px] items-center gap-3 [--row-end:0px]"
+                  className={
+                    "row-divider flex min-h-[52px] items-center gap-3 [--row-end:0px] " +
+                    (selectedId === drink.id ? "rounded-xl bg-teal/15" : "")
+                  }
                 >
-                  <WaterIcon
-                    filled
-                    aria-hidden="true"
-                    className="size-[18px] shrink-0 text-teal"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="font-mono text-base font-semibold tabular-nums text-foreground">
-                      {formatWaterVolume(drink.ml)}
-                    </span>
-                    {drink.at !== undefined && (
-                      <span className="ml-2 font-mono text-sm tabular-nums text-muted-foreground">
-                        {formatTimeOfDay(new Date(drink.at))}
+                  <Button
+                    variant="ghost"
+                    className="h-auto min-w-0 flex-1 justify-start gap-2 px-1.5 text-left whitespace-normal"
+                    aria-pressed={selectedId === drink.id}
+                    onClick={() => {
+                      setSelected({ date, id: drink.id });
+                      haptic("select");
+                    }}
+                  >
+                    <WaterIcon
+                      filled
+                      aria-hidden="true"
+                      className="size-[18px] shrink-0 text-teal"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-mono text-base font-semibold tabular-nums text-foreground">
+                        {formatWaterVolume(drink.ml)}
                       </span>
-                    )}
-                  </span>
+                      {drink.at !== undefined && (
+                        <span className="ml-2 font-mono text-sm tabular-nums text-muted-foreground">
+                          {formatTimeOfDay(new Date(drink.at))}
+                        </span>
+                      )}
+                    </span>
+                  </Button>
                   <IconButton
                     aria-label={`Remove ${formatWaterVolume(drink.ml)}${
                       drink.at !== undefined
                         ? ` logged at ${formatTimeOfDay(new Date(drink.at))}`
                         : ""
                     }`}
-                    onClick={() => removeDrink(drink.id)}
+                    onClick={() => removeDrink(drink)}
                     variant="ghost"
                     className="-mr-[12px] text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10"
                     icon={<Trash2 className="size-[19px]" />}
@@ -313,6 +479,11 @@ export default function WaterSizeSheet({
               </Button>
             )}
           </div>
+        )}
+        {drinks && !drinks.length && !loading && totalMl === 0 && (
+          <p className="text-sm text-muted-foreground">
+            No drinks logged{day ? " on " + day : " today"}.
+          </p>
         )}
         {error && (
           <p role="alert" className="text-sm text-destructive-strong">

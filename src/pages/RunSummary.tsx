@@ -98,7 +98,11 @@ import { RUN_TEMPLATES } from "../lib/workoutTemplates";
 import { plannedRunVerdict, workPaceSeconds } from "../lib/plannedRunVerdict";
 import { pinnedWorkPace } from "../lib/runSegments";
 import type { WorkPortion } from "../hooks/useSessionPlayer";
-import type { RunLapSplit } from "@/lib/runLaps";
+import {
+  uncertainIntervalTotal,
+  reliableEffortTrace,
+  type RunLapSplit,
+} from "@/lib/runLaps";
 import { paceMinSec, distanceLabel2, distanceValue } from "../lib/runLabels";
 import { splitsForDisplay } from "../lib/gps";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -2035,6 +2039,11 @@ export default function RunSummary() {
   };
 
   const timeStat = runTimeStat(elapsed, recordedElapsed, formatTime);
+  const uncertainTotal =
+    outdoorGps &&
+    !typedDistance &&
+    editedDistanceMeters === null &&
+    uncertainIntervalTotal(state.lapSplits, state.routeQuality);
   /* A race's time is its elapsed time. With no pause in it that is the time
      the headline gives, and the page would say it twice. */
   const shownPrimaryStat =
@@ -2240,15 +2249,25 @@ export default function RunSummary() {
                 }
                 title={heroCopy}
                 titleLevel={1}
-                figure={{
-                  to: distance,
-                  format: (metres) => distanceValue(metres, unit, 2),
-                }}
-                caption={`${distanceUnitLabel(unit)} in ${formatClock(elapsed)}`}
+                figure={
+                  uncertainTotal
+                    ? { value: formatClock(elapsed) }
+                    : {
+                        to: distance,
+                        format: (metres) => distanceValue(metres, unit, 2),
+                      }
+                }
+                caption={
+                  uncertainTotal
+                    ? "Run time · GPS distance unavailable"
+                    : `${distanceUnitLabel(unit)} in ${formatClock(elapsed)}`
+                }
                 line={
                   finishLine ??
                   weekLine ??
-                  (paceVerdict?.speaks ? paceVerdict.line : null)
+                  (!uncertainTotal && paceVerdict?.speaks
+                    ? paceVerdict.line
+                    : null)
                 }
                 lineTone={weekLine ? "running" : null}
                 compactObject={finishPlan}
@@ -2444,15 +2463,18 @@ export default function RunSummary() {
                 ...(timeStat.detail ? [timeStat] : []),
                 {
                   label: "Average pace",
-                  value: paceMinSec(avgPaceSeconds, unit),
+                  value: uncertainTotal
+                    ? "—"
+                    : paceMinSec(avgPaceSeconds, unit),
                   unit: paceUnitLabel(unit),
                   // What the climb cost, under the pace it explains.
-                  detail: gap
-                    ? {
-                        label: "On the flat",
-                        value: paceMinSec(gap.gapSecondsPerKm, unit),
-                      }
-                    : undefined,
+                  detail:
+                    !uncertainTotal && gap
+                      ? {
+                          label: "On the flat",
+                          value: paceMinSec(gap.gapSecondsPerKm, unit),
+                        }
+                      : undefined,
                 },
                 {
                   label: "Calories",
@@ -2578,7 +2600,7 @@ export default function RunSummary() {
 
           {/* Best efforts: the quickest 1K / 5K / 10K anywhere in the
               track. The same card a saved run shows. */}
-          {bestEfforts.length > 0 && (
+          {!uncertainTotal && bestEfforts.length > 0 && (
             <div className="px-4 mb-4">
               <BestEffortsCard efforts={bestEfforts} />
             </div>
@@ -2590,10 +2612,17 @@ export default function RunSummary() {
           {(displaySplits.length > 0 || (state.lapSplits?.length ?? 0) > 0) && (
             <div className="px-4 mb-4">
               <SplitsTable
-                splits={displaySplits}
+                splits={uncertainTotal ? [] : displaySplits}
                 lapUnit={lapUnit}
                 unit={unit}
                 lapSplits={state.lapSplits}
+                reliableEfforts={
+                  outdoorGps &&
+                  !isInvalid &&
+                  points.length > 1 &&
+                  editedDistanceMeters === null &&
+                  reliableEffortTrace(state.routeQuality)
+                }
                 averagePaceSeconds={avgPaceSeconds}
                 selectedSplit={selectedSplitKm}
                 onSelectSplit={setSelectedSplitKm}
