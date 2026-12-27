@@ -11,6 +11,7 @@
 import { test, type Page } from "@playwright/test";
 import { signInAsTestUser } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
+import { openTrainsLift } from "../helpers/workoutScreen";
 
 const CAPTURE_USER = {
   email: "experience-capture@tropos.test",
@@ -54,6 +55,7 @@ test.describe("experience suggestion screenshots", () => {
     page,
   }) => {
     await page.goto("program");
+    await openTrainsLift(page);
     // The card's title is the render proof — if the classifier or the seed
     // regresses, this times out rather than capturing a null render.
     await page

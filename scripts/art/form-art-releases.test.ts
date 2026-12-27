@@ -332,6 +332,52 @@ describe("artwork releases", () => {
     }
   });
 
+  it("releases a set that has never been approved on an owner decision that says so", () => {
+    const owner = (day: string, changes: Record<string, unknown> = {}) =>
+      record("db-curl", day, {
+        decision: "owner-released-with-findings",
+        withoutPriorApproval: true,
+        ...changes,
+      });
+    const first = owner("2026-12-25");
+    expect(releasesInForce([first])["db-curl"]).toMatchObject({
+      status: "owner-released-with-findings",
+      folder: "2026-12-25",
+    });
+    const later = owner("2026-12-27");
+    for (const records of [
+      [first, later],
+      [later, first],
+    ])
+      expect(releasesInForce(records)["db-curl"].folder).toBe("2026-12-27");
+    // A genuine strict approval takes the row, whichever comes first in the list.
+    const approval = record("db-curl", "2026-12-28");
+    for (const records of [
+      [first, approval],
+      [approval, first],
+    ])
+      expect(releasesInForce(records)["db-curl"].status).toBe("approved");
+
+    const refused: [ReleaseRecordFile[], RegExp][] = [
+      [[record("db-curl", "2026-12-24"), first], /has a strict approval/],
+      [[owner("2026-12-25", { withoutPriorApproval: false })], /is true, on/],
+      [[owner("2026-12-25", { decision: "approved" })], /is true, on/],
+      [
+        [
+          record("db-curl", "2026-12-24"),
+          owner("2026-12-25", {
+            supersedesApprovedRelease:
+              "docs/exercise-art/releases/2026-12-24/db-curl.json",
+          }),
+        ],
+        /is true, on/,
+      ],
+      [[owner("2026-12-25", { reviewedAt: "soon" })], /needs its review date/],
+    ];
+    for (const [records, error] of refused)
+      expect(() => releasesInForce(records), String(error)).toThrow(error);
+  });
+
   it("rejects normalized per-set date ties, including older decisions below a newer approval", () => {
     const first = record("db-curl", "2026-09-29");
     const sameInstant = record("db-curl", "2026-09-30", {
