@@ -40,7 +40,7 @@ import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { buildWeeksLeft } from "@/features/program/nearRace";
-import { ADJUST_WEEK_PATH, runsAreOff } from "@/lib/runPause";
+import { ADJUST_WEEK_PATH, liftsWait, runsAreOff } from "@/lib/runPause";
 import { returnSpokenOf } from "@/lib/returnRunWhy";
 import OpenDayCard from "@/components/program/OpenDayCard";
 import RunPauseBanner from "@/components/program/RunPauseBanner";
@@ -992,6 +992,8 @@ function ProgramInner() {
     return runSessionName(tpl, rp, distanceUnit);
   };
 
+  const runPause = programState.runPlan?.pause;
+
   // Sticky compact CTA in the scrolled PageShell header bar so users inspecting
   // exercises below the fold can start/resume without scrolling back up.
   const compactAction = (() => {
@@ -1028,7 +1030,8 @@ function ProgramInner() {
           </Button>
         );
       }
-      if (activeLiftIndex === todayIndex) {
+      // D2: with an illness the lifts wait, here as on the card below.
+      if (activeLiftIndex === todayIndex && !liftsWait(runPause)) {
         return (
           <Button
             variant="primary"
@@ -1048,7 +1051,6 @@ function ProgramInner() {
     return null;
   })();
 
-  const runPause = programState.runPlan?.pause;
   // A runner's week whose runs are off has no taper or lighter week to speak
   // of: its banner asked for short, easy runs in race week.
   const noWeekToEase = liftDayCount === 0 && runsAreOff(runPause);
@@ -1121,6 +1123,15 @@ function ProgramInner() {
     runsAreOff(runPause)
       ? runPause!
       : null;
+  /** The page says it over the day's own card: the rest card, or a lift that
+   *  waits too (`LiftSessionView`). The run section then says it no second
+   *  time, and draws no card of its own for a day with no run. */
+  const pauseSaidAbove =
+    pausedOnRest !== null ||
+    (hasLiftOnView &&
+      !isViewingHistory &&
+      !liftSecondaryOnDoubleDay &&
+      liftsWait(runPause));
   const shouldMountRunSection =
     !isViewingHistory &&
     Boolean(profile) &&
@@ -1322,6 +1333,7 @@ function ProgramInner() {
           refreshRef={runSectionRefreshRef}
           controlledDateKey={selectedDate}
           unifiedMode
+          pauseSaidAbove={pauseSaidAbove}
         />
       )}
 
@@ -1477,9 +1489,9 @@ function ProgramInner() {
           }
           hideNonRunDayCard={
             (hasLiftOnView || isRestDay) &&
-            (!explicitRunDeepLink || pausedOnRest !== null)
+            (!explicitRunDeepLink || pauseSaidAbove)
           }
-          pauseSaidAbove={pausedOnRest !== null}
+          pauseSaidAbove={pauseSaidAbove}
           lighterWeekNotice={!hasLiftOnView ? deloadBannerNode : null}
           lighterWeekOffered={deloadAdvice}
         />

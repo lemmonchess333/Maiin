@@ -276,3 +276,42 @@ describe("RunCTACard — bidirectional readiness strip", () => {
     expect(navigate).toHaveBeenCalledWith("/run?easier=1");
   });
 });
+
+describe("RunCTACard — an easy run that offers a time trial", () => {
+  it("drops the trial once the run is being recorded", () => {
+    const offers = {
+      ...runDay("easy_40", "easy"),
+      trainingBasis: {
+        originalTemplateId: "time_trial_5k",
+        confirmedAt: "2026-12-01",
+        reason: "trialOffer" as const,
+      },
+    };
+    const card = (recording: boolean) => (
+      <RunCTACard
+        unit="km"
+        dose="40 min"
+        todayRun={offers}
+        startTarget={runStartTarget(offers)}
+        navigate={vi.fn()}
+        inProgress={
+          recording
+            ? {
+                sport: "run",
+                name: "Easy 40",
+                sets: null,
+                elapsedSeconds: 9,
+                resumeTarget: "/run?resume=1",
+              }
+            : undefined
+        }
+      />
+    );
+    const { rerender } = render(card(false));
+    expect(
+      screen.getByRole("heading", { name: "Easy 40 or 5K time trial" })
+    ).toBeVisible();
+    rerender(card(true));
+    expect(screen.getByRole("heading", { name: "Easy 40" })).toBeVisible();
+  });
+});

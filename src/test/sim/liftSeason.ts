@@ -38,6 +38,7 @@
  */
 import { vi } from "vitest";
 import { epley1RMExact } from "@/lib/analytics";
+import { getDeviceTimezone } from "@/lib/captureTimezone";
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,
@@ -1685,6 +1686,10 @@ export function simulateLiftSeason(
           {
             kind: "carryRunToMonday",
             runDayId: offer.run.id,
+            // As the app sends it. Without one the server judges the move
+            // by the earliest date anywhere, still Saturday for somebody on
+            // a Sunday in Kiritimati, and refuses it.
+            timeZone: getDeviceTimezone(),
             ...(today === 1
               ? {
                   runSwaps: lighterAfterCarry(state, date),

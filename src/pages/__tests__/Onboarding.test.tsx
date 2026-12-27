@@ -1928,6 +1928,9 @@ describe("a small week on more run days than it fills", () => {
     const [, held] = /(\d) runs/.exec(shape.textContent ?? "")!;
     expect(Number(held)).toBeLessThan(5);
     expect(
+      screen.getByText(/Set for a typical week of your plan: \d runs, about/)
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(new RegExp(`· ${held} runs a week(, building to \\d)?$`))
     ).toBeInTheDocument();
     expect(screen.queryByText(/5 runs a week/)).toBeNull();

@@ -105,7 +105,10 @@ import RestAnnouncer, {
 } from "@/components/workout/RestAnnouncer";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import { sessionRecords } from "@/features/program/sessionRecords";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import {
+  ConfirmDialog,
+  ConfirmDialogActions,
+} from "@/components/ui/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
 import { m, AnimatePresence } from "framer-motion";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
@@ -644,6 +647,13 @@ export default function WorkoutSession({
   }, [firstSessionUid, source]);
   const [showResumePrompt, setShowResumePrompt] = useState(
     initialDraft !== null && !initialDraft.completionPending && !resumeDraft
+  );
+  /* Start fresh deletes every set logged so far, so it asks first: one tap
+     beside Resume threw a whole workout away (owner, 26 December 2026). */
+  const [askStartFresh, setAskStartFresh] = useState(false);
+  const focusOnShow = useCallback(
+    (button: HTMLButtonElement | null) => button?.focus(),
+    []
   );
   const resumeCursor = initialDraft
     ? nextIncompleteSet(initialDraft.setLogs, initialDraft.currentExIndex)
@@ -3118,50 +3128,75 @@ export default function WorkoutSession({
         {showResumePrompt && initialDraft && (
           <Dialog
             open
-            onClose={onClose}
-            title="Resume workout?"
-            description="You left this workout in progress earlier."
+            // Backing out of the question is back to Resume, never a delete.
+            onClose={askStartFresh ? () => setAskStartFresh(false) : onClose}
+            role={askStartFresh ? "alertdialog" : "dialog"}
+            title={askStartFresh ? "Delete this workout?" : "Resume workout?"}
+            description={
+              askStartFresh
+                ? draftCompletedSets > 0
+                  ? `The ${draftCompletedSets === 1 ? "set" : `${draftCompletedSets} sets`} you logged will be deleted. This can’t be undone.`
+                  : "What you entered will be deleted. This can’t be undone."
+                : "You left this workout in progress earlier."
+            }
             size="md"
             position="bottom"
             overlayClassName="z-[60]"
             className="z-[60] max-h-[calc(100dvh-2rem)] overflow-y-auto"
           >
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>
-                <span className="font-mono tabular-nums">
-                  {draftCompletedSets}
-                </span>{" "}
-                sets logged
-              </span>
-              <span>·</span>
-              <span>
-                <span className="font-mono tabular-nums">
-                  {formatElapsed(initialDraft.elapsedSeconds)}
-                </span>{" "}
-                elapsed
-              </span>
-            </div>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-              <Button
-                className="flex-1"
-                onClick={() => {
-                  haptic("light");
-                  setShowResumePrompt(false);
-                }}
-              >
-                Resume
-              </Button>
-              <Button
-                variant="secondary"
-                className="flex-1"
-                onClick={() => {
-                  haptic("medium");
+            {askStartFresh ? (
+              <ConfirmDialogActions
+                cancelRef={focusOnShow}
+                cancelLabel="Keep workout"
+                confirmLabel="Delete and start fresh"
+                destructive
+                underFinger
+                onCancel={() => setAskStartFresh(false)}
+                onConfirm={() => {
+                  setAskStartFresh(false);
                   handleStartFresh();
                 }}
-              >
-                Start fresh
-              </Button>
-            </div>
+              />
+            ) : (
+              <>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>
+                    <span className="font-mono tabular-nums">
+                      {draftCompletedSets}
+                    </span>{" "}
+                    sets logged
+                  </span>
+                  <span>·</span>
+                  <span>
+                    <span className="font-mono tabular-nums">
+                      {formatElapsed(initialDraft.elapsedSeconds)}
+                    </span>{" "}
+                    elapsed
+                  </span>
+                </div>
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    className="flex-1"
+                    onClick={() => {
+                      haptic("light");
+                      setShowResumePrompt(false);
+                    }}
+                  >
+                    Resume
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => {
+                      haptic("light");
+                      setAskStartFresh(true);
+                    }}
+                  >
+                    Start fresh
+                  </Button>
+                </div>
+              </>
+            )}
           </Dialog>
         )}
 

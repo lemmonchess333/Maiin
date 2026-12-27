@@ -11,6 +11,7 @@ import type { ClaimState } from "./scheduledRunCompletion";
 import { getCompletionKind } from "./scheduledRunCompletion";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
 import { getScheduledRunStatus, skippedRunLabel } from "./scheduledRunStatus";
+import { nameWithOffer } from "./offeredTrial";
 import { isLongScheduledRun } from "./runSpacing";
 import { isScheduledRaceRunDay } from "./workoutTemplates";
 import { resolveTrainingWindow } from "./trainingResolver";
@@ -276,9 +277,12 @@ export function buildTrainingPlanWorkspace({
       activities.push({
         id: `planned-run:${planned.id ?? day.dateKey}`,
         kind: "run",
-        title: day.run.template
-          ? runTemplateName(day.run.template.name, unit)
-          : runTypeTitle(planned.type),
+        title: nameWithOffer(
+          day.run.template
+            ? runTemplateName(day.run.template.name, unit)
+            : runTypeTitle(planned.type),
+          done ? null : planned
+        ),
         meta: [label, dose].filter(Boolean).join(" · "),
         href: claimedRun
           ? `/run/${encodeURIComponent(claimedRun.id)}`

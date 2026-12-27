@@ -49,6 +49,7 @@ import {
   type WeekOfferKind,
 } from "@/lib/reviewWeekOffers";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { NOT_THIS_WEEK } from "@/lib/scheduledRunStatus";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -104,6 +105,8 @@ function plannedCaption(lifts: number | null, runs: number | null): string {
 function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
+  // A run taken out of a crowded week says so in its dose's place.
+  const runNote = day.run?.notThisWeek ? NOT_THIS_WEEK : day.run?.dose;
   return (
     <li className="flex min-h-11 items-start gap-3 py-2">
       {/* In ems, so the column grows with larger text and "Today" stays
@@ -154,15 +157,20 @@ function DayRow({ day }: { day: WeekAheadDay }) {
               <p className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="size-2 shrink-0 rounded-full bg-running"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    day.run.notThisWeek ? "bg-muted-foreground" : "bg-running"
+                  )}
                 />
-                <span className="min-w-0">
+                <span
+                  className={cn(
+                    "min-w-0",
+                    day.run.notThisWeek && "text-muted-foreground"
+                  )}
+                >
                   {day.run.name}
-                  {day.run.dose && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · {day.run.dose}
-                    </span>
+                  {runNote && (
+                    <span className="text-muted-foreground"> · {runNote}</span>
                   )}
                 </span>
               </p>
@@ -186,7 +194,7 @@ function WeekPlan({
   loading: boolean;
   className?: string;
 }) {
-  const { days, lifts, runs, liftOrder, planLine } = view;
+  const { days, lifts, runs, liftOrder, planLine, runsOff } = view;
   if (loading) {
     return (
       <div
@@ -212,9 +220,21 @@ function WeekPlan({
           </p>
         </div>
       ) : (
-        <p className="text-base text-muted-foreground">
-          Train when it suits you. Log it and it counts.
-        </p>
+        !runsOff && (
+          <p className="text-base text-muted-foreground">
+            Train when it suits you. Log it and it counts.
+          </p>
+        )
+      )}
+      {/* D2: why the week holds no runs, or nothing at all, in the plan's
+          own words for it. */}
+      {runsOff && (
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-foreground">
+            {runsOff.title}
+          </p>
+          <p className="text-sm text-muted-foreground">{runsOff.body}</p>
+        </div>
       )}
       <ul aria-label="Your week" className="divide-y divide-border/60">
         {days.map((day) => (
