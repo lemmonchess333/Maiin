@@ -4,6 +4,25 @@
   --setup-inset: 16px;
 }
 
+/* Blend the two sports without cutting into either face. Bodyweight
+   artwork and destination photographs keep their full frame. */
+.setup-photos[data-pair] img + img {
+  margin-left: -24px;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 24px);
+  mask-image: linear-gradient(to right, transparent, black 24px);
+}
+
+/* Let a wrapping account heading grow onto the background below the faces. */
+.setup-page .reveal-hero--short .reveal-hero__stage {
+  gap: 56px;
+}
+
+.reveal-hero--short .setup-photos {
+  max-height: calc(256px + var(--safe-top));
+  -webkit-mask-image: linear-gradient(black 55%, transparent);
+  mask-image: linear-gradient(black 55%, transparent);
+}
+
 /* Even in landscape with a keyboard up, leave room for the field and
    focus ring. If the controls cannot fit, the page itself can scroll. */
 .setup-page > .setup-scroll {

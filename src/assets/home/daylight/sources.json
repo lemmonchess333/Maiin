@@ -4,7 +4,7 @@
   "download": "Unsplash+ subscriber website, Choose download size → Original Size. Each original was obtained from the corresponding photo page.",
   "licenseUrl": "https://unsplash.com/plus/license",
   "size": "1200 x 1680 WebP",
-  "notes": "Light Home only. The file name points to the partner in the original set. Source boxes use left, top, right, bottom in pixels. The bottom edge is softened or mirrored behind the white fade only where the frame needs extra depth. A positive photoTop uses a softened edge extension under the date.",
+  "notes": "Light Home. The welcome also uses run-street-crew and running setup uses run-night-crew. The file name points to the partner in the original set. Source boxes use left, top, right, bottom in pixels. The bottom edge is softened or mirrored behind the white fade only where the frame needs extra depth. A positive photoTop uses a softened edge extension under the date.",
   "images": [
     {
       "asset": "push-incline-press.webp",

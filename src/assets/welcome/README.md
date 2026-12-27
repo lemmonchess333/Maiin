@@ -1,16 +1,14 @@
 # Welcome photographs
 
-The five photographs behind the signed-out welcome screen
-(`src/components/auth/WelcomePhotos.tsx`, ordered in `src/lib/welcomePhotos.ts`). They fill the screen and fade
-from one to the next behind the name, the headline and Get started, as
-Strava's, Nike's and Tonal's welcomes do. Chosen by the owner on 2026-11-12
-from about a hundred candidates, set against those welcomes on Mobbin.
+The signed-out welcome loads one of two opening shots and then rotates
+through four more portraits. The light theme uses Natalia Blauth’s group run
+from [Home’s daylight set](../home/daylight/sources.json). This file is
+already licensed and bundled for Home. The portrait crop shows the two
+friends in front. Dark mode opens with the night crew.
 
-These are the one place outside places and communities (Soc16) where the
-app shows a photograph of people: the owner asked for the welcome to carry
-"photos of the athletes or people in athletic wear" (DS8 STATUS
-2026-11-11), and this replaces DS8 call 1's example week. The decision is
-DS9 in the plan file.
+`src/lib/welcomePhotos.ts` sets the order and focus points. The studio
+sprinter opens the fallback sequence if either group fails to load. The
+website strip keeps the original five photographs.
 
 ## The rules for a file here
 

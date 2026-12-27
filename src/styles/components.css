@@ -805,6 +805,17 @@ select.ds-input:focus {
   opacity: 0;
   transition: opacity 1200ms ease-in-out;
 }
+/* The wider Home frame has more sky. Keep the smiles above the welcome
+   headline, leaving the top left clear for the wordmark. */
+.welcome-photo[data-friends] {
+  transform: scale(1.08);
+  transform-origin: 50% 100%;
+}
+@media (max-height: 680px) {
+  .welcome-photo[data-friends] {
+    transform: scale(1.2);
+  }
+}
 .welcome-photo[data-shown="true"][data-ready="true"] {
   opacity: 1;
 }
@@ -2049,6 +2060,27 @@ html.launching [data-launch-home] [data-brand-mark] {
    the numbers. `homePhotos.test.ts` measures both from these stops. */
 .photo-hero[data-daylight] {
   --cover-ground: 0 0% 100%;
+}
+@media (max-width: 767px) {
+  /* When large text wraps the controls, move the daylight photograph
+     down with them. Leave the action on screen when there's room. */
+  .photo-hero[data-daylight] {
+    --header-extra: max(0px, var(--cover-top, 0px) - 88px - var(--safe-top));
+    min-height: calc(
+      min(
+          clamp(430px, 65svh, 640px) + var(--header-extra),
+          max(430px, 100svh - 12px)
+        ) - var(--cover-top, 0px)
+    );
+  }
+  .photo-hero[data-daylight] > .photo-hero__photo > img {
+    top: var(--header-extra);
+    height: calc(100% - var(--header-extra));
+    mask-image: linear-gradient(
+      transparent,
+      black min(64px, var(--header-extra))
+    );
+  }
 }
 /* The hero is white, so a round button on it is the page's grey. */
 .photo-hero[data-daylight] .hero-look {

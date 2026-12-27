@@ -1,5 +1,5 @@
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
-import type { CoverPhoto } from "@/lib/planPhotos";
+import { PLAN_GOAL_COVERS, type CoverPhoto } from "@/lib/planPhotos";
 import type {
   OnboardingDraft,
   OnboardingActivity,
@@ -8,10 +8,10 @@ import lift from "@/assets/home/home-legs-front-squat.webp";
 import liftDay from "@/assets/welcome/welcome-4-pull-up.webp";
 import row from "@/assets/home/home-pull-dumbbell-row.webp";
 import rowDay from "@/assets/home/daylight/pull-dumbbell-row.webp";
-import run from "@/assets/home/home-run-intervals.webp";
-import runDay from "@/assets/welcome/welcome-5-underpass.webp";
-import easy from "@/assets/home/daylight/run-city-night.webp";
-import push from "@/assets/home/daylight/push-dumbbell-press.webp";
+import run from "@/assets/home/home-run-city-night.webp";
+import runDay from "@/assets/editorial/space-womens-running.webp";
+import easy from "@/assets/home/daylight/run-night-crew.webp";
+import push from "@/assets/editorial/space-lifters.webp";
 import { getFormArtCutout, formArtCutoutUrl } from "@/lib/formArtCutouts";
 
 type Props = {
@@ -33,31 +33,37 @@ export default function SetupCover({
   const pair = !race && activity === "both";
   const simpleKit = equipment === "minimal" || equipment === "home_gym";
   const noKit = equipment === "no_equipment" && getFormArtCutout("push-ups");
-  const lifting = noKit
-    ? formArtCutoutUrl(noKit)
+  const lifting: CoverPhoto = noKit
+    ? { src: formArtCutoutUrl(noKit) }
     : simpleKit
-      ? dark
-        ? row
-        : rowDay
+      ? { src: dark ? row : rowDay, focus: "50% 32%" }
       : pair
-        ? dark
-          ? lift
-          : liftDay
+        ? { src: dark ? lift : liftDay, focus: "50% 25%" }
         : dark
-          ? cover.src
-          : push;
-  const running = pair ? (dark ? run : runDay) : dark ? cover.src : easy;
+          ? cover
+          : { src: push, focus: "96% 30%" };
+
+  // Half-width portraits need their own framing. Follow the smiling runner
+  // in the middle of the wide daylight shot.
+  const running: CoverPhoto = pair
+    ? dark
+      ? { src: run, focus: "65% 10%" }
+      : { src: runDay, focus: "56% 28%" }
+    : dark || cover.src === PLAN_GOAL_COVERS.starter
+      ? cover
+      : { src: easy, focus: "50% 25%" };
   const sources = race
-    ? [cover.src]
+    ? [cover]
     : pair
       ? [lifting, running]
       : [activity === "running" ? running : lifting];
   return (
     <div
       aria-hidden="true"
-      className="absolute inset-0 -z-10 flex overflow-hidden"
+      className="setup-photos absolute inset-0 -z-10 flex overflow-hidden"
+      data-pair={(pair && !noKit) || undefined}
     >
-      {sources.map((src, i) => (
+      {sources.map(({ src, focus }, i) => (
         <img
           key={src}
           src={src}
@@ -69,10 +75,7 @@ export default function SetupCover({
               ? "min-w-0 flex-1 object-contain px-2"
               : "min-w-0 flex-1 object-cover"
           }
-          style={{
-            objectPosition:
-              src === cover.src ? (cover.focus ?? "center") : "50% 35%",
-          }}
+          style={{ objectPosition: focus ?? "center" }}
         />
       ))}
     </div>

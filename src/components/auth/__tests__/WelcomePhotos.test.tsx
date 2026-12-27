@@ -10,6 +10,7 @@ import WelcomePhotos from "../WelcomePhotos";
 import { WELCOME_PHOTOS, WELCOME_PHOTO_HOLD_MS } from "@/lib/welcomePhotos";
 import { restoreRealTimers } from "@/test/fakeTimers";
 
+const wasDark = document.documentElement.classList.contains("dark");
 const realMatchMedia = window.matchMedia;
 function reduceMotion(on: boolean) {
   window.matchMedia = ((query: string) => ({
@@ -38,9 +39,39 @@ afterEach(async () => {
   cleanup();
   await restoreRealTimers();
   window.matchMedia = realMatchMedia;
+  document.documentElement.classList.toggle("dark", wasDark);
 });
 
 describe("WelcomePhotos", () => {
+  it.each([
+    [true, "welcome-3-crew.webp"],
+    [false, "run-street-crew.webp"],
+  ] as const)(
+    "starts with the group for dark mode %s",
+    (dark, file) => {
+      document.documentElement.classList.toggle("dark", dark);
+      const { container } = render(<WelcomePhotos />);
+      expect(images(container)).toHaveLength(1);
+      expect(images(container)[0].src).toContain(file);
+    }
+  );
+
+  it.each([false, true])(
+    "falls back once on first image failure with reduced motion %s",
+    (reduce) => {
+      reduceMotion(reduce);
+      const { container } = render(<WelcomePhotos />);
+      fireEvent.error(images(container)[0]);
+      const [replacement] = images(container);
+      expect(images(container)).toHaveLength(1);
+      expect(replacement).toHaveAttribute("src", WELCOME_PHOTOS[0].src);
+      fireEvent.error(replacement);
+      expect(images(container)[0]).toBe(replacement);
+      fireEvent.load(replacement);
+      expect(images(container)).toHaveLength(reduce ? 1 : WELCOME_PHOTOS.length);
+    }
+  );
+
   it("is decorative: hidden from assistive technology, with empty alt text", () => {
     const { container } = render(<WelcomePhotos />);
     expect(container.querySelector(".welcome-photos")).toHaveAttribute(

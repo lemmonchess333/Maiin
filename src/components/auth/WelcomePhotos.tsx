@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { useDarkStage } from "@/hooks/useDarkStage";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { WELCOME_PHOTOS, WELCOME_PHOTO_HOLD_MS } from "@/lib/welcomePhotos";
+import {
+  WELCOME_PHOTOS,
+  WELCOME_PHOTO_HOLD_MS,
+  welcomeSequence,
+} from "@/lib/welcomePhotos";
 
 /**
  * The photographs behind the welcome screen, fading from one to the next.
@@ -24,9 +28,8 @@ export default function WelcomePhotos() {
 // A new sequence resets image readiness too, even on a slow first load.
 function Rotation({ dark }: { dark: boolean }) {
   const reduced = useReducedMotion();
-  const photos = dark
-    ? [...WELCOME_PHOTOS.slice(2), ...WELCOME_PHOTOS.slice(0, 2)]
-    : WELCOME_PHOTOS;
+  const [fallback, setFallback] = useState(false);
+  const photos = fallback ? WELCOME_PHOTOS : welcomeSequence(dark);
   // The phone's clock is over the photographs, which are dark in both themes.
   useDarkStage();
   const [shown, setShown] = useState(0);
@@ -60,7 +63,7 @@ function Rotation({ dark }: { dark: boolean }) {
       if (document.hidden) return;
       timer = window.setInterval(() => {
         setShown((current) => {
-          const next = (current + 1) % WELCOME_PHOTOS.length;
+          const next = (current + 1) % photos.length;
           return readyRef.current.has(next) ? next : current;
         });
       }, WELCOME_PHOTO_HOLD_MS);
@@ -71,7 +74,7 @@ function Rotation({ dark }: { dark: boolean }) {
       stop();
       document.removeEventListener("visibilitychange", start);
     };
-  }, [cycles]);
+  }, [cycles, photos.length]);
 
   return (
     <div className="welcome-photos" aria-hidden="true">
@@ -86,6 +89,7 @@ function Rotation({ dark }: { dark: boolean }) {
             draggable={false}
             className="welcome-photo"
             style={{ objectPosition: photo.focus }}
+            data-friends={(!dark && !fallback && index === 0) || undefined}
             data-shown={index === shown}
             data-ready={ready.has(index)}
             ref={(img) => {
@@ -94,6 +98,9 @@ function Rotation({ dark }: { dark: boolean }) {
               if (img?.complete && img.naturalWidth > 0) markReady(index);
             }}
             onLoad={() => markReady(index)}
+            onError={
+              index === 0 && !fallback ? () => setFallback(true) : undefined
+            }
           />
         ) : null
       )}
