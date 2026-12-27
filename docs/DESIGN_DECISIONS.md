@@ -1445,3 +1445,45 @@ The next six of the twenty-three agreed drawings: the session bar, When saving g
 - **The circle is the page's ink, not coral**: coral round a dot is how sure GPS is.
 - **Kept, not drawn**: no location (the map opens on the last run), neither (it says so, with Try again), and no map at all, when a zone can still be saved round where the phone is, as before.
 - **At large text the words over the map give way** to the zone, and are read out.
+
+### 14bd. The everyday screens, the fourth group built (owner, 26 December 2026)
+
+Five of the last six agreed drawings: Home, a workout under way, Food, Load the bar and Which swaps stay. Your week, the sixth, waits for the training work it edits (#3945). §14ba's two rules hold: what a drawing does not show stays in the app, and a drawing's facts give way to the app's. From the owner's design kit of the same day come the striped portion on the ring, "Add 2.5 kg each side" and Home's ring growing into Food's.
+
+**Home.**
+
+- **"This week" is headed**, with its count beside it and one line under its bars. A planned session is a hollow bar in its sport's colour, a done one is filled, a rest day is plain grey. It was seven small pills with no title.
+- **Food reads the same on both pages**: the ring, then the three macros on one line each.
+- **Water's button says what it adds**, so the line that explained it goes.
+- **In light mode the photograph is a daylight one**, with dark words, a dark header and the phone's clock turned dark with it. This moves §14ac's "Dark in both themes". An easy run and a pull day have one. Push, legs, full body, intervals, tempo, the long run, a race and rest still show their dark photograph, whole: a dark picture brightened by a filter looked worse than either. Train's card keeps the dark ones.
+- **A day's second session keeps its own Start**, where the drawing had an arrow.
+
+**A workout under way.**
+
+- **It takes Home's hero**: "In progress", the workout, the set to go back to with its lift drawn, a thin line, sets done and the time, and one full-width Resume that goes straight to that set. It was a card laid over the photograph. While it is there the muscles and "same as last time" are not (agreed).
+- **Starting another asks about this one first**, in a sheet that names it, says how far it got and shows its next set. "Discard workout…" is a quiet line that asks again before it deletes: "Start fresh" deleted the sets with one tap.
+- **Kept, not drawn**: starting the other workout with this one kept.
+
+**Food.**
+
+- **The log is on the page, not in a card**: a heading with the day's calories, then a row a meal with its picture, a + to log it again and a bin. The two swipes stay. A run or a workout is a row in the same line of time, quieter than a meal, in its sport's colour.
+- **"What fits today?" is a slim row under the meal box**, where §14ay had it under the log. It opens the same list, by the same rules, and "Your usual" still goes before it.
+- **Search is Yours, then More.** "+ Log" logs; the rest of the row changes how much first. A food the app knows opens how much when it is typed alone; inside a longer meal it finishes the words, as before.
+- **Every sheet that asks how much shows the day's ring with the portion striped on it**: eaten is solid, the portion is striped, what is left is empty. Striped is not eaten yet, here and nowhere else.
+- **"Log food" on Home grows its ring into Food's** (350 ms). Any other way to Food opens it as before.
+- **Faults found on the way**: a meal just logged showed, went and came back while the phone changed from its own copy to the saved one; water's sheet said "Today’s drinks" over yesterday's; "Details" covered the target at double text.
+
+**Load the bar.**
+
+- **The load is the headline, over the whole bar**, both ends drawn, with how far it is from the set: "2 kg under your set". Plates are the colours competition plates are painted, the 5 kg one edged in light.
+- **A tap on a plate slides it on at both ends** as the weight rolls (`SPRING_PLATE`); a tap on a loaded one takes it off. One button uses the weight, or is Done where the set has it already.
+- **"Add 2.5 kg each side" shows only after a set whose plates this sheet loaded.** A weight does not say which plates made it.
+- **Kept, not drawn**: below the bar, just the bar, small plates, the 15 kg bar and pounds.
+
+**Which swaps stay.**
+
+- **Each swap has its own answer**, all ticked at first, with the planned lift dim beside the one done and "Starts at 28 kg × 8" under it. That figure is the save's own step asked early, so it is what the plan then holds. The button says how many are kept. One answer used to cover them all.
+- **Every way out saves the workout.** Closing the question left a finished workout unsaved behind it; it now saves, with the swaps just for today.
+- **A saved routine is not asked.** Its answer went nowhere, and its finish already offers Update saved routine.
+
+**Every sheet.** On a phone, a tap on a question standing over a sheet closed the sheet too: "Edit" on a meal's high figure threw the meal away, and "Keep workout" left the workout. The library tells a sheet about a finger's tap once the finger lifts, when the question has already gone. `BottomSheet` now leaves such a tap alone. A mouse never showed it, so check a new question with `touchscreen.tap`, not `click`.

@@ -48,3 +48,17 @@ And from the welcome's set (`src/assets/welcome/README.md`):
   readable over its brightest spot. If it fails there, choose another crop
   before you darken the shades in `components.css`, which every photograph
   shares.
+
+## Daylight partners
+
+In the light theme Home shows a session's daylight partner, with dark words
+over it (`DAYLIGHT` in `homePhotos.ts`; owner, 26 December 2026,
+DESIGN_DECISIONS §14bd). Train's card keeps the dark set in both themes.
+
+- **Bright all over**, sky or pale wall behind the words' half, and still a
+  face or real effort. The same licence, mark check and record as the rest.
+- **Never a dark one brightened.** A filter turns the shade grey and the
+  person flat. A session with no partner keeps its dark photograph whole.
+- **Have one:** the easy run and the pull day, both from the welcome's set.
+- **Still to find:** push, legs, full body, intervals, tempo, the long run,
+  a race and rest.

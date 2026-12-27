@@ -65,13 +65,13 @@ test.describe("food quantity correction", () => {
           const measure = async (
             name: string,
             portion: string,
-            action: "Select" | "Log"
+            outcome: string
           ) => {
             /* Every row reads its portion, then its calories, and ends on
-               what a tap does, where the button stands. */
+               what a tap does, for a reader: the eye has the row's end. */
             const row = page.getByRole("button", {
               name: new RegExp(
-                `^${name}\\s+${portion}\\s.*\\d kcal.*\\s${action}$`
+                `^${name}\\s+${portion}\\s.*\\d kcal.*\\s${outcome}$`
               ),
             });
             await expect(row).toHaveCount(1);
@@ -87,49 +87,47 @@ test.describe("food quantity correction", () => {
                 const nodes: Text[] = [];
                 while (walker.nextNode())
                   nodes.push(walker.currentNode as Text);
-                const tokens = [
-                  expected.name,
-                  expected.portion,
-                  expected.action,
-                ].map((value) => {
-                  const node = nodes.find((node) =>
-                    value === expected.name || value === expected.action
-                      ? node.textContent?.trim() === value
-                      : node.textContent?.includes(value)
-                  );
-                  if (!node) return { value, found: false, fits: false };
-                  const range = document.createRange();
-                  range.selectNodeContents(node);
-                  const rects = [...range.getClientRects()];
-                  let fits = rects.every(
-                    (rect) =>
-                      rect.left >= bounds.left - 1 &&
-                      rect.right <= bounds.right + 1
-                  );
-                  for (
-                    let ancestor = node.parentElement;
-                    ancestor && ancestor !== button;
-                    ancestor = ancestor.parentElement
-                  ) {
-                    const style = getComputedStyle(ancestor);
-                    if (/hidden|clip|auto|scroll/.test(style.overflowX)) {
-                      const clip = ancestor.getBoundingClientRect();
-                      fits &&= rects.every(
-                        (rect) =>
-                          rect.left >= clip.left - 1 &&
-                          rect.right <= clip.right + 1
-                      );
+                const tokens = [expected.name, expected.portion].map(
+                  (value) => {
+                    const node = nodes.find((node) =>
+                      value === expected.name
+                        ? node.textContent?.trim() === value
+                        : node.textContent?.includes(value)
+                    );
+                    if (!node) return { value, found: false, fits: false };
+                    const range = document.createRange();
+                    range.selectNodeContents(node);
+                    const rects = [...range.getClientRects()];
+                    let fits = rects.every(
+                      (rect) =>
+                        rect.left >= bounds.left - 1 &&
+                        rect.right <= bounds.right + 1
+                    );
+                    for (
+                      let ancestor = node.parentElement;
+                      ancestor && ancestor !== button;
+                      ancestor = ancestor.parentElement
+                    ) {
+                      const style = getComputedStyle(ancestor);
+                      if (/hidden|clip|auto|scroll/.test(style.overflowX)) {
+                        const clip = ancestor.getBoundingClientRect();
+                        fits &&= rects.every(
+                          (rect) =>
+                            rect.left >= clip.left - 1 &&
+                            rect.right <= clip.right + 1
+                        );
+                      }
                     }
+                    return {
+                      value,
+                      found: true,
+                      fits,
+                      textWidth: range.getBoundingClientRect().width,
+                      ownerWidth:
+                        node.parentElement?.getBoundingClientRect().width,
+                    };
                   }
-                  return {
-                    value,
-                    found: true,
-                    fits,
-                    textWidth: range.getBoundingClientRect().width,
-                    ownerWidth:
-                      node.parentElement?.getBoundingClientRect().width,
-                  };
-                });
+                );
                 return {
                   name: expected.name,
                   tokens,
@@ -139,11 +137,11 @@ test.describe("food quantity correction", () => {
                   overflow: button.scrollWidth > button.clientWidth + 1,
                 };
               },
-              { name, portion, action }
+              { name, portion }
             );
             expect(
               result.tokens.filter((token) => !token.found || !token.fits),
-              `${name} name, reference portion and ${action} remain readable`
+              `${name} and its reference portion remain readable`
             ).toEqual([]);
             expect(result.height).toBeGreaterThanOrEqual(44);
             expect(result.focusable).toBe(true);
@@ -168,7 +166,14 @@ test.describe("food quantity correction", () => {
                   await settleFullPageHeight(page);
                   const rows = [];
                   for (const name of ["Milk", "Almond milk", "Oat milk"])
-                    rows.push(await measure(name, "240ml", "Select"));
+                    // An amount typed is kept: the row then finishes the words.
+                    rows.push(
+                      await measure(
+                        name,
+                        "240ml",
+                        query === "milk" ? "Choose portion" : "Fill in the box"
+                      )
+                    );
                   geometry.push({
                     source: "local references",
                     query,
@@ -215,19 +220,22 @@ test.describe("food quantity correction", () => {
             ).toBeVisible({ timeout: 15_000 });
             await settleImages(page);
             await settleFullPageHeight(page);
-            const row = await measure(favouriteName, "1 breakfast bowl", "Log");
-            if (!query) {
-              const edit = page.getByRole("button", {
-                name: `Change portion for ${favouriteName}`,
-                exact: true,
-              });
-              await expect(edit).toBeVisible();
-              const bounds = await edit.boundingBox();
-              expect(bounds!.width).toBeGreaterThanOrEqual(44);
-              expect(bounds!.height).toBeGreaterThanOrEqual(44);
-              expect(bounds!.x).toBeGreaterThanOrEqual(0);
-              expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
-            }
+            // The row changes how much; "+ Log" beside it logs.
+            const row = await measure(
+              favouriteName,
+              "1 breakfast bowl",
+              "Change how much"
+            );
+            const log = page.getByRole("button", {
+              name: `Log ${favouriteName}`,
+              exact: true,
+            });
+            await expect(log).toBeVisible();
+            const bounds = await log.boundingBox();
+            expect(bounds!.width).toBeGreaterThanOrEqual(44);
+            expect(bounds!.height).toBeGreaterThanOrEqual(44);
+            expect(bounds!.x).toBeGreaterThanOrEqual(0);
+            expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
             geometry.push({
               source: query ? "pantry" : "quick add",
               width: 320,

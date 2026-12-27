@@ -353,9 +353,11 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   session, which runs up behind the header and the status bar: the facts,
   the session's name, one line against last time, one neutral Start; a
   day's second session is a compact card under it. `homePhotos.ts` picks
-  the photograph, `usePhotoCover.ts` measures how far it runs, and the
-  words are `homeHero.ts`'s) → the week card: WeekSessions over WeekStrip's
-  seven segments, then WeekSummary
+  the photograph and, in the light theme, its daylight partner,
+  `usePhotoCover.ts` measures how far it runs, and the words are
+  `homeHero.ts`'s; a workout under way takes the hero whole,
+  `HeroInProgress.tsx`) → the week card: "This week" and its count
+  (WeekSessions) over WeekStrip's seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
   WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the
   tapped day) →

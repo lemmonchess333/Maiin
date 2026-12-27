@@ -10,6 +10,7 @@ import {
   HANDOFF_MS,
   useRingHandedOff,
 } from "@/lib/ringHandoff";
+import { restoreRealTimers } from "@/test/fakeTimers";
 
 const day = { consumed: 1160, target: 2350 };
 
@@ -27,9 +28,9 @@ const food = () => wheel(60, 100, 264);
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["performance"] });
 });
-afterEach(() => {
+afterEach(async () => {
   growFromHome(null, day);
-  vi.useRealTimers();
+  await restoreRealTimers();
   cleanup();
 });
 

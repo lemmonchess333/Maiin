@@ -77,7 +77,7 @@ export default function KeepSwapSheet({
       description="From your next session"
       maxHeight="max-h-[92dvh]"
     >
-      <div className="@container min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-[16px] pt-1 pb-1">
+      <div className="@container min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-[16px] pt-1 pb-1">
         {swaps.map((swap) => (
           <Swap
             key={swap.index}

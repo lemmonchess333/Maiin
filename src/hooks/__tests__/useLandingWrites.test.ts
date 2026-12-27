@@ -5,6 +5,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingWrite } from "@/lib/offlineQueue";
+import { restoreRealTimers } from "@/test/fakeTimers";
 import { useLandingWrites } from "../useLandingWrites";
 
 const write = (o: Partial<PendingWrite> = {}): PendingWrite => ({
@@ -32,7 +33,7 @@ const start = (pending: PendingWrite[]) =>
   );
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(restoreRealTimers);
 
 describe("useLandingWrites", () => {
   it("keeps a new meal from its save until the list has it", () => {

@@ -286,7 +286,7 @@ function FoodComposerCard({
                  every few seconds, and a longer example that wrapped
                  would move the page each time. */
               className={cn(
-                "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[14px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
+                "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[13px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
                 typing ? "pl-3" : "pl-0.5",
                 showSendButton ? "pr-11 min-[360px]:pr-[84px]" : "pr-1"
               )}
@@ -309,19 +309,18 @@ function FoodComposerCard({
               >
                 {/* Clear, where there is width for it: under 360 px the
                     words need the room more. */}
-                <button
-                  type="button"
+                <IconButton
+                  variant="ghost"
+                  aria-label="Clear"
+                  icon={<X className="size-[20px]" />}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     haptic("light");
                     setNlInput("");
                     inputRef.current?.focus();
                   }}
-                  aria-label="Clear"
-                  className="p-[6px] relative before:absolute before:-inset-[6px] before:content-[''] rounded-lg text-muted-foreground transition active:scale-90 max-[359px]:hidden"
-                >
-                  <X className="size-[20px]" />
-                </button>
+                  className="-m-[6px] text-muted-foreground max-[359px]:hidden"
+                />
                 <button
                   type="button"
                   onClick={() => {

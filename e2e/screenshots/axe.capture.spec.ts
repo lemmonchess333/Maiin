@@ -517,7 +517,12 @@ test.describe("axe", () => {
     await open(page, "program", strip(/ in progress$/));
     await check(page, "train-in-progress-programme", found);
 
+    // The day's workout is still unfinished, so this one asks first.
     await page.goto("routine/rich-routine-push");
+    const other = page.getByRole("button", { name: "Start Push day" });
+    await sheetReady(page, other);
+    await check(page, "resume-or-start-another", found);
+    await other.click();
     await leaveAfterOneSet(page);
     await open(page, "", strip(/^Push day in progress$/));
     await check(page, "home-in-progress-routine", found);

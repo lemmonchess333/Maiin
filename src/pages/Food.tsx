@@ -3051,6 +3051,8 @@ export default function Food() {
             <Button
               variant="secondary"
               fullWidth
+              /* Room round its two lines, where it takes two. */
+              className="py-2.5"
               loading={copyingPreviousDay}
               onClick={() => void handleCopyPreviousDay()}
             >

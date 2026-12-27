@@ -359,7 +359,8 @@ durations (pinned by `motionCurves.test.ts`):
   - `EASE_DRAWER` / `ease-drawer` (`0.32, 0.72, 0, 1`) — sheets and edge panels
   - `EASE_OVERSHOOT` (`0.34, 1.56, 0.64, 1`) — rewards only (never controls)
 - **Springs:** `SPRING_SNAP` (hand-moved settling, no bounce) · `SPRING_POP`
-  (reward landing, small bounce).
+  (reward landing, small bounce) · `SPRING_PLATE` (a thing put on or ticked: a
+  plate on the bar, a swap that stays).
 - **Durations:**
   - `DURATION_INSTANT` (`0.08s`) — immediate micro-swap / press response
   - `DURATION_FAST` (`0.15s` / `--ds-transition-fast` / `duration-150`) — controls, chips, press states
@@ -395,7 +396,7 @@ reference at `/dev/ui`):
 - **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `TintedIcon`, `AttentionCard` (the one card that waits for the person: what is waiting, that it is safe, why, and what to tap; it ticks, one success haptic, and folds away when it comes right in front of them), `ProPill`, `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
 - **Inputs & navigation:** `.ds-input`, `Select` (`SelectPlate` for a filter beside a search), `Toggle` (`held`: on, and quiet, while the phone stops what it does), `RangeInput`, `SegmentedControl` (pill track default; `size="sm"`, 36 px drawn in a 44 px target, wherever it switches a view, its words never cut: a longer one takes more room, and a row too short wraps; and the 52 px one only for an answer in a form; `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `OverlayScreen` (a whole page over the one that asked for it, with no address: Forgot password, Your streak), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
-- **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
+- **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `DotPair` (two facts and a dot, which goes when the second takes its own line), `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
 - **Icons:** what the app is about is drawn by us
   (`src/components/icons/TroposIcons.tsx`); tools and arrows are individual
   `lucide-react` imports. Filled means done, on, or a mark on data; an outline
@@ -431,8 +432,11 @@ reference at `/dev/ui`):
   the name in Archivo italic, one line of numbers and the one filled button on
   its dark lower half. Words on a photograph sit in `dark on-photo` and hold
   4.5:1 (3:1 for the title) over its brightest spot, which
-  `homePhotos.test.ts` measures. What may be in the picture:
-  `src/assets/home/README.md`.
+  `homePhotos.test.ts` measures. In light mode it is a daylight photograph
+  with dark words (§14bd); a session with no daylight partner yet keeps its dark
+  one whole, never brightened by a filter. What may be in the picture:
+  `src/assets/home/README.md`. A workout under way takes the hero over: the set
+  to go back to with its drawing, the count, the time, and Resume.
 - **Train shows the same session the same way** (§14ad): Home's photograph as
   a card under the week, with the same name, line and button. One photograph a
   screen: a double day's second session is the small washed card with its
@@ -444,6 +448,18 @@ reference at `/dev/ui`):
   chevron, on a white card. The reason, the yes and "Not this week" are in the
   sheet it opens. A tinted card with its own buttons, between the session and
   its exercises, was louder than both.
+- **Striped is not eaten yet** (§14bd). A sheet that asks how much draws the
+  day's ring: eaten solid, this portion striped, what is left empty. Hollow is
+  planned and filled is done, on the week's bars too. Stripes mean nothing else.
+- **A log is on the page, not in a card** (§14bd): a heading with its total, a
+  row for each thing with its picture and its two actions showing, thin lines
+  between. Food's holds sessions too, in the same line of time and quieter.
+- **A choice that stays has a thin edge and a soft fill in its sport's colour**
+  and a solid tick (`.swap-kept`); one that doesn't is a plain card with an empty
+  ring. The button says what the ticks add up to ("Keep 1 swap").
+- **Closing a question never loses the work behind it** (§14bd). A sheet that
+  opens over a finished workout saves it whichever way it is closed, on the
+  answer that changes least.
 - **Gold is the standing best.** On an exercise's page one point of the chart
   and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all

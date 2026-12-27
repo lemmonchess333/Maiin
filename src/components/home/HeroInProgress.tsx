@@ -1,5 +1,6 @@
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import DotPair from "@/components/ui/DotPair";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { nextSetLoad } from "@/features/program/setLoad";
@@ -61,9 +62,16 @@ export default function HeroInProgress({
         <div className="-mt-1 flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-base font-bold leading-snug text-foreground">
-              <InlineNumerals>
-                {[next.name, load].filter(Boolean).join(" · ")}
-              </InlineNumerals>
+              <DotPair
+                first={<InlineNumerals>{next.name}</InlineNumerals>}
+                second={
+                  load && (
+                    <span className="whitespace-nowrap">
+                      <InlineNumerals>{load}</InlineNumerals>
+                    </span>
+                  )
+                }
+              />
             </p>
             <p className="mt-0.5 text-sm font-medium text-foreground/80">
               <InlineNumerals>{next.place}</InlineNumerals>
