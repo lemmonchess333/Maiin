@@ -3,7 +3,7 @@
  * rest timer, move to next exercise, review, and finish in both themes, then
  * a full session filmed.
  */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { signInAsTestUser } from "../helpers/auth";
 import { emulatorActive } from "../helpers/emulator";
 import { settleImages } from "../helpers/settleImages";
@@ -58,20 +58,35 @@ async function startFromTrain(page: Page) {
   await expect(start.or(week).first()).toBeVisible({ timeout: 20_000 });
   if (!(await start.isVisible())) {
     // Test 1 completes today's lift on the shared E2E account, leaving today's
-    // calendar cell Done with no Start CTA. Pick the next open lift day on the
-    // week strip (and promote it with "Make this next" if it is upcoming).
-    const tabs = week.getByRole("tab");
-    const count = await tabs.count();
-    for (let i = 0; i < count; i++) {
-      const tab = tabs.nth(i);
+    // calendar cell Done with no Start CTA. Pick the next lift still to do: an
+    // open day on the week strip, or late in the week, with no day left to
+    // hold one, a session under "Also this week". One that is upcoming is
+    // promoted with "Make this next".
+    const makeNext = page
+      .getByRole("button", { name: "Make this next", exact: true })
+      .filter({ visible: true });
+    const open: Locator[] = [];
+    for (const tab of await week.getByRole("tab").all()) {
       const label = (await tab.getAttribute("aria-label")) ?? "";
       if (/, (completed lift|rest day|before you started)/.test(label))
         continue;
-      await tab.click();
+      if (label.includes(",")) open.push(tab);
+    }
+    open.push(
+      ...(await page
+        .getByLabel("More sessions this week")
+        .getByRole("button")
+        .all())
+    );
+    for (const lift of open) {
+      await lift.click();
+      // A skipped day has neither, so the next one is tried.
+      await start
+        .or(makeNext)
+        .first()
+        .waitFor({ timeout: 5_000 })
+        .catch(() => {});
       if (await start.isVisible()) break;
-      const makeNext = page
-        .getByRole("button", { name: "Make this next", exact: true })
-        .filter({ visible: true });
       if (await makeNext.isVisible()) {
         await makeNext.click();
         await expect(start).toBeVisible({ timeout: 10_000 });

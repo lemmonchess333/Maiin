@@ -3,15 +3,16 @@
  *
  * The one #1877 surface that shipped without film: when the layoff
  * classifier says `detrained`, the fell-behind sheet must drop the
- * missed-runs scoreboard for the welcome-back register ("It's been a
- * while between runs" + "Rebuild my plan"). Staged by
+ * missed-runs scoreboard for the welcome-back register. The plan has
+ * already eased this week for the return (#3929), so the sheet says so and
+ * offers the race's move, never a rebuild of an eased week. Staged by
  * scripts/seed-fellbehind-capture.ts — a race_prep user with the cron's
  * `pendingFellBehindPrompt` set and a 32-day run gap ending 3 days ago,
  * so Home opens the sheet and useProgram's layoff read classifies
  * `detrained` exactly as production would.
  *
- * The spec asserts the REGISTER before shooting: welcome-back copy and
- * the Rebuild primary must both be visible, so a regression to the
+ * The spec asserts the REGISTER before shooting: the welcome-back copy
+ * and the race's move must both be visible, so a regression to the
  * scoreboard register fails the capture rather than silently filming
  * the wrong sheet.
  */
@@ -70,12 +71,15 @@ test.describe("fell-behind detrained screenshots", () => {
     // Home mounts the sheet from pendingFellBehindPrompt; the layoff
     // read lands async, so wait for the DETRAINED register specifically
     // (the standard register would show "Realign my plan" instead).
-    await expect(page.getByText(/It’s been a while between runs/i)).toBeVisible(
-      { timeout: 25_000 }
-    );
+    await expect(page.getByText("This week is already easier")).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(
+      page.getByRole("button", { name: /move my race/i })
+    ).toBeVisible({ timeout: 10_000 });
     await expect(
       page.getByRole("button", { name: /rebuild my plan/i })
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeHidden();
     // The scoreboard must NOT be present in this register.
     await expect(page.getByText(/0 of 3 runs/i)).not.toBeVisible();
 

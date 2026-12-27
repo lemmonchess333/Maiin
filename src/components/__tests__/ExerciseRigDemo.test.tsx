@@ -215,18 +215,21 @@ describe("ExerciseRigDemo", () => {
       "Press knees apart",
       "Bring knees together slowly",
     ],
-  ])("%s names its actual drive and return directions", async (id, name, drive, eccentric) => {
-    reduceRef.current = false;
-    demoRef.current = { concentricTo: 1, startsAt: "stretch" };
-    await render(<ExerciseRigDemo exerciseId={id} name={name} />);
-    step(40);
-    step(900);
-    expect(screen.getByText(drive)).toBeInTheDocument();
-    step(2400);
-    expect(screen.getByText(eccentric)).toBeInTheDocument();
-    expect(screen.queryByText("Drive up")).toBeNull();
-    expect(screen.queryByText("Lower under control")).toBeNull();
-  });
+  ])(
+    "%s names its actual drive and return directions",
+    async (id, name, drive, eccentric) => {
+      reduceRef.current = false;
+      demoRef.current = { concentricTo: 1, startsAt: "stretch" };
+      await render(<ExerciseRigDemo exerciseId={id} name={name} />);
+      step(40);
+      step(900);
+      expect(screen.getByText(drive)).toBeInTheDocument();
+      step(2400);
+      expect(screen.getByText(eccentric)).toBeInTheDocument();
+      expect(screen.queryByText("Drive up")).toBeNull();
+      expect(screen.queryByText("Lower under control")).toBeNull();
+    }
+  );
 
   it("cues the burpee's plank brace and soft landing in its forward cycle", async () => {
     reduceRef.current = false;
@@ -479,10 +482,14 @@ describe("ExerciseRigDemo", () => {
       t: i / 5,
       label: `Position ${i + 1}`,
       cue: `Cue ${i + 1}`,
-      image: `form-frames/dips/${i + 1}.webp`,
+      image: `form-frames/straight-arm-pulldown/${i + 1}.webp`,
     }));
     const view = await render(
-      <ExerciseRigDemo exerciseId="dips" name="Dips" />
+      // A lift with no video: one that has it mounts a single drawing.
+      <ExerciseRigDemo
+        exerciseId="straight-arm-pulldown"
+        name="Straight-Arm Pulldown"
+      />
     );
     expect(view.container.querySelectorAll("img")).toHaveLength(2);
     expect(drawLog).toHaveLength(0);
