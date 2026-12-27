@@ -112,7 +112,7 @@ import {
   unfiredFailures,
 } from "@/test/firestoreHarness";
 import { startOfLocalWeek } from "@/lib/dateHelpers";
-import { groupText } from "@/test/localeGrouping";
+import { group } from "@/test/localeGrouping";
 
 /** A minute into this week, and a day before it: derived from the clock
  *  so the unit-future and timezone runs see the same split. */
@@ -203,7 +203,7 @@ describe("someone else's profile", () => {
     ).toBeInTheDocument();
     expect(figure("sessions")).toBe("2");
     expect(figure("km run")).toBe("5.0");
-    expect(figure("kg lifted")).toBe(groupText(6420));
+    expect(figure("kg lifted")).toBe(group(6420));
     // Streaks stay private on Home, never shown as public pressure on profiles.
     expect(screen.queryByText(/-day streak/)).toBeNull();
     // Last week's run is listed but not counted.

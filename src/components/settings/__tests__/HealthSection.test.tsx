@@ -2,6 +2,7 @@
  * Settings → Health while Apple Health is still loading: no guess at a
  * state, no 0 and no "No steps yet" alert.
  */
+import { groupText } from "@/test/localeGrouping";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -185,7 +186,7 @@ describe("HealthSection", () => {
     };
     render(<HealthSection />);
     expect(screen.getByText("So far today")).toBeInTheDocument();
-    expect(screen.getByText((4200).toLocaleString())).toBeInTheDocument();
+    expect(screen.getByText(groupText(4200))).toBeInTheDocument();
   });
 
   it.each([

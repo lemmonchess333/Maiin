@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import AfterLogging from "../AfterLogging";
-import { group } from "@/test/localeGrouping";
+import { groupText } from "@/test/localeGrouping";
 
 const day = {
   calories: 1200,
@@ -48,7 +48,7 @@ describe("AfterLogging", () => {
       screen.getByText("600 kcal and 50g protein left after this")
     ).toBeInTheDocument();
     expect(
-      screen.getByText(`${group(1200)} → 600 kcal left`)
+      screen.getByText(`${groupText(1200)} → 600 kcal left`)
     ).toBeInTheDocument();
   });
 
@@ -58,7 +58,7 @@ describe("AfterLogging", () => {
     );
     expect(arcs()[0]).toEqual({ striped: true, from: 0.5, share: 0.5 });
     expect(
-      screen.getByText(`${group(1200)} left → 300 kcal over`)
+      screen.getByText(`${groupText(1200)} left → 300 kcal over`)
     ).toBeInTheDocument();
   });
 

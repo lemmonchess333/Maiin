@@ -15,7 +15,7 @@ vi.mock("@/hooks/useLiftUnit", () => ({ useLiftUnit: () => units.lift }));
 
 import { activityToFeedItem } from "@/lib/activityFeedItem";
 import { addLocalDays, startOfLocalWeek } from "@/lib/dateHelpers";
-import { groupText } from "@/test/localeGrouping";
+import { group, groupText } from "@/test/localeGrouping";
 import SharedTraining from "../SharedTraining";
 
 /** A minute into the Monday `weeksAgo` before this one, and `days` on. */
@@ -69,7 +69,7 @@ describe("SharedTraining", () => {
     back();
     expect(figure("sessions")).toBe("2");
     expect(figure("km run")).toBe("12.3");
-    expect(figure("kg lifted")).toBe(groupText(6420));
+    expect(figure("kg lifted")).toBe(group(6420));
     // One of each: how the week split between them.
     expect(screen.getByRole("img", { name: "1 lift and 1 run" })).toBeVisible();
     // Newest first, and each opens its own post.
@@ -94,7 +94,7 @@ describe("SharedTraining", () => {
     units.lift = "lbs";
     draw({ posts: [run("r", at(0), 16093.44), lift("w", at(0), 1000)] });
     expect(figure("mi run")).toBe("10.0");
-    expect(figure("lb lifted")).toBe(groupText(2205));
+    expect(figure("lb lifted")).toBe(group(2205));
     units.distance = "km";
     units.lift = "kg";
   });

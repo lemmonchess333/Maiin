@@ -1,11 +1,11 @@
-name: Candidate locale and shuffle checks
+name: Candidate number formatting checks
 on:
   push:
     branches: ["codex/release-testflight"]
 permissions:
   contents: read
 
-# Temporary rerun of the scheduled locale and order checks after test fixes.
+# Temporary copy of the repository’s scheduled and unsigned simulator checks.
 # No credentials, signing, publication, or deploy steps.
 jobs:
   unit-locale:
@@ -77,74 +77,3 @@ jobs:
         env:
           LANG: ${{ matrix.locale }}
           LC_ALL: ${{ matrix.locale }}
-
-  unit-shuffle:
-    runs-on: ubuntu-latest
-    # 25, as the unit job and unit-timezone: the suites run 11–15 minutes.
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        seed: [23, 5]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The parent too: variant-suite.mjs diffs against it.
-          fetch-depth: 2
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: "npm"
-      - run: npm ci
-      # Prove the flag still DOES something, before trusting a green
-      # suite — the `unit-locale` and `unit-future` jobs both learned
-      # this the same way. Measured on vitest 4.1.8:
-      # `--sequence.bogusOption=1` exits 0 and runs the suite normally,
-      # so an unknown sequence key is accepted in silence. If
-      # `--sequence.shuffle` were ever renamed, this job would keep
-      # passing as a second copy of `unit`.
-      #
-      # `scripts/shuffleOrderProbe.test.ts` records its own execution
-      # order from inside the run and writes it to a file. The first
-      # version of this step grepped the verbose reporter's console
-      # output instead: it worked locally, found NOTHING on the runner,
-      # and — because it hid stderr — printed the same `<nothing>` for
-      # "vitest never ran" as for "the orders matched". Hence a file,
-      # and an explicit exit-status check on each run.
-      - name: Confirm the shuffle took
-        run: |
-          set -o pipefail
-          for seed in 23 5; do
-            TROPOS_SHUFFLE_PROBE="$RUNNER_TEMP/order-$seed.txt" \
-              npx vitest run --sequence.shuffle --sequence.seed="$seed" \
-              scripts/shuffleOrderProbe.test.ts
-            if [ ! -s "$RUNNER_TEMP/order-$seed.txt" ]; then
-              echo "probe wrote nothing for seed $seed — vitest did not run"
-              exit 1
-            fi
-          done
-          echo "seed 23 order: $(tr '\n' ' ' < "$RUNNER_TEMP/order-23.txt")"
-          echo "seed  5 order: $(tr '\n' ' ' < "$RUNNER_TEMP/order-5.txt")"
-          if diff -q "$RUNNER_TEMP/order-23.txt" "$RUNNER_TEMP/order-5.txt" \
-            >/dev/null; then
-            echo "two seeds produced the SAME order — shuffle did not take,"
-            echo "so this job would report order-independence it never examined"
-            exit 1
-          fi
-      - name: Unit suite in shuffled order (seed ${{ matrix.seed }})
-        id: suite
-        run: node scripts/ci/variant-suite.mjs --sequence.shuffle --sequence.seed=${{ matrix.seed }}
-        env:
-          SUITE_MODE: full
-      # Same reasoning as the timezone leg: ~22 s riding an existing job
-      # rather than a fourth matrix entry. The functions suite shares one
-      # Firestore emulator across its files, which is exactly the shape
-      # of global mutable state this job exists to find — and nothing had
-      # ever run it in an order other than written.
-      - run: npm ci
-        if: ${{ steps.suite.outputs.functions != 'false' }}
-        working-directory: functions
-      - name: Functions suite in shuffled order (seed ${{ matrix.seed }})
-        if: ${{ steps.suite.outputs.functions != 'false' }}
-        run: npm test -- --sequence.shuffle --sequence.seed=${{ matrix.seed }}
-        working-directory: functions

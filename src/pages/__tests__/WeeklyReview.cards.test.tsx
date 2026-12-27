@@ -4,6 +4,7 @@
  * its lifts worked, and the week ahead. Everything the single scroll
  * carried is still here, one card at a time.
  */
+import { groupText } from "@/test/localeGrouping";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
   act,
@@ -280,7 +281,7 @@ describe("WeeklyReview — the recap as cards", () => {
     ).toBeInTheDocument();
     expect(card("Your week")).toHaveTextContent("2 lifts and 2 runs");
     expect(figure("sessions")).toHaveTextContent("4");
-    expect(figure("kg lifted")).toHaveTextContent((13280).toLocaleString());
+    expect(figure("kg lifted")).toHaveTextContent(groupText(13280));
     expect(figure("km run")).toHaveTextContent("11.0");
     expect(row("Longest run")).toHaveTextContent("Longest run6.2 km");
     expect(row("Food logged")).toHaveTextContent("5 of 7 days");

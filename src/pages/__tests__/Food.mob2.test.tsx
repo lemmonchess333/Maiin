@@ -2,6 +2,7 @@
  * The Food page's Mob2 wiring: what each new way in or out does once it is
  * on the page, rather than in its component alone.
  */
+import { groupText } from "@/test/localeGrouping";
 import {
   act,
   cleanup,
@@ -559,8 +560,7 @@ describe("Food — copy only the selected foods from a meal", () => {
     expect(screen.getByText("3 of 3 selected")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Apple / }));
     expect(screen.getByText("+455 kcal · 27 g protein")).toBeInTheDocument();
-    const projected =
-      (1615).toLocaleString() + " of " + (2200).toLocaleString() + " kcal";
+    const projected = `${groupText(1615)} of ${groupText(2200)} kcal`;
     expect(screen.getByText(/585 left/)).toHaveTextContent(projected);
     const log = screen.getByRole("button", { name: "Log 2 items" });
     fireEvent.click(log);
