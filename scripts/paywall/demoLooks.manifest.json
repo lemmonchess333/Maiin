@@ -15,7 +15,7 @@
     },
     "src/components/food/FoodRow.tsx": {
       "draws": "a meal's row in the food log",
-      "look": "70d7aea0a99735c9"
+      "look": "2ba405083c35004e"
     },
     "src/components/food/FoodTimeline.tsx": {
       "draws": "the food log's card and captions",

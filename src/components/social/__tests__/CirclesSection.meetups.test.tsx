@@ -57,6 +57,8 @@ vi.mock("@/components/social/CircleWeeklyFocusSheet", () => ({
 import CirclesSection from "../CirclesSection";
 
 const HOUR = 3_600_000;
+// The expected label and the async detail read can straddle a minute.
+const NEXT_START = Date.now() + 30 * HOUR;
 
 function summary({
   active = true,
@@ -103,7 +105,7 @@ function meetup(over: Partial<CircleMeetup> = {}): CircleMeetup {
     note: "Easy pace",
     paceGroups: null,
     repeat: null,
-    startsAt: Date.now() + 30 * HOUR,
+    startsAt: NEXT_START,
     timeZone: "Europe/London",
     going: ["maya"],
     createdAt: 1,

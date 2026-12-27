@@ -182,7 +182,7 @@ export default function WeekPreview({
           {onEdit ? (
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               aria-label="Edit week"
               onClick={onEdit}
             >
