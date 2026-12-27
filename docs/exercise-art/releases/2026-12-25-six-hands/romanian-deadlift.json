@@ -1,0 +1,141 @@
+{
+  "exerciseId": "romanian-deadlift",
+  "version": "anatomy-v3-2026-12-25-six-hands-v1",
+  "width": 1374,
+  "height": 1145,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T17:00:00+00:00",
+  "reference": {
+    "path": "form-frames/romanian-deadlift/3.webp",
+    "sha256": "fb7f9694447698da23dc9ee9987500c9d16a23634fd1836435e58d93fa92095a"
+  },
+  "cueSha256": "bb43f98a5892cf942c9989598da5e3376812a3f358289b9cab162bf7d6d467ff",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/romanian-deadlift/1.webp",
+      "sha256": "ecad6c889d991eebb9c21e8fb9a6ef7f1761f0c926ea3a268e87281841502dbf",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/romanian-deadlift/2026-12-25-hand/1.webp",
+        "sha256": "096769b43de68c313eab6b0afb0d6ff5b68dd5b668e17162d68c48f25485fb84"
+      }
+    },
+    {
+      "path": "form-frames/romanian-deadlift/2.webp",
+      "sha256": "06bf6dc584cfff4fb16cf3652f895f3845bdb4f4a9e0d570d9b73c4b479eb385",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/romanian-deadlift/2026-12-25-hand/2.webp",
+        "sha256": "59a6b5fb3f99e9b2d307af47788e0fdc16743f27bb4be9df2892c8ed433a72e7"
+      }
+    },
+    {
+      "path": "form-frames/romanian-deadlift/3.webp",
+      "sha256": "fb7f9694447698da23dc9ee9987500c9d16a23634fd1836435e58d93fa92095a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/romanian-deadlift/2026-12-25-hand/3.webp",
+        "sha256": "fbdf55c048eb9eebd269bc8214182cc057dfcda0df92024c17d85373fb3af6c2"
+      }
+    },
+    {
+      "path": "form-frames/romanian-deadlift/4.webp",
+      "sha256": "fb7f9694447698da23dc9ee9987500c9d16a23634fd1836435e58d93fa92095a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/romanian-deadlift/2026-12-25-hand/3.webp",
+        "sha256": "fbdf55c048eb9eebd269bc8214182cc057dfcda0df92024c17d85373fb3af6c2"
+      }
+    },
+    {
+      "path": "form-frames/romanian-deadlift/5.webp",
+      "sha256": "06bf6dc584cfff4fb16cf3652f895f3845bdb4f4a9e0d570d9b73c4b479eb385",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/romanian-deadlift/2026-12-25-hand/2.webp",
+        "sha256": "59a6b5fb3f99e9b2d307af47788e0fdc16743f27bb4be9df2892c8ed433a72e7"
+      }
+    },
+    {
+      "path": "form-frames/romanian-deadlift/6.webp",
+      "sha256": "ecad6c889d991eebb9c21e8fb9a6ef7f1761f0c926ea3a268e87281841502dbf",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/romanian-deadlift/2026-12-25-hand/1.webp",
+        "sha256": "096769b43de68c313eab6b0afb0d6ff5b68dd5b668e17162d68c48f25485fb84"
+      }
+    }
+  ],
+  "changes": [
+    "The near hand is drawn as his right hand seen from the back, with the thumb on the inside, towards the other hand. Its thumb was on the outside, by the near plate.",
+    "Everything else is the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah u used the right hand and mirrored for the left but this is wrong isn't it?",
+    "context": "25 December 2026. Said of the Decline Dumbbell Press. Every hand of every lift was then looked at finger by finger, and these six had the same kind of fault. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-09/romanian-deadlift.json",
+  "provenance": {
+    "method": "An enlarged cut-out of the hand redrawn by gemini-nano-banana-3 from a correct hand of that side elsewhere in the library, lined up on the bar and set back into the earlier drawing in code",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/romanian-deadlift.json"
+  }
+}

@@ -7,7 +7,8 @@
  * week number. Home then greets the return with Welcome back, Ease back in
  * put first: each lift 10% lighter on its own steps (one step at least, so
  * a small load comes down more), a set off this week's sessions, and each
- * lift climbing back a step a session to where it was.
+ * lift climbing back a step a session to where it was. A lift on the empty
+ * bar stays there and drops only the set.
  */
 import { test, expect } from "@playwright/test";
 import { emulatorActive } from "../helpers/emulator";
@@ -27,6 +28,7 @@ import {
 } from "../helpers/journey";
 import { fastForwardLift, finishLiftViaUi } from "../helpers/journeyLift";
 import { resetNodeClock } from "../helpers/nodeClock";
+import { BAR_KG, isBarbell } from "../../src/features/program/loadSteps";
 import type { ProgramState } from "../../src/features/program/programTypes";
 import { TABS, WELCOME_BACK } from "../../src/test/journeyScreens";
 
@@ -78,7 +80,10 @@ test("a light trainer, three weeks away, eases back in", async ({ page }) => {
         expect(state.weekNumber, "one week on the plan a calendar week").toBe(
           week
         );
-        await finishLiftViaUi(page, account!);
+        // From Home, which stays open between sessions: Train, behind it
+        // since last Monday, still holds that week as Start reaches it.
+        await finishLiftViaUi(page, account!, { startFromHome: week > 1 });
+        await openTab(page, TABS.home);
         const thursday = plusDays(monday, 3);
         await moveDay(page, thursday);
         await fastForwardLift(account!, thursday);
@@ -122,18 +127,23 @@ test("a light trainer, three weeks away, eases back in", async ({ page }) => {
 
       // Each loaded lift comes down 10% on its own steps, by at least one
       // step, keeps the weight it came from to climb back to, and has a set
-      // fewer this week.
+      // fewer this week. A light trainer's row starts on the empty bar, and
+      // there is nothing lighter to row (`lowerWithinKit`).
       await expect
         .poll(
           async () =>
             (await programme(account!.uid)).workouts.every((day, d) =>
               day.exercises.every((exercise, e) => {
                 const was = leftLoads.get(`${d}:${e}:${exercise.exerciseId}`);
+                if (!was) return true;
+                const onTheBar =
+                  isBarbell(exercise.exerciseId) && was.weight === BAR_KG;
                 return (
-                  !was ||
-                  (exercise.weight < was.weight &&
-                    exercise.lowered?.from === was.weight &&
-                    exercise.sets === Math.max(1, was.sets - 1))
+                  (onTheBar
+                    ? exercise.weight === was.weight && !exercise.lowered
+                    : exercise.weight < was.weight &&
+                      exercise.lowered?.from === was.weight) &&
+                  exercise.sets === Math.max(1, was.sets - 1)
                 );
               })
             ),

@@ -139,7 +139,7 @@ export default function RunNotesSheet({
                     variant={selected ? "sport" : "secondary"}
                     size="md"
                     aria-pressed={selected}
-                    className="flex-1 whitespace-nowrap"
+                    className="max-w-full flex-1 whitespace-nowrap"
                     onClick={() => {
                       haptic("light");
                       setRanAll((prev) =>

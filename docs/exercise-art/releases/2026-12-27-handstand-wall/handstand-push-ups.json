@@ -1,0 +1,141 @@
+{
+  "exerciseId": "handstand-push-ups",
+  "version": "anatomy-v3-2026-12-27-handstand-wall-v1",
+  "width": 569,
+  "height": 893,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-27T09:00:00+00:00",
+  "reference": {
+    "path": "form-frames/handstand-push-ups/1.webp",
+    "sha256": "ed8ab2aa39e35a209a1720317728b453450d8eb2248872c4f4642f501f2e2d02"
+  },
+  "cueSha256": "39c0006a2a422ab2cab810409e4e4e5bd73c5d7c3b2914caf6605f1902d5de99",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/handstand-push-ups/1.webp",
+      "sha256": "ed8ab2aa39e35a209a1720317728b453450d8eb2248872c4f4642f501f2e2d02",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/handstand-push-ups/2026-12-24-redraw/1.webp",
+        "sha256": "05838c3c81d5d083e038d7f973b6d29b8ce29d91e599a8ba92e73f674c7e9481"
+      }
+    },
+    {
+      "path": "form-frames/handstand-push-ups/2.webp",
+      "sha256": "ed8ab2aa39e35a209a1720317728b453450d8eb2248872c4f4642f501f2e2d02",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/handstand-push-ups/2026-12-24-redraw/1.webp",
+        "sha256": "05838c3c81d5d083e038d7f973b6d29b8ce29d91e599a8ba92e73f674c7e9481"
+      }
+    },
+    {
+      "path": "form-frames/handstand-push-ups/3.webp",
+      "sha256": "6f6aeba87134c0514e47501784c6afb17656fa9a8a8218fc3054f0b1bb92beb0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/handstand-push-ups/2026-12-27-wall/3.webp",
+        "sha256": "4577409f1e6ab339f511b3c941c66ec243d1954396ea864a72d47442e98df431"
+      }
+    },
+    {
+      "path": "form-frames/handstand-push-ups/4.webp",
+      "sha256": "ff531f743f2d5edd4cea3892dfd0791a5856494e6fce1da312009d2f6f16f247",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/handstand-push-ups/2026-12-27-wall/4.webp",
+        "sha256": "226b83d49afdc0756dbfeaf8c8c6d1d27a1077c6f83826f4f3de82d550f3b579"
+      }
+    },
+    {
+      "path": "form-frames/handstand-push-ups/5.webp",
+      "sha256": "80ef96a77922744ff7daff47f182112fbce18352d73555097550ba1dff9f4edf",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/handstand-push-ups/2026-12-27-wall/5.webp",
+        "sha256": "4bd9a7619abef6a381f9fb97e03ae1193fe21b23e11fc24e2f869572912564bc"
+      }
+    },
+    {
+      "path": "form-frames/handstand-push-ups/6.webp",
+      "sha256": "ed8ab2aa39e35a209a1720317728b453450d8eb2248872c4f4642f501f2e2d02",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/handstand-push-ups/2026-12-24-redraw/1.webp",
+        "sha256": "05838c3c81d5d083e038d7f973b6d29b8ce29d91e599a8ba92e73f674c7e9481"
+      }
+    }
+  ],
+  "changes": [
+    "The wall's edge above the heels is whole. It had pieces missing on the way down, at the bottom and on the way up.",
+    "Everything else is the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah do it continue till u run out of credits",
+    "context": "Said on 25 December 2026 of the moving lifts, and the credit was topped up on 27 December. The chips were found when this lift's video was made. The owner is shown the video, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/handstand-push-ups.json",
+  "provenance": {
+    "method": "The wall's near face, above the heel, set back in code from the first drawing, where it is whole",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/handstand-push-ups.json"
+  }
+}

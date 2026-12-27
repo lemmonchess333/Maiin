@@ -94,12 +94,14 @@ export function plannedAgain(rd: ScheduledRunDay): ScheduledRunDay {
   return { ...rest, status: "planned", completed: false };
 }
 
+export const NOT_THIS_WEEK = "Not this week";
+
 /** What a run off the week is called: "Not this week" for one taken out of
  *  a crowded week, "Skipped" for one skipped on the day. */
 export function skippedRunLabel(
   rd: ScheduledRunDay | null | undefined
-): "Not this week" | "Skipped" {
-  return rd && isNotThisWeek(rd) ? "Not this week" : "Skipped";
+): typeof NOT_THIS_WEEK | "Skipped" {
+  return rd && isNotThisWeek(rd) ? NOT_THIS_WEEK : "Skipped";
 }
 
 /**

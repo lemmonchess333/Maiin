@@ -1,0 +1,147 @@
+{
+  "exerciseId": "hammer-curl",
+  "version": "anatomy-v3-2026-12-25-colours-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-25T09:00:00+00:00",
+  "reference": {
+    "path": "form-frames/hammer-curl/1.webp",
+    "sha256": "5640f11230ac81c808d3547077da592d6b35df0f62e90c36dd7096725dc6e44d"
+  },
+  "cueSha256": "0c75d4573ea9208139fa4ee3a9bc07b29518ce82404da0a32e813b8e7782381b",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/hammer-curl/1.webp",
+      "sha256": "5640f11230ac81c808d3547077da592d6b35df0f62e90c36dd7096725dc6e44d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/hammer-curl/1.webp",
+        "sha256": "b4040f54ee8a8e4bfd02dd2867e085274386f6691084723d6cfd7aa62b701ebe",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/hammer-curl/2.webp",
+      "sha256": "91cf3980788d04434e62f98d60a067be9627b51f988072a285768f4378443f62",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/hammer-curl/2.webp",
+        "sha256": "45b0d3d5c202baac484a2d8de5a231b8b9de0a8a4bc69a8100ab079f7dac342e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/hammer-curl/3.webp",
+      "sha256": "411a85f324c8fa1e5fab08252e482ceb5723237c64c0ff3326dfec656694baaa",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/hammer-curl/3.webp",
+        "sha256": "6c0fd2525c0acd4f2d63bcb64a8b202f01905fda62ce475287bd13de05c48fa4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/hammer-curl/4.webp",
+      "sha256": "411a85f324c8fa1e5fab08252e482ceb5723237c64c0ff3326dfec656694baaa",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/hammer-curl/4.webp",
+        "sha256": "6c0fd2525c0acd4f2d63bcb64a8b202f01905fda62ce475287bd13de05c48fa4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/hammer-curl/5.webp",
+      "sha256": "91cf3980788d04434e62f98d60a067be9627b51f988072a285768f4378443f62",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/hammer-curl/5.webp",
+        "sha256": "45b0d3d5c202baac484a2d8de5a231b8b9de0a8a4bc69a8100ab079f7dac342e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/hammer-curl/6.webp",
+      "sha256": "5640f11230ac81c808d3547077da592d6b35df0f62e90c36dd7096725dc6e44d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/hammer-curl/6.webp",
+        "sha256": "b4040f54ee8a8e4bfd02dd2867e085274386f6691084723d6cfd7aa62b701ebe",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "With the arms down, the strip beside the biceps was a scatter of purple dots. It is one shape now, as it is halfway up.",
+    "Only colour changed: every line, the body and the equipment are the earlier drawing's."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Yeah do it continue till u run out of credits",
+    "context": "25 December 2026. The owner asked on 23 December for the purple to say how much a muscle is used, the same way throughout. Found by comparing the colours at both ends of each lift before paying for its video. The owner is shown the lift moving, and it goes live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-29/hammer-curl.json",
+  "provenance": {
+    "method": "Recoloured in code on the earlier drawing",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/hammer-curl.json"
+  }
+}
