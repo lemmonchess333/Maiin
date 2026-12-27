@@ -70,6 +70,23 @@ interface BottomSheetProps {
   children: ReactNode;
 }
 
+/**
+ * A tap on a question standing over the sheet is not a tap outside it.
+ * A finger's tap is told to the sheet once the finger lifts, and by then
+ * the question it answered has gone, so the sheet took it for a tap beside
+ * itself and closed too: "Edit" on a meal's high figure threw the meal
+ * away, and "Keep workout" left the workout. A mouse never showed it.
+ */
+function keepUnderDialog(event: {
+  detail: { originalEvent: Event };
+  preventDefault: () => void;
+}) {
+  const at = event.detail.originalEvent.target;
+  if (at instanceof Element && at.closest(OVER_A_SHEET)) event.preventDefault();
+}
+/** A dialog's panel, and the dim behind it (Dialog.tsx). */
+const OVER_A_SHEET = "[role=alertdialog], [role=dialog], [data-dialog-dim]";
+
 export function BottomSheet({
   open,
   onOpenChange,
@@ -133,6 +150,7 @@ export function BottomSheet({
              console warning; when a description IS supplied, vaul wires
              aria-describedby automatically and this spread adds nothing. */
           {...(description ? {} : { "aria-describedby": undefined })}
+          onPointerDownOutside={keepUnderDialog}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
             /* Full width on a phone, so its rows keep clear of the iPhone

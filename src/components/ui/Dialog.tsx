@@ -182,6 +182,7 @@ export function Dialog({
               overlayClassName
             )}
             role="presentation"
+            data-dialog-dim=""
             onClick={closeOnBackdrop ? onClose : undefined}
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}

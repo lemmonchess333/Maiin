@@ -17,8 +17,17 @@
  *     title row.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { useState } from "react";
+import {
+  render,
+  screen,
+  cleanup,
+  act,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { BottomSheet } from "../BottomSheet";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { BackDismissContext } from "@/lib/backDismiss";
 
 afterEach(cleanup);
@@ -33,14 +42,26 @@ describe("BottomSheet — editor Back handling", () => {
     const onBack = vi.fn();
     const onOpenChange = vi.fn();
     render(
-      <BackDismissContext.Provider value={{ register, dispatchBack: () => false }}>
-        <BottomSheet open onOpenChange={onOpenChange} onBack={onBack} title="Move a run">
+      <BackDismissContext.Provider
+        value={{ register, dispatchBack: () => false }}
+      >
+        <BottomSheet
+          open
+          onOpenChange={onOpenChange}
+          onBack={onBack}
+          title="Move a run"
+        >
           <p>Editor</p>
         </BottomSheet>
       </BackDismissContext.Provider>
     );
-    expect(register).toHaveBeenCalledWith(expect.any(Function), { sticky: true });
-    act(() => { back(); back(); });
+    expect(register).toHaveBeenCalledWith(expect.any(Function), {
+      sticky: true,
+    });
+    act(() => {
+      back();
+      back();
+    });
     expect(onBack).toHaveBeenCalledTimes(2);
     expect(onOpenChange).not.toHaveBeenCalled();
   });
@@ -53,11 +74,17 @@ describe("BottomSheet — editor Back handling", () => {
     });
     const onOpenChange = vi.fn();
     render(
-      <BackDismissContext.Provider value={{ register, dispatchBack: () => false }}>
-        <BottomSheet open onOpenChange={onOpenChange} title="Comments"><p>Body</p></BottomSheet>
+      <BackDismissContext.Provider
+        value={{ register, dispatchBack: () => false }}
+      >
+        <BottomSheet open onOpenChange={onOpenChange} title="Comments">
+          <p>Body</p>
+        </BottomSheet>
       </BackDismissContext.Provider>
     );
-    expect(register).toHaveBeenCalledWith(expect.any(Function), { sticky: false });
+    expect(register).toHaveBeenCalledWith(expect.any(Function), {
+      sticky: false,
+    });
     act(() => back());
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -242,5 +269,60 @@ describe("BottomSheet — keyboard avoidance", () => {
     const el = sheetEl();
     expect(el.style.bottom).toBe("");
     expect(el.style.maxHeight).toBe("");
+  });
+});
+
+/* 27 December 2026: "Edit" on a meal's high figure threw the meal away on a
+   phone, and "Keep workout" left the workout. A finger's tap reaches the
+   sheet on its click, when the question it answered has already gone. */
+describe("a finger's tap on a question over the sheet", () => {
+  function Asking({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+    const [asking, setAsking] = useState(true);
+    return (
+      <>
+        <BottomSheet open onOpenChange={onOpenChange} title="Quick add">
+          <input aria-label="Name" />
+        </BottomSheet>
+        <ConfirmDialog
+          open={asking}
+          overSheet
+          title="7,000 calories looks unusually high"
+          cancelLabel="Edit"
+          onCancel={() => setAsking(false)}
+          onConfirm={() => {}}
+        />
+      </>
+    );
+  }
+  const tap = (on: Element) => {
+    fireEvent.pointerDown(on, { pointerType: "touch" });
+    fireEvent.pointerUp(on, { pointerType: "touch" });
+    fireEvent.click(on);
+  };
+  /** The sheet listens for taps from the moment after it opens. */
+  const listening = () => act(() => new Promise((r) => setTimeout(r, 5)));
+
+  it.each([
+    ["its answer", () => screen.getByText("Edit")],
+    ["the dim behind it", () => document.querySelector("[data-dialog-dim]")!],
+  ])("leaves the sheet open: %s", async (_, on) => {
+    const onOpenChange = vi.fn();
+    render(<Asking onOpenChange={onOpenChange} />);
+    await listening();
+    tap(on());
+    await waitFor(() => expect(screen.queryByText("Edit")).toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("still closes the sheet when the tap is beside it", async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <BottomSheet open onOpenChange={onOpenChange} title="Quick add">
+        <p>Body</p>
+      </BottomSheet>
+    );
+    await listening();
+    tap(document.querySelector("[data-vaul-overlay]")!);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
