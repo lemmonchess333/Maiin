@@ -43,6 +43,10 @@ interface BottomSheetProps {
    *  announce it as the dialog's name. Pass `null` only if your
    *  body content includes its own labelled-by heading. */
   title: string | null;
+  /** Drawn in the header in place of the title, which stays its name: a
+   *  figure that has scrolled out of sight. No taller than the 44px close
+   *  button, so the header does not move as the two trade places. */
+  heading?: ReactNode;
   /** Optional description rendered via Drawer.Description (wired
    *  to aria-describedby by vaul). */
   description?: string;
@@ -100,10 +104,28 @@ export function SheetDisc({
   );
 }
 
+/**
+ * A tap on a question standing over the sheet is not a tap outside it.
+ * A finger's tap is told to the sheet once the finger lifts, and by then
+ * the question it answered has gone, so the sheet took it for a tap beside
+ * itself and closed too: "Edit" on a meal's high figure threw the meal
+ * away, and "Keep workout" left the workout. A mouse never showed it.
+ */
+function keepUnderDialog(event: {
+  detail: { originalEvent: Event };
+  preventDefault: () => void;
+}) {
+  const at = event.detail.originalEvent.target;
+  if (at instanceof Element && at.closest(OVER_A_SHEET)) event.preventDefault();
+}
+/** A dialog's panel, and the dim behind it (Dialog.tsx). */
+const OVER_A_SHEET = "[role=alertdialog], [role=dialog], [data-dialog-dim]";
+
 export function BottomSheet({
   open,
   onOpenChange,
   title,
+  heading,
   description,
   actions,
   maxHeight = "max-h-[85vh]",
@@ -181,6 +203,7 @@ export function BottomSheet({
              console warning; when a description IS supplied, vaul wires
              aria-describedby automatically and this spread adds nothing. */
           {...(description ? {} : { "aria-describedby": undefined })}
+          onPointerDownOutside={keepUnderDialog}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
             /* Full width on a phone, so its rows keep clear of the iPhone
@@ -230,10 +253,22 @@ export function BottomSheet({
                    title's longest word has no room beside them (large text
                    on a narrow phone). `items-end` is the top here. */
                 <div className="flex flex-wrap-reverse items-end gap-x-[8px] px-[16px] pb-2">
-                  <div className="min-w-0 max-w-full grow basis-[min-content] pt-2">
-                    <Drawer.Title className="text-h3 font-bold text-foreground break-words hyphens-auto">
+                  <div
+                    className={cn(
+                      "min-w-0 max-w-full grow basis-[min-content]",
+                      !heading && "pt-2"
+                    )}
+                  >
+                    <Drawer.Title
+                      className={
+                        heading
+                          ? "sr-only"
+                          : "text-h3 font-bold text-foreground break-words hyphens-auto"
+                      }
+                    >
                       {title}
                     </Drawer.Title>
+                    {heading}
                     {description ? (
                       <Drawer.Description className="text-xs text-muted-foreground mt-1">
                         {description}

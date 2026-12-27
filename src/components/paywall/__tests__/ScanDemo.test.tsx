@@ -332,11 +332,11 @@ describe("ScanDemo's Food page", () => {
     const page = foodPage();
     const rows = [...page.querySelectorAll<HTMLElement>("[data-demo-log-row]")];
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Greek yogurtSnacks · 16:2417g P · 12g C · 7g F180 kcal",
-      "Chicken & riceLunch · 13:1747g P · 80g C · 16g F650 kcal",
+      "Greek yogurt180 kcal · Snacks · 16:2417g P · 12g C · 7g F",
+      "Chicken & rice650 kcal · Lunch · 13:1747g P · 80g C · 16g F",
     ]);
     for (const row of rows) {
-      expect(row.className).toContain("px-3 py-2.5");
+      expect(row.className).toContain("py-3");
       expect(row.querySelector("img")?.className).toContain("size-12");
     }
   });
@@ -358,7 +358,7 @@ describe("ScanDemo's log, start to finish", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Reading your plate…")).toBeInTheDocument();
     expect(screen.getByText("Counting the macros…")).toBeInTheDocument();
-    expect(screen.getByText("Food log · 4 items")).toBeInTheDocument();
+    expect(screen.getByText("Today’s log")).toBeInTheDocument();
   });
 
   it("adds no heading to the page it sits on, moving or still", () => {

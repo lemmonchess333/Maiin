@@ -18,14 +18,14 @@ export default function MyFoodsRow({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left transition-opacity active:opacity-80"
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left transition-opacity active:opacity-80"
       >
         <BookOpen
-          className="size-4 shrink-0 text-nutrition-strong"
+          className="size-[20px] shrink-0 text-nutrition-strong"
           aria-hidden="true"
         />
-        <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">
-          My foods &amp; recipes
+        <span className="min-w-0 flex-1 text-base font-semibold text-foreground">
+          My foods and recipes
         </span>
         {count > 0 && (
           <span className="shrink-0 text-sm text-muted-foreground">
@@ -33,7 +33,7 @@ export default function MyFoodsRow({
           </span>
         )}
         <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground"
+          className="size-[20px] shrink-0 text-muted-foreground"
           aria-hidden="true"
         />
       </button>

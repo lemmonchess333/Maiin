@@ -1444,6 +1444,14 @@ select.ds-input:focus {
   );
   transition: opacity 160ms var(--ease-out);
 }
+:root[data-cover-tone="light"][data-cover] .ds-safe-top-occluder {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--background) / 0.9) 0%,
+    hsl(var(--background) / 0.9) calc(100% - 12px),
+    hsl(var(--background) / 0) 100%
+  );
+}
 :root[data-cover="top"] .ds-safe-top-occluder {
   opacity: 0;
 }
@@ -1492,7 +1500,8 @@ html[data-launch="light"] .launch-splash {
   display: block;
   height: calc(max(100vw, 100vh) * 0.111);
   width: auto;
-  color: hsl(var(--launch-mark));
+  color: var(--landing, hsl(var(--launch-mark)));
+  transition: color 240ms linear;
 }
 /* The mark's moving parts (LaunchSplash), each a layer of its own that
    only transform and opacity move, so the browser can run the motion off
@@ -1848,8 +1857,6 @@ html.launching [data-brand-mark] {
    screen, `--cover-left` and `--cover-right` out to its sides. */
 .photo-hero {
   --cover-ground: 240 10% 6%; /* the dark page, in both themes */
-  /* How far the photograph runs on below the hero, under the page. */
-  --cover-foot: 0px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1874,33 +1881,18 @@ html.launching [data-brand-mark] {
   z-index: -1;
   top: calc(-1 * var(--cover-top, 0px));
   right: calc(-1 * var(--cover-right, 0px));
-  bottom: calc(-1 * var(--cover-foot));
+  bottom: 0;
   left: calc(-1 * var(--cover-left, 0px));
   overflow: hidden;
   background-color: hsl(var(--cover-ground));
   pointer-events: none;
 }
 /* On the dark page the photograph fades into the page itself. On the light
-   one the page comes up over its foot with a round shoulder each side, as a
-   sheet does, so the page is one white-grey sheet and the photograph is what
-   is behind it. The photograph had round corners of its own at its foot,
-   which left it hanging above a page it never met. */
+   one it ends in a round foot, over the page (owner, 26 December 2026,
+   §14bd). */
 @media (max-width: 767px) {
-  :root:not(.dark) .photo-hero:not(.photo-hero--card) {
-    --cover-foot: 28px;
-  }
-  :root:not(.dark) .photo-hero:not(.photo-hero--card)::after {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    top: 100%;
-    right: calc(-1 * var(--cover-right, 0px));
-    left: calc(-1 * var(--cover-left, 0px));
-    /* 1px past the photograph's foot, so no dark line shows between. */
-    height: calc(var(--cover-foot) + 1px);
-    border-radius: 28px 28px 0 0;
-    background: hsl(var(--background));
-    pointer-events: none;
+  :root:not(.dark) .photo-hero:not(.photo-hero--card) > .photo-hero__photo {
+    border-radius: 0 0 28px 28px;
   }
 }
 /* On the dark page Home's session lends the page its colour (§14az): the
@@ -1987,7 +1979,7 @@ html.launching [data-brand-mark] {
   position: absolute;
   z-index: 1;
   inset: auto 0 0;
-  height: calc(var(--cover-words, 230px) + 150px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 150px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
@@ -2009,7 +2001,7 @@ html.launching [data-brand-mark] {
   );
 }
 .photo-hero--short > .photo-hero__photo::before {
-  height: calc(var(--cover-words, 230px) + 70px + var(--cover-foot, 0px));
+  height: calc(var(--cover-words, 230px) + 70px);
   background: linear-gradient(
     to bottom,
     hsl(var(--cover-ground) / 0) 0,
@@ -2017,6 +2009,57 @@ html.launching [data-brand-mark] {
     hsl(var(--cover-ground) / 0.84) 150px,
     hsl(var(--cover-ground)) 100%
   );
+}
+/* A daylight photograph, in the light theme (`DAYLIGHT`, homePhotos.ts): the
+   shades are white and the words the page's own dark. The words' shade is as
+   deep at the top of the facts as they need over a black vest, and white by
+   the numbers. `homePhotos.test.ts` measures both from these stops. */
+.photo-hero[data-daylight] {
+  --cover-ground: 0 0% 100%;
+}
+/* The hero is white, so a round button on it is the page's grey. */
+.photo-hero[data-daylight] .hero-look {
+  background: hsl(var(--muted));
+}
+.photo-hero[data-daylight] > .photo-hero__photo {
+  box-shadow:
+    0 1px 0 rgb(0 0 0 / 0.05),
+    0 14px 28px -20px rgb(24 24 44 / 0.35);
+}
+.photo-hero[data-daylight] > .photo-hero__photo::after {
+  height: calc(var(--safe-top) + 130px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.72) 0,
+    hsl(var(--cover-ground) / 0.6) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+.photo-hero[data-daylight] > .photo-hero__photo::before {
+  height: calc(var(--cover-words, 230px) + 120px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.3) 60px,
+    hsl(var(--cover-ground) / 0.7) 112px,
+    hsl(var(--cover-ground) / 0.88) 156px,
+    hsl(var(--cover-ground)) 240px
+  );
+}
+/* The page's header over one: its quiet words are a step darker, for the
+   photograph under them. */
+.on-daylight {
+  --muted-foreground: 240 4% 20%;
+  --color-muted-foreground: hsl(var(--muted-foreground));
+}
+/* While the plan is read there is no picture yet: a plain plate. */
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo {
+  background-color: hsl(var(--muted));
+  box-shadow: none;
+}
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo::before,
+.photo-hero[data-daylight][data-hero-pending] > .photo-hero__photo::after {
+  content: none;
 }
 .photo-hero__words {
   position: relative;
@@ -2255,6 +2298,8 @@ html.launching [data-brand-mark] {
   --color-lifting-strong: hsl(var(--lifting-strong));
   --color-lifting-fill: hsl(var(--lifting-fill));
   --color-lifting: hsl(var(--lifting));
+  --color-week-lift: hsl(var(--week-lift));
+  --color-week-run: hsl(var(--week-run));
   --color-nutrition: hsl(var(--nutrition));
   --color-nutrition-fill: hsl(var(--nutrition-fill));
   --color-nutrition-strong: hsl(var(--nutrition-strong));
@@ -2457,4 +2502,129 @@ html.launching [data-brand-mark] {
   .gps-search > span:nth-child(n) {
     inset: -76px;
   }
+}
+
+/* ─── LOAD THE BAR ──────────────────────────────────────────────
+   A bar and its plates, drawn as they are in a gym (owner, 26 December 2026,
+   DESIGN_DECISIONS §14bd). The paints are the colours competition plates are
+   painted, so they are not the app's and do not change with the theme, bar
+   the white and grey ones, which have to stand off a white card. */
+[data-plate-paint="red"] {
+  --plate: #d9505f;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="blue"] {
+  --plate: #5b86ee;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="yellow"] {
+  --plate: #e2b04a;
+  --plate-ink: #111111;
+}
+[data-plate-paint="green"] {
+  --plate: #4fb286;
+  --plate-ink: #ffffff;
+}
+[data-plate-paint="white"] {
+  --plate: #f4f4f8;
+  --plate-ink: #111111;
+  --plate-edge: #7f7f8c;
+}
+[data-plate-paint="grey"] {
+  --plate: #74747f;
+  --plate-ink: #ffffff;
+}
+.dark [data-plate-paint="white"] {
+  --plate: #dcdce4;
+  --plate-edge: rgb(0 0 0 / 0.35);
+}
+.dark [data-plate-paint="grey"] {
+  --plate: #8e8e99;
+}
+.plate-body {
+  fill: var(--plate);
+  stroke: var(--plate-edge, rgb(0 0 0 / 0.35));
+  stroke-width: 1;
+}
+.plate-number {
+  fill: var(--plate-ink);
+}
+.barbell .steel-1 {
+  stop-color: #6f6f7a;
+}
+.barbell .steel-2 {
+  stop-color: #f3f3f7;
+}
+.barbell .steel-3 {
+  stop-color: #c4c4cd;
+}
+.barbell .steel-4 {
+  stop-color: #7b7b86;
+}
+.barbell .steel-5 {
+  stop-color: #5d5d67;
+}
+.bar-edge {
+  stroke: rgb(0 0 0 / 0.4);
+  stroke-width: 0.5;
+}
+.bar-grip {
+  stroke: #33333b;
+  stroke-width: 0.7;
+  opacity: 0.3;
+}
+/* A plate to add: its colour as a ring, and a tint of it under the finger. */
+.plate-ring,
+.plate-ring:hover {
+  border: 4px solid var(--plate);
+  background-color: hsl(var(--card));
+  /* In px, as the ring is: "1.25" stays inside it at any text size. */
+  font-size: 15px;
+}
+:root:not(.dark) [data-plate-paint="white"].plate-ring {
+  border-color: #d9d9e1;
+  box-shadow:
+    0 0 0 1px var(--plate-edge),
+    inset 0 0 0 1px var(--plate-edge);
+}
+.plate-ring:active:active {
+  scale: 0.95;
+  background-color: color-mix(in srgb, var(--plate) 34%, hsl(var(--card)));
+}
+.plate-dot {
+  background-color: var(--plate);
+}
+:root:not(.dark) [data-plate-paint="white"].plate-dot {
+  box-shadow: inset 0 0 0 1.5px var(--plate-edge);
+}
+.bar-total {
+  font-size: calc(1rem + 43px);
+  line-height: 1;
+}
+/* A short phone keeps the plates to add on its first screen. */
+@media (max-height: 740px) {
+  .bar-total {
+    font-size: calc(1rem + 29px);
+  }
+  .barbell {
+    max-width: 268px;
+  }
+}
+@media (max-height: 740px) and (max-width: 374px) {
+  .barbell {
+    max-width: 236px;
+  }
+}
+
+/* A swap that stays in the plan: a thin lilac edge and a soft lilac fill
+   (owner, 26 December 2026, DESIGN_DECISIONS §14bd). */
+.swap-kept {
+  background-image: linear-gradient(
+    hsl(var(--lifting) / 0.1),
+    hsl(var(--lifting) / 0.1)
+  );
+  box-shadow: inset 0 0 0 1.5px hsl(var(--lifting) / 0.9);
+}
+.swap-kept-ink {
+  color: hsl(var(--lifting-strong));
 }

@@ -128,11 +128,12 @@ async function leaveAndResume(page: Page, routineId: string) {
   ).toBeVisible({ timeout: 20_000 });
   await page.goto(`routine/${routineId}`);
   const prompt = page.getByRole("dialog", {
-    name: "Resume workout?",
-    exact: true,
+    name: /^Resume .+\?$/,
   });
   await expect(prompt).toBeVisible({ timeout: 20_000 });
-  await prompt.getByRole("button", { name: "Resume", exact: true }).click();
+  await prompt
+    .getByRole("button", { name: "Resume workout", exact: true })
+    .click();
   await expect(prompt).toHaveCount(0);
 }
 
@@ -323,13 +324,15 @@ test("the Resume prompt contains keyboard navigation and prevents background set
     ).toBeVisible({ timeout: 20_000 });
     await page.goto(`routine/${owner.routineId}`);
     const prompt = page.getByRole("dialog", {
-      name: "Resume workout?",
-      exact: true,
+      name: /^Resume .+\?$/,
     });
     await expect(prompt).toBeVisible({ timeout: 20_000 });
-    await expect(prompt).toHaveAttribute("aria-modal", "true");
+    // Nothing behind it can be reached until it is answered.
     await expect(
-      prompt.getByRole("button", { name: "Resume", exact: true })
+      page.getByRole("button", { name: WORKOUT.close, exact: true })
+    ).toHaveCount(0);
+    await expect(
+      prompt.getByRole("button", { name: "Resume workout", exact: true })
     ).toBeFocused();
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -345,7 +348,7 @@ test("the Resume prompt contains keyboard navigation and prevents background set
         await settleImages(page);
         await settleFullPageHeight(page);
         const positions: unknown[] = [];
-        for (const name of ["Resume", "Start fresh"]) {
+        for (const name of ["Resume workout", "Discard workout…"]) {
           const button = prompt.getByRole("button", { name, exact: true });
           await button.scrollIntoViewIfNeeded();
           await expect(button).toBeVisible();

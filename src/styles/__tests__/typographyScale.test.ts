@@ -230,7 +230,7 @@ describe("typography scale contracts", () => {
     expect(found.sort()).toEqual([...ALLOWED].sort());
     // The stylesheet's one use is the title over a photograph: Home's,
     // Train's, a month's recap and a week's, with the week's name beside
-    // its photograph on Home (§14bd).
+    // its photograph on Home (§14be).
     const uses = readFileSync(
       resolve(srcRoot, "styles/components.css"),
       "utf8"

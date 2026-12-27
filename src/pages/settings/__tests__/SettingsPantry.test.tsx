@@ -96,7 +96,7 @@ describe("SettingsPantry", () => {
   it("lists the saved foods by name, each with its serving and figures", () => {
     renderPage();
     expect(
-      screen.getByRole("heading", { name: "My foods & recipes" })
+      screen.getByRole("heading", { name: "My foods and recipes" })
     ).toBeInTheDocument();
     const rows = screen
       .getAllByRole("button")

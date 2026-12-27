@@ -53,10 +53,11 @@ interface MacroColumnProps {
    * figure with its word beside it, then a thin bar. Three of them make
    * one row under the calorie wheel.
    *
-   * "tile" is the centred form on a card. "compact" is Home's food card's,
-   * beside the calorie ring: the name leads with a small icon, as the Water
-   * and Weight tiles under it do, then the figure, its word and the bar.
-   * The name was the last of five rows, 38 px under its number.
+   * "compact" is the row a size down, for Home's food card, beside the
+   * calorie ring (§14bd): the same line, so the two pages' macros read
+   * alike. It was centred, with "left" on a line of its own.
+   *
+   * "tile" is the centred form on a card.
    */
   size?: "tile" | "compact" | "row";
   /** When the calorie wheel beside/above already states "kcal logged",
@@ -74,16 +75,16 @@ type MacroSize = NonNullable<MacroColumnProps["size"]>;
 const figureClass = (size: MacroSize) =>
   cn(
     "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap",
-    size === "row"
-      ? "text-xl"
-      : size === "compact"
-        ? "text-xl mt-1.5"
-        : "text-2xl mt-2"
+    size === "tile"
+      ? "text-2xl mt-2"
+      : size === "row"
+        ? "text-xl"
+        : "text-xl max-[389px]:text-base"
   );
 const unitClass = (size: MacroSize) =>
   cn(
     "font-sans font-medium tracking-normal text-muted-foreground",
-    size === "tile" ? "text-base" : "text-sm"
+    size === "tile" ? "text-base" : size === "compact" ? "text-xs" : "text-sm"
   );
 const WORD_CLASS = "text-xs text-muted-foreground mt-0.5 lowercase";
 /** How far left a full-width fill sits to show `share` (0 to 1) of it. */
@@ -93,21 +94,22 @@ const barClass = (size: MacroSize) =>
     "relative w-full rounded-full overflow-hidden",
     /* The row's bar sits at the column's foot, so the three stay in line
        when one figure is long enough to put its word on a second line. */
-    size === "row"
-      ? "h-1 mt-auto"
-      : size === "compact"
-        ? "h-1.5 mt-2"
-        : "h-1.5 mt-2.5"
+    size === "tile" ? "h-1.5 mt-2.5" : "h-1 mt-auto"
   );
 const iconClass = (size: MacroSize) =>
-  size === "row"
-    ? "size-4"
-    : size === "compact"
-      ? "size-3.5 @max-[3.9em]:hidden"
-      : "size-6";
-/** Home's name line. The icon gives its room to the name in a column too
- *  narrow for both (a 320 pt phone, or larger text). */
-const COMPACT_NAME = "flex max-w-full items-center justify-center gap-1";
+  size === "row" ? "size-4" : size === "compact" ? "size-[14px]" : "size-6";
+/** The line's name, over its figure. */
+const nameClass = (size: MacroSize) =>
+  cn(
+    "flex min-w-0 items-center font-semibold text-foreground",
+    size === "compact" ? "gap-1 text-xs" : "gap-1.5 text-sm"
+  );
+const LINE_CLASS = "flex flex-wrap items-baseline gap-x-1";
+const lineWordClass = (size: MacroSize) =>
+  cn(
+    "text-muted-foreground lowercase whitespace-nowrap",
+    size === "compact" ? "text-xs" : "text-sm"
+  );
 
 /**
  * A tile's place while the day's meals are read: the tile's own lines in
@@ -120,6 +122,32 @@ export function MacroColumnPlaceholder({
   label: string;
   size?: Exclude<MacroSize, "row">;
 }) {
+  const grey = "ds-skeleton bg-muted dark:bg-muted/60";
+  if (size === "compact")
+    return (
+      <div
+        role="group"
+        aria-label={`${label} loading`}
+        className="flex w-full min-w-0 flex-1 flex-col"
+      >
+        <div aria-hidden="true" className="contents">
+          <span className={nameClass(size)}>
+            <span className={cn(grey, "shrink-0 rounded", iconClass(size))} />
+            <SkeletonText>{label}</SkeletonText>
+          </span>
+          <span className={cn(LINE_CLASS, "mt-0.5 pb-1.5")}>
+            <span className={figureClass(size)}>
+              <SkeletonText>00</SkeletonText>
+              <span className={cn(unitClass(size), "invisible")}>g</span>
+            </span>
+            <span className={lineWordClass(size)}>
+              <SkeletonText>left</SkeletonText>
+            </span>
+          </span>
+          <div className={cn(barClass(size), grey)} />
+        </div>
+      </div>
+    );
   return (
     <div
       role="group"
@@ -127,26 +155,7 @@ export function MacroColumnPlaceholder({
       className="flex min-w-0 flex-1 flex-col items-center text-center"
     >
       <div aria-hidden="true" className="contents">
-        {size === "compact" ? (
-          <span className={COMPACT_NAME}>
-            <span
-              className={cn(
-                "ds-skeleton shrink-0 rounded-md bg-muted dark:bg-muted/60",
-                iconClass(size)
-              )}
-            />
-            <SectionLabel>
-              <SkeletonText>{label}</SkeletonText>
-            </SectionLabel>
-          </span>
-        ) : (
-          <span
-            className={cn(
-              "ds-skeleton rounded-md bg-muted dark:bg-muted/60",
-              iconClass(size)
-            )}
-          />
-        )}
+        <span className={cn(grey, "rounded-md", iconClass(size))} />
         <div className="flex flex-col items-center">
           <p className={figureClass(size)}>
             <SkeletonText>00</SkeletonText>
@@ -156,17 +165,10 @@ export function MacroColumnPlaceholder({
             <SkeletonText>left</SkeletonText>
           </p>
         </div>
-        <div
-          className={cn(
-            barClass(size),
-            "ds-skeleton bg-muted dark:bg-muted/60"
-          )}
-        />
-        {size === "tile" && (
-          <SectionLabel className="mt-2">
-            <SkeletonText>{label}</SkeletonText>
-          </SectionLabel>
-        )}
+        <div className={cn(barClass(size), grey)} />
+        <SectionLabel className="mt-2">
+          <SkeletonText>{label}</SkeletonText>
+        </SectionLabel>
       </div>
     </div>
   );
@@ -186,8 +188,8 @@ export default function MacroColumn({
   size = "tile",
   showTargetWhenLogged = false,
 }: MacroColumnProps) {
-  const compact = size === "compact";
-  const row = size === "row";
+  /* Read from the left, the figure and its word on one line. */
+  const row = size !== "tile";
   const Icon = MACRO_ICON[macroKey];
   const framerReduce = useFramerReducedMotion();
   const reduce = framerReduce === true;
@@ -252,10 +254,9 @@ export default function MacroColumn({
   /* The tile's words as drawn, for the start of its name: the figure as
      `AnimatedNumber` settles on it, with its "g". */
   const figureWords = `${Math.round(displayValue).toLocaleString()}g`;
-  const shownWords =
-    row || compact
-      ? `${label} ${figureWords} ${displayLabel}`
-      : `${figureWords} ${displayLabel} ${label}`;
+  const shownWords = row
+    ? `${label} ${figureWords} ${displayLabel}`
+    : `${figureWords} ${displayLabel} ${label}`;
 
   // Food7 (audit #34 — calm the loudest screen): the macro hue lives ONLY
   // on the progress bar (the icon went grey on 28 November 2026, see the
@@ -438,19 +439,15 @@ export default function MacroColumn({
       data-macro-bar=""
       className={cn(barClass(size), "transition-opacity duration-300")}
       style={{
-        /* A compact tile sits on Home's card beside the calorie ring,
-           so its track is the ring's grey groove (CalorieRing's
-           COLOR_TRACK): one grey for "not yet" across the card. The
-           row sits on the page under the wheel and takes the same
-           groove; it is 4px of line, not a channel cut into a card,
-           so it has no inner shadow. */
-        background:
-          compact || row
-            ? "hsl(var(--muted-foreground) / 0.2)"
-            : "hsl(var(--muted))",
+        /* A line's track is the calorie wheel's grey groove beside it
+           (CalorieRing's COLOR_TRACK): one grey for "not yet". It is 4px
+           of line, not a channel cut into a card, so it has no inner
+           shadow. */
+        background: row
+          ? "hsl(var(--muted-foreground) / 0.2)"
+          : "hsl(var(--muted))",
         boxShadow: row ? undefined : "inset 0 1px 2px rgb(0 0 0 / 0.06)",
-        opacity:
-          barFillPct === 0 && overshootPct === 0 && !compact && !row ? 0.4 : 1,
+        opacity: barFillPct === 0 && overshootPct === 0 && !row ? 0.4 : 1,
       }}
     >
       {/* Each layer is the track's full width, slid in from the left
@@ -546,7 +543,7 @@ export default function MacroColumn({
               colour on its icon alone (Food7). 14px, the size of the
               page's other names; the tile's 12px caption under a bar was
               the smallest text on the screen's first third. */}
-          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+          <span className={nameClass(size)}>
             {icon}
             <span className="min-w-0 truncate">{label}</span>
           </span>
@@ -567,9 +564,9 @@ export default function MacroColumn({
             className="mt-0.5 pb-1.5"
           >
             {(swapped) => (
-              <span className="flex flex-wrap items-baseline gap-x-1">
+              <span className={LINE_CLASS}>
                 {figure(swapped)}{" "}
-                <span className="text-sm text-muted-foreground lowercase whitespace-nowrap">
+                <span className={lineWordClass(size)}>
                   <InlineNumerals>{displayLabel}</InlineNumerals>
                 </span>
               </span>
@@ -579,14 +576,7 @@ export default function MacroColumn({
         </>
       ) : (
         <>
-          {compact ? (
-            <span className={COMPACT_NAME}>
-              {icon}
-              <SectionLabel>{label}</SectionLabel>
-            </span>
-          ) : (
-            icon
-          )}{" "}
+          {icon}{" "}
           {/* The figure and its word snap together directionally on the
               left and logged switch, in step with the wheel (`SwapFade`). */}
           <SwapFade
@@ -612,7 +602,7 @@ export default function MacroColumn({
           </SwapFade>{" "}
           {bar}
           {/* The tile's name is a caption, in the grey of the lines above. */}
-          {!compact && <SectionLabel className="mt-2">{label}</SectionLabel>}
+          <SectionLabel className="mt-2">{label}</SectionLabel>
         </>
       )}
     </button>

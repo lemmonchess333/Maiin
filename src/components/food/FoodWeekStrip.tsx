@@ -51,11 +51,10 @@ function eatingLabel(day: FoodWeekDay): string {
  *
  * Today is its letter in a filled disc, as on Home's week
  * (`WeekDayLetter`; owner, 28 November 2026: the days readable at a
- * glance), where it was the bold letter alone. An earlier day in view has
- * an outline round its bar. Today in view has none: its disc and the
- * header's "Today" have said it, and a second mark 3px under the first
- * left 2.5px to the next bar where the others have 6. The letters and bars
- * are 14 px, as Home's are.
+ * glance), where it was the bold letter alone. The day in view has an
+ * outline round its bar, today as any other (owner, 26 December 2026,
+ * DESIGN_DECISIONS §14bd), so a tap on a day always moves the same mark.
+ * The letters and bars are 14 px, as Home's are.
  *
  * A day that has not come yet, or that the diary cannot open, is a faded
  * groove: at full strength an empty bar says nothing was logged, which is
@@ -121,7 +120,6 @@ function FoodWeekStrip({
                 "relative block h-3.5 w-full overflow-hidden rounded-full max-[359px]:w-[32px]",
                 !drawn && "opacity-45",
                 day.isSelected &&
-                  !day.isToday &&
                   "ring-[1.5px] ring-foreground ring-offset-[1.5px] ring-offset-background"
               )}
               style={{ background: GROOVE }}

@@ -17,7 +17,7 @@ import {
 } from "@/lib/recipeMath";
 import FigureField from "@/components/food/FigureField";
 import PortionFigures from "@/components/nutrition/PortionFigures";
-import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
+import AfterLogging from "@/components/nutrition/AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -212,7 +212,7 @@ export default function QuickMealPortionSheet({
           caloriesClassName={readoutTickClass}
         />
         {valid && (
-          <PortionLeftLine
+          <AfterLogging
             day={day}
             portion={{
               calories: recipeScaled

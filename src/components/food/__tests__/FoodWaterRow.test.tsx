@@ -61,7 +61,9 @@ describe("FoodWaterRow", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Add 250 ml" }));
-    expect(screen.getByText(/·/)).toHaveTextContent("+250 ml · 750 ml of 2 L");
+    expect(screen.getByText(line(/·/))).toHaveTextContent(
+      "+250 ml · 750 ml of 2 L"
+    );
     await act(async () => {
       await flushWater("u1");
     });
@@ -99,7 +101,7 @@ describe("FoodWaterRow", () => {
   it("says plainly once the target is met, with the bar full", async () => {
     seedFirestore({ [PATH]: { ml: 2500, targetMl: 2000 } });
     const { container } = render(<FoodWaterRow date={YESTERDAY} />);
-    expect(await screen.findByText(/reached/)).toHaveTextContent(
+    expect(await screen.findByText(line(/reached/))).toHaveTextContent(
       "2.5 L · 2 L reached"
     );
     const fill = container.querySelector("[data-water-bar] > span");

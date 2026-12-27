@@ -11,7 +11,7 @@ function Surface() {
   return (
     <div ref={setEl} data-testid="surface">
       <button>Log set</button>
-      {/* Open as it mounts, over everything: as "Resume workout?" is. */}
+      {/* Open as it mounts, over everything: as "Resume Push A?" is. */}
       {createPortal(
         <div role="dialog" data-testid="own-layer">
           <button>Resume</button>

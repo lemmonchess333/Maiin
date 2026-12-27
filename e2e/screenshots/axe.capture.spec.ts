@@ -62,7 +62,7 @@ const ACCEPTED: {
     rule: "color-contrast",
     screen: /^weekly-review-light$/,
     target: /items-baseline|\.text-xs\.shrink-0/,
-    why: "The review's header lies on its photograph (§14bd), a sibling axe does not find under it, so it reads the page's light ground. Measured on the picture the words are 8:1.",
+    why: "The review's header lies on its photograph (§14be), a sibling axe does not find under it, so it reads the page's light ground. Measured on the picture the words are 8:1.",
   },
 ];
 
@@ -526,7 +526,12 @@ test.describe("axe", () => {
     await open(page, "program", strip(/ in progress$/));
     await check(page, "train-in-progress-programme", found);
 
+    // The day's workout is still unfinished, so this one asks first.
     await page.goto("routine/rich-routine-push");
+    const other = page.getByRole("button", { name: "Start Push day" });
+    await sheetReady(page, other);
+    await check(page, "resume-or-start-another", found);
+    await other.click();
     await leaveAfterOneSet(page);
     await open(page, "", strip(/^Push day in progress$/));
     await check(page, "home-in-progress-routine", found);

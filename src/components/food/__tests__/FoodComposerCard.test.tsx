@@ -149,6 +149,21 @@ describe("FoodComposerCard — the camera at the end of the field", () => {
     expect(scan.parentElement!.contains(noMatches)).toBe(false);
   });
 
+  it("clears the words in one tap, and is there only while there are some", () => {
+    const { rerender, props } = renderComposer();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    const setNlInput = vi.fn();
+    rerender(
+      <FoodComposerCard
+        {...(props as any)}
+        nlInput="2 eggs"
+        setNlInput={setNlInput}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(setNlInput).toHaveBeenCalledWith("");
+  });
+
   it("send comes in before the camera when there is text, and the camera stays where it was", () => {
     /* The camera is the field's last control with or without text, so
        it never moves under a thumb: a tap meant for it cannot land on

@@ -433,17 +433,17 @@ function renderHome() {
   );
 }
 
-/** The week's count ("1 of 2 sessions this week"): the line above the
- *  segments, which the page says once. A week with one discipline says its lifts or runs here and nowhere else
- *  (Trim1 call 1). */
+/** The week's count ("1 of 2 sessions"): beside the card's heading, which
+ *  the page says once. A week with one discipline says its lifts or runs here
+ *  and nowhere else (Trim1 call 1). */
 function weekCount(): string {
-  expect(screen.getAllByText(/sessions? this\s+week/)).toHaveLength(1);
-  const line = screen.getByText(/sessions? this\s+week/);
+  const [line, ...others] = document.querySelectorAll("[data-week-count]");
+  expect(others).toHaveLength(0);
   return (line.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-/** A part of the line under the segments, as read ("Food logged 1 of 7
- *  days"); null when the week does not list it. */
+/** A part of the line under the segments, as read ("Food logged on 1
+ *  day"); null when the week does not list it. */
 function weekPart(key: "lifts" | "runs" | "food"): string | null {
   const part = document.querySelector(`[data-week-part="${key}"]`);
   return part ? (part.textContent ?? "").replace(/\s+/g, " ").trim() : null;
@@ -584,7 +584,7 @@ describe("Home — the date follows the clock", () => {
     ];
     pinClock(lateSunday);
     renderHome();
-    expect(weekCount()).toBe("1 of 2 sessions this week");
+    expect(weekCount()).toBe("1 of 2 sessions");
 
     act(() => {
       vi.setSystemTime(new Date(2026, 8, 28, 0, 0, 30));
@@ -592,7 +592,7 @@ describe("Home — the date follows the clock", () => {
     });
 
     // The new week has no session in it yet.
-    expect(weekCount()).toBe("0 of 2 sessions this week");
+    expect(weekCount()).toBe("0 of 2 sessions");
   });
 });
 
@@ -625,7 +625,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
       },
     ];
     renderHome();
-    expect(weekCount()).toBe("1 of 2 sessions this week");
+    expect(weekCount()).toBe("1 of 2 sessions");
   });
 
   it("shows a free runner's runs with no target to count against", () => {
@@ -634,7 +634,7 @@ describe("Home — the week's runs, as every screen counts them", () => {
     h.profile = profileWith({ 2: "run", 4: "run" });
     h.runs = [{ id: "r1", day: tuesday(), distance: 5000, duration: 1800 }];
     renderHome();
-    expect(weekCount()).toBe("1 session this week");
+    expect(weekCount()).toBe("1 session");
   });
 });
 
@@ -657,7 +657,7 @@ describe("Home — the week counts every day with food logged", () => {
     h.meals = [];
     h.mealsLoading = false;
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 0 of 7 days");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 
   it("has no food count while the meals are still loading", () => {
@@ -695,7 +695,7 @@ describe("Home — the week counts every day with food logged", () => {
       { id: "m4", date: wednesday(), calories: 300 },
     ];
     renderHome();
-    expect(weekPart("food")).toBe("Food logged 3 of 7 days");
+    expect(weekPart("food")).toBe("Food logged on 3 days");
   });
 });
 
@@ -814,8 +814,8 @@ describe("Home — a new account's first days", () => {
       createdAt: { toMillis: () => WEDNESDAY.getTime() },
     };
     renderHome();
-    expect(weekCount()).toBe("0 of 1 session this week");
-    expect(weekPart("food")).toBe("Food logged 0 of 5 days");
+    expect(weekCount()).toBe("0 of 1 session");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 });
 
@@ -916,7 +916,7 @@ describe("Home — the morning after a missed day", () => {
     ];
     renderHome();
     expect(document.querySelector("[data-home-moment]")).toBeNull();
-    expect(weekPart("food")).toBe("Food logged 0 of 7 days");
+    expect(weekPart("food")).toBe("No food logged yet");
   });
 });
 

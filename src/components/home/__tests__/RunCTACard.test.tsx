@@ -3,7 +3,7 @@
  * (`homePhotos.ts`): a tempo, intervals, a long run and a race each have
  * their own, and an easy or a free run takes one of the easy set.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import RunCTACard from "../RunCTACard";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
@@ -40,6 +40,11 @@ const photo = (container: HTMLElement) =>
   container.querySelector("img")?.getAttribute("src");
 
 describe("RunCTACard — the run's photograph", () => {
+  // The set is the dark theme's; the light one has bright partners for some
+  // (`SessionHero.photo.test.tsx`).
+  beforeEach(() => document.documentElement.classList.add("dark"));
+  afterEach(() => document.documentElement.classList.remove("dark"));
+
   it("distinguishes Home Start from Resume in the activation path", () => {
     const navigate = vi.fn();
     render(
@@ -72,7 +77,7 @@ describe("RunCTACard — the run's photograph", () => {
         }}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Resume Free run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume run" }));
     expect(trackHomeEvent).toHaveBeenCalledWith("home_card_tapped", {
       card: "today_run",
       action: "resume",

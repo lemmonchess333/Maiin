@@ -68,7 +68,7 @@ describe("fixed-type", () => {
   it("holds the app's own parts it draws, which measure in tokens", () => {
     for (const part of [
       "nutrition/PortionFigures",
-      "nutrition/PortionLeftLine",
+      "nutrition/AfterLogging",
       "food/CalorieRing",
       "food/FoodWeekStrip",
       "food/MacroColumn",

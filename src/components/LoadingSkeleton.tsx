@@ -733,12 +733,19 @@ export function FoodSkeleton({ header = true }: { header?: boolean }) {
         </div>
       </div>
       <Bar className="h-[52px] w-full rounded-xl" />
-      <SkelCard>
-        <Bar className="h-4 w-1/3" />
+      {/* The log: its name, then rows on the page. */}
+      <div>
+        <Bar className="h-6 w-28" />
         {Array.from({ length: 3 }).map((_, i) => (
-          <Bar key={i} className="h-12 w-full" />
+          <div key={i} className="flex items-center gap-3.5 py-3">
+            <Bar className="size-12 shrink-0 rounded-xl" />
+            <div className="flex-1 space-y-2">
+              <Bar className="h-4 w-2/3" />
+              <Bar className="h-3.5 w-1/2" />
+            </div>
+          </div>
         ))}
-      </SkelCard>
+      </div>
     </div>
   );
 }

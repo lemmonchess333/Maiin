@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { addLocalDays, localDateString } from "../dateHelpers";
 import {
   CARD_CUT,
+  DAYLIGHT,
   HOME_PHOTOS,
   liftBestPhoto,
   liftPhoto,
@@ -142,7 +143,7 @@ const css = readFileSync(
 /** A shade's stops in the stylesheet: how dark, and how far down. */
 function shade(selector: string): { alpha: number; px: number | null }[] {
   const block = new RegExp(
-    `\\n${selector.replace(/[.:]/g, "\\$&")} \\{([^}]*)\\}`
+    `\\n${selector.replace(/[.:[\]]/g, "\\$&")} \\{([^}]*)\\}`
   ).exec(css)?.[1];
   if (!block) throw new Error(`no ${selector} in components.css`);
   return [
@@ -243,7 +244,9 @@ function alphaAt(
   if (y < 0 || y > height) return 0;
   const at = stops.map((s) => ({ alpha: s.alpha, px: s.px ?? height }));
   const next = at.findIndex((s) => s.px >= y);
-  if (next <= 0) return at[0].alpha;
+  // Past the last stop it stays as it is there.
+  if (next === -1) return at[at.length - 1].alpha;
+  if (next === 0) return at[0].alpha;
   const [from, to] = [at[next - 1], at[next]];
   return (
     from.alpha +
@@ -333,9 +336,7 @@ describe("the words on them", () => {
     expect(briefFoot).toHaveLength(5);
     expect(css).toContain("--muted-foreground: 240 6% 88%;");
     expect(css).toContain("height: calc(var(--safe-top) + 170px);");
-    expect(css).toContain(
-      "height: calc(var(--cover-words, 230px) + 150px + var(--cover-foot, 0px));"
-    );
+    expect(css).toContain("height: calc(var(--cover-words, 230px) + 150px);");
   });
 
   it("draws the review's pages at the size measured here, with Home's shade", () => {
@@ -511,4 +512,88 @@ describe("the words on them", () => {
       }
     }
   );
+});
+
+/* ─── The bright ones, in the light theme ──────────────────────── */
+
+describe("a daylight photograph", () => {
+  const WELCOME = resolve(process.cwd(), "src/assets/welcome");
+  const days = [
+    ...new Map(Object.values(DAYLIGHT).map((day) => [day.src, day])).values(),
+  ];
+  const top = shade(".photo-hero[data-daylight] > .photo-hero__photo::after");
+  const foot = shade(".photo-hero[data-daylight] > .photo-hero__photo::before");
+  /** The light page's foreground and its quiet grey on a photograph
+   *  (`.on-daylight`). */
+  const ink = luminance([11, 11, 13]);
+  const quiet = luminance([49, 49, 53]);
+
+  it("stands in for a photograph of the set, and keeps the split's own", () => {
+    const set = new Set<string>(Object.values(HOME_PHOTOS).flat());
+    for (const dark of Object.keys(DAYLIGHT)) expect(set).toContain(dark);
+    // Every easy run and every pull day has one.
+    for (const dark of [...HOME_PHOTOS.easy, ...HOME_PHOTOS.pull])
+      expect(DAYLIGHT[dark]).toBeDefined();
+  });
+
+  it("reads the shades' stops from the stylesheet", () => {
+    expect(top).toHaveLength(3);
+    expect(foot).toHaveLength(5);
+    expect(css).toContain("height: calc(var(--safe-top) + 130px);");
+    expect(css).toContain("height: calc(var(--cover-words, 230px) + 120px);");
+    expect(css).toMatch(/\.on-daylight \{[^}]*--muted-foreground: 240 4% 20%;/);
+  });
+
+  it.each(days)("$src keeps the words on it readable", async ({ src, at }) => {
+    const { W, H, WORDS } = HOME;
+    const image = sharp(resolve(WELCOME, basename(src)));
+    const { width, height } = await image.metadata();
+    const w = W;
+    const h = Math.round((height! * W) / width!);
+    expect(h).toBeGreaterThan(H);
+    const down = Number(/ ([\d.]+)%$/.exec(at)![1]) / 100;
+    const { data } = await image
+      .resize(w, h)
+      .extract({
+        left: 0,
+        top: Math.round((h - H) * down),
+        width: W,
+        height: H,
+      })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const words = H - WORDS;
+    const lines: [string, number, number, number, number, number, number][] = [
+      ["the clock", ink, 4.5, 16, 34, 30, 90],
+      ["the date", ink, 4.5, 86, 108, 16, 112],
+      ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
+      ["the facts", ink, 4.5, words - 1, words + 22, 16, 360],
+      ["the title", ink, 3, words + 28, words + 88, 16, 330],
+      ["the numbers", ink, 4.5, words + 90, words + 140, 16, 300],
+    ];
+    for (const [what, colour, needs, y0, y1, x0, x1] of lines) {
+      const under: number[] = [];
+      for (let y = y0; y < y1; y += 1) {
+        const white = [
+          alphaAt(foot, WORDS + 120, y - (H - WORDS - 120)),
+          alphaAt(top, SAFE_TOP + 130, y),
+        ];
+        for (let x = x0; x < x1; x += 1) {
+          const i = (y * W + x) * 3;
+          under.push(
+            luminance(
+              [0, 1, 2].map((c) =>
+                white.reduce((v, a) => v * (1 - a) + 255 * a, data[i + c])
+              )
+            )
+          );
+        }
+      }
+      // The darkest fiftieth of what is under the line.
+      under.sort((a, b) => a - b);
+      const dark = under[Math.floor(under.length * 0.02)];
+      expect(contrast(colour, dark), what).toBeGreaterThanOrEqual(needs);
+    }
+  });
 });

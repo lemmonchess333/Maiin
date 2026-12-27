@@ -17,6 +17,7 @@ import MacroColumn, {
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
+import { handOffRing } from "@/lib/ringHandoff";
 
 /**
  * Home's food card: the Food page's calorie ring and macro tiles, side by
@@ -129,13 +130,21 @@ export default function TodayEnergy({
       })}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-foreground">Food</h2>
+        <h2 className="text-h3 font-bold">Food</h2>
         {/* The one way into the food log: nutrition-tinted, a full 44px
             target. The orange is the -strong step, not the identity: the
             identity is a fill colour and reads 2.77:1 as text here. */}
         <Link
           to={foodLogHref}
-          onClick={() => haptic()}
+          onClick={(e) => {
+            haptic();
+            handOffRing(
+              e.currentTarget
+                .closest("section")
+                ?.querySelector("[data-calorie-wheel]"),
+              { consumed: logged, target: tCal }
+            );
+          }}
           className={buttonClasses({
             variant: "nutrition-tinted",
             className: "rounded-full px-3.5 gap-1.5",
@@ -174,14 +183,14 @@ export default function TodayEnergy({
         </div>
       )}
       {!hideUnknownTotals && (
-        <div className="mt-3 flex items-center gap-2.5 @max-[18em]:flex-col">
+        <div className="mt-2.5 flex items-center gap-3 @max-[18em]:flex-col">
           {caloriesPending ? (
             <span
               role="status"
               aria-label="Today’s calories still loading"
               className="shrink-0"
             >
-              <Skeleton className="size-[104px] rounded-full" />
+              <Skeleton className="size-[112px] rounded-full" />
             </span>
           ) : (
             <CalorieRing
@@ -197,9 +206,9 @@ export default function TodayEnergy({
               ringDurationMs={600}
             />
           )}
-          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[18em]:w-full @max-[14em]:grid-cols-1">
+          <div className="grid min-w-0 flex-1 grid-cols-[auto_auto_auto] gap-x-2 gap-y-3 @max-[18em]:w-full @max-[14em]:grid-cols-1">
             {macros.map((m, idx) => (
-              <div key={m.key} className="@container flex min-w-0 py-1">
+              <div key={m.key} className="flex min-w-0 py-1">
                 {caloriesPending ? (
                   <MacroColumnPlaceholder size="compact" label={m.label} />
                 ) : (

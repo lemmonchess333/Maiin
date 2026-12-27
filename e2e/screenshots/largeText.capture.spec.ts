@@ -33,6 +33,9 @@
  * exercise picked.
  * And circuit mode: its picker, a circuit at work and at rest, its end
  * question and its finish.
+ * And the everyday sheets (DESIGN_DECISIONS §14bd): water, My foods and how
+ * much, over Food; Load the bar, with its warm-up sets open; the question
+ * about a workout left half done; and the one about today's swaps.
  *
  * And the training plan's week and all sessions: the plan page, its week
  * reset (as opened, and after a week that felt like a bit much) with the
@@ -161,13 +164,16 @@ test.describe("large text", () => {
     });
   });
 
-  /** Measures the screen as it stands at each text size, then resets. */
+  /** Measures the screen as it stands at each text size, then resets.
+   *  `within` is the part to measure: a sheet, where the screen behind it
+   *  is measured on its own. */
   async function measure(
     page: Page,
     screen: string,
     width: number,
     found: string[],
-    more?: (page: Page) => Promise<string[]>
+    more?: (page: Page) => Promise<string[]>,
+    within = "body"
   ) {
     for (const scale of SCALES) {
       await page.evaluate((s) => {
@@ -185,7 +191,7 @@ test.describe("large text", () => {
           );
       });
       const breaks = [
-        ...(await layoutBreaks(page, "body *", "html", IGNORE)),
+        ...(await layoutBreaks(page, `${within} *`, "html", IGNORE)),
         ...(await brokenWords(page, IGNORE)),
         ...(more ? await more(page) : []),
       ];
@@ -462,6 +468,115 @@ test.describe("large text", () => {
       } finally {
         await setTestUserTier("free");
       }
+
+      expect(found).toEqual([]);
+    });
+
+    test(`the everyday sheets at ${width}px`, async ({ page }) => {
+      test.setTimeout(420_000);
+      await sizeTo(page, { width, height, touch });
+      await signInAsTestUser(page);
+      const found: string[] = [];
+      const sheet = page.getByRole("dialog");
+      const measureSheet = async (screen: string) => {
+        await sheet.last().waitFor({ state: "visible", timeout: 20_000 });
+        await page.waitForTimeout(900);
+        await measure(page, screen, width, found, undefined, "[role=dialog]");
+      };
+      const food = async () => {
+        await page.goto("food");
+        await ready(page, page.getByRole("button", { name: "Enter manually" }));
+      };
+
+      await food();
+      await page.getByRole("button", { name: /^Water/ }).click();
+      await measureSheet("food-water");
+      await food();
+      await page.getByRole("button", { name: /^My foods/ }).click();
+      await measureSheet("food-my-foods");
+      // A food the app knows, typed alone: its tap asks how much.
+      await food();
+      await page.getByLabel("What did you eat").fill("oatmeal");
+      await page
+        .getByRole("button", { name: /^Oatmeal.*Choose portion$/ })
+        .first()
+        .click();
+      await measureSheet("food-how-much");
+
+      /** Opens the first day of the plan, from `from`, that `has` one. */
+      const logSet = page.getByRole("button", { name: /^Log (set|warm-up)\b/ });
+      const openDay = async (from: number, has = logSet) => {
+        for (let day = from; day < 7; day++) {
+          await page.goto(`program?day=${day}&start=1`);
+          const open = await has
+            .first()
+            .waitFor({ state: "visible", timeout: 6_000 })
+            .then(() => true)
+            .catch(() => false);
+          if (open) return day;
+        }
+        throw new Error("no day of the plan opened");
+      };
+
+      const plates = page.getByRole("button", { name: "Plate calculator" });
+      const day = await openDay(0, plates);
+      const weight = page.getByRole("spinbutton", { name: /weight$/ }).first();
+      await weight.fill("82");
+      await weight.blur();
+      await plates.first().click();
+      await measureSheet("load-the-bar");
+      await page.getByRole("button", { name: /^Warm-up sets/ }).click();
+      await measureSheet("load-the-bar-warm-ups");
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+
+      /* Swap the first lift, then do every set: Finish asks whether the
+         swap stays. Nothing here is saved. */
+      await page
+        .getByRole("button", { name: /^More for / })
+        .first()
+        .click();
+      await page.getByRole("button", { name: /^Swap for today/ }).click();
+      await page
+        .getByRole("button", { name: /^Swap for today: / })
+        .first()
+        .click();
+      await expect(sheet).toHaveCount(0);
+
+      // One set in, starting a workout again asks about this one.
+      await logSet.first().click();
+      await page.waitForTimeout(600);
+      await page.goto(`program?day=${day}&start=1`);
+      await sheet
+        .getByRole("button", { name: "Resume workout", exact: true })
+        .waitFor({ timeout: 20_000 });
+      await measureSheet("resume-workout");
+      await sheet
+        .getByRole("button", { name: "Resume workout", exact: true })
+        .click();
+      await logSet.first().waitFor({ timeout: 20_000 });
+
+      const save = page.getByRole("button", { name: "Save workout" });
+      for (let i = 0; i < 60 && !(await save.isVisible()); i++) {
+        for (const field of await page
+          .getByRole("spinbutton", { name: /weight$/ })
+          .all())
+          if ((await field.isEnabled()) && !(await field.inputValue()))
+            await field.fill("16");
+        for (const name of ["End rest", "Skip rest", "Got it", "Log it anyway"])
+          await page
+            .getByRole("button", { name, exact: true })
+            .first()
+            .click({ timeout: 100 })
+            .catch(() => {});
+        await logSet
+          .first()
+          .click({ timeout: 1_000 })
+          .catch(() => {});
+        await page.waitForTimeout(150);
+      }
+      await save.click();
+      await measureSheet("which-swaps-stay");
 
       expect(found).toEqual([]);
     });
@@ -1351,7 +1466,20 @@ test.describe("large text", () => {
       await ready(page, strip(/ in progress$/));
       await measure(page, "train-in-progress-programme", width, found);
 
+      // The day's workout is still unfinished, so this one asks first.
       await page.goto("routine/rich-routine-push");
+      const other = page.getByRole("button", { name: "Start Push day" });
+      await other.waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(900);
+      await measure(
+        page,
+        "start-another",
+        width,
+        found,
+        undefined,
+        "[role=dialog]"
+      );
+      await other.click();
       await leaveAfterOneSet();
 
       await page.goto("");

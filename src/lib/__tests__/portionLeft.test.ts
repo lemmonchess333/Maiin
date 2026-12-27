@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { portionLeftText, type DayBudget } from "../portionLeft";
+import { portionAfter, portionLeftText, type DayBudget } from "../portionLeft";
 import { group } from "@/test/localeGrouping";
 
 const day = (o: Partial<DayBudget> = {}): DayBudget => ({
@@ -58,5 +58,46 @@ describe("portionLeftText", () => {
         "left"
       )
     ).toBeNull();
+  });
+});
+
+describe("portionAfter", () => {
+  const lunch = { calories: 360, protein: 28 };
+
+  it("sets the day before the portion beside the day after it", () => {
+    expect(portionAfter(day(), lunch, "left")).toEqual({
+      figure: group(1240),
+      calories: `${group(1600)} → ${group(1240)} kcal left`,
+      protein: "62g protein left",
+    });
+    expect(portionAfter(day(), lunch, "eaten")).toEqual({
+      figure: group(1160),
+      calories: `800 → ${group(1160)} kcal logged`,
+      protein: "88g protein logged",
+    });
+  });
+
+  it("says left and over where the portion takes the day across", () => {
+    expect(
+      portionAfter(day({ calories: 2300, protein: 150 }), lunch, "left")
+    ).toEqual({
+      figure: "260",
+      calories: "100 left → 260 kcal over",
+      protein: null,
+    });
+    // Over already: one word says both.
+    expect(portionAfter(day({ calories: 2500 }), lunch, "left")?.calories).toBe(
+      "100 → 460 kcal over"
+    );
+  });
+
+  it("leaves out the day without an entry that is already in it", () => {
+    expect(portionAfter(day(), lunch, "left", false)?.calories).toBe(
+      `${group(1240)} kcal left`
+    );
+  });
+
+  it("says nothing without a calorie target", () => {
+    expect(portionAfter(day({ calorieTarget: 0 }), lunch, "left")).toBeNull();
   });
 });

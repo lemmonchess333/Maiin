@@ -51,6 +51,9 @@ interface DraftSetLog {
 export interface WorkoutDraft {
   dayIndex: number;
   dayName: string;
+  /** The day as Train names it in its week ("Pull B"), for the screens
+   *  outside the workout; absent for a routine and an empty workout. */
+  dayLabel?: string;
   setLogs: DraftSetLog[][];
   exerciseNotes: Record<number, string>;
   elapsedSeconds: number;
@@ -218,6 +221,13 @@ function pruneUserDrafts(uid: string): void {
 export function clearWorkoutDraft(uid: string): void {
   if (!uid) return;
   for (const key of keysWithPrefix(userKeyPrefix(uid))) remove(key);
+}
+
+/** Removes one unfinished workout from this phone, by its identity: the
+ *  person said to, from another workout's screen. */
+export function removeWorkoutDraft(uid: string, identity: string): void {
+  const key = storageKey(uid, identity);
+  if (!readDraftAt(key)?.completionPending) remove(key);
 }
 
 /**

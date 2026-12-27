@@ -258,11 +258,11 @@ describe("FoodWeekStrip — seven bars, on the page's margins", () => {
     expect(bar(/^Wednesday 30 September/)).not.toHaveClass("ring-foreground");
   });
 
-  it("marks today in view by its letter's disc alone, not twice", () => {
+  it("outlines the day in view, today as any other", () => {
     render(<FoodWeekStrip days={days()} onSelect={() => {}} />);
     const today = dayButton(/^Wednesday 30 September/);
     expect(today).toHaveAttribute("aria-pressed", "true");
-    expect(bar(/^Wednesday 30 September/)).not.toHaveClass("ring-foreground");
+    expect(bar(/^Wednesday 30 September/)).toHaveClass("ring-foreground");
   });
 
   it("fills with the page's one food orange, the wheel's", () => {

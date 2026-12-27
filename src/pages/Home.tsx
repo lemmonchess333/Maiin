@@ -112,6 +112,7 @@ import Avatar from "@/components/Avatar";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import WeekStrip from "@/components/home/WeekStrip";
 import WeekSessions from "@/components/home/WeekSessions";
+import DotPair from "@/components/ui/DotPair";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { Card } from "@/components/ui/Card";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -196,7 +197,7 @@ const RunReturnSheet = lazyRetry(
 );
 
 /** A plain week's card, in px: its place before this phone has drawn one. */
-const WEEK_CARD_HEIGHT = 211;
+const WEEK_CARD_HEIGHT = 182;
 
 export default function Home() {
   const { user, profile, updateProfile, refreshProfile } = useAuth();
@@ -1488,35 +1489,22 @@ export default function Home() {
          app's first page, small, and is where the launch animation sets
          its mark down. */
       eyebrow={
-        <span className="inline-flex flex-wrap items-center gap-x-[calc(0.375rem+0.49em)]">
-          {/* The mark and the date hold together too: where the row is too
-              short for both, the week goes under them or the streak and
-              avatar do, and the mark never stands on a line alone. */}
-          <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
-            <BrandMark />
-            {/* The date holds together ("Mon 23 Nov"): at large text the
-              header row wraps the streak and avatar under it instead of
-              stacking the date a word to a line beside them. The dot hangs
-              in the gap after it (0.49em is the dot and its space), so a
-              long kicker ("Recovery week 1 of 4") that takes the next line
-              never starts with one, and the date takes no more room. */}
-            <span className="relative whitespace-nowrap">
+        <DotPair
+          /* The mark and the date hold together, and each stays whole: at
+             large text the row wraps the streak and avatar under it, or the
+             week under the date, and never a word of the date alone. */
+          first={
+            <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
+              <BrandMark className="text-foreground" />
               <span className="font-bold text-foreground">
                 {formatShortWeekdayDayMonth(today)}
               </span>
-              {headerKicker && (
-                <span aria-hidden="true" className="absolute left-full ml-1.5">
-                  ·
-                </span>
-              )}
             </span>
-          </span>
-          {headerKicker && (
-            <span>
-              <InlineNumerals>{headerKicker}</InlineNumerals>
-            </span>
-          )}
-        </span>
+          }
+          second={
+            headerKicker && <InlineNumerals>{headerKicker}</InlineNumerals>
+          }
+        />
       }
       title="Today"
       titleHidden
@@ -1702,7 +1690,7 @@ export default function Home() {
                     size: "compact",
                     tone: "flat",
                     padded: false,
-                    className: "space-y-2 px-4 pt-3.5 pb-3",
+                    className: "space-y-3 px-4 pt-4 pb-3.5",
                   })}
                 >
                   {homeMoment && (
@@ -1732,7 +1720,7 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Hidden when
                   neither renders anything so no orphan hairline divider sits
                   at the bottom of the week card. */}
-                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
+                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-3">
                     {!homeMoment && (
                       <SectionErrorBoundary sectionName="week-summary">
                         <WeekSummary
@@ -1876,7 +1864,7 @@ export default function Home() {
           {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
           <m.div variants={pageItemVariant} className="@container">
-            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
+            <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-3 items-stretch">
               <SectionErrorBoundary sectionName="water">
                 <WaterCard
                   compact

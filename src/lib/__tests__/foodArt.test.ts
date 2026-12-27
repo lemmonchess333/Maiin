@@ -7,11 +7,30 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { emptyDiaryLine, foodArtKindFor, foodArtUrl } from "../foodArt";
+import {
+  emptyDiaryLine,
+  foodArtKindFor,
+  foodArtUrl,
+  logHeading,
+} from "../foodArt";
 import { FOOD_ART, type FoodArtKind } from "../foodArt.data";
 
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const repoFile = (path: string) => readFileSync(resolve(process.cwd(), path));
+
+describe("logHeading", () => {
+  const today = "2026-12-27"; // a Sunday
+  it.each([
+    [today, "Today’s log"],
+    ["2026-12-26", "Saturday’s log"],
+    ["2026-12-21", "Monday’s log"],
+    // A week back is another Sunday, so the date says which.
+    ["2026-12-20", "Log for Sun 20 Dec"],
+    ["2026-12-28", "Log for Mon 28 Dec"],
+  ])("heads %s", (date, words) => {
+    expect(logHeading(date, today)).toBe(words);
+  });
+});
 
 describe("emptyDiaryLine", () => {
   it("never heads the diary with 'No … yet'", () => {

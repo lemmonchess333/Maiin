@@ -51,8 +51,8 @@ would want.
 
 - [ ] **A real week's suggestions make sense.** On an account with seven
       or more days of food logged, open Food late in a day with 150 kcal
-      or more left. Passing: "What fits the rest of today" is under the
-      diary, and never on the page with "Your usual", its list holds foods you
+      or more left. Passing: "What fits today?" is under the meal
+      box, and never on the page with "Your usual", its list holds foods you
       really eat at portions you would really have, none already logged
       today, and Log adds the food at that portion with an Undo toast.
 - [ ] **It stays out of the way.** Passing: no row on a morning with
@@ -692,7 +692,7 @@ figure and line, the session's own segment filling in once from the left
 with Home's counts and "Next: …" as their caption (`FinishWeek`, read once
 after the save by `useSessionWeek`). The weekly review's bars, which rose once
 the same way, went on 26 December 2026: its first page is a photograph
-with the week's figures and sessions (§14bd). The unit tests drive both on jsdom and the
+with the week's figures and sessions (§14be). The unit tests drive both on jsdom and the
 captures were WebKitGTK; only a phone shows the motion's cost.
 
 - [ ] **The segment fills at 60 Hz.** On an iPhone, save a lift. Passing:
@@ -1520,24 +1520,24 @@ confirm the triggers, the indexes and the share sheet.
 
 ## A routine's workout under way (2026-10-25)
 
-A saved routine's workout left with a set done is offered on Home and
-Train ("In progress · Arms · 3 sets · 12:40", Resume), and Resume opens
-the routine's page carrying on without asking. It is offered only while
+A saved routine's workout left with a set done is offered on Home (its
+hero: "In progress", the routine, the next set, Resume) and on Train's
+strip, and Resume opens the routine's page carrying on without asking. It is offered only while
 the routine still builds the same session, which the app learns by
 following that routine's document. The unit suite covers the rules and
 the page; these need a phone and a second device.
 
 - [ ] **Resume from Home, on an iPhone.** Start a routine from Train,
-      tick a set, close it. Passing: Home shows the strip with the
-      routine's name, the sets done and the time; Resume opens the
-      routine with the set ticked and no "Resume workout?" question;
-      Train's lift tab shows the same strip at its top.
+      tick a set, close it. Passing: Home's hero shows the routine's name,
+      the set to go back to, the sets done and the time; Resume opens the
+      routine with the set ticked and no question first; Train's lift tab
+      shows its strip at the top.
 - [ ] **Deleted on another device.** With a routine's workout kept on
       phone A, delete the routine on device B. Passing: within a few
       seconds, A's Home and Train stop offering it, without reopening
       the app.
 - [ ] **Offline in the gym.** In airplane mode, close a routine's workout
-      with a set done and open Home. Passing: the strip shows (the
+      with a set done and open Home. Passing: the hero offers it (the
       routine was read on this phone when it was started), and Resume
       opens the workout.
 
@@ -1553,8 +1553,8 @@ are below.
       back and forward swipes off, and the app does not turn them on, so
       swiping in from the left edge during a workout with a set done
       should do nothing. Passing: nothing happens; or, if the swipe does
-      go back, "Workout kept" shows once and Home's In progress strip
-      offers the workout.
+      go back, "Workout kept" shows once and Home's hero offers the
+      workout.
 - [ ] **The edge swipe in Safari on an iPhone.** In the web build, on
       Train with a set done, swipe back from the left edge. Passing: the
       workout closes to Train, "Workout kept · Resume it from Home or
@@ -9524,7 +9524,47 @@ what only an iPhone outdoors, or two real accounts, can answer.
       the zone's size are each read with what they do; what happened after an
       answer is spoken once; the page finding GPS says when it is found.
 
-## Home's word for the person, and the week told full screen (§14bd, 26 December 2026)
+## The everyday screens, the fourth group (§14bd, 26 December 2026)
+
+Home, a workout under way, Food, Load the bar and Which swaps stay. Built and
+checked in a browser; these are what only a phone in a hand can answer.
+
+- [ ] **Home in light, outdoors.** On an easy run day and on a pull day, in the
+      light theme. Passing: the photograph is a daylight one, its words and the
+      phone's own clock are dark and easy to read in the sun, and coming back
+      from another tab never flashes the clock the wrong colour.
+- [ ] **A workout under way.** Do half a workout, press the home button, wait ten
+      minutes and open Tropos. Passing: Home's hero says In progress with the set
+      you were on and the right count; Resume opens on that set with no question.
+      Then start a different day from Train. Passing: the sheet names the first
+      workout; Discard asks before it deletes.
+- [ ] **Home's ring into Food's.** Scroll Home to its food card and tap Log food,
+      ten times, quickly and slowly. Passing: the ring grows into Food's in one
+      move, never two rings, never a jump at the end.
+- [ ] **Logging on a poor signal.** Log four foods in a row with one bar of
+      signal. Passing: each appears at once and stays; the calories left only
+      ever go down.
+- [ ] **The food rows under a thumb.** Swipe a meal left and right, tap +, and
+      scroll fast with a thumb on the rows. Passing: a swipe never opens the
+      meal, a scroll never swipes, and the bin asks nothing but offers Undo.
+- [ ] **Load the bar beside a real bar.** For a working set, load what the sheet
+      draws. Passing: the plates and their order match the rack's, each tap has a
+      light haptic and reaching the set's weight a stronger one; after the set,
+      "Add 2.5 kg each side" is true of the bar in front of you.
+- [ ] **Which swaps stay.** Swap two lifts, finish, untick one. Passing: next
+      time that day comes round it has the kept one at the weight the question
+      said, and the planned lift where the other was. Do it again and close the
+      question with its X: the workout is saved and the plan is as it was.
+- [ ] **A question over a sheet, with a thumb.** Quick add 7,000 kcal on Food and
+      tap Log, then Edit. Passing: the question goes and what you typed is still
+      there. The same with "Edit" on a new food and on a recipe, a workout's
+      "Keep workout", and a tap on the dimmed screen round the question.
+- [ ] **VoiceOver on the five.** Passing: the week card reads as one sentence; the
+      hero says the set to go back to; a food row reads its name, then its + and
+      bin; the bar reads as its plates and weight; each swap reads as a tick box
+      with both names.
+
+## Home's word for the person, and the week told full screen (§14be, 26 December 2026)
 
 The missed day, the week's review and the day after a first or a best. Walked in
 a browser through eight weeks of one account; these need a phone and real days.

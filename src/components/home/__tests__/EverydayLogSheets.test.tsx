@@ -437,6 +437,45 @@ describe("weight sheet — what changed since last time", () => {
   });
 });
 
+describe("WaterSizeSheet — the day it is for", () => {
+  const drink = { id: "d1", ml: 500, at: new Date(2026, 9, 2, 8, 5).getTime() };
+  const show = (date?: string) =>
+    render(
+      <WaterSizeSheet
+        open
+        onClose={vi.fn()}
+        onLog={vi.fn()}
+        totalMl={500}
+        targetMl={2000}
+        drinks={[drink]}
+        onRemoveDrink={vi.fn()}
+        date={date}
+      />
+    );
+
+  it("names a past day, over the total and over its drinks", () => {
+    // Food opens past days too. It said "Today’s drinks" over yesterday's.
+    show("2026-10-02");
+    expect(
+      screen.getByRole("dialog", { name: "Water · Fri 2 Oct" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Drinks on Fri 2 Oct" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/today/i)).toBeNull();
+  });
+
+  it.each([undefined, localDateString()])("says today for today", (date) => {
+    show(date);
+    expect(
+      screen.getByRole("dialog", { name: "Water today" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Today’s drinks" })
+    ).toBeInTheDocument();
+  });
+});
+
 describe("WeightLogSheet — the sheet says what it does, once", () => {
   /* Owner feedback from a device: "should just say log not save and
      remove. Purple outline around the kg also looks a shit, isn't

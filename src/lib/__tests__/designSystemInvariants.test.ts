@@ -441,7 +441,7 @@ describe("DS ratchets — surface-level drift", () => {
   // (`AnswerRows`, §14bc), which no Button holds.
   // 219 → 221: Home's line for the person, the whole row the control as the
   // badge and recap rows are, and "Go easier today", an underlined link in
-  // the hero (§14bd, 26 December 2026).
+  // the hero (§14be, 26 December 2026).
   const RAW_BUTTON_BASELINE = 221;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(

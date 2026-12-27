@@ -7,6 +7,7 @@ import type { Workout } from "./savedWorkouts";
 import type { SavedRun } from "./savedRuns";
 import type { Meal } from "@/hooks/useMeals";
 import { runTitle } from "./runLabels";
+import { workoutTitle } from "./workoutLabels";
 
 export interface TrainingTimelineSession {
   id: string;
@@ -22,8 +23,6 @@ export interface TrainingTimelineSession {
   distanceM?: number;
   /** Number of exercises logged (lifts only). */
   exerciseCount?: number;
-  /** The lead lift, whose drawing is the row's picture (lifts only). */
-  leadExerciseId?: string;
   /** Saved from a circuit, so it is drawn as one. */
   circuit?: true;
 }
@@ -61,13 +60,11 @@ export function workoutToTimelineSession(
   const exerciseCount = Array.isArray(workout.exercises)
     ? workout.exercises.length
     : 0;
-  const lead = exerciseCount > 0 ? workout.exercises[0] : undefined;
-  const leadExerciseId =
-    workout.format === "circuit"
-      ? undefined
-      : lead?.exerciseId || lead?.exerciseName || undefined;
-  const title =
-    workout.format === "circuit"
+  /* The name it has everywhere else ("Push A"), and for one saved without a
+     name, its first exercise. */
+  const title = workout.notes?.trim()
+    ? workoutTitle(workout)
+    : workout.format === "circuit"
       ? "Circuit workout"
       : exerciseCount > 0 && workout.exercises[0]?.exerciseName
         ? exerciseCount === 1
@@ -94,7 +91,6 @@ export function workoutToTimelineSession(
         : 0,
     ...(durationMinutes !== undefined ? { durationMinutes } : {}),
     ...(exerciseCount > 0 ? { exerciseCount } : {}),
-    ...(leadExerciseId ? { leadExerciseId } : {}),
     ...(workout.format === "circuit" ? { circuit: true } : {}),
   };
 }

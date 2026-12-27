@@ -6,7 +6,7 @@ import { OFF_CREDIT } from "@/lib/offNutrition";
 import { parseAmount } from "@/lib/mealPortion";
 import PortionAmountField from "./PortionAmountField";
 import PortionFigures from "./PortionFigures";
-import PortionLeftLine from "./PortionLeftLine";
+import AfterLogging from "./AfterLogging";
 import type { DayBudget } from "@/lib/portionLeft";
 
 interface Props {
@@ -23,6 +23,8 @@ interface Props {
      *  to "100g"). Renders the warning banner so the user knows
      *  to confirm their actual portion before confirming. */
     unitConfidence?: "high" | "low";
+    /** One of the app's own foods: no Open Food Facts credit. */
+    known?: true;
   } | null;
   open: boolean;
   onClose: () => void;
@@ -127,7 +129,7 @@ export function ServingSizeDrawer({
             fat: food.fat * previewServings,
           }}
         />
-        <PortionLeftLine
+        <AfterLogging
           className="mt-3"
           day={day}
           portion={{
@@ -158,12 +160,13 @@ export function ServingSizeDrawer({
           Log food
         </Button>
 
-        {/* The food is an Open Food Facts search result (Food opens this
-            sheet for nothing else), and the database's licence (ODbL)
+        {/* An Open Food Facts search result: the database's licence (ODbL)
             asks for a credit wherever its data is shown. */}
-        <p className="mt-3 text-center text-micro text-muted-foreground">
-          {OFF_CREDIT}
-        </p>
+        {!food.known && (
+          <p className="mt-3 text-center text-micro text-muted-foreground">
+            {OFF_CREDIT}
+          </p>
+        )}
       </div>
     </BottomSheet>
   );
