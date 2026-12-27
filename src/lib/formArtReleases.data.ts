@@ -534,8 +534,8 @@ export const FORM_ART_RELEASES: Record<string, FormArtRelease> = {
   },
   "handstand-push-ups": {
     status: "owner-released-with-findings",
-    folder: "2026-12-24",
-    version: "anatomy-v3-2026-12-24-redraw-v1",
+    folder: "2026-12-27-handstand-wall",
+    version: "anatomy-v3-2026-12-27-handstand-wall-v1",
     width: 569,
     height: 893,
     reference: 1,

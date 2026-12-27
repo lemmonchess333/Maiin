@@ -157,6 +157,8 @@ the owner looks at each batch moving before the next one is paid for.
 | 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | 27, seven redone             | $5.67 |
 | 3, 25 December 2026 | Cable Lateral Raise, Smith Machine Squat, Barbell Floor Press, Dumbbell Flyes, Cable Crossover, Machine Chest Fly, Spider Curl, Tricep Kickback, Reverse Flyes, Sumo Deadlift, Zercher Squat, Landmine Squat, Seated Leg Curl                                                                                                                                                                                                                                                                                                                                                                                                                                | 40, twelve redone or refused | $8.40 |
 | 4, 26 December 2026 | Barbell Row, Romanian Deadlift, Inverted Row, Skull Crushers, Decline Dumbbell Press, Pendlay Row, Lat Pulldown, Single-Arm Lat Pulldown, Meadows Row, Rack Pull, Face Pulls, Cable Fly, Smith Machine Bench, Decline Bench, JM Press, Dumbbell Curl, Hammer Curl, Incline Dumbbell Curl, Cable Curl, Bayesian Cable Curl, Reverse Barbell Curl, Rope Pushdown, Single-Arm Pushdown, Overhead Cable Extension, Front Raise, Dumbbell Shrugs, Barbell Shrug, Rear Delt Machine Fly (also Reverse Pec Deck), Goblet Box Squat, Hack Squat, Leg Extension, Hip Abduction, Hip Adduction, Standing Calf Raise (also Calf Raise), Seated Calf Raise, Pallof Press | 40, two redone, two refused  | $8.40 |
+| 5, 27 December 2026 | Push-Ups, Bodyweight Squat, Chin-Ups, Dips, Tricep Dips, Lunges, Leg Raise, Crunches, Ab Wheel, Bench Dips, Diamond Push-Ups, Weighted Push-Ups, Cable Crunch, Thrusters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 16, two redone               | $3.36 |
+| 6, 27 December 2026 | Weighted Chest Dip, Decline Sit-Up, Bodyweight Lunge, Pike Push-Up, Handstand Push-Ups, Barbell Step-Ups, Rowing Machine, Cable Woodchopper, Pistol Squat, Single-Leg Calf Raise, Russian Twist, Ski Erg, Toe Touches, Sissy Squat, Nordic Hamstring Curl, Glute-Ham Raise, Lu Raise, Dragon Flag, Cable Glute Kickback                                                                                                                                                                                                                                                                                                                                      | 20, one redone               | $4.20 |
 
 What batch 2's redone takes had wrong, none of it caught by the script's
 own check: two came back zoomed in a little, a skull crusher dipped before
@@ -190,6 +192,18 @@ threw a grey band across the blank face, and the front raise's dumbbells
 threw shadows on the hips and legs; both are the body's white again. The
 T-bar row was refused twice, once each way.
 
+Batch 5 is one half a lift too. The lunge stepped with both feet and the
+cable crunch began off its drawing, so each was made again from the other
+end. The crunch began higher than its drawing: only the part from there down
+is kept, each frame of it written twice.
+
+Batch 6's step-up lifted the front foot off the box near the top, so it was
+made again from the other end. The handstand's wall had chips along its edge,
+in the video because they were in three drawings: both are
+[whole](../releases/2026-12-27-handstand-wall/README.md) now. The Russian
+twist's card showed the middle of the twist, which the video passes with the
+hands lower, so its card is the drawing the video starts from.
+
 A lift whose drawing must change first carries `blocked` with the reason,
 and `form-clips.py` refuses it. One does now: the reverse-grip cable
 pushdown, whose weight stack never moves. Every other machine and cable
@@ -212,7 +226,7 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes.** A video is 101 to 323 KB, 205 KB on average over the first 65:
+**Sizes.** A video is 78 to 331 KB, 201 KB on average over the first 98:
 about 26 MB for the whole library. A flipbook is 646 KB on average, and one
 as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
