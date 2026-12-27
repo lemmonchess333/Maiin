@@ -1474,13 +1474,10 @@ export default function Home() {
     <PageShell
       {...pullBindProps}
       overPhoto={overPhoto}
-      /* The launch animation waits for this before it sets its mark down
-         on the header's, so it reveals today's session and food and not
-         their loading placeholders (LaunchSplash, bounded by its
-         CONTENT_WAIT_MS). Meals and the programme are the moment the
-         Home2 render timing above calls real content; the other counts
-         came in about 0.7 s after them when the launch was filmed on the
-         emulator, and are not waited for. */
+      /* The first session can be used before the diary arrives. Keep
+         data-page-ready and the Home timing tied to their original pair
+         of reads so measurements remain comparable. */
+      data-launch-home={heroPlaceholder ? "pending" : "ready"}
       data-page-ready={!mealsLoading && !programLoading ? "" : undefined}
       /* DS4 call 2: no large title above the hero, which names the
          screen; the date is its kicker, with the plan's position or a new
@@ -1495,7 +1492,7 @@ export default function Home() {
              week under the date, and never a word of the date alone. */
           first={
             <span className="inline-flex items-center gap-x-1.5 whitespace-nowrap">
-              <BrandMark className="text-foreground" />
+              <BrandMark className="h-[22px] text-foreground" />
               <span className="font-bold text-foreground">
                 {formatShortWeekdayDayMonth(today)}
               </span>

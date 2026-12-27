@@ -80,12 +80,13 @@ describe("flightFrames", () => {
     expect(last.s).toBeCloseTo(flight.scale, 4);
   });
 
-  it("shrinks by the same ratio for the same progress", () => {
-    // Geometric, not linear: at each frame the scale is the target scale
-    // raised to how far along the spring is.
-    frames.forEach((_, i) => {
-      const p = springOut(i / (frames.length - 1));
-      expect(points[i].s).toBeCloseTo(flight.scale ** p, 3);
+  it("keeps the mark larger through the turn and never grows in flight", () => {
+    const early = 6;
+    expect(points[early].s).toBeGreaterThan(
+      flight.scale ** springOut(early / 30)
+    );
+    points.slice(1).forEach(({ s }, i) => {
+      expect(s).toBeLessThanOrEqual(points[i].s);
     });
   });
 
@@ -109,6 +110,7 @@ describe("settled", () => {
   it("does not trust a box that is still sliding into place", () => {
     expect(settled(box, { ...box, top: box.top + 3 })).toBe(false);
     expect(settled(box, { ...box, height: 14 })).toBe(false);
+    expect(settled(box, { ...box, width: 14 })).toBe(false);
     // The last frames of an ease-out move by fractions of a pixel.
     expect(settled(box, { ...box, top: box.top + 0.4 })).toBe(false);
   });

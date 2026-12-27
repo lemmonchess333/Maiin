@@ -30,8 +30,8 @@ export function flightBetween(from: Box, to: Box): Flight {
 /** How far along the flight the path's control point sits, across and up.
  *  More of the climb than of the crossing comes first, so the mark leaves
  *  upward, the way its stem rose, and lands on the diagonal. */
-const ARC_ACROSS = 0.2;
-const ARC_UP = 0.6;
+const ARC_ACROSS = 0.17;
+const ARC_UP = 0.66;
 
 /**
  * How far along a move is at `t` (0 to 1 of its duration), on a critically
@@ -58,7 +58,7 @@ export function springOut(t: number): number {
  *  - the zoom: scale tweened linearly spends half the flight losing the
  *    first half of the size and then collapses, because a shrink is seen in
  *    ratios. Interpolated geometrically, it shrinks by the same ratio in
- *    every step, as a mark moving away at a steady speed would.
+ *    each step of zoom, with the zoom eased in below.
  *
  * Transform-only, so the browser can run it off the main thread while
  * Home renders underneath.
@@ -71,7 +71,9 @@ export function flightFrames(flight: Flight, steps = 30): string[] {
     const p = springOut(i / steps);
     const x = 2 * (1 - p) * p * cx + p * p * flight.x;
     const y = 2 * (1 - p) * p * cy + p * p * flight.y;
-    const s = flight.scale ** p;
+    // Keep the T legible as it leaves the centre. Most of the reduction
+    // belongs in the turn towards the date, not the first few frames.
+    const s = flight.scale ** (p * p);
     frames.push(
       `translate(${round(x)}px, ${round(y)}px) scale(${round(s, 5)})`
     );
@@ -93,6 +95,7 @@ export function settled(prev: Box | null, next: Box): boolean {
   return (
     Math.abs(prev.left - next.left) < 0.01 &&
     Math.abs(prev.top - next.top) < 0.01 &&
+    Math.abs(prev.width - next.width) < 0.01 &&
     Math.abs(prev.height - next.height) < 0.01
   );
 }
