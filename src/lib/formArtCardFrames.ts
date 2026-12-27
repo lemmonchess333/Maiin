@@ -72,6 +72,7 @@ export const CARD_FRAMES: Readonly<Record<string, number>> = {
   "seated-row": 4,
   "reverse-barbell-curl": 3,
   "reverse-pec-deck": 3,
+  "russian-twist": 3,
   "seated-leg-curl": 3,
   "shoulder-press-machine": 4,
   "sissy-squat": 3,

@@ -448,7 +448,7 @@
       "aspect": "16:9",
       "down": "A person lying on their back with bent knees and hands behind the head lowers the shoulders to the floor, stops exactly there as in the last picture and goes no further. It is a small movement. The lower back, hips and feet do not move.",
       "up": "A person lying on their back with bent knees and hands behind the head curls the shoulders up off the floor, stops exactly there as in the last picture and goes no further. It is a small movement. The lower back, hips and feet do not move.",
-      "note": "A small movement: the model may overdo it."
+      "note": "A small movement: the down half began above its drawing, so it is cut to start where the drawing is."
     },
     {
       "id": "toe-touches",
@@ -548,7 +548,7 @@
       "aspect": "9:16",
       "down": "A person in a deep lunge with a dumbbell in each hand pushes back from the front foot until standing tall with the feet together, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The arms hang straight.",
       "up": "A person standing tall with a dumbbell in each hand steps one leg forward and lowers into the deep lunge, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The arms hang straight.",
-      "note": "The same leg must step both ways: the first test swapped them."
+      "note": "The same leg must step both ways: the first test swapped them. Made from the up half: the down half moved both feet."
     },
     {
       "id": "bodyweight-lunge",
@@ -558,7 +558,7 @@
       "aspect": "9:16",
       "down": "A person in a deep lunge, hands on the hips, pushes back from the front foot until standing tall with the feet together, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The torso stays upright.",
       "up": "A person standing tall, hands on the hips, steps one leg forward and lowers into the deep lunge, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The torso stays upright.",
-      "note": "The same leg must step both ways: watch for a swap."
+      "note": "The same leg must step both ways: watch for a swap. Made from the up half, as the lunge with dumbbells was."
     },
     {
       "id": "glute-ham-raise",
@@ -1225,7 +1225,7 @@
       "aspect": "16:9",
       "down": "A person kneeling at a high cable with the rope held beside the head uncurls the spine until the torso is upright, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The hips, knees and tower do not move.",
       "up": "A person kneeling at a high cable with the rope held beside the head curls the ribs down towards the hips, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The hips, knees and tower do not move.",
-      "note": ""
+      "note": "Made from the up half: the down half began off its drawing."
     },
     {
       "id": "ski-erg",
@@ -1245,7 +1245,7 @@
       "aspect": "9:16",
       "down": "A person with a barbell across the shoulders and one foot on a box steps up until standing tall with both feet on the box, stops exactly there as in the last picture and goes no further. The foot on the box stays there the whole time. The box does not move.",
       "up": "A person standing on a box with a barbell across the shoulders steps down until one foot is back on the floor, stops exactly there as in the last picture and goes no further. The foot on the box stays there the whole time. The box does not move.",
-      "note": "The same leg must lead both ways: watch for a swap."
+      "note": "The same leg must lead both ways: watch for a swap. Made from the up half: the down half lifted the front foot near the top."
     },
     {
       "id": "cable-woodchopper",

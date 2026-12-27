@@ -1150,12 +1150,12 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "russian-twist": {
     src: "form-art/russian-twist.webp",
     width: 480,
-    height: 291,
+    height: 295,
     keyed: true,
-    source: "form-frames/russian-twist/4.webp",
+    source: "form-frames/russian-twist/3.webp",
     sourceSha256:
-      "5e28702544da2039ead05cd5ef4369d7d21380aa3a6099640d3ca177fa8da695",
-    sha256: "84a51dfc9169fa6dd6ce1520e1d2a30a019e8fc1591261cbd2661e36384cd4c2",
+      "71077769db62cf27901bdd997fded570261eedc6c516fa4c221bd8c2b09b46e3",
+    sha256: "76e15bf094d88911c940f5d259ee86b7b2e59d0605f8d04940b96a606d29844b",
   },
   "seated-calf-raise": {
     src: "form-art/seated-calf-raise.webp",

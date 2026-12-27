@@ -266,14 +266,84 @@ function assign(costs: number[][], frames: number): number[] {
   return best!.at.map((k) => k % frames);
 }
 
+/** Side of one picture in the review, in pixels. */
+const CELL = 170;
+
+/** A lift's row of the review: the six drawings, the frames chosen, and the
+ *  two laid over each other (red the drawing alone, green the moving frame
+ *  alone). Drawn as each lift is placed, so its frames can go: all of them
+ *  held to the end is more memory than a machine has. */
+async function reviewRow(
+  r: number,
+  drawings: string[],
+  box: number[],
+  beats: number[],
+  moving: Moving
+): Promise<OverlayOptions[]> {
+  const layers: OverlayOptions[] = [];
+  for (let i = 0; i < 6; i++) {
+    const drawn = await sharp(join(ROOT, "public", drawings[i]))
+      .flatten({ background: "#000" })
+      .resize(CELL, CELL, { fit: "contain", background: "#000" })
+      .png()
+      .toBuffer();
+    const k = beats[i];
+    const w = Math.round(box[2] * CELL);
+    const h = Math.round(box[3] * CELL);
+    const cut = await sharp(await moving.picture(k))
+      .resize(w, h, { fit: "fill" })
+      .png()
+      .toBuffer();
+    // Laid on a bigger canvas first: a box may start outside the stage.
+    const played = await sharp({
+      create: {
+        width: CELL * 3,
+        height: CELL * 3,
+        channels: 3,
+        background: "#000",
+      },
+    })
+      .composite([
+        {
+          input: cut,
+          left: CELL + Math.round(box[0] * CELL),
+          top: CELL + Math.round(box[1] * CELL),
+        },
+      ])
+      .png()
+      .toBuffer()
+      .then((big) =>
+        sharp(big)
+          .extract({ left: CELL, top: CELL, width: CELL, height: CELL })
+          .png()
+          .toBuffer()
+      );
+    const [a, b] = await Promise.all(
+      [drawn, played].map((png) => sharp(png).greyscale().raw().toBuffer())
+    );
+    const over = Buffer.alloc(CELL * CELL * 3);
+    for (let p = 0; p < CELL * CELL; p++) {
+      over[p * 3] = a[p];
+      over[p * 3 + 1] = b[p];
+      over[p * 3 + 2] = Math.min(a[p], b[p]);
+    }
+    const overlay = await sharp(over, {
+      raw: { width: CELL, height: CELL, channels: 3 },
+    })
+      .png()
+      .toBuffer();
+    layers.push(
+      { input: drawn, left: i * CELL, top: r * CELL },
+      { input: played, left: (6 + i) * CELL, top: r * CELL },
+      { input: overlay, left: (12 + i) * CELL, top: r * CELL }
+    );
+  }
+  return layers;
+}
+
 const dir = resolve(ROOT, "docs/exercise-art/motion");
 const rows: string[] = [];
-const review: {
-  drawings: string[];
-  box: number[];
-  beats: number[];
-  moving: Moving;
-}[] = [];
+const review: OverlayOptions[] = [];
 const ids = readdirSync(dir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
@@ -321,10 +391,13 @@ for (const id of ids) {
   const clip = moving.video
     ? `, video: { src: ${JSON.stringify(moving.video.src)}, frames: ${moving.frames}, fps: ${moving.video.fps} }`
     : "";
+  if (values.review)
+    review.push(
+      ...(await reviewRow(rows.length, drawings, box, beats, moving))
+    );
   rows.push(
     `  ${JSON.stringify(id)}: { box: { left: ${box[0]}, top: ${box[1]}, width: ${box[2]}, height: ${box[3]} }, beats: [${beats.join(", ")}]${clip} },`
   );
-  review.push({ drawings, box, beats, moving });
   console.log(
     `${id.padEnd(24)} beats ${beats.join(" ").padEnd(20)} off by ${beats
       .map((k, i) => costs[i][k].toFixed(1))
@@ -357,79 +430,15 @@ ${rows.join("\n")}
   )
 );
 
-if (values.review) {
-  // Each lift: the six drawings, the frames chosen, and the two laid over
-  // each other (red the drawing alone, green the moving frame alone).
-  const cell = 170;
-  const layers: OverlayOptions[] = [];
-  for (const [r, { drawings, box, beats, moving }] of review.entries()) {
-    for (let i = 0; i < 6; i++) {
-      const drawn = await sharp(join(ROOT, "public", drawings[i]))
-        .flatten({ background: "#000" })
-        .resize(cell, cell, { fit: "contain", background: "#000" })
-        .png()
-        .toBuffer();
-      const k = beats[i];
-      const w = Math.round(box[2] * cell);
-      const h = Math.round(box[3] * cell);
-      const cut = await sharp(await moving.picture(k))
-        .resize(w, h, { fit: "fill" })
-        .png()
-        .toBuffer();
-      // Laid on a bigger canvas first: a box may start outside the stage.
-      const played = await sharp({
-        create: {
-          width: cell * 3,
-          height: cell * 3,
-          channels: 3,
-          background: "#000",
-        },
-      })
-        .composite([
-          {
-            input: cut,
-            left: cell + Math.round(box[0] * cell),
-            top: cell + Math.round(box[1] * cell),
-          },
-        ])
-        .png()
-        .toBuffer()
-        .then((big) =>
-          sharp(big)
-            .extract({ left: cell, top: cell, width: cell, height: cell })
-            .png()
-            .toBuffer()
-        );
-      const [a, b] = await Promise.all(
-        [drawn, played].map((png) => sharp(png).greyscale().raw().toBuffer())
-      );
-      const over = Buffer.alloc(cell * cell * 3);
-      for (let p = 0; p < cell * cell; p++) {
-        over[p * 3] = a[p];
-        over[p * 3 + 1] = b[p];
-        over[p * 3 + 2] = Math.min(a[p], b[p]);
-      }
-      const overlay = await sharp(over, {
-        raw: { width: cell, height: cell, channels: 3 },
-      })
-        .png()
-        .toBuffer();
-      layers.push(
-        { input: drawn, left: i * cell, top: r * cell },
-        { input: played, left: (6 + i) * cell, top: r * cell },
-        { input: overlay, left: (12 + i) * cell, top: r * cell }
-      );
-    }
-  }
+if (values.review)
   await sharp({
     create: {
-      width: cell * 18,
-      height: cell * review.length,
+      width: CELL * 18,
+      height: CELL * rows.length,
       channels: 3,
       background: "#000",
     },
   })
-    .composite(layers)
+    .composite(review)
     .png()
     .toFile(values.review);
-}
