@@ -439,7 +439,10 @@ describe("DS ratchets — surface-level drift", () => {
   // 218: the lowered run panel's Pause is a RunControlButton (December 2026).
   // 219: a question's answer is a row of icon, title and what it does
   // (`AnswerRows`, §14bc), which no Button holds.
-  const RAW_BUTTON_BASELINE = 219;
+  // 219 → 221: Home's line for the person, the whole row the control as the
+  // badge and recap rows are, and "Go easier today", an underlined link in
+  // the hero (§14be, 26 December 2026).
+  const RAW_BUTTON_BASELINE = 221;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

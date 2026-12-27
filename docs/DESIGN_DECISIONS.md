@@ -1487,3 +1487,27 @@ Five of the last six agreed drawings: Home, a workout under way, Food, Load the 
 - **A saved routine is not asked.** Its answer went nowhere, and its finish already offers Update saved routine.
 
 **Every sheet.** On a phone, a tap on a question standing over a sheet closed the sheet too: "Edit" on a meal's high figure threw the meal away, and "Keep workout" left the workout. The library tells a sheet about a finger's tap once the finger lifts, when the question has already gone. `BottomSheet` now leaves such a tap alone. A mouse never showed it, so check a new question with `touchscreen.tap`, not `click`.
+
+### 14be. Home has a word for the person, and the week is told full screen (owner, 26 December 2026)
+
+The owner asked for an app people look forward to opening. Four moments were drawn before and after; three were agreed. "Something noticed" (what the app has worked out about your training) waits.
+
+- **One line, at the top of the week card, and only on a day with something to say.** On any other day Home is as it was. It is a row in the card, never a card of its own, and the summary under the week steps aside for it, so the card keeps its height and the hero its place. The first that applies: a streak that missed yesterday, last week's review until it is opened, yesterday's first, yesterday's best. Nothing once today has a session: the day has its own answer then (`homeMoment.ts`).
+
+**A missed day.**
+
+- **The flame goes out and keeps its number.** A streak that covers one missed day in seven read 0 the next morning, which said it was gone. It is unlit with the 3 still beside it, and the card says "Keep your 3-day streak" over "Log a lift, run or meal today to reach 5 days." No countdown and no warning (Streak1). A streak that is really over is an unlit flame with no number.
+- **"Go easier today" stands under the session's name**, in place of the line about effort, on that day only. It is Train's own easier session. The page never chooses it.
+
+**The week's review.**
+
+- **Monday's line is the week itself**: a photograph of what was trained, its name, and "3 sessions · 4,013 kg · 5.0 km". The small Weekly review link is there on every other day.
+- **A week is named by its number**, "Week one", "Week nine": the plan's own number where there is a plan, since the hero counts by it, and the account's otherwise. Someone who joins at a weekend starts week one on the Monday. A week with neither is "Your week".
+- **Three pages, each with one thing to say.** What you did: the photograph, three figures and a tile for every session, which opens it. What you worked: our man, front and back, in two shades. The week ahead: "Up next", the next two sessions, the check-in, "Looks good". The photographs are the hero's own.
+- **The seven bars went.** They drew how much on which day; the tiles say what. "2 more than the week before" stays, on level or better weeks only.
+- **Kept, not drawn**: the longest run, food and weight when logged, the best moment and Pro month pages, a quiet week, the first days, a week with food and no training, every offer, sharing, which moved to the top.
+- **On the first Monday of a month the month's recap goes first** and the row waits until it is opened, so Home never offers two looks back. Not in someone's first week, which is the bigger news.
+
+**The day after a first or a best.**
+
+- **"Yesterday · Your first lift", "Your first run", "Your best squat · 57.5 kg × 10, up from 9 reps".** A first lift, a first run or a record, and nothing after an ordinary session. It is what the finish screen said, kept on the phone (`lastReward.ts`), and never worked out again on Home, so the two cannot disagree. An easy run later the same day leaves it standing, and a session deleted or corrected since is not celebrated.

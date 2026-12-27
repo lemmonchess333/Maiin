@@ -44,13 +44,15 @@ import { averageToldCalories } from "@/lib/taperNutrition";
 import { isFoodDay } from "@/lib/foodDay";
 import { useSubscription } from "@/lib/subscription";
 import { isPaceEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
+import type { ProgramState } from "@/features/program/programTypes";
 import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
 import { runEffortSeconds } from "@/lib/runEfforts";
 import {
   FASTEST_EFFORT_METERS,
   LONGEST_RUN_MIN_EARLIER,
 } from "@/lib/postMoments";
-import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
+import { fetchSavedWorkouts, type Workout } from "@/lib/savedWorkouts";
+import { weekName, type WeekName } from "@/lib/weekName";
 import {
   buildPRMap,
   checkSetPR,
@@ -66,11 +68,7 @@ import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
 import { readString, remove, scopedKey, writeString } from "@/lib/localStore";
 import { startDayKey } from "@/lib/startDay";
-import {
-  trainingWeek,
-  weekDaysTrained,
-  type TrainingWeekInput,
-} from "@/lib/trainingWeek";
+import { trainingWeek, type TrainingWeekInput } from "@/lib/trainingWeek";
 import {
   resolveDeloadRecommended,
   resolveLoadBand,
@@ -390,8 +388,14 @@ export function useReviewEligibility(): {
   /* Home stays mounted, and iPhone apps stay in memory: left open over
      Sunday night, the week that has just ended is asked about afresh. */
   const about = uid ? `${uid}:${weekKey}` : null;
-  if (answer.about !== about) setAnswer(knownAnswer(uid, weekKey));
-  const { eligibility, asked } = answer;
+  /* The new week's answer from this render on: handed the old week's once
+     more, Home settled its Monday on it. */
+  let current = answer;
+  if (answer.about !== about) {
+    current = knownAnswer(uid, weekKey);
+    setAnswer(current);
+  }
+  const { eligibility, asked } = current;
 
   useEffect(() => {
     if (!user || asked) return;
@@ -436,9 +440,18 @@ export function useReviewEligibility(): {
 
 /* ── Full review fetch (the page) ─────────────────────────────── */
 
+/** The reviewed week itself, for the pages that show its sessions. */
+export interface ReviewedWeek {
+  /** "Week nine" (`weekName`), as Home's row names it. */
+  name: WeekName;
+  workouts: readonly Workout[];
+  runs: readonly SavedRun[];
+}
+
 interface WeeklyReviewState {
   loading: boolean;
   review: WeeklyReview | null;
+  week: ReviewedWeek | null;
   weekKey: string;
   /** The read failed: not the same as a week with nothing to review. */
   failed: boolean;
@@ -455,6 +468,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
   const [state, setState] = useState<WeeklyReviewState>({
     loading: true,
     review: null,
+    week: null,
     weekKey,
     failed: false,
   });
@@ -644,15 +658,6 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           runs: savedRuns,
           now: new Date(),
         });
-        // The same week day by day, for the recap's picture of it.
-        const days = weekDaysTrained({
-          weekKey,
-          profile,
-          programState: planState,
-          workouts: weekWorkoutDocs,
-          runs: savedRuns,
-          now: new Date(),
-        });
         // The week before, counted the same way. Its lifts and runs come
         // from the latest 200 sessions before this week.
         const weekBefore = trainingWeek({
@@ -710,7 +715,6 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           },
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
-          days,
           weekBefore: {
             weekKey: beforeKey,
             sessions: weekBefore.lifts.done + weekBefore.runs.done,
@@ -755,6 +759,15 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
         setState({
           loading: false,
           review: buildWeeklyReview(data),
+          week: {
+            name: weekName(
+              weekKey,
+              startKey,
+              programState as ProgramState | null
+            ),
+            workouts: weekWorkoutDocs,
+            runs: savedRuns,
+          },
           weekKey,
           failed: false,
         });
@@ -764,6 +777,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           setState({
             loading: false,
             review: null,
+            week: null,
             weekKey,
             failed: true,
           });

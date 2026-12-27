@@ -246,6 +246,8 @@ import {
   type EarlierSessions,
 } from "@/lib/firstSession";
 import type { LiftMomentFacts, PostMoment } from "@/lib/postMoments";
+import { keepReward, rewardIn, type LastReward } from "@/lib/lastReward";
+import { sessionLeadIndex } from "@/lib/formArtCutouts";
 import GuideHint from "@/components/guide/GuideHint";
 import { firstSetBody } from "@/lib/firstGuide";
 import { nothingToLoad } from "@/lib/homeHero";
@@ -2734,6 +2736,42 @@ export default function WorkoutSession({
     };
   };
 
+  /** The first or best this workout's finish screen celebrates, for Home to
+   *  say once more tomorrow; null for a routine one. */
+  const rewardNote = (
+    moments: readonly PostMoment[] | null | undefined,
+    firstLift: boolean
+  ): Omit<LastReward, "id"> | null => {
+    const rewarded = rewardIn(moments, firstLift);
+    if (!rewarded) return null;
+    const { first, best } = rewarded;
+    const pr = !first && best?.kind === "pr" ? best : null;
+    const done = day.exercises.filter((_, exIdx) =>
+      (setLogs[exIdx] ?? []).some((s) => s.completed && s.type !== "warmup")
+    );
+    const before = pr
+      ? [...prResults.entries()].find(
+          ([key, result]) =>
+            result.kind === "best" &&
+            key.slice(0, key.lastIndexOf(":")) === pr.exercise &&
+            result.weight === pr.weightKg &&
+            result.reps === pr.reps
+        )?.[1].bestBeforeSession
+      : null;
+    return {
+      sport: "lift",
+      day: sessionDay,
+      ...rewarded,
+      exerciseId: pr
+        ? day.exercises.find((ex) => ex.name === pr.exercise)?.exerciseId
+        : done[sessionLeadIndex(done)]?.exerciseId,
+      setBefore: before ? { weightKg: before.weight, reps: before.reps } : null,
+      kg: sessionWork(setLogs, day.exercises).volumeKg,
+      sets: setLogs.flat().filter((s) => s.completed && s.type !== "warmup")
+        .length,
+    };
+  };
+
   const handleFinish = async (decided?: SessionPrescription) => {
     // Nothing to save, or a save already running or done.
     if (!liftFinishView(finishRef.current).canSave) return;
@@ -2819,8 +2857,15 @@ export default function WorkoutSession({
       if (completionUid && auth.currentUser?.uid !== completionUid) return;
       // The workout is saved: the landing, as the finish screen comes up.
       haptic("finish");
+      const firstLift = isFirstOfSport(earlierSessionRef.current, "lift");
       setFinishMoments(receipt.moments ?? null);
-      setFinishFirstOfSport(isFirstOfSport(earlierSessionRef.current, "lift"));
+      setFinishFirstOfSport(firstLift);
+      if (completionUid)
+        keepReward(
+          completionUid,
+          receipt.workoutId,
+          rewardNote(receipt.moments, firstLift)
+        );
       const queuedReceipt =
         receipt.syncStatus === "queued" ? receipt.sync : null;
       const acknowledge = () => {

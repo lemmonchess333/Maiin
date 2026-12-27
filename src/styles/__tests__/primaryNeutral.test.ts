@@ -129,12 +129,15 @@ describe("purple text is lifting's, not the chrome's", () => {
      lifting row's icon stands on and the load in Units' example, both the
      owner's of 26 December 2026; and theirs too, the Pro pill, the marks
      and links of the two lilac-lit pages, `LIT_PAGE_INK`, and on the third,
-     Your streak, its flame and the chosen day's word, §14bb; and the set a
-     half-done lift goes back to and a lift's mark in Food's log, §14bd). A link or a text button written in it would
-     raise the number, and the author has to look at the site and give it
-     `text-foreground` instead. The developer labs under pages/dev are not
-     the app: production builds leave them out. */
-  it("text-lifting-strong is used on at most 49 lines of the app", () => {
+     Your streak, its flame and the chosen day's word, §14bb; the set a
+     half-done lift goes back to and a lift's mark in Food's log, §14bd; and
+     §14be's four, the unlit streak's flame, a lift's or a week's label on
+     Home, and in the week's review a lift's day and the muscles worked). A
+     link or a text button written in it would raise the number, and the
+     author has to look at the site and give it `text-foreground` instead.
+     The developer labs under pages/dev are not the app: production builds
+     leave them out. */
+  it("text-lifting-strong is used on at most 53 lines of the app", () => {
     const n = globSync("src/**/*.{ts,tsx}")
       .filter(
         (f) =>
@@ -147,6 +150,6 @@ describe("purple text is lifting's, not the chrome's", () => {
           sum + (read(f).match(/\btext-lifting-strong\b/g) ?? []).length,
         0
       );
-    expect(n).toBeLessThanOrEqual(49);
+    expect(n).toBeLessThanOrEqual(53);
   });
 });

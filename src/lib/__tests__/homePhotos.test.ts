@@ -167,6 +167,12 @@ function shade(selector: string): { alpha: number; px: number | null }[] {
    left out; its words are a run's, whose facts take two lines. */
 const HOME = { W: 390, H: 549, WORDS: 197 };
 const CARD = { W: 358, H: 388, WORDS: 245 };
+/* The weekly review's pages, under the story's header (`photo-hero--story`):
+   half the height, on the light page, whose sheet's round shoulder has the
+   photograph run on 28 px under it; the first page's words, and the last
+   one's with "The week ahead" over them. */
+const STORY = { W: 390, H: 450, WORDS: 156 };
+const STORY_AHEAD = { W: 390, H: 450, WORDS: 176 };
 /* The short card's, a third of the height, each photograph slid to its own cut:
    with its name and button, and with a first session's step under the name
    on one line and on two ("Pick a weight you could lift 3 more times than
@@ -290,6 +296,26 @@ describe("the words on them", () => {
         ["the title", white, 3, briefWords + 28, briefWords + 86, 16, 342],
       ],
     ],
+    ...[STORY, STORY_AHEAD].map((size): [string, typeof HOME, Line[]] => {
+      const over = size.WORDS - STORY.WORDS;
+      const words = size.H - size.WORDS;
+      const title = words + over;
+      return [
+        over ? "the review's week ahead" : "the review's first page",
+        size,
+        [
+          ["the week and its dates", quiet, 4.5, 82, 102, 16, 250],
+          ...(over
+            ? ([
+                ["the week ahead", white, 4.5, words, title, 16, 130],
+              ] satisfies Line[])
+            : []),
+          ["the title", white, 3, title, title + 62, 16, 340],
+          ["what was done", white, 4.5, title + 64, title + 88, 16, 300],
+          ["the week before", quiet, 4.5, title + 88, title + 108, 16, 300],
+        ],
+      ];
+    }),
     ...[STEP, TWO_LINE_STEP].map((size): [string, typeof HOME, Line[]] => {
       const words = size.H - size.WORDS;
       return [
@@ -311,6 +337,16 @@ describe("the words on them", () => {
     expect(css).toContain("--muted-foreground: 240 6% 88%;");
     expect(css).toContain("height: calc(var(--safe-top) + 170px);");
     expect(css).toContain("height: calc(var(--cover-words, 230px) + 150px);");
+  });
+
+  it("draws the review's pages at the size measured here, with Home's shade", () => {
+    expect(shade(".story-cap::before")).toEqual(top);
+    expect(css).toMatch(
+      /\.photo-hero--story \{\s*flex: 1 0 auto;\s*min-height: calc\(clamp\(320px, 50svh, 460px\) - var\(--story-head, 0px\)\);/
+    );
+    expect(css).toMatch(
+      /:root:not\(\.dark\) \.photo-hero\.photo-hero--story \{\s*--cover-foot: 28px;/
+    );
   });
 
   it("draws Train's card at the size measured here, with no header shade", () => {
@@ -449,7 +485,9 @@ describe("the words on them", () => {
               ground,
             ],
             [
-              page.startsWith("Home") ? alphaAt(top, SAFE_TOP + 170, y) : 0,
+              page.startsWith("Home") || page.startsWith("the review")
+                ? alphaAt(top, SAFE_TOP + 170, y)
+                : 0,
               GROUND,
             ],
           ];

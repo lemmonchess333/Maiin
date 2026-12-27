@@ -57,7 +57,14 @@ const ACCEPTED: {
   screen?: RegExp;
   target?: RegExp;
   why: string;
-}[] = [];
+}[] = [
+  {
+    rule: "color-contrast",
+    screen: /^weekly-review-light$/,
+    target: /items-baseline|\.text-xs\.shrink-0/,
+    why: "The review's header lies on its photograph (§14be), a sibling axe does not find under it, so it reads the page's light ground. Measured on the picture the words are 8:1.",
+  },
+];
 
 const BLOCKING = new Set(["serious", "critical"]);
 
@@ -371,7 +378,9 @@ test.describe("axe", () => {
     await open(
       page,
       "review",
-      page.getByRole("heading", { name: "Your week", exact: true })
+      page.getByRole("heading", {
+        name: /^(Week \w+|(Last|Your|Your first) week)$/,
+      })
     );
     await check(page, "weekly-review", found);
 

@@ -116,7 +116,7 @@ export interface RewardLine {
   after: string;
 }
 
-const DISTANCE_NAMES: Readonly<Record<number, string>> = {
+export const DISTANCE_NAMES: Readonly<Record<number, string>> = {
   1000: "1K",
   5000: "5K",
   10000: "10K",

@@ -202,12 +202,14 @@
   }
 }
 
-/* ─── THE RECAP'S BARS RISE (the weekly recap's week, `RecapWeek`) ──
-   Each day's bars grow up from the card's floor once as the slide opens,
-   a day after the one before (the delay is set on the bar). Transform
-   only (§14h), and only when motion is welcome: under Reduce Motion the
-   reset below would keep each bar's delay, so they would sit at nothing
-   for it first. */
+/* ─── PLAN SHAPE (PlanShapeBars: Train's strip, Your plan's chart) ──
+   The plan's weeks rise once as they arrive, left to right: each week's
+   bar grows from its foot, transform only (§14h), its delay in
+   `--rise-delay`; then this
+   week's dot and race week's flag fade in. The owner asked for the rise
+   (29 November 2026), so it runs on arrival, where content arriving by
+   mount otherwise just shows (§8). Only when motion is wanted: under
+   Reduce Motion the bars are simply there. */
 @keyframes ds-bar-rise {
   from {
     transform: scaleY(0);
@@ -216,21 +218,6 @@
     transform: scaleY(1);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .ds-bar-rise {
-    transform-origin: bottom;
-    animation: ds-bar-rise 420ms var(--ease-out) both;
-  }
-}
-
-/* ─── PLAN SHAPE (PlanShapeBars: Train's strip, Your plan's chart) ──
-   The plan's weeks rise once as they arrive, left to right, with the
-   recap's rise (`ds-bar-rise`, above): each week's bar grows from its
-   foot, transform only (§14h), its delay in `--rise-delay`; then this
-   week's dot and race week's flag fade in. The owner asked for the rise
-   (29 November 2026), so it runs on arrival, where content arriving by
-   mount otherwise just shows (§8). Only when motion is wanted: under
-   Reduce Motion the bars are simply there. */
 @keyframes ds-plan-mark-in {
   from {
     opacity: 0;

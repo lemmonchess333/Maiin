@@ -2156,6 +2156,104 @@ html.launching [data-brand-mark] {
     0 0 0 0.5px rgb(0 0 0 / 0.3),
     0 16px 28px -18px rgb(14 14 17 / 0.5);
 }
+/* The head of a recap's page (`RecapStory`): from the top of the screen,
+   behind the story's own header (`--story-head`, measured), out to its
+   sides at every width, and as tall as the page under it leaves. The story's
+   header brings its own shade (`.story-cap`), which stays put as the page
+   scrolls. Above the photograph is its own dark, so a page pulled down shows
+   no strip of another colour. */
+.photo-hero.photo-hero--story {
+  flex: 1 0 auto;
+  min-height: calc(clamp(320px, 50svh, 460px) - var(--story-head, 0px));
+  padding: 24px 0 20px;
+  border-radius: 0;
+}
+.dark .photo-hero.photo-hero--story {
+  padding-bottom: 4px;
+}
+.photo-hero.photo-hero--story > .photo-hero__photo {
+  top: calc(-1 * var(--story-head, 0px));
+  right: calc((100% - 100vw) / 2);
+  left: calc((100% - 100vw) / 2);
+  border-radius: 0;
+  box-shadow: 0 -320px 0 hsl(var(--cover-ground));
+}
+.photo-hero--story > .photo-hero__photo::after {
+  content: none;
+}
+:root:not(.dark) .photo-hero.photo-hero--story {
+  --cover-foot: 28px;
+}
+:root:not(.dark) .photo-hero.photo-hero--story::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 100%;
+  right: calc((100% - 100vw) / 2);
+  left: calc((100% - 100vw) / 2);
+  height: calc(var(--cover-foot) + 1px);
+  border-radius: 28px 28px 0 0;
+  background: hsl(var(--background));
+  pointer-events: none;
+}
+/* What a recap's page scrolls under: the page's own colour, behind the
+   story's header. On a photograph it is the header's shade, Home's, until
+   the page's words reach the header; then the photograph's own ground,
+   until the photograph has gone by. */
+.story-cap {
+  --cover-ground: 240 10% 6%;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex: none;
+  height: var(--story-head, 0px);
+  margin: 0 -1rem calc(-1 * var(--story-head, 0px));
+  background-color: hsl(var(--background));
+  transition: background-color 160ms var(--ease-out);
+  pointer-events: none;
+}
+.story-cap[data-on-photo="shade"] {
+  z-index: 0; /* under the words, which a short screen has close by */
+  background-color: transparent;
+}
+.story-cap[data-on-photo="solid"],
+.story-cap[data-on-photo="edge"] {
+  background-color: hsl(var(--cover-ground));
+}
+.story-cap::before,
+.story-cap::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+.story-cap[data-on-photo="shade"]::before,
+.story-cap[data-on-photo="solid"]::after {
+  opacity: 1;
+}
+.story-cap::before {
+  top: 0;
+  height: calc(var(--safe-top) + 170px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.8) 0,
+    hsl(var(--cover-ground) / 0.66) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+/* The photograph goes on below the solid strip, so its edge is soft, until
+   the light page's sheet is there (`edge`). */
+.story-cap::after {
+  top: 100%;
+  height: 28px;
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground)),
+    hsl(var(--cover-ground) / 0)
+  );
+}
 /* While Train loads, the photograph's place is a grey plate in light. A
    black slab on a white page read as something broken. */
 :root:not(.dark) [data-skeleton-for="session"] .photo-hero__photo {

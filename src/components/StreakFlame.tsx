@@ -111,26 +111,31 @@ const COUNT =
   "text-sm font-bold font-mono tabular-nums leading-none text-foreground";
 
 /**
- * No streak: the same pill with the flame unlit, in grey, and 0. The button
+ * No streak today: the same pill with the flame unlit, in grey. The button
  * around it was there with nothing drawn in it, so a new or lapsed person
  * had no way to know a streak exists. Nothing urgent about it (Streak1).
+ *
+ * After one missed day that today can still cover, it stands beside the
+ * number the streak had (`pickUp`): it read "0" the morning after a day off,
+ * and the days before it had not gone. With no streak to keep it stands
+ * alone, since a 0 says only that there is nothing here.
  *
  * The count is 0 while the record is still loading and after a read that
  * failed, which is not this person's streak, so nothing is drawn until the
  * record says 0.
  */
 function UnlitStreak() {
-  const { loading, loadFailed } = useStreaks();
+  const { loading, loadFailed, pickUp } = useStreaks();
   if (loading || loadFailed) return null;
   return (
-    <span className={PILL} data-streak="none">
+    <span className={PILL} data-streak={pickUp ? "kept" : "none"}>
       <svg {...FLAME_SVG}>
         <FlameShape
           body="hsl(var(--muted-foreground) / 0.75)"
           heart="hsl(var(--frost))"
         />
       </svg>
-      <span className={COUNT}>0</span>
+      {pickUp && <span className={COUNT}>{pickUp.was}</span>}
     </span>
   );
 }

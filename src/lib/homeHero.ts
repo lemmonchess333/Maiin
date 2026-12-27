@@ -105,6 +105,25 @@ export function planPosition(
   return racePlanWeekLabel(race, "long");
 }
 
+/** The number `planPosition` shows: which week of the plan the day is in,
+ *  or null for a day it says nothing about. */
+export function planWeek(
+  state: ProgramState | null | undefined,
+  /** Local "yyyy-MM-dd". */
+  dayKey: string
+): number | null {
+  const block = state?.trainingBlock;
+  const week = block ? blockWeekOf(block, dayKey) : null;
+  if (week !== null) return week;
+  const runPlan = state?.runPlan;
+  const race = racePlanWeek({
+    raceGoal: runPlan?.raceGoal ?? null,
+    runPlan,
+    todayKey: dayKey,
+  });
+  return race?.of == null ? null : (race.week ?? null);
+}
+
 /**
  * The kicker beside the date. A new person's first session is named as
  * the first (the eyebrows the cards carried before DS4: a lift offered on

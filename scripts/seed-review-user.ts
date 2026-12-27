@@ -7,7 +7,7 @@
  * review" placeholder, and the a11y sweep that opened the route checked
  * the spinner in front of it. This account joined a month ago and
  * logged last week: three lifts, a run and two days of meals, so the
- * recap opens on "Your week" and walks through the week ahead.
+ * recap opens on its week by name and walks through the week ahead.
  *
  * A separate account, so nothing here reaches the cold-start screens
  * `coldstart.auth.spec.ts` asserts. The plan is built by the REAL

@@ -29,6 +29,19 @@ describe("the week's count over its days", () => {
     );
   });
 
+  it("is a small line under a row about the person", () => {
+    const { container, rerender } = render(
+      <WeekSessions brief done={3} of={6} next="Full Body C tomorrow" />
+    );
+    expect(read(container)).toBe("This week3 of 6 sessions");
+    rerender(<WeekSessions brief done={1} of={null} next={null} />);
+    expect(read(container)).toBe("This week1 session");
+    rerender(
+      <WeekSessions brief done={0} of={6} counted={false} next={null} />
+    );
+    expect(container.querySelector("[data-week-pending]")).not.toBeNull();
+  });
+
   it("keeps the height it last had until the sessions are counted", () => {
     const line = (counted: boolean) => (
       <WeekSessions

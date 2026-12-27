@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
   earned: ["first_step", "three_day", "week_warrior"] as string[],
   loading: false,
   loadFailed: false,
+  pickUp: null as { was: number; will: number } | null,
+  pickUpOff: null as { restDates: string[]; bridgedDates: string[] } | null,
   active: new Set<string>(),
   bridged: [] as string[],
   rested: [] as string[],
@@ -38,6 +40,8 @@ vi.mock("../useStreaks", async (importOriginal) => ({
     allBadges: h.earned.map((id) => ({ id, earnedAt: "2026-10-01" })),
     loading: h.loading,
     loadFailed: h.loadFailed,
+    pickUp: h.pickUp,
+    pickUpOff: h.pickUpOff,
     activeDates: h.active,
     bridgedDates: h.bridged,
     restDates: h.rested,
@@ -73,6 +77,8 @@ beforeEach(() => {
   h.earned = ["first_step", "three_day", "week_warrior"];
   h.loading = false;
   h.loadFailed = false;
+  h.pickUp = null;
+  h.pickUpOff = null;
   // 16 to 27 October: the 22nd a day off, the 25th the plan's rest.
   h.active = new Set(
     Array.from({ length: 12 }, (_, i) => `2026-10-${String(16 + i)}`).filter(
@@ -107,6 +113,24 @@ describe("Your streak", () => {
     const first = open();
     expect(first).toHaveTextContent("Started today");
     expect(first).not.toHaveTextContent("Your longest");
+  });
+
+  it("keeps the number the morning after a missed day, and says what today makes it", () => {
+    h.streak = 0;
+    h.pickUp = { was: 12, will: 14 };
+    // The live span is empty that morning; the streak's own days off are not.
+    h.pickUpOff = { restDates: h.rested, bridgedDates: h.bridged };
+    h.rested = [];
+    h.bridged = [];
+    h.today = "2026-10-29";
+    const page = open();
+    expect(screen.getByTestId("streak-count")).toHaveTextContent(/^12 days$/);
+    expect(page).toHaveTextContent(
+      "Log a lift, run or meal today to reach 14 days."
+    );
+    expect(page).not.toHaveTextContent("Start a streak");
+    fireEvent.click(day(/25 October/));
+    expect(card()).toHaveTextContent("Your plan’s rest day.");
   });
 
   it("with no streak, is the way to start one, once the record says so", () => {

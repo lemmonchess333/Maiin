@@ -1,13 +1,22 @@
 /**
- * Home's streak pill at no streak: the flame unlit and 0, once the record
- * says so. It drew nothing, inside a button that was there all along.
+ * Home's streak pill at no streak: the flame unlit, once the record says so.
+ * It drew nothing, inside a button that was there all along, and then a 0,
+ * which the morning after one missed day was not even true.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ loading: false, loadFailed: false }));
+const h = vi.hoisted(() => ({
+  loading: false,
+  loadFailed: false,
+  pickUp: null as { was: number; will: number } | null,
+}));
 vi.mock("@/features/streaks/useStreaks", () => ({
-  useStreaks: () => ({ loading: h.loading, loadFailed: h.loadFailed }),
+  useStreaks: () => ({
+    loading: h.loading,
+    loadFailed: h.loadFailed,
+    pickUp: h.pickUp,
+  }),
 }));
 
 import { StreakFlame } from "../StreakFlame";
@@ -15,15 +24,28 @@ import { StreakFlame } from "../StreakFlame";
 beforeEach(() => {
   h.loading = false;
   h.loadFailed = false;
+  h.pickUp = null;
 });
 afterEach(cleanup);
 
 describe("StreakFlame", () => {
-  it("draws the flame unlit at 0: a grey flame, no tier colour", () => {
-    const { container } = render(<StreakFlame streak={0} />);
-    expect(screen.getByText("0")).toBeInTheDocument();
+  const unlit = (container: HTMLElement) => {
+    expect(container.querySelector("svg")).not.toBeNull();
     expect(container.querySelector("linearGradient")).toBeNull();
     expect(container.innerHTML).not.toMatch(/#[0-9a-f]{6}/i);
+  };
+
+  it("draws the flame unlit with no streak: grey, and no number", () => {
+    const { container } = render(<StreakFlame streak={0} />);
+    unlit(container);
+    expect(container).toHaveTextContent(/^$/);
+  });
+
+  it("keeps the number beside it while today can keep the streak", () => {
+    h.pickUp = { was: 12, will: 14 };
+    const { container } = render(<StreakFlame streak={0} />);
+    unlit(container);
+    expect(container).toHaveTextContent(/^12$/);
   });
 
   it.each(["loading", "loadFailed"] as const)(

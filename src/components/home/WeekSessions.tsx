@@ -22,6 +22,7 @@ export default function WeekSessions({
   next,
   measure,
   heldHeight,
+  brief = false,
 }: {
   done: number;
   /** The sessions the week plans, or null when it plans none. */
@@ -39,6 +40,9 @@ export default function WeekSessions({
    *  "+1 run" often puts the next session on a line of its own, and the
    *  days and the cards under it moved down as it arrived. */
   heldHeight?: number | null;
+  /** Under a row about the person (`HomeMomentRow`), which leads the card:
+   *  a small heading and the count, with nothing under them. */
+  brief?: boolean;
 }) {
   const noun = (of ?? done) === 1 ? "session" : "sessions";
   const extras = [
@@ -47,11 +51,15 @@ export default function WeekSessions({
   ].filter((e) => e.count > 0);
   return (
     <div
-      ref={measure}
-      style={!counted && heldHeight ? { minHeight: heldHeight } : undefined}
+      ref={brief ? undefined : measure}
+      style={
+        !brief && !counted && heldHeight ? { minHeight: heldHeight } : undefined
+      }
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-        <h2 className="text-h3 font-bold">This week</h2>
+        <h2 className={brief ? "text-sm font-semibold" : "text-h3 font-bold"}>
+          This week
+        </h2>
         <p data-week-count="" className="text-sm text-muted-foreground">
           <span className="font-mono tabular-nums">
             {counted ? (
@@ -69,6 +77,7 @@ export default function WeekSessions({
           {noun}
           {of !== null &&
             counted &&
+            !brief &&
             extras.map(({ count, one, many }) => (
               <span key={one} className="whitespace-nowrap">
                 {" · "}
@@ -78,7 +87,7 @@ export default function WeekSessions({
             ))}
         </p>
       </div>
-      {next && (
+      {next && !brief && (
         <p className="mt-0.5 text-sm text-muted-foreground">
           <InlineNumerals>{next}</InlineNumerals>
         </p>

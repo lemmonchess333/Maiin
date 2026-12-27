@@ -206,6 +206,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
       </div>
 
       <SegmentedControl
+        layout="fill-wrap"
         options={FEEL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
         value={feel}
         onChange={(v) => {
