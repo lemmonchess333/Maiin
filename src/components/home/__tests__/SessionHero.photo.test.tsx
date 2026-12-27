@@ -1,7 +1,7 @@
 /**
  * Home's hero: a photograph of the day's kind of session with the session
  * written on it (owner, 22 December 2026). What it says and in what order,
- * and that the words are dark-theme words in both themes.
+ * and that the words follow the photograph in both themes.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -81,14 +81,45 @@ describe("a photograph with a daylight partner", () => {
     expect(root).not.toHaveAttribute("data-cover-tone");
   });
 
-  it("is not asked of a photograph without one, or of a card", () => {
-    const [push] = HOME_PHOTOS.push;
-    expect(hero(push).querySelector("img")).toHaveAttribute("src", push);
+  it("only requests today's daylight photo, falling back with its header if it fails", () => {
+    const container = hero(easy);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    const day = container.querySelector("img")!;
+    expect(day).toHaveAttribute("src", DAYLIGHT[easy].src);
+    fireEvent.error(day);
+    const original = container.querySelector("img")!;
+    expect(original).toHaveAttribute("src", easy);
+    expect(container.querySelector(".photo-hero")).not.toHaveAttribute(
+      "data-daylight"
+    );
+    expect(container.querySelector(".photo-hero__words")).toHaveClass(
+      "dark",
+      "on-photo"
+    );
     expect(root).not.toHaveAttribute("data-cover-tone");
-    cleanup();
-    const { container } = render(<PhotoHeroFrame card photo={easy} />);
-    expect(container.querySelector("img")).toHaveAttribute("src", easy);
+    fireEvent.error(original);
+    expect(container.querySelector("img")).toBe(original);
   });
+
+  it("keeps an unpaired photograph and its original text colour", () => {
+    const container = hero("/unpaired.webp");
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "/unpaired.webp"
+    );
+    expect(root).not.toHaveAttribute("data-cover-tone");
+  });
+
+  it.each(["card", "short", "story"] as const)(
+    "leaves the original on a %s frame in the light theme",
+    (kind) => {
+      const { container } = render(
+        <PhotoHeroFrame photo={easy} {...{ [kind]: true }} />
+      );
+      expect(container.querySelector("img")).toHaveAttribute("src", easy);
+      expect(root).not.toHaveAttribute("data-cover-tone");
+    }
+  );
 });
 
 describe("the words", () => {
@@ -204,7 +235,7 @@ describe("the words", () => {
   });
 });
 
-describe("words on a photograph are dark-theme words in both themes", () => {
+describe("words on a dark photograph are dark-theme words in both themes", () => {
   const css = (path: string) =>
     readFileSync(resolve(process.cwd(), path), "utf8");
   const colours = (block: string) =>
@@ -228,7 +259,7 @@ describe("words on a photograph are dark-theme words in both themes", () => {
 
   it("the words carry both classes", () => {
     const { container } = render(
-      <SessionHero sport="lift" title="Push A" photo={HOME_PHOTOS.push[0]} />
+      <SessionHero sport="lift" title="Push A" photo="/unpaired-push.webp" />
     );
     expect(container.querySelector(".photo-hero__words")).toHaveClass(
       "dark",

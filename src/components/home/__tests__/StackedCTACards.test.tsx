@@ -76,6 +76,7 @@ import type {
 } from "@/lib/todaySession";
 import { liftTargets, runStartTarget } from "@/lib/todaySession";
 import { heroKicker } from "@/lib/homeHero";
+import { DAYLIGHT, restPhoto } from "@/lib/homePhotos";
 
 /* The cards draw what `todaySession` decided; which card a day gets, and
    in what order a rest day's offers win, is tested there
@@ -327,10 +328,11 @@ describe("StackedCTACards", function () {
       expect(screen.queryByText("Log your first meal")).not.toBeInTheDocument();
     });
 
-    it("stands a rest day on a photograph of people resting", function () {
+    it("stands a rest day on its own daylight photograph", function () {
       const { container } = renderCards(restDay());
-      expect(container.querySelector("img")?.getAttribute("src")).toMatch(
-        /home-rest-/
+      expect(container.querySelector("img")).toHaveAttribute(
+        "src",
+        DAYLIGHT[restPhoto("2026-09-27")].src
       );
     });
   });

@@ -320,8 +320,11 @@ export function PhotoHeroFrame({
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const dark = useIsDarkTheme();
+  // If the daylight file isn't available offline, try the original once.
+  // Its ink, header and clock must change together with the picture.
+  const [failedDay, setFailedDay] = useState<string | null>(null);
   const day =
-    chosen && !dark && !card && !short && !story
+    chosen && chosen !== failedDay && !dark && !card && !short && !story
       ? (DAYLIGHT[chosen] ?? null)
       : null;
   const photo = day?.src ?? chosen;
@@ -403,6 +406,7 @@ export function PhotoHeroFrame({
             data-shown={shown === photo ? "" : undefined}
             data-over={under && under !== photo ? "" : undefined}
             onAnimationEnd={() => setUnder(null)}
+            onError={day ? () => setFailedDay(chosen) : undefined}
             onLoad={() => setShown(photo)}
           />
         )}

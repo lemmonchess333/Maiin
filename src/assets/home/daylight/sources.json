@@ -1,0 +1,390 @@
+{
+  "markCheck": "Visual review of the Home crops with full-resolution details from the originals, including clothing, footwear, grips and equipment. Notes below identify visible details and marks deliberately excluded.",
+  "updatedOn": "2026-12-27",
+  "download": "Unsplash+ subscriber website, Choose download size → Original Size. Each original was obtained from the corresponding photo page.",
+  "licenseUrl": "https://unsplash.com/plus/license",
+  "size": "1200 x 1680 WebP",
+  "notes": "Light Home only. The file name points to the partner in the original set. Source boxes use left, top, right, bottom in pixels. The bottom edge is softened or mirrored behind the white fade only where the frame needs extra depth. A positive photoTop uses a softened edge extension under the date.",
+  "images": [
+    {
+      "asset": "push-incline-press.webp",
+      "unsplashId": "3iHJOncIs8Q",
+      "sourceUrl": "https://unsplash.com/photos/young-hispanic-fitness-man-in-gym-sitting-on-bench-working-out-with-weights-3iHJOncIs8Q",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A seated lifter presses a pair of dumbbells overhead in front of tall windows.",
+      "crop": {
+        "sourceSize": [5568, 3712],
+        "box": [1724, 0, 4957, 3712],
+        "photoTop": 0,
+        "photoHeight": 1378,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 83
+      },
+      "marks": "Plain white vest. Weight number on the dumbbell. No readable brand.",
+      "sourceSha256": "9d2eb285c811b9264d7c22b7679a8d6039eabbfce23482113ede79df74f3972b",
+      "sha256": "4b2bd84891f9eae0db4a0bf57fef8c321ec6e7e3ac0933bed5f2704610bc5fa9"
+    },
+    {
+      "asset": "push-dumbbell-press.webp",
+      "unsplashId": "QXz4jyXij1Y",
+      "sourceUrl": "https://unsplash.com/photos/young-fit-men-doing-strength-training-exercising-with-dumbbells-in-modern-gym-QXz4jyXij1Y",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A lifter in a black vest holds two dumbbells at shoulder height.",
+      "crop": {
+        "sourceSize": [5568, 3712],
+        "box": [1168, 0, 4401, 3712],
+        "photoTop": 0,
+        "photoHeight": 1378,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 83
+      },
+      "marks": "Plain vest. Weight markings on equipment. No readable brand.",
+      "sourceSha256": "87cafc2446d212f2633195ec510832c197c578b8f5e58dca38c75bf088833586",
+      "sha256": "16a621c1e854fb7576df11f666a35e6f193bb342972cc1621e5155e21454974e"
+    },
+    {
+      "asset": "pull-dumbbell-row.webp",
+      "unsplashId": "qMeyXTW7UPg",
+      "sourceUrl": "https://unsplash.com/photos/shirtless-man-performs-inverted-rows-on-an-outdoor-bar-qMeyXTW7UPg",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "An inverted row on an outdoor bar in the sun.",
+      "crop": {
+        "sourceSize": [5705, 3651],
+        "box": [1399, 0, 2811, 1745],
+        "photoTop": 0,
+        "photoHeight": 1483,
+        "footer": "soft reflection",
+        "grainSoftening": 0.72,
+        "webpQuality": 73
+      },
+      "marks": "Plain shorts and a patterned waistband. No legible branding on kit or bar.",
+      "sourceSha256": "02f9faac84ed57ca01fe897588add33ade90fef61a4371fffba41c630e20efe0",
+      "sha256": "8cc8556858bff1c4370521988b53b62986c4c858734baee2bcb384d69bc71e41"
+    },
+    {
+      "asset": "pull-pull-up.webp",
+      "unsplashId": "xmMtmtwuXl8",
+      "sourceUrl": "https://unsplash.com/photos/young-hispanic-fitness-man-in-gym-working-out-doing-pull-ups-on-horizontal-bar-xmMtmtwuXl8",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A lifter pulls up on angled grips under a gym roof.",
+      "crop": {
+        "sourceSize": [5217, 3534],
+        "box": [1141, 0, 4076, 3534],
+        "photoTop": 0,
+        "photoHeight": 1445,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 83
+      },
+      "marks": "Plain vest and grips. No readable brand.",
+      "sourceSha256": "f1e68584602b17050fa143bd0f77f8bd027ce5a529614b8fe4da70e25e270ac0",
+      "sha256": "fcbd8c373296f898b75746322b9d634101aa41c6a66d7d186a38500b9f571ecf"
+    },
+    {
+      "asset": "legs-front-squat.webp",
+      "unsplashId": "08E2G9k4Gt8",
+      "sourceUrl": "https://unsplash.com/photos/woman-performing-squat-with-kettlebell-08E2G9k4Gt8",
+      "photographer": "ohlamour studio",
+      "license": "Unsplash+ License",
+      "content": "A woman holds a kettlebell at chest height in a goblet squat.",
+      "crop": {
+        "sourceSize": [5002, 7500],
+        "box": [700, 0, 4502, 5104],
+        "photoTop": 69,
+        "photoHeight": 1611,
+        "footer": "none",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Weight marking on kettlebell. Cropped above shoes. No readable brand.",
+      "sourceSha256": "d3c8fe7eb1f2e27306fd0adc9fd0d0516f9944e5147b09b477d1c898ff1d73ad",
+      "sha256": "e72cb0f389c9c9c22ba1d7350c5867c0772bf63cca9c1c063c042e773b61f925"
+    },
+    {
+      "asset": "legs-back-squat.webp",
+      "unsplashId": "QQzCTmi2X8M",
+      "sourceUrl": "https://unsplash.com/photos/a-man-squats-on-a-bench-in-a-gym-QQzCTmi2X8M",
+      "photographer": "Andrej Lišakov",
+      "license": "Unsplash+ License",
+      "content": "A lifter in teal and red at the bottom of a squat.",
+      "crop": {
+        "sourceSize": [3743, 5615],
+        "box": [328, 0, 3453, 4375],
+        "photoTop": 0,
+        "photoHeight": 1680,
+        "footer": "none",
+        "grainSoftening": 0,
+        "webpQuality": 75
+      },
+      "marks": "White insert on shorts, no legible text. Shoes out of frame.",
+      "sourceSha256": "271d89c131f1160dad0aedf9f872921234a5d7b17304aa659a7afe0a3d2eb4c9",
+      "sha256": "c5d2afc6835b7803b91ef5297defc47625628160a938cc4b270f58bf8e110431"
+    },
+    {
+      "asset": "legs-deadlift.webp",
+      "unsplashId": "GkhjZwHDgJo",
+      "sourceUrl": "https://unsplash.com/photos/man-lifting-barbell-in-workout-GkhjZwHDgJo",
+      "photographer": "ohlamour studio",
+      "license": "Unsplash+ License",
+      "content": "A man in a white T-shirt bends to lift a barbell.",
+      "crop": {
+        "sourceSize": [5003, 7500],
+        "box": [0, 0, 5003, 5241],
+        "photoTop": 96,
+        "photoHeight": 1257,
+        "footer": "soft edge",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Distinctive shoe stripe outside crop. Small white-on-white patch on shirt is indistinct. Weight numbers on plates.",
+      "sourceSha256": "e13d5ce1574b894cc430732cee33f65e8270f20c2b5542d651044a08a9cc694a",
+      "sha256": "0cd1bce26c1d9ad5387f9d267e01cd3695ab078e43df5d0f442e62bf48cdba31"
+    },
+    {
+      "asset": "full-body-kettlebell.webp",
+      "unsplashId": "vZbssjeGOW0",
+      "sourceUrl": "https://unsplash.com/photos/woman-swinging-kettlebell-in-workout-vZbssjeGOW0",
+      "photographer": "ohlamour studio",
+      "license": "Unsplash+ License",
+      "content": "A woman in black swings a kettlebell against a pale wall.",
+      "crop": {
+        "sourceSize": [5003, 7500],
+        "box": [668, 0, 4835, 5379],
+        "photoTop": 131,
+        "photoHeight": 1549,
+        "footer": "none",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "No readable brand on top, shorts or bell.",
+      "sourceSha256": "6e559b03e22aa7d0ecee5ed3167ca6fc75ed10f0c9a83fcbfd28e4b509426d57",
+      "sha256": "eee9d5e9e6ad250ca26dd75e7eb9641b25f81e635a47ab242df92753e3e79261"
+    },
+    {
+      "asset": "run-city-night.webp",
+      "unsplashId": "t4AlqfaS9tY",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-women-running-on-a-beach-t4AlqfaS9tY",
+      "photographer": "Natalia Blauth",
+      "license": "Unsplash+ License",
+      "content": "Runners in motion along the shoreline.",
+      "crop": {
+        "sourceSize": [9504, 6336],
+        "box": [2108, 76, 6294, 4133],
+        "photoTop": 0,
+        "photoHeight": 1163,
+        "footer": "soft edge",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Motion blur in the source. No identifiable brand on the visible kit.",
+      "sourceSha256": "c7aa41dff43533d9e21136ea7d20b2ed0d00eceb8c9585f3e72041e49b9b1146",
+      "sha256": "25aad04c516cedcbf205595e8efe91523d27ec8e30bdd62e9a0ab802e49d9317"
+    },
+    {
+      "asset": "run-street-crew.webp",
+      "unsplashId": "wvlglDTJgXE",
+      "sourceUrl": "https://unsplash.com/photos/four-women-running-together-outdoors-on-a-path-wvlglDTJgXE",
+      "photographer": "Natalia Blauth",
+      "license": "Unsplash+ License",
+      "content": "Friends running side by side outdoors, smiling at each other.",
+      "crop": {
+        "sourceSize": [6653, 4435],
+        "box": [997, 0, 3726, 3575],
+        "photoTop": 0,
+        "photoHeight": 1572,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Word mark on shoe at the bottom right of the original excluded from crop. No legible brand on upper body.",
+      "sourceSha256": "38843b5c330c3f40335246fef5af0fc584e5ccfbec5467781d45a9e42247f4fc",
+      "sha256": "0124090fe45c3234c5ec82202e50f85fdd70171f5100bdd413f499b293224bed"
+    },
+    {
+      "asset": "run-stone-steps.webp",
+      "unsplashId": "fxLaT8duuyM",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-women-running-on-the-beach-fxLaT8duuyM",
+      "photographer": "Natalia Blauth",
+      "license": "Unsplash+ License",
+      "content": "Two runners in sunglasses on a waterfront path beneath a clear blue sky.",
+      "crop": {
+        "sourceSize": [8192, 5464],
+        "box": [501, 0, 3300, 3879],
+        "photoTop": 0,
+        "photoHeight": 1663,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Shoe detail excluded. No legible mark on tops or sunglasses.",
+      "sourceSha256": "1a29a5feeabaecb3eda73e03e7cf09d72b1f639f4585dcba67578b0b99cf376c",
+      "sha256": "79cd3d87483bd8e581c0d75446264645e3629a25116648f667c89ef8f93ae6d7"
+    },
+    {
+      "asset": "run-night-crew.webp",
+      "unsplashId": "xzhkASVgWrs",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-men-running-down-a-road-xzhkASVgWrs",
+      "photographer": "Fellipe Ditadi",
+      "license": "Unsplash+ License",
+      "content": "A running group on a road beside a green hillside.",
+      "crop": {
+        "sourceSize": [5069, 7603],
+        "box": [641, 882, 4377, 4537],
+        "photoTop": 0,
+        "photoHeight": 1174,
+        "footer": "soft edge",
+        "grainSoftening": 0.72,
+        "webpQuality": 73
+      },
+      "marks": "Distinctive shoe details excluded. Reflective shoulder dashes, no readable brand.",
+      "sourceSha256": "4cec6f2e35add9ff92534dfb9780649a439f0bfb47a85a0285f5678cd4ad990f",
+      "sha256": "a5d06627f38c1ee400c40d6cabb26b481cf5bdcb929d91d865010fc6eede1b1c"
+    },
+    {
+      "asset": "run-tempo.webp",
+      "unsplashId": "FO2Du81GV3g",
+      "sourceUrl": "https://unsplash.com/photos/a-man-running-in-a-field-with-a-sky-background-FO2Du81GV3g",
+      "photographer": "Johannes Kopf",
+      "license": "Unsplash+ License",
+      "content": "A runner in profile against a pale sky.",
+      "crop": {
+        "sourceSize": [9934, 6622],
+        "box": [3933, 0, 7689, 4470],
+        "photoTop": 207,
+        "photoHeight": 1428,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "No readable logo on shirt, wrist or glasses.",
+      "sourceSha256": "a88e0159702d2093477b1c9f1039ada73a33b647fbc5af1eceb6e9f60d3996ac",
+      "sha256": "b48810ab13635fe031cd9d3b1cf07d208953e68d3be0da960fe54c15da3d97cc"
+    },
+    {
+      "asset": "run-intervals.webp",
+      "unsplashId": "8bI_SNpyFVk",
+      "sourceUrl": "https://unsplash.com/photos/usa-ny-albany-empire-state-plaza-8bI_SNpyFVk",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A sprinter driving forward out of the blocks.",
+      "crop": {
+        "sourceSize": [4104, 5500],
+        "box": [891, 0, 3378, 2027],
+        "photoTop": 0,
+        "photoHeight": 978,
+        "footer": "soft edge",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Three-stripe emblem on shorts excluded. No readable mark on top.",
+      "sourceSha256": "f5217f6631753c942be89b61e9396e3bca8e32c7eb1fab621ba4d937e6817977",
+      "sha256": "6ad1db3f425485a86e9a5597428d9928a9203a45c0854f7a58f181669939a347"
+    },
+    {
+      "asset": "run-long-forest.webp",
+      "unsplashId": "g7kZm7u9Un0",
+      "sourceUrl": "https://unsplash.com/photos/a-group-of-men-running-down-a-road-g7kZm7u9Un0",
+      "photographer": "Fellipe Ditadi",
+      "license": "Unsplash+ License",
+      "content": "A road runner in a white singlet and a black cap leading a group.",
+      "crop": {
+        "sourceSize": [7603, 5069],
+        "box": [2239, 0, 4407, 2687],
+        "photoTop": 0,
+        "photoHeight": 1487,
+        "footer": "soft reflection",
+        "grainSoftening": 0.72,
+        "webpQuality": 73
+      },
+      "marks": "Lettering near the bottom of the singlet and footwear excluded. No readable mark on cap.",
+      "sourceSha256": "e79c3f33103a6f48c84227b57dcd9775c9bb9dc1b3ae28df4b8c35e301e529e9",
+      "sha256": "412032b511cd213963fd457f0f38e1e4faec96387c89b16a6fcfbde8e59bc250"
+    },
+    {
+      "asset": "run-race-day.webp",
+      "unsplashId": "LNTKgdaHrQs",
+      "sourceUrl": "https://unsplash.com/photos/a-young-woman-runner-crossing-finish-line-in-a-race-competition-in-nature-arms-raised-LNTKgdaHrQs",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A runner lifting her arms as she crosses the finish line.",
+      "crop": {
+        "sourceSize": [5568, 3712],
+        "box": [1428, 0, 4585, 3712],
+        "photoTop": 0,
+        "photoHeight": 1411,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Race number 17. No legible brand.",
+      "sourceSha256": "2aaaa03400dcbfde8ec55a58e065b04a54ff58f22e4a1dbc15ad91edde1bcaf2",
+      "sha256": "e92343e2823249641f0ff6e41f12cfeebc50e9554f5b82b5740d3a0113bc313b"
+    },
+    {
+      "asset": "rest-coffee.webp",
+      "unsplashId": "kNUr21UgklM",
+      "sourceUrl": "https://unsplash.com/photos/women-in-athletic-wear-drinking-smoothies-kNUr21UgklM",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "Three friends with smoothies walking down a city street.",
+      "crop": {
+        "sourceSize": [4672, 7008],
+        "box": [630, 932, 4080, 5762],
+        "photoTop": 0,
+        "photoHeight": 1680,
+        "footer": "none",
+        "grainSoftening": 0.72,
+        "webpQuality": 73
+      },
+      "marks": "Unlabelled cups and bag. No legible mark on clothing. Feet outside the crop.",
+      "sourceSha256": "376899d6b56b480529b31dbad6d96a353225b9fb8f0c532d87f7aea0170b9595",
+      "sha256": "d867862ee1fcaa08c04eaa0c33ac66eebb4efd8fc669dea9fa6b91153770d374"
+    },
+    {
+      "asset": "rest-laugh.webp",
+      "unsplashId": "RC-B2liBItA",
+      "sourceUrl": "https://unsplash.com/photos/a-couple-of-women-sitting-next-to-each-other-RC-B2liBItA",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "A woman with a towel over her shoulder laughs with a friend.",
+      "crop": {
+        "sourceSize": [6720, 4480],
+        "box": [118, 0, 4357, 4391],
+        "photoTop": 276,
+        "photoHeight": 1243,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 80
+      },
+      "marks": "Plain tank and towel. No visible brand.",
+      "sourceSha256": "00ab5346f7d461062e19e1e80b2a585d886821d6039e437d41cac19841d201fc",
+      "sha256": "450624c4b7691c5e0ac7ec12e93dab9bf2c1a683b49333276b78f3182fbac2b3"
+    },
+    {
+      "asset": "rest-bench.webp",
+      "unsplashId": "Cc56JaEsTLo",
+      "sourceUrl": "https://unsplash.com/photos/two-young-fit-men-in-gym-gym-sitting-and-resting-after-an-exercise-talking-Cc56JaEsTLo",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "Two men sitting on the gym floor talking between treadmills.",
+      "crop": {
+        "sourceSize": [5214, 3614],
+        "box": [873, 0, 3090, 2949],
+        "photoTop": 0,
+        "photoHeight": 1596,
+        "footer": "soft reflection",
+        "grainSoftening": 0,
+        "webpQuality": 75
+      },
+      "marks": "Treadmill lettering at right outside crop. No readable marks on clothing.",
+      "sourceSha256": "579ca572ddc15c252cebde21c18e34d7e7191d47e2d795a81722729607ab9caf",
+      "sha256": "6a3ce14935c6043104a080c759eb74bac340bb7aadf0663fd6b2a24291f9f441"
+    }
+  ]
+}

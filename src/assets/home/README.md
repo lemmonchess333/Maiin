@@ -59,19 +59,25 @@ DESIGN_DECISIONS §14bd). Train's card keeps the dark set in both themes.
   face or real effort. The same licence, mark check and record as the rest.
 - **Never a dark one brightened.** A filter turns the shade grey and the
   person flat. A session with no partner keeps its dark photograph whole.
-- **Have one:** the easy run and the pull day, both from the welcome's set.
-- **Chosen, waiting for their files:** one bright partner for each of the
-  nineteen, picked on 26 December 2026 after the owner approved the look
-  and left the choice to us. They were seen only as small previews. The
-  full-size files need Unsplash's download endpoint, which was down that
-  week; then each gets its mark check, its cut and its record here.
+- **Keep the rotation.** Each `home-<slot>.webp` has a distinct
+  `daylight/<slot>.webp`. Match the two URLs in `DAYLIGHT` after the
+  session has selected its slot. Home requests only that day's image.
+  If it fails, Home tries the original with its own header and text colour.
+  Train, short cards and recap pages keep the original in both themes.
+- **Record the cut** in [daylight/sources.json](daylight/sources.json).
+  The light set uses the signed-in Unsplash+ Download control for the
+  originals. Keep the source files out of the app. The app uses the
+  1200 × 1680 WebP crops with the white shades already in the stylesheet.
+  The checks in `homePhotos.test.ts` cover the pairing, licences, hashes,
+  dimensions and text contrast of the shipped files.
 - **Do not reuse the welcome's cut of the sprint** (`welcome-1-sprint.webp`)
   for intervals: tried on 27 December 2026, and the date and the streak ran
   over her face.
 
-### The nineteen chosen, not yet downloaded
+### The nineteen chosen on 26 December 2026
 
-Each page is `https://unsplash.com/photos/<id>`. The crop is the frame's
+Each page is `https://unsplash.com/photos/<id>`. These are the original
+preview settings. For the final crops see the manifest. The crop is the frame's
 centre across, how much of the source's height is cut from the top, and how
 much of the frame's height the photograph fills, as each was tried on Home.
 Where it fills less than all, the rest was its own foot mirrored and
@@ -99,8 +105,7 @@ blurred, under the words' white shade.
 | `rest-laugh`           | `RC-B2liBItA` | A. C.           | 6720 × 4480 | 0.4, 0, 0.8     |
 | `rest-bench`           | `Cc56JaEsTLo` | Getty Images    | 5214 × 3614 | 0.38, 0, 0.82   |
 
-Before one goes in: confirm it is Unsplash+ (a face needs the model
-release), register the download, and check clothes and shoes for marks at
-full size. The two press and the two pull photographs are the least sure:
-the owner was told they would see plainer studio ones beside them first.
-The easy run and the pull day keep today's partners until then.
+**Before release**, show the two press and two pull photographs beside
+plainer studio alternatives for the owner's review. They were the least
+certain choices at preview size. The welcome's underpass and pull-up
+photographs remain in their own folder.

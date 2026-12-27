@@ -26,31 +26,37 @@ const files = readdirSync(DIR).filter((f) => f.endsWith(".webp"));
 const name = (src: string) => basename(src).replace(/(-[\w-]{8})?\.webp$/, "");
 const shown = new Set(Object.values(HOME_PHOTOS).flat().map(name));
 
-describe("the set", () => {
-  const manifests = readdirSync(DIR).filter((f) => f.startsWith("sources-"));
+function checkRecords(dir: string, manifests: string[]) {
+  const assets = readdirSync(dir).filter((f) => f.endsWith(".webp"));
   const recorded = manifests.flatMap(
     (f) =>
       (
-        JSON.parse(readFileSync(resolve(DIR, f), "utf8")) as {
+        JSON.parse(readFileSync(resolve(dir, f), "utf8")) as {
           images: { asset: string; sha256: string; license: string }[];
         }
       ).images
   );
+  expect(recorded.map((r) => r.asset).sort()).toEqual(assets.sort());
+  for (const { asset, sha256, license } of recorded) {
+    const bytes = readFileSync(resolve(dir, asset));
+    expect(createHash("sha256").update(bytes).digest("hex"), asset).toBe(
+      sha256
+    );
+    // Only Unsplash+ comes with releases for the faces.
+    expect(license, asset).toBe("Unsplash+ License");
+  }
+}
 
+describe("the set", () => {
   it("shows every file it ships", () => {
     expect(files.map(name).sort()).toEqual([...shown].sort());
   });
 
   it("records where each file came from, as the file that ships", () => {
-    expect(recorded.map((r) => r.asset).sort()).toEqual([...files].sort());
-    for (const { asset, sha256, license } of recorded) {
-      const bytes = readFileSync(resolve(DIR, asset));
-      expect(createHash("sha256").update(bytes).digest("hex"), asset).toBe(
-        sha256
-      );
-      // Only Unsplash+ comes with releases for the faces.
-      expect(license, asset).toBe("Unsplash+ License");
-    }
+    checkRecords(
+      DIR,
+      readdirSync(DIR).filter((f) => f.startsWith("sources-"))
+    );
   });
 });
 
@@ -141,7 +147,10 @@ const css = readFileSync(
 );
 
 /** A shade's stops in the stylesheet: how dark, and how far down. */
-function shade(selector: string): { alpha: number; px: number | null }[] {
+function shade(
+  selector: string,
+  safeTop = SAFE_TOP
+): { alpha: number; px: number | null }[] {
   const block = new RegExp(
     `\\n${selector.replace(/[.:[\]]/g, "\\$&")} \\{([^}]*)\\}`
   ).exec(css)?.[1];
@@ -154,7 +163,7 @@ function shade(selector: string): { alpha: number; px: number | null }[] {
     alpha: Number(alpha ?? 1),
     px:
       afterSafeTop !== undefined
-        ? SAFE_TOP + Number(afterSafeTop)
+        ? safeTop + Number(afterSafeTop)
         : px !== undefined
           ? Number(px)
           : null,
@@ -517,83 +526,111 @@ describe("the words on them", () => {
 /* ─── The bright ones, in the light theme ──────────────────────── */
 
 describe("a daylight photograph", () => {
-  const WELCOME = resolve(process.cwd(), "src/assets/welcome");
-  const days = [
-    ...new Map(Object.values(DAYLIGHT).map((day) => [day.src, day])).values(),
-  ];
-  const top = shade(".photo-hero[data-daylight] > .photo-hero__photo::after");
+  const dir = resolve(DIR, "daylight");
+  const days = Object.values(DAYLIGHT);
+  const header = ".photo-hero[data-daylight] > .photo-hero__photo::after";
   const foot = shade(".photo-hero[data-daylight] > .photo-hero__photo::before");
   /** The light page's foreground and its quiet grey on a photograph
    *  (`.on-daylight`). */
   const ink = luminance([11, 11, 13]);
   const quiet = luminance([49, 49, 53]);
 
-  it("stands in for a photograph of the set, and keeps the split's own", () => {
+  it("pairs every session with a distinct file for the same slot", () => {
     const set = new Set<string>(Object.values(HOME_PHOTOS).flat());
-    for (const dark of Object.keys(DAYLIGHT)) expect(set).toContain(dark);
-    // Every easy run and every pull day has one.
-    for (const dark of [...HOME_PHOTOS.easy, ...HOME_PHOTOS.pull])
-      expect(DAYLIGHT[dark]).toBeDefined();
+    expect(new Set(Object.keys(DAYLIGHT))).toEqual(set);
+    for (const dark of set) {
+      expect(basename(DAYLIGHT[dark].src)).toBe(
+        basename(dark).replace(/^home-/, "")
+      );
+    }
+    const shipped = readdirSync(dir).filter((f) => f.endsWith(".webp"));
+    expect(days.map(({ src }) => basename(src)).sort()).toEqual(shipped.sort());
+  });
+
+  it("records the licence and shipped hash of every daylight file", () => {
+    checkRecords(dir, ["sources.json"]);
   });
 
   it("reads the shades' stops from the stylesheet", () => {
-    expect(top).toHaveLength(3);
+    expect(shade(header)).toHaveLength(3);
     expect(foot).toHaveLength(5);
     expect(css).toContain("height: calc(var(--safe-top) + 130px);");
     expect(css).toContain("height: calc(var(--cover-words, 230px) + 120px);");
     expect(css).toMatch(/\.on-daylight \{[^}]*--muted-foreground: 240 4% 20%;/);
   });
 
-  it.each(days)("$src keeps the words on it readable", async ({ src, at }) => {
-    const { W, H, WORDS } = HOME;
-    const image = sharp(resolve(WELCOME, basename(src)));
-    const { width, height } = await image.metadata();
-    const w = W;
-    const h = Math.round((height! * W) / width!);
-    expect(h).toBeGreaterThan(H);
-    const down = Number(/ ([\d.]+)%$/.exec(at)![1]) / 100;
-    const { data } = await image
-      .resize(w, h)
-      .extract({
-        left: 0,
-        top: Math.round((h - H) * down),
-        width: W,
-        height: H,
-      })
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    const words = H - WORDS;
-    const lines: [string, number, number, number, number, number, number][] = [
-      ["the clock", ink, 4.5, 16, 34, 30, 90],
-      ["the date", ink, 4.5, 86, 108, 16, 112],
-      ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
-      ["the facts", ink, 4.5, words - 1, words + 22, 16, 360],
-      ["the title", ink, 3, words + 28, words + 88, 16, 330],
-      ["the numbers", ink, 4.5, words + 90, words + 140, 16, 300],
-    ];
-    for (const [what, colour, needs, y0, y1, x0, x1] of lines) {
-      const under: number[] = [];
-      for (let y = y0; y < y1; y += 1) {
-        const white = [
-          alphaAt(foot, WORDS + 120, y - (H - WORDS - 120)),
-          alphaAt(top, SAFE_TOP + 130, y),
+  // 65svh with a 430px floor, as on 320×568, 390×844 and 430×932 phones.
+  const frames = [
+    { W: 320, H: 430, WORDS: 218, safe: 20 },
+    { ...HOME, safe: SAFE_TOP },
+    { W: 430, H: 606, WORDS: 197, safe: 59 },
+  ];
+  const cases = frames.flatMap((frame) =>
+    days.map((day) => ({ ...day, ...frame }))
+  );
+  it.each(cases)(
+    "$src is readable at $W px",
+    async ({ src, at, W, H, WORDS, safe }) => {
+      const top = shade(header, safe);
+      const image = sharp(resolve(dir, basename(src)));
+      const { width, height, format } = await image.metadata();
+      expect([width, height, format]).toEqual([1200, 1680, "webp"]);
+      const scale = Math.max(W / width!, H / height!);
+      const w = Math.round(width! * scale);
+      const h = Math.round(height! * scale);
+      const down = Number(/ ([\d.]+)%$/.exec(at)![1]) / 100;
+      const { data } = await image
+        .resize(w, h)
+        .extract({
+          left: Math.floor((w - W) / 2),
+          top: Math.round((h - H) * down),
+          width: W,
+          height: H,
+        })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      const words = H - WORDS;
+      const lines: [string, number, number, number, number, number, number][] =
+        [
+          [
+            "the clock",
+            ink,
+            4.5,
+            Math.floor(safe / 3),
+            Math.ceil(safe * 0.75),
+            30,
+            90,
+          ],
+          ["the date", ink, 4.5, safe + 39, safe + 61, 16, 112],
+          ["the plan's week", quiet, 4.5, safe + 39, safe + 61, 112, 250],
+          ["the facts", ink, 4.5, words - 1, words + 22, 16, W - 30],
+          ["the title", ink, 3, words + 28, words + 88, 16, W - 60],
+          ["the numbers", ink, 4.5, words + 90, words + 140, 16, W - 90],
         ];
-        for (let x = x0; x < x1; x += 1) {
-          const i = (y * W + x) * 3;
-          under.push(
-            luminance(
-              [0, 1, 2].map((c) =>
-                white.reduce((v, a) => v * (1 - a) + 255 * a, data[i + c])
+      for (const [what, colour, needs, y0, y1, x0, x1] of lines) {
+        const under: number[] = [];
+        for (let y = y0; y < y1; y += 1) {
+          const white = [
+            alphaAt(foot, WORDS + 120, y - (H - WORDS - 120)),
+            alphaAt(top, safe + 130, y),
+          ];
+          for (let x = x0; x < x1; x += 1) {
+            const i = (y * W + x) * 3;
+            under.push(
+              luminance(
+                [0, 1, 2].map((c) =>
+                  white.reduce((v, a) => v * (1 - a) + 255 * a, data[i + c])
+                )
               )
-            )
-          );
+            );
+          }
         }
+        // The darkest fiftieth of what is under the line.
+        under.sort((a, b) => a - b);
+        const dark = under[Math.floor(under.length * 0.02)];
+        expect(contrast(colour, dark), what).toBeGreaterThanOrEqual(needs);
       }
-      // The darkest fiftieth of what is under the line.
-      under.sort((a, b) => a - b);
-      const dark = under[Math.floor(under.length * 0.02)];
-      expect(contrast(colour, dark), what).toBeGreaterThanOrEqual(needs);
     }
-  });
+  );
 });

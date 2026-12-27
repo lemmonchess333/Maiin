@@ -17,14 +17,31 @@ import runRace from "@/assets/home/home-run-race-day.webp";
 import restCoffee from "@/assets/home/home-rest-coffee.webp";
 import restBench from "@/assets/home/home-rest-bench.webp";
 import restLaugh from "@/assets/home/home-rest-laugh.webp";
-import dayPull from "@/assets/welcome/welcome-4-pull-up.webp";
-import dayEasy from "@/assets/welcome/welcome-5-underpass.webp";
+import dayPushIncline from "@/assets/home/daylight/push-incline-press.webp";
+import dayPushDumbbell from "@/assets/home/daylight/push-dumbbell-press.webp";
+import dayPullRow from "@/assets/home/daylight/pull-dumbbell-row.webp";
+import dayPullUp from "@/assets/home/daylight/pull-pull-up.webp";
+import dayLegsFront from "@/assets/home/daylight/legs-front-squat.webp";
+import dayLegsBack from "@/assets/home/daylight/legs-back-squat.webp";
+import dayLegsDeadlift from "@/assets/home/daylight/legs-deadlift.webp";
+import dayFullKettlebell from "@/assets/home/daylight/full-body-kettlebell.webp";
+import dayRunCityNight from "@/assets/home/daylight/run-city-night.webp";
+import dayRunStoneSteps from "@/assets/home/daylight/run-stone-steps.webp";
+import dayRunStreetCrew from "@/assets/home/daylight/run-street-crew.webp";
+import dayRunNightCrew from "@/assets/home/daylight/run-night-crew.webp";
+import dayRunTempo from "@/assets/home/daylight/run-tempo.webp";
+import dayRunIntervals from "@/assets/home/daylight/run-intervals.webp";
+import dayRunLong from "@/assets/home/daylight/run-long-forest.webp";
+import dayRunRace from "@/assets/home/daylight/run-race-day.webp";
+import dayRestCoffee from "@/assets/home/daylight/rest-coffee.webp";
+import dayRestBench from "@/assets/home/daylight/rest-bench.webp";
+import dayRestLaugh from "@/assets/home/daylight/rest-laugh.webp";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 
 /**
  * The photograph behind a day's session, on Home and on Train (owner, 22
- * December 2026). Both ask here, so one session has one picture.
+ * December 2026). Both ask here, so one session has one pair of pictures.
  *
  * Which one is decided by the session, not at random: a lift by what the
  * day trains and its letter in the week ("Pull B" keeps its own picture
@@ -87,8 +104,9 @@ export interface DayPhoto {
   src: string;
   at: string;
 }
-const EASY_DAY: DayPhoto = { src: dayEasy, at: "50% 12.5%" };
-const PULL_DAY: DayPhoto = { src: dayPull, at: "50% 23%" };
+
+// Each file is already framed for Home. Only the selected URL is fetched.
+const daylight = (src: string): DayPhoto => ({ src, at: "50% 30%" });
 
 /**
  * The daylight partner of a photograph, for Home's hero in the light theme
@@ -98,12 +116,25 @@ const PULL_DAY: DayPhoto = { src: dayPull, at: "50% 23%" };
  * `src/assets/home/README.md`.
  */
 export const DAYLIGHT: Readonly<Record<string, DayPhoto>> = {
-  [runCityNight]: EASY_DAY,
-  [runStreetCrew]: EASY_DAY,
-  [runStoneSteps]: EASY_DAY,
-  [runNightCrew]: EASY_DAY,
-  [pullRow]: PULL_DAY,
-  [pullUp]: PULL_DAY,
+  [pushIncline]: daylight(dayPushIncline),
+  [pushDumbbell]: daylight(dayPushDumbbell),
+  [pullRow]: daylight(dayPullRow),
+  [pullUp]: daylight(dayPullUp),
+  [legsFront]: daylight(dayLegsFront),
+  [legsBack]: daylight(dayLegsBack),
+  [legsDeadlift]: daylight(dayLegsDeadlift),
+  [fullKettlebell]: daylight(dayFullKettlebell),
+  [runCityNight]: daylight(dayRunCityNight),
+  [runStoneSteps]: daylight(dayRunStoneSteps),
+  [runStreetCrew]: daylight(dayRunStreetCrew),
+  [runNightCrew]: daylight(dayRunNightCrew),
+  [runTempo]: daylight(dayRunTempo),
+  [runIntervals]: daylight(dayRunIntervals),
+  [runLong]: daylight(dayRunLong),
+  [runRace]: daylight(dayRunRace),
+  [restCoffee]: daylight(dayRestCoffee),
+  [restBench]: daylight(dayRestBench),
+  [restLaugh]: daylight(dayRestLaugh),
 };
 
 type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";
