@@ -62,3 +62,12 @@ DESIGN_DECISIONS §14bd). Train's card keeps the dark set in both themes.
 - **Have one:** the easy run and the pull day, both from the welcome's set.
 - **Still to find:** push, legs, full body, intervals, tempo, the long run,
   a race and rest.
+- **Four of those are already licensed** and need only a new 5:7 cut from
+  the full-size original, downloaded again through the Unsplash API: the
+  grey-studio sprint for intervals (`QtngT7qLmvA`), the track stride for
+  tempo (`d5tY1I9pKMY`), the two on the mountain path for the long run
+  (`BGaF_WiyoKI`), and the six laughing under a blue sky for rest
+  (`xhly9sl7XV8`). Never the files here: they are cut too tight or too
+  small. The welcome's own cut of the sprint was tried on Home on 27
+  December 2026, and the date and the streak ran over her face; cut the
+  original at its full width, which sets her further back.
